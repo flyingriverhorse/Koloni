@@ -71,6 +71,14 @@ test('GitHub’s checks that ended woke it: said so, KOLONİ’s note folded to 
   expect(reportsWaiting({ ...state, runs: [run('a', 'completed')], messages: [waiting] })).toBe(1)
 })
 
+test('a command that went on after its answer ended: said so, and it waits where none woke for it', () => {
+  const state = woke()
+  const note = { ...report('n0', 'w', 'x'), from_agent_id: null, command_over: 'python slow.py' }
+  expect(wokeBy({ ...state, messages: [state.messages[0], note] }, state.runs[1])).toBe('after “python slow.py” ended')
+  const waiting = { ...note, run_id: 'a', agent_id: 'a', delivered_at: null }
+  expect(reportsWaiting({ ...state, runs: [run('a', 'completed')], messages: [waiting] })).toBe(1)
+})
+
 test('the checks KOLONİ watches, a line each with its Stop, also with no answer at work', async () => {
   const watch = { conversation_id: 'c', run_id: 'a', status: 'watching' as const, created_at: '2026-12-23T10:00:00Z' }
   const conv = convState({

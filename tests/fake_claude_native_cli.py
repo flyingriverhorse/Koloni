@@ -258,6 +258,8 @@ def listen() -> None:
         if message.get("type") == "control_request" and request.get("subtype") == "interrupt":
             record["interrupted"] = True
             save()
+            for event in plan.get("on_interrupt", []):  # (what it says as it is made to end)
+                emit(event)
             emit(
                 {
                     "type": "control_response",

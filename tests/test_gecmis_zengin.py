@@ -582,7 +582,7 @@ def test_a_native_cli_is_offered_recall_output_and_gets_a_command_back_whole(
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "and the end?"})
     wait_run(client, cid, posted.json()["run"]["id"], timeout=30)
     seen = native_app.record()
-    assert seen["tools"][-1] == "recall_output"  # (offered through its bridge, KOLONİ's MCP)
+    assert "recall_output" in seen["tools"]  # (offered through its bridge, KOLONİ's MCP)
     got = seen["results"][0]["content"][0]["text"]
     assert got.startswith("(lines 1801-2000 of 2000)\nline 01800") and "line 01999" in got
     # the turn before, as KOLONİ's record, in what it was given

@@ -38,6 +38,7 @@ from app.shell.commands import (
     recallable,
     secret_values,
 )
+from app.teams.roles import title_of
 from app.workspace import (
     WorkspaceError,
     copies,
@@ -56,6 +57,12 @@ if TYPE_CHECKING:
 NEVER_ENDED = "the CLI started this and never said how it ended: not known whether it finished"
 # ...where its turn ended by itself (status "unknown"): nothing was cut off.
 NOT_SAID = "how it ended is not known: the CLI did not say"
+# ...of a command KOLONİ ended with its answer (`commands_cut`), and the chat's line of it.
+CUT_WITH_ANSWER = "KOLONİ ended it with the answer"
+CUT_LINE = (
+    "KOLONİ ended the command {name} had left in the background, and the answer it kept open: "
+    "nothing was printed or said for {minutes:.2g} minutes."
+)
 
 # A native CLI's own tools its model looks at an image with (KOLONİ's view_image
 # is never bridged to one), and the arguments that name the file (`AgentRunner._own_look`).
@@ -470,6 +477,16 @@ class ObserveMixin:
             return
         if kind == "structured_report":  # (`ClaudeNativeClient._control`)
             await self._observe_report(ctx, transcript, item)
+            return
+        if kind == "turn_over":  # (`_control`: it goes on; counted if it is cut off then)
+            watch.spent = item["usage"]
+            return
+        if kind == "commands_cut":
+            if watch.commands:
+                watch.cut = f"{CUT_WITH_ANSWER}: {item['minutes']:.2g} minutes of silence"
+                name = title_of(ctx.name or ctx.role)
+                said = CUT_LINE.format(name=name, minutes=item["minutes"])
+                self._koloni_line(ctx.cid, ctx.run_id, said)
             return
         await self._observe_use(ctx, transcript, watch, phase, item, kind)
 
@@ -1107,12 +1124,13 @@ class ObserveMixin:
                 state, said = ("interrupted", UNFINISHED) if cut else (how, why)
                 if not cut and row.output:  # (moved to the background: `_observe_command`)
                     unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
-                    state, said = "unknown", f"{unasked}{NOT_SAID}"
+                    state, said = "unknown", f"{unasked}{watch.cut or NOT_SAID}"
                 if row.status in ("proposed", "approved", "running"):
-                    row.status, row.ended_at = state, now()
+                    row.status, row.ended_at = "killed" if watch.cut else state, now()
                     session.commit()
                 payload = command_event(row)
             self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
+            state = "interrupted" if watch.cut else state
             self._set_call(ctx.cid, call_id, status=state, result=said, ended_at=now())
         watch.commands.clear()
 

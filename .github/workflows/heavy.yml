@@ -151,6 +151,8 @@ jobs:
         run: .venv/bin/python -m pytest -q -m rehearsal tests/test_upgrade_rehearsal.py
       - name: The rehearsal from the last release
         run: TMPDIR="$RUNNER_TEMP" .venv/bin/python scripts/upgrade_rehearsal.py --keep
+      - name: The plain sentences' script with a stand-in CLI
+        run: .venv/bin/python -m pytest -q -m rehearsal tests/test_measure_scenarios.py
       - name: Keep the rehearsal's logs
         if: failure() || cancelled()
         uses: actions/upload-artifact@v7

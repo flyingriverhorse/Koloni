@@ -23,6 +23,12 @@ class NoteMarks:
         return (self.blocks or {}).get("ci_watch") if self.role == "agent" else None
 
     @property
+    def command_over(self) -> str | None:
+        """On KOLONİ's note of how a command ended that went on after its answer
+        (`LongCommandMixin`): its line. None for every other."""
+        return (self.blocks or {}).get("command_over") if self.role == "agent" else None
+
+    @property
     def by_voice(self) -> bool:
         """Whether the user said it aloud: a speech model wrote it down (`MessageIn.by_voice`)."""
         return self.role == "user" and bool((self.blocks or {}).get("by_voice"))

@@ -21,6 +21,21 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+- **CLIs**: an Orchestrator run **Native** (Claude Code, Codex, GitHub Copilot, agy) can start a server that stays on after its answer. KOLONİ runs it, as it does for the other models: its page is under **Previews** with **Stop**, at most three run in a chat, and its command is looked at as any command of KOLONİ's at your permission level. The Orchestrator can read what it prints and stop it, in a later answer too. Before, a server it started itself ended with its answer, or ran on where neither KOLONİ nor **Stop** could reach it ([docs](docs/use/chat-and-canvas.md#preview)).
+- **CLIs**: Codex run **Native** can start a long command (a test suite, a build) and end its answer. KOLONİ runs the command, and when it ends the Orchestrator writes its result in a new answer by itself. Before, the command died with the answer and nothing came ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
+
+### Fixed
+- **Agents**: when a report wakes the Orchestrator's next answer, that answer can hand the Reviewer's findings straight to the Coder, word for word. Before, it was told that no agent of that name was there, since the Reviewer had been opened in the answer before, and it had to retell the findings in its own words. The same holds for a report that came to the answer after one you stopped.
+- **CLIs**: Codex and GitHub Copilot run **Native** as the Orchestrator are told, as Claude Code is, to have KOLONİ watch GitHub's checks after a push instead of waiting for them with `gh` themselves ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
+- **Chat**: **Stop** on an answer no longer starts another one at once. An agent's report, or the end of GitHub's checks, that had come during a long step of the answer woke a new answer the moment you pressed Stop. Now nothing starts by itself: one line says that reports wait, and the answer to your next message gets them. What comes after your Stop wakes an answer as before ([docs](docs/use/talk-while-agents-work.md#what-stops-a-background-agent)).
+- **Chat**: the end of GitHub's checks that comes in the moment KOLONİ closes is no longer left lying: at the next start it wakes the answer that was to read it, once ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
+- **Chat**: when KOLONİ itself stops an answer (over the token limit, or nothing moved for long), it also stops watching GitHub's checks for that answer. Before, their end could start a new answer to the message KOLONİ had stopped ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
+- **CLIs**: a command that Claude Code run **Native** puts in the background (a test suite, a build) is no longer cut off as its answer ends. It died with the answer, its row said it had succeeded, and nobody came back to it. Now the answer stays open until the command ends, the row says how it ended, with its exit code, and Claude Code goes on with that in the same answer. Meanwhile you can write to it with **Send now**, also while a sub-agent of its own works in the background, or press **Stop**. While the answer is open it keeps its place among the agents at work. Once neither Claude Code nor the command prints anything for 15 minutes, KOLONİ ends both: a server left idle, but a long test run that prints nothing too. The chat says so, and so does the command's row ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
+- **Chat**: asked to stop a server that an earlier answer started, the Orchestrator stops it. Before, it said the server "was not started by you" and left it to **Stop** under **Previews**. Other agents still stop only a server they started themselves ([docs](docs/use/chat-and-canvas.md#preview)).
+- **CLIs**: a command that GitHub Copilot run **Native** starts in the background stays running on its row, which then says how it ended, with its exit code. Before, the row said at once that it had succeeded, with no exit code.
+- **Agents**: when the Orchestrator opens an agent on a new branch, it is told so, and which finished work waits on other branches. Asked to have work repaired by the one who wrote it, it had opened a new agent on a new branch, which found nothing to repair there.
+
 ## [0.2.2] - 2026-12-25
 
 ### Added

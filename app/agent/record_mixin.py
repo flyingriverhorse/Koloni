@@ -562,7 +562,10 @@ class RecordMixin:
         # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
         try:  # (a report that came while it worked wakes an answer now: `_wake`)
-            self.wake_held(cid)
+            if status == "cancelled":  # (the user stopped it: nothing starts by itself)
+                self.leave_held(cid, run_id)
+            else:
+                self.wake_held(cid)
         except Exception:  # (never the answer's end: what follows it goes on)
             log.warning("chat %s: a waiting report woke no answer", cid, exc_info=True)
 

@@ -119,7 +119,11 @@ plan you approved, and of the work **Change and redo** starts.
 ### What stops an agent in the background { #what-stops-a-background-agent }
 
 - **Stop** on the answer stops the answer only. The answer says so: *"Coder still works - its report will start a new answer;
-  Stop everything ends that."*
+  Stop everything ends that."* A [long command](#commands-in-the-background) KOLONİ runs for Codex goes on too, and the
+  same line names it.
+- **Stop starts nothing by itself.** A report, or the end of GitHub's checks, that came while the stopped answer worked wakes
+  no answer. The chat says *"Reports wait: you stopped this answer. They come to the answer to your next message."* One that
+  comes after the Stop wakes an answer as ever.
 - The agent's own **Stop**, **Stop everything**, the token limit of the message, and the Orchestrator of a later answer
   ("stop the Coder") stop the agent.
 - A restart of KOLONİ ends it as interrupted. Its work so far waits on its branch's card. Say "go on" to have it sent on.
@@ -142,7 +146,8 @@ Nothing counts them. What stops a chain is measured:
 
 Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. Nothing
 wakes either while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
-[GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks).
+[GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks) or of a [command](#commands-in-the-background) that came
+just before KOLONİ closed.
 
 ??? note "When an answer still waits for its agents"
     - an answer that writes a plan (its candidates, with `/candidates`),
@@ -176,6 +181,30 @@ you set end them.
 A command has no time limit unless you set one ([Settings](../settings.md#commands-and-secrets)). The Orchestrator can ask
 to be told if a command prints nothing for some minutes. If it did not ask, nobody watches for a silence
 ([Known limits](../reference/known-limits.md#a-command-that-hangs)).
+
+Claude Code run **Native** runs such commands with its own tool. Its answer stays open until they end. The command's row
+says how each ended, and Claude Code goes on with that in the same answer. You can write to it meanwhile with **Send now**,
+or press **Stop**. The open answer keeps its place among the agents at work.
+
+KOLONİ ends the answer and the command once neither Claude Code nor the command printed anything for 15 minutes. That
+meets a server nobody calls, and also a long test run that prints nothing until its end. The chat says so in one line,
+and the command's row says that KOLONİ ended it. A server that goes on printing keeps the answer open until you press
+**Stop**. For a server that is to stay on, ask for just that: the Orchestrator then has KOLONİ start it
+([Preview](chat-and-canvas.md#preview)).
+
+What a **Native** Orchestrator does with a long command, by its CLI:
+
+| CLI | A long command | When it ends |
+|---|---|---|
+| Claude Code | Its own tool runs it in the background, and the answer stays open | Claude Code goes on in the same answer |
+| GitHub Copilot | Its own tool runs it in the background, and the answer stays open | Copilot goes on in the same answer |
+| Codex | It waits for it, or has KOLONİ run it (**start_command**) and ends its answer | A new answer brings the exit code and the end of the output |
+
+A command Codex starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
+that may keep running in a chat, and is listed under **Previews** too, with **Stop**. If an answer is at work when the
+command ends, that answer reads the result, and no new one starts. A command that you, the Orchestrator, **Stop everything**
+or the end of KOLONİ stopped starts no answer. If KOLONİ itself stops the answer (its token limit, say), it stops the
+command too, and its watch of GitHub's checks.
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
 
