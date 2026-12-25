@@ -978,6 +978,22 @@ test('the work goes down; one button turns it to the right and back, kept in thi
   expect(drawnAt('agent:r6', view(), false).to).toBeLessThanOrEqual(1400)
   expect(screen.getByRole('button', { name: 'Draw the work down' })).toHaveFocus()
 
+  // A box put by hand is there again once the work is drawn that way again.
+  await userEvent.click(screen.getByRole('button', { name: 'Draw the work down' }))
+  await moved()
+  const r0 = () => (node('agent:r0') as HTMLElement).style.transform
+  fireEvent.click(node('agent:r0')!)
+  const from = r0()
+  for (let i = 0; i < 3; i++) fireEvent.keyDown(node('agent:r0')!, { key: 'ArrowRight', shiftKey: true })
+  const put = r0()
+  expect(put).not.toBe(from)
+  await userEvent.click(screen.getByRole('button', { name: 'Draw the work to the right' }))
+  await waitFor(() => expect(side()).toBe('right'))
+  expect(step()[1][1]).toBe(step()[0][1])
+  await userEvent.click(screen.getByRole('button', { name: 'Draw the work down' }))
+  await waitFor(() => expect(r0()).toBe(put))
+  await userEvent.click(screen.getByRole('button', { name: 'Draw the work to the right' }))
+
   // Kept: the next chat is drawn the same way.
   unmount()
   render(<Selecting conv={chainOf(2)} />)
@@ -1027,4 +1043,98 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   // (One row, and the one put by hand.)
   await waitFor(() => expect(rows()).toBe(2))
   expect(at('agent:s4')).toBe(put)
+})
+
+/** Seven answers going down, the last at work, on a stage of 1400 by 600: at its newest end. */
+async function longOne(conv: ConvState = chainOf(7)) {
+  const canvas = laidOut()
+  const { rerender } = render(<Selecting conv={conv} />)
+  await waitFor(() => expect(node('agent:r6')).not.toBeNull())
+  canvas.stage(1400)
+  canvas.measure()
+  await canvas.moved()
+  return { ...canvas, rerender, at: (id: string) => drawnAt(id, canvas.view(), true) }
+}
+
+test('in a long request the first box picked stays in view as its panel opens, though the end is at work', async () => {
+  const { stage, view, moved, at } = await longOne()
+  fireEvent.click(node('agent:r0')!)
+  await waitFor(() => expect(node('agent:r0')!.querySelector('.node-selected')).not.toBeNull())
+  stage(1000)
+  await moved()
+  expect(view().zoom).toBe(0.7)
+  expect(at('agent:r0').from).toBeGreaterThanOrEqual(0)
+  expect(at('agent:r0').to).toBeLessThanOrEqual(600)
+})
+
+test('a panel that opens after the user moved the view leaves it theirs, though what is at work is out of sight', async () => {
+  const { stage, view, moved, at } = await longOne()
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -800, clientX: 0, clientY: 0 })
+  await moved()
+  const own = view()
+  expect(at('agent:r6').from).toBeGreaterThan(600)
+  stage(1000)
+  await moved()
+  expect(view()).toEqual(own)
+})
+
+test('the first answer and the last both at work: the newest end, never smaller than can be read', async () => {
+  const chain = chainOf(7)
+  const early = chain.agents.map(one => (one.id === 'coder-r0' ? { ...one, status: 'running' as const } : one))
+  const { stage, view, moved, at, rerender, measure } = await longOne({ ...chain, agents: early })
+  for (const wide of [1400, 1000]) {
+    stage(wide)
+    await moved()
+    expect(view().zoom).toBe(0.7)
+    expect(at('agent:r6').to).toBeLessThanOrEqual(600)
+    expect(at('agent:r6').from).toBeGreaterThanOrEqual(0)
+  }
+  // Another begins: what is at work changed, and is followed.
+  const next = chainOf(8)
+  rerender(<Selecting conv={{ ...next, agents: next.agents.map(one => early.find(a => a.id === one.id) ?? one) }} />)
+  await waitFor(() => expect(node('agent:r7')).not.toBeNull())
+  measure()
+  await moved()
+  expect(view().zoom).toBe(0.7)
+  expect(at('agent:r7').to).toBeLessThanOrEqual(600)
+})
+
+test.each(['Zoom In', 'Zoom Out'])(
+  '%s is the user’s own move: new work and a panel leave the view as it is',
+  async name => {
+    const { stage, view, moved, rerender, measure } = await longOne()
+    const before = view().zoom
+    await userEvent.click(screen.getByRole('button', { name }))
+    await moved()
+    const own = view()
+    expect(own.zoom).not.toBe(before)
+    rerender(<Selecting conv={chainOf(9)} />)
+    await waitFor(() => expect(node('agent:r8')).not.toBeNull())
+    measure()
+    stage(1000)
+    await moved()
+    expect(view()).toEqual(own)
+  },
+)
+
+test('a request of one answer is fitted no smaller than the least a fit goes to, however many agents it has', async () => {
+  drawnTo('right')
+  const { measure, stage, view, moved } = laidOut()
+  const subs = Array.from({ length: 40 }, (_, i) =>
+    agent('r', 'completed', { id: `s${i}`, parent_agent_id: 'r', depth: 1 }),
+  )
+  render(
+    <Selecting
+      conv={convState({
+        runs: [run('r', 'completed')],
+        messages: [userMessage('r', 'go')],
+        agents: [agent('r', 'completed'), ...subs],
+      })}
+    />,
+  )
+  await waitFor(() => expect(node('agent:s39')).not.toBeNull())
+  stage(1400)
+  measure()
+  await moved()
+  expect(view().zoom).toBe(0.3)
 })
