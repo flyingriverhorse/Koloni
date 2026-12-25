@@ -16,6 +16,7 @@ from app.llm import cli_surface, raw
 from app.llm.model_native import (
     MOVED_SAID,
     MOVED_WHY,
+    STARTED_SAID,
     _edits_patch,
     _heredoc_patch,
     _moved_aside,
@@ -588,6 +589,48 @@ def test_a_command_moved_to_the_background_goes_on_and_its_end_is_what_copilot_s
         assert (command["status"], command["exit_code"]) == ("unknown", None)
         assert (call["status"], call["result"]) == ("unknown", NOT_SAID)
     assert moved_said in command["output"] and "new user message" not in command["output"]
+
+
+@pytest.mark.parametrize("read", [True, False])
+def test_a_command_copilot_starts_in_the_background_runs_till_its_read_says_how_it_ended(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    tmp_path,
+    read,
+):
+    # (live, 25 Dec 2026, its texts as they came: "succeeded, no exit code reported" while it ran)
+    go = tmp_path / "go"
+    begun = {
+        "shell": "python checks.py",
+        "output": "<command started in background with shellId: 0>",
+        "no_code": True,
+        "args": {"mode": "async"},
+    }
+    follow = {
+        "tool_call": "read_powershell",
+        "args": {"shellId": "0"},
+        "no_hook": True,
+        "result": "41 checks passed\n<shellId: 0 completed with exit code 0>",
+    }
+    client, provider = copilot_native(
+        [begun, {"say": "They run."}, {"wait_for": str(go)}, *([follow] if read else [])]
+        + [{"say": "Over."}]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = until(client, cid, lambda s: any("They run." in m["content"] for m in s["messages"]), 30)
+    (command,), (call,) = snap["commands"], snap["tool_calls"]
+    assert (command["status"], call["status"]) == ("running", "running")
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(client, cid, run_id)
+    (command,) = snap["commands"]
+    call = next(t for t in snap["tool_calls"] if t["name"] == "run_command")
+    assert command["output"].startswith(STARTED_SAID)
+    if read:
+        assert (command["status"], command["exit_code"]) == ("exited", 0)
+        assert call["result"].startswith("exit code 0\n") and "41 checks passed" in call["result"]
+    else:
+        assert (command["status"], call["result"]) == ("unknown", NOT_SAID)
 
 
 @pytest.mark.parametrize("read", ["to its end, no more said", "never"])

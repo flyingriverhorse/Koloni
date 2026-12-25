@@ -3772,6 +3772,10 @@ MOVED_CUT = (
 MOVED_FOR = "for a new user message"
 MOVED_SAID = "Copilot moved it to the background{why}: it goes on there"
 MOVED_WHY = " as a message came in"
+# ... and one its model started there: the whole of its result (live, 25 Dec 2026). It goes on past
+# the answer's last words, and a read of its shell says how it ended, as of one moved.
+STARTED_ASIDE = re.compile(r"<command started in background with shellId: (\d+)>")
+STARTED_SAID = "Copilot started it in the background: it goes on there"
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
@@ -3990,21 +3994,25 @@ def _moved_aside(said: str) -> re.Match[str] | None:
 def _ran(
     call_id: str, given: dict, said: str, data: dict, unasked: bool, moved: dict[str, str]
 ) -> dict:
-    """A shell call of Copilot's as its tool returned. One moved to the background (`MOVED`) goes
-    on: its shell is kept in `moved`, for `_read_to_end`. Never one with an exit code: that line is
-    then only what the command printed."""
+    """A shell call of Copilot's as its tool returned. One moved to the background (`MOVED`), or
+    started there (`STARTED_ASIDE`), goes on: its shell is kept in `moved`, for `_read_to_end`.
+    Never one with an exit code: that line is then only what the command printed."""
     code = _exit_code(said, data)
     if code is None and (aside := _moved_aside(said)):
         moved[aside[1]] = call_id
         why = MOVED_WHY if MOVED_FOR in said[aside.start() :] else ""
         said, status = said[: aside.start()] + MOVED_SAID.format(why=why), "background"
+    elif code is None and (aside := STARTED_ASIDE.fullmatch(said.strip())):
+        moved[aside[1]] = call_id
+        said, status = STARTED_SAID, "background"
     else:
         # Its shell ends what it ran with the code (EXIT_CODE): one it ran to its end with none
         # did not end as it should, and is no success on record. One still running - started
-        # async, or past its first wait, its shell id said without "completed" - is not known
+        # detached, or past its first wait, its shell id said without "completed" - is not known
         # yet, so not failed.
-        # shortcut: async and "still running" are read off the SDK's `mode` and a bare
-        # `<shellId: N` trailer, not measured; measure them live.
+        # shortcut: an async one that says no `STARTED_ASIDE`, a detached one and "still running"
+        # are read off the SDK's `mode` and a bare `<shellId: N` trailer, not measured; measure
+        # them live.
         running = (
             given.get("mode") == "async"
             or bool(given.get("detach"))
@@ -4027,7 +4035,7 @@ def _ran(
 
 
 def _read_to_end(name: str, given: dict, said: str, moved: dict[str, str]) -> list[dict]:
-    """The end of a command Copilot moved to the background (`_ran`), where this is its read of that
+    """The end of a command Copilot has in the background (`_ran`), where this is its read of that
     shell and says its exit code; [] for anything else."""
     shell, end = str(given.get("shellId", "")), EXIT_CODE.search(said)
     if name not in COPILOT_FOLLOWS or shell not in moved or end is None:
