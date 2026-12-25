@@ -88,7 +88,8 @@ def test_the_model_says_only_the_words_the_subject_and_the_lines():
             "file": "notes.md",
             "start_line": 3,
             "end_line": 4,
-            "propose": True,
+            "kind": "works",
+            "detail": "Read it.\nRan it.",
             # none of these is the model's to say
             "origin": "user",
             "agent_id": "x",
@@ -99,12 +100,15 @@ def test_the_model_says_only_the_words_the_subject_and_the_lines():
             "tier": "fact",
             "decided_by": "user",
             "checked_how": "read",
-            "wants_core": True,
+            "propose": True,
             "id": "mine",
         }
     )
-    assert asked == kept.Asked(FACT, "Greeting", "greeting", "notes.md", 3, 4, True)
+    assert asked == kept.Asked(
+        FACT, "Greeting", "greeting", "notes.md", 3, 4, "works", "Read it.\nRan it."
+    )
     assert kept.plan_remember({"text": FACT, "file": "a.md", "start_line": 2}).end == 2
+    assert kept.plan_remember({"text": FACT, "kind": "rumour"}).kind is None  # (not known)
     for bad in (
         {"text": FACT, "start_line": 1},  # lines of nothing
         {"text": FACT, "file": "a.md"},  # a file, and no lines
@@ -112,7 +116,8 @@ def test_the_model_says_only_the_words_the_subject_and_the_lines():
         {"text": FACT, "file": "a.md", "start_line": True},
         {"text": FACT, "file": "a.md", "start_line": "3"},
         {"text": FACT, "file": 3, "start_line": 1},
-        {"text": FACT, "propose": "yes"},
+        {"text": FACT, "detail": 3},
+        {"text": "x" * (kept.MAX_SENTENCE + 1)},
     ):
         with pytest.raises(kept.Refused):
             kept.plan_remember(bad)

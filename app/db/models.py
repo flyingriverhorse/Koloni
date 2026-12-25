@@ -959,11 +959,10 @@ class ShownFile(Base):
 
 
 class Memory(Base):
-    """Something kept for later turns of a project: a note in the journal (searched, never
-    handed out unasked) or a fact in the core (given to every agent that starts work).
-    The model says only the text, the subject and the file lines it rests on; every other
-    field here is written by KOLONİ. Nothing is deleted: a record is superseded or
-    rejected, and who decided that and when stays on it."""
+    """Something kept for later turns of a project (`app.memory`): a sentence an agent learned, or
+    the user's. The model says only the text, the subject, the kind, the detail and the file lines
+    it rests on; every other field here is written by KOLONİ. Nothing is deleted: a record is
+    superseded or rejected, and who decided that and when stays on it."""
 
     __tablename__ = "memories"
     __table_args__ = (
@@ -979,16 +978,16 @@ class Memory(Base):
     )
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
-    # "note" | "fact" | "preference": a line suggested for the user's preferences (the
-    # Orchestrator's; until 0.2.0 also the summariser's), waiting ("proposed") until the user
-    # adds it or says not now.
+    # "note": an agent's | "fact": the user's | "preference": a line suggested for the user's
+    # preferences (waiting: "proposed"), or their wish kept for this project ("active").
     tier: Mapped[str] = mapped_column(String(12))
     text: Mapped[str] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text, default=None)  # (what was tried, and when)
+    kind: Mapped[str | None] = mapped_column(String(8), default=None)  # "tried" | "works"
     # The subject, as written, and as it is compared (case and spacing evened out).
     about: Mapped[str | None] = mapped_column(String(80), default=None)
     about_key: Mapped[str | None] = mapped_column(String(80), default=None)
-    # Whose words: "user" | "agent" | "auto" - KOLONİ's own (`noted_by`); until 0.2.0 also its
-    # summariser's, a fast model given what was said in a turn - read and decided as before.
+    # Whose words: "user" | "agent" | "auto", until 0.2.1 KOLONİ's own or its summariser's.
     origin: Mapped[str] = mapped_column(String(8))
     # For an "auto" note: the model that made it, as it was asked for
     # ({"provider_name", "model_id"}). None for every other record.
@@ -1006,19 +1005,20 @@ class Memory(Base):
     source_hash: Mapped[str | None] = mapped_column(String(64), default=None)
     # What KOLONİ knows about how the source was looked at; see app.memory.
     checked_how: Mapped[str | None] = mapped_column(String(80), default=None)
-    # "active" | "proposed" (waits for the user, in effect nowhere) | "superseded" | "rejected"
+    # "active" | "proposed" (a suggestion that waits) | "superseded" | "rejected"
     status: Mapped[str] = mapped_column(String(12), default="active")
-    # The record this one took the place of - or, while "proposed", asks to.
+    # The record this one took the place of.
     supersedes_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # A note its agent put forward for the core; the user has not decided yet.
+    # Until 0.2.3: put forward for the user's yes. Read by nothing.
     wants_core: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # "user" | "agent" | "auto" (a newer note made by itself took an older one's place)
     decided_by: Mapped[str | None] = mapped_column(String(8), default=None)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
     # What that last decision was: "written" | "feedback" (the user's words at a card asking
     # for changes) | "approved" | "corrected" | "confirmed" | "restored" |
-    # "rejected" | "removed", or "replaced" for a record another one took the place of.
-    # None for a decision from before this was kept: it is not guessed.
+    # "rejected" | "removed" | "added", "replaced" for a record another one took the place of, or
+    # "waited": it still waited for a yes when none was asked any more (0.2.3).
+    # None: not on record.
     decided_how: Mapped[str | None] = mapped_column(String(12), default=None)
     # Written in a turn nobody was watching.
     unattended: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

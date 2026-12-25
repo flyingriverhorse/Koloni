@@ -60,9 +60,9 @@ def test_words_shown_that_name_a_push_never_become_a_rule(make_client, wait_run,
     client, pid, _told = asked(
         make_client, wait_run, project_dir, content, "push to origin main", scope="project"
     )
-    (waiting,) = memory(client, pid)["suggestions"]
-    assert waiting["noted_by"]["sentence"] is None
-    added = client.post(f"/api/memory/{waiting['id']}/add-to-rules")
+    (kept_line,) = memory(client, pid)["from_words"]
+    assert kept_line["noted_by"]["sentence"] is None
+    added = client.post(f"/api/memory/{kept_line['id']}/move", json={"to": "project"})
     assert (added.status_code, added.json()["detail"]) == (409, preference_words.ONLY_OWN)
     assert (memory(client, pid)["rules_saved"], rules_file(project_dir)) == (None, None)
 

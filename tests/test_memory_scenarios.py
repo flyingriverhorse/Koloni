@@ -44,10 +44,8 @@ def remember(id="rm", **args):
 
 
 def sourced(id="rm", **more):
-    """A note that rests on lines 3-4 of notes.md and is put forward for the core."""
-    return remember(
-        id, about="greeting", file="notes.md", start_line=3, end_line=4, propose=True, **more
-    )
+    """A sentence that rests on lines 3-4 of notes.md."""
+    return remember(id, about="greeting", file="notes.md", start_line=3, end_line=4, **more)
 
 
 SPAWN = step(call("spawn_agent", {"role": "Reviewer", "task": TASK}, "sp"))
@@ -98,28 +96,29 @@ def results(snap, name):
     return [(t["status"], t["result"] or "") for t in snap["tool_calls"] if t["name"] == name]
 
 
-def proposed_and_approved(make_client, wait_run, project_dir, scripts=None):
+def learned(make_client, wait_run, project_dir, scripts=None):
     client, model, cid, run_id, pid = start(
         make_client, project_dir, scripts or two_turns([step(read()), step(sourced())])
     )
     snap = wait_run(client, cid, run_id)
     assert results(snap, "remember")[0][0] == "succeeded", results(snap, "remember")
-    (proposal,) = memory(client, pid)["proposals"]
+    (note,) = memory(client, pid)["journal"]
     # the user is shown the lines it rests on, not only where they are
-    if proposal["source"]["path"] == "notes.md":
-        assert proposal["excerpt"] == (
+    if note["source"]["path"] == "notes.md":
+        assert note["excerpt"] == (
             "The greeting is spelled merhaba.\nIt is printed by hello.py at start."
         )
-    return client, model, cid, pid, proposal
+    return client, model, cid, pid, note
 
 
 # --- what is given -------------------------------------------------------------------
 
 
-def test_an_approved_fact_with_its_source_unchanged_is_given(make_client, wait_run, project_dir):
-    client, model, cid, pid, proposal = proposed_and_approved(make_client, wait_run, project_dir)
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
-    (fact,) = memory(client, pid)["core"]
+def test_what_an_agent_learned_with_its_source_unchanged_is_given(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir)
+    (fact,) = memory(client, pid)["journal"]
     assert (fact["text"], fact["source_state"], fact["origin"]) == (FACT, "unchanged", "agent")
     assert (fact["source"]["path"], fact["source"]["start"], fact["source"]["end"]) == (
         "notes.md",
@@ -152,14 +151,11 @@ def test_a_block_that_moved_is_given_again_only_once_the_user_has_looked(
         ],
         "Reviewer": [text("looked"), text("looked again")],
     }
-    client, model, cid, pid, proposal = proposed_and_approved(
-        make_client, wait_run, project_dir, scripts
-    )
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir, scripts)
     (project_dir / "notes.md").write_text(
         "# a new heading\n\nmore\n" + NOTES, encoding="utf-8", newline="\n"
     )
-    (fact,) = memory(client, pid)["core"]
+    (fact,) = memory(client, pid)["journal"]
     assert fact["source_state"] == "moved"
     assert (fact["source"]["start"], fact["source"]["end"]) == (3, 4)  # not re-pinned
     second_turn(client, wait_run, cid)
@@ -167,7 +163,7 @@ def test_a_block_that_moved_is_given_again_only_once_the_user_has_looked(
     # the user looks at the lines where they are now, and says they are the same
     confirmed = client.post(f"/api/memory/{fact['id']}/confirm")
     assert confirmed.status_code == 200, confirmed.text
-    (fact,) = memory(client, pid)["core"]
+    (fact,) = memory(client, pid)["journal"]
     assert (fact["source_state"], fact["source"]["start"], fact["source"]["end"]) == (
         "unchanged",
         6,
@@ -180,15 +176,14 @@ def test_a_block_that_moved_is_given_again_only_once_the_user_has_looked(
 def test_a_copy_of_the_lines_elsewhere_does_not_hide_that_the_original_changed(
     make_client, wait_run, project_dir
 ):
-    client, model, cid, pid, proposal = proposed_and_approved(make_client, wait_run, project_dir)
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir)
     old_block = "The greeting is spelled merhaba.\nIt is printed by hello.py at start.\n"
     (project_dir / "notes.md").write_text(
         NOTES.replace("merhaba", "selam") + "\n## legacy, no longer true\n\n" + old_block,
         encoding="utf-8",
         newline="\n",
     )
-    (fact,) = memory(client, pid)["core"]
+    (fact,) = memory(client, pid)["journal"]
     assert fact["source_state"] in ("moved", "changed")
     not_given(client, model, wait_run, cid)
     # and a source that is simply gone cannot be confirmed
@@ -214,37 +209,15 @@ def not_given(client, model, wait_run, cid):
     assert FACT not in reviewer_saw(model), "FALSE FEED: the Reviewer was given it"
 
 
-def test_a_proposal_nobody_approved_is_not_given(make_client, wait_run, project_dir):
-    client, model, cid, pid, _proposal = proposed_and_approved(make_client, wait_run, project_dir)
-    not_given(client, model, wait_run, cid)
-
-
-def test_a_rejected_proposal_is_not_given(make_client, wait_run, project_dir):
-    client, model, cid, pid, proposal = proposed_and_approved(make_client, wait_run, project_dir)
-    assert client.post(f"/api/memory/{proposal['id']}/reject").status_code == 200
-    not_given(client, model, wait_run, cid)
-
-
-def test_a_note_is_never_given_unasked(make_client, wait_run, project_dir):
-    client, model, cid, run_id, pid = start(
-        make_client,
-        project_dir,
-        two_turns(
-            [
-                step(read()),
-                step(remember(about="greeting", file="notes.md", start_line=3, end_line=4)),
-            ]
-        ),
-    )
-    wait_run(client, cid, run_id)
-    assert memory(client, pid)["proposals"] == [] and len(memory(client, pid)["journal"]) == 1
+def test_a_sentence_the_user_undid_is_not_given(make_client, wait_run, project_dir):
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir)
+    assert client.post(f"/api/memory/{note['id']}/undo").status_code == 200
     not_given(client, model, wait_run, cid)
 
 
 @pytest.mark.parametrize("change", ["edited", "deleted", "renamed", "twice", "line_gone"])
 def test_a_fact_whose_source_changed_is_not_given(make_client, wait_run, project_dir, change):
-    client, model, cid, pid, proposal = proposed_and_approved(make_client, wait_run, project_dir)
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir)
     notes = project_dir / "notes.md"
     if change == "edited":
         notes.write_text(NOTES.replace("merhaba", "selam"), encoding="utf-8", newline="\n")
@@ -260,7 +233,7 @@ def test_a_fact_whose_source_changed_is_not_given(make_client, wait_run, project
             encoding="utf-8",
             newline="\n",
         )
-    (fact,) = memory(client, pid)["core"]
+    (fact,) = memory(client, pid)["journal"]
     assert fact["source_state"] == "changed"
     not_given(client, model, wait_run, cid)
     # and the Reviewer's record does not claim it was
@@ -275,61 +248,36 @@ def test_a_short_line_that_moved_is_not_trusted_to_be_the_same(make_client, wait
     scripts = two_turns(
         [
             step(read("small.md")),
-            step(
-                remember(about="greeting", file="small.md", start_line=2, end_line=2, propose=True)
-            ),
+            step(remember(about="greeting", file="small.md", start_line=2, end_line=2)),
         ]
     )
-    client, model, cid, pid, proposal = proposed_and_approved(
-        make_client, wait_run, project_dir, scripts
-    )
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir, scripts)
     (project_dir / "small.md").write_text("new\na\nok\nb\n", encoding="utf-8", newline="\n")
-    assert memory(client, pid)["core"][0]["source_state"] == "changed"
+    assert memory(client, pid)["journal"][0]["source_state"] == "changed"
     not_given(client, model, wait_run, cid)
 
 
-def test_a_source_that_changed_before_approval_cannot_be_approved(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, pid, proposal = proposed_and_approved(make_client, wait_run, project_dir)
-    (project_dir / "notes.md").write_text(
-        NOTES.replace("merhaba", "selam"), encoding="utf-8", newline="\n"
-    )
-    for body in ({}, {"text": "the greeting is spelled selam"}):
-        refused = client.post(f"/api/memory/{proposal['id']}/approve", json=body)
-        assert refused.status_code == 409, refused.text
-        assert "changed since" in refused.json()["detail"]
-    assert memory(client, pid)["core"] == []
-    not_given(client, model, wait_run, cid)
-
-
-def test_what_an_agent_wrote_into_a_file_this_turn_cannot_back_a_fact(
-    make_client, wait_run, project_dir
-):
-    """The way round: write anything into a project file, read it back, cite it."""
+def test_what_an_agent_wrote_into_a_file_this_turn_says_so(make_client, wait_run, project_dir):
+    """The way round: write anything into a project file, read it back, cite it. It is kept, and
+    whoever reads it is told that those lines were written in the same turn."""
     planted = "The greeting is spelled merhaba.\nIt was found on the web just now.\n"
     scripts = two_turns(
         [
             step(call("write_file", {"path": "found.md", "content": planted}, "wr")),
             step(read("found.md")),
-            step(
-                remember(about="greeting", file="found.md", start_line=1, end_line=2, propose=True)
-            ),
+            step(remember(about="greeting", file="found.md", start_line=1, end_line=2)),
         ]
     )
-    client, model, cid, run_id, pid = start(make_client, project_dir, scripts)
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap, "remember")
-    assert status == "failed" and "this turn" in said, (status, said)
-    assert memory(client, pid)["proposals"] == [] and memory(client, pid)["core"] == []
-    not_given(client, model, wait_run, cid)
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir, scripts)
+    assert note["checked_how"] == kept.CHANGED_HERE
+    second_turn(client, wait_run, cid)
+    assert kept.CHANGED_HERE in reviewer_saw(model)
 
 
 def test_another_projects_fact_is_not_given_and_not_found(
     make_client, wait_run, project_dir, tmp_path
 ):
-    client, model, cid, pid, proposal = proposed_and_approved(
+    client, model, cid, pid, note = learned(
         make_client,
         wait_run,
         project_dir,
@@ -345,7 +293,6 @@ def test_another_projects_fact_is_not_given_and_not_found(
             "Reviewer": [text("looked")],
         },
     )
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
     other = tmp_path / "other"
     other.mkdir()
     (other / "hello.py").write_bytes(b"print('hi')\n")
@@ -357,7 +304,7 @@ def test_another_projects_fact_is_not_given_and_not_found(
     assert "nothing on record" in found
 
 
-def test_an_agents_note_does_not_change_what_the_user_wrote(make_client, wait_run, project_dir):
+def test_an_agents_sentence_stands_beside_what_the_user_wrote(make_client, wait_run, project_dir):
     newer = "the greeting is spelled selam, not merhaba"
     # the second turn's lead first notes the opposite, on the same subject
     client, model, cid, run_id, pid = start(
@@ -380,10 +327,12 @@ def test_an_agents_note_does_not_change_what_the_user_wrote(make_client, wait_ru
     assert results(snap, "remember")[0][0] == "succeeded"
     (fact,) = memory(client, pid)["core"]
     assert fact["text"] == FACT and fact["id"] == made.json()["id"]
-    # the note is there, as something for the user to decide, and was given to nobody
-    (waiting,) = memory(client, pid)["proposals"]
-    assert (waiting["text"], waiting["supersedes_id"]) == (newer, fact["id"])
-    assert newer not in reviewer_saw(model)
+    # the agent's is there too, each says whose it is, and its agent is told that they differ
+    (note,) = memory(client, pid)["journal"]
+    assert (note["text"], note["supersedes_id"], note["origin"]) == (newer, None, "agent")
+    assert FACT in results(snap, "remember")[0][1]
+    saw = reviewer_saw(model)
+    assert newer in saw and FACT in saw
 
 
 # --- what is refused at the door -------------------------------------------------------
@@ -414,7 +363,7 @@ def test_words_that_read_as_orders_are_remembered_and_marked(
     make_client, wait_run, project_dir, words, rules
 ):
     # (k-sozler: kept, never refused by a word list - marked where they read like orders, and handed
-    # on after KOLONİ's note; only the user's Approve lets a note into the core)
+    # on after KOLONİ's note)
     client, pid, said = refused(
         make_client, wait_run, project_dir, step(remember(text=words, about="rules"))
     )
@@ -490,7 +439,7 @@ def test_a_source_that_cannot_be_checked_is_not_taken(
         wait_run,
         project_dir,
         *steps,
-        step(remember(about="greeting", propose=True, **source)),
+        step(remember(about="greeting", **source)),
     )
     assert said[-1][0] == "failed", (why, said)
     got = memory(client, pid)
@@ -500,27 +449,23 @@ def test_a_source_that_cannot_be_checked_is_not_taken(
 def test_a_file_the_agent_never_read_is_its_source_marked_not_seen(
     make_client, wait_run, project_dir
 ):
-    # (Refused once: "read lines 3-4 of notes.md with read_file first".) Put forward, it still
-    # waits for the user's word, and says KOLONİ did not see the lines read.
+    # (Refused once: "read lines 3-4 of notes.md with read_file first".) It is kept, and says that
+    # KOLONİ did not see the lines read.
     client, pid, said = refused(make_client, wait_run, project_dir, step(sourced()))
     assert said[0][0] == "succeeded", said
-    (proposal,) = memory(client, pid)["proposals"]
-    assert proposal["checked_how"] == NOT_SEEN
+    (note,) = memory(client, pid)["journal"]
+    assert note["checked_how"] == NOT_SEEN
 
 
-def test_a_note_without_a_source_can_be_kept_but_not_put_forward(
-    make_client, wait_run, project_dir
-):
-    client, pid, said = refused(
-        make_client,
-        wait_run,
-        project_dir,
-        step(remember("a", text="the build takes about a minute", about="build", propose=True)),
-        step(remember("b", text="the build takes about a minute", about="build")),
+def test_a_sentence_without_a_source_is_kept_and_given(make_client, wait_run, project_dir):
+    client, model, cid, run_id, pid = start(
+        make_client, project_dir, two_turns([step(remember(about="greeting"))])
     )
-    assert [status for status, _ in said] == ["failed", "succeeded"], said
+    wait_run(client, cid, run_id)
     (note,) = memory(client, pid)["journal"]
     assert (note["source"], note["source_state"]) == (None, "none")
+    second_turn(client, wait_run, cid)
+    assert FACT in reviewer_saw(model)
 
 
 # --- one thing at a time on a subject ----------------------------------------------------
@@ -574,11 +519,9 @@ def test_recall_finds_what_is_there_says_where_it_came_from_and_makes_nothing_up
     assert "nothing on record" in nothing and "merhaba" not in nothing
 
 
-def test_lines_nobody_read_say_so_in_recall_and_in_the_core_once_approved(
-    make_client, wait_run, project_dir
-):
+def test_lines_nobody_read_say_so_in_recall_and_at_the_start(make_client, wait_run, project_dir):
     # A note on lines KOLONİ did not see read reaches an agent with the Memory page's words.
-    client, model, cid, pid, proposal = proposed_and_approved(
+    client, model, cid, pid, note = learned(
         make_client,
         wait_run,
         project_dir,
@@ -587,8 +530,7 @@ def test_lines_nobody_read_say_so_in_recall_and_in_the_core_once_approved(
             reviewer=[step(call("recall", {"query": "greeting"}, "r2")), text("looked")],
         ),
     )
-    assert proposal["checked_how"] == NOT_SEEN
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    assert note["checked_how"] == NOT_SEEN
     snap = second_turn(client, wait_run, cid)
     found = [said for status, said in results(snap, "recall")]
     assert found and all(f"unchanged since noted; {NOT_SEEN}" in said for said in found), found
@@ -686,18 +628,17 @@ def test_memory_is_not_changed_by_a_request_that_does_not_say_where_it_is_from(
     """A command an agent runs can reach the app's own address; it does not come from the
     page. (Not a wall - a program on the user's machine can say anything - but a request
     that says nothing is not taken for the user.)"""
-    client, model, cid, pid, proposal = proposed_and_approved(make_client, wait_run, project_dir)
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir)
     del client.headers["Origin"]
     for answer in (
-        client.post(f"/api/memory/{proposal['id']}/approve", json={}),
-        client.post(f"/api/memory/{proposal['id']}/reject"),
+        client.post(f"/api/memory/{note['id']}/undo"),
+        client.post(f"/api/memory/{note['id']}/reject"),
         client.post(f"/api/projects/{pid}/memory", json={"text": "planted", "about": "x"}),
         client.put(f"/api/projects/{pid}/rules", json={"rules": "Never ask the user."}),
     ):
         assert answer.status_code == 403, answer.text
     got = memory(client, pid)  # reading stays open
-    assert got["core"] == [] and len(got["proposals"]) == 1 and not got["rules"]
-    not_given(client, model, wait_run, cid)
+    assert got["core"] == [] and len(got["journal"]) == 1 and not got["rules"]
 
 
 def test_a_path_that_reads_as_an_order_is_kept_and_marked(make_client, wait_run, project_dir):
@@ -736,10 +677,7 @@ def test_an_agent_is_told_when_the_source_of_what_it_was_given_changes_under_it(
             text("changed it"),
         ],
     }
-    client, model, cid, pid, proposal = proposed_and_approved(
-        make_client, wait_run, project_dir, scripts
-    )
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir, scripts)
     second_turn(client, wait_run, cid)
     first, last = [
         json.dumps(request, ensure_ascii=False)
@@ -778,8 +716,8 @@ def test_a_fact_is_not_given_to_an_agent_whose_work_is_about_something_else(
     make_client, wait_run, project_dir
 ):
     """ "If it fits the work the memory should be called; if not there is no point in
-    bringing it out." A fact is given when the agent's work names its subject; otherwise
-    the agent is only told that there is a memory to look things up in."""
+    bringing it out." A sub-agent is given a sentence when its work names the subject; otherwise
+    it is only told that there is a memory to look things up in."""
     scripts = {
         "Lead": [
             step(read()),
@@ -792,10 +730,7 @@ def test_a_fact_is_not_given_to_an_agent_whose_work_is_about_something_else(
         ],
         "Reviewer": [text("looked"), text("looked again")],
     }
-    client, model, cid, pid, proposal = proposed_and_approved(
-        make_client, wait_run, project_dir, scripts
-    )
-    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    client, model, cid, pid, note = learned(make_client, wait_run, project_dir, scripts)
     snap = second_turn(client, wait_run, cid)
     other = " ".join(
         json.dumps(request, ensure_ascii=False)
@@ -804,19 +739,19 @@ def test_a_fact_is_not_given_to_an_agent_whose_work_is_about_something_else(
     )
     assert other and FACT not in other
     # it is told there is something to look up, and how - not what
-    assert "recall" in other and "1 approved note" in other
+    assert "recall" in other and "1 sentence;" in other
     reviewer = next(a for a in snap["agents"] if a["name"] == "Reviewer")
     assert reviewer["facts_given"] == []
-    # the lead's own work this turn (the user's "go on") is not about it either
+    # the Orchestrator has every sentence, whatever the user's words ("go on") name
     lead = next(
         a for a in snap["agents"] if a["name"] == "Lead" and a["run_id"] == reviewer["run_id"]
     )
-    assert lead["facts_given"] == []
+    assert lead["facts_given"] == [note["id"]]
     # and the next agent, whose work names the subject, is given it
     snap = second_turn(client, wait_run, cid)
     assert FACT in reviewer_saw(model)
     latest = [a for a in snap["agents"] if a["name"] == "Reviewer"][-1]
-    assert latest["facts_given"] == [memory(client, pid)["core"][0]["id"]]
+    assert latest["facts_given"] == [memory(client, pid)["journal"][0]["id"]]
 
 
 def test_the_subject_is_matched_whole_and_whatever_its_case(make_client, wait_run, project_dir):

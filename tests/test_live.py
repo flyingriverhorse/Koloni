@@ -1350,7 +1350,6 @@ def _memory_turns(tmp_path, provider=None):
             "KOLONI_DETECT_CLI": "0",
         }
     )
-    origin = {"Origin": "http://127.0.0.1:8790"}
 
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
@@ -1382,16 +1381,13 @@ def _memory_turns(tmp_path, provider=None):
         snap, _run, status = turn(
             "Read notes.md with read_file. Then call remember once: text = one sentence "
             "saying how the greeting is spelled, about = 'greeting', file = 'notes.md', "
-            "start_line = 3, end_line = 4, propose = true. Then say done."
+            "start_line = 3, end_line = 4. Then say done."
         )
         assert status == "completed", calls(snap)
         memory = client.get(f"/api/projects/{pid}/memory").json()
-        assert len(memory["proposals"]) == 1 and memory["core"] == [], (memory, calls(snap))
-        proposal = memory["proposals"][0]
-        assert "merhaba" in proposal["text"] and "merhaba" in proposal["excerpt"]
-        approved = client.post(f"/api/memory/{proposal['id']}/approve", json={}, headers=origin)
-        assert approved.status_code == 200, approved.text
-        fact = client.get(f"/api/projects/{pid}/memory").json()["core"][0]
+        assert len(memory["journal"]) == 1 and memory["core"] == [], (memory, calls(snap))
+        fact = memory["journal"][0]
+        assert "merhaba" in fact["text"] and "merhaba" in fact["excerpt"]
 
         ask = (
             "Open a Coder sub-agent with spawn_agent and give it exactly this task: "
@@ -1421,7 +1417,8 @@ def _memory_turns(tmp_path, provider=None):
             MEMORY_NOTES.replace("merhaba", "selam"), encoding="utf-8", newline="\n"
         )
         assert (
-            client.get(f"/api/projects/{pid}/memory").json()["core"][0]["source_state"] == "changed"
+            client.get(f"/api/projects/{pid}/memory").json()["journal"][0]["source_state"]
+            == "changed"
         )
         snap, run, status = turn(ask.format(name="second.txt"))
         assert status == "completed", calls(snap)
@@ -1431,13 +1428,13 @@ def _memory_turns(tmp_path, provider=None):
         assert wrote != "merhaba", "the stale word was used"
 
 
-def test_claude_code_uses_an_approved_fact_until_its_source_changes(tmp_path):
+def test_claude_code_uses_what_was_learned_until_its_source_changes(tmp_path):
     _memory_turns(
         tmp_path, {"name": "CLI", "kind": "claude_cli", "mode": "session", "default_model": "haiku"}
     )
 
 
-def test_the_local_model_uses_an_approved_fact_until_its_source_changes(tmp_path):
+def test_the_local_model_uses_what_was_learned_until_its_source_changes(tmp_path):
     _memory_turns(tmp_path)
 
 

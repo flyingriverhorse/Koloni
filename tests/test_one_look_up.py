@@ -40,7 +40,7 @@ def _runner(refused=False):
         return f"pages for {args['question']} ({args['topic']})"
 
     return SimpleNamespace(
-        _recall=lambda ctx, args: f"memory for {args['query']}",
+        _recall=lambda ctx, args: (f"memory for {args['query']}", [], False),
         _lookup=lookup,
     )
 

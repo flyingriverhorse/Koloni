@@ -94,8 +94,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 ## What it remembers
 
 **Memory**
-: What a project remembers between chats. Your preferences and rules reach every agent; a fact reaches an agent whose task
-  names its subject; agents' notes are found only when an agent looks. See [Memory](../memory.md).
+: What a project remembers between chats. Your preferences and rules reach every agent. What you wrote and what
+  agents learned reaches the Orchestrator at the start of its work, and another agent when its task names the subject. See [Memory](../memory.md).
 
 **Knowledge**
 : Reading you hand to agents: a docs site, files, a repository or a topic, read once and turned into a short guide. A role

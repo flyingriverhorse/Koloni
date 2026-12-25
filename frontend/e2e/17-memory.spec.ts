@@ -24,7 +24,7 @@ async function openWindowOf(page: Page, name: RegExp) {
   return page.getByRole('region', { name: 'Agent window' })
 }
 
-test('an agent notes a fact from a file, you approve it, later agents are given it - until the file changes', async ({
+test('an agent writes down what it learned from a file, the chat says so, later agents are given it - until the file changes', async ({
   page,
 }) => {
   await openFreshConversation(page)
@@ -32,52 +32,34 @@ test('an agent notes a fact from a file, you approve it, later agents are given 
   // K-shared-bagli: the part memory played is a row on the card of whoever used it.
   const memoryNodes = page.locator('.shared-row').filter({ has: page.locator('.shared-kind-memory') })
 
-  // Turn 1: the lead reads settings.txt, notes what it says with that line as the source,
-  // and puts the note forward for the core.
+  // Turn 1: the lead reads settings.txt and writes down what it says, with that line as the source.
   await page.getByLabel('Message', { exact: true }).fill('note the port')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Noted where the port is set. It waits for you.')).toBeVisible({ timeout: 15_000 })
+  await expect(chat.getByText('Noted where the port is set.')).toBeVisible({ timeout: 15_000 })
   // Nobody was given anything, one note was written: the Lead's, on the card beside it - on hover, who wrote what.
   await expect(memoryNodes).toHaveCount(1)
   await expect(memoryNodes).toHaveText('memory1 written')
-  await expect(memoryNodes).toHaveAttribute('title', `Orchestrator: ${FACT} · settings.txt:2-2 · put forward`)
+  await expect(memoryNodes).toHaveAttribute('title', `Orchestrator: ${FACT} · settings.txt:2-2`)
 
-  // The Memory page has it in the box of what waits for your word, with its source and how that stands.
+  // The chat says it in its own row: See unfolds the record.
+  const learned = chat.getByRole('note').filter({ hasText: 'Learned: ' })
+  await expect(learned).toContainText(FACT)
+  await learned.getByRole('button', { name: 'See' }).click()
+  await expect(learned).toContainText('settings.txt:2-2')
+
+  // The Memory page has it among the agents' notes, with its source and how that stands; nothing waits for you.
   await rail(page, 'Memory').click()
-  const waiting = page.getByRole('region', { name: 'Waits for you' })
   const core = page.getByRole('region', { name: 'Facts', exact: true })
-  const proposal = waiting.getByRole('article')
-  await expect(page.getByRole('tab', { name: /^What the project knows/ })).toHaveText(
-    'What the project knows 1 waits for your word',
-  )
-  // It is in the journal too, like any note.
-  await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toContainText(
-    'put forward for the core',
-  )
-  await expect(waiting.getByRole('heading')).toHaveText('1 fact waits for your word')
-  await expect(proposal).toHaveCount(1)
-  await expect(proposal).toContainText(FACT)
-  await expect(proposal).toContainText('noted by Orchestrator')
-  await expect(proposal).toContainText('settings.txt:2-2')
-  await expect(proposal).toContainText('source unchanged since noted')
-  await expect(proposal).toContainText('read by the agent in the answer it was noted in')
-  // You are shown the line itself, not only where it is; it was not written during a turn.
-  await expect(proposal.getByRole('group', { name: 'settings.txt:2-2 as it reads now' })).toContainText(FACT)
-  await expect(proposal).not.toContainText('while agents were at work')
-  await expect(core.getByText(/Nothing is in the core yet/)).toBeVisible()
-
-  // Approved, it is in the core; nothing waits any more.
-  await proposal.getByRole('button', { name: 'Approve', exact: true }).click()
-  const fact = core.getByRole('article')
+  const fact = page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')
   await expect(fact).toHaveCount(1)
   await expect(fact).toContainText(FACT)
+  await expect(fact).toContainText('noted by Orchestrator')
   await expect(fact).toContainText('settings.txt:2-2')
   await expect(fact).toContainText('source unchanged since noted')
-  // (its box stays while the page is open, saying so, with the focus on it; the fact's cell says it is given)
-  await expect(waiting.getByText('Nothing waits for you.')).toBeFocused()
+  await expect(fact).toContainText('read by the agent in the answer it was noted in')
+  await expect(fact.getByRole('img', { name: 'given to agents' })).toBeVisible()
   await expect(page.getByRole('tab', { name: /^What the project knows/ })).toHaveText('What the project knows')
-  await expect(fact.getByRole('img', { name: 'given when the work names its subject' })).toBeVisible()
-  await expect(core.getByText(`${FACT.length} / 4 000 characters`)).toBeVisible()
+  await expect(core.getByText(/You have written nothing here yet/)).toBeVisible()
 
   // Turn 2: the lead opens a Reviewer. The request, and the task the lead writes, name the
   // fact's subject (the port), so both are given the fact when they start.
@@ -163,12 +145,12 @@ test('an agent notes a fact from a file, you approve it, later agents are given 
   await expect(inspector.getByRole('group', { name: 'Given from memory' })).toHaveCount(0)
   await own.getByRole('button', { name: 'Close agent window' }).click()
 
-  // Removed from its ⋯, the fact is not deleted: it is under History (folded) and can be taken back.
-  // (It also leaves the core empty for the tests that run after this one in the same project.)
+  // Undone in the chat, it is not deleted: it is under History (folded) and can be taken back.
+  // (It also leaves the memory empty for the tests that run after this one in the same project.)
+  await learned.getByRole('button', { name: 'Undo' }).click()
+  await expect(learned).toContainText('undone')
   await rail(page, 'Memory').click()
-  await fact.getByRole('button', { name: /^More for/ }).click()
-  await page.getByRole('menuitem', { name: 'Remove' }).click()
-  await expect(core.getByText(/Nothing is in the core yet/)).toBeVisible()
+  await expect(fact).toHaveCount(0)
   await page.locator('.memory-history > summary').click()
   const past = page
     .getByRole('region', { name: 'Removed / replaced' })

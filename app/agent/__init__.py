@@ -3257,8 +3257,7 @@ class AgentRunner(
         elif request.name == "read_notes":
             status, output = "succeeded", self._read_notes(ctx)
         elif request.name == "remember":
-            # What is kept rests on the project's files, not on a copy's.
-            status, output = "succeeded", self._remember(ctx, Workspace(ctx.folder), args)
+            status, output = "succeeded", self._remember(ctx, ws, args)
         elif request.name in BACKLOG_TOOLS:
             status, output = "succeeded", self._backlog(ctx, request.name, args)
         elif request.name == "show":

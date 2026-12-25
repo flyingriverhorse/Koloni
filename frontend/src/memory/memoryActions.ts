@@ -5,6 +5,7 @@ import type { Scope } from './memoryText'
 /** The store's actions on the open project's memory (moved out of `AppStore` to keep the store's file in its size). */
 export interface MemoryActions {
   /** The user's decisions on the memory; each throws ApiError, and the memory is read again. */
+  // shortcut: nothing is approved since 0.2.3 (its route is gone); goes once ready/ReadyViews.tsx no longer names it.
   approveMemory(memoryId: string, text?: string): Promise<void>
   rejectMemory(memoryId: string): Promise<void>
   restoreMemory(memoryId: string): Promise<void>

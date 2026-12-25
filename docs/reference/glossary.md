@@ -65,7 +65,7 @@ KOLONİ's own words, as they appear on screen.
   Experimental). See [Your computer](../tools/computer.md).
 
 **Core**
-: The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
+: The facts in a project's memory: what you wrote yourself, and what you approved before 0.2.3. See [Memory](../memory.md).
 
 **Decided for you**
 : The list of what was decided without asking you: the Orchestrator's noted decisions ("Decided: …"), work it took in,
@@ -82,8 +82,8 @@ KOLONİ's own words, as they appear on screen.
   What it may do is on its tiles, as for any role.
 
 **Fact**
-: A short piece of memory that you approved or wrote, usually pointing to lines of a file. It is
-  given to an agent whose task names its subject.
+: A sentence of the project's memory that you wrote. An agent never replaces it. It is given to agents as a
+  [note](../memory.md) is.
 
 **Full access**
 : The permission level above Full auto, picked per chat: no judge and no question before a push. KOLONİ's own data
@@ -104,8 +104,7 @@ KOLONİ's own words, as they appear on screen.
   makes it done, and puts them in order. See [To-do](../automation/todo.md).
 
 **Journal**
-: The notes in a project's memory: what agents wrote while they worked. Agents find notes only
-  when they look.
+: The notes in a project's memory: what agents learned and wrote down by themselves.
 
 **Kept card**
 : A card for work kept on disk as files, not as a branch to merge, with **Take in** and **Discard**. It comes from
@@ -140,7 +139,8 @@ KOLONİ's own words, as they appear on screen.
   runs](#how-a-cli-runs).
 
 **Note**
-: A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
+: A short sentence an agent wrote with its **Remember** tool when it learned something that lasts: "Learned: …" in
+  the chat, with **Undo**. The next chats are given it. See [Memory](../memory.md).
 
 **Notebook**
 : On To-do, a story's short notes, for you to read. In a chat, the **Notes** tab: what the agents of one answer wrote
