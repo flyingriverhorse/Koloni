@@ -425,7 +425,7 @@ def test_an_old_open_comparisons_turns_are_among_those_that_still_wait(make_clie
         return {r["id"] for r in snap["runs"]}, snap["older"], snap["messages"]
 
     runs, older, messages = page()
-    assert (runs, older) == ({alpha, beta, later_id}, 2)  # (older: the two before the page)
+    assert (runs, older) == ({alpha, beta, later_id}, 0)  # (older: the two before the page)
     assert sorted(m["content"] for m in messages if m["role"] == "user") == sorted(
         [ASKED, ASKED, "later"]
     )

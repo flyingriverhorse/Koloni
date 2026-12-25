@@ -339,19 +339,25 @@ def _page(
     session: Session, runs: list[Run], turns: int, before: str | None
 ) -> tuple[list[Run], int, str | None]:
     """A long chat's page (`?turns=`): its newest `turns` turns - before run `before`, where given -
-    and, on the first page, every older one that holds what still waits (`_waits_in`) - with the
-    other answers of the messages shown (`Run.woken_by`), one picture on the canvas. How many
-    turns before the page are not sent, and the run the next page is read before."""
+    and every older one that holds what still waits (`_waits_in`) - with the other answers of the
+    messages shown (`Run.woken_by`), one picture on the canvas. How many turns are on neither this
+    page nor those read before it, and the run the next page is read before."""
     ids = [run.id for run in runs]
     if before is not None and before not in ids:
         raise HTTPException(404, "no such answer in this chat")
     end = ids.index(before) if before is not None else len(ids)
     start = max(0, end - turns)
-    waiting = _waits_in(session, runs[:start]) if before is None and start else set()
+    waiting = _waits_in(session, runs[:start]) if start else set()
     woke = {run.id: run.woken_by for run in runs if run.woken_by}
-    heads = {root_of(woke, run_id) for run_id in {*waiting, *ids[start:end]}}
-    shown = [run for run in runs[:start] if root_of(woke, run.id) in heads] + runs[start:end]
-    return shown, start, runs[start].id if start else None
+    heads = {run_id: root_of(woke, run_id) for run_id in ids}
+    here = {heads[run_id] for run_id in {*waiting, *ids[start:end]}}
+    shown = [run for run in runs[:start] if heads[run.id] in here] + runs[start:end]
+    # (the pages read before this one, from `before` on, brought the whole of their requests too)
+    known = here | {heads[run_id] for run_id in ids[end:]}
+    while start and heads[ids[start - 1]] in known:
+        start -= 1
+    older = sum(heads[run_id] not in known for run_id in ids[:start])
+    return shown, older, ids[start] if start else None
 
 
 @router.get("/conversations/{conversation_id}", response_model=SnapshotOut)
