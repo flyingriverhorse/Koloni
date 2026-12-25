@@ -17,6 +17,7 @@ const handlers = () => ({
   onSavePreferences: vi.fn().mockResolvedValue(undefined),
   onAddPreference: vi.fn().mockResolvedValue(undefined),
   onReload: vi.fn().mockResolvedValue(undefined),
+  onOlder: vi.fn().mockResolvedValue(undefined),
 })
 
 const BOX = 'Search what KOLONİ knows here'
@@ -38,6 +39,7 @@ const stale = memoryRecord('f2', {
   about: 'port',
   source: { path: 'config.ini', start: 2, end: 2 },
   source_state: 'changed',
+  source_modified: '2026-10-05T12:00:00Z',
 })
 
 test('the words for a source, a test run and a day say what is known and no more', () => {
@@ -69,6 +71,10 @@ test('a sentence’s one line says whose it is, from when, how often it was open
   expect(said({ origin: 'auto' })).toBe('KOLONİ’s summariser noted this yesterday')
   expect(said({ decided_how: 'confirmed', decided_at: '2026-10-06T09:00:00Z' })).toBe(
     'Orchestrator learned this yesterday, still true, you said today',
+  )
+  const word = { ...stale, source_state: 'confirmed' as const, decided_how: 'restored' as const }
+  expect(saidOf({ ...word, checked_how: 'the user said on 2026-10-05 that it is still true' }, now)).toMatch(
+    /, you said on .*5.* that it is still true$/,
   )
   expect(saidOf(stale, now)).toBe('config.ini changed since. Agents are not given this at the start until you look.')
   expect(saidOf({ ...stale, not_in_project: true }, now)).toMatch(
@@ -199,24 +205,29 @@ test('History, under More: what was removed or replaced can be taken back, and t
   const past = [
     memoryRecord('f9', { text: 'The port is 8000.', status: 'rejected', decided_by: 'user', decided_at: at }),
     memoryRecord('n9', { text: 'Tests: pytest.', status: 'superseded', decided_by: 'agent' }),
+    memoryRecord('n7', { text: 'Not that.', status: 'rejected', decided_by: 'user', decided_how: 'rejected' }),
     memoryRecord('n8', { text: 'Offered.', status: 'rejected', decided_by: 'auto', decided_how: 'waited' }),
   ]
   const kinds = ['rules', 'approved', 'rejected', 'removed', 'restored', 'corrected', 'confirmed', 'written'] as const
   const decisions = kinds.map((kind, n) => ({ kind, at, memory_id: `m${n}`, text: 'It is so.', about: null }))
-  render(<MemoryPage memory={projectMemory({ core: [fact], past, decisions })} {...h} />)
+  render(<MemoryPage memory={projectMemory({ core: [fact], past, past_total: 120, decisions })} {...h} />)
   expect(screen.queryByText('The port is 8000.')).toBeNull()
-  await more('History (11)')
+  await more('History (128)')
   const history = screen.getByRole('region', { name: 'History' })
   expect(screen.getByText(fact.text)).not.toBeVisible() // in the comb's place
-  const [first, second, third] = within(history).getAllByRole('article')
+  const [first, second, turned, third] = within(history).getAllByRole('article')
   expect(first).toHaveTextContent('removed by you')
   expect(second).toHaveTextContent('replaced by an agent’s newer note')
+  expect(turned).toHaveTextContent('turned down by you')
   expect(third).toHaveTextContent('was still waiting for your word')
+  // (116 older ones are not loaded)
+  await userEvent.click(within(history).getByRole('button', { name: 'Show older (116 more)' }))
+  expect(h.onOlder).toHaveBeenCalled()
   const items = within(within(history).getByRole('region', { name: 'Recent decisions' })).getAllByRole('listitem')
   expect(items.map(item => item.textContent?.split(' · ')[0])).toEqual([
     'This project’s rules changed',
     'Approved',
-    'Rejected',
+    'Turned down',
     'Removed',
     'Restored',
     'Corrected',
@@ -233,7 +244,7 @@ test('History, under More: what was removed or replaced can be taken back, and t
   // left and come back to: the refusal is still there
   await userEvent.click(within(history).getByRole('button', { name: 'Back to the comb' }))
   expect(screen.getByText(fact.text)).toBeVisible()
-  await more('History (11)')
+  await more('History (128)')
   expect(within(history).getByRole('alert')).toBeVisible()
 })
 

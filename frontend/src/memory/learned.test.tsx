@@ -7,7 +7,7 @@ import { useApp } from '../state/store'
 import { memoryRecord } from '../test-fixtures'
 import { cellAt, honey, kindOf, labelLines, layout } from './combLayout'
 import { Learned } from './Learned'
-import { proofFiles } from './memoryText'
+import { hasWords, proofFiles } from './memoryText'
 
 const day = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
 const port = memoryRecord('port', {
@@ -16,6 +16,7 @@ const port = memoryRecord('port', {
   observed_at: day(9),
   source: { path: 'settings.txt', start: 2, end: 2 },
   source_state: 'changed',
+  source_modified: day(0),
   excerpt: 'port = 8123',
 })
 const csv = memoryRecord('csv', {
@@ -101,7 +102,7 @@ test('a cell says only what is true: yours has a lid, one to look at is empty - 
   expect(cells()[0].querySelector('title')).toHaveTextContent(`CSV import: ${csv.text}`)
   expect(cells()[2].querySelector('text')).toBeNull()
   const away = screen.getByText('In a branch.', { selector: '.sentence-say' }).closest('li')!
-  expect(within(away).queryByRole('button', { name: 'Still true' })).toBeNull()
+  expect(within(away).queryByRole('button', { name: /^Still true: / })).toBeNull()
 })
 
 test('the list has what needs a look first, then the newest, each with a plain line', () => {
@@ -172,7 +173,7 @@ test('Remove is one click, with Undo; the focus goes to the next row, and back t
   const { rerender } = render(page(three, h))
   h.onReject.mockImplementation(async () => rerender(page([port, yours], h)))
   h.onRestore.mockImplementation(async () => rerender(page(three, h)))
-  await userEvent.click(within(row(csv)).getByRole('button', { name: 'Remove' }))
+  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Remove: / }))
   await waitFor(() => expect(h.onReject).toHaveBeenCalledWith('csv'))
   const said = await screen.findByText('Removed. Agents are not given it any more.')
   await waitFor(() => expect(say(yours)).toHaveFocus())
@@ -186,11 +187,11 @@ test('a refused removal is said on its row and offers no Undo; a refused Undo sa
   const h = on()
   render(page(three, h))
   h.onReject.mockRejectedValueOnce(new ApiError(409, 'this record is not in effect'))
-  await userEvent.click(within(row(csv)).getByRole('button', { name: 'Remove' }))
+  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Remove: / }))
   expect(await within(row(csv)).findByRole('alert')).toHaveTextContent('not in effect')
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   h.onRestore.mockRejectedValueOnce(new ApiError(409, 'the same words are on record already'))
-  await userEvent.click(within(row(csv)).getByRole('button', { name: 'Remove' }))
+  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Remove: / }))
   await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
   expect(await screen.findByText('the same words are on record already')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
@@ -203,7 +204,11 @@ test('with motion the honey runs out first, and the sentence goes after it', asy
   try {
     const h = on()
     render(page(three, h))
-    act(() => within(row(csv)).getByRole('button', { name: 'Remove' }).click())
+    act(() =>
+      within(row(csv))
+        .getByRole('button', { name: /^Remove: / })
+        .click(),
+    )
     expect(cells()[0]).toHaveClass('comb-gone')
     expect(h.onReject).not.toHaveBeenCalled()
     await act(() => vi.advanceTimersByTimeAsync(500))
@@ -217,10 +222,10 @@ test('with motion the honey runs out first, and the sentence goes after it', asy
 test('Correct is in the row, for an agent’s sentence too; Still true only where the file changed', async () => {
   const h = on()
   const { rerender } = render(page(three, h))
-  expect(within(row(csv)).queryByRole('button', { name: 'Still true' })).toBeNull()
-  await userEvent.click(within(row(port)).getByRole('button', { name: 'Still true' }))
+  expect(within(row(csv)).queryByRole('button', { name: /^Still true: / })).toBeNull()
+  await userEvent.click(within(row(port)).getByRole('button', { name: /^Still true: / }))
   expect(h.onConfirm).toHaveBeenCalledWith('port')
-  await userEvent.click(within(row(csv)).getByRole('button', { name: 'Correct' }))
+  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Correct: / }))
   const form = within(row(csv)).getByRole('form', { name: 'Correct the sentence' })
   expect(form).toHaveTextContent('Saved, it is yours: no agent replaces it.')
   const words = within(form).getByLabelText('Sentence')
@@ -291,4 +296,94 @@ test('an open row says what it is connected to and why; those stay lit in the co
   await userEvent.click(within(row(port)).getByRole('button', { name: 'CSV import' }))
   expect(h.onShowAll).toHaveBeenCalled()
   expect(say(csv)).toHaveFocus()
+})
+
+const edit = async (record: MemoryRecord, typed: string) => {
+  await userEvent.click(within(row(record)).getByRole('button', { name: /^Correct: / }))
+  await userEvent.type(screen.getByLabelText('Sentence'), typed)
+}
+
+test('Save with nothing changed closes the form; what was tried is shown in it as the agent’s', async () => {
+  const mine = { ...csv, origin: 'user' as const, tier: 'fact' as const }
+  render(page([mine]))
+  await userEvent.click(within(row(mine)).getByRole('button', { name: 'Correct: CSV import' }))
+  expect(screen.getByRole('form')).toHaveTextContent('in the agent’s words:1. Another encoding: failed.')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
+  // and behind the corrected sentence too
+  await userEvent.click(say(mine))
+  expect(row(mine)).toHaveTextContent('What was tried, in the agent’s words')
+})
+
+test('your words are kept while a search hides the row, and it takes no focus from the search', async () => {
+  const { rerender } = render(page(three))
+  await edit(csv, ' DRAFT')
+  act(() => (document.activeElement as HTMLElement).blur())
+  const search = document.body.appendChild(document.createElement('input'))
+  search.focus()
+  rerender(page(three, on(), 'service'))
+  expect(screen.queryByRole('form')).toBeNull()
+  rerender(page(three))
+  expect(screen.getByDisplayValue(`${csv.text} DRAFT`)).toBeInTheDocument()
+  expect(search).toHaveFocus()
+  search.remove()
+})
+
+test('replaced as you write: it says so, keeps your words, and Save goes to the new sentence', async () => {
+  const h = on()
+  const { rerender } = render(page(three, h))
+  await edit(csv, ' DRAFT')
+  const newer = memoryRecord('newer', { text: 'The header is optional.', supersedes_id: 'csv' })
+  rerender(page([newer, port, yours], h))
+  const form = within(row(newer)).getByRole('form')
+  expect(form).toHaveTextContent('This sentence was replaced as you wrote: the new one stands above.')
+  expect(within(form).getByLabelText('Sentence')).toHaveFocus()
+  h.onCorrect.mockRejectedValueOnce(new ApiError(409, 'only a sentence that is in effect can be corrected'))
+  await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+  expect(h.onCorrect).toHaveBeenLastCalledWith('newer', { text: `${csv.text} DRAFT`, about: 'CSV import' })
+  expect(await within(form).findByRole('alert')).toBeInTheDocument()
+  // gone for good: the words are still there to copy
+  rerender(page([port, yours], h))
+  expect(screen.getByRole('form')).toHaveTextContent('This sentence is no longer in effect.')
+  expect(screen.getByDisplayValue(`${csv.text} DRAFT`)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('form')).toBeNull()
+})
+
+test('Still true can be undone, and says when you said it, never that the lines are unchanged', async () => {
+  const h = on()
+  const said = {
+    ...port,
+    id: 'said',
+    supersedes_id: 'port',
+    source_state: 'confirmed' as const,
+    checked_how: 'the user said on 2026-12-26 that it is still true',
+    decided_how: 'confirmed' as const,
+    decided_at: day(0),
+  }
+  const { rerender } = render(page(three, h))
+  h.onConfirm.mockImplementation(async () => rerender(page([csv, said, yours], h)))
+  await userEvent.click(within(row(port)).getByRole('button', { name: 'Still true: port' }))
+  await waitFor(() => expect(say(said)).toHaveFocus())
+  expect(row(said)).toHaveTextContent('still true, you said today')
+  expect(within(row(said)).queryByRole('button', { name: /^Still true/ })).toBeNull()
+  await userEvent.click(say(said))
+  expect(row(said)).toHaveTextContent(/you said on .*26.* that it is still true/)
+  expect(row(said)).not.toHaveTextContent('unchanged')
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(h.onRestore).toHaveBeenCalledWith('port')
+})
+
+test('a file that is gone from the project is said to be gone, with Still true and Remove', () => {
+  const gone = { ...port, source_modified: null, excerpt: null }
+  render(page([gone]))
+  expect(row(gone)).toHaveTextContent('settings.txt is not in the project any more.')
+  expect(within(row(gone)).getByRole('button', { name: /^Still true/ })).toBeInTheDocument()
+  expect(within(row(gone)).getByRole('button', { name: /^Remove/ })).toBeInTheDocument()
+})
+
+test('the search reads İ, I and ı as i, as the server does', () => {
+  expect(hasWords('İstanbul sunucusu', 'istanbul')).toBe(true)
+  expect(hasWords('VERGİ ORANI yazılır', 'vergi oranı')).toBe(true)
 })

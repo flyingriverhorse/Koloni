@@ -10,7 +10,7 @@ import { RecordCard } from './RecordCard'
 import { ScopeButtons } from './ScopeButtons'
 
 const TOLD_MORE =
-  'The Orchestrator can keep a wish from your chat by itself, for every project or for this one. Agents see automatic additions separately until you confirm them with Keep as mine. Saving a suggested project rule always takes your approval. Full auto’s judge gets saved project rules and only the preferences you confirm.'
+  'The Orchestrator can keep a wish from your chat by itself, for every project or for this one. Agents follow what you said yourself; words you only pasted or quoted reach them marked as not confirmed by you. Keep as mine confirms a line. Saving a suggested project rule always takes your approval. Full auto’s judge gets saved project rules and only the preferences you confirm.'
 
 /** One of your texts, under its heading. `name`: what the rest of KOLONİ calls it. */
 function Part({ title, name, why, children }: { title: string; name: string; why: ReactNode; children: ReactNode }) {

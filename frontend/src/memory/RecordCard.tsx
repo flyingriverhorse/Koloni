@@ -10,6 +10,7 @@ import {
   ordersSaid,
   proofSaid,
   sourceOf,
+  triedSays,
   whereOf,
   whoWhen,
 } from './memoryText'
@@ -65,7 +66,7 @@ function Behind({ record }: { record: MemoryRecord }) {
     <>
       {record.detail && (
         <details>
-          <summary className="memory-hint">What was tried, and when it holds</summary>
+          <summary className="memory-hint">{triedSays(record)}</summary>
           <div className="memory-text" style={{ whiteSpace: 'pre-wrap' }}>
             {record.detail}
           </div>
@@ -99,7 +100,8 @@ export function RecordBody({ record }: { record: MemoryRecord }) {
       {/* (Of a fact with no file behind it - put forward from a working state - it says so on its own.) */}
       {record.checked_how && (
         <div className="memory-meta muted">
-          {record.source ? `how the file was looked at: ${checkedHow(record.checked_how)}` : record.checked_how}
+          {record.source && record.source_state !== 'confirmed' && 'how the file was looked at: '}
+          {checkedHow(record.checked_how)}
         </div>
       )}
       {change && record.source && (

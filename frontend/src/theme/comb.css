@@ -357,9 +357,11 @@
   margin: 3px 0 0;
   color: var(--muted);
   font-size: var(--text-note);
+  overflow-wrap: anywhere;
 }
 
 .sentence-facts.sentence-look,
+.sentence-edit .sentence-look,
 .sentence-do .sentence-look {
   color: var(--warn);
 }

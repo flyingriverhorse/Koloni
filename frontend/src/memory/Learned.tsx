@@ -4,7 +4,8 @@ import type { MemoryRecord } from '../api/types'
 import { Comb } from './Comb'
 import { kindOf, MOST_CELLS } from './combLayout'
 import { matches, sayId } from './memoryText'
-import { Sentence } from './Sentence'
+import { CorrectForm, Sentence } from './Sentence'
+import { useDrafts } from './useDrafts'
 
 /** How long the honey of a removed sentence takes to run out (`theme/comb.css`). */
 const DRAIN_MS = 480
@@ -27,13 +28,18 @@ interface Props {
   onShowAll: () => void
 }
 
-/** The removed sentence's Undo, until it is used, closed or the next one is removed. */
-function Removed({ onUndo, onClose }: { onUndo: () => Promise<void>; onClose: () => void }) {
+const DONE = {
+  removed: 'Removed. Agents are not given it any more.',
+  confirmed: 'Still true, as you said today. Agents are given it again.',
+}
+
+/** What was just done to a sentence, with its Undo, until that is used, closed or the next one comes. */
+function Done({ said, onUndo, onClose }: { said: string; onUndo: () => Promise<void>; onClose: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const undo = () => onUndo().then(onClose, (err: unknown) => setError(errorText(err)))
   return (
     <div className="memory-toast">
-      <span>{error ?? 'Removed. Agents are not given it any more.'}</span>
+      <span>{error ?? said}</span>
       {!error && (
         <button type="button" onClick={() => void undo()}>
           Undo
@@ -67,7 +73,8 @@ export function Learned({
   const [open, setOpen] = useState<string | null>(null)
   const [lit, setLit] = useState<string | null>(null)
   const [gone, setGone] = useState<string | null>(null)
-  const [removed, setRemoved] = useState<string | null>(null)
+  const [done, setDone] = useState<{ id: string; what: keyof typeof DONE } | null>(null)
+  const { drafts, ...draft } = useDrafts(records)
   const [all, setAll] = useState(false)
   // (One moment for the page: a sentence's age is in days.)
   const [now] = useState(() => Date.now())
@@ -119,16 +126,21 @@ export function Learned({
     setGone(id)
     await new Promise(done => setTimeout(done, calm() ? 0 : DRAIN_MS))
     try {
-      await onReject(id)
+      await draft.during(id, () => onReject(id))
       next.current = { is: one => one.id === after, block: 'nearest' }
-      setRemoved(id)
+      setDone({ id, what: 'removed' })
     } finally {
       setGone(null)
     }
   }
   const correct = async (id: string, changes: { text: string; about: string | null }) => {
     next.current = { is: one => one.supersedes_id === id, block: 'nearest' }
-    await onCorrect(id, changes)
+    await draft.during(id, () => onCorrect(id, changes))
+  }
+  const stillTrue = async (id: string) => {
+    next.current = { is: one => one.supersedes_id === id, block: 'nearest' }
+    await onConfirm(id)
+    setDone({ id, what: 'confirmed' })
   }
 
   return (
@@ -159,6 +171,12 @@ export function Learned({
           <p className="muted">Search again with another word, or add the sentence yourself.</p>
         </div>
       )}
+      {Object.entries(drafts).map(
+        ([id, one]) =>
+          one.meanwhile === 'gone' && (
+            <CorrectForm key={id} draft={one} onDraft={to => draft.change(id, to)} onCancel={() => draft.close(id)} />
+          ),
+      )}
       <ul className="sentences" aria-label="What the project learned">
         {shown.map(record => (
           <Sentence
@@ -171,7 +189,10 @@ export function Learned({
             onLit={setLit}
             onCorrect={correct}
             onRemove={remove}
-            onStillTrue={onConfirm}
+            onStillTrue={stillTrue}
+            draft={drafts[record.id]}
+            onEdit={() => draft.toggle(record)}
+            onDraft={to => draft.change(record.id, to)}
             onOpenChat={onOpenChat}
             onGo={goConnected}
           />
@@ -183,14 +204,15 @@ export function Learned({
         </button>
       )}
       <div role="status">
-        {removed && (
-          <Removed
-            key={removed}
+        {done && (
+          <Done
+            key={done.id + done.what}
+            said={DONE[done.what]}
             onUndo={async () => {
-              await onRestore(removed)
-              next.current = { is: one => one.id === removed, block: 'nearest' }
+              await onRestore(done.id)
+              next.current = { is: one => one.id === done.id, block: 'nearest' }
             }}
-            onClose={() => setRemoved(null)}
+            onClose={() => setDone(null)}
           />
         )}
       </div>

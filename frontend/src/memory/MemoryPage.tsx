@@ -30,6 +30,8 @@ interface Props {
   onSavePreferences: (text: string) => Promise<void>
   onAddPreference: (id: string, where: Scope) => Promise<void>
   onReload: () => Promise<void>
+  /** Reads more of History. */
+  onOlder: () => Promise<void>
   /** What an agent's `recall` would find for these words; left out, there is no search deeper. */
   onSearch?: (query: string) => Promise<MemorySearch>
   /** Saves what the project learned as a Markdown file; left out when there is no project. */
@@ -88,7 +90,7 @@ function Seldom({
   }
   const items = [
     {
-      name: `History (${memory.past.length + memory.decisions.length})`,
+      name: `History (${memory.past_total + memory.decisions.length})`,
       why: 'What was removed or replaced, with Take back, and the last decisions',
       act: onHistory,
     },
@@ -271,7 +273,7 @@ export function MemoryPage({ memory, error, sources = false, onPart, sourcesPart
       )}
       {history !== undefined && (
         <div hidden={!history}>
-          <History memory={memory} onRestore={on.onRestore} onBack={() => setHistory(false)} />
+          <History memory={memory} onRestore={on.onRestore} onOlder={on.onOlder} onBack={() => setHistory(false)} />
         </div>
       )}
       <div className="memory-part" hidden={history}>

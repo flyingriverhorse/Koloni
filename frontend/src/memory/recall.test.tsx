@@ -17,6 +17,7 @@ const handlers = () => ({
   onSavePreferences: vi.fn().mockResolvedValue(undefined),
   onAddPreference: vi.fn().mockResolvedValue(undefined),
   onReload: vi.fn().mockResolvedValue(undefined),
+  onOlder: vi.fn().mockResolvedValue(undefined),
 })
 
 const auto = memoryRecord('a1', {

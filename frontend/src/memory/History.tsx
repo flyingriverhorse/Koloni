@@ -30,12 +30,17 @@ function PastRecord({ record, onRestore }: { record: MemoryRecord; onRestore: (i
 export function History({
   memory,
   onRestore,
+  onOlder,
   onBack,
 }: {
   memory: ProjectMemory
   onRestore: (id: string) => Promise<void>
+  /** Reads more of what was removed or replaced. */
+  onOlder: () => Promise<void>
   onBack: () => void
 }) {
+  const { busy, ask } = useAsk()
+  const older = memory.past_total - memory.past.length
   return (
     <section className="memory-section" aria-label="History">
       <div className="memory-head">
@@ -54,6 +59,16 @@ export function History({
         {memory.past.map(record => (
           <PastRecord key={record.id} record={record} onRestore={onRestore} />
         ))}
+        {older > 0 && (
+          <button
+            type="button"
+            className="btn btn-small memory-older"
+            disabled={busy}
+            onClick={() => void ask(onOlder)}
+          >
+            Show older ({older} more)
+          </button>
+        )}
       </section>
       <section className="memory-section" aria-label="Recent decisions">
         <h4>Recent decisions</h4>

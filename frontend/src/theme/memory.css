@@ -92,6 +92,7 @@
 
 .memory-lines figcaption {
   font-size: var(--text-meta);
+  overflow-wrap: anywhere;
 }
 
 .memory-lines pre {

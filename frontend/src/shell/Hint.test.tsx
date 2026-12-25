@@ -185,6 +185,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           onSavePreferences={none}
           onAddPreference={none}
           onReload={none}
+          onOlder={none}
           onSearch={vi.fn()}
         />,
       )

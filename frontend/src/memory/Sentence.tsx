@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { MemoryRecord } from '../api/types'
 import { useApp } from '../state/store'
@@ -16,21 +16,28 @@ import {
   saidOf,
   sayId,
   summariser,
+  triedSays,
 } from './memoryText'
 import { Evidence } from './RecordCard'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
+import type { Draft } from './useDrafts'
 
 interface Props {
   record: MemoryRecord
   /** Of the open one: the sentences connected to it, the nearest first. */
   connected?: MemoryRecord[]
   open: boolean
+  /** Your correction of it, while its form is open. */
+  draft?: Draft
   now: number
   onOpen: (id: string) => void
   /** The row is pointed at, or left (null): its cell in the comb lights up. */
   onLit: (id: string | null) => void
   /** Each throws ApiError with the server's reason. */
   onCorrect: (id: string, changes: { text: string; about: string | null }) => Promise<void>
+  /** Opens the form, or closes it. */
+  onEdit: () => void
+  onDraft: (to: Partial<Draft>) => void
   onRemove: (id: string) => Promise<void>
   onStillTrue: (id: string) => Promise<void>
   onOpenChat?: (id: string) => void
@@ -75,9 +82,7 @@ function Behind({
   const chat = useApp(s => s.conversations.find(one => one.id === record.conversation_id))
   return (
     <dl className="sentence-more">
-      <Said name={record.kind === 'works' ? 'More' : 'What was tried'}>
-        {record.detail && <span className="keeps-lines">{record.detail}</span>}
-      </Said>
+      <Said name={triedSays(record)}>{record.detail && <span className="keeps-lines">{record.detail}</span>}</Said>
       <Said name="Checked with">{record.proof && proofTest(record.proof)}</Said>
       <Said name="Changed then">{record.proof && proofFiles(record.proof)}</Said>
       <Said name="Subject">{record.about ?? 'none: another agent only finds it by looking it up'}</Said>
@@ -110,39 +115,60 @@ function Behind({
   )
 }
 
-/** The sentence and its subject in your words: what is saved is yours from then on. */
-function CorrectForm({
+/** What happened to the sentence while you wrote; your words stay as they are. */
+const meanwhileSays = (draft: Draft, record?: MemoryRecord) =>
+  draft.meanwhile === 'gone' || !record
+    ? 'This sentence is no longer in effect. Your words are still here: copy them, or add them as a sentence of yours.'
+    : 'This sentence was replaced as you wrote: the new one stands above. Your words are still here, and Save puts them in its place.'
+
+/** The sentence and its subject in your words: what is saved is yours from then on. No `record`: it is gone, only your words are left. */
+export function CorrectForm({
   record,
+  draft,
+  onDraft,
   onSave,
   onCancel,
 }: {
-  record: MemoryRecord
-  onSave: Props['onCorrect']
+  record?: MemoryRecord
+  draft: Draft
+  onDraft: Props['onDraft']
+  onSave?: Props['onCorrect']
   onCancel: () => void
 }) {
   const { busy, error, ask } = useAsk()
-  const [text, setText] = useState(record.text)
-  const [about, setAbout] = useState(record.about ?? '')
   const id = useId()
+  const box = useRef<HTMLTextAreaElement>(null)
+  // It takes the focus as it opens - not from another box, as when a search that hid its row is emptied.
+  useEffect(() => {
+    if (document.activeElement?.matches('input, textarea')) return
+    box.current?.focus()
+    box.current?.setSelectionRange(box.current.value.length, box.current.value.length)
+  }, [])
   return (
     <form
       className="sentence-edit"
       aria-label="Correct the sentence"
       onSubmit={event => {
         event.preventDefault()
-        void ask(() => onSave(record.id, { text: text.trim(), about: about.trim() || null }))
+        if (record && onSave)
+          void ask(() => onSave(record.id, { text: draft.text.trim(), about: draft.about.trim() || null }))
       }}
     >
+      {draft.meanwhile && (
+        <p role="status" className="sentence-look">
+          {meanwhileSays(draft, record)}
+        </p>
+      )}
       <div className="field">
         <label htmlFor={`${id}-text`}>Sentence</label>
         <textarea
+          ref={box}
           id={`${id}-text`}
-          autoFocus
           className="input"
           rows={3}
           maxLength={MAX_TEXT}
-          value={text}
-          onChange={e => setText(e.target.value)}
+          value={draft.text}
+          onChange={e => onDraft({ text: e.target.value })}
         />
       </div>
       <div className="field">
@@ -151,18 +177,26 @@ function CorrectForm({
           id={`${id}-about`}
           className="input"
           maxLength={MAX_ABOUT}
-          value={about}
-          onChange={e => setAbout(e.target.value)}
+          value={draft.about}
+          onChange={e => onDraft({ about: e.target.value })}
         />
       </div>
+      {record?.detail && (
+        <div className="muted memory-hint">
+          What was tried stays behind it, in the agent’s words:
+          <div className="keeps-lines">{record.detail}</div>
+        </div>
+      )}
       <div className="memory-actions">
-        <button type="submit" className="btn btn-small btn-primary" disabled={busy || !text.trim()}>
-          Save
-        </button>
+        {record && (
+          <button type="submit" className="btn btn-small btn-primary" disabled={busy || !draft.text.trim()}>
+            Save
+          </button>
+        )}
         <button type="button" className="btn btn-small" disabled={busy} onClick={onCancel}>
-          Cancel
+          {record ? 'Cancel' : 'Close'}
         </button>
-        <span className="muted memory-hint">Saved, it is yours: no agent replaces it.</span>
+        {record && <span className="muted memory-hint">Saved, it is yours: no agent replaces it.</span>}
       </div>
       {error && (
         <div role="alert" className="alert">
@@ -174,11 +208,13 @@ function CorrectForm({
 }
 
 /** One sentence of the list: what it says, a plain line on it, and what can be done about it in one click. */
-export const Sentence = memo(function Sentence({ record, connected, open, now, onOpen, onLit, ...on }: Props) {
+export function Sentence({ record, connected, open, draft, now, onOpen, onLit, ...on }: Props) {
   const { busy, error, ask } = useAsk()
-  const [editing, setEditing] = useState(false)
   const kind = kindOf(record)
   const leaves = () => onLit(null)
+  const editing = draft !== undefined
+  // (A list of buttons read aloud says of which sentence each is.)
+  const of = (does: string) => `${does}: ${nameOf(record)}`
   return (
     <li
       id={rowId(record.id)}
@@ -206,16 +242,22 @@ export const Sentence = memo(function Sentence({ record, connected, open, now, o
           <button
             type="button"
             className="sentence-look"
+            aria-label={of('Still true')}
             disabled={busy}
             onClick={() => void ask(() => on.onStillTrue(record.id))}
           >
             Still true
           </button>
         )}
-        <button type="button" disabled={busy} onClick={() => setEditing(!editing)} aria-expanded={editing}>
+        <button type="button" aria-label={of('Correct')} disabled={busy} onClick={on.onEdit} aria-expanded={editing}>
           Correct
         </button>
-        <button type="button" disabled={busy} onClick={() => void ask(() => on.onRemove(record.id))}>
+        <button
+          type="button"
+          aria-label={of('Remove')}
+          disabled={busy}
+          onClick={() => void ask(() => on.onRemove(record.id))}
+        >
           Remove
         </button>
       </div>
@@ -224,8 +266,10 @@ export const Sentence = memo(function Sentence({ record, connected, open, now, o
           {error}
         </div>
       )}
-      {editing && <CorrectForm record={record} onSave={on.onCorrect} onCancel={() => setEditing(false)} />}
+      {draft && (
+        <CorrectForm record={record} draft={draft} onDraft={on.onDraft} onSave={on.onCorrect} onCancel={on.onEdit} />
+      )}
       {open && !editing && <Behind record={record} connected={connected} onOpenChat={on.onOpenChat} onGo={on.onGo} />}
     </li>
   )
-})
+}

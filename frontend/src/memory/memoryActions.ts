@@ -7,6 +7,8 @@ export interface MemoryActions {
   /** The user's decisions on the memory; each throws ApiError, and the memory is read again. */
   rejectMemory(memoryId: string): Promise<void>
   restoreMemory(memoryId: string): Promise<void>
+  /** Reads the next hundred of what is no longer in effect, from now on in each reading of this project's memory. */
+  showOlderMemory(): Promise<void>
   /** Of a source that changed or moved: still true. */
   confirmMemory(memoryId: string): Promise<void>
   correctMemory(memoryId: string, changes: { text: string; about: string | null }): Promise<void>

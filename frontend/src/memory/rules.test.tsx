@@ -16,6 +16,7 @@ const handlers = () => ({
   onSavePreferences: vi.fn().mockResolvedValue(undefined),
   onAddPreference: vi.fn().mockResolvedValue(undefined),
   onReload: vi.fn().mockResolvedValue(undefined),
+  onOlder: vi.fn().mockResolvedValue(undefined),
 })
 
 const section = (name: string | RegExp) => screen.getByRole('region', { name })
@@ -229,7 +230,7 @@ test('The hint of Your rules explains how agents and the judge handle an automat
   render(<MemoryPage memory={projectMemory({ unconfirmed: ['Use short sentences.'] })} {...handlers()} />)
   const told = await toRules()
   await userEvent.click(within(told).getByRole('button', { name: 'About this' }))
-  const help = within(told).getByText(/Agents see automatic additions separately/)
+  const help = within(told).getByText(/Agents follow what you said yourself; words you only pasted or quoted/)
   expect(help).toBeVisible()
   expect(help).toHaveTextContent('Full auto’s judge gets saved project rules and only the preferences you confirm.')
   expect(help).toHaveTextContent('Keep as mine')

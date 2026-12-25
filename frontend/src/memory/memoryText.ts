@@ -10,6 +10,7 @@ const SOURCE_SAYS: Record<MemoryRecord['source_state'], string> = {
   unchanged: 'source unchanged since noted',
   changed: 'source changed since noted: check again',
   moved: 'source moved since noted: check again',
+  confirmed: 'source changed since noted',
   none: 'no source',
   elsewhere: 'not checked here: the file is in another project',
 }
@@ -25,7 +26,14 @@ const CHECKED_SAYS: Record<string, string> = {
   'changed by an agent in the turn it was noted': 'changed by an agent in the answer it was noted in',
 }
 
-export const checkedHow = (stored: string) => CHECKED_SAYS[stored] ?? stored
+/** Your Still true on lines that are not found any more (the server's `STILL_TRUE`), with its day. */
+const YOUR_WORD = /^the user said on (\d{4}-\d\d-\d\d) that it is still true$/
+
+export const checkedHow = (stored: string) => {
+  const said = YOUR_WORD.exec(stored)
+  if (said) return `you said on ${day(`${said[1]}T12:00`)} that it is still true`
+  return CHECKED_SAYS[stored] ?? stored
+}
 
 /** The file lines a record rests on, as `file:start-end`; null when no file is behind it. */
 export function whereOf(record: Pick<MemoryRecord, 'source'>): string | null {
@@ -104,19 +112,29 @@ const WHO: Record<MemoryRecord['origin'], (record: MemoryRecord) => string> = {
   agent: record => `${record.agent_name ? titleOf(record.agent_name) : 'An agent'} learned this`,
 }
 
+/** That you said it is still true, and when. */
+function stillTrue(record: MemoryRecord, now: number): string | false {
+  if (record.decided_how === 'confirmed' && record.decided_at)
+    return `still true, you said ${ago(record.decided_at, now)}`
+  return record.source_state === 'confirmed' && checkedHow(record.checked_how ?? '')
+}
+
 /** A sentence's one plain line on the Memory page: why it is not given, or whose it is, from when, and how often it was opened. */
 export function saidOf(record: MemoryRecord, now: number): string {
   const kind = kindOf(record)
   if (kind === 'away')
     return 'It rests on an agent’s work that is not in the project yet: agents are given it once it is.'
-  if (kind === 'look')
-    return `${record.source?.path ?? 'Its file'} changed since. Agents are not given this at the start until you look.`
+  // (A file with no day of its last change cannot be read at all.)
+  if (kind === 'look') {
+    const what = record.source_modified ? 'changed since' : 'is not in the project any more'
+    return `${record.source?.path ?? 'Its file'} ${what}. Agents are not given this at the start until you look.`
+  }
   const opened = record.opened ?? 0
   return [
     `${WHO[record.origin](record)} ${ago(record.observed_at, now)}`,
     record.origin !== 'user' && record.tier === 'fact' && 'kept by you',
     record.unattended && 'with nobody watching',
-    record.decided_how === 'confirmed' && record.decided_at && `still true, you said ${ago(record.decided_at, now)}`,
+    stillTrue(record, now),
     opened > 0 && `opened ${opened} ${opened === 1 ? 'time' : 'times'}`,
   ]
     .filter(Boolean)
@@ -185,11 +203,13 @@ export function matches(record: MemoryRecord, query: string): boolean {
   )
 }
 
+/** As the server compares words (`memory._folded`): İ, I and ı are all read as i. */
+const folded = (text: string) => text.toLowerCase().replaceAll('\u0307', '').replaceAll('ı', 'i')
+
 /** Whether a text has every word of what was typed. */
 export function hasWords(text: string, query: string): boolean {
-  const hay = text.toLowerCase()
-  return query
-    .toLowerCase()
+  const hay = folded(text)
+  return folded(query)
     .split(/\s+/)
     .filter(Boolean)
     .every(word => hay.includes(word))
@@ -223,6 +243,9 @@ export const decisionId = (decision: ProjectMemory['decisions'][number]) =>
 export function leftHow(record: MemoryRecord): string {
   const when = record.decided_at ? ` · ${day(record.decided_at)}` : ''
   if (record.decided_how === 'waited') return `was still waiting for your word${when}`
+  // (A finding or a note you never let in: nothing was removed.)
+  if (record.decided_how === 'rejected')
+    return `turned down by ${record.decided_by === 'user' ? 'you' : 'an agent'}${when}`
   if (record.status === 'rejected') return `removed by ${record.decided_by === 'user' ? 'you' : 'an agent'}${when}`
   if (record.decided_by === 'agent') return `replaced by an agent’s newer note${when}`
   if (record.decided_by === 'auto') return `replaced by a newer note of KOLONİ’s summariser${when}`
@@ -241,7 +264,7 @@ const DECIDED: Record<ProjectMemory['decisions'][number]['kind'], string> = {
   corrected: 'Corrected',
   confirmed: 'Said to be still true',
   restored: 'Restored',
-  rejected: 'Rejected',
+  rejected: 'Turned down',
   removed: 'Removed',
   added: 'Added from a suggestion',
   rules: 'This project’s rules changed',
@@ -296,12 +319,16 @@ export const ordersSaid = (rules: string[]) =>
 export const heardFrom = (fact: string | null | undefined) => (fact ? `heard from ${fact}` : null)
 
 /** Why another sentence is connected to `record` (the server's `learned.connected`). */
-export const connectedBy = (record: Pick<MemoryRecord, 'source'>, why: 'file' | 'test' | 'chat') =>
+export const connectedBy = (record: Pick<MemoryRecord, 'source'>, why: MemoryRecord['connected'][number]['why']) =>
   ({
     file: `both about ${record.source?.path}`,
     test: 'checked with the same command',
     chat: 'learned in the same chat',
   })[why]
+
+/** What stands behind a sentence, by name: under one you corrected it is still the agent's. */
+export const triedSays = (record: Pick<MemoryRecord, 'kind' | 'origin'>) =>
+  (record.kind === 'works' ? 'More' : 'What was tried') + (record.origin === 'user' ? ', in the agent’s words' : '')
 
 /** A sentence in a word or two: its subject, or how it begins. */
 export const nameOf = (record: Pick<MemoryRecord, 'about' | 'text'>) =>
