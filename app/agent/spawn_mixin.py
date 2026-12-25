@@ -33,6 +33,7 @@ from app.agent.summary import (
     _reported_as,
 )
 from app.agent.take_in_mixin import NO_PLACE_WHY
+from app.agent.waiting import new_branch_said
 from app.agent.words import (
     MAX_WHY,
     NOT_WORK,
@@ -1195,13 +1196,16 @@ class SpawnMixin:
         """`_see_through`'s start: an agent on a branch has its place - its worktree, or, git
         holding none, the project itself - before its opener hears it began (`told`, with that
         fact: one in the project is waited for, `_outlives`; and where it runs on a provider paid
-        per token, that: before it spends, not with its result - `_paid_told`)."""
-        if child.agent_id in self._on_branch:
-            await self._working_copy(child, child.agent_id)
+        per token, that: before it spends, not with its result - `_paid_told`). A new branch is
+        told so too (`new_branch_said`)."""
+        named, made = self._on_branch.get(child.agent_id, ""), None
+        if named:
+            made = await self._working_copy(child, child.agent_id)
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
             with self._factory() as session:
                 paid = session.get_one(Agent, child.agent_id).paid
+                here = here or new_branch_said(session, child.cid, named, made)
             said = PAID_TOLD.format(name=child.name, said=paid).strip() if paid else ""
             told.set_result(
                 " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, said]))

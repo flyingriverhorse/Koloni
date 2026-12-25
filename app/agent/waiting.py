@@ -41,7 +41,9 @@ from app.agent.take_in_texts import (
     MERGED_OVER,
     NAMED_AGAIN,
     NAMED_FACT,
+    NEW_BRANCH,
     NOT_MERGED,
+    NOT_ON_IT,
     NOT_OPENED,
     NOTHING_WAITS,
     ON_BRANCH,
@@ -748,6 +750,24 @@ def waiting_line(
         stopped=stopped_said,
         may=may,
     )
+
+
+def new_branch_said(session, cid: str, named: str, made: copies.Copy | None) -> str:
+    """What spawn_agent answers of the new branch its agent works on (`made`), and of the chat's
+    work that waits on other branches: seen live, a repair of such work was given to an agent on a
+    new branch, which found nothing to repair. "" where it has none, or goes on on its own
+    (`named` in full: `_branch_again`)."""
+    from app.agent.take_in_mixin import _handle_of, _waiting  # (it imports this module)
+
+    if made is None or not made.branch or not made.start or named.startswith(git.BRANCH_PREFIX):
+        return ""
+    work = ", ".join(
+        f"{state['name']} ({_handle_of(merge, agent)}, {files_said(merge.files)})"
+        for merge, agent in _waiting(session, cid)
+        if (state := merge.branch or {}).get("name")
+    )
+    said = NEW_BRANCH.format(branch=made.branch, into=made.start[0])
+    return said + (NOT_ON_IT.format(work=work) if work else "")
 
 
 def waiting_block(lines: list[str]) -> str:
