@@ -54,7 +54,7 @@ and change tasks too. None of them asks you first, and none of it starts work.
   marked as data. Tasks never reach Full auto's judge or the push question.
 
 ??? note "Cards from an older version"
-    Under **Waiting for your word** on **Ready for you** there may still be a proposed task (**Add to To-do**, **Edit**,
+    Over the list, under **Waiting for your word**, there may still be a proposed task (**Add to To-do**, **Edit**,
     **Not wanted**), a proposed change (**Change**, **Reject**) or a **done?** (**Done**, **Not yet**). **Approve all** adds all new
     tasks. What the Orchestrator rejected at Full auto is folded under **Rejected by the Orchestrator**, with **Add**.
 

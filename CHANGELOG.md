@@ -21,6 +21,14 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Changed
+- **Work**: its first tab, **Agents’ work**, now says what your agents did. What stops you is first: a question, answered right there, a plan or spec to approve, a secret, work that waits on its branch. Then one sentence on what happened since you last looked, with what was decided for you; then who is at work and GitHub's checks, each with **Open** and **Stop**; then what finished in the last 7 days, each row opening to its report, its files and its card. The number on **Work** counts only what stops you ([docs](docs/use/ready.md)).
+- **Work**: **Decided for you** lists what you have not said **OK** to first, however old, then the rest of the week. **Today**, **Week** and **Not seen** are gone.
+- **To-do**: a proposed task, a "done?" or a proposed change from an earlier version waits over the To-do list itself; a proposed memory waits on the Memory page. Neither is in the number on **Work** any more.
+
+### Removed
+- **Ready**: the **Ready for you** panel at the right, and the greeting and the filters of its page. What opened it - the line under the message box, a timeline's "waits for you", Ctrl+K - opens **Work**. The **Decided for you** box in a chat with no folder is gone too: it held only answers a version before 0.2.1 gave for you.
+
 ## [0.2.2] - 2026-12-25
 
 ### Added

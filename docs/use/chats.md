@@ -60,7 +60,7 @@ under **All projects**):
 - one cell for each thing that waits for your word, each chat that ended unseen, each chat at work, and each chat that
   ended today, stuck or done, in that order. Point at a cell for its chat and its state;
 - one sentence with the numbers: "2 chats at work; 2 things wait for your word. Today 1 stuck. …";
-- **Go to Ready for you**, where you answer what waits ([Ready for you](ready.md)).
+- **Go to Work**, where you answer what waits ([Work](ready.md)).
 
 On a narrow window (980 px or less) it scrolls away with the list.
 

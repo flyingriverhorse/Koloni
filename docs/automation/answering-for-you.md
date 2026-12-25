@@ -38,7 +38,7 @@ A command, a file change, a web request, an MCP tool or a skill never waits on a
 
 ## Decided for you
 
-What was decided without you is a row under **Decided for you** on [Ready for you](../use/ready.md). The chat says "3
+What was decided without you is a row under **Decided for you** on [Work](../use/ready.md). The chat says "3
 decided for you" beside its tabs; click it to go there.
 
 - **OK** says you have seen it. **Change** takes your own words.
@@ -47,7 +47,7 @@ decided for you" beside its tabs; click it to go there.
 - Work the Orchestrator took into the project is a row too, with its commit. To take it out again, ask the Orchestrator
   ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
 
-A chat with no folder has its own **Decided for you** box. More: [Decisions](../use/decisions.md).
+A chat with no folder has no such list. More: [Decisions](../use/decisions.md).
 
 ## Your agents' questions
 

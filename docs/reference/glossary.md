@@ -70,7 +70,7 @@ KOLONİ's own words, as they appear on screen.
 **Decided for you**
 : The list of what was decided without asking you: the Orchestrator's noted decisions ("Decided: …"), work it took in,
   tasks it changed, reads outside the project the judge let through, commands no judge could look at, a push that
-  went on your word. The project's whole list is on Work's **Ready for you** tab, with **OK** and **Change**. See
+  went on your word. The project's whole list is on the **Work** page, with **OK** and **Change**. See
   [Decisions](../use/decisions.md).
 
 **Discussion**
@@ -202,10 +202,8 @@ KOLONİ's own words, as they appear on screen.
   of phrases. Such text is kept and marked; only where it would reach a judge is it refused. See the
   [security model](../security/model.md#outside-content).
 
-**Ready for you**
-: The panel and page that list everything waiting for your word: **Needs your answer** and **Ready to take in** in the
-  panel; **Waiting for your word** and **Decided for you** on the page. See [Ready and approval
-  cards](../use/ready.md#the-page).
+**Ready for you** (before 0.2.3)
+: The panel and the tab that listed what waits for your word. It is the first part of [Work](../use/ready.md#the-page) now.
 
 **Recipe, team, team lead** (before 0.2.1)
 : Saved orders of roles, named groups of roles, and the lead that ran each. Gone since 0.2.1: say an order of work in
@@ -297,8 +295,8 @@ KOLONİ's own words, as they appear on screen.
   agents' copies in this chat, the other branches, and what an agent said that git does not show.
 
 **Work**
-: The page on the rail with the count of what waits for your word: two tabs, **Ready for you** and **To-do**. See
-  [Ready and approval cards](../use/ready.md#the-page).
+: The page on the rail: what stops you, with its count; what was decided for you; who is at work; what finished. Its
+  second tab is **To-do**. See [Work and approval cards](../use/ready.md#the-page).
 
 **Working copy**
 : Where a sub-agent makes its changes, apart from your folder: a worktree on its branch. See

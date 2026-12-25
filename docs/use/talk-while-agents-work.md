@@ -224,7 +224,7 @@ While agents work, or something waits for you, one line stands over the chat:
   left out.
 
 Click it for **At work on this message**: each agent with **Stop** and **Message**, what it waits for, the plan, and
-**Open Ready for you**. With no answer running it is **At work in this chat**.
+**Open Work**. With no answer running it is **At work in this chat**.
 
 ## What the Orchestrator has while its agents work
 

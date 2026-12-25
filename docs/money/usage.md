@@ -28,7 +28,7 @@ From the top:
   with what it says it spent beside it ("plan · 41 AI credits").
 - **Chats that spent most**: the top three. **All N chats, in numbers** opens the full table.
 - **Who started it**: **You**, or **KOLONİ itself** for requests outside a message, such as **Try a real run**.
-- With **This project**: how many decisions were made for you, with **Open in Ready for you**
+- With **This project**: how many decisions were made for you, with **Open in Work**
   ([Decisions](../use/decisions.md)).
 - With **This project** and **Today**: **Failed**, **Files changed** and **Say it in words**.
 
@@ -124,5 +124,5 @@ What a CLI run **Native** says of itself, as measured on 22 December 2026:
 - **Run another way, a CLI says less.** As **One session per agent**, Claude Code says its tokens and its amount but not
   its context, and Copilot's tokens may stay "–". As **One run per model step**, Claude Code says its tokens alone.
 
-<a id="cards"></a>What was decided for you, and why, is on Ready for you under **Decided for you**
+<a id="cards"></a>What was decided for you, and why, is on Work under **Decided for you**
 ([Decisions](../use/decisions.md)); Usage has no **Cards** section any more.
