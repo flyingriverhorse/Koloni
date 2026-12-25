@@ -860,7 +860,7 @@ test.describe('the guide’s videos', () => {
         .getByRole('group', { name: /the newsletter/ })
         .getByRole('button', { name: 'hello' })
         .click()
-      await expect(waits.getByRole('group')).toHaveCount(1, { timeout: 15_000 })
+      await expect(waits.getByRole('group', { name: /the newsletter/ })).toHaveCount(0, { timeout: 15_000 })
       await beat(shown)
       await row.getByRole('button', { name: 'Open chat' }).click()
       // (the question's card is under the messages, not among them)

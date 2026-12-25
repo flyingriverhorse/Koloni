@@ -1,11 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { DecisionLog, Merge, Work, WorkDone } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, conversation, convState, question, run, waitingChange } from '../test-fixtures'
-import { DECIDED, readyItems } from './ready'
+import { DECIDED, WORK_HEAD, readyItems } from './ready'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
 import { sinceSentence } from './work'
@@ -300,6 +300,13 @@ test('since you last looked: nothing at the first visit; then from the moment th
   const said = (await screen.findByText('Since you last looked:')).closest('p')
   expect(said).toHaveTextContent('Since you last looked: 1 piece of work went into the project.')
   expect(asked).toContain(`GET /api/projects/p/work?since=${encodeURIComponent(left)}`)
+  // To-do shown meanwhile: since its own tab was left, not since the look before.
+  localStorage.setItem('koloni-work-seen-p', '2026-10-01T00:00:00.000Z')
+  act(() => useApp.setState({ readyTab: 'todo' }))
+  const again = localStorage.getItem('koloni-work-seen-p')!
+  act(() => useApp.setState({ readyTab: 'ready' }))
+  await waitFor(() => expect(asked).toContain(`GET /api/projects/p/work?since=${encodeURIComponent(again)}`))
+  expect(again).not.toBe('2026-10-01T00:00:00.000Z')
 })
 
 test('only To-do looked at is no look at the agents’ work', () => {
@@ -323,6 +330,13 @@ test('asked for an element of it, the page brings it in view with the focus, onc
   const onAsked = vi.fn()
   render(<Shown asked={DECIDED} onAsked={onAsked} />)
   expect(await screen.findByRole('region', { name: 'Decided for you' })).toHaveFocus()
+  expect(onAsked).toHaveBeenCalled()
+  // With no project open too: what waits in any chat is there to be asked for.
+  onAsked.mockClear()
+  act(() => useApp.setState({ conv: null, projectId: null }))
+  cleanup()
+  render(<Shown asked={WORK_HEAD} onAsked={onAsked} />)
+  expect(screen.getByRole('heading', { name: 'Work' })).toHaveFocus()
   expect(onAsked).toHaveBeenCalled()
 })
 

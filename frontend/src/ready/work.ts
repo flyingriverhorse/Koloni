@@ -28,6 +28,12 @@ function looked(projectId: string) {
  */
 export function useLastLook(projectId: string, shown: boolean): string | null {
   const [last, setLast] = useState(() => lastLook(projectId))
+  // (Its tab shown again: since it was left.)
+  const [was, setWas] = useState(shown)
+  if (was !== shown) {
+    setWas(shown)
+    if (shown) setLast(lastLook(projectId))
+  }
   useEffect(() => {
     if (!shown) return
     const leave = () => looked(projectId)
@@ -38,7 +44,6 @@ export function useLastLook(projectId: string, shown: boolean): string | null {
       document.removeEventListener('visibilitychange', turned)
       window.removeEventListener('pagehide', leave)
       leave()
-      setLast(lastLook(projectId))
     }
   }, [projectId, shown])
   return last

@@ -134,6 +134,13 @@ function StopBelow({ item }: { item: ReadyItem }) {
   )
 }
 
+/** What was asked for on the page (`openWork`), brought into view once it is drawn. */
+function useAsked(asked?: string | null, onAsked?: () => void) {
+  useEffect(() => {
+    if (asked && goTo(asked)) onAsked?.()
+  })
+}
+
 type Waits = ReturnType<typeof useReady>
 
 /** What stops you, first on the page and only where something does: each on its card - one of a chat not read, a way to it. */
@@ -192,9 +199,7 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
   const reading = !work && !error
   const below = (item: ReadyItem) =>
     item.row.what === 'merge' && (held.has(item.key) || (reading && item.state.conversation.project_id === projectId))
-  useEffect(() => {
-    if (asked && goTo(asked)) onAsked?.()
-  })
+  useAsked(asked, onAsked)
   return (
     <>
       <Stops waits={waits} below={below} openChat={openChat} />
@@ -229,6 +234,17 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
           />
         </>
       )}
+    </>
+  )
+}
+
+/** The same in a chat with no project: what waits in every chat, and nothing of a project's. */
+function NoProject({ waits, openChat, asked, onAsked }: PageProps) {
+  useAsked(asked, onAsked)
+  return (
+    <>
+      <Stops waits={waits} below={() => false} openChat={openChat} />
+      <p className="muted">Open a chat of a project to see its agents’ work here.</p>
     </>
   )
 }
@@ -277,7 +293,7 @@ function WorkTabs({ tab, open }: { tab: WorkTab; open: number | null }) {
  * store's; both stay drawn, so what is typed or open in one stays as the other is shown.
  */
 export function ReadyPage(props: PageProps & { todo?: ReactNode; todoOpen?: number | null }) {
-  const { projectId, waits, openChat, todo, todoOpen = null } = props
+  const { projectId, todo, todoOpen = null } = props
   const tab = useApp(s => s.readyTab)
   const panelOf = (of: WorkTab) => ({
     id: `work-panel-${of}`,
@@ -297,10 +313,7 @@ export function ReadyPage(props: PageProps & { todo?: ReactNode; todoOpen?: numb
         {projectId ? (
           <AgentsWork key={projectId} {...props} projectId={projectId} shown={tab === 'ready'} />
         ) : (
-          <>
-            <Stops waits={waits} below={() => false} openChat={openChat} />
-            <p className="muted">Open a chat of a project to see its agents’ work here.</p>
-          </>
+          <NoProject {...props} />
         )}
       </div>
       <div {...panelOf('todo')} className="ready-right">
