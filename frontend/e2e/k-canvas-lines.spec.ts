@@ -593,7 +593,7 @@ test('each of the agents opened together in several rows has its lines at its si
       },
       [`${from}>agent:${n}`, `agent:${n}>agent:w`, `agent:${n}`],
     )
-  for (const n of of(5)) expect(await lines(n), n).toEqual({ side: [true, true], behind: [] })
+  for (const n of of(5)) await expect.poll(() => lines(n), n).toEqual({ side: [true, true], behind: [] })
   const was = (await box('s1').boundingBox())!
   await page.mouse.move(was.x + was.width / 2, was.y + 12)
   await page.mouse.down()

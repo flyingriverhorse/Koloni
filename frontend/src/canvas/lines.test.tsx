@@ -337,6 +337,37 @@ test.each([
   },
 )
 
+test('of those in several rows the line to the one at work moves, drawn over the others on the trunk', async () => {
+  const conv = opened(5, { w: ['s0', 's1', 's2', 's4'] })
+  const agents = conv.agents.map(one => (one.id === 's3' ? { ...one, status: 'running' as const } : one))
+  const { edges } = await drawScene({ ...conv, agents: agents as ConvState['agents'] }, {}, 494)
+  const into = edges.filter(e => e.source === 'agent:r')
+  expect(into.length).toBe(5)
+  expect(into.filter(e => e.cls.includes('animated')).map(e => e.id)).toEqual(['agent:r>agent:s3'])
+  expect(into[4].id).toBe('agent:r>agent:s3')
+})
+
+test('one of those in several rows that opened several rows itself: a line in and out for each, behind no box', async () => {
+  const conv = scene(3, { w: everyone(3) })
+  const kids = everyone(4).map(id => ({
+    ...conv.agents.find(a => a.id === 's0')!,
+    id: `${id}-s0`,
+    parent_agent_id: 's0',
+    depth: 2,
+  }))
+  const drawn = await drawScene({ ...conv, agents: [...conv.agents, ...kids] }, {}, 494)
+  const theirs = drawn.nodes.filter(n => n.kind === 'agent' && !['agent:r', 'agent:w'].includes(n.id))
+  expect(theirs.length).toBe(7)
+  for (const { id } of theirs) expect(drawn.edges.filter(e => e.target === id && e.d).length, id).toBe(1)
+  expect(
+    drawn.edges
+      .filter(e => e.target === 'agent:w')
+      .map(e => e.source)
+      .sort(),
+  ).toEqual(['agent:s0', 'agent:s1', 'agent:s2'])
+  expect(underCards(drawn)).toEqual([])
+})
+
 test('talk with an agent of the second row keeps its count, on its line', async () => {
   const drawn = await drawScene({ ...opened(5, {}), channelMessages: [said('r', 's3')] }, {}, 494)
   expect(document.querySelectorAll('.edge-talk').length).toBe(1)
