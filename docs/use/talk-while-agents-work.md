@@ -180,6 +180,11 @@ A command has no time limit unless you set one ([Settings](../settings.md#comman
 to be told if a command prints nothing for some minutes. If it did not ask, nobody watches for a silence
 ([Known limits](../reference/known-limits.md#a-command-that-hangs)).
 
+Claude Code run **Native** runs such commands with its own tool. Its answer stays open until they end. The command's row
+says how each ended, and Claude Code goes on with that in the same answer. You can write to it meanwhile with **Send now**,
+or press **Stop**. A command that never ends, such as a server, holds the answer for 15 minutes in which Claude Code says
+nothing. Then the answer ends, the command ends with it, and its row says that how it ended is not known.
+
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
 
 An Orchestrator on an API model says how a message to one of its agents goes:

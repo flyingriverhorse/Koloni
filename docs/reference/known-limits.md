@@ -115,6 +115,8 @@ gives one. A command that never ends counts as work going on, so nothing stops i
   set, a hanging one holds the answer until you press **Stop**. One that Codex never says it started is ended after 11
   minutes.
 - **Claude Code, Copilot and agy run Native**: **Longest command** does not reach their own commands. Press **Stop**.
+  A command Claude Code itself put in the background is ended with its answer once Claude Code said nothing for 15
+  minutes. A longer test suite is cut off too.
 - **Copilot as a session**: how long it waits for a long command of KOLONİ's is not measured. It may give up.
 
 The Orchestrator on an API model can watch a long command in the background, and is told when it prints nothing for the
