@@ -6,11 +6,12 @@ behind, and could begin its work before their yes."""
 import pytest
 
 from app.agent import chat_candidates
-from app.agent.living_mixin import WAKE_LEFT, WAKE_PLANNED
+from app.agent.living_mixin import PLAN_REFUSED, WAKE_LEFT, WAKE_PLANNED
 from app.db.models import Run
 from app.llm.model_client import StepResult
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import CARD, PLAN, said_by
+from tests.test_background_spawn import bg
 from tests.test_board_scenarios import board, on_board
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.test_chat_candidates import chat as in_git
@@ -84,6 +85,10 @@ def read_by_one(client, model, cid):
     until_true(lambda: len(woken_runs(client, cid)) == 1, 30)
     settled(client, cid, 30)
     assert "A done" in str(model.calls_of["Lead"][-1]) and len(woken_runs(client, cid)) == 1
+    # The user's no is told, once, where they gave one.
+    plans = [one["plan"] for one in client.get(f"/api/conversations/{cid}").json()["runs"]]
+    refused = any(plan and plan["status"] == "rejected" for plan in plans)
+    assert str(model.calls_of["Lead"][-1][0]["content"]).count(PLAN_REFUSED) == refused
 
 
 @pytest.mark.parametrize("restarted", [False, True])
@@ -99,6 +104,23 @@ def test_rejected_what_waited_wakes_an_answer(make_client, wait_run, project_dir
     assert woken_runs(client, cid) == []
     rejected(client, run_id)
     read_by_one(client, model, cid)
+
+
+def test_a_rejected_plans_steps_are_not_given_to_go_on_with(make_client, wait_run, project_dir):
+    marks = [{"step": one, "status": "pending"} for one in ("Drop the table", "Write a new one")]
+    lead = [
+        step(bg("Coder", "look at A", "s1")),
+        step(call("update_plan", {"steps": marks}, "u1")),
+        *plan_steps("agree_first"),
+        text("Read."),
+        text("x"),
+    ]
+    client, model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    until_true(lambda: said(client, cid) == [WAKE_PLANNED], 30)
+    rejected(client, run_id)
+    read_by_one(client, model, cid)
+    assert "Your own list of steps" not in str(model.calls_of["Lead"][-1][0]["content"])
 
 
 def not_woken(client, cid, run_id):
@@ -160,7 +182,7 @@ def test_a_report_kept_goes_into_the_answer_to_the_next_message(make_client, wai
     assert not client.app.state.runner._wake_due
 
 
-@pytest.mark.parametrize("then", ["reject", "approve", "no plan"])
+@pytest.mark.parametrize("then", ["reject", "reject, restarted", "approve", "no plan"])
 def test_with_plan_first_on_it_waits_for_the_next_plan_too(
     make_client, wait_run, project_dir, then
 ):
@@ -180,6 +202,8 @@ def test_with_plan_first_on_it_waits_for_the_next_plan_too(
         approved(client, wait_run, cid, run_id)
         assert "A done" in str(model.calls_of["Lead"][-1])
         return None
+    if then == "reject, restarted":  # (the report came before this second plan's answer)
+        client.app.state.runner._wake_due.clear()
     rejected(client, run_id)
     return read_by_one(client, model, cid)
 

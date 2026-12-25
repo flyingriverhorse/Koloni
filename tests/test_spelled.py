@@ -28,12 +28,17 @@ MEANT = "Anladım: hem yüzdeyi hem farkları gösterecek"
         ("\\u0131\n~~~\n\\u0131\n", "ı\n~~~\n\\u0131\n"),
         # A lone backtick opens no code.
         (r"a ` and \u0131", "a ` and ı"),
-        # Broken, half a pair, ASCII, no letter, a backslash of its own: as written.
+        (r"KOLON\u0130\u2019nin i\u015fi \u2013 \u201cbitti\u201d", "KOLONİ’nin işi – “bitti”"),
+        (r"\u2705 \u26a0\ufe0f \ud83d\udc69\u200d\ud83d\udcbb", "✅ ⚠️ 👩\u200d💻"),
+        # Broken, half a pair, ASCII, one not seen, a backslash of its own: as written.
         *((same, same) for same in (r"\u01", r"\u01zz", r"\ud83d!", r"\ude80", r"\u0041")),
-        *((same, same) for same in (r"\u000a", r"\u200b", r"\u2019", r"\\u0131", "plain")),
+        *((same, same) for same in (r"\u000a", r"\u200b", r"a\u200db", r"\u202e", r"\\u0131")),
+        # A path, and what else has another backslash in it; the words beside it are read.
+        (r"C:\Users\u1234567\report.csv haz\u0131r", r"C:\Users\u1234567\report.csv hazır"),
+        *((same, same) for same in (r"\\srv\home\u4711\x", r"\d+\u0131", "plain")),
     ],
 )
-def test_only_a_letter_outside_ascii_and_outside_code_is_turned(written, read):
+def test_only_what_is_seen_outside_ascii_and_outside_code_is_turned(written, read):
     assert letters(written) == read
 
 

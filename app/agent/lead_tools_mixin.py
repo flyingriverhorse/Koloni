@@ -185,12 +185,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """The steps an earlier answer of this request showed last, for one a report woke
-        (`STEPS_SO_FAR`): its own list to go on with. The same at each step of the answer. "" where
-        none was shown, all are done or this answer has no update_plan."""
+        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: a list of
+        one step is none, nor is one of an answer whose plan is on its card). The same at each step
+        of the answer. "" where none was shown, all are done or this answer has no update_plan."""
         if not self._at_work_open(ctx):
             return ""
-        earlier = [one for one in chain_of(session, ctx.run_id) if one != ctx.run_id]
-        kept = session.scalar(
+        chain = session.scalars(select(Run).where(Run.id.in_(chain_of(session, ctx.run_id))))
+        earlier = [one.id for one in chain if one.id != ctx.run_id and not one.plan]
+        kept = session.scalars(
             select(ToolCall.arguments)
             .join(Agent, Agent.id == ToolCall.agent_id)
             .where(
@@ -200,9 +202,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
                 Agent.depth == 0,
             )
             .order_by(literal_column("tool_calls.rowid").desc())
-            .limit(1)
         )
-        steps = json.loads(kept)["steps"] if kept else []
+        lists = (json.loads(one)["steps"] for one in kept)
+        steps = next((one for one in lists if len(one) > 1), [])
         if all(one["status"] == "completed" for one in steps):
             return ""
         return STEPS_SO_FAR.format(

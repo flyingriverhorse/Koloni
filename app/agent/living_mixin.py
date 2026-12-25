@@ -88,6 +88,11 @@ WOKEN = (
     "way what was refused. Keeping a preference or raising the permission level is theirs alone. "
     "Say plainly what came back and what waits for the user."
 )
+# ...and where they turned down a plan of its request, or of the message after it.
+PLAN_REFUSED = (
+    "The user said no to the plan put to them for their word: do not carry it out, nor any part "
+    "of it."
+)
 # How many chains' starts are kept for their woken answers' pushes (`_chain_git`).
 KEPT_CHAINS = 64
 # An answer the user stopped while agents of it work on (`_stopped_says`).
@@ -967,18 +972,16 @@ class LivingMixin:
     def plan_rejected(self: "AgentRunner", run_id: str) -> None:
         """The user turned the plan of `run_id` down: the reports that waited for that wake an
         answer now. KOLONİ may have been restarted while it waited (`_wake_due` is empty then): the
-        record says which came since the plan's answer began - none of an agent the user stopped,
-        nor one an answer they stopped left for their next message."""
+        record says which wait - none of an agent the user stopped, nor one an answer they stopped
+        left for their next message."""
         sender = aliased(Agent)
         with self._factory() as session:
-            run = session.get_one(Run, run_id)
-            cid = run.conversation_id
+            cid = session.get_one(Run, run_id).conversation_id
             came = session.scalars(
                 _waiting(select(Message.run_id))
                 .outerjoin(sender, sender.id == Message.from_agent_id)
                 .where(
                     Message.conversation_id == cid,
-                    Message.created_at >= (run.started_at or run.created_at),
                     not_left(),
                     # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
                     or_(
@@ -1013,7 +1016,14 @@ class LivingMixin:
         run = session.get(Run, ctx.run_id)
         if run is None or not run.woken or run.by_user:
             return ""
-        return "\n\n".join(filter(None, [WOKEN, self._steps_told(session, ctx)]))
+        # The answer the user last asked for, where it is no part of this one's request too.
+        newest = select(Run.id).where(Run.conversation_id == run.conversation_id, ~Run.woken)
+        newest = newest.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        asked = {*chain_of(session, run.id), session.scalar(newest.limit(1))}
+        plans = [one.plan for one in session.scalars(select(Run).where(Run.id.in_(asked)))]
+        refused = any(plan and plan["status"] == "rejected" for plan in plans)
+        told = [WOKEN, PLAN_REFUSED if refused else "", self._steps_told(session, ctx)]
+        return "\n\n".join(filter(None, told))
 
     def _forget_turn(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`execute`'s `finally`, however the turn ended: what its agents and the turn held,

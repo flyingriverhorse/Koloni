@@ -42,7 +42,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
-- **Chat**: a question, a plan or a step whose letters came as `\u0131` shows them as letters again. Code in backticks stays as written.
+- **Chat**: a question, a plan or a step whose letters and signs came as `\u0131` shows them as they are meant. Code in backticks and paths stay as written.
 - **Work**: a plan that waits for you there can be read whole on its card, under **The plan**. The card asked for your word without showing it.
 - **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the plan's work once you approve it, and an answer reads it at once if you reject it - never one of an agent or answer you stopped ([docs](use/plan-first.md#in-words)).
 - **Memory**: an agent on a branch can keep a note that rests on lines it wrote there. Before, KOLONİ looked for them in the project's folder and refused it. The note is given to agents once that work is in the project.

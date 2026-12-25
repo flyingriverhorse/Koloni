@@ -98,19 +98,11 @@ AT_WORK_SAID = {"queued": "waits for a place"}
 SAID_MOST = 300  # characters of an agent's last words
 
 # The Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
-# Seen live: haiku said "39 passed" and left its last step, the tests, open. Said beside the tool
-# wherever it is offered (its description, `STEPS_PROMPT`), so in a plan's work (`PLAN_STEPS`) and
-# a woken answer (`STEPS_SO_FAR`) too.
-# (And all five of a job ticked at once at its end: "as soon as it is done".)
-TICK = (
-    "Call it again to mark each step completed as soon as it is done, before you start the next, "
-    "and the last one before your closing words."
-)
 UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
     "Show the user your plan for this turn, in your own words: its steps, each pending, "
     "inProgress or completed - the whole plan each time it changes. "
-    f"{TICK} The user sees it over the message box and in your answer; it changes nothing else. "
+    "The user sees it over the message box and in your answer; it changes nothing else. "
     "At most 30 steps of 200 characters.",
     {
         "steps": {
@@ -129,10 +121,13 @@ UPDATE_PLAN_SCHEMA = _fn(
 )
 PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
 # The Orchestrator's rule beside the tool (`ContextMixin._history_system`, where it is offered):
-# measured (25 Dec 2026), with the tool and no sentence, no CLI called it.
+# measured (25 Dec 2026), with the tool and no sentence, no CLI called it. Seen live: five steps
+# ticked at once at the end of a job, and a last one, the tests, left open after "39 passed".
 STEPS_PROMPT = (
     "For a job of three steps or more, show the user your steps with update_plan before you begin: "
-    f"they watch it while you work. {TICK} A small job or a question needs none."
+    "they watch it while you work. Call it again to mark each step completed as soon as it is "
+    "done, before you start the next, and the last one too, once it is done, before your closing "
+    "words. A small job or a question needs none."
 )
 
 # ...and in an answer a report woke, the request's list as it stood (`LeadToolsMixin._steps_told`).

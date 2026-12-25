@@ -18,31 +18,41 @@ _CODE = re.compile(
     r"^[ \t]*(`{3,}|~{3,}).*?(?:^[ \t]*\1[`~]*[ \t]*$|\Z)|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)",
     re.M | re.S,
 )
-# An emoji's pair, or one character; not after another backslash.
-_ESCAPE = re.compile(
-    r"(?<!\\)(?:\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4})"
+_ESCAPE = re.compile(  # (an emoji's pair, or one character)
+    r"\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}"
 )
+# A backslash that starts no escape: a path (`C:\\Users\\u1234567`), a regex, one escaped itself.
+_OTHER = re.compile(r"\\(?!u[0-9a-fA-F]{4})")
+# What joins two emojis into one.
+_EMOJI = r"[\u2190-\u2bff\ufe0f\U0001f000-\U0001faff]"
+_JOINER = re.compile(rf"(?<={_EMOJI})\\u200[dD](?={_EMOJI})")
 
 
-def _letter(escape: re.Match) -> str:
+def _character(escape: re.Match) -> str:
     told = escape.group()
-    units = bytes.fromhex(told.replace("\\u", ""))
-    one = units.decode("utf-16-be", "replace")
-    # (L and M: a letter and the marks some scripts write it with; a pair may be a symbol, S)
-    kinds = "LM" if len(units) == 2 else "LMS"
-    return one if ord(one) > 127 and unicodedata.category(one)[0] in kinds else told
+    one = bytes.fromhex(told.replace("\\u", "")).decode("utf-16-be", "surrogatepass")
+    # (a letter, a mark some scripts write one with, punctuation, a symbol: none that is not seen)
+    return one if ord(one) > 127 and unicodedata.category(one)[0] in "LMPS" else told
+
+
+def _word(found: re.Match) -> str:
+    word = found.group()
+    if "\\u" not in word or _OTHER.search(word):
+        return word
+    return _JOINER.sub("\u200d", _ESCAPE.sub(_character, word))
 
 
 def letters(text: str) -> str:
-    """`text` with `\\uXXXX` turned into its letter where that is one outside ASCII, or an emoji's
-    pair - outside code spans and fences. All else stays as written."""
+    """`text` with `\\uXXXX` turned into its character where that is a letter, a sign or an emoji
+    outside ASCII - outside code spans and fences, and in no word with another backslash in it. All
+    else stays as written."""
     if "\\u" not in text:
         return text
     done, at = [], 0
     for code in _CODE.finditer(text):
-        done += [_ESCAPE.sub(_letter, text[at : code.start()]), code.group()]
+        done += [re.sub(r"\S+", _word, text[at : code.start()]), code.group()]
         at = code.end()
-    return "".join(done) + _ESCAPE.sub(_letter, text[at:])
+    return "".join(done) + re.sub(r"\S+", _word, text[at:])
 
 
 def _all(value):
