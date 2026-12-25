@@ -27,11 +27,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1 and 0.2.2. What a later version took back is
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2 and 0.2.3. What a later version took back is
 left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the notes once. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -41,6 +42,23 @@ left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.3
+
+**Look over the Memory page's notes once.** What agents wrote down is now given to the Orchestrator at the start of each
+answer, with no **Approve** before it. Your old notes are given too: **Remove** what is wrong
+([Memory](../memory.md#who-writes-what)).
+
+**What still waited for your Approve** is not given to anybody. It is under **History**, "was still waiting for your word":
+**Take back** makes it a note.
+
+**A wish for one project** ("from now on in this project …") is kept at once, with **Undo**, as one for every project is.
+To be asked first, choose **Ask me first** under **New preferences from your words** ([Settings](../settings.md)).
+
+**For scripts:** `POST /api/memory/{id}/approve` is gone, and a memory's `given_unasked` with it. The `proposals` list is
+always empty.
+
+**Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History.
 
 ### 0.2.2
 

@@ -45,8 +45,7 @@ To-do and Memory add their own:
 - **To-do**: a proposed task (**Add to To-do**, **Edit**, **Not wanted**), a "done?" (**Done**, **Not yet**) or a proposed change
   (**Change**, **Reject**). A task the Orchestrator adds itself does not wait: it is on To-do at once, and a row of
   [Decided for you](decisions.md). See [Follow-up tasks](../automation/todo.md#follow-up-tasks).
-- **Memory**: a proposal (**Approve**, **Approve as edited**, **Reject**) or a suggested preference. See
-  [Memory](../memory.md#who-writes-what).
+- **Memory**: a suggested preference. What an agent learned waits for nothing ([Memory](../memory.md#who-writes-what)).
 
 Commands, file steps, web requests, MCP tools, steps on a site's page and new skills do **not** wait on a card. Full auto's judge
 or a [permission level](permissions.md) decides them, and an agent opens at once.
@@ -79,7 +78,7 @@ never holds up the answer.
 - The Orchestrator's own pick comes first.
 - **This project** is offered only for a sentence of your own.
 - Where the line is the Orchestrator's wording, the card says "Worded by the Orchestrator, not a sentence you typed".
-- One wish needs no card: a sentence of yours for every project, kept word for word ([how](../memory.md#who-writes-what)).
+- A sentence of yours that the Orchestrator can keep word for word needs no card, for this project or for every one ([how](../memory.md#who-writes-what)).
 
 ### Cards that only tell { #cards-that-only-tell }
 

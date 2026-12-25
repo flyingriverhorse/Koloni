@@ -526,13 +526,17 @@ test('the Memory page as cells', async ({ page, request }) => {
       data: { text: '- The export module is being rewritten: leave export.py alone.' },
     })
     await say(page, 'Note the port in memory.', 'Noted where the port is set.')
+    const learned = page.getByRole('note').filter({ hasText: 'Learned: ' })
+    await learned.getByRole('button', { name: 'See' }).click()
+    await expect(learned).toContainText('settings.txt:2-2')
+    await picture(learned, 'memory-learned')
     // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
     await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toHaveCount(1)
     await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toHaveCount(4)
     // (Taller than the others: the facts and the notes with their cells and your words, in one picture.)
-    await page.setViewportSize({ width: 1280, height: 1506 })
+    await page.setViewportSize({ width: 1280, height: 1180 })
     await picture(page, 'memory')
   } finally {
     await clearMemory(request, pid)
