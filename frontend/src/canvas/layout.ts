@@ -662,7 +662,7 @@ function besideCards(
     const its = own.filter(
       n => n.kind === 'shared' && edges.some(e => e.shared && e.source === root.id && e.target === n.id),
     )
-    return down ? its : its.filter(n => isEveryones(n.id)).slice(0, 1)
+    return down ? its : its.filter(n => n.id.endsWith(':top')).slice(0, 1)
   }
   const pairs: [GraphNode, GraphNode][] = []
   for (const lead of agents) {
@@ -784,9 +784,6 @@ function besideTurn(
   return used
 }
 
-/** Everyone's card, no single agent's (`sharedColumn`), by its id. */
-const isEveryones = (id: string) => id.endsWith(':top')
-
 /** What a node is of the turn's message: the message itself, its plan or a file of it; null: none of it. */
 const headPart = ({ id, kind }: GraphNode) =>
   kind === 'request'
@@ -857,14 +854,14 @@ export const PUT = 10
 
 /**
  * The layout with what the user dragged where they put it (`put`, by id). What belongs to a box goes with it, as far as it
- * went: an agent's own cards, a message's files - not everyone's card, nor a file dragged itself. A card's line goes with
+ * went: an agent's cards - everyone's by its Orchestrator -, a message's files; not one dragged itself. A card's line goes with
  * both its ends; one that goes round the rows has no way (`ways`) once an end was put elsewhere: it led where that stood.
  */
 export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, put: Record<string, Point>): Layout {
   if (!Object.keys(put).length) return auto
   const { positions, sizes } = auto
   const cards = edges.filter(e => e.shared)
-  const whose = new Map(cards.filter(e => !isEveryones(e.target)).map(e => [e.target, e.source]))
+  const whose = new Map(cards.map(e => [e.target, e.source]))
   for (const n of nodes.filter(one => headPart(one) === 'file')) {
     const message = nodes.find(one => one.kind === 'request' && one.runId === n.runId && one.into === n.into)
     const by = n.parent ?? message?.id
@@ -889,10 +886,7 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
   for (const { id, source, target } of cards) {
     const [line, from, to] = [lines[id], wentBy(source), wentBy(target)]
     if (!line) continue
-    // (Going down, a card under everyone's, which stayed: its line starts at the box now.)
-    const left = line.x1 === line.x2 && put[source] && cards.some(e => e.source === source && isEveryones(e.target))
-    const y1 = left ? positions[source].y + sizes[source].height : line.y1
-    lines[id] = { x1: line.x1 + from.x, y1: y1 + from.y, x2: line.x2 + to.x, y2: line.y2 + to.y }
+    lines[id] = { x1: line.x1 + from.x, y1: line.y1 + from.y, x2: line.x2 + to.x, y2: line.y2 + to.y }
   }
   const stands = (id: string) => Math.hypot(wentBy(id).x, wentBy(id).y) < PUT
   const round = edges.filter(e => auto.ways[e.id] && stands(e.source) && stands(e.target))

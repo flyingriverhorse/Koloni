@@ -915,7 +915,7 @@ test.each([
   },
 )
 
-/** `request` with a card under these: what they noted, or - `:top` - everyone's. */
+/** `request` with a card under these: what they noted, or - `:top`, by the Orchestrator - everyone's. */
 const withCards = ({ nodes, edges }: ReturnType<typeof chain>, cards: Record<string, string>) => ({
   nodes: [
     ...nodes,
@@ -934,7 +934,7 @@ const withCards = ({ nodes, edges }: ReturnType<typeof chain>, cards: Record<str
 })
 
 test.each(['down', 'right'] as const)(
-  'a box put elsewhere takes its cards along, and their lines, going %s: no other card, and not everyone’s',
+  'a box put elsewhere takes its cards along, and their lines, going %s: no other card',
   direction => {
     const { nodes, edges } = withCards(theirs(), {
       'shared:a:top': 'agent:lead',
@@ -956,18 +956,16 @@ test.each(['down', 'right'] as const)(
       )
     expect(auto.lines).toHaveProperty(['to:shared:a:w0-1'])
 
-    // The Orchestrator's: what it made goes along; everyone's card stays, its line still from the box to it.
-    const lead = withPut(nodes, edges, auto, { 'agent:lead': by('agent:lead', 300, -70) })
-    expect(lead.positions['shared:a:top']).toEqual(auto.positions['shared:a:top'])
-    expect(lead.positions['output:a:lead']).toEqual(by('output:a:lead', 300, -70))
-    const [was, now] = [auto.lines['to:shared:a:top'], lead.lines['to:shared:a:top']]
-    expect(now).toEqual({ ...was, x1: was.x1 + 300, y1: was.y1 - 70 })
-    if (direction === 'down') {
-      // (Everyone's stood between the two: the line of the other starts at the box now.)
-      const line = lead.lines['to:output:a:lead']
-      expect(line.y1).toBe(lead.positions['agent:lead'].y + NODE_H)
-      expect(line.y2).toBe(lead.positions['output:a:lead'].y)
-    }
+    // The Orchestrator's: everyone's card goes along as what it made does. One put elsewhere itself stays there, still joined.
+    const box = { 'agent:lead': by('agent:lead', 300, -70) }
+    const lead = withPut(nodes, edges, auto, box)
+    for (const id of ['shared:a:top', 'output:a:lead']) expect(lead.positions[id], id).toEqual(by(id, 300, -70))
+    expect(lead.positions['shared:a:s0']).toEqual(auto.positions['shared:a:s0'])
+    const l = auto.lines['to:shared:a:top']
+    expect(lead.lines['to:shared:a:top']).toEqual({ x1: l.x1 + 300, y1: l.y1 - 70, x2: l.x2 + 300, y2: l.y2 - 70 })
+    const apart = withPut(nodes, edges, auto, { ...box, 'shared:a:top': by('shared:a:top', 0, 200) })
+    expect(apart.positions['shared:a:top']).toEqual(by('shared:a:top', 0, 200))
+    expect(apart.lines['to:shared:a:top']).toEqual({ x1: l.x1 + 300, y1: l.y1 - 70, x2: l.x2, y2: l.y2 + 200 })
   },
 )
 

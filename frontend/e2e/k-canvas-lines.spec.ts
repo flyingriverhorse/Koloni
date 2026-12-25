@@ -418,5 +418,21 @@ test('an agent dragged takes its note card and the card’s line along, down and
     await page.mouse.move(x + 90, y + 150, { steps: 6 })
     await page.mouse.up()
     await goesAlong(held + 30, held + 90)
+    // Everyone's card hangs under the Orchestrator's box: it goes with that one, the others stay.
+    const box = `agent:${lead.id as string}`
+    const [was, stays] = [await nodeAt(box), await cardAt('agent:d1')]
+    const top = from(await cardAt('top'), was).flat()
+    await page.mouse.move(was[0][0], was[0][1])
+    await page.mouse.down()
+    await page.mouse.move(was[0][0] - 60, was[0][1] - 40, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(async () => from(await nodeAt(box), was)[0][0]).toBeLessThan(-30)
+    await expect
+      .poll(async () => {
+        const now = from(await cardAt('top'), await nodeAt(box)).flat()
+        return Math.max(...now.map((one, i) => Math.abs(one - top[i])))
+      })
+      .toBeLessThanOrEqual(1)
+    expect(await cardAt('agent:d1')).toEqual(stays)
   }
 })
