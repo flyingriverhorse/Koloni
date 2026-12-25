@@ -16,7 +16,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Changed
 - **Memory**: nothing an agent writes waits for your **Approve** any more, and the box of what waited is gone from the Memory page. What still waited is under **History**, given to nobody, and **Take back** makes it a note (migration 0249). An agent's sentence never replaces one of yours: it stands beside it ([docs](reference/upgrade-notes.md#023)).
 - **Memory**: notes are given to agents as facts are, where before only an agent that looked found them. Your old notes too: look them over once. **Export** has them as well.
-- **API**: `POST /api/memory/{id}/approve` is gone; `POST /api/memory/{id}/undo` takes back a sentence an agent wrote. A memory has `detail`, `kind` and `proof`, and no `given_unasked`.
+- **API**: **Breaking:** `POST /api/memory/{id}/approve` is gone; `POST /api/memory/{id}/undo` takes back a sentence an agent wrote. A memory has `detail`, `kind` and `proof`, and no `given_unasked`.
 
 ### Fixed
 - **Memory**: an agent on a branch can keep a note that rests on lines it wrote there. Before, KOLONİ looked for them in the project's folder and refused it. The note is given to agents once that work is in the project.

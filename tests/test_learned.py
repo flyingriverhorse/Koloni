@@ -16,6 +16,7 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, setup, write
 from tests.test_copy_runner import merges
 from tests.test_memory import mem  # noqa: F401  (a fixture)
+from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, step
 
@@ -314,3 +315,29 @@ def test_what_the_user_removed_is_said_before_it_is_kept_again(make_client, wait
     assert (other, again) == ("succeeded", "succeeded")
     kept_now = {one["text"] for one in memory(client, pid)["journal"]}
     assert kept_now == {"Commits are signed off.", reworded}
+
+
+def test_a_native_cli_is_told_when_to_write_keeps_a_sentence_and_the_next_answers_are_given_it(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    args = {"text": PORT, "about": "test port", "kind": "tried"}
+    client, provider, _ = native_app([{"koloni": "remember", "args": args}, {"say": "Done."}])
+    cid, run_id = start(client, project_dir, provider, content="run the tests")
+    snap = wait_run(client, cid, run_id, 30.0)
+    assert [line["content"] for line in lines(snap, "Learned: ")] == [
+        f"Learned: {json.dumps(PORT)}"
+    ]
+    seen = native_app.record()["stdin"]
+    assert REMEMBER_PROMPT in seen and learned.HEAD not in seen
+    native_app.rescript([{"say": "Nothing more."}])
+    # the same chat goes on in its own session; another one starts anew
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "and now?"}).json()
+    wait_run(client, cid, again["run"]["id"], 30.0)
+    same = native_app.record()["stdin"]
+    cid, run_id = start(client, project_dir, provider, content="write a haiku")
+    wait_run(client, cid, run_id, 30.0)
+    new = native_app.record()["stdin"]
+    assert learned.HEAD in new and PORT in new and REMEMBER_PROMPT in new
+    assert learned.HEAD in same and PORT in same
