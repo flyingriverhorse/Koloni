@@ -9,15 +9,15 @@ import json
 import os
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
-from app.db.models import Agent, Flag, ToolCall
+from app.db.models import Agent, Flag, Message, ToolCall
 from app.shell.commands import RECALL_HINT
 from app.workspace import attachments
 
@@ -392,15 +392,26 @@ def _marked_before(line: str) -> str | None:
 def _agent_named(session, run_id: str, name: str) -> Agent | None:
     """The agent of a turn by the name other agents call it (`Agent.name`), spaces and case
     aside."""
-    said = " ".join(name.split()).casefold()
-    return next(
-        (
-            agent
-            for agent in session.scalars(select(Agent).where(Agent.run_id == run_id))
-            if agent.name.casefold() == said
+    return _of_name(session.scalars(select(Agent).where(Agent.run_id == run_id)), name)
+
+
+def _reported_as(session, runs: list[str], name: str) -> Agent | None:
+    """The agent of any turn, by its name, whose report one of these turns was given (`runs`; an
+    earlier answer's, left for it: `_adopt_notes`), the latest first."""
+    return _of_name(
+        session.scalars(
+            select(Agent)
+            .join(Message, Message.from_agent_id == Agent.id)
+            .where(Message.run_id.in_(runs), Message.role == "agent")
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
         ),
-        None,
+        name,
     )
+
+
+def _of_name(agents: Iterable[Agent], name: str) -> Agent | None:
+    said = " ".join(name.split()).casefold()
+    return next((agent for agent in agents if agent.name.casefold() == said), None)
 
 
 def _role_named(said: str, roles: list[str], agents: dict[str, str]) -> str | None:

@@ -106,6 +106,16 @@ def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
         assert f"seen in {w1}" in handed and f"seen in {a}" not in handed
         with pytest.raises(ToolError, match="no agent of this turn is named"):  # (your next one)
             runner._findings_handed(_lead(b, cid), "reviewer", coder, "Fix it")
+        # ...but one whose report your next answer was given: it waited for that one (you stopped).
+        lead = _lead(b, cid)
+        reviewer = session.scalar(select(Agent).where(Agent.run_id == w1, Agent.depth == 1))
+        told = Message(conversation_id=cid, run_id=b, agent_id=None, role="agent")
+        told.agent_id = _agent(session, b, name="Lead", depth=0).id
+        told.content, told.from_agent_id = "It fails.", reviewer.id
+        session.add(told)
+        session.commit()
+        (one, handed), _task = runner._findings_handed(lead, "reviewer", coder, "Fix it")
+        assert one == reviewer.id and f"seen in {w1}" in handed
 
 
 def test_token_limit_counts_the_whole_chain(client):

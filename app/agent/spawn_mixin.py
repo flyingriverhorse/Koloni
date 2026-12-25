@@ -30,6 +30,7 @@ from app.agent.summary import (
     _hand_on,
     _lines_written_out,
     _path_in_text,
+    _reported_as,
 )
 from app.agent.take_in_mixin import NO_PLACE_WHY
 from app.agent.words import (
@@ -744,10 +745,11 @@ class SpawnMixin:
         and the task with them under it."""
         with self._factory() as session:
             # (of an answer a report woke, the earlier answers' of its message too: newest first)
-            chain = reversed(chain_of(session, ctx.run_id))
+            chain = chain_of(session, ctx.run_id)
             found = next(
-                (one for run in chain if (one := _agent_named(session, run, source))), None
-            )
+                (one for run in reversed(chain) if (one := _agent_named(session, run, source))),
+                None,
+            ) or _reported_as(session, chain, source)  # (a report it was given after your Stop)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
             if not found.findings:

@@ -535,8 +535,8 @@ def spawn_schema(roles, team=()) -> dict:
     }
     properties["findings_from"] = {
         "type": "string",
-        "description": "Optional: the name of an agent of this turn - or, where a report "
-        "started this answer, of an earlier answer to the same message - whose report had "
+        "description": "Optional: the name of an agent of this turn - or of an earlier "
+        "answer to the same message, or whose report came to you from one - whose report had "
         "findings. The sub-agent is given, under your task, those for its role (all of them "
         "if none is), a suggestion marked so.",
     }

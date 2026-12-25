@@ -8,7 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 
 ### Fixed
-- **Agents**: when a report wakes the Orchestrator's next answer, that answer can hand the Reviewer's findings straight to the Coder, word for word. Before, it was told that no agent of that name was there, since the Reviewer had been opened in the answer before, and it had to retell the findings in its own words.
+- **Agents**: when a report wakes the Orchestrator's next answer, that answer can hand the Reviewer's findings straight to the Coder, word for word. Before, it was told that no agent of that name was there, since the Reviewer had been opened in the answer before, and it had to retell the findings in its own words. The same holds for a report that came to the answer after one you stopped.
 - **CLIs**: Codex and GitHub Copilot run **Native** as the Orchestrator are told, as Claude Code is, to have KOLONİ watch GitHub's checks after a push instead of waiting for them with `gh` themselves ([docs](tools/built-in.md#waiting-for-githubs-checks)).
 - **Chat**: **Stop** on an answer no longer starts another one at once. An agent's report, or the end of GitHub's checks, that had come during a long step of the answer woke a new answer the moment you pressed Stop. Now nothing starts by itself: one line says that reports wait, and the answer to your next message gets them. What comes after your Stop wakes an answer as before ([docs](use/talk-while-agents-work.md#what-stops-a-background-agent)).
 - **Chat**: the end of GitHub's checks that comes in the moment KOLONİ closes is no longer left lying: at the next start it wakes the answer that was to read it, once ([docs](tools/built-in.md#waiting-for-githubs-checks)).
