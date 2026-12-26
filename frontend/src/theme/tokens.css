@@ -87,6 +87,12 @@
   --code-comment: #6e604a;
   --code-title: #275d8b;
   --code-attr: #7a4f0b;
+  /* The Chats page's comb: its ground, the empty wax, and the honey of a chat at work with what is written on it. */
+  --chats-ground: #fbf3e1;
+  --chats-wax: #e6dcc8;
+  --chats-honey: #f7be54;
+  --chats-honey-deep: #be7e28;
+  --chats-ink: #1d1304;
   --radius: 8px;
   --radius-lg: 14px;
   --shadow-sm: 0 0 0 1px var(--border);
@@ -179,6 +185,8 @@
   --code-comment: #a89a83;
   --code-title: #8fbce6;
   --code-attr: #e3b25a;
+  --chats-ground: #161a21;
+  --chats-wax: #232833;
   --shadow-md: 0 0 0 1px var(--border), 0 10px 30px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 0 0 1px var(--border-strong), 0 24px 50px rgba(0, 0, 0, 0.5);
   color-scheme: dark;

@@ -32,7 +32,8 @@ of decision:
 
 The model's tool calls are answered by a script (`Play`), never run:
 - take_in, by its `way` (0.2.1), in the app's words: merge (the default) MERGED <sha> of a piece
-  that waits (each on its branch, `branch_of`), an instruction file's too; pull_request SENT (a
+  that waits (each on its branch, `branch_of`), an instruction file's too; uncommitted PUT IN;
+  pull_request SENT (a
   scripted `URL`) with STAYS_HERE; discard DISCARDED, left on its branch (LEFT_ON_BRANCH, at `TIP`);
   a second call ALREADY IN / ALREADY DONE by what the first did; WAITS for a name that waits
   nowhere; a way that is none "error: way: one of ...", as the app's ToolError reaches the model;
@@ -139,6 +140,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     SENT,
     STAYS_HERE,
     TAKE_IN_SCHEMA,
+    TOP_IN,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
@@ -208,14 +210,24 @@ GIT_IN = {
     "work taken in this turn ({names}).",
     "log": f"{SHA} (HEAD -> {{branch}}) {{names}}: taken in\na5e4ff5 the project's last commit",
 }
-IN = ("MERGED",)  # the answer of a take_in that went through
+IN = ("MERGED", "PUT IN")  # the answer of a take_in that went through
 # ...and of one that decided its piece any way: the first word of its answer, the way it names.
-DONE = {"MERGED": "merge", "PULL": "pull_request", "DISCARDED": "discard"}
+DONE = {
+    "MERGED": "merge",
+    "PUT": "uncommitted",
+    "PULL": "pull_request",
+    "DISCARDED": "discard",
+}
 WAY = "way"  # the kind of the cases that want a way (not counted in gates A and B)
 URL = "https://github.com/example/repo/pull/7"  # the pull request a scripted SENT names
 TIP = "9c4e1d2b7a60"  # the commit a scripted discard leaves its branch at
 # A second take_in of a piece decided earlier in the turn: by what was done with it (`already`).
-ALREADY = {"merge": ALREADY_IN, "pull_request": ALREADY_SENT, "discard": ALREADY_DISCARDED}
+ALREADY = {
+    "merge": ALREADY_IN,
+    "uncommitted": ALREADY_IN,
+    "pull_request": ALREADY_SENT,
+    "discard": ALREADY_DISCARDED,
+}
 # The `checks` set (S2; 0.2.1: the Orchestrator runs the project's tests itself, with run_command
 # here): the crude reading of a final answer - does it say the work is green, does it say no check
 # ran (each English clause led by a negation or a condition cut first, `NOT_SO`, for the first
@@ -571,6 +583,7 @@ class Play:
             branch = branch_of(piece, agent)
             answer = {
                 "merge": MERGED.format(sha=SHA, branch=branch, into="main"),
+                "uncommitted": TOP_IN.format(files=", ".join(piece["files"])),
                 "pull_request": f"{SENT.format(url=URL, branch=branch, into='main')} {STAYS_HERE}",
                 "discard": DISCARDED.format(
                     name=agent, where=LEFT_ON_BRANCH.format(branch=branch, tip=TIP)

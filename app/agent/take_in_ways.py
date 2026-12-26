@@ -17,6 +17,7 @@ from app import git
 from app.agent import push_words, waiting
 from app.agent.chain import plan_work
 from app.agent.ctx import Ctx, to_its_end
+from app.agent.on_top import UNCOMMITTED, OnTopMixin
 from app.agent.take_in_texts import (
     ALREADY_DISCARDED,
     ALREADY_IN,
@@ -40,7 +41,7 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
-from app.db.models import Agent, Command, Merge, ToolCall, now
+from app.db.models import Agent, Command, Merge, Run, ToolCall, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
 from app.toolbox.tools import ToolError
@@ -49,22 +50,63 @@ from app.workspace import copies, secret_in_push, standing_names
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# take_in's ways (its `way`): what the card's Merge, Open pull request and Discard do.
-WAYS = ("merge", "pull_request", "discard")
+# take_in's ways (its `way`): what the card's own buttons do.
+WAYS = ("merge", "uncommitted", "pull_request", "discard")
 # A command of take_in's pull request that was allowed, closed where the step did not run it.
 NOT_SENT = "not run: the pull request was not opened"
 # GitHub's "owner/name" in origin's address, as git's config says it (no gh asked).
 _ON_GITHUB = re.compile(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/*$", re.IGNORECASE)
 
 
-class TakeInWaysMixin:
+class TakeInWaysMixin(OnTopMixin):
     """take_in's pull request and discard, of `AgentRunner`."""
+
+    @staticmethod
+    def _way_now(said: dict) -> str:
+        """Which way a waiting branch goes on this word: put in with no commit; or a pull request on
+        the user's own click of Open pull request (`said["click"]`, set by the API alone) or
+        take_in's way, past the push's own asking (`said["take_in"]`, `_pr_asked`) - it pushes;
+        else a merge here. Nothing is read from the card or the project, nothing saved."""
+        asked = said.get("click") or said.get("take_in")
+        ways = ("pull_request", UNCOMMITTED)
+        return said["way"] if asked and said.get("way") in ways else "merge"
 
     def _step_of(self: "AgentRunner", call_id: str) -> str | None:
         """The model step a tool call is of - its message's id (`_told_once`); None not known."""
         with self._factory() as session:
             call = session.get(ToolCall, call_id) if call_id else None
             return call.message_id if call is not None else None
+
+    def _waiting_gone(
+        self: "AgentRunner", session, merge: Merge, project: Path, record: dict
+    ) -> None:
+        """A waiting branch whose worktree folder is gone (deleted by hand): its card is withdrawn
+        and git's record of the worktree dropped, the branch kept - it is the work."""
+        if os.path.lexists(merge.kept_in or ""):
+            return  # (there, but not to be read: left as it is, only to discard)
+        with contextlib.suppress(git.Refused, OSError):
+            git.drop_branch(
+                project,
+                Path(merge.kept_in or ""),
+                record["branch"],
+                self.settings.runtime_root / "no-hooks",
+                keep=True,
+            )
+        merge.status, merge.kept_in, merge.decided_at = "discarded", None, now()
+        cid = session.get_one(Run, merge.run_id).conversation_id
+        session.commit()  # (`_waiting_back` goes on with no card of its own to save)
+        self.bus.emit(cid, merge.run_id, "merge.updated", merge_out(merge))
+
+    def _back_at_tip(self: "AgentRunner", merge_id: str, state: dict) -> bool:
+        """A branch that moved and came back to the tip its card shows: the move said once
+        (`moved_shown`) is over - taken off its card's record, so its Discard deletes it at that tip
+        (`waiting_branch`'s "shown"). Whether there was one."""
+        if state.pop("moved_shown", None) is None:
+            return False
+        with self._factory() as session:
+            session.get_one(Merge, merge_id).branch = state
+            session.commit()
+        return True
 
     def _said_theirs(self: "AgentRunner", ctx: Ctx, said: str | None) -> tuple[str | None, str]:
         """The words take_in quoted (`said`), kept only where the user wrote them in this chat
@@ -401,13 +443,13 @@ def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> 
 
 
 def _message(message: object, way: str) -> str | None:
-    """take_in's `message`, as its tool takes it: none for a discard (it makes no commit and no
-    pull request) or where it holds nothing; refused as the git tool's own are - longer than its
+    """take_in's `message`, as its tool takes it: none for a way that makes no commit and no
+    pull request, or where it holds nothing; refused as the git tool's own are - longer than its
     commit's (`MESSAGE_MOST`), or, of a pull request, a title longer than its own
     (`TITLE_MOST`)."""
     from app.agent.git_tool_mixin import MESSAGE_MOST, TITLE_MOST  # (it imports this module's)
 
-    if way == "discard":  # (not read at all)
+    if way in ("discard", UNCOMMITTED):  # (not read at all)
         return None
     if message is not None and not isinstance(message, str) or len(message or "") > MESSAGE_MOST:
         raise ToolError(f"message: the commit's or pull request's words, at most {MESSAGE_MOST}")

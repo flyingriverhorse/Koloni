@@ -654,7 +654,7 @@ test('Memory search and Usage', async ({ page, request }) => {
   }
 })
 
-test('the Chats page: each chat’s cell and line, and Now', async ({ page, request }) => {
+test('the Chats page: the comb of what matters now, and the other chats under it', async ({ page, request }) => {
   test.setTimeout(90_000)
   // (a shop of its own: only its chats are in the list)
   const own = await newShop(request)
@@ -693,20 +693,18 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await rail(page, 'Chats').click()
   await offScreen
   const list = page.locator('.conv-page')
-  await expect(list.getByRole('button', { name: /^Change the agents file/ })).toContainText(
-    'Waits for your word · Question',
-  )
+  const now = list.getByRole('region', { name: 'Now', exact: true })
+  await expect(now.getByRole('button', { name: /^Change the agents file/ })).toContainText('Question')
   await expect(list.getByRole('button', { name: /^Check the cart’s total/ })).toContainText('Done')
-  // (0.1.11: a turn that ends while you are here, on Chats - not looked at: "not seen", and Now says so.)
+  // (0.1.11: a turn that ends while you are here, on Chats - not looked at: "not seen", and in the comb.)
   const sent = await request.post(`/api/conversations/${hello}/messages`, { headers: OWN, data: { content: 'hello' } })
   expect(sent.ok()).toBe(true)
-  await expect(list.getByRole('button', { name: /^Say hello to new customers/ })).toContainText('Done · not seen', {
+  await expect(now.getByRole('button', { name: /^Say hello to new customers/ })).toContainText('Done, not seen', {
     timeout: 20_000,
   })
-  const now = list.getByRole('complementary', { name: 'Now this project' })
-  await expect(now).toContainText('1 thing waits for your word')
+  await expect(now).toContainText('1 chat waits for you.')
   // (\d: a chat of a spec before, its turn ended after its page closed, is not seen either.)
-  await expect(now).toContainText(/\d chats? ended where you have not looked since\./)
+  await expect(now).toContainText(/\d finished while you were away\./)
   // (Its "Done" on the bell first: the picture the same each time.)
   await expect(page.locator('.topbar').getByRole('button', { name: /^Notifications, \d+ new$/ })).toBeVisible({
     timeout: 20_000,
@@ -714,7 +712,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await page.setViewportSize({ width: 1280, height: 700 })
   await picture(page, 'chats')
   // (Answered: what runs after finds nothing waiting.)
-  await list.getByRole('button', { name: /^Change the agents file/ }).click()
+  await now.getByRole('button', { name: /^Change the agents file/ }).click()
   await answerAsk(page.getByRole('region', { name: 'Chat' }))
   await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
   await own.drop()

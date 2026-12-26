@@ -1,4 +1,5 @@
 import type { Agent, FileChange, GitChange, Merge, Message } from '../api/types'
+import { shortWords } from '../chat/planText'
 import { copyStands, madeBy } from '../changes/copies'
 import type { TreeFile } from './TwoPane'
 import { fileName, keyOf } from './views'
@@ -106,7 +107,7 @@ const askedBy = (change: FileChange, messages: Message[]) =>
 /** "10:42 · Coder · “The login fails after…”": the agent, and the message of yours its turn answered (where there is one). */
 export function heading(change: FileChange, name: string, messages: Message[]): string {
   const asked = askedBy(change, messages)
-  const said = asked?.content.replace(/\s+/g, ' ').trim() ?? ''
+  const said = asked ? shortWords(asked.content).replace(/\s+/g, ' ').trim() : ''
   const quote = said && ` · “${said.length > 40 ? `${said.slice(0, 40)}…` : said}”`
   return `${clock(asked?.created_at ?? change.created_at)} · ${name}${quote}`
 }

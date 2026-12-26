@@ -6,8 +6,8 @@ project.
 
 ## Open it
 
-Click **⚙** beside the folder button at the top left, or press Ctrl+K and type "project". On the [Chats](chats.md#the-list) page, each
-folder and each of its chats has a **Project page** button too.
+Click **⚙** beside the folder button at the top left, or press Ctrl+K and type "project". On the [Chats](chats.md#the-list) page,
+**Project page** is over the list, or at each folder's heading under **All projects**.
 
 The page opens over what you are doing. Esc, its ✕ or a click beside it closes it. A chat with no folder has no Project page: its ⚙
 opens **Runs without asking in this chat**.
