@@ -7,6 +7,7 @@ import pytest
 
 from app.agent import spawn_mixin
 from app.agent.context_mixin import AGAIN_PROMPT, TEAM_PROMPT
+from app.agent.open_here_mixin import OpenHereMixin
 from app.agent.tiers_mixin import USERS_WORD
 from app.db.models import Provider
 from app.llm.model_client import ModelUnavailable
@@ -113,6 +114,37 @@ def test_a_model_that_cannot_run_is_left_for_the_next_unless_the_user_named_it(
     moved = "Coder moved from Fast to Local, the next balanced model: "
     assert (status, agent["provider_name"], agent["report"]) == ("succeeded", "Local", "by local")
     assert agent["chosen_why"].startswith(f"{WHY} {moved}") and moved in told
+
+
+def test_a_model_named_for_one_job_is_not_the_users_for_the_next(team, wait_run, project_dir):  # noqa: F811
+    lead = [text("ok"), asked(**DEEP), text("by local"), text("done")]
+    client, _default, _fast = team(lead, [BUSY])
+    two_balanced(team, client)
+    cid, first = begin(client, project_dir, content="Let deep do it.")
+    wait_run(client, cid, first)
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "Now the greeting."})
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    (_status, told), agent = results(snap)[-1], snap["agents"][-1]
+    assert agent["provider_name"] == "Local" and "Coder moved from Fast to Local" in told
+    # What counts is said since the message an answer goes back to.
+    with client.app.state.session_factory() as session:
+        assert OpenHereMixin._typed(session, first).startswith("Let deep do it.")
+        assert OpenHereMixin._typed(session, sent.json()["run"]["id"]) == "Now the greeting."
+
+
+def test_providers_of_one_account_each_say_their_own_share(team):  # noqa: F811
+    client, _default, _fast = team([])
+    codex = team.providers["Codex"]["id"]
+    reading(client, codex, 90)
+    with client.app.state.session_factory() as session:
+        one = session.get_one(Provider, codex)
+        one.step_down_at = 80
+        other = Provider(id="x2", name="Second", kind="codex_cli", step_down_at=95)
+        assert " (on Codex the user wants lower tiers from 80% used)." in plans_left(
+            session, [one, other]
+        )
+        other.step_down_at = 80
+        assert " (the user wants lower tiers from 80% used)." in plans_left(session, [one, other])
 
 
 @pytest.mark.parametrize("users", [True, False])

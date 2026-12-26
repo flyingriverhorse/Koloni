@@ -27,7 +27,7 @@ from app.teams.roles import shown_name
 PLAN_WORDS = {10080: "weekly", 300: "5-hour"}
 SPANS = {10080: "week", 300: "5 hours"}
 # ...of one past the share the user set on its Limits tab: a model named is not stepped down.
-STEP_DOWN = " (the user wants lower tiers from {at}% used)"
+STEP_DOWN = " ({whose}the user wants lower tiers from {at}% used)"
 PLANS_LEFT = "What is left of the plans your sub-agents' models run on: {plans}."
 
 
@@ -125,7 +125,12 @@ def plans_left(session: Session, providers: Iterable[Provider]) -> str:
         if known:
             read = _ago(now - min(w["read_at"] for w in known))
             said = f"{', '.join(map(_left, known))} left, read {read}{_credits(reading)}"
-        if past := [one.step_down_at for one in ones if plan_used(session, one)]:
-            said += STEP_DOWN.format(at=min(past))
+        shares: dict[int, list[str]] = {}
+        for one in ones:
+            if plan_used(session, one):
+                shares.setdefault(one.step_down_at, []).append(shown_name(one.name))
+        for at, names in sorted(shares.items()):  # (each provider's own share)
+            whose = "" if len(names) == len(ones) else f"on {' and '.join(names)} "
+            said += STEP_DOWN.format(whose=whose, at=at)
         told.append(f"{' and '.join(shown_name(one.name) for one in ones)}: {said}")
     return PLANS_LEFT.format(plans="; ".join(told)) if told else ""
