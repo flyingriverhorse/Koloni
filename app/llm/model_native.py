@@ -2412,6 +2412,8 @@ HOOK = "koloni_pre_tool_use"
 # The tool that starts one of its own sub-agents: Agent (measured on 2026-10-06), Task in
 # the init `tools` of 2.1.310.
 CLAUDE_AGENTS = ("Agent", "Task")
+# How such a one gives its report back (live on 2.1.358): it changes nothing, for any role.
+HANDS_BACK = "SubagentHandback"
 # Its tools never given: they act later or elsewhere (a worktree, a schedule, a remote
 # trigger, a push), ask the user themselves (KOLONİ's ask_user does; leaving its plan mode), or run
 # a workflow of its own whose steps are not known (2.1.310's init `tools`); nor those that reach its
@@ -3359,6 +3361,8 @@ class ClaudeNativeClient(CodexNativeClient):
             if tool in ours and not kind.startswith(INSIDE):
                 return own_check.says("allow")
             asked.add(use_id)
+            if tool == HANDS_BACK:
+                return {}
             # (Its StructuredOutput only hands back the report; what KOLONİ gave it is only read.)
             if not kind.startswith(INSIDE) and (
                 report_schema

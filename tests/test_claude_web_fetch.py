@@ -10,7 +10,15 @@ from app.agent.approvals_mixin import CLAUDE_WEB_OF
 from app.config import load_settings
 from app.llm.claude_skills import own_web_agent
 from tests.test_chat_flow import text
-from tests.test_claude_native import NOTIFIED, claude_app, hooked, reasons, start  # noqa: F401
+from tests.test_claude_native import (  # noqa: F401  (a fixture)
+    CHECKER,
+    MEASURED,
+    NOTIFIED,
+    claude_app,
+    hooked,
+    reasons,
+    start,
+)
 from tests.test_lead_tiles import OWN
 from tests.test_spawn import role_id, spawn
 
@@ -53,6 +61,35 @@ def test_the_researcher_opens_a_page_with_claude_codes_own_web_agent(
     assert (outer["name"], outer["status"]) == ("claude__Agent", "succeeded")
     assert json.loads(outer["arguments"])["description"] == "Read the page"
     assert (inner["name"], inner["parent_call_id"]) == ("claude__WebFetch", outer["id"])
+
+
+# How a sub-agent of its own gives its report back (2.1.358, live on 26 Dec 2026).
+def hands_back(report, **inside):
+    return {"tool": "SubagentHandback", "input": {"message": report}, "result": "ok", **inside}
+
+
+@pytest.mark.parametrize("report", ["It is csv.", f"file_path: /etc/x, see {URL}"])
+def test_it_gives_its_report_back(claude_app, wait_run, project_dir, report):  # noqa: F811
+    script = [opens(), fetches(), hands_back(report, **INSIDE), NOTIFIED]
+    rows = asked_by(claude_app, wait_run, project_dir, script)
+    assert hooked(claude_app) == [None, None, None], reasons(claude_app)
+    assert {one["status"] for one in rows} == {"succeeded"}, rows
+
+
+def test_a_role_run_inside_claude_code_gives_its_report_back(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    inside = {"parent": "toolu_sub", "agent_type": "koloni-checker"}
+    client, provider, _ = claude_app(
+        [opens("koloni-checker"), hands_back("Fine.", **inside), NOTIFIED, {"say": "done"}],
+        version=MEASURED,
+    )
+    assert client.post("/api/roles", json=CHECKER, headers=OWN).status_code == 201
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, run_id, WAIT)
+    assert hooked(claude_app) == [None, None], reasons(claude_app)
 
 
 def test_kolonis_own_address_is_refused_inside_it_too(
