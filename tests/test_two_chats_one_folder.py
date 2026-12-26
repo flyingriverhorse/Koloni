@@ -44,16 +44,26 @@ def waits(go, *then):
     return [{"say": "Looking."}, {"wait_for": str(go)}, *then, {"say": "Done."}]
 
 
-def test_what_the_other_chats_answer_wrote_is_not_this_ones(native_app, wait_run, project_dir):  # noqa: F811
+@pytest.mark.parametrize("saved", [False, True])
+def test_what_the_other_chats_answer_wrote_is_not_this_ones(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    saved,
+):
+    """(live, 26 Dec 2026, 4 of 4: "by whom is not known" of files the other chat has on record)"""
     go = project_dir.parent / "go"
     client, one, other = two(
         native_app, project_dir, waits(go), [{"write": "b.py", "content": "b = 1\n"}]
     )
     wrote = wait_run(client, *other, timeout=LONG)
     assert landed(wrote) == ["In the project: b.py (+1 −0)."]
+    if saved:  # (the user's own save on top: what the file holds is on nobody's record)
+        (project_dir / "b.py").write_text("b = 1\nmine = 2\n", encoding="utf-8")
     go.touch()  # (the one that wrote is over by now: nobody else is there as this one looks)
     snap = wait_run(client, *one, timeout=LONG)
-    assert landed(snap) == [f"{BESIDE_LANDED}: b.py (+1 −0)."], changes(snap)
+    assert landed(snap) == ([f"{BESIDE_LANDED}: b.py (+2 −0)."] if saved else []), changes(snap)
+    assert bool(snap["file_changes"]) == saved
 
 
 @pytest.mark.parametrize("other_ends", ["first", "last"])
@@ -81,13 +91,9 @@ def test_a_commands_file_is_nobodys_only_while_another_chat_is_at_work(
     seen.touch()
     snap = wait_run(client, *one, timeout=LONG)
     end.touch()
-    # (both found by one look: in either order)
-    either = [
-        f"{BESIDE_LANDED}: {two}: +2 −0 in all."
-        for two in ("a.py and run1.log", "run1.log and a.py")
-    ]
+    # (the edit is on the first's record; the command's file on nobody's)
     theirs = landed(wait_run(client, *other, timeout=LONG))
-    assert theirs in ([[one] for one in either] if other_ends == "last" else [[]])
+    assert theirs == ([f"{BESIDE_LANDED}: run1.log (+1 −0)."] if other_ends == "last" else [])
     assert landed(snap) == [
         f"In the project: a.py (+1 −0). {BESIDE_LANDED}: run1.log (+1 −0)."
         if other_ends == "last"
@@ -148,7 +154,7 @@ def test_no_agent_is_told_that_a_file_it_wrote_itself_changed_while_it_holds_it(
     seen = wait_run(client, *first, timeout=LONG)
     end.touch()
     snap = wait_run(client, *writer, timeout=LONG)
-    assert [c["path"] for c in seen["file_changes"]] == ["b.py"]
+    assert not seen["file_changes"]  # (it is on the writer's record)
     assert not [c["result"] for c in seen["tool_calls"] if "held it" in (c["result"] or "")]
     assert not [m for m in snap["messages"] if "while you hold it" in m["content"]]
 

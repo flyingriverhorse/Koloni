@@ -398,6 +398,11 @@ class ObserveMixin:
             said = {one[0]: how if one[0] in named else IN_THE_PROJECT for one in found}
         else:
             said = {one[0]: how for one in found}
+        unnamed = [one for one in found if said[one[0]] == IN_THE_PROJECT]
+        if copy is None and unnamed:
+            theirs = self._other_chats(ctx, unnamed)
+            found = [one for one in found if one[0] not in theirs]
+            said = {one[0]: said[one[0]] for one in found}
         hidden = {path for path in said if said[path] == IN_THE_PROJECT and secret_in_project(path)}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
@@ -465,6 +470,33 @@ class ObserveMixin:
                 parent,
             )
         return hidden | {relative for relative, _before, _after in found}
+
+    def _other_chats(
+        self: "AgentRunner", ctx: Ctx, found: list[tuple[str, str | None, str | None]]
+    ) -> set[str]:
+        """Which of these files hold just what an answer of another chat, at work in the project
+        during this one, wrote there last by its own record: that chat's work, on record once - as
+        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`).
+        shortcut: one this look finds before the other's CLI has told of it is still not known
+        whose; hold the look if that is seen often."""
+        if not (beside := self._runs_beside(ctx.run_id)):
+            return set()
+        with self._factory() as session:
+            wrote = session.execute(
+                select(FileChange.path, FileChange.after_sha)
+                .where(
+                    FileChange.run_id.in_(beside),
+                    FileChange.status == "applied",
+                    told_changes.on_record(),
+                )
+                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+            )
+            last = {path: sha for path, sha in wrote}
+        return {
+            path
+            for path, _before, after in found
+            if last.get(path) == (sha256_text(after) or DELETED_SHA)
+        }
 
     def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str, sha: str) -> str:
         """A change found on disk while a CLI that does not ask first worked is to a file

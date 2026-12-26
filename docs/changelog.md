@@ -146,6 +146,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: a commit agy makes itself, run **Native**, carries your name and e-mail also where only your own `~/.gitconfig` has them.
 - **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
 - **Tools**: the first start of a server that has to be downloaded is no longer ended in the middle of it. When you read the tools of an `npx`, `uvx` or Docker server it has 5 minutes, where it had one, and the page says that it may be downloading. Sentry's line now says that it has 86 tools, and REA's which Node it needs and that it has almost 300 ([docs](tools/mcp.md#reading-its-tools)).
+- **Chat**: where two chats run **Native** in one project folder at once, a chat's line of where its work is no longer names the other chat's files as "Changed in the project meanwhile, by whom is not known". What the other chat is on record for stands in that chat alone. Your own saves, and files a command wrote, are named so as before ([docs](use/ready.md)).
 
 ### Security
 
