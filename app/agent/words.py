@@ -47,6 +47,16 @@ GOES_ON_HERE = (
     "to say aloud is read before this one's: say only the rest here.)"
 )
 
+# An open job the Orchestrator goes on with unasked: the user sees at its start how it was taken,
+# while there is time to put it right (the owner, 25 Dec 2026). To the Orchestrator only.
+AS_UNDERSTOOD = (
+    'When a request leaves open what the result should be ("clean this up", "improve the page") '
+    "and you go on without asking, your first words to the user, before you change anything or "
+    "open an agent, are one or two sentences on how you understood it: what they want, what for, "
+    "and so what you will do. Then carry on without waiting for a yes. A request that says what "
+    "it wants, and a question, need none."
+)
+
 # Told to the Orchestrator only, after the user's words of a turn that asked for it
 # (`_to_say`): the user listens. With the words, not in its instructions: there a CLI's session
 # took no notice of the manner (0 of 3); so, 12 of 12.

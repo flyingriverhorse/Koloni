@@ -34,6 +34,7 @@ from app.agent.summary import (
     compact_at,
 )
 from app.agent.words import (
+    AS_UNDERSTOOD,
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
@@ -1301,7 +1302,7 @@ class ContextMixin:
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
-            system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
+            system += f" {ASKED_IN_WORDS} {AS_UNDERSTOOD} {away}" if ctx.depth == 0 else ""
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "update_plan" in has:
