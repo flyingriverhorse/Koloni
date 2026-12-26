@@ -581,10 +581,10 @@ class AgyClient(KeepsSessions, CodexNativeClient):
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
         # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
         env = {**self._inherited(pass_env), **(planted or {})}
+        if self.own_check:
+            env = {**await asyncio.to_thread(agy_home.git_identity, Path(root)), **env}
         if git_env:
             env = {**env, **git_env(env)}
-        elif self.own_check:
-            env = {**await asyncio.to_thread(agy_home.git_identity, Path(root)), **env}
         # (An older agy, `cli_surface.checked`, is handed none: as a session it could do nothing.)
         if self.session and tools and not self.collaborates:
             raise OwnStop(NO_SESSION)

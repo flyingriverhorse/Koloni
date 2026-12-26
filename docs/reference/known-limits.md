@@ -253,7 +253,7 @@ remote but by a push.
   project's `.venv` or a `python.exe` by its full path.
 - **Its commands do not see your `~/.gitconfig`.** KOLONİ gives them your name and e-mail from it where the project has none
   of its own. Nothing else in that file reaches them, such as your aliases.
-- **A level a model does not take** ends the answer with agy's own words. Low and Xhigh were tried, on one model.
+- **A level a model does not take**: what agy does then is not measured. Low and Xhigh were tried, on one model.
 
 Run **Native**:
 

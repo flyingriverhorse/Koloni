@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from app.agent.words import NOT_HEARD
 from app.llm import agy_home, agy_hook, agy_own
 from app.llm.agy_home import git_identity
 from app.llm.agy_words import Words
@@ -19,7 +20,10 @@ from tests.conftest import scaled
 from tests.test_agy_agent import agy_app, start  # noqa: F401  (a fixture)
 from tests.test_agy_session import koloni
 from tests.test_long_command import notes, slow  # noqa: F401  (a fixture)
+from tests.test_outlive_scenarios import until_true
 from tests.test_parallel import until
+from tests.test_report_in_turn import HEAD, over, reports_on
+from tests.test_report_in_turn import at_work as with_agents
 from tests.test_send_now import now
 from tests.test_send_now_cli import TOLD, WORD, started
 from tests.test_steer_at_work import at_work
@@ -115,6 +119,46 @@ def test_a_word_no_model_call_came_after_is_its_next_runs_input(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agy_app.record()["injected"] == [] and WORD in prompt(agy_app)
     assert not [m for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def test_an_agents_report_is_read_in_the_same_answer_too(agy_app, project_dir, tmp_path):  # noqa: F811
+    go = tmp_path / "go"
+    opens = koloni("spawn_agent", role="Coder", task="do your part")
+    script = [opens, *held(go, {"say": "read it"}, {"say": "done"})]
+    client, cid, run_id, gates = with_agents(agy_app, project_dir, script, mode="native")
+    runner = client.app.state.runner
+    until(client, cid, lambda _s: agy_app.record().get("hooks"))
+    gates["Coder"].release()
+    until_true(lambda: any(runner._on_way.values()), 30)
+    go.write_text("", encoding="utf-8")
+    until(client, cid, lambda s: s["runs"][0]["status"] == "completed", 30)
+    snap = over(client, cid)
+    (told,) = agy_app.record()["injected"]
+    assert told.startswith(HEAD) and "A done" in told, told
+    ((_said, read, where),) = reports_on(client, cid)
+    assert (read, where, len(snap["runs"])) == (True, run_id, 1)
+
+
+def test_an_older_agy_at_work_says_it_hears_nothing_and_send_now_waits_for_its_run(
+    agy_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    go = tmp_path / "go"
+    client, provider, _ = agy_app(held(go), mode="native", version="1.6.1")
+    cid, run_id = started(client, project_dir, provider)
+    seen = tmp_path / "record.json"
+    until(client, cid, lambda _s: seen.exists() and agy_app.record().get("hooks"))
+    lead = client.app.state.runner._lead_of(run_id)
+    why = client.portal.call(client.app.state.runner.steer, lead, "use blue")
+    assert why == NOT_HEARD.format(name="Orchestrator")
+    assert now(client, cid, WORD).json()["run"]["id"] == run_id
+    agy_app.rescript([{"say": "read it"}])
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert WORD in prompt(agy_app)
 
 
 def test_an_agy_older_than_the_one_measured_is_run_without_that_hook(

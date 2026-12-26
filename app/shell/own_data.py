@@ -6,8 +6,9 @@ owner's behalf: `command_facts.KOLONI_DATA`).
 at each command, the rules and messages the judge reads as the user's words, the allow rules, the
 providers' API keys and the whole record. One line that runs unjudged there switches the judge off
 for good, and nothing shows it; a read hands the keys to a model's provider. Beside it the CLIs'
-sign-ins (`cli-homes/`), agy's homes with the keys to KOLONİ's doors (`agy-home/`), and a restore's
-copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at the next start);
+sign-ins and kept sessions (`cli-homes/`), agy's homes with the keys to KOLONİ's doors
+(`agy-home/`), and a restore's copies of `data/` (`restore*`, `before-restore/`: one staged there is
+applied at the next start);
 and the skills store (`skills/`; the owner, 31 Dec 2026).
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
