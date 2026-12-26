@@ -5,7 +5,7 @@ import { Hint } from '../shell/Hint'
 import { KEPT_IN_FOLDER } from '../shell/ProjectSettings'
 import { FolderRules, RulesBox } from './forms'
 import { KeptFromWords } from './KeptFromWords'
-import { rowId, type Scope } from './memoryText'
+import { boxRules, rowId, type Scope } from './memoryText'
 import { RecordCard } from './RecordCard'
 import { ScopeButtons } from './ScopeButtons'
 
@@ -22,9 +22,6 @@ function Part({ title, name, why, children }: { title: string; name: string; why
     </section>
   )
 }
-
-/** The rules in the box: the folder's where it is read - but the saved ones where they differ, which Full auto's judge reads. */
-const boxRules = (memory: ProjectMemory) => (memory.rules_differ ? (memory.rules_saved ?? null) : memory.rules)
 
 interface Props {
   memory: ProjectMemory

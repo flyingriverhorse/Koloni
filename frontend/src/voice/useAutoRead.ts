@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Message, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
+import { planParts } from '../chat/planText'
 import { firstTwo, sentences, speakable, WORDS } from './speakable'
 import { loadModels, read, useVoice } from './voice'
 
@@ -55,9 +56,12 @@ export function AutoReader() {
     }
     const stopped = k.stops !== stops
     k.stops = stops
+    const planTurns = new Set(conv.runs.filter(run => run.plan_turn).map(run => run.id))
     const saidBefore = answers.some(m => m.spoken)
     for (const message of answers) {
-      const content = saidBefore ? withoutLabel(message.content) : message.content
+      const said = saidBefore ? withoutLabel(message.content) : message.content
+      // (a plan's details are folded on the page: not read out)
+      const content = planTurns.has(message.run_id) ? planParts(said).plain : said
       readWhole(k, { ...message, content }, !autoRead || mode !== 'whole' || stopped)
     }
     for (const run of conv.runs) readSummary(k, run, answers, !autoRead || mode !== 'summary')

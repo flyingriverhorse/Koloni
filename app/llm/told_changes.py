@@ -133,6 +133,7 @@ def after(text: str | None, change: dict) -> str | None:
         # Codex reads it reads by a command, and a look follows each.
         if "on" in change:
             return whole if change["on"] == sha256_text(text) else None
+        # shortcut: a new file a look met still empty reads as not known; take "" too if it is seen.
         return whole if how == "add" and text is None else None
     if text is None:
         return None

@@ -32,6 +32,9 @@ class ModelUsage(UsageRow):
     # The provider of that name now; None for one deleted since.
     provider_id: str | None = None
     model_id: str | None
+    # Whether it gave an answer, or may have: False where each of its agents and requests failed
+    # and said nothing (a model the account does not have).
+    answered: bool | None = None
     # From the price the user wrote for this model; None without one, with nothing
     # known, and for a CLI (a plan has no price for a token).
     cost: CostOut | None

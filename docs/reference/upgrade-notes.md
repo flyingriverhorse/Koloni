@@ -32,7 +32,7 @@ left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. |
+| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -56,7 +56,7 @@ or had turned down, are there too. They keep the day of the offer, so older ones
 **Of an offer you added in part, the lines you left out are gone.** Which ones you had picked was never recorded, so they
 are not in History either. Those you added are in the Project notes as before.
 
-**The Memory page is new.** Facts and notes are one list now, under **Learned**, with a cell for each. Your preferences,
+**The Memory page is new.** Facts and notes are one list now, under **Learned**: a light each in a hive of the project’s folders. Your preferences,
 the project's rules and the Project notes are under **Your rules**; History and Export under **More**. Nothing was lost on
 the way ([Memory](../memory.md#the-page)).
 
@@ -71,6 +71,10 @@ replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/pro
 
 **Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
 offered for the Project notes there, and drops their table.
+
+**A slash command of your own named `/grill` or `/explain`** comes after the built-in one now, and `/grill` with
+words after it is always the built-in's: rename yours in Settings
+([what the two do](../use/plan-first.md#grill-and-explain)).
 
 ### 0.2.2
 
@@ -344,7 +348,7 @@ does not show you what it chose. **Look at Settings once, at these first:**
   too. Lower it if the sum is more than you want to spend.
 - **More than one currency**: the numbers were added as they are, and the budget is held for each currency on its own.
   If any price of yours is not in USD, work at the catalogue's USD price is not held by the budget: give those models a
-  price of your own (Usage › **Prices**).
+  price of your own (Usage › **Set prices**).
 - **Longest command** has no limit now, also where you had 10 minutes. Set one under Settings › When you're asked ›
   **More** if you want one ([what stops a command that hangs](known-limits.md#a-command-that-hangs)).
 - **Show a desktop notification**, on in one project, is on in all. Agents may then show notices too.

@@ -239,7 +239,7 @@ export type Staged = Schemas['StagedOut']
 /** K-dal-takim D2: what else a branch card's click says - keep the branch after it, and Open pull request's `way`. */
 export interface BranchSaid {
   keep_branch?: boolean
-  way?: 'merge' | 'pull_request'
+  way?: 'merge' | 'pull_request' | 'uncommitted'
 }
 
 /** What a message sent comes back with: its record, its turn, and why one sent now waits in the queue (D2). */

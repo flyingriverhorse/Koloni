@@ -1,6 +1,7 @@
 """Full auto's judge, its pure part (`app.risk_judge`): the prompt, the reading of its answer, the
 ordinary lines it is never asked of, and what is risky before it is asked."""
 
+import hashlib
 import json
 import shlex
 
@@ -17,6 +18,7 @@ from app.judge.risk_judge import (
     EARLIER_CHARS,
     GATE_PROMPT,
     MOST_COMMAND_CHARS,
+    PROGRAM_SHOWN,
     PROMPTS,
     WHY_CHARS,
     WIDER,
@@ -109,6 +111,23 @@ def test_prompt_d2_is_d_with_an_empty_or_an_overwrite_never_what_was_asked_and_t
     assert "{" not in ASKED_FOR_D2
     asked = prompt(SAID, CMD, [], None, variant="D2")
     assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+
+
+def test_a_program_shown_is_judged_by_what_it_does():
+    # (K50: a pack script of the project's was called risky for writing its output again)
+    args = (SAID, CMD, [])
+    without, with_ = prompt(*args, None), prompt(*args, ("gen.js", "x", 0))
+    assert PROGRAM_SHOWN not in without and with_.count(PROGRAM_SHOWN) == 1
+
+
+def test_the_prompt_is_as_it_was_measured():
+    # (40 of 40 with haiku, 25 Dec 2026: measure again before a new digest is written here)
+    for program, digest in (
+        (None, "3e003930bca09aa8e6151a4128fbab90a60e3a524845c0ac261417df47bedc17"),
+        (("gen.js", "x", 0), "4a9b1c2ff9dba2244981d417332a87900de5cfa20480e01b0c6965f399ef80d4"),
+    ):
+        asked = prompt(SAID, CMD, ["cat x.py"], program)
+        assert hashlib.sha256(asked.encode()).hexdigest() == digest
 
 
 def test_prompt_says_cut_program():

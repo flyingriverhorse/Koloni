@@ -26,7 +26,7 @@ from app.agent import (
     shell_note,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
-from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
+from app.agent.words import OWN_TESTS, REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Memory, Project, Run
 from app.llm.model_native import CodexNativeClient
@@ -42,11 +42,14 @@ from app.toolbox.tools import (
     SERVING_TOOLS,
 )
 from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
+    AGREE_PROMPT,
     AT_WORK_TOOLS,
     KEEP_PROMPT,
     REMEMBER_PROMPT,
     SPAWN_GOES_ON,
+    STEPS_PROMPT,
     WAITS_FOR_IT,
+    WAYS_PROMPT,
 )
 from app.workspace import Workspace, WorkspaceError
 from tests.conftest import Gate
@@ -152,22 +155,21 @@ def plain(value, root: str):
         # report's headings (K-devir-1); how much a sub-agent gets (K-brief-kalitesi); "ran:"
         # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
-            "\n\n" + HAND_ON_PROMPT,
+            *("\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
             " " + FINDINGS_PROMPT,
-            "\n\n" + KEEP_PROMPT,
-            "\n\n" + REMEMBER_PROMPT,  # (0.2.3)
-            "\n\n" + BRIEF_PROMPT,
-            "\n\n" + REPORT_ONCE,
-            " " + RAN,
-            " " + WHO_SPLITS,
+            *(
+                "\n\n" + one
+                for one in (KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)
+            ),
+            *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),
+            *(" " + RAN, " " + WHO_SPLITS),
             " " + ASK_NOT_REPORT,
             " " + handoff.REPORT_PROMPT,
             "\n\n" + handoff.HEAD,
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS),  # (0.2.0; 0.2.1: one text)
-            "\n\n" + OWN_TESTS,
+            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS, "\n\n" + OWN_TESTS),  # (0.2.0, 0.2.1)
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
             # JSON keeps its letters as they are)

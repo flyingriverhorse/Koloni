@@ -33,35 +33,21 @@ export const agentsAtWork = (conv: ConvState, run: Run | null): Agent[] =>
       (one.run_id === run?.id || conv.runs.some(r => r.id === one.run_id && ENDED.has(r.status))),
   )
 
-/** The plan its Orchestrator shows (update_plan, or its CLI's own), as it says it. */
-export const leadPlan = (conv: ConvState, run: Run) => {
-  const lead = conv.agents.find(one => one.run_id === run.id && one.depth === 0)
-  return (lead && conv.live[lead.id]?.plan) || null
-}
-
-/** "step 3 of 6": the step after those done, at most the last. */
-export function stepOf(plan: NonNullable<ReturnType<typeof leadPlan>>): string {
-  const done = plan.filter(step => step.status === 'completed').length
-  return `step ${Math.min(done + 1, plan.length)} of ${plan.length}`
-}
-
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
- * Task 6 (0.1.11): the line over the chat while its turn runs - "3 agents at work · step 3 of 6 · 1 waits for you ·
- * ≈ 0.40 USD": its agents at work, its Orchestrator's step, what waits for you, what it cost so far (where priced).
- * With no turn running, the agents that work on after their answer (0.2.0). Null where none of the first three is.
+ * Task 6 (0.1.11): the line over the chat while its turn runs - "3 agents at work · 1 waits for you ·
+ * ≈ 0.40 USD": its agents at work, what waits for you, what it cost so far (where priced).
+ * With no turn running, the agents that work on after their answer (0.2.0). Null where none of the first two is.
  */
 export function atWorkLine(conv: ConvState, spent: Spent | null): string | null {
   const run = runningTurn(conv)
   const agents = agentsAtWork(conv, run).length
   if (!run && !agents) return waitLine(reportsWaiting(conv))
-  const plan = run && leadPlan(conv, run)
   const waits = waitingCards(conv)
-  if (!agents && !plan?.length && !waits) return null
+  if (!agents && !waits) return null
   return [
     agents > 0 && counted(agents, 'agent at work', 'agents at work'),
-    plan?.length && stepOf(plan),
     waits > 0 && `${waits} ${waits === 1 ? 'waits' : 'wait'} for you`,
     costOf(spent),
   ]

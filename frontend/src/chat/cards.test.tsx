@@ -222,7 +222,7 @@ test('the Work page has the question and the copy to take in, each saying what i
       waits={useReady()}
       openChat={vi.fn(async () => {})}
       onOpen={vi.fn()}
-      onDecisions={vi.fn()}
+      onDecisions={vi.fn(async () => ({ rows: [], judge_fine: 0, more: false }))}
       every={60_000}
     />
   )

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { OPEN_WORK } from '../ready/ready'
@@ -24,28 +24,18 @@ const child = (id: string, status: 'running' | 'waiting' | 'queued' | 'completed
     tool_call_id: `call-${id}`,
   })
 
-const plan = [
-  { step: 'Read', status: 'completed' as const },
-  { step: 'Plan', status: 'completed' as const },
-  { step: 'Build', status: 'inProgress' as const },
-  { step: 'Test', status: 'pending' as const },
-  { step: 'Review', status: 'pending' as const },
-  { step: 'Ship', status: 'pending' as const },
-]
-
 const busy = (over = {}) =>
   convState({
     runs: [run('r', 'running')],
     agents: [agent('r', 'running'), child('coder'), child('tester', 'waiting'), child('scout', 'queued')],
     toolCalls: ['coder', 'tester', 'scout'].map(id => toolCall(`call-${id}`, 'r', 'spawn_agent', 'running')),
     fileChanges: [waitingChange('w1', 'r')],
-    live: { r: { context: null, plan } },
     ...over,
   })
 
-test('the line says each part, joined by a dot: agents at work, step, what waits for you, what it cost', () => {
+test('the line says each part, joined by a dot: agents at work, what waits for you, what it cost', () => {
   expect(atWorkLine(busy(), { spent: 0.4, currency: 'USD', at_least: false })).toBe(
-    '3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD',
+    '3 agents at work · 1 waits for you · ≈ 0.40 USD',
   )
 })
 
@@ -64,15 +54,13 @@ test('Coder at work with no answer running: its answer ended, it works on - the 
   expect(screen.getByRole('button', { name: 'Stop Coder' })).toBeInTheDocument()
 })
 
-test('no plan, no step; no price, no money; nothing at work, no line', () => {
-  const one = busy({ agents: [agent('r', 'running'), child('coder'), child('old', 'completed')], live: {} })
+test('no price, no money; nothing at work, no line', () => {
+  const one = busy({ agents: [agent('r', 'running'), child('coder'), child('old', 'completed')] })
   expect(atWorkLine(one, { spent: null, currency: null, at_least: false })).toBe('1 agent at work · 1 waits for you')
-  expect(atWorkLine(busy({ agents: [agent('r', 'running')], fileChanges: [], live: {} }), null)).toBeNull()
+  expect(atWorkLine(busy({ agents: [agent('r', 'running')], fileChanges: [] }), null)).toBeNull()
   expect(atWorkLine(busy({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] }), null)).toBeNull()
   // (a turn waiting for your answer on a card still has its agents at work: the line stays)
-  expect(atWorkLine(busy({ runs: [run('r', 'waiting_approval')], live: {} }), null)).toBe(
-    '3 agents at work · 1 waits for you',
-  )
+  expect(atWorkLine(busy({ runs: [run('r', 'waiting_approval')] }), null)).toBe('3 agents at work · 1 waits for you')
 })
 
 test('the line reads what the turn cost, and opens At work in this turn with Stop and Message on each agent', async () => {
@@ -90,17 +78,15 @@ test('the line reads what the turn cost, and opens At work in this turn with Sto
   useApp.setState({ conv })
   render(<AtWorkLine conv={conv} />)
   const line = await screen.findByRole('button', {
-    name: '3 agents at work · step 3 of 6 · 1 waits for you · ≥ 0.40 USD',
+    name: '3 agents at work · 1 waits for you · ≥ 0.40 USD',
   })
   expect(asked).toHaveBeenCalledWith('/api/runs/r/spent', expect.anything())
   await userEvent.click(line)
   const panel = screen.getByRole('region', { name: 'At work on this message' })
   expect(panel).toHaveTextContent(/Coder · working · since \d\d:\d\d/)
   expect(panel).toHaveTextContent(/Scout · waiting for a slot · since/)
-  expect(within(panel).getByText('Plan (its own words)')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Stop Coder' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Message Tester' })).toBeInTheDocument()
-  expect(screen.getByRole('list', { name: 'Plan (its own words)' })).toHaveTextContent('▸ Build')
   await userEvent.click(screen.getByRole('button', { name: 'Stop Coder' }))
   await waitFor(() =>
     expect(asked).toHaveBeenCalledWith('/api/agents/coder/stop', expect.objectContaining({ method: 'POST' })),

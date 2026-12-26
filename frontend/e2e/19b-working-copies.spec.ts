@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, openFreshConversation, rail, repoProject, shot } from './helpers'
+import { agentFold, branchOf, discard, openFreshConversation, rail, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -90,7 +90,7 @@ test('two agents work on branches of their own: nothing is in the project until 
   // The other one is done later, and is asked about by itself. Discard: nothing of it is taken.
   const first = await branchOf(page, cid, 'Coder')
   await expect(chat.getByText(heading(first))).toBeVisible({ timeout: 15_000 })
-  await kept(first).getByRole('button', { name: 'Discard' }).click()
+  await discard(kept(first))
   await expect(chat.getByText('Both coders are done; not all of it was applied.')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('DONE', { exact: true })).toBeVisible()
   expect(existsSync(ALPHA)).toBe(false)

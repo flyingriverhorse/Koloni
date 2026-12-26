@@ -24,12 +24,12 @@ import { AttachMenu, Chips } from './Attach'
 import { linksIn, MAX_BYTES, sizeText } from './attachments'
 import { leadQuestion } from './chatLine'
 import { candidatesArgs, candidatesWrong } from './candidates'
-import { ComposerStatus } from './ComposerStatus'
+import { ComposerStatus, OPENING } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
 import { type PlanFirst, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
-import { type SlashCommand, useSlash } from './slashCommands'
+import { type SlashCommand, talkWrong, useSlash } from './slashCommands'
 import { useAttach } from './useAttach'
 
 /** The topic a message would go on with, as the line above the message box names it. */
@@ -71,6 +71,8 @@ interface Props {
   other?: { label: string; onPick: () => void } | null
   /** What the choice of a new topic belongs to (the conversation): it is not kept for another. */
   scope?: string
+  /** `scope` is chosen and its record still on its way: what is written is its draft, and nothing is sent or set yet. */
+  opening?: boolean
   onStop: () => void
   /** Its failure is said over the box. */
   onPermissionMode: (mode: PermissionMode) => Promise<void> | void
@@ -111,7 +113,9 @@ function placeholderOf(
   compact: boolean,
   tab: ChatTab,
   running: boolean,
+  opening: boolean,
 ): string {
+  if (opening) return OPENING
   if (!compact && tab === 'Chat' && conv && leadQuestion(conv)) return 'Answer the question above…'
   if (running) return 'Write to the Orchestrator - it reads it while it answers…'
   return projectId
@@ -154,6 +158,7 @@ export function Composer({
   topic = null,
   other = null,
   scope = '',
+  opening = false,
   compact = false,
 }: Props) {
   const { projectId, key, draft, setDraft } = useDraft(scope)
@@ -173,6 +178,7 @@ export function Composer({
   // Where the `/` menu's commands press their buttons; the level's chooser.
   const row = useRef<HTMLDivElement>(null)
   const slash = useSlash({
+    opening,
     draft,
     setDraft,
     compact,
@@ -192,7 +198,7 @@ export function Composer({
     useAttach({ conv, scope, draftKey: key, draft })
   const { save, setSave } = useSave(conv)
   const links = linksIn(text)
-  const canSend = sendable(text, files.length, sending.includes(key) || going)
+  const canSend = sendable(text, files.length, sending.includes(key) || going || opening)
   // D2: where a message sent now waits in the queue instead, why (the server's words).
   const [queued, setQueued] = useState<{ key: string; said: string } | null>(null)
   const { noted, setPasted, asPlain, caret } = usePasted(key, draft, input)
@@ -242,7 +248,7 @@ export function Composer({
     // (Nothing written: what is being said in a talk goes at once.)
     if (!canSend) return talk.waits ? talk.now() : undefined
     const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
-    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
+    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length, planFirst)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
@@ -367,7 +373,14 @@ export function Composer({
       <div className="composer-row" ref={row}>
         <div className="composer-box">
           {/* What the chat does now, over the box: ready (its model chosen there), at work with Stop, or waiting for your answer. */}
-          <ComposerStatus conv={conv} compact={compact} running={running} onStop={onStop} model={model} />
+          <ComposerStatus
+            conv={conv}
+            opening={opening}
+            compact={compact}
+            running={running}
+            onStop={onStop}
+            model={model}
+          />
           <Attached
             files={files}
             frames={frames}
@@ -396,7 +409,7 @@ export function Composer({
             }}
             onPaste={onPaste}
             onKeyDown={onKeyDown}
-            placeholder={placeholderOf(conv, projectId, compact, tab, running)}
+            placeholder={placeholderOf(conv, projectId, compact, tab, running, opening)}
           />
           <PastedNote
             noted={noted}
@@ -411,6 +424,7 @@ export function Composer({
           />
           <ComposerBar
             hidden={compact}
+            opening={opening}
             attach={
               <AttachMenu
                 projectId={scope ? (conv?.conversation.project_id ?? null) : projectId}
@@ -448,6 +462,7 @@ export function Composer({
         </div>
         <ComposerBelow
           hidden={compact}
+          opening={opening}
           workspace={workspace}
           topic={topic}
           fresh={fresh}
@@ -497,10 +512,13 @@ function useSave(conv: ConvState | null) {
 
 /**
  * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
- * whether it goes into the turn at work - never: Candidates start a turn of their own.
+ * whether it goes into the turn at work - never: Candidates start a turn of their own. And `/grill` or `/explain` with Plan first on.
  */
-function wishIn(content: string, most: number | null, now: boolean, files: number) {
-  return { wrong: candidatesWrong(content, most, files), into: now && !candidatesArgs(content) }
+function wishIn(content: string, most: number | null, now: boolean, files: number, planFirst: PlanFirst) {
+  return {
+    wrong: candidatesWrong(content, most, files) ?? talkWrong(content, planFirst),
+    into: now && !candidatesArgs(content),
+  }
 }
 
 /**
@@ -768,7 +786,7 @@ function SlashMenu({
     >
       {shown.map((command, index) => (
         <li
-          key={command.name}
+          key={index}
           id={`${id}-${index}`}
           role="option"
           aria-selected={index === active}
@@ -794,6 +812,8 @@ function SlashMenu({
  */
 function ComposerBar(p: {
   hidden: boolean
+  /** What it shows is still the chat before: not to be pressed. */
+  opening: boolean
   attach: ReactNode
   mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
@@ -813,7 +833,7 @@ function ComposerBar(p: {
 }) {
   const say = p.running ? 'Send now' : 'Send'
   return (
-    <div className="composer-bar" hidden={p.hidden}>
+    <div className="composer-bar" hidden={p.hidden} inert={p.opening}>
       {p.attach}
       <LevelMenu
         mode={p.mode}
@@ -862,6 +882,7 @@ function ComposerBar(p: {
  */
 function ComposerBelow(p: {
   hidden: boolean
+  opening: boolean
   workspace?: ReactNode
   topic: ComposerTopic | 'new' | null
   fresh: boolean
@@ -873,7 +894,7 @@ function ComposerBelow(p: {
   const named = p.topic !== null && p.topic !== 'new' ? p.topic : null
   const row = useTight()
   return (
-    <div ref={row} className="composer-below" hidden={p.hidden}>
+    <div ref={row} className="composer-below" hidden={p.hidden} inert={p.opening}>
       {p.workspace}
       {/* The next message goes on with the topic it is in; pressed, it starts a new one (pressed again: it goes on). */}
       {named && (

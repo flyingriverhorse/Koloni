@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app import memory as kept
-from app.db.models import Command, Memory, Project
+from app.db.models import Agent, Command, Memory, Project, now
 from app.judge import injection
 from app.memory import learned
 from app.toolbox.tools_at_work import REMEMBER_PROMPT
@@ -132,6 +132,12 @@ def test_the_orchestrator_opens_one_by_its_id_and_the_chat_says_so(
     assert line["memory"] == [note["id"]] and "test port" in line["content"]
     (note,) = memory(client, pid)["journal"]
     assert note["opened"] == 1  # (the page says so)
+    # One with no recall of its own looks in a knowledge's pages, whatever the call is named.
+    with client.app.state.session_factory() as session:
+        for lead in session.scalars(select(Agent)):
+            lead.tools = [tool for tool in lead.tools if tool != "recall"] + ["lookup"]
+        session.commit()
+    assert memory(client, pid)["journal"][0]["opened"] == 0
 
 
 def test_only_the_model_s_words_are_taken_and_a_long_sentence_is_refused(
@@ -515,3 +521,34 @@ def test_a_connected_sentence_is_named_masked_and_marked_where_it_reads_like_ord
         session.commit()
         said = kept.looked_up(session, project, one[:8])[0].split("connected to")[1]
     assert injection.NOTE in said and "zebra-quilt" not in said and old.id[:8] in said
+
+
+def test_a_decision_made_while_the_page_reads_the_memory_does_not_break_it(
+    make_client, project_dir, monkeypatch
+):
+    client, _model = make_client({})
+    client.headers["Origin"] = ORIGIN
+    made = client.post("/api/projects", json={"name": "p", "root_path": str(project_dir)})
+    at = f"/api/projects/{made.json()['id']}/memory"
+    note = client.post(at, json={"text": "The port is 8000.", "about": "port"}).json()["id"]
+
+    def set_(**values):
+        with client.app.state.session_factory() as session:
+            for key, value in values.items():
+                setattr(session.get(Memory, note), key, value)
+            session.commit()
+
+    # (an agent's: nothing is decided on it)
+    set_(origin="agent", tier="note", decided_by=None, decided_how=None, decided_at=None)
+    read = learned.opened
+
+    def meanwhile(*args):
+        set_(status="rejected", decided_by="user", decided_how="rejected", decided_at=now())
+        return read(*args)
+
+    monkeypatch.setattr(learned, "opened", meanwhile)
+    got = client.get(at)
+    assert got.status_code == 200
+    # All of it as it stood when the reading began; the next reading has the decision.
+    assert ([one["id"] for one in got.json()["journal"]], got.json()["decisions"]) == ([note], [])
+    assert [one["kind"] for one in client.get(at).json()["decisions"]] == ["rejected"]

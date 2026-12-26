@@ -239,10 +239,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       render(<TodayView currentId="c1" onLoad={vi.fn(async () => day)} onWords={vi.fn()} />)
       await screen.findByRole('button', { name: 'Say it in words' })
     },
-    [
-      /a request you pay for, on the Usage page as KOLONİ itself\. It is sent the numbers above, the conversations’ titles, the changed files’ paths \(the first 20\) and the agents’ names\./,
-      /With no fast model, the Orchestrator’s own model writes it, in the open conversation\./,
-    ],
+    [/One paid request; a model sums up the day\./],
   ],
   [
     'Models, Limits',

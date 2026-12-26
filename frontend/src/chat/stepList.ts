@@ -1,0 +1,93 @@
+import { AT_WORK } from '../agents/agentStatus'
+import type { Agent, Run, ToolCall } from '../api/types'
+import { answersOf, atWorkIn, headsOf } from '../canvas/turns'
+import { TERMINAL, type AgentLive, type ConvState } from '../state/applyEvent'
+
+export type Step = NonNullable<AgentLive['plan']>[number]
+
+/**
+ * A request's list of steps, as the Orchestrator showed it last in any of its answers. `working` while an answer or an
+ * agent of it is at work or waits for the user, `stopped` where its last answer failed or was stopped with steps left,
+ * else `over`. `turns`: somebody is at work right now - not only waited for.
+ */
+export type StepList = { steps: Step[]; look: 'working' | 'stopped' | 'over'; turns: boolean; runIds: string[] }
+
+export const doneOf = (steps: Step[]) => steps.filter(step => step.status === 'completed').length
+
+/** A call that shows the Orchestrator's steps (update_plan; a Codex plan of its own is kept as one): never a row, unless it went wrong. */
+const showsSteps = (call: ToolCall) =>
+  call.name === 'update_plan' && ['pending', 'running', 'succeeded'].includes(call.status)
+
+/** The steps a call holds, as KOLONİ kept them (`shown_plan`: masked, cut). A list of one step is none. */
+function stepsOf(call: ToolCall | undefined): Step[] | null {
+  if (!call) return null
+  try {
+    const { steps } = JSON.parse(call.arguments) as { steps: Step[] }
+    return steps.length > 1 ? steps : null
+  } catch {
+    return null
+  }
+}
+
+interface Lists {
+  calls: ToolCall[]
+  lists: Map<string, StepList>
+}
+
+const known = new WeakMap<ToolCall[], Pick<ConvState, 'runs' | 'agents'> & { found: Lists }>()
+
+/** The chat's calls without those that show steps, and each request's one list by its first such call, which stays: the
+ *  list's place. Oldest request first. Worked out once for the chat and the line over its message box. */
+export function stepLists(state: ConvState): Lists {
+  const { runs, agents, toolCalls } = state
+  const kept = known.get(toolCalls)
+  if (kept?.runs === runs && kept.agents === agents) return kept.found
+  const found = listsOf(state)
+  known.set(toolCalls, { runs, agents, found })
+  return found
+}
+
+function listsOf(state: ConvState): Lists {
+  const leads = new Set(state.agents.filter(a => a.depth === 0).map(a => a.id))
+  const shows = state.toolCalls.filter(call => leads.has(call.agent_id) && showsSteps(call))
+  const withSteps = new Set(shows.map(call => call.run_id))
+  const heads = headsOf(state.runs)
+  const asked = new Set(state.runs.filter(run => withSteps.has(run.id)).map(run => heads.get(run.id)))
+  const lists = new Map<string, StepList>()
+  for (const run of state.runs) {
+    if (!asked.delete(heads.get(run.id))) continue
+    const answers = answersOf(state, run)
+    // (An answer whose plan is on its card shows its steps there: they move only once approved, in another answer.)
+    const mine = answers
+      .filter(one => !one.plan)
+      .flatMap(one =>
+        shows.filter(call => call.run_id === one.id && call.status === 'succeeded').sort((a, b) => a.seq - b.seq),
+      )
+    const steps = stepsOf(mine.at(-1)) // (the newest, where it is of one step too: K66)
+    if (steps) lists.set(mine[0].id, { steps, runIds: answers.map(one => one.id), ...lookOf(state, steps, answers) })
+  }
+  const hidden = new Set(shows.map(call => call.id).filter(id => !lists.has(id)))
+  return { calls: state.toolCalls.filter(call => !hidden.has(call.id)), lists }
+}
+
+function lookOf(state: ConvState, steps: Step[], runs: Run[]): Pick<StepList, 'look' | 'turns'> {
+  const below = atWorkIn(
+    state,
+    runs.map(run => run.id),
+  )
+  const turns = below > 0 || runs.some(run => run.status === 'running')
+  if (turns || runs.some(run => !TERMINAL.has(run.status))) return { look: 'working', turns }
+  const left = doneOf(steps) < steps.length && runs.at(-1)?.status !== 'completed'
+  return { look: left ? 'stopped' : 'over', turns }
+}
+
+/** The list pinned over the message box: the newest request's at work. */
+export const pinnedSteps = (state: ConvState): StepList | undefined =>
+  [...stepLists(state).lists.values()].findLast(list => list.look === 'working')
+
+/** Who of the list's request is at work, from KOLONİ's record: its agents, else the Orchestrator itself. */
+export function workersOf(state: ConvState, { runIds }: StepList): Agent[] {
+  const of = state.agents.filter(one => runIds.includes(one.run_id))
+  const below = of.filter(one => one.depth > 0 && AT_WORK.has(one.status))
+  return below.length ? below : of.filter(one => one.depth === 0 && one.status === 'running')
+}

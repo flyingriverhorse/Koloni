@@ -29,6 +29,7 @@ from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
@@ -130,7 +131,7 @@ The "koloni" MCP server gives you what your own tools cannot:
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 # After the rules, for a CLI KOLONİ started read-only for its role ("read_only" withheld).
 READ_ONLY_RULES = """KOLONİ started you read-only for this role, whatever is said above: your own
 file edits are refused, and so are your own commands unless your role runs commands (then
@@ -831,12 +832,7 @@ class CodexNativeClient(CliStepClient):
         if self.home is not None and SESSION_ID.fullmatch(str(number)):
             _drop_rollouts(self.home, str(number))
 
-    # Its own sign-in's secret variables (codex-rs/login/src/auth/manager.rs, Apache-2.0).
-    # shortcut: a model provider of the user's config.toml signs in by a variable it names
-    # (env_key), Bedrock by AWS's: those are held back; keep them once one is used.
-    logins: frozenset[str] | None = frozenset(
-        {"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
-    )
+    logins: frozenset[str] | None = CODEX_LOGINS
 
     def _translator(self) -> Callable[[dict], list[dict]]:
         """Turns one line of this CLI's stream into the events read below (Codex's own).
@@ -2090,7 +2086,7 @@ their decision, not an error to work around.
 The folder you are started in is a temporary one of KOLONİ's, not the project: the project
 folder is the one the instructions name.
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 
 
 class CodexSessionClient(CodexNativeClient):
@@ -2370,9 +2366,8 @@ where you have it, never detached by hand: it goes on after your answer, and the
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 
-When the work is done, say briefly, once, what you did and what you did not verify - in the
-language of the last user message of the conversation, even after a sub-agent of your own
-has reported back in another."""
+When the work is done, close once, as the instructions say - in the language of the last user
+message of the conversation, even after a sub-agent of your own has reported back in another."""
 # (Live: a Turkish question got its last answer in English, after its own
 # background sub-agent's English report.)
 # Claude Code's own tools, by what they can do. Others are asked about in words.

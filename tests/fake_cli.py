@@ -82,6 +82,7 @@ Path(plan["record"]).write_text(
 )
 
 mode = plan.get("mode", "ok")
+sys.stderr.write(plan.get("warns", ""))  # (what it says there whatever comes of it)
 if mode == "die":
     # It crashes, a child of its own still holding its output open (denetim-010 #3). (The
     # child ends by itself in 30 s.)
@@ -154,7 +155,8 @@ if copilot:
     emit({"type": "result", "exitCode": 0, "usage": {"premiumRequests": 1}})
 elif codex:
     if mode == "reported_error":
-        print(json.dumps({"type": "error", "message": "usage limit reached, try again later"}))
+        said = plan.get("message", "usage limit reached, try again later")
+        print(json.dumps({"type": "error", "message": said}))
         sys.exit(1)
     print(json.dumps({"type": "thread.started", "thread_id": "t"}))
     # Measured 4 Nov 2026 (R182): every step run writes this as it starts, tried or not; and
@@ -316,9 +318,8 @@ else:
                     }
                 )
             )
-        print(
-            json.dumps({"type": "result", "is_error": True, "result": "Credit balance is too low"})
-        )
+        said = plan.get("message", "Credit balance is too low")
+        print(json.dumps({"type": "result", "is_error": True, "result": said}))
         sys.exit(1)
     if plan.get("searched"):
         # Its search is a tool call of its own, answered in the stream.

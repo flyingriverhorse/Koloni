@@ -18,7 +18,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect.poll(last, { timeout: 20_000 }).toBe('completed')
     const title = `hello ${theme} - calc.html adinda basit bir hesap makinesi…`
 
-    // --- Conversations: under Today, found by "Done" (no "Waits for you": that is the Work page's) ---
+    // --- Conversations: under Today, found by "done" ---
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
     const list = page.locator('.conv-page')
     const row = list.getByRole('button', { name: new RegExp(`^${title}`) })
@@ -26,10 +26,10 @@ for (const theme of ['light', 'dark'] as const) {
       list.getByRole('region', { name: 'Today' }).getByRole('button', { name: new RegExp(`^${title}`) }),
     ).toBeVisible()
     await expect(row.locator('.conv-row-title')).toHaveText(title)
-    await expect(list.getByLabel('Show', { exact: true }).getByRole('option', { name: 'Waits for you' })).toHaveCount(0)
-    await list.getByLabel('Show', { exact: true }).selectOption({ label: 'Done' })
+    const filter = list.getByRole('group', { name: 'Show', exact: true })
+    await filter.getByRole('button', { name: /^\d+ done$/ }).click()
     await expect(row).toBeVisible()
-    await list.getByLabel('Show', { exact: true }).selectOption({ label: 'All states' })
+    await filter.getByRole('button', { name: 'All', exact: true }).click()
     expect((await list.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `67-conversations-${theme}`)
 
@@ -44,12 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
     await list.getByRole('button', { name: 'Refresh conversations' }).click()
     await expect(list.getByRole('button', { name: new RegExp(`^made elsewhere ${theme}`) })).toBeVisible()
 
-    // --- Now stays on top while the list scrolls under it (wider than 980 px), and nothing scrolls sideways ---
-    await page.setViewportSize({ width: 1280, height: 240 })
-    await list.evaluate(el => (el.scrollTop = el.scrollHeight))
-    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
-    const now = list.getByRole('complementary', { name: 'Now this project' })
-    expect(Math.abs((await now.boundingBox())!.y - (await list.boundingBox())!.y)).toBeLessThan(1)
+    // --- Nothing scrolls sideways ---
     for (const width of [1600, 1024, 760, 420]) {
       await page.setViewportSize({ width, height: 800 })
       const sideways = await list.evaluate(

@@ -1,8 +1,8 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
-import { contrasts, openFreshConversation, OWN, rail, shot } from './helpers'
 import { READY } from '../src/tools/ready'
+import { asACard, contrasts, openFreshConversation, OWN, rail, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // Slice 60c: the Tools and Memory pages read at a glance - in both themes, every text at a
@@ -116,7 +116,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 
-  test(`the Memory page: a comb over one list, a cell and its row one thing, one click to remove and to undo (${theme})`, async ({
+  test(`the Memory page: a cell for each folder, one thing read beside it, one click to remove and to undo (${theme})`, async ({
     page,
     request,
   }) => {
@@ -132,7 +132,13 @@ for (const theme of ['light', 'dark'] as const) {
           await write({ text: 'The service listens on port 8000.', about: 'port', file: 'settings.txt', start_line: 1 })
         ).status(),
       ).toBe(201)
-      expect((await write({ text: 'Commits are signed off.', about: 'commits' })).status()).toBe(201)
+      mkdirSync(path.join(PROJECT_DIR, 'ci'), { recursive: true })
+      writeFileSync(path.join(PROJECT_DIR, 'ci', 'rules.txt'), 'signed off\n')
+      expect(
+        (
+          await write({ text: 'Commits are signed off.', about: 'commits', file: 'ci/rules.txt', start_line: 1 })
+        ).status(),
+      ).toBe(201)
       const gone = await write({ text: 'The host is example.', about: 'host' })
       await request.post(`/api/memory/${(await gone.json()).id}/reject`, { headers: OWN })
       await request.put(`/api/projects/${project.id}/rules`, { headers: OWN, data: { rules: 'Sign every commit.' } })
@@ -147,54 +153,78 @@ for (const theme of ['light', 'dark'] as const) {
       const tabs = page.getByRole('tablist', { name: 'Memory’s parts' }).getByRole('tab')
       await expect(tabs.first()).toHaveText('Learned 3')
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
-      const comb = page.getByRole('group', { name: /^The comb/ })
+      const hive = page.getByRole('group', { name: /^The hive/ })
+      const read = page.getByRole('region', { name: 'Read' })
       const rows = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
-      const cell = (name: string) => comb.getByRole('button', { name })
-      const say = (name: string) => rows.getByRole('button', { name })
-      await expect(comb.getByRole('button')).toHaveCount(3)
+      const cell = (name: string) => hive.getByRole('button', { name })
+      const row = (name: string) => rows.getByRole('button', { name })
+      const title = read.getByRole('heading', { level: 3 })
+      await expect(cell('Whole project: 2 sentences')).toBeVisible()
+      await expect(cell('ci: 1 sentence')).toBeVisible()
       await expect(rows).toHaveCount(3)
-      // (the comb leaves the list in sight)
-      expect((await rows.last().boundingBox())!.y).toBeLessThan(900)
+      // (no graphics card where this runs, or one the page takes for none: the flat comb)
+      await expect(hive).toHaveClass(/hive-flat/)
       await shot(page, `60c-memory-${theme}`)
+      // The page itself stands still, whatever is read: only the part beside the hive scrolls.
+      for (const height of [900, 620]) {
+        await page.setViewportSize({ width: 1280, height })
+        const page_ = page.locator('.memory-page')
+        expect(await page_.evaluate(it => it.scrollHeight - it.clientHeight)).toBeLessThanOrEqual(0)
+        const [box, all] = [(await read.boundingBox())!, (await page_.boundingBox())!]
+        expect(box.y + box.height).toBeLessThanOrEqual(all.y + all.height)
+      }
 
-      // By keyboard: one stop in the comb, an arrow to the next cell, Enter to its row.
-      await cell('Commits are signed off.').focus()
-      await page.keyboard.press('ArrowRight')
+      // By keyboard: a folder is a button, and its sentences are in the list beside it.
+      await cell('ci: 1 sentence').focus()
       await page.keyboard.press('Enter')
-      const open = rows.locator('[aria-expanded="true"].sentence-say')
-      await expect(open).toHaveCount(1)
-      await expect(open).toBeFocused()
-      // Two rest on the same file: opened, one names the other and why, and the rest of the comb dims.
-      await say('The service listens on port 8123.').click()
-      const near = rows.locator('.sentence-connected')
-      await expect(near).toHaveText('port, both about settings.txt')
-      await expect(comb.locator('.comb-off')).toHaveCount(1)
-      await near.getByRole('button', { name: 'port' }).click()
-      await expect(say('The service listens on port 8000.')).toBeFocused()
-      await expect(say('The service listens on port 8000.')).toHaveAttribute('aria-expanded', 'true')
-      await cell('Commits are signed off.').click()
-      await expect(say('Commits are signed off.')).toHaveAttribute('aria-expanded', 'true')
-      await expect(open).toHaveCount(1)
+      await expect(title).toHaveText('ci')
+      await expect(rows).toHaveCount(1)
+      await row('Commits are signed off.').press('Enter')
+      await expect(title).toHaveText('Commits are signed off.')
+      await expect(title).toBeFocused()
+      await read.getByRole('button', { name: '‹ ci' }).click()
+      await read.getByRole('button', { name: '‹ All folders' }).click()
 
-      // Removed, its cell goes too; undone, both are back.
-      const commits = rows.filter({ hasText: 'Commits are signed off.' })
-      await commits.getByRole('button', { name: 'Remove' }).click()
-      await expect(rows).toHaveCount(2)
-      await expect(comb.getByRole('button')).toHaveCount(2)
+      // Two rest on the same file: one read, it names the other and why, a line goes there, and the rest dims.
+      await row('The service listens on port 8123.').click()
+      const near = read.getByRole('list', { name: 'Goes with' })
+      await expect(near).toContainText('both about settings.txt')
+      await expect(hive.locator('.comb-thread')).toHaveCount(1)
+      await expect(hive.locator('.comb-light.comb-dim')).toHaveCount(1)
+      await near.getByRole('button', { name: 'The service listens on port 8000.' }).click()
+      await expect(title).toHaveText('The service listens on port 8000.')
+      await expect(title).toBeFocused()
+
+      // Removed, its light goes and the cell stays, dark; undone, both are back.
+      await hive.locator('.hive-light').last().click()
+      await expect(title).toHaveText('Commits are signed off.')
+      await read.getByRole('button', { name: 'Remove' }).click()
+      await expect(title).toHaveText('2 sentences')
+      await expect(cell('ci: no sentences')).toBeVisible()
+      await expect(rows.locator('button:focus')).toHaveCount(1)
       await page.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect(cell('ci: 1 sentence')).toBeVisible()
       await expect(rows).toHaveCount(3)
-      await expect(cell('Commits are signed off.')).toBeVisible()
+
+      // Corrected, it is yours, and it is read on.
+      await row('Commits are signed off.').click()
+      await read.getByRole('button', { name: 'Correct' }).click()
+      await read.getByRole('textbox', { name: 'Sentence' }).fill('Commits are signed off by you.')
+      await read.getByRole('button', { name: 'Save' }).click()
+      await expect(title).toHaveText('Commits are signed off by you.')
+      await read.getByRole('button', { name: /^‹ / }).click()
 
       // The file changes: the sentences on it are looked at first, and Still true is one click.
       writeFileSync(path.join(PROJECT_DIR, 'settings.txt'), '# settings, moved\nThe service listens on port 9000.\n')
       await page.getByRole('button', { name: 'More', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Look at the sources again' }).click()
-      await expect(rows.last()).toContainText('Commits are signed off.')
+      await expect(rows.last()).toContainText('Commits are signed off by you.')
       await readable(page, page.locator('.memory-page'), 12)
       const port = rows.filter({ hasText: 'The service listens on port 8000.' })
       await port.getByRole('button', { name: 'Still true' }).click()
-      await expect(port).toContainText('still true, you said today')
       await expect(port.getByRole('button', { name: 'Still true' })).toHaveCount(0)
+      await port.getByRole('button').click()
+      await expect(read).toContainText('still true, you said today')
 
       // The search sifts the list and says where else the word stands.
       const box = page.getByLabel('Search what KOLONİ knows here')
@@ -220,6 +250,144 @@ for (const theme of ['light', 'dark'] as const) {
       }
     } finally {
       await clearMemory(request)
+      rmSync(path.join(PROJECT_DIR, 'ci'), { recursive: true, force: true })
     }
   })
 }
+
+/** The Memory page with one sentence, its hive drawn as with a graphics card. */
+async function openHive(page: Page, request: APIRequestContext) {
+  const wrong: string[] = []
+  page.on('pageerror', error => wrong.push(String(error)))
+  await asACard(page)
+  await clearMemory(request)
+  await openFreshConversation(page)
+  const webgl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))
+  // (GitHub's Linux job is to have it: skipped there, nobody would see that the hive is not tried.)
+  test.skip(!webgl && !(process.env.CI && process.platform === 'linux'), 'no WebGL in this browser')
+  expect(webgl).toBe(true)
+  const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
+  const made = await request.post(`/api/projects/${project.id}/memory`, {
+    headers: OWN,
+    data: { text: 'The host is example.', about: 'host' },
+  })
+  expect(made.status()).toBe(201)
+  await rail(page, 'Memory').click()
+  const hive = page.getByRole('group', { name: /^The hive/ })
+  const cell = hive.getByRole('button', { name: 'Whole project: 1 sentence' })
+  return { hive, cell, wrong, title: page.getByRole('region', { name: 'Read' }).getByRole('heading', { level: 3 }) }
+}
+
+/** Takes the hive by the middle of a cell and pulls it aside. */
+async function drag(page: Page, cell: Locator) {
+  const { x, y, width, height } = (await cell.boundingBox())!
+  const [cx, cy] = [x + width / 2, y + height / 2]
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx + 90, cy, { steps: 3 })
+  await page.mouse.up()
+}
+
+test('the hive in three dimensions: turned by hand and looked at closer, chosen from, and nothing of it left behind', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000)
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const { hive, cell, wrong, title } = await openHive(page, request)
+    const place = () => cell.evaluate(it => it.style.transform)
+    const wide = () => cell.evaluate(it => it.offsetWidth)
+    const slow = { timeout: 30_000 }
+    /** Does something, and waits until the hive stands otherwise. */
+    const turns = async (act: () => Promise<unknown>) => {
+      const before = await place()
+      await act()
+      await expect.poll(place, slow).not.toBe(before)
+    }
+    await expect(hive).toHaveClass(/hive-solid/)
+    await expect.poll(place, { timeout: 60_000 }).not.toBe('')
+    await turns(() => hive.getByRole('button', { name: 'Turn the hive right' }).click())
+    await turns(() => hive.getByRole('button', { name: 'Turn the hive left' }).click())
+    await turns(() => drag(page, cell))
+    await expect(cell).toHaveAttribute('aria-pressed', 'false')
+    await expect(title).toHaveText('1 sentence')
+    await cell.focus()
+    await turns(() => page.keyboard.press('ArrowRight'))
+    let before = await wide()
+    await cell.hover()
+    await page.mouse.wheel(0, -200)
+    await expect.poll(wide, slow).toBeGreaterThan(before)
+    before = await wide()
+    await hive.getByRole('button', { name: 'Closer' }).click()
+    await expect.poll(wide, slow).toBeGreaterThan(before)
+    await page.getByRole('button', { name: 'The host is example.' }).click()
+    await expect(cell).toHaveAttribute('aria-pressed', 'true')
+    // Another theme lights it anew; what is read stays.
+    const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+    const was = await dark()
+    await page.getByRole('button', { name: /^Theme: / }).click()
+    expect(await dark()).toBe(!was)
+    await expect(hive.getByRole('button', { name: 'Further' })).toBeDisabled(slow)
+    await expect(hive.getByRole('button', { name: 'Closer' })).toBeEnabled(slow)
+    await expect(hive).toHaveClass(/hive-solid/)
+    await expect(page.locator('canvas.hive-canvas')).toHaveCount(1)
+    await expect(title).toHaveText('The host is example.')
+    // The context lost, the same page goes on with the flat comb.
+    await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas.hive-canvas')!
+      canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
+    })
+    await expect(hive).toHaveClass(/hive-flat/, slow)
+    await expect(page.locator('canvas.hive-canvas')).toHaveCount(0)
+    await expect(cell).toHaveAttribute('aria-pressed', 'true')
+    expect(wrong).toEqual([])
+  } finally {
+    await clearMemory(request)
+  }
+})
+
+test('without the code that draws the hive the page has its flat comb', async ({ page, request }) => {
+  try {
+    let refused = 0
+    await page.route('**/assets/solid-*.js', route => {
+      refused++
+      return route.abort()
+    })
+    const { hive, cell, wrong, title } = await openHive(page, request)
+    await expect(hive).toHaveClass(/hive-flat/, { timeout: 15_000 })
+    await cell.click()
+    await expect(title).toHaveText('Whole project')
+    expect(refused).toBeGreaterThan(0)
+    expect(wrong).toEqual([])
+  } finally {
+    await clearMemory(request)
+  }
+})
+
+test('where the hive is drawn too slowly the page goes on with the flat comb, and stays with it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000)
+  try {
+    // (each frame is told that twenty times as long went by)
+    await page.addInitScript(() => {
+      const real = window.requestAnimationFrame
+      window.requestAnimationFrame = done => real(now => done(now * 20))
+    })
+    const { hive, cell, wrong } = await openHive(page, request)
+    await expect(hive.getByRole('button', { name: 'Closer' })).toBeEnabled({ timeout: 60_000 })
+    await expect(async () => {
+      if (/hive-solid/.test((await hive.getAttribute('class'))!)) await drag(page, cell)
+      await expect(hive).toHaveClass(/hive-flat/, { timeout: 5_000 })
+    }).toPass({ timeout: 90_000 })
+    await rail(page, 'Usage').click()
+    await rail(page, 'Memory').click()
+    await expect(hive).toHaveClass(/hive-flat/)
+    await expect(page.locator('canvas.hive-canvas')).toHaveCount(0)
+    expect(wrong).toEqual([])
+  } finally {
+    await clearMemory(request)
+  }
+})

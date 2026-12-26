@@ -314,6 +314,14 @@
   border-radius: 10px;
   background: var(--surface);
   font-size: var(--text-note);
+  container: shared-block / inline-size;
+}
+
+/* Under its agent it is too narrow for what was noted: its kind alone, the rest on hover. */
+@container shared-block (max-width: 100px) {
+  .shared-said {
+    display: none;
+  }
 }
 
 .shared-who {
@@ -1057,6 +1065,160 @@ button.shared-row:hover,
   .turn-steps-caret {
     transition: none;
   }
+}
+
+/* The Orchestrator's steps (0.2.3): a quiet line in its answer, and pinned over the message box while they are at work. */
+.step-list {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.step-list ol,
+.steps-line ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-list li,
+.steps-line li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.step-list li > span,
+.step-list > summary > span,
+.steps-line li > span {
+  min-width: 0;
+}
+
+.step-list li em {
+  flex: none;
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--text-meta);
+}
+
+.step-mark {
+  flex: none;
+  margin-top: 2px;
+}
+
+.step-mark-done {
+  color: var(--ok);
+}
+
+.steps-turn .step-inProgress {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.steps-turn .step-mark.spin,
+.steps-line > button .step-mark.spin {
+  color: var(--accent);
+}
+
+.step-list > summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.step-list > summary small {
+  display: block;
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+.step-list > summary::-webkit-details-marker {
+  display: none;
+}
+
+.step-list > summary .turn-steps-caret {
+  flex: none;
+  margin-top: 4px;
+}
+
+.step-list[open] > summary {
+  margin-bottom: 6px;
+}
+
+.step-list[open] > summary .turn-steps-caret {
+  transform: rotate(90deg);
+}
+
+.steps-line {
+  position: relative;
+  z-index: 2; /* (its list over the chat's cards) */
+  flex: none;
+  margin: 8px 10px;
+  font-size: var(--text-note);
+}
+
+.steps-line > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.steps-line > button:hover {
+  background: var(--hover);
+}
+
+.steps-line > button > * {
+  flex: none;
+  margin-top: 0;
+}
+
+.steps-line > button > .steps-line-step {
+  flex: 1 1 0;
+  color: var(--text);
+}
+
+.steps-line > button > .steps-line-who {
+  flex: 0 1 auto;
+  max-width: 45%;
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps-line-step,
+.steps-line-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.steps-line-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
 }
 
 /* --- inspector ----------------------------------------------------------- */

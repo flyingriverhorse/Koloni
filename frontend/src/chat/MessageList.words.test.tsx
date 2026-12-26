@@ -1,9 +1,11 @@
 /** How a message's words are drawn: an answer's Markdown as it streams, the user's fenced code and their plain words
  *  (split from MessageList.test.tsx, which holds the rest of the chat's list). */
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
+import { chosenPlan, shortWords } from './planText'
 
 const handlers = {
   onRemoveQueued: vi.fn(),
@@ -58,4 +60,49 @@ test('three backticks with more after them on the line are inline code, not a fe
   const bubble = container.querySelector('.msg-user .msg-bubble')!
   expect(bubble.querySelector('pre')).toBeNull()
   expect(bubble.textContent).toBe(said)
+})
+
+test.each(['proposed', 'approved'] as const)('a plan turn, its plan %s: its steps stand once', status => {
+  const text = 'You get an export.\n\n1. Add it\n2. Test it'
+  const plan = { text, status, model_id: 'big-model', strongest: true }
+  render(
+    <MessageList
+      {...handlers}
+      state={convState({
+        runs: [run('p', 'completed', { plan_turn: true, plan })],
+        messages: [userMessage('p', 'an export'), assistantMessage('m1', 'p', text)],
+      })}
+    />,
+  )
+  expect(screen.getByText('You get an export.')).toBeVisible()
+  expect(screen.getAllByText('Add it')).toHaveLength(1)
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(status === 'proposed' ? 2 : 0)
+})
+
+const PLAN = 'You will have a dark page.\n\n1. Add the colours\n2. Try it\n3. Tell me'
+const DETAILS = '\n\n## Details\n\n1. theme.ts, https://example.com/a'
+
+test.each([
+  ['as it was', PLAN + DETAILS, 'Approved the plan'],
+  ['with a step out', chosenPlan(PLAN + DETAILS, ['2. Try it'], []), 'Approved the plan: 2 of 3 steps'],
+  ['with one out and one added', chosenPlan(PLAN, ['2. Try it'], ['the phone too']), 'Approved the plan: 3 of 4 steps'],
+  ['with one added', chosenPlan(PLAN, [], ['the phone too']), 'Approved the plan'],
+])('a plan approved %s: your message says so, the plan folded in it, and Copy has the whole', async (_, plan, said) => {
+  const message = userMessage('r', `Go ahead: carry out the approved plan below.\n\nThe approved plan:\n${plan}`)
+  const writeText = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  const { container } = render(
+    <MessageList {...handlers} state={convState({ runs: [run('r', 'completed')], messages: [message] })} />,
+  )
+  const bubble = container.querySelector('.msg-user .msg-bubble')!
+  expect(bubble.firstChild).toHaveProperty('nodeValue', said)
+  // (the canvas's You box, Recent and a change's heading say the same)
+  expect(shortWords(message.content)).toBe(said)
+  const folded = bubble.querySelector('details')!
+  expect(folded).not.toHaveAttribute('open')
+  expect(folded).toHaveTextContent('Add the colours')
+  expect(bubble.children).toHaveLength(1) // (no chips of the plan's links)
+  await userEvent.click(screen.getByRole('button', { name: /^Copy · |^Copy, show/ }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
+  expect(writeText).toHaveBeenCalledWith(message.content)
 })

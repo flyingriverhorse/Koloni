@@ -1,16 +1,19 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Budget, DecisionLog, Limits, Project, Provider, Usage } from '../api/types'
 import { DecidedToday } from '../ready/DecidedToday'
 import { Days } from './Days'
 import { daysLeft } from './budgetText'
 import { since } from './period'
-import { TopChats, WhoStarted } from './Spenders'
+import { windowName } from './limitsText'
+import { plansOf } from './plans'
 import { UsagePage } from './UsagePage'
-import { fullestPlan, summarySentence } from './usageText'
+import { costWords, onCreditsSaid, plansSaid, restOnPlans, short, summarySentence } from './usageText'
+import { HOME } from './view'
 
-// 0.1.10's Usage page in the honeycomb cells: the summary in a sentence, the strip of days, the chats that spent most,
-// who started it, "plan" for a subscription's cost and Copilot's AI credits.
+// Usage's words and lists: the summary in a sentence, the plans' levels, the strip of days, where it went, "plan" for a
+// subscription's cost and Copilot's AI credits.
 
 const sums = { cache_read_tokens: null, cache_write_tokens: null, unknown_agents: 0 }
 const row = (over: Partial<Usage['by_model'][number]>): Usage['by_model'][number] => ({
@@ -40,7 +43,14 @@ const budget = (over: Partial<Budget> = {}): Budget => ({
 
 test('the summary says what the period cost, in words; with nothing priced it says no money was counted', () => {
   const said = (over: Partial<Parameters<typeof summarySentence>[0]>) =>
-    summarySentence({ period: 'month', usage: usage([row({})]), cost: '≈ 23.4 USD', ...over })
+    summarySentence({
+      period: 'month',
+      usage: usage([row({})]),
+      cost: '≈ 23.4 USD',
+      plansOnly: false,
+      plans: null,
+      ...over,
+    })
   expect(said({})).toBe('This month about 23.4 USD was spent.')
   expect(said({ cost: '≥ 1.5 USD', period: '7' })).toBe('In the last 7 days at least 1.5 USD was spent.')
   // amounts in two currencies are never added: each is said
@@ -48,50 +58,148 @@ test('the summary says what the period cost, in words; with nothing priced it sa
   expect(said({ cost: '–', period: 'today' })).toBe(
     'Today no money was counted: what ran was on a plan, had no price or reported nothing.',
   )
+  expect(said({ cost: '–', plansOnly: true })).toBe('This month everything ran on your plans, so no money was counted.')
   // nothing ran: what the page said before
   expect(said({ usage: usage([]), period: 'today' })).toBe('No agent reported usage today.')
   expect(said({ usage: usage([]), period: '30' })).toBe('No agent ran in this period.')
 })
 
-test('the summary adds KOLONİ’s month against its budget - the currency nearest it, or over, said so - and the plan used most', () => {
+test('the summary adds that KOLONİ’s month is over its budget, and nothing of it before; then the plans', () => {
   const said = (over: Partial<Parameters<typeof summarySentence>[0]>) =>
-    summarySentence({ period: 'today', usage: usage([row({})]), cost: '–', ...over }).replace(/^Today .*?\. /, '')
-  expect(said({ budget: budget() })).toBe('This month’s budget is 46% used.')
-  expect(said({ budget: budget({ at_least: true }) })).toBe('This month’s budget is at least 46% used.')
-  expect(said({ budget: budget({ spent: 51, share: 1.02, over: true, warn: true }) })).toBe(
-    'This month’s budget is 102% used: a new message asks before its work starts.',
+    summarySentence({
+      period: 'today',
+      usage: usage([row({})]),
+      cost: '≈ 1 USD',
+      plansOnly: false,
+      plans: null,
+      ...over,
+    }).replace('Today about 1 USD was spent.', '')
+  expect(said({ budget: budget() })).toBe('')
+  const over = { spent: 51, share: 1.02, over: true, warn: true }
+  expect(said({ budget: budget(over) })).toBe(' This month’s budget is spent: new work asks you first.')
+  expect(said({ budget: budget({ ...over, currency: 'EUR', currencies: ['EUR', 'USD'] }) })).toBe(
+    ' This month’s budget is spent in EUR (held for each currency on its own): new work asks you first.',
   )
-  expect(said({ budget: budget({ currency: 'EUR', currencies: ['EUR', 'USD'] }) })).toBe(
-    'This month’s budget is 46% used in EUR (held for each currency on its own).',
-  )
-  // no budget set, or every project's: not a word of it
-  expect(said({ budget: budget({ budget: null, share: null }) })).toMatch(/^Today no money/)
-  expect(said({ budget: null, plan: 'Claude Code has used 62% of the week.' })).toBe(
-    'Claude Code has used 62% of the week.',
+  expect(said({ plans: 'Codex has the least left: 38% of the week.' })).toBe(
+    ' Codex has the least left: 38% of the week.',
   )
 })
 
-test('the plan used most is the window most used of what the plans last said; a stale or unknown one is not', () => {
-  const cli = (id: string, name: string) => ({ id, name, kind: 'codex_cli' }) as Provider
-  const window = (used: number | null, stale = false) => ({
-    name: null,
-    minutes: 10080,
-    used_percent: used,
-    resets_at: null,
-    stale,
-  })
-  const limits = (windows: Limits['windows'], unknown: string | null = null) =>
-    ({ unknown, read_at: null, source: null, plan: null, windows, credits: null }) as Limits
-  const providers = [cli('a', 'Codex'), cli('b', 'Claude Code'), cli('c', 'agy')]
-  expect(
-    fullestPlan(providers, {
-      a: limits([window(18), window(null)]),
-      b: limits([window(62.4), window(95, true)]),
-      c: 'could not be read',
-    }),
-  ).toBe('Claude Code has used 62% of the week.')
-  expect(fullestPlan(providers, { a: limits([window(99)], 'not read yet') })).toBeNull()
-  expect(fullestPlan(providers, {})).toBeNull()
+const cli = (id: string, name: string, over: Partial<Provider> = {}) =>
+  ({ id, name, kind: 'codex_cli', enabled: true, ...over }) as Provider
+const window = (used: number | null, over: Partial<Limits['windows'][number]> = {}) => ({
+  name: null,
+  minutes: 10080,
+  used_percent: used,
+  resets_at: null,
+  stale: false,
+  ...over,
+})
+const AT = Date.parse('2026-11-27T12:00:00Z')
+const limits = (windows: Limits['windows'], over: Partial<Limits> = {}): Limits => ({
+  unknown: null,
+  read_at: '2026-11-27T11:00:00Z',
+  source: null,
+  plan: null,
+  windows,
+  credits: null,
+  ...over,
+})
+
+test('the plan with the least left is said of those read, then how many were not; with none read, that alone', () => {
+  const three = [cli('a', 'Codex'), cli('b', 'Claude Code'), cli('c', 'agy')]
+  const said = (told: Record<string, Limits | string>, providers = three) => plansSaid(plansOf(providers, told, AT))
+  const full = { a: limits([window(18)]), b: limits([window(62.4), window(20, { minutes: 300 })]) }
+  expect(said({ ...full, c: limits([window(1)]) })).toBe('Claude Code has the least left: 38% of the week.')
+  expect(said({ ...full, c: 'could not be read' })).toBe(
+    'Claude Code has the least left: 38% of the week. 1 plan was not read.',
+  )
+  const dark = { a: limits([window(null, { stale: true })]), c: limits([], { unknown: 'no' }) }
+  // one that was read and whose main limit is not known now is named
+  expect(said({ ...dark, b: full.b })).toBe(
+    'Claude Code has 38% of the week left. What is left of the week on Codex is not known. 1 plan was not read.',
+  )
+  expect(said({ ...dark, b: 'away' })).toBe('What is left of your plans is not known.')
+  const half = limits([window(null, { stale: true }), window(20, { minutes: 300 })])
+  expect(said({ a: half }, [three[0]])).toBe(
+    'Codex has 80% of 5 hours left. What is left of the week on Codex is not known.',
+  )
+  expect(said({ a: dark.a }, [three[0]])).toBe('What is left of the week on Codex is not known.')
+  // one that names no limit has nothing to miss; one whose reading failed with nothing known left was not read
+  const free = limits([], { unknown: "Copilot's answer says nothing of a limited plan" })
+  expect(said({ ...full, c: free })).toBe('Claude Code has the least left: 38% of the week.')
+  expect(said({ a: free }, [three[0]])).toBeNull()
+  expect(said({ a: { ...dark.a, failed: 'no answer' } }, [three[0]])).toBe('What is left of your plans is not known.')
+  // one switched off runs nothing: it is not missed
+  expect(said({ ...full, c: 'away' }, [three[0], three[1], cli('c', 'agy', { enabled: false })])).toBe(
+    'Claude Code has the least left: 38% of the week.',
+  )
+  expect(said(full, [three[0]])).toBe('Codex has 82% of the week left.')
+  // not read yet: not a word
+  expect(said({})).toBeNull()
+  expect(said({}, [])).toBeNull()
+})
+
+test('a plan on credits that ran in the period: credits were spent, how many is not known', () => {
+  const credits = { balance: '12', has_credits: true, unlimited: false }
+  const plans = plansOf(
+    [cli('a', 'Codex'), cli('b', 'Second'), cli('c', 'Idle')],
+    {
+      a: limits([window(100)], { credits }),
+      b: limits([window(99.6)], { credits }),
+      c: limits([window(100)], { credits }),
+    },
+    AT,
+  )
+  const ran = usage([row({ provider_id: 'a' }), row({ provider_id: 'b' })])
+  const said = onCreditsSaid(plans, ran)
+  expect(said).toBe('Codex is past its limit and spends credits: how many is not known.')
+  expect(summarySentence({ period: 'today', usage: ran, cost: '–', plansOnly: true, credits: said, plans: null })).toBe(
+    'Today everything ran on your plans. Codex is past its limit and spends credits: how many is not known.',
+  )
+  expect(onCreditsSaid(plans, usage([row({ provider_id: 'b' })]))).toBeNull()
+  expect(onCreditsSaid(plans, usage([row({ provider_id: 'a' }), row({ provider_id: 'c' })]))).toBe(
+    'Codex and Idle are past their limits and spend credits: how many is not known.',
+  )
+})
+
+test('a window of whole days is said in days from two on', () => {
+  expect([1440, 2880, 43200, 3000].map(minutes => windowName(window(1, { minutes })))).toEqual([
+    '24 hours',
+    '2 days',
+    '30 days',
+    '50 hours',
+  ])
+})
+
+test('a plan’s main limit is the whole account’s longest; one of none has no jar; near and past its line by what is known', () => {
+  const plan = (windows: Limits['windows'], step_down_at: number | null = null) =>
+    plansOf([cli('a', 'Codex', { step_down_at })], { a: limits(windows) }, AT)[0]
+  const three = plan([
+    window(97, { name: 'seven_day_fable' }),
+    window(40, { name: 'five_hour', minutes: 300 }),
+    window(12, { name: 'seven_day' }),
+  ])
+  expect(three.levels.map(({ w, left }) => [w.name, left])).toEqual([
+    ['seven_day', 88],
+    ['five_hour', 60],
+    ['seven_day_fable', 3],
+  ])
+  expect([three.near, three.past]).toEqual([true, false])
+  // used up is no longer near it; a little left is not used up
+  expect([plan([window(100)]).near, plan([window(100), window(95, { minutes: 300 })]).near]).toEqual([false, true])
+  expect([99.6, 99.99, 100].map(used => plan([window(used)]).levels[0].left)).toEqual([1, 1, 0])
+  // one model's week does not send the plan's picks a tier lower
+  expect(plan([window(97, { name: 'seven_day_fable' }), window(79.9)], 80).past).toBe(false)
+  expect(plan([window(80)], 80).past).toBe(true)
+  expect(plan([window(null, { name: 'premium requests', minutes: null, limit: 0 })]).levels).toEqual([])
+  // read longer ago than it lasts: neither
+  const old = plansOf(
+    [cli('a', 'Codex', { step_down_at: 80 })],
+    { a: limits([window(95, { minutes: 300 })], { read_at: '2026-11-27T06:59:00Z' }) },
+    AT,
+  )[0]
+  expect([old.levels[0].left, old.near, old.past]).toEqual([null, false, false])
 })
 
 const day = (date: Date) =>
@@ -109,61 +217,77 @@ const dayRow = (on: string, over: Partial<Usage['by_day'][number]> = {}): Usage[
   ...over,
 })
 
-test('the strip has the last 30 days by money: a bar a day said in words, the most and today under it', () => {
-  render(
-    <Days
-      read={{
-        at: NOW,
-        rows: [
-          dayRow(back(29), { cost: { amount: 1, currency: 'USD' } }),
-          dayRow(back(2), { cost: { amount: 3.1, currency: 'USD' } }),
-          // ran on a plan: no money - a stub, not a zero
-          dayRow(back(1)),
-          dayRow(back(0), { cost: { amount: 1.62, currency: 'USD', at_least: true } }),
-        ],
-      }}
-    />,
-  )
-  const strip = screen.getByRole('list', { name: 'Each day' })
-  const days = within(strip).getAllByRole('listitem')
+const strip = (rows: Usage['by_day'], over: Partial<Parameters<typeof Days>[0]> = {}) => (
+  <Days
+    read={{ at: NOW, rows }}
+    since={new Date(2026, 10, 26).toISOString()}
+    by="tokens"
+    plansOnly={false}
+    view={HOME}
+    onOpen={vi.fn()}
+    {...over}
+  />
+)
+const bars = () => within(screen.getByRole('group', { name: 'Each day' })).getAllByRole('button')
+
+test('the strip has the last 30 days by money: a bar a day said in words, the most of them under it', () => {
+  const rows = [
+    dayRow(back(29), { cost: { amount: 1, currency: 'USD' } }),
+    dayRow(back(2), { cost: { amount: 3.1, currency: 'USD' } }),
+    dayRow(back(1)),
+    dayRow(back(0), { cost: { amount: 1.62, currency: 'USD', at_least: true } }),
+  ]
+  const { rerender } = render(strip(rows, { by: 'money' }))
+  const days = bars()
   expect(days).toHaveLength(30)
-  expect(days[0]).toHaveTextContent('29 Oct: ≈ 1.00 USD')
-  expect(days[1]).toHaveTextContent('30 Oct: nothing ran')
-  // (no cost: on a plan, unpriced, or its models' costs in two currencies)
-  expect(days[28]).toHaveTextContent('26 Nov: no cost in one currency')
+  expect(days[0]).toHaveAccessibleName('29 Oct: ≈ 1.00 USD')
+  expect(days[1]).toHaveAccessibleName('30 Oct: nothing ran')
+  // ran with no cost, and not only on plans: a stub, not a zero
+  expect(days[28]).toHaveAccessibleName('26 Nov: no money counted')
   expect(days[28].querySelector('i')).toHaveClass('usage-strip-unknown')
   expect(days[27].querySelector('i')).toHaveStyle({ height: '100%' })
   expect(days[1].querySelector('i')).toBeNull()
-  expect(screen.getByText('the money spent, the last 30 days')).toBeInTheDocument()
-  expect(screen.getByText('Most: 25 Nov: ≈ 3.10 USD')).toBeInTheDocument()
-  expect(screen.getByText('Today, 27 Nov: ≥ 1.62 USD')).toBeInTheDocument()
+  expect(days[29]).toHaveAccessibleName('27 Nov: ≥ 1.62 USD')
+  expect(screen.getByText('Most on 25 Nov: ≈ 3.10 USD')).toBeInTheDocument()
+  // the period's days in honey, the others pale
+  expect(days.filter(day => day.className === 'usage-in')).toEqual(days.slice(28))
+  // where all without a cost is a plan's work, that is known: no money, and no stub
+  rerender(strip(rows, { by: 'money', plansOnly: true }))
+  expect(bars()[28]).toHaveAccessibleName('26 Nov: only work on plans, no money')
+  expect(bars()[28].querySelector('i')).toBeNull()
 })
 
-test('with costs in two currencies the strip is the tokens reported, and says why; a part is "≥"; with nothing, it says so', () => {
+test('by tokens a part is "≥" and what reported nothing a stub; with nothing in 30 days it says so', () => {
   const { rerender } = render(
-    <Days
-      read={{
-        at: NOW,
-        rows: [
-          dayRow(back(3), { cost: { amount: 1, currency: 'USD' } }),
-          dayRow(back(1), { cost: { amount: 1, currency: 'EUR' } }),
-          dayRow(back(0), { input_tokens: null, output_tokens: null }),
-          // an agent of it reported nothing: what is said is only the least
-          dayRow(back(5), { input_tokens: 2000, output_tokens: 100, unknown_agents: 1 }),
-        ],
-      }}
-    />,
+    strip([
+      dayRow(back(1)),
+      dayRow(back(0), { input_tokens: null, output_tokens: null }),
+      // an agent of it reported nothing: what is said is only the least
+      dayRow(back(5), { input_tokens: 2000, output_tokens: 100, unknown_agents: 1 }),
+    ]),
   )
-  expect(screen.getByText('the tokens reported, the last 30 days: costs are in more than one currency')).toBeVisible()
-  expect(screen.getByText('Most: 22 Nov: ≥ 2,100 tokens')).toBeInTheDocument()
-  expect(screen.getByRole('list', { name: 'Each day' })).toHaveTextContent('24 Nov: 1,100 tokens')
-  expect(screen.getByText('Today, 27 Nov: nothing reported')).toBeInTheDocument()
-  // with no cost at all: said so
-  rerender(<Days read={{ at: NOW, rows: [dayRow(back(0))] }} />)
-  expect(screen.getByText('the tokens the models reported, the last 30 days: nothing in them has a cost')).toBeVisible()
-  rerender(<Days read={{ at: NOW, rows: [] }} />)
-  expect(screen.getByText('Nothing ran in the last 30 days.')).toBeInTheDocument()
-  expect(screen.queryByRole('list')).toBeNull()
+  expect(screen.getByText('Most on 22 Nov: ≥ 2k tokens')).toBeInTheDocument()
+  expect(bars()[29]).toHaveAccessibleName('27 Nov: nothing reported')
+  expect(bars()[29].querySelector('i')).toHaveClass('usage-strip-unknown')
+  rerender(strip([]))
+  expect(screen.getByText('Nothing ran in these 30 days')).toBeInTheDocument()
+})
+
+test('the strip is one stop of the Tab key: the arrows, Home and End move along it, Enter opens a day', async () => {
+  const onOpen = vi.fn()
+  render(strip([dayRow(back(1))], { onOpen }))
+  await userEvent.tab()
+  expect(bars()[29]).toHaveFocus()
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(bars()[28]).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  expect(onOpen).toHaveBeenCalledWith({ of: 'day', id: back(1) }, bars()[28])
+  await userEvent.keyboard('{Home}{ArrowLeft}')
+  expect(bars()[0]).toHaveFocus()
+  await userEvent.keyboard('{End}{ArrowRight}')
+  expect(bars()[29]).toHaveFocus()
+  await userEvent.tab()
+  expect(document.body).toHaveFocus()
 })
 
 const talk = (id: string, title: string, over: Partial<Usage['by_conversation'][number]> = {}) => ({
@@ -178,53 +302,150 @@ const talk = (id: string, title: string, over: Partial<Usage['by_conversation'][
   ...over,
 })
 
-test('the chats that spent most come by their money, three of them, each opening its chat; all of them in numbers', async () => {
-  const onOpen = vi.fn()
+const usd = (amount: number) => ({ amount, currency: 'USD' })
+const asRead: Usage = {
+  by_model: [
+    row({ provider_id: 'x', cost: { ...usd(19.57), at_least: true }, unknown_agents: 1 }),
+    row({ provider_id: 'cc', provider_name: 'Claude Code', model_id: 'opus', input_tokens: 9000 }),
+  ],
+  by_conversation: [
+    talk('a', 'Login', { cost: usd(6.15) }),
+    talk('b', 'Plan only', { input_tokens: 9000 }),
+    talk('c', 'Report export', { cost: usd(9.4), cache_read_tokens: 28_082_729 }),
+    talk('d', 'Reset', { cost: usd(4.02) }),
+    talk('e', 'Silent', { input_tokens: null, output_tokens: null, unknown_agents: 1 }),
+    talk('f', 'Last', { input_tokens: 5, project_id: null }),
+  ],
+  by_start: [],
+  by_day: [],
+}
+test('"plan" is said only of what no priced or unpriced model could have run', () => {
+  const providers = [
+    { id: 'cc', name: 'Claude Code', kind: 'claude_cli' },
+    { id: 'own', name: 'Own', kind: 'codex_cli', base_url: 'http://localhost:1234/v1' },
+    { id: 'x', name: 'Paid', kind: 'openai_compat' },
+    { id: 'key', name: 'Key', kind: 'openai_compat', plan: true },
+  ] as Provider[]
+  const on = (provider_id: string | null, over = {}) => row({ provider_id, ...over })
+  expect(restOnPlans([on('cc'), on('key'), on('x', { cost: usd(1) })], providers)).toBe(true)
+  expect(restOnPlans([on('cc', { unknown_agents: 1 })], providers)).toBe(true)
+  expect(restOnPlans([on('x', { cost: usd(1), unknown_agents: 1 })], providers)).toBe(false)
+  expect(restOnPlans([on('cc'), on('x')], providers)).toBe(false)
+  expect(restOnPlans([on('own')], providers)).toBe(false)
+  expect(restOnPlans([on(null)], providers)).toBe(false)
+  expect(costWords(on('own'), providers)).toBe('–')
+})
+
+const show = (read: Usage, onOpen = vi.fn()) =>
   render(
-    <TopChats
-      rows={[
-        talk('a', 'Login', { cost: { amount: 6.15, currency: 'USD' } }),
-        talk('b', 'Plan only'),
-        talk('c', 'Report export', { cost: { amount: 9.4, currency: 'USD' } }),
-        talk('d', 'Reset', { cost: { amount: 4.02, currency: 'USD' } }),
-      ]}
-      here={{ id: 'p' } as Project}
-      nameOf={() => 'demo'}
+    <UsagePage
+      project={{ id: 'p', name: 'demo' } as Project}
+      projects={[{ id: 'p', name: 'demo' } as Project]}
+      providers={[{ id: 'cc', name: 'Claude Code', kind: 'claude_cli', plan: false } as Provider]}
+      onLoad={vi.fn().mockResolvedValue(read)}
       onOpen={onOpen}
     />,
   )
-  const top = within(screen.getByRole('region', { name: 'Chats that spent most' })).getAllByRole('listitem')
-  expect(top.map(item => item.textContent)).toEqual(['Report export≈ 9.40 USD', 'Login≈ 6.15 USD', 'Reset≈ 4.02 USD'])
-  within(top[0]).getByRole('button', { name: 'Report export' }).click()
+const listed = () =>
+  within(screen.getByRole('region', { name: 'Where it went' }))
+    .getAllByRole('listitem')
+    .map(item => item.textContent)
+
+test('where it went: the most first by tokens or by money, five of them, then all; a chat opens from its reading', async () => {
+  const onOpen = vi.fn()
+  show(asRead, onOpen)
+  await screen.findByRole('tab', { name: 'Chats' })
+  // by tokens; what reported nothing last, with a dash and no bar
+  expect(listed()).toEqual([
+    // (A chat with no cost may be of the priced model that did not report everything: not "plan".)
+    'Plan only 9k tokens –',
+    'Login 11 tokens ≈ 6.15 USD',
+    'Report export 11 tokens ≈ 9.40 USD',
+    'Reset 11 tokens ≈ 4.02 USD',
+    'Last 6 tokens –',
+  ])
+  await userEvent.click(screen.getByRole('button', { name: 'Money' }))
+  expect(listed().slice(0, 3)).toEqual([
+    'Report export 11 tokens ≈ 9.40 USD',
+    'Login 11 tokens ≈ 6.15 USD',
+    'Reset 11 tokens ≈ 4.02 USD',
+  ])
+  await userEvent.click(screen.getByRole('button', { name: 'Show all 6' }))
+  expect(listed()).toHaveLength(6)
+  const silent = screen.getByRole('button', { name: 'Silent – tokens –' })
+  expect(silent.querySelector('.usage-share i')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Show the first 5' }))
+  expect(listed()).toHaveLength(5)
+
+  // One press reads it beside the list, "‹ Summary" goes back to the row; the chat itself opens from there.
+  const report = screen.getByRole('button', { name: /^Report export/ })
+  await userEvent.click(report)
+  const reading = screen.getByRole('region', { name: 'Reading' })
+  expect(reading).toHaveFocus()
+  expect(report).toHaveAttribute('aria-pressed', 'true')
+  expect(reading).toHaveTextContent('Report export')
+  expect(reading).toHaveTextContent('demo. Today')
+  // a count is short in every reading, as in the summary
+  expect(reading).toHaveTextContent('28M of it read again from the cache')
+  await userEvent.click(within(reading).getByRole('button', { name: 'Open chat' }))
   expect(onOpen).toHaveBeenCalledWith('c')
-  expect(screen.getByText('All 4 chats, in numbers')).toBeInTheDocument()
-  expect(
-    within(screen.getByRole('table', { name: 'Usage by conversation' })).getByRole('row', { name: /^Plan only/ }),
-  ).toHaveTextContent('–')
+  await userEvent.click(within(reading).getByRole('button', { name: '‹ Summary' }))
+  expect(report).toHaveFocus()
+  // the same row again closes its reading
+  await userEvent.click(report)
+  await userEvent.click(report)
+  expect(within(reading).queryByRole('button', { name: '‹ Summary' })).toBeNull()
+  // every project's: whose each chat is
+  await userEvent.click(screen.getByRole('button', { name: 'All projects' }))
+  expect(await screen.findByRole('button', { name: /^Report export demo/ })).toBeInTheDocument()
 })
 
-test('who started it is a bar each, by its money; its numbers folded under', () => {
-  const start = (started_by: 'user' | 'koloni', amount: number | null, runs: number, agents: number) => ({
-    started_by,
-    runs,
-    agents,
-    input_tokens: 10,
-    output_tokens: 1,
-    ...sums,
-    cost: amount === null ? null : { amount, currency: 'USD' },
+test('costs in two currencies are never compared or added: no Money to choose, the order by tokens, and why', async () => {
+  show({
+    ...asRead,
+    by_model: [...asRead.by_model, row({ model_id: 'euro', cost: { amount: 2, currency: 'EUR' } })],
   })
-  render(<WhoStarted rows={[start('user', 15.9, 3, 5), start('koloni', 0.6, 0, 2)]} />)
-  const who = screen.getByRole('region', { name: 'Who started it' })
-  const [you, itself] = within(who).getAllByRole('listitem')
-  expect(you).toHaveTextContent('You≈ 15.90 USD')
-  expect(itself).toHaveTextContent('KOLONİ itself≈ 0.60 USD')
-  expect(you.querySelector('.usage-share i')).toHaveStyle({ width: '100%' })
-  expect(within(who).getByText('3 answers to your messages · 2 requests by KOLONİ itself')).toBeInTheDocument()
-  expect(within(who).getByRole('table', { name: 'Usage by who sent the message' })).toBeInTheDocument()
+  expect(await screen.findByText('by tokens: costs are in more than one currency')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Count by' })).toBeNull()
+  expect(listed()[0]).toMatch(/^Plan only/)
+  // what has no cost is then not known to be a plan's
+  expect(listed()[0]).toMatch(/–$/)
+  expect(screen.getByText('≥ 19.57 USD + ≈ 2.00 EUR')).toBeInTheDocument()
+})
+
+test('with no cost at all there is no Money to choose; work on plans alone says so', async () => {
+  show({ ...asRead, by_model: [asRead.by_model[1]], by_conversation: [talk('b', 'Plan only')] })
+  expect(await screen.findByText('Today everything ran on your plans, so no money was counted.')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Count by' })).toBeNull()
+  expect(screen.getByText('On your plans')).toBeInTheDocument()
+})
+
+test('the tabs of where it went are one stop: the arrows choose, and round', async () => {
+  show(asRead)
+  await userEvent.click(await screen.findByRole('tab', { name: 'Chats' }))
+  await userEvent.keyboard('{ArrowRight}')
+  expect(screen.getByRole('tab', { name: 'Models' })).toHaveFocus()
+  expect(listed()[0]).toBe('opus Claude Code 9k tokens plan')
+  await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+  expect(screen.getByRole('tab', { name: 'Who started it' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('a day opens its numbers; one of plans alone says no money', async () => {
+  const today = new Date()
+  show({ ...asRead, by_model: [asRead.by_model[1]], by_day: [dayRow(day(today), { input_tokens: 9000 })] })
+  await userEvent.click(await screen.findByRole('button', { name: /: 9k tokens$/ }))
+  const reading = screen.getByRole('region', { name: 'Reading' })
+  expect(reading).toHaveTextContent(
+    today.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+  )
+  expect(reading).toHaveTextContent('Tokens sent9k')
+  expect(reading).toHaveTextContent('On a plan')
+  await userEvent.click(bars()[0])
+  expect(reading).toHaveTextContent('Nothing ran on this day.')
 })
 
 test('a subscription’s model costs "plan", not a dash; Copilot’s AI credits are beside its cost', async () => {
-  const cli = { id: 'cc', name: 'Claude Code', kind: 'claude_cli', plan: false } as Provider
+  const claude = { id: 'cc', name: 'Claude Code', kind: 'claude_cli', plan: false } as Provider
   const copilot = { id: 'gh', name: 'Copilot', kind: 'copilot_cli', plan: false } as Provider
   const keyAPlan = { id: 'k', name: 'Key', kind: 'anthropic', plan: true } as Provider
   const read = usage([
@@ -250,21 +471,23 @@ test('a subscription’s model costs "plan", not a dash; Copilot’s AI credits 
     <UsagePage
       project={{ id: 'p', name: 'demo' } as Project}
       projects={[]}
-      providers={[cli, copilot, keyAPlan]}
+      providers={[claude, copilot, keyAPlan]}
       onLoad={vi.fn().mockResolvedValue(read)}
       onOpen={vi.fn()}
     />,
   )
-  const models = within(await screen.findByRole('table', { name: 'Usage by provider and model' }))
+  await userEvent.click(await screen.findByRole('tab', { name: 'Models' }))
+  await userEvent.click(screen.getByRole('button', { name: 'As a table' }))
+  const models = within(screen.getByRole('table', { name: 'Usage by provider and model' }))
   const cost = (name: RegExp) => within(models.getByRole('row', { name })).getAllByRole('cell').at(-1)!.textContent
-  expect(cost(/^Claude Code.*sonnet/)).toBe('plan')
+  expect(cost(/^sonnet · Claude Code/)).toBe('plan')
   // what Claude Code says it is worth at list prices, some of its agents not saying: beside "plan", in no money box
-  expect(cost(/^Claude Code.*haiku/)).toBe('plan · worth ≥ 0.50 USD at list prices')
+  expect(cost(/^haiku · Claude Code/)).toBe('plan · worth ≥ 0.50 USD at list prices')
   expect(screen.getByText('no price set', { exact: false }).previousElementSibling).toHaveTextContent('–')
-  expect(cost(/^Copilot/)).toBe('plan · 41 AI credits · 2 premium requests')
-  expect(cost(/^Key/)).toBe('plan')
+  expect(cost(/· Copilot/)).toBe('plan · 41 AI credits · 2 premium requests')
+  expect(cost(/· Key/)).toBe('plan')
   // a provider deleted since, or one with no price: not known
-  expect(cost(/^Gone/)).toBe('–')
+  expect(cost(/· Gone/)).toBe('–')
 })
 
 test('the decisions line follows the period: this month’s from its first day, all of them from the first', async () => {
@@ -300,4 +523,19 @@ test('the days left of the month do not count today; on its last day none are le
   expect(daysLeft(new Date(2026, 10, 27, 15))).toBe(3)
   expect(daysLeft(new Date(2026, 10, 30, 23))).toBe(0)
   expect(daysLeft(new Date(2026, 1, 1))).toBe(27)
+})
+
+test('a count in short rounds to its thousands and millions, one decimal under ten', () => {
+  expect([0, 999, 1000, 675_400, 999_499, 999_500, 1_249_000, 9_949_999, 9_950_000, 1_234_000_000].map(short)).toEqual([
+    '0',
+    '999',
+    '1k',
+    '675k',
+    '999k',
+    '1.0M',
+    '1.2M',
+    '9.9M',
+    '10M',
+    '1,234M',
+  ])
 })

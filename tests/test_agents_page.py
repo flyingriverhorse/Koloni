@@ -284,20 +284,21 @@ def test_an_off_role_opens_where_the_users_answer_to_its_question_names_it(
     snap = wait_run(client, cid, run_id)
     (first, second) = results(snap)
     assert first[0] == "failed" and (
-        "the Translator role is off: it is opened only when the user names it in their message "
-        "or in their answer to a question of yours" in first[1]
+        "the Translator role is off: it is opened only in a chat where the user named it, in a "
+        "message or in their answer to a question of yours" in first[1]
     ), first
     assert second[0] == "succeeded", second
     assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Translator"]
 
 
-def test_only_the_users_own_answer_in_this_chain_names_a_role(make_client, wait_run, project_dir):
-    # (the question's own words are the model's; an answer that went on unanswered, one the
-    # Orchestrator gave for them, or one of an earlier message's answer names nothing)
+def test_only_the_users_own_answer_names_a_role(make_client, wait_run, project_dir):
+    # (the question's own words are the model's; an answer that went on unanswered, or one the
+    # Orchestrator gave for them names nothing)
     from app.agent.spawn_mixin import SpawnMixin
     from app.db.models import Agent, Question
 
     client, _model = make_client([text("one"), text("two")])
+    _translator_off(client)
     cid, first = begin(client, project_dir, content="hello")
     wait_run(client, cid, first)
     posted = client.post(
@@ -323,7 +324,157 @@ def test_only_the_users_own_answer_in_this_chain_names_a_role(make_client, wait_
     assert "translator" not in named(run_id, answer="Translator", status="went_on")
     lead_said = {"answer": "Translator", "lead_why": "the user is away"}
     assert "translator" not in named(run_id, **lead_said)
-    assert "translator" not in named(first, answer="Use the Translator")  # (an earlier message's)
+    assert "translator" in named(first, answer="Use the Translator")  # (an earlier message's: K43)
+
+
+def test_an_off_role_named_once_stays_open_in_that_chat_until_it_is_closed_there(
+    make_client, wait_run, project_dir
+):
+    """K43: the user named it once, and had to name it in each message. What "do not use it any
+    more" means is the Orchestrator's to read: it closes the role (close_role)."""
+    from tests.test_spawn import call
+
+    shut = step(call("close_role", {"role": "translator"}, "x"))
+    client, model = make_client(
+        {
+            "Lead": [
+                *(step(spawn("Translator", id="s1")), text("one")),
+                *(step(spawn("Translator", id="s2")), text("two")),
+                *(shut, step(spawn("Translator", id="s3")), text("three")),
+                *(step(spawn("Translator", id="s4")), text("four")),
+                *(step(spawn("Translator", id="s5")), text("five")),
+                *(step(spawn("Translator", id="s6")), shut, text("other chat")),
+            ],
+            "Translator": [text("bonjour")] * 4,
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content="ask the Translator")
+    asked = [wait_run(client, cid, run_id)["runs"][-1]["id"]]
+    _translator_off(client)  # (off already, saved again: no new switching off)
+    for words in ("and this page too", "no more Translator", "go on", "the Translator again"):
+        sent = client.post(
+            f"/api/conversations/{cid}/messages", json={"content": words}, headers=OWN
+        )
+        asked.append(sent.json()["run"]["id"])
+        snap = wait_run(client, cid, asked[-1])
+    ended = [
+        {c["name"]: c["status"] for c in snap["tool_calls"] if c["run_id"] == run} for run in asked
+    ]
+    assert ended == [
+        {"spawn_agent": "succeeded"},
+        {"spawn_agent": "succeeded"},  # (not named in this message)
+        {"close_role": "succeeded", "spawn_agent": "failed"},  # (though the message names it)
+        {"spawn_agent": "failed"},
+        {"spawn_agent": "succeeded"},
+    ], snap["tool_calls"]
+    offered = {tool["function"]["name"] for tool in model.tool_args[0]}
+    assert "close_role" in offered
+    sent_before = len(model.tool_args)
+    cid, run_id = begin(client, project_dir, content="make it French")
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["tool_calls"]] == ["failed", "failed"]
+    assert "close_role" not in {tool["function"]["name"] for tool in model.tool_args[sent_before]}
+
+
+def test_a_role_switched_off_after_the_user_named_it_is_closed_in_that_chat_too(
+    make_client, wait_run, project_dir
+):
+    """Their last word counts: the click on its card, until they name it again."""
+    client, _model = make_client(
+        {
+            "Lead": [
+                one
+                for n in range(3)
+                for one in (step(spawn("Translator", id=f"s{n}")), text(str(n)))
+            ],
+            "Translator": [text("bonjour")] * 2,
+        }
+    )
+    cid, run_id = begin(client, project_dir, content="ask the Translator")
+    wait_run(client, cid, run_id)
+    _translator_off(client)
+    asked = [run_id]
+    for words in ("go on", "the Translator again"):
+        said = {"content": words}
+        sent = client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN)
+        asked.append(sent.json()["run"]["id"])
+        snap = wait_run(client, cid, asked[-1])
+    ended = {c["run_id"]: c["status"] for c in snap["tool_calls"]}
+    opened = [ended[run] for run in asked]
+    assert opened == ["succeeded", "failed", "succeeded"], snap["tool_calls"]
+
+
+def test_an_answer_that_names_the_role_after_it_was_closed_opens_it_again(
+    make_client, wait_run, project_dir
+):
+    from tests.conftest import answer_question, asks_user
+    from tests.test_parallel import until
+    from tests.test_spawn import call
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("close_role", {"role": "Translator"}, "x")),
+                step(spawn("Translator", id="s1")),
+                asks_user("q1", "Who does it then?"),
+                step(spawn("Translator", id="s2")),
+                text("done"),
+            ],
+            "Translator": [text("bonjour")],
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content="no Translator here")
+    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    answer_question(client, cid, "The Translator after all")
+    snap = wait_run(client, cid, run_id)
+    opened = [c["status"] for c in snap["tool_calls"] if c["name"] == "spawn_agent"]
+    assert opened == ["failed", "succeeded"], snap["tool_calls"]
+
+
+def test_kolonis_own_message_names_no_role_nor_does_an_odd_close_role_stop_the_chat(
+    make_client, wait_run, project_dir
+):
+    """A Change's turn that a word sent now made the user's holds the Orchestrator's words; a CLI's
+    own server may have a tool called close_role."""
+    from app.agent.spawn_mixin import SpawnMixin
+    from app.db.models import Message, Run, ToolCall, now
+
+    client, _model = make_client([text("one")])
+    _translator_off(client)
+    cid, first = begin(client, project_dir, content="hello")
+    snap = wait_run(client, cid, first)
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed", by_user=True)
+        session.add(run)
+        session.flush()
+        told = 'KOLONİ: the user changed your decision "the Translator does the page": "no".'
+        session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=told))
+        session.commit()
+        assert SpawnMixin._said_in_chat(session, first) == {}
+        said = "KOLONİ is fine, use the Translator"
+        session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=said))
+        call = {"run_id": first, "agent_id": snap["agents"][0]["id"], "provider_call_id": "x"}
+        call["message_id"] = snap["messages"][-1]["id"]
+        call |= {"name": "close_role", "status": "succeeded", "ended_at": now()}
+        odd = enumerate(("[1]", "{", "{}"), 50)
+        session.add_all([ToolCall(arguments=one, seq=seq, **call) for seq, one in odd])
+        session.commit()
+        assert SpawnMixin._named(session, first) == {"translator"}
+
+
+def test_an_off_role_is_closed_again_in_a_chat_with_no_folder_too(make_client, wait_run):
+    from tests.test_spawn import call
+
+    shut = step(call("close_role", {"role": "Translator"}, "x"))
+    client, _model = make_client([shut, text("closed")])
+    _translator_off(client)
+    cid = client.post("/api/conversations", json={}, headers=OWN).json()["id"]
+    said = {"content": "do not use the Translator here"}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN)
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert [c["status"] for c in snap["tool_calls"]] == ["succeeded"], snap["tool_calls"]
 
 
 def test_an_agent_whose_role_is_gone_says_it_will_not_come_back(make_client, wait_run, project_dir):

@@ -4,6 +4,7 @@ from `AtWorkMixin._at_work_offered` and called through `AtWorkMixin._at_work_cal
 keep of a turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
+import json
 import logging
 import os
 from datetime import date
@@ -15,12 +16,15 @@ from sqlalchemy import literal_column, select
 from app import git
 from app import memory as kept
 from app.agent.cards import _answer
+from app.agent.chain import chain_of, plan_work
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
+from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.words import SPEC_AND_PLAN
+from app.agent.words import PLAN_STEPS, SPEC_AND_PLAN, TALKS_PROMPT
 from app.db.models import (
+    Agent,
     Conversation,
     Memory,
     Message,
@@ -37,14 +41,16 @@ from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import LEAD, find_role
+from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
+    AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
+    CLOSE_ROLE_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
     HEARD_FROM,
@@ -61,14 +67,18 @@ from app.toolbox.tools_at_work import (
     QUOTE_LEAST,
     READS_AS_ORDERS,
     REPLACES,
+    ROLE_CLOSED_HERE,
+    ROLE_OPEN_HERE,
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
+    STEPS_SO_FAR,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
     WATCH_CI_SCHEMA,
+    WAYS_PROMPT,
 )
 
 if TYPE_CHECKING:
@@ -78,7 +88,20 @@ log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
 
 
-class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
+def shown_plan(steps: object) -> dict:
+    """A plan as it is shown and kept (`model_native._plan`): each step on one line, masked, what
+    nobody sees taken out, cut."""
+    told = steps[: model_native.PLAN_STEPS] if isinstance(steps, list) else []
+    return model_native._plan(
+        [
+            {**one, "step": masking.masked(str(one.get("step") or ""))}
+            for one in told
+            if isinstance(one, dict)
+        ]
+    )
+
+
+class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -91,11 +114,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         self._on_github: dict[str, bool] = {}
         self._ci_watch_init()
         self._take_in_init()
+        self._planning_init()
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
         """`_shut_door`: the turn is over - what its Orchestrator's tools kept of it goes."""
         self._advised.pop(run_id, None)
         self._on_github.pop(run_id, None)
+        self._plan_waits.discard(run_id)
         self._take_in_forget(run_id)
         if (planned := self._planned.pop(run_id, None)) is not None:
             self._end_live(planned)
@@ -112,8 +137,11 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
         agents (spawn_agent is offered: not a plan turn) - each where it
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
-        if self._background_offered(ctx):  # (an API model's: a CLI's own plan is its own)
-            schemas.append(UPDATE_PLAN_SCHEMA)
+        schemas.append(UPDATE_PLAN_SCHEMA)
+        self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
+        with self._factory() as session:
+            if self._said_in_chat(session, ctx.run_id):  # (closed again too: the same all through)
+                schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -128,7 +156,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
-            return self._update_plan(ctx, args)
+            return self._update_plan(ctx, call_id, args)
+        if name == "agree_first":
+            return self._agree_first(ctx, args)
+        if name == "try_ways":
+            return await self._try_ways(ctx, args)
+        if name == "close_role":
+            return self._close_role(ctx, call_id, args)
         if name == "ask_advisor":
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":
@@ -141,32 +175,49 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
-    def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The update_plan tool: the API Orchestrator's plan, shown to the user as its own words.
-        It is shown over the chat and in its window, as a CLI's plan is (`_show_live`), each step
-        masked and cut, at most `model_native.PLAN_STEPS`. Gone with the turn
-        (`_lead_tools_forget`). Changes nothing else. The model gets `PLAN_SHOWN` (the step it
-        is on, and how many there are). ToolError where the agent is a CLI (it shows its own
-        plan) or `steps` holds no step."""
-        if not self._background_offered(ctx):
-            raise ToolError("update_plan is not available: a CLI shows its own plan")
-        steps = args.get("steps")
-        if not isinstance(steps, list) or not steps:
-            raise ToolError("steps: the plan's steps, each {step, status}")
-        # (each step on one line, masked, what nobody sees taken out: `masking.masked`)
-        plan = model_native._plan(
-            [
-                {**one, "step": masking.masked(str(one.get("step") or ""))}
-                for one in steps[: model_native.PLAN_STEPS]
-                if isinstance(one, dict)
-            ]
-        )
+    def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
+        """The update_plan tool: the Orchestrator's plan, shown to the user as its own words.
+        It is shown in its window, as a CLI's own plan is (`_show_live`), till the
+        turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
+        (`shown_plan`): the chat's steps are the request's last such call. Changes nothing
+        else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
+        where `steps` holds no step."""
+        plan = shown_plan(args.get("steps"))
         if not plan["plan"]:
             raise ToolError("steps: the plan's steps, each {step, status}")
+        kept = json.dumps({"steps": plan["plan"]}, ensure_ascii=False)
+        self._set_call(ctx.cid, call_id, arguments=kept)
         self._planned[ctx.run_id] = ctx
         self._show_live(ctx, plan)
         done = sum(one["status"] == "completed" for one in plan["plan"])
         return PLAN_SHOWN.format(k=min(done + 1, len(plan["plan"])), m=len(plan["plan"]))
+
+    def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """The steps an earlier answer of this request showed last, for one a report woke
+        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the
+        newest, and one step is no list; none of an answer whose plan is on its card). The same at
+        each step of the answer. "" where none was shown, all are done or it has no update_plan."""
+        if not self._at_work_open(ctx):
+            return ""
+        chain = session.scalars(select(Run).where(Run.id.in_(chain_of(session, ctx.run_id))))
+        earlier = [one.id for one in chain if one.id != ctx.run_id and not one.plan]
+        kept = session.scalars(
+            select(ToolCall.arguments)
+            .join(Agent, Agent.id == ToolCall.agent_id)
+            .where(
+                ToolCall.run_id.in_(earlier),
+                ToolCall.name == "update_plan",
+                ToolCall.status == "succeeded",
+                Agent.depth == 0,
+            )
+            .order_by(literal_column("tool_calls.rowid").desc())
+        ).first()
+        steps = json.loads(kept)["steps"] if kept else []
+        if len(steps) < 2 or all(one["status"] == "completed" for one in steps):
+            return ""
+        return STEPS_SO_FAR.format(
+            steps="\n".join(f"- {one['step']} ({one['status']})" for one in steps)
+        )
 
     # --- the turn's git, and the git tool's pr_comments --------------------------
 
@@ -387,12 +438,24 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
     def _spec_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """How to agree on the work first, where the chat has Spec and plan on (`SPEC_AND_PLAN`) -
         as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
-        with no folder, nor in a plan answer Plan first queued before the switch."""
+        with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
+        on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
+        a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
+        and /explain are (`TALKS_PROMPT`); and in an approved plan's work, to show its steps
+        (`PLAN_STEPS`)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
-        planning = session.get_one(Run, ctx.run_id).plan_turn
-        work = bool(ctx.root) and not (planning or ctx.answering or ctx.discussion)
+        run = session.get_one(Run, ctx.run_id)
+        talks = not (run.plan_turn or ctx.answering or ctx.discussion)
+        work = bool(ctx.root) and talks
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
-        return SPEC_AND_PLAN.format(today=date.today().isoformat()) if on and work else ""
+        told = [SPEC_AND_PLAN.format(today=date.today().isoformat())] if on and work else []
+        if self._by_words(session, ctx):
+            told = [*(told or [AGREE_PROMPT]), WAYS_PROMPT]
+        if talks and not (ctx.depth or run.task_id):
+            told.append(TALKS_PROMPT)
+        if work and run.users_click and plan_work(session, run.id):
+            told.append(PLAN_STEPS)
+        return "\n\n".join(told)
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The decisions noted for the user earlier in this chat that still stand (not seen, not
@@ -417,7 +480,29 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         )
         return made
 
+    def _opened_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
+        """The roles that are off and open in this chat now, a line for each (`ROLE_OPEN_HERE`):
+        a CLI may read close_role's description only once it reaches for the tool (seen live:
+        native Claude Code said "I won't use it again" and closed nothing)."""
+        if "close_role" not in has:
+            return ""
+        names = self._named(session, ctx.run_id)
+        here = [role.name for role in list_roles(session) if role.name.casefold() in names]
+        return "\n".join(ROLE_OPEN_HERE.format(role=title_of(name)) for name in here)
+
     # --- suggest_preference -------------------------------------------------
+
+    def _refuse_of_a_role(self: "AgentRunner", session, ctx: Ctx, did: str) -> None:
+        """ToolError, once, in an answer that closed a role (close_role): its words were kept for
+        every chat of the project too (seen live). Called again, the model has judged them: kept.
+        shortcut: a wish sent before close_role is kept (seen in the chat, with Undo)."""
+        calls = select(ToolCall.id).where(ToolCall.run_id == ctx.run_id)
+        shut = calls.where(ToolCall.name == "close_role", ToolCall.status == "succeeded")
+        asked = calls.where(
+            ToolCall.name == "suggest_preference", ToolCall.result.contains(ROLE_CLOSED_HERE)
+        )
+        if did != "not_kept" and session.scalar(shut) and not session.scalar(asked):
+            raise ToolError(ROLE_CLOSED_HERE)
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The suggest_preference tool: a line for the user's preferences or this project's rules
@@ -457,6 +542,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             if project is None or not session.get_one(Run, ctx.run_id).by_user:
                 raise ToolError(NOT_THEIRS)
             sentence, did, not_own, worded = _heard(session, ctx, quote, standing, scope)
+            self._refuse_of_a_role(session, ctx, did)
             line = args.get("line") if worded else sentence
             if sentence is None and (not isinstance(line, str) or not line.strip()):
                 line = quote.strip()  # (no line: its quote is the Orchestrator's wording shown)
@@ -465,7 +551,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
-            if preference_words.held(session, project, said):
+            if preference_words.held(session, project, said, scope):
                 return ALREADY_KEPT.format(line=quoted(said))
             noted_by = {
                 "provider_name": ctx.provider,

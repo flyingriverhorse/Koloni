@@ -17,13 +17,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, or_, select, update
+from sqlalchemy import exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
-from app.agent import answers_out, candidates_plans
+from app.agent import answers_out, candidates_plans, chat_candidates
 from app.agent.cards import _changes_nothing
-from app.agent.chain import chain_of
+from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.merge import _recover_agents
 from app.agent.take_in_mixin import NO_PLACE_WHY, own_branch
@@ -88,6 +88,11 @@ WOKEN = (
     "way what was refused. Keeping a preference or raising the permission level is theirs alone. "
     "Say plainly what came back and what waits for the user."
 )
+# ...and where they turned down a plan of its request, or of the message after it.
+PLAN_REFUSED = (
+    "The user said no to the plan put to them for their word: do not carry it out, nor any part "
+    "of it."
+)
 # How many chains' starts are kept for their woken answers' pushes (`_chain_git`).
 KEPT_CHAINS = 64
 # An answer the user stopped while agents of it work on (`_stopped_says`).
@@ -106,6 +111,12 @@ PLAN_REACHED = "{name}'s plan: its limit is reached, as it last said"
 # Why no answer woke for a report (`_wake`): said once in the chat.
 WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next message."
 WAKE_LEFT = "Reports wait: you stopped this answer. They come to the answer to your next message."
+# ...while a plan waits for the user's word (`chain.plan_waits`): the chat's line, `_wake`'s why.
+WAKE_PLANNED = (
+    "Reports wait: a plan waits for your word. Approve it and they go into its work; reject it and "
+    "they are read at once."
+)
+WAKE_PLAN = "a plan in this chat waits for the user's word"
 WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
 # Why `_wake` woke no answer, where it says nothing in the chat: what an agent's message is told.
 WAKE_STOPPED = "Stop everything holds (Resume wakes it)"
@@ -774,7 +785,9 @@ class LivingMixin:
         if ctx.depth or ctx.answering or ctx.discussion or not self._users_chain(ctx.run_id):
             return []
         run = session.get_one(Run, ctx.run_id)
-        mine = None if run.by_user else chain_of(session, ctx.run_id)
+        # (a plan's work, started by the user's click, reads what waited for that click: `_wake`)
+        every = run.by_user or (run.users_click and plan_work(session, ctx.run_id))
+        mine = None if every else chain_of(session, ctx.run_id)
         return [
             one
             for one in self._waiting_notes(session, ctx.cid, ctx.run_id)
@@ -786,7 +799,8 @@ class LivingMixin:
         left after it ended or as it did - are this answer's Orchestrator's now, moved under it:
         the API Orchestrator of a plain chat answer at its own work only (`_users_chain`); a woken
         answer takes only its own chain's (`chain_of`: one answer a chain), an answer to the user's
-        message every one. Never another chat's, one left for an answer still at work, nor
+        message, or a plan's work, every one. Never another chat's, one left for an answer still at
+        work, nor
         KOLONİ's own line an answer left unread as it ended (said in the chat then: `TOLD_UNREAD`).
         `taken`: of them only these, which its CLI took into its turn (`_steer_notes`); else none
         on its way there.
@@ -799,12 +813,17 @@ class LivingMixin:
             notes = [one for one in waiting if (one.id in taken if taken else one.id not in on_way)]
             if not notes:
                 return
+            came_from = {one.run_id for one in notes}
             session.execute(
                 update(Message)
                 .where(Message.id.in_([one.id for one in notes]))
                 .values(agent_id=ctx.agent_id, run_id=ctx.run_id)
             )
             session.commit()
+            # (nothing of theirs is due an answer any more: `chat_candidates.ends` goes by it)
+            left = {one.run_id for one in self._waiting_notes(session, ctx.cid, None)}
+            self._wake_due -= {(ctx.cid, one) for one in came_from - left}
+            chat_candidates.reads(self, session, ctx, came_from)
             for one in notes:
                 session.refresh(one)
             moved = [message_out(one) for one in notes]
@@ -835,7 +854,9 @@ class LivingMixin:
         go. Only the reports of the chain of `run_id` - the turn whose agent reported - wake it:
         never another turn's leftover. KOLONİ closing: nothing. Past what bounds the message (its
         token limit over the chain, the month's budget, the provider's limit): nothing wakes, the
-        chat says so once a chain, and the report enters the user's next answer.
+        chat says so once a chain, and the report enters the user's next answer. Nor while a plan
+        waits for the user's word: the report enters the answer they start (`_adoptable`), or
+        wakes one once no plan waits (`plan_rejected`; a later answer ended without one).
         None: an answer was started; "": one at work takes it; else why none woke (`_to_lead_later`
         tells an agent's message so)."""
         if self._closing:
@@ -865,8 +886,9 @@ class LivingMixin:
                 return WAKE_NONE
             if (plan := self._lead_wakes(session, conversation)) is None:
                 return WAKE_NONE
-            why = plan or self._wake_bound(session, conversation, woke.id)
-            if not why:
+            planned = plan_waits(session, cid)
+            why = "" if planned else plan or self._wake_bound(session, conversation, woke.id)
+            if not (planned or why):
                 run = Run(
                     conversation_id=cid,
                     topic_id=woke.topic_id,
@@ -885,6 +907,10 @@ class LivingMixin:
                 given.append(self._chain_secrets.pop(chain[0], {}))
                 if kept := {name: value for one in given for name, value in one.items()}:
                     self._secrets_given[started] = kept
+        if planned:
+            self._wake_due.add((cid, run_id))
+            self._koloni_line(cid, planned, WAKE_PLANNED)
+            return WAKE_PLAN
         if why or started is None:
             if chain[0] not in self._wake_said:  # (once a chain)
                 self._wake_said.add(chain[0])
@@ -943,6 +969,30 @@ class LivingMixin:
             self._wake_due.discard(one)
             self._wake(*one)
 
+    def plan_rejected(self: "AgentRunner", run_id: str) -> None:
+        """The user turned the plan of `run_id` down: the reports that waited for that wake an
+        answer now. KOLONİ may have been restarted while it waited (`_wake_due` is empty then): the
+        record says which wait - none of an agent the user stopped, nor one an answer they stopped
+        left for their next message."""
+        sender = aliased(Agent)
+        with self._factory() as session:
+            cid = session.get_one(Run, run_id).conversation_id
+            came = session.scalars(
+                _waiting(select(Message.run_id))
+                .outerjoin(sender, sender.id == Message.from_agent_id)
+                .where(
+                    Message.conversation_id == cid,
+                    not_left(),
+                    # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
+                    or_(
+                        KOLONIS_END,
+                        (sender.id != Message.agent_id) & (sender.status != "cancelled"),
+                    ),
+                )
+            )
+            self._wake_due |= {(cid, one) for one in came}
+        self.wake_held(cid)
+
     def leave_held(self: "AgentRunner", cid: str, run_id: str) -> None:
         """`wake_held` at the end of an answer the user stopped (`run_id`): it starts none. What
         waits is said in one line and comes to the answer to their next message (`_adopt_notes`) -
@@ -966,7 +1016,14 @@ class LivingMixin:
         run = session.get(Run, ctx.run_id)
         if run is None or not run.woken or run.by_user:
             return ""
-        return WOKEN
+        # The answer the user last asked for, where it is no part of this one's request too.
+        newest = select(Run.id).where(Run.conversation_id == run.conversation_id, ~Run.woken)
+        newest = newest.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        asked = {*chain_of(session, run.id), session.scalar(newest.limit(1))}
+        plans = [one.plan for one in session.scalars(select(Run).where(Run.id.in_(asked)))]
+        refused = any(plan and plan["status"] == "rejected" for plan in plans)
+        told = [WOKEN, PLAN_REFUSED if refused else "", self._steps_told(session, ctx)]
+        return "\n\n".join(filter(None, told))
 
     def _forget_turn(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`execute`'s `finally`, however the turn ended: what its agents and the turn held,
@@ -1110,6 +1167,16 @@ KOLONIS_END = or_(
     Message.blocks["ci_watch"].as_string().is_not(None),
     Message.blocks["command_over"].as_string().is_not(None),
 )
+
+
+def not_left():
+    """A report no later Stop left for the user's next message (`leave_held`)."""
+    stopped = aliased(Run)
+    return ~exists().where(
+        stopped.conversation_id == Message.conversation_id,
+        stopped.status == "cancelled",
+        stopped.ended_at >= Message.created_at,
+    )
 
 
 def _waiting(query):

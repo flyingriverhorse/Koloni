@@ -217,7 +217,10 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
-| **update_plan** | Shows you its plan (on an API model) |
+| **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done |
+| **agree_first** | Puts its plan on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
+| **try_ways** | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
+| **close_role** | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
@@ -267,6 +270,10 @@ the work is in, and takes it out again if they fail.
 The first holds a pull request and a discard too; the others do not. Nothing is merged while the agent is at work
 again, while uncommitted changes are in the way, or where the branch does not merge cleanly.
 
+**With no commit.** Where a merge waits for uncommitted changes, it may put the work into your folder with no
+commit: only where every file the agent changed is still as the agent began from. **Undo** on the card takes it out again
+([Put in uncommitted](../use/workspace.md#put-in-uncommitted)).
+
 A file only **named** like a secret (`.env`, a `.pem`) is no hold. The Orchestrator is told the names first, and its next call
 goes on. A lockfile at the project's root is no hold either; you are told that the agent's install may have emptied linked folders such
 as `node_modules`.
@@ -276,6 +283,7 @@ as `node_modules`.
     |---|---|
     | `MERGED 3f2a91c` | It is in, as that one commit |
     | `MERGED` with no commit | Your branch held all of it already |
+    | `PUT IN` | It is in your folder, with no commit |
     | `PULL REQUEST` | Pushed, and the pull request is open |
     | `PUSHED` | Pushed, but no pull request was opened. The next call opens it without a second push |
     | `DISCARDED` | Left out of the project. Its branch, or its folder, is kept |
@@ -298,7 +306,7 @@ as `node_modules`.
     code holds it to that.
 
 ??? note "Uncommitted changes in the way"
-    The answer says whose they are. The Orchestrator commits its own and tries again. In a file that holds both, it can
+    The answer says whose they are, and whether the work could go in with no commit. The Orchestrator commits its own and tries again. In a file that holds both, it can
     commit only its own lines ([how](../use/source-control.md#the-orchestrators-git-tool)). Yours are yours to commit
     first. Where KOLONİ cannot tell, it says so.
 

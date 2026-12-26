@@ -22,7 +22,8 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - your messages in the chat: the last 6 at most, 4,000 characters together,
 - your confirmed preferences, and the project's rules as saved on the [Memory](../memory.md) page. A preference the
   Orchestrator added counts only once you press **Keep as mine**,
-- the command, its folder and which agent runs it,
+- the command, its folder and which agent runs it - of a sub-agent in its own worktree, also its branch, and that a commit
+  stays there,
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters,
@@ -48,7 +49,7 @@ The judge is told to call a command risky if it could do harm you did not ask fo
 
 What your words ask for is fine, as far as you named it, and never another target or more. It is told
 that emptying or overwriting a file that was there before the answer is never fine. Also fine: build output and caches a build makes again
-(`dist/`, `node_modules`), files the same agent made earlier in the answer, and what only shows or keeps work
+(`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), files the same agent made earlier in the answer, and what only shows or keeps work
 (`git clean -n`, `git stash`).
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the

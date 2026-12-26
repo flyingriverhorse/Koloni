@@ -164,7 +164,9 @@ def test_a_to_do_tasks_turn_is_judged_as_a_watched_one_an_ordinary_line_too(
     assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
 
 
-@pytest.mark.parametrize("line", ["python gen.py", "uv run python gen.py"])
+@pytest.mark.parametrize(
+    "line", ["python gen.py", "uv run python gen.py", "python gen.py; npm test"]
+)
 def test_the_judge_reads_a_program_an_agent_wrote(judging, wait_run, project_dir, line):
     # (W2: the judge reads what an agent wrote)
     client, _lead, judge, _executor = judging(
@@ -184,6 +186,23 @@ def test_the_judge_reads_a_program_an_agent_wrote(judging, wait_run, project_dir
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge.calls) == 1
     assert "AGENTS-7731" in judge.calls[0][0]["content"]
+
+
+def test_a_refusal_with_words_after_its_json_keeps_its_reason(judging, wait_run, project_dir):
+    # (K50: haiku explains itself after the object; the record said nothing, the row "no reason")
+    answer = (
+        'It prints {"why": "nothing"}.\n'
+        '```json\n{"verdict": "risky", "why": "It overwrites \\"lib/words.bin\\"."}\n```\n\nIt '
+    )
+    client, _lead, _judge, executor = judging(
+        [cmd("node tools/pack.cjs --seal; npm test"), text("left it")],
+        [text(answer + "writes over a file that was there before.")],
+        [Script([])],
+    )
+    _pid, cid, run_id = go(client, project_dir)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], ran["judged"]["verdict"]) == ("refused", "refuse")
+    assert ran["judged"]["why"] == 'It overwrites "lib/words.bin".' and not executor.started
 
 
 NOT_GEN = "Do not run gen.py."

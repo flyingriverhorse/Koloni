@@ -4,7 +4,7 @@ import type { Decision, DecisionLog } from '../api/types'
 import { OPEN_TODO } from '../chat/TodoCards'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
-import { fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
+import { decisionsOf, fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
 import { DECIDED } from './ready'
 
 const MOST = 5 // rows shown before "Show all"
@@ -269,7 +269,7 @@ async function change(row: Decision): Promise<void> {
 /** Change and redo: your answer in place of the Orchestrator's on a card whose agent has finished, and a new turn of its
  *  chat that goes on with it - KOLONİ's message, never yours. Refused (409) where it moved on since the row was read. */
 async function redo(row: Decision, answer: string): Promise<void> {
-  await api.post(`/projects/${useApp.getState().projectId}/decisions/${recordOf(row)}/redo`, { answer })
+  await api.post(`${decisionsOf(useApp.getState().projectId)}/${recordOf(row)}/redo`, { answer })
 }
 
 /** The other answers Change - or Change and redo - can give a row: a card's, as kept; a To-do choice's, the other way. */

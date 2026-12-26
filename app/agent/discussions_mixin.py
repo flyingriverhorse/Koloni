@@ -532,7 +532,7 @@ class DiscussionsMixin:
         for member, new in members:
             if member is ctx:
                 continue  # it gets the same as the result of its call
-            self._send(ctx, member, kept, delivered=True)
+            self._send(ctx, member, kept, delivered=True, by_koloni=True)
             if new and member.agent_id in left:
                 # Opened for the discussion and dropped out of it: that is not "done".
                 self._set_agent(

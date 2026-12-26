@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
-from app.llm import catalog, limits, models_dev, own_models
+from app.llm import catalog, limits, models_dev, not_on_plan, own_models
 from app.llm.copilot_offers import offered_names
 from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
@@ -322,6 +322,8 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
         kept = m["name"] in seen_off or m["name"] in unswitched
         if m.get("enabled") is False and prev.get("off_why") and kept:
             m["off_why"] = prev["off_why"]
+            if "refused_at" in prev:  # (when: `not_on_plan.again`)
+                m["refused_at"] = prev["refused_at"]
     provider.models = listed or None
 
 
@@ -381,6 +383,7 @@ def apply_choice(session: Session, target: Conversation | Role, body) -> None:
 @router.get("", response_model=list[ProviderOut])
 def get_providers(session: Session = Depends(get_session)):
     """Every provider, in order: the first is what a conversation uses by default."""
+    not_on_plan.again(session)
     return list_providers(session)
 
 
@@ -972,7 +975,7 @@ async def availability(
     elif kind == "anthropic" and not provider.api_key:
         why = "needs an API key"
     home = cli_home(request.app.state.settings.runtime_root, provider)
-    await own_models.read(provider, home, told.get("signed_in"), told.get("plan"), again)
+    own = await own_models.read(provider, home, told.get("signed_in"), told.get("plan"), again)
     listed, failed = (
         (None, None) if why else await _listed_by(provider, request.app.state.providers)
     )
@@ -983,6 +986,9 @@ async def availability(
         session.refresh(provider)
     except InvalidRequestError:  # (deleted while it was read)
         raise HTTPException(404, "no such provider") from None
+    if own is not None and again:
+        session.expire_all()  # (the rows as they are now: the user may have changed one meanwhile)
+        not_on_plan.again(session, provider)
     if _reached_by(provider) != read_as:  # (changed as it was read: how it looked is the old one's)
         pass
     elif why:

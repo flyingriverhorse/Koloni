@@ -6,15 +6,17 @@ an earlier turn, and what the opener is told of how it ended (candidates: `candi
 
 import asyncio
 import contextlib
+import json
 import logging
 import re
 import tempfile
 from collections.abc import Callable, Coroutine
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, literal_column, or_, select
 
 from app import git
 from app import memory as kept
@@ -35,6 +37,7 @@ from app.agent.summary import (
 from app.agent.take_in_mixin import NO_PLACE_WHY
 from app.agent.waiting import new_branch_said
 from app.agent.words import (
+    KOLONIS,
     MAX_WHY,
     NOT_WORK,
     PAID_SWITCH,
@@ -50,20 +53,20 @@ from app.db.models import (
     Conversation,
     Message,
     Provider,
+    Question,
     Role,
     Run,
+    ToolCall,
     now,
 )
 from app.db.settings_models import app_settings
-from app.llm.limits import another_account
+from app.llm import not_on_plan
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.llm.providers import (
     TIERS,
     NotListed,
     allowed,
-    is_on,
     list_providers,
-    mode_of,
     per_token,
     stand_in,
 )
@@ -86,22 +89,18 @@ from app.teams.team import (
     Would,
     cannot_pick,
     choose,
-    closed_to_agents,
-    guide,
     is_named,
     not_listed,
-    nth_choice,
     outside_rule,
-    place_of,
     quoted,
+    settled,
     tier_for,
-    tier_of,
-    tier_range,
     would_run,
 )
 from app.teams.team import find as find_entry
 from app.todo import topics
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
+from app.toolbox.tools_at_work import CLOSED_AGAIN
 from app.workspace import project_map
 
 if TYPE_CHECKING:
@@ -205,6 +204,8 @@ INTERNAL = "internal error"
 # reads it - given none, the agent opens all the same and its row says so (a refusal cost the
 # model a round trip).
 NO_REASON = "no reason given"
+# Said with the result where a tier given with a provider is not one the role's rule allows.
+TIER_NOT_ITS = "Tier {tier} is not allowed for the {role} role: the role's own was looked for."
 # What the opener of a sub-agent is told last where it gave a tier and no model of it could
 # be had.
 TIER_FOUND_NOTHING = (
@@ -246,8 +247,7 @@ def capped_effort(asked: str | None, role: Role) -> str | None:
 
 def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
     """spawn_agent's provider, model, why, findings_from, tier and effort, "" (and a blank why)
-    read as left out. ToolError: one not a string or blank, a model without provider, tier with
-    provider, an unknown tier or effort."""
+    read as left out. ToolError: one not a string or blank, an unknown tier or effort."""
     # Empty counts as left out: models often send "" for what they do not use.
     picked, picked_model = args.get("provider") or None, args.get("model") or None
     why = args.get("why") or None
@@ -262,15 +262,9 @@ def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
     ):
         if value is not None and (not isinstance(value, str) or not value.strip()):
             raise ToolError(f"argument {key} must be a string")
-    if picked_model is not None and picked is None:
-        raise ToolError(
-            "model needs provider: name the provider the model belongs to, or leave both out"
-        )
     tier = args.get("tier") or None
     if tier is not None and tier not in TIERS:
         raise ToolError(f"tier is one of: {', '.join(TIERS)}")
-    if tier is not None and picked is not None:
-        raise ToolError("give tier or provider, not both: a provider names the model")
     asked = args.get("effort") or None
     if asked is not None and asked not in EFFORTS:
         raise ToolError(f"effort is one of: {', '.join(EFFORTS)}")
@@ -291,6 +285,33 @@ def _untiered(role: Role | None, tier: Any) -> str | None:
         except ValueError as exc:
             untiered = str(exc)
     return untiered
+
+
+def _first_for(session, role: Role, would: Would) -> list[Entry]:
+    """The entries a model named alone is looked for in, in order: the role's own providers, then
+    those that can be had now, a plan before one paid per token; else the user's order."""
+    own = {role.provider_id, *(one["provider_id"] for one in role.models or [])}
+
+    def after(entry: Entry) -> tuple[bool, ...]:
+        return (
+            entry.provider_id not in own,
+            entry.name in would.cannot_pick or entry.name in would.past_limit,
+            entry.name in would.down,
+            per_token(session.get_one(Provider, entry.provider_id)),
+        )
+
+    return sorted(would.pick_from, key=after)
+
+
+def _refused_there(session, picked: Any, model: Any) -> str | None:
+    """Why a model an opener named is not in its list, where its CLI refused it as not on the
+    account (`not_on_plan`): the row's own reason, not that there is no such model."""
+    for one in list_providers(session):
+        if not (one.for_agents and model and (picked is None or is_named(one, picked))):
+            continue
+        if not_on_plan.off_said(one, model) and (why := not_listed(one, model)):
+            return why.to_agent
+    return None
 
 
 def _agents_pick(
@@ -318,6 +339,7 @@ def _agents_pick(
         try:
             entry, entry_model = choose(would.pick_from, picked, named)
         except ValueError as exc:
+            exc = _refused_there(session, picked, named) or exc
             not_to_be_had = str(exc)
             if role is not None and role.pick_from is not None:
                 # A provider the tool lists is not there for this role: said why.
@@ -328,10 +350,6 @@ def _agents_pick(
                 model_name, chosen = entry_model, True
     return provider, model_name, chosen, not_to_be_had
 
-
-# A sub-agent whose provider failed before its first word was opened once more on the next
-# model in the user's order - said to its opener, and kept on its record.
-MOVED_ON = "{name} moved from {old} to {new}, {where}: {why}."
 
 FOLDER_SKIPPED = (
     "\n\nThe task names the part {part}: pass it as folder next time, so the "
@@ -349,6 +367,19 @@ CHECK_BESIDE = (
     "files you read. A finished agent's work that waits on its card is in its branch's worktree: "
     "read its files with read_file under .koloni/worktrees/ - or in the project once taken in."
 )
+
+
+# An answer's place among its chat's, in the order they were asked for.
+RUN_PLACE = literal_column("runs.rowid")
+
+
+def _role_said(arguments: str) -> str:
+    """The role a close_role call names, "" where none can be read in it."""
+    try:
+        given = json.loads(arguments)
+    except ValueError:
+        return ""
+    return str(given.get("role") or "").casefold() if isinstance(given, dict) else ""
 
 
 class SpawnMixin:
@@ -376,6 +407,12 @@ class SpawnMixin:
                 )
             return await self._loop(ctx, info)
         except NotListed as exc:
+            with self._factory() as session:
+                provider = session.get(Provider, ctx.provider_id or "")
+                off = provider and not_on_plan.off_said(provider, ctx.model_name)
+            if off:  # (refused to an agent opened beside it, before this one began: `_moved_on`)
+                self._failed[ctx.agent_id] = (off, "other", None, True)
+                return "failed", off
             # The record tells the user what to change; another agent is told only that
             # it cannot be had.
             self._for_agents[ctx.agent_id] = exc.to_agent
@@ -396,21 +433,88 @@ class SpawnMixin:
 
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
-        """The roles the user's own words name, opened though they are off: their message of the
-        chain (`chain_of`) from the app's own page (`Run.by_user`), what they typed (`typed_said`),
-        and their answers to the Orchestrator's own questions in it (G115); never an agent's."""
-        head = (chain := chain_of(session, run_id))[0]
-        said, at, typed, pasted = session.execute(
-            select(Message.content, Message.created_at, Message.typed, Message.pasted)
-            .where(Message.run_id == head, Message.role == "user")
-            .order_by(Message.created_at)
-        ).first() or (None, None, None, None)
-        if at is None or not session.get_one(Run, head).by_user:  # (no message: none named)
+        """The roles the user's own words name in this chat, opened there though they are off
+        (`_said_in_chat`) - until the Orchestrator closes one again (`_close_role`), which holds
+        for all said up to then: named later, in that answer or a next one, it is open again."""
+        said = SpawnMixin._said_in_chat(session, run_id)
+        if not said:
             return frozenset()
-        said = said if typed is None or pasted is None else typed_said(typed, pasted)
-        said = f"{said or ''}\n{lead_questions.users_answers(session, chain)}"
-        made = Role.created_by_agent.is_(False) | (Role.created_at < at)  # (a tie: not named)
-        return names_said(session.scalars(select(Role.name).where(made)), said)
+        shut = {
+            # (a CLI's own server may have a tool of that name: its arguments are its own)
+            _role_said(arguments): (place, at)
+            for arguments, place, at in session.execute(
+                select(ToolCall.arguments, RUN_PLACE, ToolCall.ended_at)
+                .join(Run, Run.id == ToolCall.run_id)
+                .where(
+                    Run.conversation_id == session.get_one(Run, run_id).conversation_id,
+                    ToolCall.name == "close_role",
+                    ToolCall.status == "succeeded",
+                    ToolCall.ended_at.is_not(None),
+                )
+                .order_by(RUN_PLACE, ToolCall.ended_at)
+            )
+        }
+        return frozenset(one for one, last in said.items() if one not in shut or last > shut[one])
+
+    @staticmethod
+    def _said_in_chat(session, run_id: str) -> dict[str, tuple[int, datetime]]:
+        """The roles that are off and the user's own words name in the chat of `run_id`, each with
+        the place of the last answer they did, and when: in a message from the app's own page
+        (`Run.by_user`), what they typed (`typed_said`), and in their answers to the Orchestrator's
+        own questions (G115); never an agent's words, nor one of theirs from before they switched
+        the role off (`Role.off_at`)."""
+        roles = session.execute(select(Role.name, Role.created_by_agent, Role.created_at)).all()
+        off = {
+            name.casefold(): at
+            for name, at in session.execute(
+                select(Role.name, Role.off_at).where(Role.enabled.is_(False))
+            )
+        }
+        if not off:
+            return {}
+        here = Run.conversation_id == session.get_one(Run, run_id).conversation_id
+        words: dict[str, tuple] = {}  # (an answer's first message: what else came is steered in)
+        for run, place, at, said, typed, pasted in session.execute(
+            select(
+                *(Run.id, RUN_PLACE, Message.created_at),
+                *(Message.content, Message.typed, Message.pasted),
+            )
+            .join(Message, Message.run_id == Run.id)
+            .where(here, Run.by_user, Message.role == "user")
+            .order_by(RUN_PLACE, Message.created_at)
+        ):
+            if typed is None and said.startswith(f"{KOLONIS}:"):
+                continue  # (its own, in an answer Send now made the user's: an agent's words)
+            told = said if typed is None or pasted is None else typed_said(typed, pasted)
+            words.setdefault(run, (place, at, told))
+        answered = select(Question.run_id, RUN_PLACE).join(Run, Run.id == Question.run_id)
+        answers = [
+            (place, words[head][1], at or words[head][1], told)
+            for run, place in session.execute(answered.where(here).distinct())
+            if (head := chain_of(session, run)[0]) in words
+            for at, told in lead_questions.answers_at(session, [run])
+        ]
+        found: dict[str, tuple[int, datetime]] = {}
+        said_all = [(place, at, at, told) for place, at, told in words.values()]
+        for place, wrote, at, told in [*said_all, *answers]:
+            # (Not one an agent made after they wrote; a tie: not named.)
+            known = [name for name, by_agent, made in roles if not by_agent or made < wrote]
+            for name in names_said(known, told) & off.keys():
+                if (shut := off[name]) is None or at > shut:
+                    found[name] = max((place, at), found.get(name, (place, at)))
+        return found
+
+    def _close_role(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
+        """The close_role tool: a role that is off, open in this chat as the user named it there,
+        closed in it again. Its record is the call itself, which `_named` reads. ToolError for a
+        role no word of theirs opened."""
+        with self._factory() as session:
+            role = find_role(session, str(args.get("role") or ""))
+            open_here = self._said_in_chat(session, ctx.run_id)
+        if role is None or role.name.casefold() not in open_here:
+            raise ToolError("role: one that is off, and that the user named in this chat")
+        self._set_call(ctx.cid, call_id, arguments=json.dumps({"role": role.name}))
+        return CLOSED_AGAIN.format(role=role.name)
 
     def _open_roles(self: "AgentRunner", session, ctx: Ctx) -> list[str]:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
@@ -552,15 +656,23 @@ class SpawnMixin:
         # (Named wrong, no agent is opened.)
         handed_files = self._named_files(ctx, args.get("attachments"))
         picked, picked_model, why, source, tier, asked = _spawn_args(args)
-        why = NO_REASON if tier is not None and why is None else why
+        gave_tier, named_model = tier is not None, bool(picked or picked_model)
+        why = NO_REASON if gave_tier and why is None else why
         # (`why` stays the opener's: the on_branch check once rebound it to None.)
         folder, part, on_branch = await self._spawn_where(ctx, args)
-        chosen, not_to_be_had, shut = False, None, None
+        chosen, not_to_be_had, shut, unmoved = False, None, None, ""
         with self._factory() as session:
             role = named_role(session, wanted)
             conversation = session.get_one(Conversation, ctx.cid)
             named = self._named(session, ctx.run_id)
             untiered = _untiered(role, tier)
+            if untiered and named_model and role is not None:
+                # (The role's rule is on tiers: its own is taken there, and a role with a model
+                # of its own has none - the provider or model named instead of it holds.)
+                if not picked_model and not role.provider_id:
+                    unmoved = "\n\n" + TIER_NOT_ITS.format(tier=tier, role=title_of(role.name))
+                    tier = tier_for(role)
+                untiered = None
             early = (
                 self._not_in_yet(session, ctx) if role is not None and role.kind == "check" else []
             )
@@ -575,9 +687,22 @@ class SpawnMixin:
                 role,
                 conversation,
                 tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
-                tier=None if shut else tier,
+                tier=None if shut or named_model else tier,
             )
             provider, model_name = would.provider, would.model_id
+            if named_model and role is not None:
+                try:
+                    picked, picked_model, taken = settled(
+                        _first_for(session, role, would),
+                        picked,
+                        picked_model and picked_model.strip(),
+                        tier,
+                    )
+                except ValueError as exc:
+                    refusal = _refused_there(session, None, picked_model.strip())
+                    raise ToolError(refusal or str(exc)) from None
+                unmoved += f"\n\n{taken}" if taken else ""
+                tier = None
             provider, model_name, chosen, not_to_be_had = _agents_pick(
                 session,
                 role,
@@ -592,7 +717,7 @@ class SpawnMixin:
             if chosen and role is not None:
                 # A model named is held to the role's tier rule as a tier is.
                 shut = shut or outside_rule(role, provider, model_name)
-            unmoved, took = "", None
+            took = None
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
                 unmoved += "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
@@ -662,7 +787,7 @@ class SpawnMixin:
             not_to_be_had,
             why=said,
             effort=effort,
-            tiered=tier is not None or moved is not None,
+            tiered=gave_tier or moved is not None,
             tier=tier,
         )
         if asked and effort:  # (the opener's pick, and its reason, after what its record says)
@@ -692,11 +817,14 @@ class SpawnMixin:
             self._channel(ctx, handed[0], child.agent_id, "findings", handed[1])
         if asked:
             self._took[child.agent_id] = None
+        if named_model:
+            self._named_there.add(child.agent_id)
         try:
             await self._start_with_others(call_id)
             status, result = await self._see_through(ctx, child)
         finally:
             takes = self._took.pop(child.agent_id, None)
+            self._named_there.discard(child.agent_id)
         unmoved = self._said_with_result(
             child,
             role,
@@ -1110,11 +1238,7 @@ class SpawnMixin:
             self.claims.awaiting(ctx.agent_id, child.agent_id)
             let_go = lead_questions.waits_on(self, ctx, child.agent_id, told is None)
             try:
-                status, error = await self._see_through_run(ctx, child)
-                moved = ""
-                if status == "failed" and (went := await self._moved_on(ctx, child)):
-                    child, moved = went[0], "\n\n" + went[1]
-                    status, error = await self._see_through_run(ctx, child)
+                child, status, error, moved = await self._until_it_runs(ctx, child)
                 report = self._last_text(child.agent_id, final_only=status == "completed")
                 # (Only those are told the format, `FINDINGS_PROMPT`.)
                 found = self._found(child, report) if status == "completed" else None
@@ -1346,150 +1470,6 @@ class SpawnMixin:
         if before is None or to.id in named or not per_token(to) or per_token(before):
             return None
         return PAID_SWITCH.format(to=shown_name(to.name), from_=shown_name(before.name))
-
-    async def _moved_on(self: "AgentRunner", ctx: Ctx, child: Ctx) -> tuple[Ctx, str] | None:
-        """A sub-agent whose provider failed before its first word - the server down, a limit -
-        opened once more on the next model in the user's order: along the role's list of models
-        (`Would.preferred`), then the ladder of the tier it is given with none named - or, for a
-        role with a model of its own, that model instead; each model once, none past its limit,
-        down, or barred now. Its opener is told (`MOVED_ON`), its record keeps both
-        (`chosen_why`). Returns its context on the new model and those words; None, among them,
-        where it stays as it failed (told which providers have room, `_room`): an opener's pick,
-        a role with a model of its own and no list, a model outside its list and tier, nobody
-        after it. A move onto a provider paid per token is said in those words too
-        (`PAID_SWITCH`): nobody is asked."""
-        if child.agent_id not in self._failed or (
-            self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
-        ):
-            return None
-        with self._factory() as session:
-            agent = session.get_one(Agent, child.agent_id)
-            role = find_role(session, child.role)
-            provider = session.get(Provider, child.provider_id) if child.provider_id else None
-            if (
-                agent.chosen
-                or role is None
-                or provider is None
-                or (role.provider_id and not role.models)
-            ):
-                return None
-            listed = any(
-                (one["provider_id"], one["model_id"]) == (provider.id, child.model_name)
-                for one in role.models or []
-            )
-            tier = tier_of(provider, child.model_name)
-            if not listed and tier not in tier_range(role):  # (stepped down: `Would.pick`)
-                return None
-            conversation = session.get_one(Conversation, child.cid)
-            would = would_run(
-                session,
-                role,
-                conversation,
-                tools=child.tools,
-                tier=None if listed else tier,
-            )
-            if listed:
-                tier = tier_for(role, None)
-            # The role's own model, where it has one, is the last step after its list
-            # (`would_run`'s order); its tier's ladder is the last where it has none.
-            own = (
-                next(
-                    (
-                        e
-                        for e in guide(list_providers(session))
-                        if e.provider_id == role.provider_id
-                    ),
-                    None,
-                )
-                if role.provider_id
-                else None
-            )
-            if own is not None and closed_to_agents(
-                session.get_one(Provider, own.provider_id), role.model_id or own.default
-            ):
-                own = None  # (its model is closed to agents)
-            # (Each once, in its first place: a list entry also on the ladder is not moved onto
-            # itself.)
-            ladder = list(
-                dict.fromkeys(
-                    [
-                        *would.preferred,
-                        *(would.tried(tier) if tier and not role.provider_id else []),
-                        *([(own, role.model_id or own.default)] if own else []),
-                    ]
-                )
-            )
-            # (One switched off as it failed - `_refused` - is no longer on it: from the
-            # ladder's start.)
-            at = next(
-                (
-                    i
-                    for i, (entry, name) in enumerate(ladder)
-                    if (entry.provider_id, name) == (provider.id, child.model_name)
-                ),
-                -1 if not is_on(provider, child.model_name) else len(ladder),
-            )
-            # (Not one past its limit, nor one that was not answering when last looked at, nor
-            # one a pick could not open now - a list entry needing Full auto, say.)
-            # shortcut: a subscription past its step-down share (`plan_used`) is not stepped
-            # down here as `Would.pick` does: the tier's next is taken; step it down too if a
-            # move is seen landing on one.
-            # (Nor, past a limit, another account of its CLI: `another_account`.)
-            failure = self._failed[child.agent_id][1]
-            found = next(
-                (
-                    (entry, name)
-                    for entry, name in ladder[at + 1 :]
-                    if entry.name not in would.past_limit
-                    and entry.name not in would.cannot_pick
-                    and entry.name not in would.down
-                    and on_list(session.get_one(Provider, entry.provider_id), name)  # (model_gate)
-                    and not another_account(
-                        provider, session.get_one(Provider, entry.provider_id), failure
-                    )
-                ),
-                None,
-            )
-            if found is None:
-                return None
-            to, model_name = session.get_one(Provider, found[0].provider_id), found[1]
-            note = MOVED_ON.format(
-                name=child.name,
-                old=shown_name(provider.name),
-                new=shown_name(to.name),
-                where=f"the role's {nth_choice(place_of(role, found))}"
-                if found in would.preferred
-                else "the role's own model"
-                if found[0] is own
-                else f"the next {tier} model",
-                why=self._failed[child.agent_id][0].rstrip("."),
-            )
-            # (where it runs now, against its role's first - its list's, else its tier's ladder's -
-            # or the one that failed, where that was the ladder's first and is off now)
-            paid = self._paid_for(
-                session, ctx, role, conversation, to, list(child.tools), None if listed else tier
-            ) or self._paid_switch(role, provider, to)
-            had = agent.chosen_why
-        self._set_agent(
-            # (model_from: none - not auto's pick any more.)
-            ctx.cid,
-            child.agent_id,
-            provider_name=to.name,
-            model_id=model_name,
-            model_from=None,
-            provider_mode=mode_of(to),
-            cli_context_used=None,  # (the CLI's it left, not where it runs now)
-            cli_context_window=None,
-            chosen_why=_then(had or "", note)[:MAX_WHY],
-            paid=paid,
-        )
-        note += f" {paid}." if paid else ""
-        model = _in_its_chat(ctx, self.providers.client(to, model_name))
-        moved = replace(
-            child, model=model, provider=to.name, provider_id=to.id, model_name=model_name
-        )
-        self._ctxs[child.agent_id] = moved
-        return moved, note
 
     def _sign_of(self: "AgentRunner", agent_id: str) -> str:
         """What was last counted of an agent's calls, for the one who opened it."""

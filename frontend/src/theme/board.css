@@ -94,8 +94,8 @@
   width: auto;
 }
 
-/* The Chats page (0.1.10): its heading with one row of tools beside it - under it where narrow -, Now across the top,
-   the chats by folder the whole width under it. */
+/* The Chats page: its heading with one row of tools beside it - under it where narrow -, the comb, and under that the
+   filter and every other chat. */
 .conv-head-chats {
   flex-wrap: wrap;
   gap: 8px 4px;
@@ -110,17 +110,216 @@
   gap: 8px;
 }
 
-.conv-toolbar .input {
+.conv-toolbar .input,
+.conv-bar .input {
   width: auto;
 }
 
 .conv-toolbar input[type='search'] {
   flex: 1 1 180px;
-  max-width: 340px;
 }
 
-.conv-sub {
-  margin: -8px 0 0;
+@media (max-width: 980px) {
+  .conv-toolbar {
+    justify-content: flex-start;
+  }
+}
+
+/* The comb: a cell for each chat that matters now, over the empty wax (shell/ChatComb.tsx). */
+.chat-comb {
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--chats-ground);
+}
+
+.chat-comb header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  padding: 14px 18px 0;
+}
+
+.chat-comb h3 {
+  margin: 0;
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+.chat-comb-cells {
+  position: relative;
+}
+
+.chat-comb-wall {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.chat-comb-wax {
+  fill: none;
+  stroke: var(--chats-wax);
+  stroke-width: 2;
+}
+
+.chat-comb-new {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-dasharray: 7 6;
+}
+
+/* A cell: its rim, and in it the ground its words are on. Only the hexagon takes the click - the corners of its box lie
+   over the cells beside it. How it stands is said in words too, never by the colour alone. */
+.chat-cell {
+  --rim: transparent;
+  --rim-w: 3px;
+  --in: transparent;
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  pointer-events: none;
+}
+
+.chat-cell::before,
+.chat-cell-in {
+  position: absolute;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+.chat-cell::before {
+  content: '';
+  inset: 4px 3.5px;
+  background: var(--rim);
+}
+
+/* (A hexagon's rim is as wide on every side where its box gives way 1.15 times as much above as beside.) */
+.chat-cell-in {
+  inset: calc(4px + var(--rim-w) * 1.15) calc(3.5px + var(--rim-w));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 6px;
+  background-color: var(--in);
+  line-height: 1.25;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.chat-cell b,
+.chat-cell-word {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.chat-cell b {
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.chat-cell-word {
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.chat-cell small {
+  max-width: 80%;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-cell-yours {
+  --rim: var(--accent);
+  --rim-w: 4px;
+  --in: var(--surface);
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--accent-fill) 55%, transparent));
+}
+
+.chat-cell-running {
+  --rim: var(--chats-honey-deep);
+  --rim-w: 2px;
+  --in: var(--chats-honey);
+  color: var(--chats-ink);
+}
+
+.chat-cell-running .chat-cell-in {
+  background-image: linear-gradient(160deg, var(--chats-honey) 25%, var(--chats-honey-deep));
+}
+
+.chat-cell-stuck {
+  --rim: var(--warn);
+  --in: var(--surface);
+}
+
+.chat-cell-done {
+  --rim: var(--ok);
+  --in: var(--surface);
+}
+
+/* (Stopped, or nothing known of it: one that left the comb while the pointer is in it.) */
+.chat-cell-queued,
+.chat-cell-more {
+  --rim: var(--border-strong);
+  --rim-w: 2px;
+  --in: var(--surface);
+}
+
+.chat-cell-yours .chat-cell-word,
+.chat-cell-new b {
+  color: var(--accent);
+}
+
+.chat-cell-stuck .chat-cell-word {
+  color: var(--warn);
+}
+
+.chat-cell-done .chat-cell-word {
+  color: var(--ok);
+}
+
+.chat-cell:hover {
+  --rim: var(--text);
+}
+
+.chat-cell-new:is(:hover, :focus-visible) {
+  --in: var(--surface);
+}
+
+.chat-cell:focus-visible {
+  --rim: var(--text);
+  --rim-w: 6px;
+  outline: none;
+}
+
+.chat-cell-off {
+  opacity: 0.22;
+}
+
+/* (Pointed at or reached by the arrows, a dimmed one is read as any other.) */
+.chat-cell-off:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* (A high-contrast theme drops backgrounds: the cells keep their own, as cell.css.) */
+@media (forced-colors: active) {
+  .chat-comb {
+    forced-color-adjust: none;
+  }
 }
 
 .conv-main {
@@ -130,40 +329,151 @@
   min-width: 0;
 }
 
-/* A chat's row: its cell, its name with one line of how it stands under it, when; one frame for a group's rows. */
+/* The filter, which says what the cells mean; at its end the order, the project's page and Select. */
+.conv-bar,
+.conv-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.conv-filter {
+  flex: 1 1 auto;
+  gap: 4px;
+}
+
+.conv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.conv-chip:hover {
+  background: var(--hover);
+}
+
+.conv-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--weight-title);
+}
+
+.conv-day {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+
+.conv-main .conv-folder-row {
+  margin-bottom: 6px;
+}
+
+.conv-main section section + section {
+  margin-top: 14px;
+}
+
+/* A chat's row: its cell, its name and marks with one line of how it stands under them, when. */
 .conv-main .conv-list {
   gap: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
 }
 
 .conv-main .conv-item {
+  position: relative;
   flex-wrap: nowrap;
-  padding: 0 10px;
+  align-items: flex-start;
+  padding-left: 10px;
+  border-radius: var(--radius);
 }
 
-.conv-main .conv-item + .conv-item {
-  border-top: 1px solid var(--border);
+/* (The cell and the box stand by the name, the row's first line.) */
+.conv-main .conv-item > :is(.cell, .conv-cell-none, input) {
+  margin: 10px 0 0;
+}
+
+.conv-main .conv-item:is(:hover, :focus-within) {
+  background: var(--hover);
 }
 
 .conv-main .conv-row {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 8px 10px;
   background: transparent;
   box-shadow: none;
 }
 
-.conv-main .conv-row:hover {
-  background: var(--hover);
-}
-
 /* The open chat: a honey line on its row's left edge. */
-.conv-main .conv-row[aria-current='true'] {
-  box-shadow: none;
-}
-
 .conv-main .conv-item:has(.conv-row[aria-current='true']) {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Archive lies over the row's end, in the time's place, while the row is pointed at or reached; a touch screen has no
+   pointing: it stands beside the time. */
+.conv-row-away {
+  align-self: center;
+}
+
+@media (hover: hover) {
+  .conv-row-away {
+    position: absolute;
+    right: 8px;
+    background: var(--surface);
+    opacity: 0;
+  }
+
+  .conv-item:is(:hover, :focus-within) .conv-row-away {
+    opacity: 1;
+  }
+
+  .conv-item:is(:hover, :focus-within):has(.conv-row-away) .conv-row-when {
+    visibility: hidden;
+  }
+}
+
+/* (On a phone the name has the whole line, and when is the last. The search stands beside the heading, and the comb's own
+   cell is New chat.) */
+@media (max-width: 560px) {
+  .conv-page {
+    padding: 16px;
+  }
+
+  .conv-toolbar {
+    display: contents;
+  }
+
+  .conv-toolbar input[type='search'] {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .conv-toolbar .btn-primary {
+    display: none;
+  }
+
+  .chat-cell-in {
+    padding: 0 2px;
+  }
+
+  .conv-main .conv-row-name,
+  .conv-main .conv-row-when {
+    grid-column: 1 / -1;
+  }
+
+  .conv-row-away {
+    align-self: flex-end;
+    margin-bottom: 4px;
+  }
 }
 
 .conv-cell-none {
@@ -172,16 +482,31 @@
 }
 
 .conv-row-main {
+  display: contents;
+}
+
+/* (A long name is cut, its marks then on a line of their own.) */
+.conv-row-name {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.conv-row-name .conv-row-title {
+  max-width: 100%;
 }
 
 .conv-row-said {
+  grid-area: 2 / 1 / auto / -1;
   color: var(--muted);
   font-size: var(--text-note);
   overflow-wrap: anywhere;
+}
+
+.conv-main .conv-row-when {
+  grid-column: 2;
+  font-size: var(--text-note);
 }
 
 .conv-is-yours {
@@ -197,85 +522,6 @@
 .conv-folder-count {
   font-size: var(--text-note);
   font-weight: normal;
-}
-
-/* Now: what is at work and what waits for your word, in every folder - one strip across the top, in sight while the
-   list scrolls under it: its heading, its cells, its sentence and Go to Work, what the cells mean; wrapped
-   where narrow. It sticks to the page's very top (its padding is 28 px) in a band of the page's ground, so the rows
-   that go under it are not seen above it or by its corners. */
-.conv-now {
-  position: sticky;
-  top: -28px;
-  z-index: 2;
-  flex: none;
-  margin: -8px 0;
-  padding: 8px 0;
-  background: var(--bg);
-}
-
-.conv-now-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 22px;
-  padding: 10px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.conv-now h3 {
-  margin: 0;
-  font-size: var(--text-heading);
-  white-space: nowrap;
-}
-
-.conv-now h3 .muted {
-  font-size: var(--text-note);
-  font-weight: normal;
-}
-
-.conv-now-box {
-  display: flex;
-  flex: 1 1 520px;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-}
-
-/* (Twelve cells a line: thirty are three lines.) */
-.conv-now-box .cell-comb {
-  max-width: 300px;
-}
-
-.conv-now-box p {
-  flex: 1 1 200px;
-  margin: 0;
-}
-
-/* What the cells mean, in two short lines beside the sentence. */
-.conv-now .cell-legend {
-  flex: 0 1 250px;
-}
-
-/* A row the keyboard reaches is scrolled into view under Now, not behind it (Now's height: ChatsNow). */
-.conv-page:has(> .conv-now) {
-  scroll-padding-top: calc(var(--now-h, 0px) + 8px);
-}
-
-/* Narrow, Now wraps to a few lines: it stays on top but scrolls away with the page, so the list keeps the screen. */
-@media (max-width: 980px) {
-  .conv-now {
-    position: static;
-  }
-
-  .conv-page:has(> .conv-now) {
-    scroll-padding-top: 0;
-  }
-
-  .conv-toolbar {
-    justify-content: flex-start;
-  }
 }
 
 /* Under an answer whose message did work (slice 107): one quiet line, the summary under "details". */
@@ -596,13 +842,18 @@
   padding: 2px 14px 14px 162px;
 }
 
-.work-body > p,
-.work-report > p {
+.work-body > p {
   margin: 0;
 }
 
 .work-report {
   overflow-wrap: anywhere;
+}
+
+/* (A report's own headings stand under the page's, "Finished": never its size.) */
+.work-report.markdown :is(h1, h2, h3, h4) {
+  margin: 12px 0 6px;
+  font-size: var(--text-body);
 }
 
 .work-files {

@@ -55,7 +55,7 @@ class KoloniOut(BaseModel):
 WhenAway = Literal["waits", "lead"]
 # How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
-FinishWay = Literal["merge", "pull_request"]
+FinishWay = Literal["merge", "pull_request", "uncommitted"]
 MAX_AWAY_MINUTES = 1440
 
 
@@ -455,7 +455,9 @@ class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 
     # The plan as the user edited it; left out or empty: as it was proposed.
-    text: str | None = Field(default=None, max_length=20_000)
+    # (Longer than a model's answer: a plan turn's plan has no other limit, and what the user
+    # left out and added stands under it.)
+    text: str | None = Field(default=None, max_length=200_000)
     # The user's word to start the work though KOLONİ is over this month's budget.
     over_budget: bool = False
     # The level the page's box showed as the user acted: a chat above it starts nothing (409).
@@ -1114,7 +1116,8 @@ class MergeCommitOut(BaseModel):
     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`)."""
+    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
+    into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`)."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1123,7 +1126,7 @@ class MergeCommitOut(BaseModel):
             return {**data, "state": "not_offered", "message": COMMIT_GONE_ON_CARD}
         return data
 
-    state: Literal["offered", "committed", "not_offered", "pull_request"]
+    state: Literal["offered", "committed", "not_offered", "pull_request", "put_in"]
     message: str
     sha: str | None = None
     # "pull_request": the pull request's address; what was pushed is `sha`, as `pushed`; its body as
@@ -1150,7 +1153,9 @@ class MergeBranchOut(BaseModel):
     `taken_in`: whose Take in, in the folder and not committed, is among what is in
     the way; `started`: that the branch began from the user's last commit, not their folder as it
     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
-    said, never in the way (not in `note`, which the card counts so)."""
+    said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
+    changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
+    `taken_out`: that they were in so, and Undo took them out."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1169,6 +1174,8 @@ class MergeBranchOut(BaseModel):
     taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
     started: str | None = Field(None, exclude_if=lambda value: value is None)
     not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
+    on_top: str | None = Field(None, exclude_if=lambda value: value is None)
+    taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeChoices(BaseModel):
@@ -1183,7 +1190,8 @@ class MergeChoices(BaseModel):
     # Of a branch's Merge: keep the branch after it ("Keep this branch after merging").
     keep_branch: bool = False
     # Open pull request on this card: the user's click, their consent to push this branch -
-    # nothing is saved to the project. Left out or "merge": Merge.
+    # nothing is saved to the project. "uncommitted": put into the folder with no commit. Left out
+    # or "merge": Merge.
     way: FinishWay | None = None
 
 

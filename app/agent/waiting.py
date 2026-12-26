@@ -241,9 +241,11 @@ def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
 
 
 def stays_said(commit: dict) -> list[str]:
-    """Of a merged, or sent, card's notes, that its worktree is there still: for take_in."""
+    """Of a merged, or sent, card's notes, that its worktree is there still: for take_in. All of
+    one put in with no commit: which of the user's files hold the agent's text now, too."""
     says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
-    notes = [one for one in commit.get("notes") or [] if one.startswith(says)]
+    put = commit.get("state") == "put_in"
+    notes = [one for one in commit.get("notes") or [] if put or one.startswith(says)]
     return [f"{masking.masked(one)}." for one in notes]
 
 
@@ -534,9 +536,9 @@ def commits_not_yours(
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
-    `MOST_COMMITS` files - and another chat's or the user's own commit meanwhile is taken as this
-    answer's, as `_git_after`'s line takes them; tell them apart (by the commands' times) if
-    users are misled."""
+    `MOST_COMMITS` files - and the user's own commit meanwhile, or one another chat's CLI made in
+    its own shell, is taken as this answer's; tell them apart (by the commands' times) if users
+    are misled."""
     from app.agent import own_stage  # (it imports this module)
 
     try:
@@ -558,7 +560,9 @@ def commits_not_yours(
     first = set(roots[1].decode("ascii", "replace").split()) if roots[0] == 0 else set()
     writes = own_writes(factory, cid)
     lines = []
-    for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
+    # (`koloni`: whole, or the first 12 the git tool says)
+    known = {one[:12] for one in koloni}
+    for sha in [one for one in made if one in kept and one[:12] not in known][:MOST_COMMITS]:
         subject = cleaned(made[sha], 72)
         if files_said := (unseen or {}).get(sha[:12]):
             said = COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said)
@@ -693,11 +697,19 @@ def clashes_of(files: list[dict]) -> str:
     return paths_said(clash) if clash else "none"
 
 
+TAKEN_OUT_FACT = "the user took it back out of the project (Undo)"
+IN_COMMITS_FACT = ", whose commits still hold its changes to {files}"
+
+
 def stopped(state: dict) -> str:
-    """The facts' {stopped}, from a card's branch state: `BY_USER_FACT` where the user stopped the
+    """The facts' {stopped}, from a card's branch state: that the user took it back out (`on_top`:
+    "taken_out"); else `BY_USER_FACT` where the user stopped the
     work's agent or the one it worked for (`by_user`), `CUT_OFF_FACT` where KOLONİ's end cut it off
     (`cut_off`), `UNFINISHED_FACT` where it stopped otherwise before it finished (`unfinished`); ""
     where it finished."""
+    if state.get("taken_out"):
+        still = IN_COMMITS_FACT.format(files=state["in_commits"]) if state.get("in_commits") else ""
+        return f"; {TAKEN_OUT_FACT}{still}"
     if state.get("by_user"):
         return f"; {BY_USER_FACT}"
     if state.get("cut_off"):

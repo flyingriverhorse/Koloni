@@ -186,9 +186,9 @@ def test_a_first_choice_that_fails_before_its_first_word_gives_the_sub_agent_to_
 ):
     moved_on = AgentRunner._moved_on
 
-    async def after_its_cli_said_its_context(self, ctx, child):
+    async def after_its_cli_said_its_context(self, ctx, child, tried):
         self._keep_fill(child, {"used": 9, "window": 10})
-        return await moved_on(self, ctx, child)
+        return await moved_on(self, ctx, child, tried)
 
     monkeypatch.setattr(AgentRunner, "_moved_on", after_its_cli_said_its_context)
     client, default, fast = team(

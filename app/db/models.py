@@ -186,7 +186,7 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
     model = own.new_chat_model_id
     try:  # (as its first message would name the model, `resolved`, and be held to it)
         if provider is not None:
-            allowed(provider, model or provider.default_model or stand_in(provider))
+            allowed(provider, model or provider.default_model or stand_in(provider), tries=True)
     except NotListed:  # (switched off, not listed, an Anthropic one with no model: no choice)
         provider = None
     conversation = Conversation(
@@ -315,8 +315,9 @@ class Message(NoteMarks, Base):
     # opener that went on (`_comes_later`), by KOLONİ alone - never an agent's words. None else.
     record: Mapped[str | None] = mapped_column(Text, default=None)
     # True where KOLONİ wrote it, though in an agent's name - a request or an answer it hands on
-    # as data (`answers_out`): the page draws KOLONİ's frame of it only so. Set by
-    # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
+    # as data (`answers_out`), what a member keeps of a discussion: the page draws KOLONİ's frame
+    # of a request only so. Set by KOLONİ alone; None for every other message (one from nobody is
+    # KOLONİ's by that alone).
     by_koloni: Mapped[bool | None] = mapped_column(default=None)
     # What the user typed of a user message KOLONİ or the page wrote around it (Fix it, an
     # approved plan's work): the request the fix rounds read (`typed_of`; "" none). Else None.
@@ -1163,6 +1164,9 @@ class Role(Base):
     kind: Mapped[str] = mapped_column(String(40), default="build", server_default="build")
     # Off: no agent opens it unless the user names it in the turn's message.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # When the user switched it off: a word of theirs before that opens it no more. None: it is on,
+    # comes switched off, or was off before 0.2.3 (any word of theirs counts).
+    off_at: Mapped[datetime | None] = mapped_column(default=None)
     # The providers (their ids) an agent may pick for a sub-agent of this role, out of the team
     # guide. None: every one in the guide; empty: none - the role runs on its own model.
     pick_from: Mapped[list | None] = mapped_column(JSON, default=None)

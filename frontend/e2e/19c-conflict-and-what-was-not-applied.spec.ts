@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, contrasts, openFreshConversation, repoProject, shot } from './helpers'
+import { agentFold, branchOf, contrasts, discard, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -43,7 +44,7 @@ async function inTheWay(page: Page) {
   // While the card waits, the same file appears in the project by the user's own hand.
   writeFileSync(path.join(root, 'alpha.txt'), 'mine\n')
   await merge('Coder')
-  const why = chat.getByText(/in the way.*alpha\.txt/).first()
+  const why = chat.getByText(/not committed: alpha\.txt/)
   await expect(why).toBeVisible({ timeout: 15_000 })
   expect(readFileSync(path.join(root, 'alpha.txt'), 'utf8')).toBe('mine\n')
   return { chat, why }
@@ -56,7 +57,7 @@ async function inTheWay(page: Page) {
  * koloni/coder-… holds now").
  */
 async function discarded(chat: Locator) {
-  await chat.getByRole('button', { name: 'Discard' }).click()
+  await discard(chat)
   await expect(chat.getByRole('button', { name: 'Discard' })).toHaveCount(0, { timeout: 15_000 })
 }
 
@@ -118,9 +119,69 @@ test('Stop keeps the work: what each Coder changed is committed on its branch an
   await page.waitForTimeout(400) // the canvas moves its view over a fifth of a second
   await shot(page, '19c-kept')
   // Leave nothing waiting for the specs after this one: Discard each.
-  const discard = chat.getByRole('button', { name: 'Discard' })
-  for (let left = await discard.count(); left > 0; left = await discard.count()) {
-    await discard.first().click()
-    await expect(discard).toHaveCount(left - 1, { timeout: 15_000 })
+  const waits = chat.getByRole('button', { name: 'Discard', exact: true })
+  for (let left = await waits.count(); left > 0; left = await waits.count()) {
+    await waits.first().click()
+    await chat.getByRole('button', { name: 'Discard it' }).click()
+    await expect(waits).toHaveCount(left - 1, { timeout: 15_000 })
   }
 })
+
+for (const theme of ['light', 'dark'] as const)
+  test(`K48 (${theme}): work goes in beside your uncommitted change with no commit, and Undo gives your file back`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+    const big = () => readFileSync(path.join(root, 'big.txt'), 'utf8')
+    // Your own file, not committed: the Coder's branch begins with it in, and a merge waits for it.
+    writeFileSync(path.join(root, 'big.txt'), 'mine\n')
+    const head = git('rev-parse', 'HEAD')
+    const cid = await openFreshConversation(page, { root })
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
+    await page.getByLabel('Message', { exact: true }).fill('a coder on the large file')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
+    const why = chat.getByRole('note', { name: 'Not merged yet' })
+    await expect(why).toContainText('or press Put in uncommitted')
+    expect((await why.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `k48-offered-${theme}`)
+    await chat.getByRole('button', { name: 'Put in uncommitted' }).click()
+
+    const put = chat.getByRole('group', { name: "Coder's changes, put in uncommitted" })
+    await expect(put).toBeVisible({ timeout: 15_000 })
+    expect(big()).toBe('line\n'.repeat(301))
+    expect(git('rev-parse', 'HEAD')).toBe(head)
+    expect(git('status', '--porcelain', '--', 'big.txt')).toBe('?? big.txt\n')
+    expect((await put.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `k48-put-in-${theme}`)
+
+    // The record is KOLONİ's, not the page's.
+    await page.reload()
+    const undo = chat.getByRole('button', { name: 'Undo', exact: true })
+    // Saved over since: refused, and the folder it names is read whole in the chat's width.
+    writeFileSync(path.join(root, 'big.txt'), 'saved since\n')
+    await undo.click()
+    const refused = chat.getByRole('alert')
+    await expect(refused).toContainText('held before is in', { timeout: 15_000 })
+    expect(await refused.evaluate(one => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0)
+    await shot(page, `k48-undo-refused-${theme}`)
+    writeFileSync(path.join(root, 'big.txt'), 'line\n'.repeat(301))
+    await undo.click()
+    await expect(chat.getByRole('note', { name: 'Taken back out' })).toBeVisible({ timeout: 15_000 })
+    expect(big()).toBe('mine\n')
+    await shot(page, `k48-undone-${theme}`)
+    // K38: Discard asks once more, on the card; "Keep it" keeps it.
+    await chat.getByRole('button', { name: 'Discard', exact: true }).click()
+    const sure = chat.getByRole('alertdialog')
+    await expect(sure).toContainText("Discard Coder's work? It is nowhere else, and cannot be brought back.")
+    expect((await sure.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `k38-discard-asks-${theme}`)
+    await sure.getByRole('button', { name: 'Keep it' }).click()
+    await discarded(chat)
+    expect(big()).toBe('mine\n')
+  })

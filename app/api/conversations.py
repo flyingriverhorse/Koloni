@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import bindparam, delete, func, literal_column, select, text, update
 from sqlalchemy.orm import Session
 
-from app import git, levels
+from app import levels
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived, roots_of
 from app.agent.living_mixin import reports_waiting
@@ -47,7 +47,6 @@ from app.db.models import (
     Project,
     Provider,
     Question,
-    Role,
     Run,
     ToolCall,
     Topic,
@@ -56,7 +55,6 @@ from app.db.models import (
     now,
     project_of,
 )
-from app.db.settings_models import app_settings
 from app.db.turn_models import CiWatch
 from app.judge import injection, push_ask
 from app.levels import FULL_ACCESS, refuse_elevated
@@ -97,7 +95,6 @@ from app.shapes.serialize import (
     web_request_out,
 )
 from app.shell.commands import search_reason, web_rules_here
-from app.teams.roles import ALL_TOOLS, LEAD, tools_off
 from app.todo import backlog, topics
 from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
@@ -837,6 +834,15 @@ async def _change_part(
             raise HTTPException(422, str(exc)) from None
 
 
+def set_level(request: Request, conversation: Conversation, level: str, why: str = "") -> None:
+    """The chat's level, however it is changed. Up or down, 409 (`why` first) while an agent of it
+    works with a CLI's own tools: its session holds the level it began at."""
+    moved = level != conversation.permission_mode
+    if moved and request.app.state.runner.native_active(conversation.id):
+        raise HTTPException(409, why + LEVEL_WHILE_NATIVE)
+    conversation.permission_mode = level
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationOut,
@@ -870,10 +876,7 @@ async def patch_conversation(
             # page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
             refuse_elevated(body.permission_mode)
-        moved = body.permission_mode != conversation.permission_mode
-        if moved and request.app.state.runner.native_active(conversation_id):
-            raise HTTPException(409, LEVEL_WHILE_NATIVE)  # (either way: its session holds one)
-        conversation.permission_mode = body.permission_mode
+        set_level(request, conversation, body.permission_mode)
     _change_switches(request, conversation, body)
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)
@@ -1180,24 +1183,12 @@ def _wish_refused(
     if wish is None:
         return
     require_own_origin(request)
-    most = app_settings(session).candidates_most
-    lead = session.scalar(select(Role).where(Role.name == LEAD))
+    plans = _plans(conversation, body)
     why = (
-        chat_candidates.NEEDS_A_FOLDER
-        if project_of(session, conversation) is None
-        else chat_candidates.NOT_NOW
+        chat_candidates.NOT_NOW
         if body.now
-        else chat_candidates.ABOVE_SETTINGS.format(n=wish.most, most=most)
-        if wish.most is not None and wish.most > most
-        else chat_candidates.NO_SPAWN
-        if "spawn_agent" not in (lead.tools if lead else ALL_TOOLS)
-        or "spawn_agent" in tools_off(session)
-        else None
+        else chat_candidates.refused(session, conversation, wish.most, plans)
     )
-    # (Not on a branch, N candidates would write in one folder: none is opened that way - but
-    # plans' candidates, which write nothing.)
-    if not why and not _plans(conversation, body) and not _branches(session, conversation):
-        why = chat_candidates.NO_GIT
     if why:
         raise HTTPException(422, why)
 
@@ -1210,17 +1201,6 @@ def _plans(conversation: Conversation, body: MessageIn) -> bool:
         and conversation.plan_first == "plan"
         and body.candidates.kind == "candidates"
     )
-
-
-def _branches(session: Session, conversation: Conversation) -> bool:
-    """Whether git would hold each candidate's branch: a folder that is a repository's top with a
-    commit, on a branch (as the turn's start reads it: `_git_start`) - a chat set to a part too:
-    its candidates work on branches of the whole project, their commands in the part (K2)."""
-    project = project_of(session, conversation)
-    if project is None or not (Path(project.root_path) / ".git").exists():
-        return False
-    seen = git.where(Path(project.root_path))
-    return bool(seen and seen["branch"] and seen["head"])
 
 
 @router.post(

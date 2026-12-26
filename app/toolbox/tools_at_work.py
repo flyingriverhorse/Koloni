@@ -97,12 +97,13 @@ AT_WORK_LINE = (
 AT_WORK_SAID = {"queued": "waits for a place"}
 SAID_MOST = 300  # characters of an agent's last words
 
-# The API Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
+# The Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
 UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
     "Show the user your plan for this turn, in your own words: its steps, each pending, "
-    "inProgress or completed - the whole plan each time it changes. The user sees it over the "
-    "chat and in your window; it changes nothing else. At most 30 steps of 200 characters.",
+    "inProgress or completed - the whole plan each time it changes. "
+    "The user sees it over the message box and in your answer; it changes nothing else. "
+    "At most 30 steps of 200 characters.",
     {
         "steps": {
             "type": "array",
@@ -119,6 +120,114 @@ UPDATE_PLAN_SCHEMA = _fn(
     ["steps"],
 )
 PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
+# The Orchestrator's rule beside the tool (`ContextMixin._history_system`, where it is offered):
+# measured (25 Dec 2026), with the tool and no sentence, no CLI called it. Seen live: five steps
+# ticked at once at the end of a job, and a last one, the tests, left open after "39 passed".
+STEPS_PROMPT = (
+    "For a job of three steps or more, show the user your steps with update_plan before you begin: "
+    "they watch it while you work. Call it again to mark each step completed as soon as it is "
+    "done, before you start the next, and the last one too, once it is done, before your closing "
+    "words. A small job or a question needs none."
+)
+
+# ...and in an answer a report woke, the request's list as it stood (`LeadToolsMixin._steps_told`).
+# Seen live: it knew of none, and the list stayed at "0 of 3 done" with the Coder's work in.
+STEPS_SO_FAR = (
+    "Your own list of steps for this request, as it stood when you were started:\n{steps}\n"
+    "First bring it up to date with update_plan, by what the reports show: the same list, the done "
+    "ones marked completed. Keep it so while you go on."
+)
+
+# A plan as the user reads it, on agree_first's `plan` and in a plan turn (`PLAN_TURN`); what the
+# one who does the work needs goes under `DETAILS`, folded on the page (frontend `planParts`).
+PLAN_SHAPE = (
+    "The user decides on it, so it is for them, in their language and in everyday words, with no "
+    "file names, code or technical words they did not use themselves. First one sentence: what "
+    "they will have when it is done. Then the steps as one numbered list, at most five, each one "
+    "short sentence on what will be done. A small job needs no list: the one sentence is the whole "
+    "plan. Only where their choice changes the result: one line with that question, and what you "
+    "do if they do not answer."
+)
+DETAILS = "## Details"
+
+# Agreeing on the work first, by the user's own words (`app.agent.planning_mixin`).
+AGREE_FIRST_SCHEMA = _fn(
+    "agree_first",
+    "Agree on the work with the user before anything changes, where they asked for it. way plan: "
+    "your plan goes on a card they approve, change or turn down; then end your answer - nothing "
+    "may change before their word. way spec: Spec and plan is turned on in this chat, and you are "
+    "told how it goes.",
+    {
+        "way": {"type": "string", "enum": ["plan", "spec"]},
+        "plan": {
+            "type": "string",
+            "description": f"With way plan: the plan. {PLAN_SHAPE}",
+        },
+        "details": {
+            "type": "string",
+            "description": "With way plan: what the one who does the work needs and the user need "
+            "not read - the files, which role does which part, cases, checks, risks. The page "
+            "folds it away.",
+        },
+    },
+    ["way"],
+)
+# ...and when: the Orchestrator's rule beside it, where Spec and plan is not on
+# (`LeadToolsMixin._spec_told`).
+AGREE_PROMPT = (
+    "Agree on work before you start it only where the user asks for that, in any language. They "
+    "want to see a plan before anything changes: call agree_first with way plan. They want to "
+    "design it together or talk it over first: call it with way spec. A clear small job, a "
+    'question, a bug to mend, or "just do it, don\'t ask": neither. A big job that could mean '
+    "many things: before any change, ask once whether to talk it over first. Never put a plan or "
+    "a document in their way unasked."
+)
+
+# Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).
+TRY_WAYS_SCHEMA = _fn(
+    "try_ways",
+    "Have several agents each do the whole job their own way, measured by KOLONİ, where the user "
+    "asked for it or said yes to it. Call it before you open them: it starts the round and tells "
+    "you what to open. kind candidates: once, the best is taken. kind evolve: round after round "
+    "until it is good enough.",
+    {
+        "kind": {"type": "string", "enum": ["candidates", "evolve"]},
+        "count": {
+            "type": "integer",
+            "description": "Optional: how many at once, where the user named a number.",
+        },
+    },
+    ["kind"],
+)
+# ...and when: the Orchestrator's rule beside it (`LeadToolsMixin._spec_told`).
+WAYS_PROMPT = (
+    "If the user wants a job tried several ways and the best taken, or worked at until the result "
+    "is good enough, call try_ways before you open agents. If they said nothing of it and several "
+    "ways would clearly help, ask once whether to, as it costs about that many times the quota, "
+    "and start only on their yes. A small job, or one with a clear way: just do it."
+)
+
+# A role that is off, open in this chat as the user named it there (`SpawnMixin._close_role`).
+CLOSE_ROLE_SCHEMA = _fn(
+    "close_role",
+    "Close a role again in this chat. One the user switched off is open here once they name it. "
+    "Call this when they say, in any language, that it is not to be used here any more - also "
+    "where they name it for the first time to say so. It opens again when they next name it. Do "
+    "not keep the same words with suggest_preference: this is enough, for this chat alone.",
+    {"role": {"type": "string", "description": "The role's name."}},
+    ["role"],
+)
+# ...and said in the Orchestrator's instructions while one is open so (`_opened_told`).
+ROLE_OPEN_HERE = (
+    "The role {role} is switched off, and open in this chat because the user named it: when they "
+    "no longer want it here, call close_role."
+)
+# ...and what suggest_preference answers once in an answer that closed one (`_refuse_of_a_role`).
+ROLE_CLOSED_HERE = (
+    "not kept yet: you closed a role in this answer. If these words say only that, it is done; "
+    "otherwise call suggest_preference again, and they are kept."
+)
+CLOSED_AGAIN = "{role} is closed in this chat again, until the user names it in a later message."
 
 # A second model's advice (`LeadToolsMixin._ask_advisor`, `app.toolbox.advisor`).
 ASK_ADVISOR_SCHEMA = _fn(
@@ -437,6 +546,9 @@ WATCHING = (
 LEAD_TOOLS = frozenset(
     {
         "update_plan",
+        "agree_first",
+        "try_ways",
+        "close_role",
         "ask_advisor",
         "note_decision",
         "git",

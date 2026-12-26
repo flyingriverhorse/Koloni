@@ -17,7 +17,7 @@ on **Agents’ work**. From top to bottom:
 3. **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches, with **Open**, and
    **Stop** on what can be stopped. An agent a CLI opened by itself has none.
 4. **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. Work that is still
-   on its branch comes first, however old. Click a row for the report, the files, **Open its window** and **Open chat**. **Merge**
+   on its branch comes first, however old. Click a row for the report, the files, **Open its window** and **Open chat**; it stays in the list while it is open. **Merge**
    and **Discard** are there only while the work is on its branch.
 
 ??? note "What the page counts as your last look"
@@ -57,7 +57,7 @@ A card with a honey edge asks you something. A card with a grey edge only tells 
 
 | Card | Buttons | When |
 |---|---|---|
-| **Merge koloni/… into main?** | **Merge**, **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
+| **Merge koloni/… into main?** | **Merge**, **Put in uncommitted** (your uncommitted changes hold the merge up), **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
 | **Take in …'s work?** and other kept cards | **Take in**, **Discard** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
 | **Orchestrator asks** | its own options, or your own words | The Orchestrator has a question ([A question waits](talk-while-agents-work.md#a-question-waits-for-you)) |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on ([Plan first](plan-first.md)) |
@@ -128,7 +128,7 @@ its cards show only under **All projects**, or in such a chat.
 | Beside **Chat · Talk · Notes** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
 | The top bar's **bell** | What began to wait in a chat you were not looking at, with **Open** |
 | A project's tab over the canvas | An orange dot, while one of its chats waits |
-| Chats, under **All projects** | "Waits for your word" on the chat's row |
+| Chats, under **All projects** | The chat's cell in the [comb](chats.md#now), and what it asks |
 | Ctrl+K | **Work › Agents’ work** and **Work › To-do** |
 
 What waits on To-do is in the number on its tab. What waits on Memory has a number of its own, on **Memory** on the left rail.
@@ -143,8 +143,8 @@ beside the colour.
 | Green, full | Done |
 | Honey, full | At work. On To-do also a task you marked as doing |
 | Honey rim, lightly filled | Waits for your word |
-| Red-orange, full | Blocked: it could not be done. A chat's cell says stuck |
-| Empty | Not started, or stopped. A chat's cell says idle |
+| Red-orange, full | Blocked: it could not be done. A chat is stuck |
+| Empty | Not started, or stopped. A chat is idle |
 | A thin rim | Proposed |
 
 ## When an answer ends, stops, or KOLONİ restarts { #when-a-turn-ends-stops-or-koloni-restarts }
@@ -169,7 +169,7 @@ Under an answer that changed files, KOLONİ says where the work is. The line com
 | "In the project: server.py (+1 −1)." | It is in your project |
 | "Not in the project yet: server.py waits on its card on Work - Merge puts it in." | It waits for you, or for the Orchestrator |
 | "Outside the project: C:\work\notes.md (+3 −0)." | A file elsewhere on your computer was written |
-| "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save |
+| "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save, the work of another chat that was at work in the same folder, or a file one of this answer's own commands wrote meanwhile |
 | "Nothing reached the project." | No change came in |
 
 The line is written again when kept work is taken in or discarded later.

@@ -11,7 +11,6 @@ import pytest
 import app.llm.model_native
 from app.agent import observe_mixin
 from app.agent.observe_mixin import NOT_SAID
-from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
 from app.llm.model_native import (
     MOVED_SAID,
@@ -23,6 +22,7 @@ from app.llm.model_native import (
     _ran,
     _read_to_end,
 )
+from app.llm.not_on_plan import REFUSED_LAST
 from tests.conftest import scaled
 from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
@@ -263,7 +263,7 @@ def test_a_model_not_on_the_account_is_named_as_the_cause(
     ]
     assert (row["enabled"], row["off_why"]) == (
         False,
-        f"{provider['name']} refused it: not available on your account" + REFUSED_LAST,
+        f"Not on your plan: {provider['name']} refused it" + REFUSED_LAST,
     )
 
 
@@ -306,15 +306,14 @@ def test_a_sub_agent_on_a_model_not_on_the_account_switches_it_off_and_moves_on(
     coder = wait_run(client, cid, run_id)["agents"][1]
     assert (coder["provider_name"], coder["status"]) == ("Local", "completed")
     assert coder["chosen_why"] == (
-        "Coder moved from Copilot to Local, the role's 2nd choice: Copilot can't use qwen-local "
-        "on your account: pick another model."
+        "Not on this account's plan: qwen-local. Now Local · fake-model, the role's 2nd choice."
     )
     (row,) = next(p for p in client.get("/api/providers").json() if p["id"] == provider["id"])[
         "models"
     ]
     assert (row["enabled"], row["off_why"]) == (
         False,
-        "Copilot refused it: not available on your account" + REFUSED_LAST,
+        "Not on your plan: Copilot refused it" + REFUSED_LAST,
     )
     assert hello(project_dir) == "print('hi')\n"
 
