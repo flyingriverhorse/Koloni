@@ -3,20 +3,25 @@ user wrote kept, and what a page says held to data. No CLI, no model and no web 
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
 
 from app.agent import model_gate
 from app.api import models_web
+from app.config import REPO_ROOT
 from app.db.models import LimitReading, OwnRequest, Provider, Role
 from app.llm import providers
+from app.llm.model_cli import CodexCliClient
 from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import CodexSessionClient
 from app.llm.providers import list_providers
 from app.memory import models_md
 from app.memory.models_md import Says
 from app.teams.team import FROM_WEB, ClosedToAgents, describe, guide, would_run
 from app.toolbox import web
+from app.workspace import OWN_RECORD, never
 from tests.keyed import NO_ORIGIN, OWN
 from tests.test_chat_flow import text, until
 from tests.test_provider_limits_picks import reading
@@ -141,6 +146,8 @@ def test_only_models_open_to_agents_are_looked_up_each_name_once(app_of, found):
     research(client)
     told = ended(client)
     assert [q.split()[0] for q in found["queries"]] == ["opus", "haiku"]  # (not Codex's: closed)
+    # One entry serves every provider that has the model: none of them is named.
+    assert found["queries"] == [f"{name} {models_md.ABOUT}" for name in ("opus", "haiku")]
     # Nothing found is said, with no source and no model asked.
     assert [(one["text"], one["sources"]) for one in told["says"]] == [(None, []), (None, [])]
 
@@ -201,6 +208,56 @@ def test_the_plan_with_the_most_left_pays(app_of, found):
     assert client.get(URL).json()["payer"] == "Claude"
     reading(client, ids["Claude"], 100, windows=[(None, 10080, 100)])
     assert why_not(client) == models_web.USED_UP
+
+
+def test_a_plan_whose_use_is_not_known_now_does_not_pay(app_of, found):
+    client, _model = app_of([])
+    with client.app.state.session_factory() as session:
+        ids = {one.name: one.id for one in list_providers(session)}
+    reading(client, ids["Claude"], None, windows=[(None, 10080, None)])
+    assert client.get(URL).json()["payer"] == "Codex"
+    reading(client, ids["Codex"], None, windows=[(None, 10080, None)])
+    assert why_not(client) == models_web.NOT_READ
+
+
+def test_a_research_stops_once_its_plan_is_at_its_limit(app_of, found):
+    client, _model = app_of([], "opus", "haiku")
+    with client.app.state.session_factory() as session:
+        claude = session.scalar(select(Provider.id).where(Provider.name == "Claude"))
+
+    async def spends(_on_delta):
+        reading(client, claude, 100, windows=[(None, 10080, 100)])
+        return text(SAID)
+
+    _model.steps.append(spends)
+    found["results"]["opus"] = pages("opus", "https://a.example/1", "https://a.example/2")
+    assert research(client).is_success
+    told = ended(client)
+    assert told["error"] == "It stopped: Claude's plan is at its limit. Nothing was changed."
+    assert (told["says"], told["undo"]) == ([], False)
+    assert [q.split()[0] for q in found["queries"]] == ["opus"]  # (haiku was not looked up)
+
+
+def test_a_codex_run_as_a_session_is_asked_as_a_step_in_its_read_only_sandbox(app_of, monkeypatch):
+    client, _model = app_of([])
+    session_client = CodexSessionClient("codex", "gpt-6-luna")
+    asked = []
+
+    async def ask_own(_factory, _asked, one, _model, _messages):
+        asked.append(one)
+        return "", None
+
+    monkeypatch.setattr(models_web, "ask_own", ask_own)
+    app = client.app
+    providers_ = SimpleNamespace(client=lambda _provider, _model: session_client)
+    state = SimpleNamespace(session_factory=app.state.session_factory, providers=providers_)
+    request = SimpleNamespace(app=SimpleNamespace(state=state))
+    with app.state.session_factory() as session:
+        codex = session.scalar(select(Provider).where(Provider.name == "Codex"))
+        ask = models_web._ask(request, session, codex, "gpt-6-luna")
+    asyncio.run(ask([{"role": "system", "content": "x"}]))
+    (one,) = asked
+    assert type(one) is CodexCliClient
 
 
 def test_a_key_paid_per_token_never_pays_nor_a_cli_not_known_to_be_on_a_plan(make_client, found):
@@ -278,6 +335,29 @@ def test_the_real_search_asks_the_payer_s_cli_alone_and_never_a_paid_api(
 # --- the user's file -------------------------------------------------------------------
 
 
+def test_nothing_found_does_not_take_the_place_of_what_was_found():
+    good = models_md.put("", [Says("opus", DAY, "Good.", None, ("https://a.example",))])
+    assert models_md.put(good, [Says("opus", "2027-01-02")]) == good
+    # (Where nothing was found before, the newer day stands.)
+    none = models_md.put("", [Says("opus", DAY)])
+    assert models_md.says(models_md.put(none, [Says("opus", "2027-01-02")]))["opus"].day > DAY
+
+
+@pytest.mark.parametrize("version", [None, "Opus 5.6", "4 is the one they mean."])
+def test_a_text_that_begins_like_the_version_line_stays_the_text(version):
+    one = Says("opus", DAY, "Version: 4 is the one they mean.", version, ("https://a.example",))
+    assert models_md.says(models_md.put("", [one])) == {"opus": one}
+
+
+@pytest.mark.parametrize("after", ["", "\n## haiku\nMine.\n", "\nMy own line.\n"])
+def test_an_entry_whose_end_mark_is_gone_is_the_user_s_and_gets_no_second_one(after):
+    kept = Says("opus", DAY, "Good.", None, ("https://a.example",))
+    cut = models_md.put("", [kept]).replace("<!-- end -->\n", "") + after
+    one = models_md.says(cut)["opus"]
+    assert (one.text, one.yours) == ("Good.", True)  # (their own line below is not the web's)
+    assert models_md.put(cut, [Says("opus", "2027-01-02", "Newer.")]) == cut
+
+
 def test_what_the_user_wrote_is_kept_and_an_entry_they_changed_is_theirs():
     first = models_md.put("", [Says("opus", DAY, "Good.", None, ("https://a.example",))])
     mine = (
@@ -309,6 +389,20 @@ def test_the_page_s_edit_is_the_user_s_own_and_never_over_a_newer_file(app_of):
         assert press(client, what, NO_ORIGIN).status_code == 403
     assert write("", "a\n", NO_ORIGIN).status_code == 403
     assert write("x" * (models_md.MOST_FILE + 1), "a\n").status_code == 422
+
+
+def test_nobody_without_the_page_s_key_reads_or_writes_the_file(app_of):
+    client, _model = app_of([])
+    models_md.save(root_of(client), "# mine\n")
+    body, guessed = {"text": "x", "was": "# mine\n"}, {**OWN, "X-KOLONI-Key": "guessed"}
+    for asked in (
+        client.get(f"{URL}/file", headers=guessed),
+        client.put(f"{URL}/file", json=body, headers=guessed),
+    ):
+        assert asked.status_code == 401 and "mine" not in asked.text
+    assert models_md.load(root_of(client)) == "# mine\n"
+    # Nor does an agent's file tool open it, at Full access either: it is KOLONİ's own data.
+    assert never(REPO_ROOT / "runtime" / models_md.FILE, wide=True) == OWN_RECORD
 
 
 # --- what a page says is data ------------------------------------------------------------
@@ -377,6 +471,26 @@ def test_only_pages_that_were_given_are_sources_and_a_claim_with_none_is_nothing
     assert (one.text, one.version, one.sources) == ("Good.", None, ("https://b.example/2",))
     for said in ("SAYS: Good.\nPAGES: none", "SAYS: Good. https://evil.example\nPAGES: 7", "Good."):
         assert models_md._answer(said, "m", DAY, urls) == Says("m", DAY)
+
+
+def test_the_model_an_alias_runs_is_named_beside_it_and_a_bad_address_is_no_source(tmp_path):
+    asked = []
+
+    async def search(query):
+        asked.append(query)
+        return pages("x", "https://a.example/\ud800x", "https://a.example/1")
+
+    async def ask(messages):
+        asked.append(messages[0]["content"])
+        return "SAYS: Good.\nPAGES: 1, 2"
+
+    for name, runs in (("opus", "claude-opus-5-6"), ("sol", "")):
+        one = asyncio.run(models_md.look_up(name, runs, DAY, search, ask))
+        models_md.save(tmp_path, models_md.put("", [one]))
+        assert one.sources == ("https://a.example/1",)
+    assert asked[0] == f"opus claude-opus-5-6 {models_md.ABOUT}"
+    assert "of the model opus (claude-opus-5-6) at work" in asked[1]
+    assert "of the model sol at work" in asked[3]
 
 
 def test_an_address_in_the_file_that_is_none_is_not_shown():

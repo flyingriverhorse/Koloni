@@ -9,7 +9,8 @@ import hashlib
 import os
 import re
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import takewhile
 from pathlib import Path
 
 from app.toolbox import web
@@ -32,9 +33,12 @@ _OPEN = re.compile(r"<!-- from the web (\d{4}-\d{2}-\d{2}) ([0-9a-f]{8}) -->")
 _CLOSE = "<!-- end -->"
 _NOTHING = "Nothing found."
 _VERSION = "Version: "
+# (A lone surrogate cannot be written in the file.)
+_ADDRESS = re.compile(r"https?://[^\s<>\ud800-\udfff]{1,300}")
 
+ABOUT = "coding agent benchmark review speed cost"
 ASKED = (
-    "You are asked one thing: what the pages below say of the model {name} ({who}) at work as a "
+    "You are asked one thing: what the pages below say of the model {model} at work as a "
     "coding agent. Answer with these three lines and nothing else:\n"
     "SAYS: at most two short sentences, under 230 characters: what work it is good at, how long a "
     "job takes it, what a job costs, its known weak side. An independent measurement comes before "
@@ -53,7 +57,7 @@ Ask = Callable[[list[dict]], Awaitable[str]]
 @dataclass(frozen=True)
 class Says:
     """What the file has of one model. `text` None: nothing was found. `yours`: the user changed
-    KOLONİ's entry since it was written."""
+    KOLONİ's entry since it was written, or took its end mark away."""
 
     name: str
     day: str
@@ -95,25 +99,35 @@ def _read(name: str, day: str, mark: str, body: list[str]) -> Says:
     if body == [_NOTHING]:
         return Says(name, day, yours=yours)
     links = [line[2:].strip() for line in body if line.startswith("- ")]
-    version = next((line for line in body if line.startswith(_VERSION)), "")
-    told = [line for line in body if line != version and not line.startswith("- ")]
+    told = [line for line in body if not line.startswith("- ")]
+    # (Not the first line: that is the text, whatever it begins with.)
+    if version := next((line for line in told[1:] if line.startswith(_VERSION)), ""):
+        told.remove(version)
     return Says(
         name,
         day,
         _one(" ".join(told), MOST) or None,
         _one(version[len(_VERSION) :], 80) or None,
-        tuple(url for url in links if re.fullmatch(r"https?://[^\s<>]{1,300}", url))[:READ],
+        tuple(url for url in links if _ADDRESS.fullmatch(url))[:READ],
         yours,
     )
 
 
 def _entries(lines: list[str]) -> dict[str, tuple[int, int, Says | None]]:
     """Each model with a heading: the lines its entry is on (from, to), or the line after its
-    heading and None where KOLONİ has no entry there."""
+    heading and None where KOLONİ has no entry there. One whose end mark is gone is the user's, as
+    far as its first blank line."""
     found: dict[str, tuple[int, int, Says | None]] = {}
     name, begun = None, None
-    for at, line in enumerate(lines):
+    for at, line in enumerate([*lines, "## "]):  # (the file's end ends an entry too)
         if line.startswith("## "):
+            if name is not None and begun:
+                start, day, mark = begun
+                body = list(takewhile(str.strip, lines[start + 1 : at]))
+                one = replace(_read(name, day, mark, body), yours=True)
+                found[name] = start, start + 1 + len(body), one
+            if at == len(lines):
+                break
             name, begun = line[3:].strip(), None
             found.setdefault(name, (at + 1, at + 1, None))
         elif name is None or found[name][2] is not None:
@@ -123,6 +137,7 @@ def _entries(lines: list[str]) -> dict[str, tuple[int, int, Says | None]]:
         elif begun and line.strip() == _CLOSE:
             start, day, mark = begun
             found[name] = start, at + 1, _read(name, day, mark, lines[start + 1 : at])
+            begun = None
     return found
 
 
@@ -133,12 +148,13 @@ def says(text: str) -> dict[str, Says]:
 
 def put(text: str, found: Iterable[Says]) -> str:
     """`text` with each entry of `found` in its place: over KOLONİ's own, under a heading that is
-    there, else at the end. One the user changed stays, and so does every other line."""
+    there, else at the end. One the user changed stays, and so does every other line; and what was
+    found once is not given up for nothing found."""
     lines = (text if text.strip() else INTRO).splitlines()
     for one in found:
         name = _heading(one.name)
         start, end, was = _entries(lines).get(name, (None, None, None))
-        if was and was.yours:
+        if was and (was.yours or (was.text and one.text is None)):
             continue
         if start is None:
             lines += ["", f"## {name}", *_entry(one)]
@@ -201,20 +217,21 @@ async def _pages(results: list[dict]) -> str:
     return web.framed("\n\n".join(given))
 
 
-async def look_up(name: str, who: str, day: str, search: Search, ask: Ask) -> Says | None:
-    """What the web says of one model (`who`: whose it is, and the model its alias runs); None
-    where the search did not answer."""
+async def look_up(name: str, runs: str, day: str, search: Search, ask: Ask) -> Says | None:
+    """What the web says of one model (`runs`: the model its alias runs, or ""); None where the
+    search did not answer. The provider is not named: one entry serves every one that has it."""
     try:
-        results = await search(f"{name} {who} coding agent benchmark review speed cost")
+        results = await search(" ".join(filter(None, (name, runs, ABOUT))))
     except web.WebError:
         return None
     # (An address that could not be written in the file is no source.)
-    results = [one for one in results if re.fullmatch(r"https?://[^\s<>]{1,300}", one["url"])]
+    results = [one for one in results if _ADDRESS.fullmatch(one["url"])]
     if not results:
         return Says(name, day)
+    model = f"{name} ({runs})" if runs else name
     said = await ask(
         [
-            {"role": "system", "content": ASKED.format(name=name, who=who)},
+            {"role": "system", "content": ASKED.format(model=model)},
             {"role": "user", "content": await _pages(results)},
         ]
     )
@@ -229,17 +246,18 @@ async def research(
     ask: Ask,
     on_model: Callable[[int], None],
 ) -> int:
-    """Look up each of `models` (its name, whose it is) and keep what was found, all in one write
-    at the end: one that is stopped or fails leaves the file as it was. Returns how many the
-    search gave no answer for: theirs stays as it was. `web.WebError`: it answered for none."""
+    """Look up each of `models` (its name, the model its alias runs) and keep what was found, all
+    in one write at the end: one that is stopped or fails (`on_model`, called before each, may
+    raise too) leaves the file as it was. Returns how many the search gave no answer for: theirs
+    stays as it was. `web.WebError`: it answered for none."""
     yours = {name for name, one in says(load(runtime_root)).items() if one.yours}
     found: list[Says] = []
     missed = in_a_row = 0
-    for at, (name, who) in enumerate(models):
+    for at, (name, runs) in enumerate(models):
         on_model(at)
         if _heading(name) in yours:
             continue
-        one = await look_up(name, who, day, search, ask)
+        one = await look_up(name, runs, day, search, ask)
         if one is None:
             missed, in_a_row = missed + 1, in_a_row + 1
             if in_a_row == min(MISSED, len(models)):

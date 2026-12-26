@@ -19,9 +19,9 @@ from app.db.settings_models import app_settings
 from app.llm import own_models
 from app.llm.limits import at_limit
 from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import CodexSessionClient
 from app.llm.plan_left import _known, _reading, _whole
 from app.llm.providers import (
-    CLI_NAMES,
     ask_own,
     down_now,
     fast_model,
@@ -40,11 +40,16 @@ OWN = [Depends(require_own_origin)]
 NO_PLAN = "Research needs a plan. A key paid per token is never used for it."
 # (A CLI may be signed in with a key of its own: only one that has said what is left of its plan is
 # known to be on one.)
-NOT_READ = "Research is paid by a plan, and none was read yet: press Read now on one."
+NOT_READ = "Research is paid by a plan, and none was read lately: press Read now on one."
 USED_UP = "Research waits: every plan is at its limit now."
 NOT_NOW = "Research waits: no plan can run now. Its frame says why."
 NO_MODELS = "No model is open to agents."
+SPENT = "{}'s plan is at its limit"
 CLIS = ("claude_cli", "codex_cli", "copilot_cli")  # (agy is not: it cannot be held to no tools)
+
+
+class PlanSpent(Exception):
+    """The payer's plan reached its limit while a research was at work."""
 
 
 @dataclass
@@ -114,22 +119,20 @@ def _running(request: Request) -> Research | None:
 
 
 def _models(session: Session) -> list[tuple[str, str]]:
-    """The models agents may use, each name once: with whose it is, and the model its alias runs."""
+    """The models agents may use, each name once, with the model its alias runs ("": no alias)."""
     providers = {one.id: one for one in list_providers(session)}
     found: dict[str, str] = {}
     for entry in guide(providers.values()):
         provider = providers[entry.provider_id]
         for name, _note in entry.models:
             runs = (own_models.row_of(provider, name) or {}).get("resolved")
-            whose = CLI_NAMES.get(provider.kind)
-            found.setdefault(name, " ".join(filter(None, (whose, runs if runs != name else None))))
+            found[name] = found.get(name) or (runs if runs and runs != name else "")
     return list(found.items())
 
 
 def payer(session: Session) -> tuple[Provider, str]:
-    """The plan that pays, and the model of it that sums up: of the plans whose use was ever read,
-    the one with the most left now (one not known now comes last), on its fast model. ValueError
-    says why there is none."""
+    """The plan that pays, and the model of it that sums up: of the plans whose use is known now,
+    the one with the most left, on its fast model. ValueError says why there is none."""
     clis = [
         one
         for one in list_providers(session)
@@ -146,17 +149,33 @@ def payer(session: Session) -> tuple[Provider, str]:
     room = [(one, reading) for one, reading in plans if not at_limit(reading)]
     if not room:
         raise ValueError(USED_UP)
+    # (One not known now may be past its limit, on credits.)
+    use = [
+        (one, max(used))
+        for one, reading in room
+        if (used := [w["used_percent"] for w in _known(reading, now) if _whole(w)])
+    ]
+    if not use:
+        raise ValueError(NOT_READ)
     down, can = down_now(session), []
-    for one, reading in room:
+    for one, used in use:
         model = fast_model(one)
         if model is None or one.id in down or over_limit(session, one):
             continue
-        used = [w["used_percent"] for w in _known(reading, now) if _whole(w)]
-        can.append((100 - max(used) if used else -1, one, model))
+        can.append((100 - used, one, model))
     if not can:
         raise ValueError(NOT_NOW)
     _left, provider, model = max(can, key=lambda one: one[0])  # (the user's order, at equal)
     return provider, model
+
+
+def _still_pays(factory, provider_id: str, name: str) -> None:
+    """`PlanSpent` where the payer's plan, as last read, is at its limit now: what comes after it
+    is credits."""
+    with factory() as session:
+        provider = session.get(Provider, provider_id)
+        if provider and at_limit(_reading(session, provider, datetime.now(UTC))):
+            raise PlanSpent(SPENT.format(name))
 
 
 def _may(session: Session) -> tuple[Provider, str, list[tuple[str, str]]]:
@@ -270,6 +289,9 @@ def _ask(request: Request, session: Session, provider: Provider, model: str) -> 
     """One question to the payer's `model`, with no tools, on record as KOLONİ's own."""
     factory = request.app.state.session_factory
     client = request.app.state.providers.client(provider, model)
+    # (Its session's sandbox lets it write in its own folder; a step's is read-only.)
+    if isinstance(client, CodexSessionClient):
+        client = client.talker()
     asked = (provider.name, mode_of(provider))
     write_in = kept.write_in(session, models_md.KEPT)
 
@@ -293,18 +315,20 @@ async def start(request: Request, session: Session = Depends(get_session)):
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
     root, name, key = _root(request), shown_name(provider.name), provider.api_key
-    search = _search(request.app.state.session_factory, session, provider)
+    factory, payer_id = request.app.state.session_factory, provider.id
+    search = _search(factory, session, provider)
     ask = _ask(request, session, provider, model)
-    research = Research(name, [one for one, _who in models])
+    research = Research(name, [one for one, _runs in models])
 
     def on_model(at: int) -> None:
         research.at = at
+        _still_pays(factory, payer_id, name)
 
     async def run() -> None:
         day = datetime.now().astimezone().date().isoformat()
         try:
             research.missed = await models_md.research(root, models, day, search, ask, on_model)
-        except web.WebError as exc:
+        except (web.WebError, PlanSpent) as exc:
             research.error = f"It stopped: {exc}. Nothing was changed."
         except ModelUnavailable as exc:
             reason = str(exc).replace(key, "[key]") if key else str(exc)

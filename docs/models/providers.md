@@ -40,10 +40,11 @@ two short sentences on each, with its pages and the day.
 
 - It starts only when you press it, and stops with **Stop**. A stopped or failed one changes nothing.
 - **It runs on a plan, never on a key paid per token.** The plan of Claude Code, Codex or GitHub Copilot with the most left
-  pays, and the page says which. A plan that is used up does not pay with its credits. If no plan was read since you added
-  the CLI, press **Read now** first.
+  pays, and the page says which. A plan that is used up does not pay with its credits: before each model the page looks at
+  the plan's last reading, and stops at its limit. If what is left of no plan is known now, press **Read now** first.
 - What it finds is in the file `models.md` in [KOLONİ's data folder](../reference/folders.md). **Read or edit it all** opens it
   beside. What you write there stays, and so does an entry you change: the next research leaves it as it is.
+  When a later research finds nothing on a model, the entry it had stays.
 - **Undo** brings back the file as it was before the last research. What you wrote in it since goes too; it asks first.
 
 The Orchestrator reads what was found as a quotation from the web, after your own word. A web page can be wrong, or

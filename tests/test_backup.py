@@ -137,6 +137,14 @@ def test_export_holds_the_database_the_stores_and_a_manifest_and_no_secret(
     assert KEY in _secrets_in(settings.db_path, settings)
 
 
+def test_a_file_the_user_saved_in_another_encoding_is_archived_as_it_is(client):
+    path = client.app.state.settings.runtime_root / models_md.FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes("# Benim sözüm: güçlü\r\n".encode("cp1254"))
+    with _export(client) as archive:
+        assert archive.read(models_md.FILE) == path.read_bytes()
+
+
 def test_export_with_the_secrets_keeps_them(client, tmp_path, settings):
     _fill(client.app)
     archive = _export(client, secrets=True)
