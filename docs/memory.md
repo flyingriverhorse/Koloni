@@ -28,8 +28,8 @@ places; the folders with the fewest sentences then share the cell **Other folder
 
 | Light | Meaning |
 |---|---|
-| Honey | An agent learned it: bright when new, darker over a month |
-| White | You wrote it |
+| Gold | An agent learned it: bright when new, darker over a month |
+| White, a diamond | You wrote it |
 | Red ring | The file it rests on changed. Agents are not given it at the start until you look |
 | Grey | It rests on an agent's work that is not in the project yet. Nothing for you to do |
 
@@ -38,7 +38,7 @@ search, the number says how many of them match: "2 of 7". A light never says tha
 
 | What you want | What to do |
 |---|---|
-| Turn the hive | Drag it, press **‹** or **›**, or use the left and right arrow keys |
+| Turn the hive | Drag it, press **‹** or **›**, or use the left and right arrow keys. Where only closed cells would face you, these go on to the next folder |
 | Look closer | Turn the mouse wheel, or press **+** and **−**. The hive comes round until a folder is in sight. When close, drag up or down to look there |
 | Read a folder | Press its cell |
 | Read a sentence | Press its light, or its row at the right |
@@ -48,14 +48,15 @@ also in the list at the right, in words.
 
 ??? note "A flat comb instead of the hive"
     The hive needs a graphics card. Where the browser has none to offer, the same cells are a flat comb. It does the
-    same, but does not turn and cannot be looked at closer.
+    same, but does not turn and cannot be looked at closer. Where the card is too slow, the hive is first drawn more
+    plainly, and then as the flat comb until you load the page again.
 
     ![The same page without a graphics card: the folders are flat cells side by side, each with its name, its number of sentences and its lights](images/memory-flat.png)
 
 ### The right side
 
 It shows the whole project first: how many sentences there are, those that ask **Is this still true?**, and what was
-learned last. Press a folder, and its sentences are there; press one, and you read it. **‹** goes back. On a wide window
+learned last. Press a folder, and its sentences are there; press one, and you read it. **‹** goes back, to the list as you left it. On a wide window
 only this side scrolls.
 
 An open sentence says what stands behind it: what was tried, the last test run and the files changed, the lines it

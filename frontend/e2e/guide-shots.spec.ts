@@ -497,6 +497,7 @@ async function clearMemory(request: APIRequestContext, pid: string) {
 test('the Memory page', async ({ page, request, browser }) => {
   test.setTimeout(180_000) // (the hive drawn by the processor)
   await asACard(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // (so slow, it would go on with the flat comb)
   await openChat(page)
   const pid = (await shop(page)).id
   const shown = path.join((await shop(page)).root, 'settings.txt')
@@ -608,6 +609,7 @@ test('Your rules: a line added by itself, with Keep as mine', async ({ page, req
 
 test('Memory search and Usage', async ({ page, request }) => {
   await asACard(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const id = await openChat(page)
   await say(page, 'The courier collects our parcels at 16:00.', 'Noted: the courier comes at 16:00.')
   await nameChat(page, id, 'Shipping')

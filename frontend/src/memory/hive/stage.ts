@@ -56,25 +56,35 @@ export function makeStage(
 
   const composer = new EffectComposer(renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }))
   composer.addPass(new RenderPass(scene, camera))
-  composer.addPass(new UnrealBloomPass(new Vector2(4, 4), dark ? 0.36 : 0.05, 0.5, dark ? 0.66 : 1))
+  const bloom = new UnrealBloomPass(new Vector2(4, 4), dark ? 0.36 : 0.05, 0.5, dark ? 0.66 : 1)
+  composer.addPass(bloom)
   composer.addPass(new OutputPass())
+
+  let density = 1
+  /** Fits the hive into its place on the page; false while that is not shown. */
+  const fit = (): boolean => {
+    const [w, h] = [host.clientWidth, host.clientHeight]
+    if (!w || !h) return false
+    const ratio = Math.min(2, devicePixelRatio) * density
+    composer.setPixelRatio(ratio)
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(w, h, false)
+    composer.setSize(w, h)
+    aspect.value = camera.aspect = w / h
+    camera.position.z = Math.max(3.62 / HALF_ANGLE, 3.05 / (HALF_ANGLE * camera.aspect)) + 1.6
+    return true
+  }
 
   return {
     camera,
     hive,
     draw: () => composer.render(),
-    /** Fits the hive into its place on the page; false while that is not shown. */
-    fit(): boolean {
-      const [w, h] = [host.clientWidth, host.clientHeight]
-      if (!w || !h) return false
-      const ratio = Math.min(2, devicePixelRatio)
-      composer.setPixelRatio(ratio)
-      renderer.setPixelRatio(ratio)
-      renderer.setSize(w, h, false)
-      composer.setSize(w, h)
-      aspect.value = camera.aspect = w / h
-      camera.position.z = Math.max(3.62 / HALF_ANGLE, 3.05 / (HALF_ANGLE * camera.aspect)) + 1.6
-      return true
+    fit,
+    /** Less to draw, for a card that cannot keep up: no bloom, and fewer points. */
+    lighten() {
+      bloom.enabled = false
+      density = 0.6
+      fit()
     },
     dispose() {
       release(scene)

@@ -14,6 +14,8 @@ export const hexagon = (x: number, y: number, r: number) =>
     .map(angle => `${(x + r * Math.cos(angle)).toFixed(1)},${(y + r * Math.sin(angle)).toFixed(1)}`)
     .join(' ')
 
+export const diamond = (x: number, y: number, r: number) => `${x},${y - r} ${x + r},${y} ${x},${y + r} ${x - r},${y}`
+
 export interface Comb {
   r: number
   per: number

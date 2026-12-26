@@ -21,13 +21,17 @@ interface Ring {
   warm?: number
 }
 
-/** A regular hexagon, a corner up. */
-export const hexagon: Outline = (apothem, round) =>
-  Array.from({ length: 6 }, (_, i) => {
-    const a = PI / 2 + (i * PI) / 3
-    const size = (apothem - round) / cos(PI / 6)
-    return [size * cos(a), size * sin(a)]
-  })
+/** An outline of so many equal sides, a corner up. */
+const even =
+  (sides: number): Outline =>
+  (apothem, round) =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = PI / 2 + (i * 2 * PI) / sides
+      const size = (apothem - round) / cos(PI / sides)
+      return [size * cos(a), size * sin(a)]
+    })
+export const hexagon = even(6)
+export const diamond = even(4)
 
 /** The outline of one row's cells: `corners` as they are at a distance of 0.89. */
 export const like =
@@ -94,10 +98,10 @@ function sweep(rings: Ring[], loop = false): BufferGeometry {
 const quarter = (n: number) =>
   Array.from({ length: n + 1 }, (_, k) => [sin((k / n) * (PI / 2)), cos((k / n) * (PI / 2))])
 
-/** One sentence's light: a small hexagon with round edges. */
-export function bead(): BufferGeometry {
+/** One sentence's light: a small plate with round edges. */
+export function bead(outline: Outline): BufferGeometry {
   const [half, bevel, r] = [0.34, 0.2, 0.2]
-  const core = hexagon(0.7, r)
+  const core = outline(0.7, r)
   const top = quarter(4).map(([o, u]) => ({ core, r: r + bevel * o, z: half - bevel + bevel * u, out: o, up: u }))
   return sweep([...top, ...top.map(ring => ({ ...ring, z: -ring.z, up: -ring.up })).reverse()])
 }

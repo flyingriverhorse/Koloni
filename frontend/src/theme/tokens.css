@@ -62,15 +62,17 @@
   --file-link: #385c49;
   --file-other: var(--muted);
   /* The memory's hive (contrast.test.ts): the ground it hangs before, what is written on it with its shadow, its
-     buttons' ground, a learned sentence's light, one you wrote, and the line to one it goes with; and flat, the
-     comb's ground, its cells, their walls and the empty wax. */
+     buttons' ground, the lights - learned, yours, look again - with their edge, and the line to one it goes
+     with; and flat, the comb's ground, its cells, their walls and the empty wax. (The lights: solid.ts too.) */
   --hive-ground: #ecdfc4;
   --hive-ink: #1f1303;
   --hive-ink-none: #241704;
   --hive-shade: #fff3d8;
   --hive-tool: rgba(255, 248, 234, 0.8);
-  --light-new: #e09a1c;
-  --light-yours: #b9a888;
+  --light-new: #ffce52;
+  --light-yours: #fff3da;
+  --light-look: #ff4a1c;
+  --light-edge: #8a6a30;
   --light-tie: #1f74d8;
   --comb-ground: #efe7d6;
   --comb-cell: #fffdf7;
@@ -163,6 +165,8 @@
   --hive-tool: rgba(10, 14, 26, 0.69);
   --light-new: #ffb52e;
   --light-yours: #fff3da;
+  --light-look: #ff4a1c;
+  --light-edge: #8a6a30;
   --light-tie: #4aa3ff;
   --comb-ground: #0e1116;
   --comb-cell: #161a21;

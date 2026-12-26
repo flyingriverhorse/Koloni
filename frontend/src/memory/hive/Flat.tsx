@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CellView, Light } from '../places'
-import { flatSpots, hexagon, layout, threadBetween } from './flatComb'
+import { diamond, flatSpots, hexagon, layout, threadBetween } from './flatComb'
 import type { HiveProps } from './Hive'
 import { Overlay, type Put } from './Overlay'
 
@@ -50,15 +50,12 @@ function Cell({ view, over, x, y, r }: { view: CellView; over: boolean; x: numbe
       {lights.map(light => {
         const [cx, cy] = spots.get(light.id)!.at
         const style = light.kind === 'learned' && !light.mark ? { fillOpacity: light.glow } : undefined
-        return (
-          <circle
-            key={light.id}
-            className={lightClass(light)}
-            cx={cx}
-            cy={cy}
-            r={light.mark ? size + 1.5 : size}
-            style={style}
-          />
+        const r = light.mark ? size + 1.5 : size
+        const how = { className: lightClass(light), style }
+        return light.kind === 'yours' ? (
+          <polygon key={light.id} points={diamond(cx, cy, r * 1.3)} {...how} />
+        ) : (
+          <circle key={light.id} cx={cx} cy={cy} r={r} {...how} />
         )
       })}
     </g>

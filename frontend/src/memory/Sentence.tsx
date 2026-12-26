@@ -197,7 +197,10 @@ export function Row({
   return (
     <li id={rowId(record.id)} onMouseEnter={() => onLit(record.id)} onMouseLeave={() => onLit(null)}>
       <button id={sayId(record.id)} type="button" className="sentence-row" onClick={() => onOpen(record.id)}>
-        <i className={`bead bead-${kind}`} style={{ opacity: glow(daysOld(record.observed_at, now)) }} />
+        <i
+          className={`bead bead-${kind}`}
+          style={kind === 'learned' ? { opacity: glow(daysOld(record.observed_at, now)) } : undefined}
+        />
         <span className="sentence-say">{record.text}</span>
         <span className="sentence-facts">{[place, rowSaid(record, now), not].filter(Boolean).join(' · ')}</span>
         {!!record.injection?.length && <span className="sentence-facts">{ordersSaid(record.injection)}</span>}

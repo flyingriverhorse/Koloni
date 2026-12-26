@@ -46,6 +46,9 @@ function contextOf(canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
 }
 const drop = (context: WebGL2RenderingContext) => context.getExtension('WEBGL_lose_context')?.loseContext()
 
+/** The hive was too slow here once: until the page is loaded anew it is flat. */
+let slow = false
+
 /** The hive in three dimensions. Its code is fetched only here, once there is a graphics card to draw it. */
 function Solid({
   cells,
@@ -88,6 +91,10 @@ function Solid({
           calm,
           onZoomed: setZoom,
           onDrawn: spots => put.current?.(spots),
+          onSlow: () => {
+            slow = true
+            failed()
+          },
         })
         drawn.current.show(latest.current)
       })
@@ -148,7 +155,7 @@ export function Hive({
   connected,
   ...props
 }: Omit<HiveProps, 'threads'> & { connected: ReturnType<typeof connectedOf> }) {
-  const [flat, setFlat] = useState(() => typeof WebGL2RenderingContext === 'undefined')
+  const [flat, setFlat] = useState(() => slow || typeof WebGL2RenderingContext === 'undefined')
   const onFailed = useCallback(() => setFlat(true), [])
   const { chosen } = props
   const threads = useMemo(

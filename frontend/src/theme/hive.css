@@ -266,6 +266,11 @@
   pointer-events: none !important;
 }
 
+/* (Too long, a path keeps its end: that is what tells two folders apart.) */
+.hive-name-path {
+  direction: rtl;
+}
+
 .hive-name-none {
   color: var(--hive-ink-none);
   font-weight: var(--weight-body);
@@ -327,6 +332,7 @@
   bottom: 10px;
   left: 50%;
   padding: 0 4px;
+  white-space: nowrap;
   transform: translateX(-50%);
 }
 
@@ -395,22 +401,22 @@
 
 .comb-light {
   fill: var(--light-new);
+  stroke: var(--light-edge);
+  stroke-width: 1.2;
 }
 
 .comb-yours {
   fill: var(--light-yours);
 }
 
-.comb-look,
-.comb-away {
+.comb-look {
   fill: var(--comb-cell);
-  stroke: var(--border-strong);
+  stroke: var(--light-look);
   stroke-width: 2.6;
 }
 
-.comb-look {
-  stroke: var(--warn);
-  stroke-dasharray: 3 2;
+.comb-away {
+  fill: var(--border-strong);
 }
 
 .comb-ring {
@@ -470,25 +476,40 @@
   flex: none;
   width: 11px;
   height: 12px;
-  background: var(--light-new);
+  background: var(--light-edge);
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
-.bead-yours {
-  background: var(--light-yours);
+.bead-learned::before {
+  display: block;
+  height: 10px;
+  margin: 1px;
+  background: var(--light-new);
+  clip-path: inherit;
+  content: '';
 }
 
-.bead-look,
-.bead-away {
+/* (A diamond: what is yours differs by its shape too.) */
+.bead-yours {
+  width: 9px;
+  height: 9px;
+  margin: 0 1px;
+  border: 1px solid var(--light-edge);
+  background: var(--light-yours);
+  clip-path: none;
+  transform: rotate(45deg);
+}
+
+.bead-look {
   height: 11px;
-  border: 3px solid var(--warn);
+  border: 3px solid var(--light-look);
   border-radius: 50%;
   background: none;
   clip-path: none;
 }
 
 .bead-away {
-  border-color: var(--border-strong);
+  background: var(--border-strong);
 }
 
 .bead-tie {

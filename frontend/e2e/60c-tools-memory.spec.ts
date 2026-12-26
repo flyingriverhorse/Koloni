@@ -206,49 +206,134 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// Where the browser has no WebGL at all this is skipped.
-test('the hive in three dimensions: turned by hand and looked at closer, chosen from, and nothing of it left behind', async ({
-  page,
-  request,
-}) => {
-  test.setTimeout(120_000)
+/** The Memory page with one sentence, its hive drawn as with a graphics card. */
+async function openHive(page: Page, request: APIRequestContext) {
   const wrong: string[] = []
   page.on('pageerror', error => wrong.push(String(error)))
   await asACard(page)
   await clearMemory(request)
   await openFreshConversation(page)
-  const webgl = () => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
-  test.skip(!(await page.evaluate(webgl)), 'no WebGL in this browser')
+  const webgl = await page.evaluate(
+    () => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }),
+  )
+  // (On GitHub the browser has it: skipped there, nobody would see that the hive is not tried.)
+  test.skip(!webgl && !process.env.CI, 'no WebGL in this browser')
+  expect(webgl).toBe(true)
   const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
   const made = await request.post(`/api/projects/${project.id}/memory`, {
     headers: OWN,
     data: { text: 'The host is example.', about: 'host' },
   })
   expect(made.status()).toBe(201)
+  await rail(page, 'Memory').click()
+  const hive = page.getByRole('group', { name: /^The hive/ })
+  const cell = hive.getByRole('button', { name: 'Whole project: 1 sentence' })
+  return { hive, cell, wrong, title: page.getByRole('region', { name: 'Read' }).getByRole('heading', { level: 3 }) }
+}
+
+/** Takes the hive by the middle of a cell and pulls it aside. */
+async function drag(page: Page, cell: Locator) {
+  const { x, y, width, height } = (await cell.boundingBox())!
+  const [cx, cy] = [x + width / 2, y + height / 2]
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx + 90, cy, { steps: 3 })
+  await page.mouse.up()
+}
+
+test('the hive in three dimensions: turned by hand and looked at closer, chosen from, and nothing of it left behind', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000)
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await rail(page, 'Memory').click()
-    const hive = page.getByRole('group', { name: /^The hive/ })
-    const cell = hive.getByRole('button', { name: 'Whole project: 1 sentence' })
+    const { hive, cell, wrong, title } = await openHive(page, request)
     const place = () => cell.evaluate(it => it.style.transform)
+    const wide = () => cell.evaluate(it => it.offsetWidth)
+    const slow = { timeout: 30_000 }
+    /** Does something, and waits until the hive stands otherwise. */
+    const turns = async (act: () => Promise<unknown>) => {
+      const before = await place()
+      await act()
+      await expect.poll(place, slow).not.toBe(before)
+    }
     await expect(hive).toHaveClass(/hive-solid/)
     await expect.poll(place, { timeout: 60_000 }).not.toBe('')
-    const first = await place()
-    await hive.getByRole('button', { name: 'Turn the hive right' }).click()
-    await expect.poll(place, { timeout: 30_000 }).not.toBe(first)
-    const wide = await cell.evaluate(it => it.offsetWidth)
+    await turns(() => hive.getByRole('button', { name: 'Turn the hive right' }).click())
+    await turns(() => hive.getByRole('button', { name: 'Turn the hive left' }).click())
+    await turns(() => drag(page, cell))
+    await expect(cell).toHaveAttribute('aria-pressed', 'false')
+    await expect(title).toHaveText('1 sentence')
+    await cell.focus()
+    await turns(() => page.keyboard.press('ArrowRight'))
+    let before = await wide()
+    await cell.hover()
+    await page.mouse.wheel(0, -200)
+    await expect.poll(wide, slow).toBeGreaterThan(before)
+    before = await wide()
     await hive.getByRole('button', { name: 'Closer' }).click()
-    await expect.poll(() => cell.evaluate(it => it.offsetWidth), { timeout: 30_000 }).toBeGreaterThan(wide)
+    await expect.poll(wide, slow).toBeGreaterThan(before)
     await page.getByRole('button', { name: 'The host is example.' }).click()
     await expect(cell).toHaveAttribute('aria-pressed', 'true')
+    // Another theme lights it anew; what is read stays.
+    const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+    const was = await dark()
+    await page.getByRole('button', { name: /^Theme: / }).click()
+    expect(await dark()).toBe(!was)
+    await expect(hive.getByRole('button', { name: 'Further' })).toBeDisabled(slow)
+    await expect(hive.getByRole('button', { name: 'Closer' })).toBeEnabled(slow)
+    await expect(hive).toHaveClass(/hive-solid/)
+    await expect(page.locator('canvas.hive-canvas')).toHaveCount(1)
+    await expect(title).toHaveText('The host is example.')
     // The context lost, the same page goes on with the flat comb.
     await page.evaluate(() => {
       const canvas = document.querySelector<HTMLCanvasElement>('canvas.hive-canvas')!
       canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
     })
-    await expect(hive).toHaveClass(/hive-flat/, { timeout: 30_000 })
+    await expect(hive).toHaveClass(/hive-flat/, slow)
     await expect(page.locator('canvas.hive-canvas')).toHaveCount(0)
     await expect(cell).toHaveAttribute('aria-pressed', 'true')
+    expect(wrong).toEqual([])
+  } finally {
+    await clearMemory(request)
+  }
+})
+
+test('without the code that draws the hive the page has its flat comb', async ({ page, request }) => {
+  try {
+    await page.route('**/assets/solid-*.js', route => route.abort())
+    const { hive, cell, wrong, title } = await openHive(page, request)
+    await expect(hive).toHaveClass(/hive-flat/, { timeout: 15_000 })
+    await cell.click()
+    await expect(title).toHaveText('Whole project')
+    expect(wrong).toEqual([])
+  } finally {
+    await clearMemory(request)
+  }
+})
+
+test('where the hive is drawn too slowly the page goes on with the flat comb, and stays with it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000)
+  try {
+    // (each frame is told that twenty times as long went by)
+    await page.addInitScript(() => {
+      const real = window.requestAnimationFrame
+      window.requestAnimationFrame = done => real(now => done(now * 20))
+    })
+    const { hive, cell, wrong } = await openHive(page, request)
+    await expect(hive.getByRole('button', { name: 'Closer' })).toBeEnabled({ timeout: 60_000 })
+    await expect(async () => {
+      if (/hive-solid/.test((await hive.getAttribute('class'))!)) await drag(page, cell)
+      await expect(hive).toHaveClass(/hive-flat/, { timeout: 5_000 })
+    }).toPass({ timeout: 90_000 })
+    await rail(page, 'Usage').click()
+    await rail(page, 'Memory').click()
+    await expect(hive).toHaveClass(/hive-flat/)
+    await expect(page.locator('canvas.hive-canvas')).toHaveCount(0)
     expect(wrong).toEqual([])
   } finally {
     await clearMemory(request)

@@ -20,8 +20,9 @@ import {
   Vector3,
 } from 'three'
 import { type Cell, ROUND, type Row, ROWS } from './body'
+import type { LightKind } from '../places'
 import { type Lamps, makeGlow, makeWax } from './materials'
-import { bead, like, mix, pool, wall } from './shapes'
+import { bead, diamond, hexagon, like, mix, pool, wall } from './shapes'
 
 export const BLUE = '#1f8fff'
 
@@ -121,7 +122,7 @@ export function makeEnds(hive: Group, dark: boolean) {
   )
 }
 
-/** The sentences' lights: beads, and rings for those to look at again. */
+/** The sentences' lights: beads, diamonds for yours, and rings for those to look at again. */
 export function makeLights(hive: Group, dark: boolean, most: number) {
   const glow = makeGlow(dark)
   const many = (geometry: BufferGeometry) => {
@@ -133,18 +134,25 @@ export function makeLights(hive: Group, dark: boolean, most: number) {
     hive.add(mesh)
     return mesh
   }
-  const [beads, rings] = [many(bead()), many(new TorusGeometry(0.8, 0.3, 10, 6))]
+  const beads = many(bead(hexagon))
+  const by: Record<LightKind, typeof beads> = {
+    learned: beads,
+    away: beads,
+    yours: many(bead(diamond)),
+    look: many(new TorusGeometry(0.8, 0.3, 10, 6)),
+  }
+  const all = new Set(Object.values(by))
   return {
     clear() {
-      beads.count = rings.count = 0
+      for (const of of all) of.count = 0
     },
-    put(ring: boolean, at: Matrix4, color: Color) {
-      const of = ring ? rings : beads
+    put(kind: LightKind, at: Matrix4, color: Color) {
+      const of = by[kind]
       of.setMatrixAt(of.count, at)
       of.setColorAt(of.count++, color)
     },
     done() {
-      for (const of of [beads, rings]) {
+      for (const of of all) {
         of.instanceMatrix.needsUpdate = true
         if (of.instanceColor) of.instanceColor.needsUpdate = true
       }

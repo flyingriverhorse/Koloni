@@ -247,6 +247,7 @@ declare module 'three' {
   }
   export class UnrealBloomPass implements Pass {
     constructor(size: Vector2, strength: number, radius: number, threshold: number)
+    enabled: boolean
     dispose(): void
   }
   export class OutputPass implements Pass {

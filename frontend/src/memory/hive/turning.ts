@@ -3,7 +3,7 @@ import { type Cell, STEP } from './body'
 import { clamp } from './shapes'
 import { MOST_ZOOM } from './spots'
 
-const { PI, abs, asin, exp, hypot, max } = Math
+const { PI, abs, asin, exp, hypot, max, min } = Math
 
 /** How the hive is turned and looked at: where it is, how fast it goes on by itself, and where it is on its way to. */
 export function makeTurning() {
@@ -60,6 +60,25 @@ export function keepInSight(turning: Turning, open: Pick<Cell, 'turn' | 'size' |
   if (abs(high) > above) lookAt(turning, turning.toY + high - Math.sign(high) * above)
 }
 
+/** Where a step to the right (1) or left (-1) ends: a cell and a half on, or, where no open cell would be in sight, before the next one. */
+export function stepTo(turning: Turning, open: Pick<Cell, 'turn'>[], way: number): number {
+  const yaw = (turning.to?.yaw ?? turning.yaw) - way * STEP * 1.5
+  const ahead = open.map(({ turn }) => (((way * (yaw + turn)) % (2 * PI)) + 2 * PI) % (2 * PI))
+  const inSight = ahead.some(far => min(far, 2 * PI - far) < 1 / turning.toZoom)
+  return inSight || !ahead.length ? yaw : yaw - way * min(...ahead)
+}
+
+/** Told how long each frame took, it says so once eight in a row came late: what draws them cannot keep up. */
+export function makeLate() {
+  let row = 0
+  return (took: number): boolean => {
+    row = took > 120 ? row + 1 : 0
+    if (row < 8) return false
+    row = 0
+    return true
+  }
+}
+
 /** The hive let go of turns on and slows down. Whether it still turns. */
 export function runOn(turning: Turning): boolean {
   const { speed } = turning
@@ -81,6 +100,8 @@ export function listen(
   on: {
     calm: boolean
     ask: () => void
+    /** The cells that are open. */
+    open: () => Cell[]
     zoomed: (zoom: number) => void
     closer: () => void
     focused: (place: string) => void
@@ -98,7 +119,8 @@ export function listen(
     on.ask()
   }
   const step = (way: number) => {
-    turning.to = { yaw: (turning.to?.yaw ?? turning.yaw) - way * STEP * 1.5, pitch: turning.pitch }
+    turning.to = { yaw: stepTo(turning, on.open(), way), pitch: turning.pitch }
+    if (turning.toZoom > 1.05) on.closer()
     on.ask()
   }
   const down = (event: PointerEvent) => {
@@ -107,7 +129,8 @@ export function listen(
     drag = { x: event.clientX, y: event.clientY, moved: false }
   }
   const move = (event: PointerEvent) => {
-    if (!drag) return
+    // (let go of outside the hive, which is not told)
+    if (!drag || !event.buttons) return up()
     const [dx, dy] = [event.clientX - drag.x, event.clientY - drag.y]
     if (!drag.moved) {
       if (hypot(dx, dy) < 5) return
