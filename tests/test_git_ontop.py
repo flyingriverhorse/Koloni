@@ -356,7 +356,40 @@ def test_a_file_made_between_the_look_and_the_write_is_not_written_over(
     assert (repo / "made.txt").read_bytes() == b"the user's, just now\n"
 
 
-def test_undo_looks_again_right_before_it_writes(begun, repo, tmp_path, monkeypatch):
+@pytest.mark.parametrize("how", ["saved", "refused"])
+def test_an_undo_that_breaks_off_takes_nothing_back(begun, repo, tmp_path, monkeypatch, how):
+    """The user saves the last file while Undo writes the first ones; or the disk refuses it."""
+    for name in ("a.txt", "bin.dat", "z.txt"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    (begun.root / "b").mkdir()
+    (begun.root / "b" / "made.txt").write_bytes(b"new\n")
+    (begun.root / "gone.txt").unlink()
+    look, wrote = committed(begun, tmp_path), git._write
+    _files, kept = put(begun, look, tmp_path)
+    was, saved = folder(repo), {"z.txt": b"saved by the user\n"} if how == "saved" else {}
+
+    def write(ws, path, data, new):
+        if path == "z.txt":
+            raise PermissionError(13, "held by another program")
+        wrote(ws, path, data, new)
+        if saved and path == "gone.txt":
+            (repo / "z.txt").write_bytes(saved["z.txt"])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(git, "_write", write)
+        with pytest.raises(git.Refused, match="nothing was taken back") as refused:
+            git.take_off(repo, kept)
+    assert saved == {} or str(refused.value).startswith("z.txt changed as it was taken back")
+    assert folder(repo) == was | saved
+    (repo / "z.txt").write_bytes(b"the agent's\n")
+    git.take_off(repo, kept)
+    assert not (repo / "b").exists() and (repo / "gone.txt").read_bytes() == b"to go\n"
+    assert (repo / "bin.dat").read_bytes() == bytes(range(256))
+
+
+def test_an_undo_that_breaks_off_leaves_what_was_saved_meanwhile(
+    begun, repo, tmp_path, monkeypatch
+):
     for name in ("a.txt", "bin.dat"):
         (begun.root / name).write_bytes(b"the agent's\n")
     look, wrote = committed(begun, tmp_path), git._write
@@ -364,12 +397,29 @@ def test_undo_looks_again_right_before_it_writes(begun, repo, tmp_path, monkeypa
 
     def write(ws, path, data, new):
         wrote(ws, path, data, new)
-        (repo / "bin.dat").write_bytes(b"saved by the user\n")
+        for name in ("a.txt", "bin.dat"):
+            (repo / name).write_bytes(b"saved by the user\n")
 
     monkeypatch.setattr(git, "_write", write)
-    with pytest.raises(git.Refused, match=r"bin\.dat changed as it was taken back"):
+    with pytest.raises(git.Refused, match=r"a\.txt changed meanwhile too and stays"):
         git.take_off(repo, kept)
+    assert (repo / "a.txt").read_bytes() == b"saved by the user\n"
     assert (repo / "bin.dat").read_bytes() == b"saved by the user\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps no such mode")
+def test_a_mode_the_user_set_after_the_put_in_stays(begun, repo, tmp_path):
+    for name in ("a.txt", "bin.dat"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    (begun.root / "bin.dat").chmod(0o755)
+    look = committed(begun, tmp_path)
+    was = (repo / "bin.dat").stat().st_mode
+    _files, kept = put(begun, look, tmp_path)
+    (repo / "a.txt").chmod(0o600)
+    git.take_off(repo, kept)
+    assert b"mine, not committed" in (repo / "a.txt").read_bytes()
+    assert (repo / "a.txt").stat().st_mode & 0o777 == 0o600
+    assert (repo / "bin.dat").stat().st_mode == was
 
 
 def test_a_folder_of_the_users_where_the_agent_made_a_file(begun, repo, tmp_path):
@@ -428,3 +478,18 @@ def test_a_file_a_filter_writes_is_a_merges(repo, tmp_path):
     (repo / "f.big").write_bytes(b"as the filter writes it\n")
     why = git.on_top_why(repo, since, look["tip"], ["f.big"], tmp_path / "s")
     assert why.startswith("f.big: only a merge brings it in")
+
+
+def test_a_new_file_a_filter_writes_is_a_merges_too(repo, tmp_path):
+    """Else the folder gets what git keeps of it, as Git LFS's pointer, in the file's stead."""
+    for name in ("clean", "smudge"):
+        run(repo, "config", f"filter.big.{name}", "false")
+    (repo / ".gitattributes").write_bytes(b"*.big filter=big\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-q", "-m", "attributes")
+    since = run(repo, "rev-parse", "HEAD")
+    copy = copies.make_branch(repo, tmp_path / "runtime", "agent1", "Work")
+    (copy.root / "new.big").write_bytes(b"the agent's\n")
+    look = committed(copy, tmp_path)
+    why = git.on_top_why(repo, since, look["tip"], ["new.big"], tmp_path / "s")
+    assert why.startswith("new.big: only a merge brings it in")

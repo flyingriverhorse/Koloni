@@ -2145,6 +2145,9 @@ class AgentRunner(
                     if merged is not None and change.path not in merged:
                         change.status = "discarded"  # (P2: not in what git took)
                     change.decided_at = now()
+                if (merge.commit or {}).get("state") == on_top.PUT_IN:  # (what its Undo opens)
+                    closed_ids = [one.id for one in changes if one.status == "merged"]
+                    merge.commit = {**(merge.commit or {}), "changes": closed_ids}
             session.commit()
             applied = merge.status == "applied"
             payloads = [("merge.updated", merge_out(merge))] + [
