@@ -595,7 +595,7 @@ def test_work_that_changes_which_files_a_filter_writes_is_a_merges(repo, tmp_pat
     (copy.root / name).write_bytes(b"the agent's\n")
     look = committed(copy, tmp_path)
     was = folder(repo)
-    with pytest.raises(git.Refused, match=r"^\.gitattributes: only a merge brings it in"):
+    with pytest.raises(git.Refused, match=r"^\.gitattributes changed, .* only a merge brings"):
         put(copy, {**look, "since": since}, tmp_path)
     assert folder(repo) == was
     for one in ("clean", "smudge"):  # (no filter is set up here: attributes are a file as any)

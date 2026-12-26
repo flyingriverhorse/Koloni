@@ -21,7 +21,11 @@ STANDS_THERE = "the project's folder has {files} of its own, which the agent mad
 NO_FILE = "{files}: a link or a submodule - only a merge brings one in"
 BY_MERGE = (
     "{files}: only a merge brings it in (a link or a file is on its way, or a git filter, as Git "
-    "LFS's, writes it or may by it)"
+    "LFS's, writes it)"
+)
+ATTRIBUTES = (
+    "{files} changed, which says what files a git filter writes, as Git LFS's: only a merge brings "
+    "this work in"
 )
 ONE_OF_TWO = (
     "{file} is a hard link: the same file has another name, and deleted here and put back it would "
@@ -162,8 +166,11 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
     drivers = core._drivers(project, git, core.SHORT_SECONDS)
     named = core._filtered(project, git, list(entries)) if drivers else None
     filtered = {path for path, driver in (named or {}).items() if driver in drivers}
-    # (Attributes the work changes: which files a filter writes then, the folder does not know yet.)
-    by_merge = [one for one in entries if drivers and one.lower().endswith(".gitattributes")]
+    # (Which files a filter writes then, the folder does not know yet.)
+    said = [one for one in sorted(entries) if drivers and one.lower().endswith(".gitattributes")]
+    if said:
+        raise core.Refused(ATTRIBUTES.format(files=core._named(said)))
+    by_merge: list[str] = []
     changed: list[str] = []
     stands: list[str] = []
     scratch.mkdir(parents=True, exist_ok=True)
@@ -214,8 +221,6 @@ def on_top_why(project: Path, since: str, tip: str, paths: list[str], scratch: P
 
 def _write(ws: Workspace, path: str, data: bytes | None, new: bool) -> None:
     if data is None:
-        if has_other_names(ws.root / path):
-            raise WorkspaceError(ONE_OF_TWO.format(file=path))
         ws.delete(path)
     elif new:
         ws.write_new(path, data)  # (never over one made meanwhile)
@@ -289,6 +294,8 @@ def put_on_top(
             place = core._place(ws, step.path)
             if place is None or core._held(place) != step.was:
                 raise core.Refused(core.NOT_AS_BEGUN.format(files=step.path))
+            if step.now is None and has_other_names(place):
+                raise core.Refused(ONE_OF_TWO.format(file=step.path))
             done.append(step)
             if step.now != step.was:
                 core._written(ws, kept, step.path, step.now, step.was is None)
