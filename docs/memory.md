@@ -194,7 +194,7 @@ A wish goes to your preferences or the project's wishes only, not among the lear
 same words, it is not kept twice and no card asks you.
 
 To be asked first, set **New preferences from your words** to **Ask me first** (Settings › How agents
-work, under More). Then a card shows the line, with **This
+work, under Rarely needed). Then a card shows the line, with **This
 project**, **Every project** and **Not now**.
 
 !!! warning "A wish kept by itself does not count for a judge"

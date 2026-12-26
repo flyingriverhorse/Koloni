@@ -28,12 +28,13 @@ export function usable(providers: Provider[], providerId: string, modelId: strin
   return row ? row.enabled !== false : !p.only_listed
 }
 
-/** Each switched-on provider in the Models page's order: its default, then each model of its list that is on. */
+/** Each switched-on provider in the Models page's order: its default - whatever that is, so the model it is today is in the
+ *  list again on its own where KOLONİ chose it (`runsOn`) -, then each model of its list that is on. */
 export function newChatModels(providers: Provider[]): [value: string, label: string][] {
   return providers.filter(on).flatMap(p => {
     const runs = runsOn(p)
     const own: [string, string][] = usable(providers, p.id, null)
-      ? [[keyOf(p.id, null), runs ? `${p.name} · ${modelName(runs)}` : `${p.name}’s own default`]]
+      ? [[keyOf(p.id, null), runs ? `${p.name} · ${modelName(runs)} (default)` : `${p.name}’s own default`]]
       : []
     const listed = p.models.filter(m => m.enabled !== false && m.name !== p.default_model)
     return [...own, ...listed.map((m): [string, string] => [keyOf(p.id, m.name), `${p.name} · ${modelName(m.name)}`])]

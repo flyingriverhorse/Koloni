@@ -28,7 +28,7 @@ import type { AppSection } from '../sectionNames'
 import { times } from '../sections/said'
 import { Hex } from './Hex'
 import { hexPath } from './hexPath'
-import { gone, goneName, newChatModels } from './newChat'
+import { gone, split } from './newChat'
 import type { Around, Now } from './now'
 import { change } from './saves'
 import { judging, SETTINGS } from './list'
@@ -93,7 +93,7 @@ function useLeadModel({ values, now: { providers } }: PictureProps) {
   if (lead?.provider_id) return modelNow(providers, lead.provider_id, lead.model_id ?? null).rest
   const chosen = String(values.new_chat_model ?? '')
   if (!chosen || gone(providers, chosen)) return modelNow(providers, null, null).rest
-  return newChatModels(providers).find(([key]) => key === chosen)?.[1] ?? goneName(providers, chosen)
+  return modelNow(providers, ...split(chosen)).rest
 }
 
 const PLAN = {

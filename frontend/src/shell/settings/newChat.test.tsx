@@ -82,10 +82,37 @@ test('a model that cannot be used now stays chosen and says so; a new chat start
 
 test('the Model list: each switched-on provider’s default, then each model of its list that is on', () => {
   expect(newChatModels([local, second, off])).toEqual([
-    ['local\n', 'Local · small'],
+    ['local\n', 'Local · small (default)'],
     ['second\n', 'Second’s own default'],
     ['second\nbig', 'Second · big'],
   ])
+})
+
+test('the Model list: a CLI’s default is the model KOLONİ picks of its list, so that name is there twice - what follows the default says so', async () => {
+  const cli = provider({
+    id: 'cli',
+    name: 'Claude Code',
+    kind: 'claude_cli',
+    models: [
+      { name: 'opus', agents: true, tier: 'strongest' },
+      { name: 'sonnet', agents: true, tier: 'balanced' },
+    ],
+  })
+  expect(newChatModels([cli])).toEqual([
+    ['cli\n', 'Claude Code · sonnet (default)'],
+    ['cli\nopus', 'Claude Code · opus'],
+    ['cli\nsonnet', 'Claude Code · sonnet'],
+  ])
+  useApp.setState({ providers: [cli] })
+  const { sent } = await openSettings()
+  const labels = within(model())
+    .getAllByRole('option')
+    .map(one => one.textContent)
+  expect(new Set(labels).size).toBe(labels.length)
+  await userEvent.selectOptions(model(), 'Claude Code · sonnet')
+  expect(sent.at(-1)![1]).toEqual({ new_chat_provider_id: 'cli', new_chat_model_id: 'sonnet' })
+  await userEvent.selectOptions(model(), 'Claude Code · sonnet (default)')
+  expect(sent.at(-1)![1]).toEqual({ new_chat_provider_id: 'cli', new_chat_model_id: null })
 })
 
 test('usable as the server’s is_on: a gone provider, one switched off, a model row switched off are not', () => {
