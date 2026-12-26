@@ -216,12 +216,12 @@ HAND_ON_PROMPT = (
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
-# How much of a job gets a sub-agent (the split of a big one is the role's
-# own `SPLITS`); what a task carries is spawn_agent's `task` input (`spawn_schema`).
+# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 BRIEF_PROMPT = (
     "A question or a lookup you answer yourself, and work that would end in about three tool "
-    "calls you do yourself: no sub-agent for those, unless the user asks for one: then open it. A "
-    "comparison, or a review from different angles, takes two to four sub-agents."
+    "calls you do yourself. But where the user says an agent is to do it, open one, however small "
+    "the job: that comes before what your role says of small jobs. A comparison, or a review from "
+    "different angles, takes two to four sub-agents."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said

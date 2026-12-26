@@ -104,8 +104,9 @@ Computer (on Windows and a Mac), Team, To-do and Memory ([every tool](../tools/b
 
 - **A role can do what its tiles say.** But **Run commands** is a wide one: a command can change files even where **Write
   files** is off. Only Codex starts such a role in its read-only sandbox. There its commands can write
-  temporary files, in a folder of their own that goes when it ends, so the project's tests can run (Codex 0.179.0; one
-  that does not know such a folder writes nothing at all).
+  temporary files, in a folder of their own, so the project's tests can run (Codex 0.179.0; one that does not know such
+  a folder writes nothing at all). KOLONİ removes the folder at the end; on Windows what a test left in it may stay in
+  your temp folder.
 - **No tile waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
   levels](../use/permissions.md)).
 - **Writing means a branch.** A role that can write files works on a branch of its own. One that cannot looks at the work
