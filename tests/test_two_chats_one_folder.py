@@ -3,6 +3,8 @@ the other's files as their own work ("In the project: run1.log"), a stopped answ
 nothing too. A file the CLI did not say it wrote, while another chat's could have, is said as one
 not known whose (`told_changes.BESIDE`)."""
 
+import json
+
 import pytest
 from sqlalchemy import select
 
@@ -12,6 +14,8 @@ from app.llm.told_changes import TOLD
 from tests.conftest import scaled
 from tests.test_beside_readers import at_work
 from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import start as claude_start
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
@@ -19,6 +23,7 @@ from tests.test_native_copies import changes
 from tests.test_parallel import until
 from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import needs_git
+from tests.test_told_changes import codex
 from tests.test_work_landed_scenarios import landed
 
 LONG = scaled(60)
@@ -86,6 +91,59 @@ def test_a_commands_file_is_nobodys_only_while_another_chat_is_at_work(
     with client.app.state.session_factory() as session:
         mine = select(FileChange.origin).where(FileChange.run_id == one[1])
         assert session.scalar(mine.where(FileChange.path == "a.py")) == TOLD
+
+
+def test_an_edit_a_look_saw_before_its_cli_told_of_it_is_its_own(native_app, wait_run, project_dir):  # noqa: F811
+    """Another look (a command's end, a write of KOLONİ's) can find the file first: "by whom is not
+    known" stood for good, the git tool refused it with `own` and the answer left it out."""
+    go, end = (project_dir.parent / name for name in ("go", "end"))
+    old = (project_dir / "hello.py").read_text(encoding="utf-8")
+    look = {"run": "pytest", "output": "", "exit": 0, "touches": {"hello.py": "b = 2\n"}}
+    told = codex(old, "b = 2\n") | {"write": "hello.py"}
+    client, one, other = two(native_app, project_dir, waits(go, look, told), waits(end))
+    at_work(client, other[0])
+    go.touch()
+    snap = wait_run(client, *one, timeout=LONG)
+    end.touch()
+    wait_run(client, *other, timeout=LONG)
+    assert landed(snap) == ["In the project: hello.py (+1 −1)."], changes(snap)
+    (change,) = snap["file_changes"]
+    (call,) = [c for c in snap["tool_calls"] if c["id"] == change["tool_call_id"]]
+    assert change["origin"] == "cli" and call["result"].startswith("changed by the CLI: hello.py")
+    with client.app.state.session_factory() as session:
+        mine = select(FileChange.origin).where(FileChange.run_id == one[1])
+        assert session.scalars(mine).all() == [TOLD]
+
+
+def test_no_agent_is_told_that_a_file_it_wrote_itself_changed_while_it_holds_it(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    """(live, 26 Dec 2026: each of two was told so of its own files, 3 and 2 times)"""
+    go, end = (project_dir.parent / name for name in ("go", "end"))
+    look = {"tool": "Bash", "input": {"command": "git status"}, "result": ""}
+    client, provider, _ = claude_app([{"say": "Looking."}, {"wait_for": str(go)}, look])
+    first = claude_start(client, project_dir, provider, "full_auto")
+    at_work(client, first[0])
+    plan = json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))
+    new = {"file_path": (project_dir / "b.py").as_posix(), "content": "b = 1\n"}
+    plan["script"] = [
+        {"tool": "Write", "input": new, "write": ["b.py", "b = 1\n"]},
+        {"wait_for": str(end)},
+        {"tool": "Read", "input": {"file_path": new["file_path"]}, "result": "b = 1"},
+    ]
+    (tmp_path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    writer = claude_start(client, project_dir, provider, "full_auto")
+    until(client, writer[0], lambda s: changes(s), timeout=LONG)
+    go.touch()
+    seen = wait_run(client, *first, timeout=LONG)
+    end.touch()
+    snap = wait_run(client, *writer, timeout=LONG)
+    assert [c["path"] for c in seen["file_changes"]] == ["b.py"]
+    assert not [c["result"] for c in seen["tool_calls"] if "held it" in (c["result"] or "")]
+    assert not [m for m in snap["messages"] if "while you hold it" in m["content"]]
 
 
 @needs_git

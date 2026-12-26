@@ -442,7 +442,7 @@ class ObserveMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
             _, added, removed = unified_diff(before, after or "", relative)
             # (In a copy nothing was changed under anyone: taking it in compares.)
-            under_whom = "" if copy else self._changed_under(ctx, relative)
+            under_whom = "" if copy else self._changed_under(ctx, relative, row.after_sha)
             self._set_call(
                 ctx.cid,
                 call_id,
@@ -464,15 +464,26 @@ class ObserveMixin:
             )
         return hidden | {relative for relative, _before, _after in found}
 
-    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str) -> str:
+    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str, sha: str) -> str:
         """A change found on disk while a CLI that does not ask first worked is to a file
         another agent holds: nothing could be held back, so it is said. Returns what the
         change's record adds ("" when nobody else held the file), and leaves the holder
         a note for its next step - once, like any note. It names nobody: the user may have saved
-        it."""
+        it. Nothing where the file holds (`sha`) what the holder's own last change left there.
+        shortcut: a look between its write and its record still tells it; hold that look if seen."""
         holder = self.claims.holder(ctx.folder, relative)
         if holder is None or holder == ctx.agent_id or holder in self._line(ctx):
             return ""
+        with self._factory() as session:
+            its_own = select(FileChange.after_sha).where(
+                FileChange.agent_id == holder,
+                FileChange.path == relative,
+                FileChange.status == "applied",
+                FileChange.origin != told_changes.BESIDE,
+            )
+            newest = literal_column("file_changes.rowid").desc()
+            if session.scalar(its_own.order_by(newest).limit(1)) == sha:
+                return ""
         held_by = self._ctxs.get(holder)
         if held_by is not None:
             said = CHANGED_BY_SOMEBODY.format(path=relative)
