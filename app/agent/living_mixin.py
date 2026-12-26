@@ -1080,6 +1080,7 @@ class LivingMixin:
         self._briefed.pop(agent_id, None)
         self._handed.pop(agent_id, None)
         self._schema_reports.pop(agent_id, None)
+        self._commentary.pop(agent_id, None)
         self._summaries.pop(agent_id, None)
         self._counts.pop(agent_id, None)
         self._agent_clock_off(agent_id)

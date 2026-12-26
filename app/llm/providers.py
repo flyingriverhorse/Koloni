@@ -32,6 +32,7 @@ from app.llm.model_cli import (
 from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import (
     SLOTS,
+    Commentary,
     ModelClient,
     ModelInfo,
     OpenAICompatClient,
@@ -591,7 +592,8 @@ class Refused:
 async def ask_once(client, model_id: str, messages: list[dict], **more):
     """Ask a model once with no tools, whatever kind of client it is: (what it said, the result).
     The result carries what it spent and the model that answered. A CLI at work with its own tools
-    speaks with them off (`talker`), and a session is run with none of KOLONİ's tools. `more` (such
+    speaks with them off (`talker`), and a session is run with none of KOLONİ's tools: what it says
+    between its steps (`Commentary`) is given only where it said nothing else. `more` (such
     as `max_tokens`) goes with a step only: not with a session, nor with a CLI at work with its own
     tools or one that compacts itself."""
     said: list[str] = []
@@ -609,7 +611,8 @@ async def ask_once(client, model_id: str, messages: list[dict], **more):
         more = {}
     if getattr(client, "session", False):
         result = await client.run_session(model_id, messages, [], no_tool, on_text)
-        return "".join(said).strip(), result
+        answer = [one for one in said if not isinstance(one, Commentary)] or said[-1:]
+        return "".join(answer).strip(), result
     step = await client.stream_step(model_id, messages, None, on_text, **more)
     return (step.content or "".join(said)).strip(), step
 

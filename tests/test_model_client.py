@@ -62,6 +62,35 @@ async def test_streams_text_and_usage():
     assert (result.input_tokens, result.output_tokens) == (7, 2)
 
 
+async def test_an_agents_messages_in_a_row_are_sent_as_one():
+    # (Codex's commentary, then its answer: some models' templates refuse two in a row.)
+    sent = []
+
+    def handler(request):
+        sent.extend(json.loads(request.content)["messages"])
+        return reply({"choices": [{"delta": {"content": "x"}}]})(request)
+
+    called = {"role": "assistant", "content": "Read.", "tool_calls": [{"id": "c1"}]}
+    history = [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "I sum up."},
+        {"role": "assistant", "content": "Done."},
+        called,
+        {"role": "tool", "tool_call_id": "c1", "content": "it"},
+        {"role": "assistant", "content": "All."},
+    ]
+
+    async def on_delta(_text: str) -> None: ...
+
+    await client_for(handler).stream_step("m", history, None, on_delta)
+    assert sent == [
+        history[0],
+        {**called, "content": "I sum up.\n\nDone.\n\nRead."},
+        *history[4:],
+    ]
+    assert history[1]["content"] == "I sum up."  # (what KOLONİ counts its answers in stays)
+
+
 async def test_missing_usage_is_none():
     result, _ = await collect(client_for(reply({"choices": [{"delta": {"content": "x"}}]})))
     assert result.input_tokens is None and result.output_tokens is None

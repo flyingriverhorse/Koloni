@@ -74,7 +74,7 @@ from app.llm.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.model_session import (
     COPILOT_PREFIX,
     LET_GO,
@@ -1477,13 +1477,13 @@ class CodexNativeClient(CliStepClient):
         phase = kind.split(".")[1]
         what = item.get("type")
         if what == "agent_message":
-            # Not its commentary - notes between its steps, which leaked one to itself
-            # live ("Wait mixed languages oops commentary need"): its answer is what it says.
-            # shortcut: the phase by Codex 0.164's strings (commentary, partial_answer,
-            # final_answer), not seen on a live item; check one before relying on it.
-            if phase == "completed" and item.get("text") and item.get("phase") != "commentary":
+            if phase == "completed" and item.get("text"):
                 # Two messages in a row are two paragraphs.
-                await on_text(("\n\n" if said else "") + str(item["text"]))
+                words = ("\n\n" if said else "") + str(item["text"])
+                # Codex names what it says between its steps (seen live on 26 Dec 2026, gpt-6-luna,
+                # Codex 0.179.0, Native: "commentary", plain sentences to the user, its answer
+                # "final_answer"): told as Claude Code's between its steps is, never as its answer.
+                await on_text(Commentary(words) if item.get("phase") == "commentary" else words)
                 return True
             return said
         if what == "mcp_tool_call" and item.get("server") == SERVER:
@@ -1557,9 +1557,6 @@ class CodexNativeClient(CliStepClient):
         allowed: dict[str, float] = {}
         commands: set[str] = set()  # (its items that are commands)
         said = False
-        # Whether it said anything but commentary, and its last commentary - what is
-        # shown of a turn that said nothing else (a preamble, then an error or a cut).
-        spoke, commentary = False, ""
         usage: dict | None = None
         failure: str | None = None
         unasked: str | None = None  # why it could not be started asking first
@@ -1637,7 +1634,7 @@ class CodexNativeClient(CliStepClient):
                 heard = time.monotonic()
 
         async def read() -> None:  # noqa: C901
-            nonlocal heard, said, usage, failure, turn_id, spoke, commentary, broke, window
+            nonlocal heard, said, usage, failure, turn_id, broke, window
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -1733,14 +1730,13 @@ class CodexNativeClient(CliStepClient):
                                 else:
                                     one = event["item"]
                                     if (
-                                        one.get("type") == "agent_message"
-                                        and one.get("phase") == "commentary"
+                                        one.get("phase") == "commentary"
+                                        and params.get("threadId") != thread_id
                                     ):
-                                        commentary = str(one.get("text") or "") or commentary
+                                        continue  # (one of its own agents', as Claude Code's)
                                     said = await self._heard(
                                         event["type"], one, said, busy, on_text, on_item
                                     )
-                                    spoke = spoke or said
                     if server.ended:
                         return
                 await process.wait()
@@ -1891,8 +1887,6 @@ class CodexNativeClient(CliStepClient):
                 stderr.cancel()
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)
-            if commentary and not spoke:  # pyrefly: ignore[redundant-condition]  # (set in `read`)
-                await on_text(commentary)
 
             # Read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
@@ -1903,7 +1897,7 @@ class CodexNativeClient(CliStepClient):
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
-                await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
+                await on_text(("\n\n" if said else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
             await server.let_go_done(waited)  # (nothing in line cut by the server closing)
             result = await self._turn_outcome(
                 broke, server, unasked, usage, failure, complaint, process

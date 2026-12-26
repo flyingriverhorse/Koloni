@@ -1053,6 +1053,8 @@ class AgentRunner(
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
         # The report each agent last handed back in REPORT_SCHEMA, valid (`_found`).
         self._schema_reports: dict[str, dict] = {}
+        # Each agent's messages its CLI said between its steps (`Commentary`): never its report.
+        self._commentary: dict[str, set[str]] = {}
         # The agents stopped with their helpers (`_halt`: Stop on one, say): each stops at its next
         # step, saying why.
         self._halted: set[str] = set()

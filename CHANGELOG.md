@@ -47,6 +47,7 @@ How to write an entry (every release looks the same):
 - **Chat**: what you approve is kept in the project. KOLONİ writes the plan to `.koloni/plans/`, or the design to `.koloni/specs/`, as you approved it, with its steps to tick off; nothing before you approve, and nothing if you reject. The chat says where it is ([docs](docs/use/plan-first.md#the-document)).
 - **Chat**: `/plan` and `/spec` take a job. `/plan add a CSV export` gets a plan for that job alone, and the chat's choice stays as it was; `/spec add a CSV export` turns **Spec and plan** on and starts. Before, such words went as a plain message ([docs](docs/use/plan-first.md)).
 - **Models**: say what you think of a model, and it stays. "Never give this to haiku again" or "use Astra for the big coding jobs" goes into that model's note, on every provider that lists it. A second wish on the same model is joined to the first. The chat shows what was written, from which sentence of yours and in place of what, with **See in Models** and **Undo** ([docs](docs/models/tiers.md#how-the-orchestrator-chooses)).
+- **Chat**: for a request that leaves open what should come out, such as "clean this up", the Orchestrator begins with a sentence or two on how it understood it and goes on without waiting, so you can put it right while it works ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 
 ### Changed
 
@@ -182,6 +183,8 @@ How to write an entry (every release looks the same):
 - **Agents**: ask for an agent and you get one, however small the job. The Orchestrator did small work itself also when you had asked for an agent.
 - **Models**: a provider's window left open no longer puts back an old note of a model when you change something else in it.
 - **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off for a day, or until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. An agent on a model or provider your last message named stays there, and the model you picked for a chat is still asked each time. Before, an agent tried one other model and every next agent met the same refusal ([docs](docs/models/providers.md#codex-and-claude-codes-own-lists)).
+- **Agents**: an agent's report reaches the Orchestrator whole. Where it wrote the report and kept a sentence for the next chats in the same step, only its last small remark ("I changed no files") went on, and the work was done again.
+- **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 
 ### Security
 

@@ -804,6 +804,41 @@ def test_a_completed_child_reports_only_its_final_answer(make_client, wait_run, 
     assert "Let me read the file." not in snap["channel_messages"][-1]["content"]
 
 
+KEEP = call("remember", {"text": "hello.py prints hi.", "about": "hello.py"}, "k1")
+READS = call("read_file", {"path": "hello.py"}, "r1")
+FOUND = "## Done\nIt prints hi."
+
+
+@pytest.mark.parametrize(
+    "steps, report",
+    [
+        (
+            [step(KEEP, content=FOUND), text("I changed no files.")],
+            f"{FOUND}\n\nI changed no files.",
+        ),
+        ([step(KEEP, content=FOUND), text("")], FOUND),
+        (
+            [step(READS, content="Let me read."), step(KEEP, content=FOUND), text("That is all.")],
+            f"{FOUND}\n\nThat is all.",
+        ),
+        ([step(READS, KEEP, content="One more look."), text(FOUND)], FOUND),
+        ([step(KEEP, content=FOUND), text(f"All of it:\n{FOUND}")], f"All of it:\n{FOUND}"),
+    ],
+    ids=["a-word-after", "nothing-after", "not-the-step-before", "it-worked-on", "written-twice"],
+)
+def test_a_report_written_in_the_step_that_keeps_a_sentence_is_the_report(
+    make_client, wait_run, project_dir, steps, report
+):
+    """Seen live (haiku, 26 Dec 2026): the report and `remember` in one step, then "I changed no
+    files": that line alone was the report, and the job was done again."""
+    client, model = make_client([spawn("Reviewer"), *steps, text("ok")])
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    kid = snap["agents"][1]
+    assert (kid["status"], kid["report"]) == ("completed", report)
+    assert reported(model.calls[-1][-1]["content"]) == f"Reviewer finished.\n\n{report}"
+
+
 def test_a_failed_child_still_says_how_far_it_got(make_client, wait_run, project_dir):
     client, model = make_client(
         [

@@ -80,12 +80,16 @@ switched on in Settings › Notifications.
 
 - **An answer** has a small head (who answered, with which model, when), its steps and its words. Click the name in the
   head for the Orchestrator's window.
+- **How it understood you.** Where your request leaves open what should come out ("clean this up"), the Orchestrator
+  is told to begin with a sentence or two on how it took it, and it goes on without waiting for a yes. If it took it
+  wrong, put it right with [Send now](talk-while-agents-work.md#send-now-and-after-this-turn) while it works.
 - **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
-  its output comes, or when it failed.
+  its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
+  Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.
