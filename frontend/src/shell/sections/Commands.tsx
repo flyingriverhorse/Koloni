@@ -1,12 +1,7 @@
 import { useState } from 'react'
-import type { AppSettings, Project } from '../../api/types'
+import type { Project } from '../../api/types'
 import { GUIDE } from '../guide'
-import { Hint } from '../Hint'
-import { fromOf, limitOf, Marked, part, Row, sent, typed, useField } from './part'
-import { USUAL } from './usual'
-
-/** The most a Longest command may be set to, in minutes: a day (`schemas_settings.LONGEST_MINUTES`). */
-const LONGEST_MOST = 1440
+import { fromOf, part, Row } from './part'
 
 /** Where commands run, as this machine says it: which shell, and what 5.1 costs (K-pwsh; B-324: its Set-Content writes a BOM). */
 function shellSaid(shell: string | null | undefined, shellNote: string | null | undefined) {
@@ -19,25 +14,6 @@ function shellSaid(shell: string | null | undefined, shellNote: string | null | 
 export interface Where {
   shell?: string | null
   shellNote?: string | null
-}
-
-/** When you’re asked › More (0.1.11; This project's in 0.1.10, Commands and secrets before): how long a
- *  command may take, and what of your secret files commands see - each sent only when changed. `now`: as typed, for
- *  the section's sentence. (Where commands run, and the secret variables they may see, are the Project page's.) */
-export function useCommands(settings: AppSettings) {
-  const longest = useLongest(settings)
-  const canary = useCanary(settings)
-  return {
-    patch: { ...longest.patch, ...canary.patch },
-    valid: longest.valid,
-    now: { ...longest.now, ...canary.now },
-    view: (
-      <>
-        {longest.view}
-        {canary.view}
-      </>
-    ),
-  }
 }
 
 /** The Project page › Commands (0.1.11): where its commands run - this machine, since 0.2.1 the only place - and the
@@ -55,81 +31,6 @@ export function useProjectCommands(project: Project, where: Where) {
       {passEnv.view}
     </>,
   )
-}
-
-/** How long an agent's command, or one of KOLONİ's own test runs, may take (0.1.11): empty is no limit - the default,
- *  0 on the server - else 1 to 1440 minutes; 0 typed, or more than 1440, is refused (not sent). */
-function useLongest(settings: AppSettings) {
-  const kept = settings.longest_command
-  const [text, setText] = useField(typed(kept || null))
-  const limit = limitOf(text, LONGEST_MOST)
-  const value = limit === null ? 0 : limit
-  return {
-    patch: sent('longest_command', value, kept),
-    valid: value !== undefined,
-    now: { longest_command: value ?? kept },
-    view: (
-      <Row
-        label="Longest command (minutes)"
-        htmlFor="longest-command"
-        from={fromOf(value ?? text, kept, USUAL.longest_command)}
-        whyId="longest-command-more"
-        doc={GUIDE.settingsCommands}
-        why="No limit by default. Set one to stop any command - an agent’s or KOLONİ’s own test run - that runs longer. An agent may still give its own command a shorter one."
-        warn={
-          value === undefined && (
-            <span id="longest-command-note" className="choice-note">
-              Empty for no limit, or a whole number from 1 to {LONGEST_MOST}.
-            </span>
-          )
-        }
-      >
-        <input
-          id="longest-command"
-          className="input mono"
-          inputMode="numeric"
-          value={text}
-          placeholder="No limit"
-          aria-invalid={value === undefined || undefined}
-          aria-describedby="longest-command-note longest-command-more"
-          onChange={e => setText(e.target.value)}
-        />
-      </Row>
-    ),
-  }
-}
-
-/** The planted test key: sent only when changed. */
-function useCanary(settings: AppSettings) {
-  const planted = settings.canary
-  const [canary, setCanary] = useField(planted)
-  return {
-    now: { canary },
-    patch: canary === planted ? {} : { canary },
-    view: (
-      <>
-        <Marked from={fromOf(canary, planted, USUAL.canary)}>
-          <label className="choice">
-            <input type="checkbox" checked={canary} onChange={e => setCanary(e.target.checked)} />
-            <span>
-              Planted test key (canary)
-              <span className="choice-note">
-                Each message’s commands get a made-up key, <code>KOLONI_CANARY_KEY</code>, that no agent is told of. A
-                command, web request, browser or MCP call that would send it out is refused and the work stops: a page,
-                file or tool output the agent read may have told it to.
-              </span>{' '}
-              <Hint id="canary-more" doc={GUIDE.secrets}>
-                Claude Code, Codex, Copilot and agy working with their own tools get it too, but KOLONİ sees only what
-                reaches it before a tool runs: a web search of their own that asks nothing, a step of Codex run Native
-                in a Full auto chat, a key sent without its name, encoded or from a file is not caught. Printed in a
-                command’s output it is hidden, and nothing stops.
-              </Hint>
-            </span>
-          </label>
-        </Marked>
-      </>
-    ),
-  }
 }
 
 /** The secret variables commands may see, by name (the Project page's since 0.1.11): sent only when changed. */

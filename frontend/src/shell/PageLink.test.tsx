@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { withKey } from '../api/client'
-import { PageLink, WHOEVER } from './PageLink'
+import { NEW_NOTE, PageLink, WHOEVER } from './PageLink'
 
 const KEPT = 'koloni-key'
 afterEach(() => {
@@ -53,7 +53,13 @@ test('a new link the server does not make is said, and the old key stays', async
   )
   const user = userEvent.setup()
   render(<PageLink />)
+  // (Asked first: the old one stops at once.)
   await press(user, 'Make a new link')
+  expect(within(part()).getByRole('alertdialog')).toHaveTextContent(NEW_NOTE)
+  await press(user, 'Keep this one')
+  expect(fetch).not.toHaveBeenCalled()
+  await press(user, 'Make a new link')
+  await user.click(within(within(part()).getByRole('alertdialog')).getByRole('button', { name: 'Make a new link' }))
   expect(await within(part()).findByRole('alert')).toHaveTextContent(why)
   expect(withKey('/api/x')).toBe('/api/x?key=old')
 })

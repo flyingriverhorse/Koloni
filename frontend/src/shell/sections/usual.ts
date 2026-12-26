@@ -1,4 +1,4 @@
-import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
+import type { AppSettings, Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
@@ -36,42 +36,28 @@ export const USUAL = {
   new_chat_model_id: null,
 } as const satisfies Partial<Record<keyof Project | keyof AppSettings, unknown>>
 
-/** Each setting a section's Save sends, by the name it has on the page: the save bar says these. */
-const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string> = {
+/** The settings kept by endpoints of their own, as a new KOLONİ has them (the same test holds them to the server's). */
+export const OWN_USUAL = {
+  compact_at: 75,
+  asks_most: 3,
+  from_words: 'add',
+  stuck_minutes: 30,
+  turn_hours: 8,
+  max_files: 50000,
+  max_mb: 300,
+} as const
+
+/** Each setting the Project page's Save sends, by the name it has there: the save bar says these. */
+const NAMES: Record<keyof ProjectSettingsValues, string> = {
   also_in: 'Other folders',
   read_in: 'Other folders',
-  full_auto_judge: 'Full auto’s judge',
-  when_away: 'When you’re away',
-  away_minutes: 'When you’re away',
-  longest_command: 'Longest command (minutes)',
   pass_env: 'Secret variables commands may see',
-  canary: 'Planted test key (canary)',
   measure_command: 'Measure command',
-  monthly_budget: 'Monthly budget',
-  turn_token_limit: 'Tokens a message’s work may take',
-  max_agents: 'At most this many agents at work',
-  spawn_max_parallel: 'Agents at the same time',
-  spawn_max_depth: 'Sub-agent levels',
-  spawn_max_agents: 'Sub-agents per request',
-  discussion_budget: 'A discussion’s tokens, at most',
-  candidates_most: 'Candidates at most',
-  evolve_rounds: 'Evolve rounds',
   memory_links: 'Also look in the memory of',
-  search_url: 'Search address (SearXNG)',
-  search_order: 'Otherwise search with',
-  search_agy: 'Let agy search too',
-  notify_desktop: 'Show a desktop notification',
-  new_chat_mode: 'New chats’ permission level',
-  new_chat_plan_first: 'New chats’ Plan first or Spec and plan',
-  new_chat_provider_id: 'New chats’ model',
-  new_chat_model_id: 'New chats’ model',
 }
 
-/**
- * What a section's Save would change, by name, each once: what its patch sends that is not what is saved. (Where
- * commands run is sent whole with the rest of its section: only a value that moved is a change.)
- */
-export function changes(saved: Project | AppSettings, patch: ProjectSettingsValues | AppSettingsPatch): string[] {
+/** What the Project page's Save would change, by name, each once: what its patch sends that is not what is saved. */
+export function changes(saved: Project, patch: ProjectSettingsValues): string[] {
   const kept = saved as unknown as Record<string, unknown>
   const moved = Object.entries(patch).filter(
     ([key, value]) => JSON.stringify(value ?? null) !== JSON.stringify(kept[key] ?? null),

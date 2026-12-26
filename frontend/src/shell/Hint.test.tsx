@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Merge, Project, Provider } from '../api/types'
@@ -11,7 +11,7 @@ import { memoryRecord, projectMemory, toolCall } from '../test-fixtures'
 import { MemoryPage } from '../memory/MemoryPage'
 import { useApp } from '../state/store'
 import { Hint } from './Hint'
-import { renderApp } from './appHarness'
+import { openSettings } from '../test-settings'
 
 test('a short explanation behind ⓘ: shown while hovered, kept by a click or a key, closed by Esc - the hint only - a click elsewhere or its button', async () => {
   const panelHeard = vi.fn()
@@ -77,56 +77,49 @@ const project: Project = {
 }
 
 test('a note with a hint loses nothing: its first sentence stands, the rest is behind ⓘ, and its field points at both for its description', async () => {
-  renderApp(vi.fn(), {}, { project })
-  // (The settings are a page of sections, one shown at a time: the section is chosen first - This project's four, the
-  // app's since 0.1.11.)
-  const sections = ['Limits and money', 'Memory and web', 'Notifications'].map(name =>
-    screen.getByRole('button', { name: new RegExp(`^${name}`) }),
-  )
-  await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
-  const field = screen.getByLabelText('At most this many agents at work')
-  const first = screen.getByText('Counted over all of KOLONİ’s chats together.')
+  await openSettings()
+  const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }))
+  const section = async (name: string) => {
+    await userEvent.click(nav.getByRole('button', { name }))
+    const fold = screen.queryByRole('button', { name: /^Rarely needed/ })
+    if (fold?.getAttribute('aria-expanded') === 'false') await userEvent.click(fold)
+  }
+  await section('Limits and money')
+  const field = screen.getByLabelText('Agents at work, all chats together')
+  const first = screen.getByText('When that many are at work, a new one waits for its turn.')
   const rest = screen.getByText(
     /^When that many are at work, a new agent .* The Chats list shows which chats are at work\.$/,
   )
   expect(first.closest('.hint')).toBeNull()
   expect(rest).not.toBeVisible()
-  // The field is described by the first sentence and by the rest, in the order they were written, and not by
-  // the button that opens it - closed as well as open (e2e/31 holds the browser to that).
-  expect(field).toHaveAttribute('aria-describedby', `${first.id} ${rest.id}`)
-  expect(field).toHaveAccessibleDescription(
-    /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* holds no slot\. The Chats list shows which chats are at work\.$/,
-  )
+  // The field is described by its line and by the rest, in that order, and not by the button that opens it - closed as
+  // well as open (e2e/31 holds the browser to that).
+  expect(field).toHaveAttribute('aria-describedby', `${first.parentElement!.id} ${rest.id}`)
+  expect(field).toHaveAccessibleDescription(/^When that many .* its turn\. When that many .* holds no slot\. The Chats/)
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
-  const warnings = [
-    // (0.2.0: When the work is done's note of the sub-agent's own tests is gone with its section)
-    /A search or a page read through a CLI is a model run on your plan each/,
-    /a CLI that reports no tokens is not limited by this/,
-    // tek-ev: what every chat's sub-agents and discussions spend
-    /Agents on a CLI that work at the same time spend your subscription at the same time/,
-    /Sent and written by its speakers, together; a model that reports no tokens is not limited/,
+  const warnings: [string, RegExp][] = [
+    ['When you’re asked', /Each look is one request on your plan or your bill/],
+    ['Limits and money', /A CLI that reports no tokens is not held to it/],
+    ['Limits and money', /Agents on a CLI spend your subscription together/],
+    ['Limits and money', /A model that reports no tokens is not held to it/],
+    ['Memory and web', /A search through a CLI is one model run on your plan/],
   ]
-  const warned = new Set<RegExp>()
-  let hinted = 0
-  expect(sections).toHaveLength(3)
-  for (const section of sections) {
-    await userEvent.click(section)
-    const hints = Array.from(document.querySelectorAll('.hint-bubble'))
-    hinted += hints.length
-    for (const hint of hints) {
-      expect(hint).not.toBeVisible()
-      expect(hint.textContent!.trim().length).toBeGreaterThan(20)
+  let shown = ''
+  for (const [name, warning] of warnings) {
+    if (name !== shown) {
+      await section(name)
+      const hints = Array.from(document.querySelectorAll('.hint-bubble'))
+      expect(hints.length, name).toBeGreaterThan(0)
+      for (const hint of hints) {
+        expect(hint).not.toBeVisible()
+        expect(hint.textContent!.trim().length).toBeGreaterThan(20)
+      }
+      shown = name
     }
-    for (const warning of warnings) {
-      const shown = screen.queryByText(warning)
-      if (!shown) continue
-      expect(shown.closest('.hint')).toBeNull()
-      warned.add(warning)
-    }
+    expect(screen.getByText(warning).closest('.hint')).toBeNull()
   }
-  expect(hinted).toBeGreaterThanOrEqual(3)
-  expect(warned.size).toBe(warnings.length)
+  vi.restoreAllMocks()
 })
 
 const local: Provider = {

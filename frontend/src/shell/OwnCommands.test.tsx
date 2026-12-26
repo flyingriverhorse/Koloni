@@ -3,10 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { OwnCommand, Project, Role } from '../api/types'
-import { useSettings } from '../state/settings'
 import { resetStoreForTests, useApp } from '../state/store'
-import { appSettings } from '../test-fixtures'
-import { AppSections } from './AppSections'
+import { openSettings } from '../test-settings'
 import { OwnCommands } from './OwnCommands'
 
 afterEach(() => resetStoreForTests())
@@ -84,23 +82,18 @@ test('one is changed in the same form, and deleted; what the server refuses is s
   expect(deleteOwnCommand).toHaveBeenCalledWith('tidy')
 })
 
-test('How agents work lists it under More, with no Save of the section’s for it (0.1.11)', async () => {
-  useSettings.setState({ settings: appSettings })
+test('How agents work has it under Rarely needed, where the open chat has a folder (0.1.11): an Enter in it saves nothing of Settings', async () => {
   useApp.setState({ ownCommands: [command('a'), command('b')] })
-  render(
-    <AppSections
-      section="agents"
-      onSection={vi.fn()}
-      project={{ id: 'p', test_commands: {} } as unknown as Project}
-      desktopAvailable
-    >
-      {null}
-    </AppSections>,
-  )
-  // (How agents work › More since 0.1.10; the app's since 0.1.11, where the open chat has a folder)
-  await userEvent.click(screen.getByRole('button', { name: /^More ·/ }))
+  const { sent, unmount } = await openSettings({}, { project: { id: 'p', name: 'demo' } as Project })
+  await userEvent.click(screen.getByRole('button', { name: 'Rarely needed (5)' }))
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('What it does'), 'Write tests{Enter}')
+  expect(sent).toEqual([])
+  unmount()
+  await openSettings()
+  await userEvent.click(screen.getByRole('button', { name: 'Rarely needed (4)' }))
+  expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
+  vi.restoreAllMocks()
 })
 
 test('the focus follows: Edit to the name, Delete to the next row, and Add says it saved', async () => {

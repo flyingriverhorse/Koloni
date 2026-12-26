@@ -162,7 +162,7 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
   await userEvent.click(gear)
   expect(screen.getByRole('region', { name: 'Settings' })).toBeInTheDocument()
   // (on its first section: 0.1.11)
-  expect(screen.getByRole('form', { name: 'How agents work' })).toBeVisible()
+  expect(screen.getByRole('region', { name: 'How agents work' })).toBeVisible()
   expect(gear).toHaveAttribute('aria-pressed', 'true')
   // No page of the rail is the one shown while the settings are.
   expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'false')
@@ -461,7 +461,7 @@ test('what waits on the Memory page is counted on its button while another page 
   expect(rail.getByRole('button', { name: 'Work' })).toHaveAccessibleDescription('')
 })
 
-test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
+test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), but for the folder’s own page at its end', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
     'fetch',
@@ -476,19 +476,12 @@ test('Settings in a plain chat is the same one list as a folder’s chat has (0.
   const sections = () =>
     nav()
       .getAllByRole('button')
-      .filter(b => b.classList.contains('conv-row'))
-      .map(b => b.textContent)
-  // (Only the sections: the Project page's ways are the folder button's panel, Chats' folder heading and Ctrl+K.)
-  const none = () => {
-    expect(nav().getAllByRole('button')).toHaveLength(sections().length)
-    expect(screen.queryByText(/has its own page/)).toBeNull()
-  }
-  none()
+      .map(b => b.querySelector('b')!.textContent)
   const folders = sections()
   await act(() => useApp.getState().openConversation('n'))
-  expect(sections()).toEqual(folders)
+  expect(folders.at(-1)).toBe('demo')
+  expect(sections()).toEqual(folders.slice(0, -1))
   expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
-  none()
 })
 
 test('a folder’s heading on Chats opens that folder’s Project page - another folder’s through its last chat, the open chat’s folder’s without leaving the chat', async () => {

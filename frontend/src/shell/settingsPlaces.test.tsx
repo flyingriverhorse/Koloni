@@ -2,15 +2,13 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { api } from '../api/client'
 import type { Project, Provider } from '../api/types'
-import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
-import { appSettings, convState } from '../test-fixtures'
-import { APP_MOVED, APP_OLD_NAMES } from './AppSections'
+import { convState } from '../test-fixtures'
 import { PAGE_PLACES } from './ProjectPage'
-import { APP_SECTIONS } from './Settings'
-import { OpenedSettings } from '../test-settings'
+import { APP_MOVED, APP_OLD_NAMES, APP_SECTIONS } from './sectionNames'
+import { OpenedSettings, settingsServer } from '../test-settings'
+import { useVoice } from '../voice/voice'
 
 // 0.1.11, "Settings in one place": one list of sections - no levels. Where a link or Ctrl+K lands, the keyboard in the
 // list, and where every setting is now.
@@ -29,27 +27,21 @@ const project: Project = {
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },
 }
+const WRITER = { choice: 'auto', by: 'processor', why: null, failed: false, card: null }
 const other = { ...project, id: 'o', name: 'other' }
 
 /** Settings as the app opens it, with the Project page's window: a place asked of the store is the one shown. */
 const Opened = ({ folder = project as Project | null }) => <OpenedSettings folder={folder} />
 
 beforeEach(() => {
-  useSettings.setState({ settings: appSettings })
-  vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
-    if (path.endsWith('/map')) throw new Error('no map')
-    const read: Record<string, unknown> = {
-      '/answer-in': { answer_in: null },
-      '/compaction': { compact_at: 75 },
-      '/unattended': { stuck_minutes: 30, turn_hours: 8 },
-      '/knowledge-limits': { max_files: 50000, max_mb: 300 },
-      '/folders': { never: [] },
-      '/storage': { db_mb: 1, backups_mb: 1, copies_mb: 1, logs_mb: 1 },
-      '/preferences/from-words': { mode: 'add' },
-    }
-    return (read[path] ??
-      (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : [])) as never
-  })
+  settingsServer(
+    {},
+    {
+      '/projects/p/others-instructions': { paths: [], more: 0, partial: false },
+      '/projects/p/map': { parts: [], git: true, partial: false, not_copied: [], big: false },
+    },
+  )
+  act(() => useVoice.setState({ models: { package: true, parts: [], writer: WRITER } as never }))
   const agy = { id: 'a', name: 'agy', kind: 'agy_cli', default_model: 'gemini', models: [] } as unknown as Provider
   useApp.setState({ conv: convState(), projects: [project, other], providers: [agy], settingsAsked: null })
 })
@@ -63,30 +55,7 @@ const current = () =>
   nav()
     .getAllByRole('button')
     .filter(b => b.getAttribute('aria-current') === 'true')
-    .map(b => b.textContent)
-
-test('one list, whatever chat is open - a folder’s, a plain one: no level to choose, nothing of This chat in it (0.1.11)', () => {
-  const { unmount } = render(<Opened />)
-  expect(current()).toEqual(['How agents work'])
-  expect(screen.queryByRole('navigation', { name: 'Settings levels' })).toBeNull()
-  expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
-  expect(screen.queryByLabelText('Page scripts')).toBeNull()
-  // (No line of the Project page under the list, with a folder or without: its ways are ⚙ beside the folder button,
-  // the Chats page and Ctrl+K.)
-  const only = () => {
-    expect(
-      nav()
-        .getAllByRole('button')
-        .map(b => b.textContent),
-    ).toEqual(APP_SECTIONS.map(([, name]) => name))
-    expect(screen.queryByText(/has its own page/)).toBeNull()
-  }
-  only()
-  unmount()
-  useApp.setState({ conv: convState({ conversation: { ...convState().conversation, project_id: null } }) })
-  render(<Opened folder={null} />)
-  only()
-})
+    .map(b => b.querySelector('b')!.textContent)
 
 test('the list is buttons in their order, reached by the keyboard; a section chosen keeps the focus on its button, a place asked for puts it on the heading', async () => {
   render(<Opened />)
@@ -96,31 +65,29 @@ test('the list is buttons in their order, reached by the keyboard; a section cho
     await userEvent.tab()
     expect(button).toHaveFocus()
   }
-  // (the last is Your data; back up to Notifications, chosen from the keyboard)
+  // (the last is the project's own page; back up to Voice, chosen from the keyboard)
   for (let i = 0; i < 2; i++) await userEvent.tab({ shift: true })
-  expect(nav().getByRole('button', { name: 'Notifications' })).toHaveFocus()
+  expect(nav().getByRole('button', { name: 'Voice' })).toHaveFocus()
   await userEvent.keyboard('{Enter}')
-  expect(current()).toEqual(['Notifications'])
-  expect(nav().getByRole('button', { name: 'Notifications' })).toHaveFocus()
+  expect(current()).toEqual(['Voice'])
+  expect(nav().getByRole('button', { name: 'Voice' })).toHaveFocus()
   // A place asked for from elsewhere (a link, Ctrl+K): the focus is on its section's heading.
   act(() => useApp.getState().askSettings('memory'))
   expect(current()).toEqual(['Memory and web'])
   expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
 })
 
-test('each place a link or Ctrl+K asks for lands on its section - a place folded into one, its More open; a place of the Project page, its window over Settings', () => {
+test('each place a link or Ctrl+K asks for lands on its section - a place folded into one, its fold open; a place of the Project page, its window over Settings', () => {
   render(<Opened />)
   for (const [key, name] of APP_SECTIONS) {
     act(() => useApp.getState().askSettings(key))
     expect(current(), key).toEqual([name])
   }
-  for (const [place, [section, old]] of Object.entries(APP_MOVED)) {
+  for (const [place, [section, , setting]] of Object.entries<readonly [string, string, string?]>(APP_MOVED)) {
     act(() => useApp.getState().askSettings(place as never))
     expect(current(), place).toEqual([APP_SECTIONS.find(([key]) => key === section)![1]])
-    expect(
-      screen.getByRole('button', { name: new RegExp(`^${old === 'More limits' ? 'More limits' : 'More'} ·`) }),
-      place,
-    ).toHaveAttribute('aria-expanded', 'true')
+    if (setting) expect(document.getElementById(`set-row-${setting}`), place).toBeVisible()
+    else expect(screen.getByRole('button', { name: /^Rarely needed/ }), place).toHaveAttribute('aria-expanded', 'true')
   }
   for (const { place } of PAGE_PLACES) {
     act(() => useApp.getState().askSettings(place))
@@ -131,55 +98,59 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 
 /**
  * Every setting Settings and the Project page have a field for, by its field's name, and where it is since 0.1.11's one
- * list (its place before, after #). Each is found once, walking every section with its More open, then the Project
+ * list (its place before, after #). Each is found once, walking every section with its fold open, then the Project
  * page. (The chat's level, Plan first and model stay under the message box; its folders on their own button,
  * its page scripts over a page's preview; the project map's test commands, slash commands and runs without asking are rows.)
  */
 const WHERE: [string | RegExp, string][] = [
   ['Answer in', 'How agents work'], // # The app › Agents
-  // (A new chat's Permission level: no row while there is one level, 0.2.1.)
-  ['Before the work starts', 'How agents work'],
+  ['Full access', 'How agents work'], // Permission level
+  ['Plan first', 'How agents work'],
   ['Model', 'How agents work'],
-  ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
-  ['Advisor model', 'How agents work'], // under More; # The app › Agents
-  ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
-  ['Name', 'How agents work'], // # Slash commands, under More
-  [/^Full auto’s judge/, 'When you’re asked'],
+  ['Summarise a long context at', 'How agents work'], // Rarely needed; # The app › Agents
+  ['Advisor model', 'How agents work'], // Rarely needed; # The app › Agents
+  ['Add them, tell me', 'How agents work'], // Rarely needed; # The app › Agents
+  ['Advisor asks in one answer', 'How agents work'],
+  ['Name', 'How agents work'], // # Slash commands, Rarely needed
+  ['A judge looks at commands', 'When you’re asked'],
   ['Judge model', 'When you’re asked'], // # The app › Agents
-  ['When you’re away', 'When you’re asked'],
-  ['Minutes before the Orchestrator goes on', 'When you’re asked'],
-  ['Longest command (minutes)', 'When you’re asked'], // under More
-  [/^Planted test key/, 'When you’re asked'], // under More
+  ['The Orchestrator decides', 'When you’re asked'],
+  ['It goes on after', 'When you’re asked'],
+  ['Longest command', 'When you’re asked'], // Rarely needed
+  [/^Planted test key/, 'When you’re asked'], // Rarely needed
   ['Monthly budget', 'Limits and money'],
-  ['Stop the work on a message over this many tokens', 'Limits and money'],
-  ['At most this many agents at work', 'Limits and money'], // under More limits
-  ['Agents at the same time', 'Limits and money'], // under More limits
-  ['Sub-agent levels', 'Limits and money'], // under More limits
-  ['Sub-agents per request', 'Limits and money'], // under More limits
-  ['A discussion’s tokens, at most', 'Limits and money'], // under More limits
-  ['Candidates at most', 'Limits and money'], // under More limits
-  ['Evolve rounds', 'Limits and money'], // under More limits
-  ['Stuck after this many minutes with no progress', 'Limits and money'], // under More limits; # The app › Agents
-  ['A background agent runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
-  ['Search address (SearXNG)', 'Memory and web'],
-  ['Otherwise search with', 'Memory and web'],
+  ['Tokens one message’s work may take', 'Limits and money'],
+  ['Agents at work, all chats together', 'Limits and money'], // Rarely needed
+  ['Agents at the same time', 'Limits and money'], // Rarely needed
+  ['Sub-agent levels', 'Limits and money'], // Rarely needed
+  ['Sub-agents per request', 'Limits and money'], // Rarely needed
+  ['Tokens of one discussion', 'Limits and money'], // Rarely needed
+  ['Candidates at most', 'Limits and money'], // Rarely needed
+  ['Evolve rounds', 'Limits and money'], // Rarely needed
+  ['Stuck after', 'Limits and money'], // Rarely needed; # The app › Agents
+  ['A background agent runs at most', 'Limits and money'], // Rarely needed; # The app › Agents
+  ['Your own search (SearXNG)', 'Memory and web'],
+  ['A CLI first', 'Memory and web'],
   [/^Let agy search too/, 'Memory and web'], // (with an agy provider)
-  ['Knowledge reads at most (files)', 'Memory and web'], // under More; # The app › Agents
-  ['Knowledge reads at most (MB)', 'Memory and web'], // under More; # The app › Agents
-  [/^Show a desktop notification/, 'Notifications'],
-  [/^Whole answer/, 'Voice'],
-  [/^Summary/, 'Voice'],
+  ['Knowledge reads at most, files', 'Memory and web'], // Rarely needed; # The app › Agents
+  ['Knowledge reads at most, size', 'Memory and web'], // Rarely needed; # The app › Agents
+  [/^Show a desktop notification/, 'When you’re asked'],
+  ['The whole answer', 'Voice'],
+  ['A summary', 'Voice'],
   ['Microphone', 'Voice'],
   ['Voice', 'Voice'],
   ['Rate', 'Voice'],
-  [/^How long it waits when you pause/, 'Voice'],
-  [/How the Orchestrator speaks/, 'Voice'],
+  ['Normal, 1.5 s', 'Voice'], // When you pause, it waits
+  ['Let me interrupt while it reads', 'Voice'],
+  ['Automatic', 'Voice'], // Written down by
+  ['How the Orchestrator speaks', 'Voice'],
+  [/^Include API keys and secrets/, 'Your data'],
   ['Secret variables commands may see', 'Project page'],
   ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],
 ]
 
-test('each setting is set in one place, the one it moved to: walking every section with its More open, then the Project page, each field is found exactly once', async () => {
+test('each setting is set in one place, the one it moved to: walking every section with its fold open, then the Project page, each field is found exactly once', async () => {
   render(<Opened />)
   const seen = new Map<string | RegExp, string[]>(WHERE.map(([label]) => [label, []]))
   const look = (where: string, root = within(screen.getByRole('region', { name: 'Settings' }))) => {
@@ -192,10 +163,8 @@ test('each setting is set in one place, the one it moved to: walking every secti
   }
   for (const [, section] of APP_SECTIONS) {
     await userEvent.click(nav().getByRole('button', { name: new RegExp(`^${section}`) }))
-    // (the rows read from their own endpoints: enabled once read)
-    if (section === 'How agents work') await vi.waitFor(() => expect(screen.getByLabelText('Answer in')).toBeEnabled())
-    for (const more of Array.from(document.querySelectorAll<HTMLElement>('.set-more-button[aria-expanded="false"]')))
-      if (!more.closest('[hidden]')) await userEvent.click(more)
+    const fold = document.querySelector('.st-fold[aria-expanded="false"]')
+    if (fold) await userEvent.click(fold)
     look(section)
   }
   act(() => useApp.getState().askSettings('project'))

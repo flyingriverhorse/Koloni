@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Folders, Project } from '../api/types'
@@ -48,12 +49,12 @@ afterEach(() => vi.restoreAllMocks())
 test('the places never opened are The app’s, shown with why (Your data); a new chat’s other folders are This project’s, with what a CLI is given of them', async () => {
   render(<OpenedSettings folder={project} />)
   act(() => useApp.getState().askSettings('data'))
-  const never = await screen.findByRole('list', { name: 'Always blocked' })
+  await userEvent.click(await screen.findByRole('button', { name: /never open \(1\)$/ }))
+  const never = screen.getByRole('list', { name: 'Always blocked' })
   expect(within(never).getByRole('listitem')).toHaveTextContent(
     "C:\\Users\\me\\.ssh - it holds the user's settings and secrets",
   )
-  // (in Your data: This project's slash commands, folded under its More, have an "In every project" of their own)
-  const data = within(never.closest('.settings-panel') as HTMLElement)
+  const data = within(screen.getByRole('region', { name: 'Your data' }))
   expect(data.queryByText('In every project')).not.toBeInTheDocument()
   expect(data.queryByText('In this project')).not.toBeInTheDocument()
   // (New chats start with: on the Project page since 0.1.11, asked for as ⚙ beside the folder button asks)

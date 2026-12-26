@@ -228,6 +228,21 @@ export function read(id: string, text: string, after = false) {
   parts.forEach((part, at) => reader.speak(part, { voice, rate }, ended, begins && at === 0))
 }
 
+const SAMPLE = 'This is how the answers will sound. Yanıtlar böyle okunacak.'
+let soon: ReturnType<typeof setTimeout> | undefined
+/** The voice as it sounds (Settings › Voice). */
+export function readSample() {
+  clearTimeout(soon)
+  read('preview', SAMPLE)
+}
+/** The same once the choice rests, so that arrow keys through the voices do not have each of them made. */
+export function readSampleSoon() {
+  clearTimeout(soon)
+  soon = setTimeout(readSample, 200)
+}
+/** (Settings closed: it is not read any more.) */
+export const noSample = () => clearTimeout(soon)
+
 /** Reads a whole answer: its words, with code passed over. */
 export function readAnswer(id: string, markdown: string) {
   read(id, speakable(markdown))

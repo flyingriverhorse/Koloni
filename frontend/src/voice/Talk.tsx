@@ -3,9 +3,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Heard } from '../api/types'
 import { useApp } from '../state/store'
 import { type Listening, listen } from './listen'
+import { MicChoice } from './MicChoice'
 import { reader, ready, stopReading, useVoice } from './voice'
 import { askForModels } from './VoiceControls'
-import { MicChoice } from './VoiceSettings'
 
 const UNSURE =
   'What was heard over the reading may be the voice that reads, so it was not sent. It is in the box: send it if you said it.'

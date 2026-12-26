@@ -1,87 +1,31 @@
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
 import { Cell, type CellFill, type CellTone } from '../Cell'
 import { type GuidePlace } from '../guide'
 import { Hint } from '../Hint'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
-/**
- * A row of a section kept by an endpoint of its own (0.1.11: the app's flags - Answer in, the compaction, …): saved by
- * the section's Save after its `PATCH /api/settings`, named by its label in the save bar.
- */
-export interface Other {
-  name: string
-  changed: boolean
-  /** What is typed cannot be sent. */
-  bad: boolean
-  save: () => Promise<void>
-}
-
-/**
- * One section of Settings (or a group of the Project page), as its hook keeps it: what its Save sends (`P`: the app's
- * values, or a project's) and the rows it saves through their own endpoints (`others`), whether that can be sent,
- * whether anything of it is not saved yet, and its fields. Every section's hook is called each time, so what is typed
- * in one stays while another is shown.
- */
-export interface Part<P extends object = ProjectSettingsValues> {
-  patch: P
+/** A group of the Project page, as its hook keeps it: what the page's Save sends, whether that can be sent, whether
+ *  anything of it is not saved yet, and its fields. */
+export interface Part {
+  patch: ProjectSettingsValues
   valid: boolean
   changed: boolean
   view: ReactNode
-  others?: Other[]
 }
 
-/** A section whose Save sends `patch` (and its `others`): changed when there is anything to send, or when something of
- *  it cannot be sent. */
-export const part = <P extends object = ProjectSettingsValues>(
-  patch: P,
-  valid: boolean,
-  view: ReactNode,
-  more: Partial<Part<P>> = {},
-): Part<P> => {
-  const others = more.others ?? []
-  const sendable = valid && others.every(one => !one.bad)
-  return {
-    ...more,
-    patch,
-    valid: sendable,
-    changed: !sendable || Object.keys(patch).length > 0 || others.some(one => one.changed),
-    view,
-  }
-}
+/** A group whose part of the Save is `patch`: changed when there is anything to send, or when it cannot be sent. */
+export const part = (patch: ProjectSettingsValues, valid: boolean, view: ReactNode): Part => ({
+  patch,
+  valid,
+  changed: !valid || Object.keys(patch).length > 0,
+  view,
+})
 
 /** Enter in a field of what saves itself (a list inside a section's form): never the section's Save. A textarea keeps
  *  its new line. */
 export const noSubmit = (event: KeyboardEvent) => {
   if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
 }
-
-export type Setter<T> = (value: T) => void
-
-/**
- * A field as typed, from what is saved (`saved`). Where that changes elsewhere - the level menu, a card, another page,
- * the event every chat is told - a field not touched since takes the new value: a Save never sends an old one back over
- * it. A field typed in keeps what was typed (shown as not saved where it differs).
- */
-export function useField<T>(saved: T): [T, Setter<T>] {
-  const [field, setField] = useState({ base: saved, now: saved })
-  if (field.base !== saved) {
-    const next = { base: saved, now: field.now === field.base ? saved : field.now }
-    setField(next)
-    return [next.now, now => setField(was => ({ ...was, now }))]
-  }
-  return [field.now, now => setField(was => ({ ...was, now }))]
-}
-
-/** A whole number from `min` to `max` as typed, else undefined: nothing else is sent. */
-export function within(text: string, min: number, max: number): number | undefined {
-  return /^\d+$/.test(text.trim()) && Number(text) >= min && Number(text) <= max ? Number(text) : undefined
-}
-/** The same, where empty is no limit (null). */
-export const limitOf = (text: string, max: number) => (text.trim() === '' ? null : within(text, 1, max))
-export const typed = (value: number | null | undefined) => (value == null ? '' : String(value))
-/** Sent only where it can be and is not what is saved. */
-export const sent = <K extends string, T>(key: K, value: T | undefined, kept: T) =>
-  value !== undefined && value !== kept ? ({ [key]: value } as Record<K, T>) : {}
 
 /**
  * Where a setting's value comes from (0.1.10's Settings), as its cell says it: yours - not its default - (full
@@ -153,17 +97,6 @@ export const Marked = ({ from, children }: { from: From | null; children: ReactN
   </div>
 )
 
-/**
- * A section's head (0.1.10): its name, then what it does now in one sentence - made from the values as they stand on
- * the page, so it changes as they are changed. Its name takes the focus where a link or Ctrl+K opens the section.
- */
-export const Said = ({ title, children }: { title: string; children: ReactNode }) => (
-  <>
-    <h2 tabIndex={-1}>{title}</h2>
-    <p className="set-said">{children}</p>
-  </>
-)
-
 /** What the cells mean, once under a section. */
 export const Legend = () => (
   <p className="set-legend muted">
@@ -174,58 +107,6 @@ export const Legend = () => (
     ))}
   </p>
 )
-
-/**
- * The settings few change, folded under More (the user, 26 Nov: "under an expander, not deleted"): a button that says
- * how many there are and names what of them is yours (`set`) - a folded value is never unsaid. Closed unless asked
- * open (a link, Ctrl+K - each time with a new count). `bad`: a value in it cannot be saved - it opens and stays open,
- * saying so, so the field that says why is in sight while Save is off, and is not shut under the cursor once it is fixed.
- */
-export function More({
-  label = 'More',
-  count,
-  set,
-  bad = false,
-  asked,
-  children,
-}: {
-  label?: string
-  count: number
-  set: string[]
-  bad?: boolean
-  asked?: number
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(asked !== undefined)
-  const [seen, setSeen] = useState(asked)
-  if (asked !== seen) {
-    setSeen(asked)
-    if (asked !== undefined) setOpen(true)
-  }
-  if (bad && !open) setOpen(true)
-  const id = useId()
-  return (
-    <div className="set-more">
-      <button
-        type="button"
-        className="link-btn set-more-button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => !bad && setOpen(!open)}
-      >
-        {label}{' '}
-        <span className="muted">
-          · {count} setting{count === 1 ? '' : 's'},{' '}
-          {set.length ? `${set.length} yours: ${set.join(', ')}` : 'all at their defaults'}
-          {bad && ' - open while a value in it cannot be saved'}
-        </span>
-      </button>
-      <div id={id} className="set-more-rows" hidden={!open}>
-        {children}
-      </div>
-    </div>
-  )
-}
 
 /**
  * A section's Save (0.1.10): a bar at the foot of the section only while something in it is changed, saying what - or

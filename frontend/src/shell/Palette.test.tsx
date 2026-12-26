@@ -237,18 +237,18 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
   // a section of the settings (the app's since 0.1.11) - the focus on its heading, not given back to the box under it
   await pick('memory and web')
-  expect(screen.getByRole('form', { name: 'Memory and web' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Memory and web' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
   await new Promise(resolve => requestAnimationFrame(resolve))
   expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
   // a conversation, by its name: it is opened on the canvas
   await pick('tidy')
   await waitFor(() => expect(asked).toContain('/api/conversations/c2?turns=40'))
-  expect(screen.queryByRole('form', { name: 'Memory and web' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Memory and web' })).not.toBeInTheDocument()
   expect(await screen.findByLabelText('Message')).toBeInTheDocument()
 })
 
-test('a section picked while the settings are open is shown, and what is not saved in another stays', async () => {
+test('a section picked while the settings are open is shown, and what was typed in another is saved as it is left', async () => {
   render(<App />)
   await screen.findByLabelText('Message')
   await userEvent.click(
@@ -259,16 +259,17 @@ test('a section picked while the settings are open is shown, and what is not sav
       name: /^Limits and money/,
     }),
   )
-  await userEvent.type(screen.getByLabelText('At most this many agents at work'), '3')
+  await userEvent.click(screen.getByRole('button', { name: /^Rarely needed/ }))
+  await userEvent.type(screen.getByLabelText('Agents at work, all chats together'), '3')
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'notifications{Enter}')
-  expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
-  await userEvent.click(
-    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
-      name: /^Limits and money/,
-    }),
+  expect(screen.getByRole('heading', { name: 'When you’re asked' })).toBeInTheDocument()
+  await waitFor(() =>
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      '/api/settings',
+      expect.objectContaining({ method: 'PATCH', body: '{"max_agents":3}' }),
+    ),
   )
-  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('3')
 })
 
 test('a section of the settings picked over a page picked before leaves that page as it was: what is written in it stays; ⚙ opens the settings on their first section again', async () => {
@@ -284,7 +285,7 @@ test('a section of the settings picked over a page picked before leaves that pag
   const instructions = screen.getByRole('textbox', { name: 'Instructions' })
   await userEvent.type(instructions, ' Not saved yet.')
   await pick('notifications')
-  expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'When you’re asked' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Close settings' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions Not saved yet.")
   await userEvent.click(

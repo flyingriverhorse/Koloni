@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Storage } from '../api/types'
 import { when } from '../canvas/turns'
+import { OPEN_CANVAS } from '../git/scm'
+import { useApp } from '../state/store'
 import { useConfirm } from './Confirm'
 
 /**
@@ -30,12 +32,23 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
         api.post(`/merges/${mergeId}/reject`).then(onChanged, err => setError(errorText(err)))
       },
       'Keep it',
+      true,
     )
+  /** On the canvas, where its card is: Settings closes. */
+  const openChat = (id: string) =>
+    useApp
+      .getState()
+      .openConversation(id)
+      .then(
+        () => void window.dispatchEvent(new Event(OPEN_CANVAS)),
+        (err: unknown) => setError(errorText(err)),
+      )
   return (
-    <section className="choice-note" aria-label="Kept copies">
+    <section className="st-card" aria-label="Kept copies">
+      <h3>Work kept for your word</h3>
       <p>
-        {kept.length === 1 ? '1 copy is' : `${kept.length} copies are`} kept for your word (
-        {size === null ? 'size not counted' : `${size} MB`}): take one in on its card in its chat, or discard it here.
+        {kept.length === 1 ? '1 copy' : `${kept.length} copies`} ({size === null ? 'size not counted' : `${size} MB`}),
+        not in the project yet. Take one in on its card in its chat, or discard it here.
       </p>
       {size !== null && size > KEPT_WARN_MB && (
         <p role="alert" className="alert">
@@ -44,11 +57,31 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
       )}
       <ul>
         {kept.map(one => (
-          <li key={one.merge_id}>
-            {one.title} - {titleOf(one.agent)}, kept {when(one.kept_at)}{' '}
-            <button type="button" className="btn" onClick={() => discard(one.merge_id, one.title, one.agent)}>
-              Discard
-            </button>
+          <li key={one.merge_id} className="st-row">
+            <div>
+              <div className="st-name">{one.title}</div>
+              <p>
+                {titleOf(one.agent)}, kept {when(one.kept_at)}
+              </p>
+            </div>
+            <div className="st-control">
+              <button
+                type="button"
+                className="btn btn-small"
+                aria-label={`Open the chat of ${one.title}`}
+                onClick={() => void openChat(one.conversation_id)}
+              >
+                Open chat
+              </button>
+              <button
+                type="button"
+                className="btn btn-small"
+                aria-label={`Discard ${one.title}`}
+                onClick={() => discard(one.merge_id, one.title, one.agent)}
+              >
+                Discard
+              </button>
+            </div>
           </li>
         ))}
       </ul>

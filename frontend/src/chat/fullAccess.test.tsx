@@ -6,13 +6,13 @@ import type { ListedConversation, Project, Provider } from '../api/types'
 import { CommandRow } from '../commands/CommandRow'
 import { ModelsPage } from '../models/ModelsPage'
 import { ProviderLevel } from '../models/ProviderLevel'
-import { renderApp } from '../shell/appHarness'
 import { ConversationList } from '../shell/ConversationList'
 import { OpenChats } from '../shell/OpenChats'
 import { forgetFirstChat, pick } from '../state/firstChat'
 import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings, command, convState } from '../test-fixtures'
+import { openSettings } from '../test-settings'
 import { LevelMenu } from './LevelMenu'
 import { ELEVATED_SAID, FULL_ACCESS_CONFIRM, NOT_JUDGED, startLevel, startOf } from './levels'
 
@@ -142,16 +142,14 @@ test('a chat at Full access says so on its row in Chats, and on its folder’s t
   expect(screen.getByRole('tab', { name: /^docs/ })).not.toHaveTextContent('Full access')
 })
 
-test('Settings’ "A new chat starts with" has its level row again; Full access there is confirmed once', async () => {
+test('Settings’ "A new chat starts with" has its level row; Full access there asks first', async () => {
   useApp.setState({ providers: [] })
-  const onSave = vi.fn()
-  renderApp(onSave)
-  const group = screen.getByRole('group', { name: 'A new chat starts with' })
-  const row = within(group).getByLabelText('Permission level')
-  await userEvent.selectOptions(row, 'Full access')
+  const { sent } = await openSettings()
+  await userEvent.click(screen.getByRole('radio', { name: 'Full access' }))
+  expect(sent).toEqual([])
   await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use Full access' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ new_chat_mode: 'full_access' })
+  expect(sent).toEqual([['/settings', { new_chat_mode: 'full_access' }]])
+  vi.restoreAllMocks()
 })
 
 test('a provider’s own level: saved at once with its other settings, Full access confirmed once', async () => {

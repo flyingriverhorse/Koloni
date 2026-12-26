@@ -5,8 +5,8 @@ import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
+import { Settings } from '../shell/Settings'
 import { DEFAULTS, loadModels, useVoice, VOICE_KEY } from './voice'
-import { VoiceSettings } from './VoiceSettings'
 import {
   gone,
   mic,
@@ -53,6 +53,14 @@ const show = (conv: ConvState) => act(() => useApp.setState({ conv }))
 function page(conv: ConvState = opened) {
   useApp.setState({ conv, projectId: 'p' })
   render(<ChatPanel />)
+}
+/** Settings › Voice, what few need of it open. */
+function openVoice() {
+  const opened = render(
+    <Settings project={null} desktopAvailable onClose={() => {}} picked={{ section: 'voice', n: 1 }} />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Rarely needed/ }))
+  return opened
 }
 const box = () => screen.getByLabelText<HTMLTextAreaElement>('Message')
 const dictate = () => screen.getByRole('button', { name: 'Dictate' })
@@ -330,16 +338,16 @@ test('without the models each voice button opens the window that downloads them:
 })
 
 test('Settings › Voice: the models, the microphone, the voice, its rate and what is read, remembered in this browser', async () => {
-  render(<VoiceSettings />)
-  const panel = screen.getByRole('region', { name: 'Voice' })
-  expect(panel).toHaveTextContent('KOLONİ keeps no sound.')
+  openVoice()
+  const panel = screen.getByRole('region', { name: 'Settings' })
+  expect(panel).toHaveTextContent('No sound leaves this computer, and KOLONİ keeps none.')
   expect(panel).not.toHaveTextContent(/online|Gemini|Pitch/)
   const voice = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Voice' })
   expect(voice.options).toHaveLength(22)
   await userEvent.selectOptions(voice, 'Voice 4')
   await screen.findByRole('option', { name: 'Desk microphone' })
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
-  await userEvent.click(screen.getByLabelText(/^Whole answer/))
+  await userEvent.click(screen.getByRole('radio', { name: 'The whole answer' }))
   expect(JSON.parse(localStorage.getItem(VOICE_KEY) ?? '{}')).toMatchObject({ voice: 3, mic: 'desk', mode: 'whole' })
   await userEvent.click(screen.getByRole('button', { name: 'Listen' }))
   await settle()
@@ -352,7 +360,7 @@ test('Settings › Voice: the models, the microphone, the voice, its rate and wh
 const says = () => server.requests.filter(r => String(r.body?.text).startsWith('This is how')).map(r => r.body)
 
 test('another voice is heard at once, and another rate once the slider is let go: one sample at a time, the last one', async () => {
-  render(<VoiceSettings />)
+  openVoice()
   const voice = screen.getByRole('combobox', { name: 'Voice' })
   // (In one go: on a slow machine two of userEvent's are further apart than the rest that has a sample made.)
   fireEvent.change(voice, { target: { value: '1' } })
@@ -377,7 +385,7 @@ test('after the ten voices come those mixed of two, each told of which; the last
   vi.resetModules()
   const { useVoice: again } = await import('./voice')
   expect(again.getState().voice).toBe(21)
-  render(<VoiceSettings />)
+  openVoice()
   const voice = screen.getByRole('combobox', { name: 'Voice' })
   const names = within(voice)
     .getAllByRole('option')
@@ -390,12 +398,12 @@ test('after the ten voices come those mixed of two, each told of which; the last
 })
 
 test('Settings closed right after a choice read nothing any more; Listen pressed right after one reads it once', async () => {
-  const { unmount } = render(<VoiceSettings />)
+  const { unmount } = openVoice()
   fireEvent.change(screen.getByRole('combobox', { name: 'Voice' }), { target: { value: '3' } })
   unmount()
   await act(() => new Promise(resolve => setTimeout(resolve, 250)))
   expect(says()).toEqual([])
-  render(<VoiceSettings />)
+  openVoice()
   fireEvent.change(screen.getByRole('combobox', { name: 'Voice' }), { target: { value: '4' } })
   fireEvent.click(screen.getByRole('button', { name: 'Listen' }))
   await act(() => new Promise(resolve => setTimeout(resolve, 250)))
@@ -404,7 +412,7 @@ test('Settings closed right after a choice read nothing any more; Listen pressed
 
 test('a sample that cannot be read says why; without the voice on this computer nothing plays and it says what to download', async () => {
   server.refuse['/voice/say'] = { status: 503, detail: 'The voice failed: no room.' }
-  render(<VoiceSettings />)
+  openVoice()
   await userEvent.click(screen.getByRole('button', { name: 'Listen' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('The voice failed: no room.')
   act(() => useVoice.setState({ models: modelsOf({ state: 'none' }) }))
@@ -418,7 +426,7 @@ const trying = () => screen.getByRole('group', { name: 'Try the microphone' })
 const tryIt = () => userEvent.click(screen.getByRole('button', { name: 'Try the microphone' }))
 
 test('trying the microphone shows how loud it comes and the words as they are written, and sends nothing to a chat', async () => {
-  render(<VoiceSettings />)
+  openVoice()
   await tryIt()
   const meter = () => screen.getByRole<HTMLMeterElement>('meter', { name: 'Microphone level' })
   expect(meter().getAttribute('aria-valuetext')).toBe('hears nothing')
@@ -433,11 +441,11 @@ test('trying the microphone shows how loud it comes and the words as they are wr
   await userEvent.click(screen.getByRole('button', { name: 'Stop trying' }))
   expect(mic.closed).toBe(1)
   expect(screen.queryByRole('meter')).toBeNull()
-  expect(server.requests.filter(r => !/^\/voice\/(listen|hear|models$)/.test(r.path))).toEqual([])
+  expect(server.requests.filter(r => r.method !== 'GET' && !/^\/voice\/(listen|hear)/.test(r.path))).toEqual([])
 })
 
 test('a try ends after 15 seconds without a word, not while the model opens; another microphone takes over in it', async () => {
-  render(<VoiceSettings />)
+  openVoice()
   await tryIt()
   await settle()
   const start = Date.now()
@@ -464,7 +472,7 @@ test('a try ends after 15 seconds without a word, not while the model opens; ano
 
 test('a try ends a talk that is on; one that cannot begin says why; without its model it says what to download', async () => {
   page()
-  render(<VoiceSettings />)
+  openVoice()
   await userEvent.click(screen.getByRole('button', { name: 'Talk' }))
   await settle()
   await tryIt()
@@ -482,10 +490,10 @@ test('a try ends a talk that is on; one that cannot begin says why; without its 
 })
 
 test('whether any words cut the reading, or only those to stop, goes with the sound', async () => {
-  render(<VoiceSettings />)
+  openVoice()
   await tryIt()
   await speak()
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Let me interrupt while it reads/ }))
+  await userEvent.click(screen.getByRole('switch', { name: 'Let me interrupt while it reads' }))
   await speak()
   const sent = server.requests
     .filter(r => r.path.startsWith('/voice/hear'))
@@ -495,10 +503,9 @@ test('whether any words cut the reading, or only those to stop, goes with the so
 })
 
 test('how long a talk waits is chosen and kept; a try of the microphone waits for nothing', async () => {
-  render(<VoiceSettings />)
-  const wait = screen.getByRole('combobox', { name: /^How long it waits when you pause/ })
-  expect(wait).toHaveDisplayValue('Normal (1.5 s)')
-  await userEvent.selectOptions(wait, 'Long (2.5 s)')
+  openVoice()
+  expect(screen.getByRole('radio', { name: 'Normal, 1.5 s' })).toBeChecked()
+  await userEvent.click(screen.getByRole('radio', { name: 'Long, 2.5 s' }))
   expect(JSON.parse(localStorage.getItem(VOICE_KEY)!)).toMatchObject({ pause: 2.5 })
   await tryIt()
   await speak()
@@ -507,14 +514,14 @@ test('how long a talk waits is chosen and kept; a try of the microphone waits fo
 
 test('Written down by: what is chosen goes to KOLONİ, what the card needs is downloaded there alone, and what writes is said', async () => {
   server.models = withCard({ state: 'none' }, { why: 'what the graphics card needs is not downloaded' })
-  render(<VoiceSettings />)
-  const group = () => screen.getByRole('group', { name: 'Written down by' })
+  openVoice()
+  const group = () => document.getElementById('set-row-writer')!
   const status = () => within(group()).getByRole('status')
+  await waitFor(() => expect(group()).toBeInTheDocument())
   await waitFor(() =>
     expect(status()).toHaveTextContent('The processor writes: what the graphics card needs is not downloaded.'),
   )
-  const choice = screen.getByRole('combobox', { name: /^Written down by/ })
-  expect(choice).toHaveDisplayValue('Automatic')
+  expect(screen.getByRole('radio', { name: 'Automatic' })).toBeChecked()
   const sent = () => server.requests.filter(r => r.method !== 'GET').map(r => [r.method, r.path, r.body])
   expect(sent()).toEqual([]) // (never by itself)
 
@@ -522,7 +529,7 @@ test('Written down by: what is chosen goes to KOLONİ, what the card needs is do
   await userEvent.click(screen.getByRole('button', { name: 'Download: Writes down on the graphics card' }))
   await waitFor(() => expect(status()).toHaveTextContent('The graphics card writes, from the next time you talk.'))
   server.models = withCard({}, { choice: 'card', why: 'no room on it', failed: true })
-  await userEvent.selectOptions(choice, 'Graphics card')
+  await userEvent.click(screen.getByRole('radio', { name: 'Graphics card' }))
   await waitFor(() => expect(status()).toHaveTextContent('The processor writes: no room on it.'))
   server.models = withCard({}, { choice: 'card', by: 'card', card: 'NVIDIA GeForce RTX 5070 Ti' })
   await userEvent.click(screen.getByRole('button', { name: 'Try the graphics card again' }))
@@ -560,16 +567,14 @@ test('the window that Talk opens asks for the two parts it needs, never the grap
 })
 
 test('where KOLONİ has no library for this computer the processor writes, and it says why', async () => {
-  render(<VoiceSettings />)
+  openVoice()
   expect(await screen.findByText('The processor writes: no library for this computer.')).toBeInTheDocument()
-  const choice = screen.getByRole('combobox', { name: /^Written down by/ })
-  expect(choice).toBeDisabled()
-  expect(choice).toHaveDisplayValue('Processor')
+  expect(screen.getByRole('radio', { name: 'Processor' })).toBeDisabled()
 })
 
 test('where what runs the models is not installed, Settings say so', () => {
   useVoice.setState({ models: modelsOf({}, {}, false) })
-  render(<VoiceSettings />)
+  openVoice()
   expect(screen.getByRole('note')).toHaveTextContent('is not installed with KOLONİ')
   expect(screen.getByRole('button', { name: 'Listen' })).toBeDisabled()
 })

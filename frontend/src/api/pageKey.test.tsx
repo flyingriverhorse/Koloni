@@ -139,8 +139,10 @@ test('Make a new link: this page keeps the new key, and what it had asked with t
   const user = userEvent.setup()
   render(<PageLink />)
   const part = () => screen.getByRole('region', { name: 'The link to KOLONİ' })
-  expect(within(part()).getByRole('button', { name: 'Make a new link' })).toHaveAccessibleDescription(NEW_NOTE)
   await user.click(within(part()).getByRole('button', { name: 'Make a new link' }))
+  const asked = within(part()).getByRole('alertdialog')
+  expect(asked).toHaveTextContent(NEW_NOTE)
+  await user.click(within(asked).getByRole('button', { name: 'Make a new link' }))
   // The server has the new key before the page does: what the page asks in between is refused on the old one.
   const between = api.get('/projects')
   answer(new Response('{"key":"new"}'))

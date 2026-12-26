@@ -1,6 +1,7 @@
 import type { Folders } from '../api/types'
 import { GUIDE } from './guide'
 import { Hint } from './Hint'
+import { Fold } from './settings/Fold'
 
 export type Access = 'read' | 'write'
 export interface FolderRow {
@@ -32,14 +33,16 @@ interface Props {
   shared: Folders | null
   /** Why they could not be read, if they could not. */
   sharedError: string | null
+  open: boolean
+  onOpen: (open: boolean) => void
 }
 
 /** What a CLI is given of the folders a chat may also use (`_add_dirs`): said where those folders are set. */
 export const GIVEN =
   'A CLI run as a session uses these with KOLONİ’s tools, as set here. Run Native, it is told of them, and its own check, not KOLONİ, holds it to them: Claude Code is handed the read and write ones, Codex and agy too at Full auto, Copilot none; no CLI is handed a folder to Read, nor any folder on a branch of its own. At Full access nothing holds a Native CLI to them.'
 
-/** Settings › Your data: the places KOLONİ's own file tools never open at Full auto, in every project. */
-export function FoldersSection({ shared, sharedError }: Props) {
+/** Settings › Your data: the places KOLONİ's own file tools never open at Full auto, in every project; folded. */
+export function FoldersSection({ shared, sharedError, open, onOpen }: Props) {
   return (
     <>
       {sharedError && (
@@ -48,33 +51,32 @@ export function FoldersSection({ shared, sharedError }: Props) {
         </div>
       )}
       {shared && (
-        <>
-          <h3 className="kicker">Always blocked</h3>
-          <details className="more">
-            <summary>
-              {shared.never.length} places KOLONİ’s own file tools never open at Full auto: where your secrets are kept
-              and KOLONİ itself; a file step in the system’s folders goes to its judge
-            </summary>
-            <ul className="folder-rows folder-never" aria-label="Always blocked">
+        <Fold open={open} onOpen={onOpen} label={`Places KOLONİ’s own file tools never open (${shared.never.length})`}>
+          <section className="st-card" aria-label="Always blocked">
+            <h3>
+              Always blocked{' '}
+              <Hint doc={GUIDE.neverOpened}>
+                A folder that holds KOLONİ (the Desktop, say) can still be listed: KOLONİ stays closed in it, and only
+                KOLONİ’s own tools work there - no CLI is given the folder. At Full auto KOLONİ’s file tools never open
+                a secret (.env, keys, credentials) outside the project; one inside it goes to Full auto’s judge, each
+                time - no card. At Full access only KOLONİ’s own places, shares, devices and the running system’s
+                folders stay closed. A script that does not name a secret is not seen, and a CLI run Native goes by its
+                own check, not by this list. The list is KOLONİ’s own and cannot be changed here.
+              </Hint>
+            </h3>
+            <p>
+              Where your secrets are kept, and KOLONİ itself: never opened at Full auto. Nor any folder that holds one
+              of them, your home folder or a drive’s root. A file step in the system’s folders goes to its judge.
+            </p>
+            <ul className="st-never" aria-label="Always blocked">
               {shared.never.map(place => (
-                <li key={place.path} className="muted">
+                <li key={place.path}>
                   <span className="mono">{place.path}</span> - {place.why}
                 </li>
               ))}
             </ul>
-          </details>
-          <span className="choice-note">
-            Nor any folder that holds one of them, your home folder or a drive’s root.{' '}
-            <Hint doc={GUIDE.neverOpened}>
-              A folder that holds KOLONİ (the Desktop, say) can still be listed: KOLONİ stays closed in it, and only
-              KOLONİ’s own tools work there - no CLI is given the folder. At Full auto KOLONİ’s file tools never open a
-              secret (.env, keys, credentials) outside the project; one inside it goes to Full auto’s judge, each time -
-              no card. At Full access only KOLONİ’s own places, shares, devices and the running system’s folders stay
-              closed. A script that does not name a secret is not seen, and a CLI run Native goes by its own check, not
-              by this list. The list is KOLONİ’s own and cannot be changed here.
-            </Hint>
-          </span>
-        </>
+          </section>
+        </Fold>
       )}
     </>
   )

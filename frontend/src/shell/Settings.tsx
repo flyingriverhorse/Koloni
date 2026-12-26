@@ -1,38 +1,32 @@
-import { X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { MagnifyingGlass, X } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Budget, Folders, Project, Storage } from '../api/types'
-import {
-  APP_MOVED,
-  APP_OLD_NAMES,
-  APP_SECTIONS,
-  type AppPlace,
-  type AppSection,
-  AppSections,
-  type Saved,
-} from './AppSections'
-import { Backup } from './Backup'
-import { FoldersSection } from './Folders'
-import { KeptCopies } from './KeptCopies'
-import { PageLink } from './PageLink'
+import { loadSettings } from '../state/settings'
+import { loadModels } from '../voice/voice'
 import { isPagePlace, PAGE_PLACES, type PagePlace } from './ProjectPage'
-import { Said } from './sections/part'
-import { dataSaid } from './sections/said'
-import { VoiceSettings } from '../voice/VoiceSettings'
+import { APP_MOVED, APP_OLD_NAMES, APP_SECTIONS, type AppPlace, type AppSection, nameOf } from './sectionNames'
+import { Found, SectionBody, Title } from './settings/Body'
+import { DataBody } from './settings/DataBody'
+import { SETTINGS } from './settings/list'
+import { Nav } from './settings/Nav'
+import { type OwnPath, readOwn } from './settings/now'
+import { Picture } from './settings/pictures'
+import { undo, useSaves } from './settings/saves'
+import { focusRow, rowId } from './settings/SettingRow'
+import { findSettings, useValues } from './settings/values'
+import { shortOf } from './settings/words'
 
-export { APP_SECTIONS }
-
-/** Where Settings may be asked to open (Ctrl+K, a link): a section, a place in one (its More), or a place of the
- *  Project page - which opens in its own window over the chat (`ProjectWindow`, 0.1.11), not in Settings. */
+/** Where Settings may be asked to open (Ctrl+K, a link): a section, a place in one by its old name, or a place of the
+ *  Project page - which opens in its own window over the chat (`ProjectWindow`), not in Settings. */
 export type SettingsPlace = AppSection | AppPlace | PagePlace
 
-/** Ctrl+K's settings: each section by its name, found by a name it had before too; each section folded into another,
- *  by its old name after the one it is in now, opening it where it is (its More); and the Project page, with what moved
- *  onto it. */
+/** Ctrl+K's settings: each section by its name, found by a name it had before too; each part folded into another, by
+ *  its old name after the one it is in now; and the Project page, with what moved onto it. */
 export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: string; also?: string[] }[] => [
   ...Object.entries(APP_MOVED).map(([place, [section, old]]) => ({
     place: place as AppPlace,
-    name: `${APP_SECTIONS.find(([key]) => key === section)?.[1]} › ${old}`,
+    name: `${nameOf(section)} › ${old}`,
   })),
   ...(project ? PAGE_PLACES : []),
   ...APP_SECTIONS.map(([place, name]) => ({ place, name, also: APP_OLD_NAMES[place] })),
@@ -45,110 +39,287 @@ interface Props {
   project: Project | null
   /** Whether this system can show a desktop notification at all. */
   desktopAvailable: boolean
-  /** This month's spend against the budget, as last read: its currency, and whether the budget is enforced. */
+  /** This month's spend against the budget, as last read. */
   spend?: Budget | null
   /** A place asked for, each time with a new count: Settings shows it. */
   picked?: { section: SettingsPlace; n: number }
   onClose: () => void
 }
 
-/**
- * Settings (0.1.11, "Settings in one place"): one list of sections, the same in every project and chat - no levels. A
- * chat keeps only its own permission level, Plan first and model (under the message box); what belongs to one project is its
- * Project page, in a window of its own over the chat (`ProjectWindow`): a link here to it opens that over Settings,
- * which stays as it is under it.
- */
-export function Settings({ project, onClose, picked, desktopAvailable, spend }: Props) {
-  // (It opens on its first section, How agents work, as ⚙ and Ctrl+K's Settings do.)
+/** Each of the settings kept by endpoints of their own, once. */
+const OWN: OwnPath[] = [...new Set(SETTINGS.flatMap(one => one.path ?? []))]
+
+/** What is shown: a section or what a search finds, what of them is unfolded, and the row gone to. */
+function useWhere(picked: Props['picked']) {
+  // (It opens on its first section, as ⚙ and Ctrl+K's Settings do.)
   const [section, setSection] = useState<AppSection>('agents')
-  // A section's More, asked open (Ctrl+K's old names, a link): each time with a new count.
-  const [more, setMore] = useState<{ section: Saved; n: number } | undefined>(undefined)
-  const go = (place: SettingsPlace) => {
-    if (isSection(place)) setSection(place)
-    else if (!isPagePlace(place)) {
-      const moved: readonly [Saved, string] | undefined = APP_MOVED[place]
-      // (A place no longer there - "checks", When the work is done, gone in 0.2.0 - opens Settings at its top.)
-      if (!moved) return setSection('agents')
-      const [at] = moved
-      setSection(at)
-      setMore(was => ({ section: at, n: (was?.n ?? 0) + 1 }))
-    }
+  const [words, setWords] = useState('')
+  const [mine, setMine] = useState(false)
+  const [open, setOpen] = useState<Partial<Record<AppSection, boolean>>>({})
+  const [lit, setLit] = useState<{ key: string; n: number } | null>(null)
+  const show = (at: AppSection) => {
+    setSection(at)
+    setWords('')
+    setMine(false)
+    setLit(null)
+  }
+  const unfold = (at: AppSection, on = true) => setOpen(was => ({ ...was, [at]: on }))
+  const go = (key: string) => {
+    const setting = SETTINGS.find(one => one.key === key)!
+    show(setting.section)
+    if (!setting.group) unfold(setting.section)
+    setLit(was => ({ key, n: (was?.n ?? 0) + 1 }))
+  }
+  const place = (at: SettingsPlace) => {
+    if (isPagePlace(at)) return
+    if (isSection(at)) return show(at)
+    const moved: readonly [AppSection, string, string?] | undefined = APP_MOVED[at]
+    // (A place no longer there - "checks", gone in 0.2.0 - opens Settings at its top.)
+    if (!moved) return show('agents')
+    if (moved[2]) return go(moved[2])
+    show(moved[0])
+    unfold(moved[0])
   }
   const [asked, setAsked] = useState<number | undefined>(undefined)
   if (picked && picked.n !== asked) {
     setAsked(picked.n)
-    go(picked.section)
+    place(picked.section)
   }
-  const ofPage = picked !== undefined && isPagePlace(picked.section)
-  const body = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    // A place asked for (a link, Ctrl+K): the focus goes to its section's heading - not under the Project page's window.
-    if (asked === undefined || ofPage) return
-    const heading = Array.from(body.current?.querySelectorAll<HTMLElement>('h2') ?? []).find(
-      one => !one.closest('[hidden]'),
-    )
-    heading?.focus({ preventScroll: true })
-  }, [asked, ofPage])
+  return { section, words, setWords, mine, setMine, open, unfold, lit, show, go, asked }
+}
 
+/** What KOLONİ's data takes, and the places its file tools never open; the first counted again as Your data is shown. */
+function useData(shown: boolean) {
+  const [storage, setStorage] = useState<Storage | null>(null)
+  const [shared, setShared] = useState<Folders | null>(null)
+  const [sharedError, setSharedError] = useState<string | null>(null)
+  const count = useCallback(
+    () =>
+      void api.get<Storage>('/storage').then(
+        read => setStorage(read),
+        () => setStorage(null),
+      ),
+    [],
+  )
+  useEffect(count, [count, shown])
+  useEffect(() => {
+    api.get<Folders>('/folders').then(setShared, err => setSharedError(errorText(err)))
+  }, [])
+  return { storage, count, shared, sharedError }
+}
+
+/** The app's settings, read again where they were not: why they could not be. */
+function useRead(there: boolean) {
+  const [error, setError] = useState<string | null>(null)
+  const read = useCallback(() => {
+    setError(null)
+    loadSettings().catch((err: unknown) => setError(errorText(err)))
+  }, [])
+  useEffect(() => {
+    if (!there) read()
+  }, [there, read])
+  useEffect(() => {
+    OWN.forEach(path => void readOwn(path))
+    void loadModels()
+  }, [])
+  return { error, read }
+}
+
+/** What was just saved, with its Undo - until that is used, it is closed or the next one comes. */
+function Toast() {
+  const said = useSaves(s => s.said)
+  // (Changed again since - here or on another page: there is nothing to take back.)
+  const { values } = useValues()
+  const back = said?.undo && values[said.undo.setting.key] === said.undo.left
   return (
-    <section className="settings-page" aria-label="Settings">
-      <div className="settings-head">
-        <h2>Settings</h2>
-        <span className="muted settings-order">
-          The same in every project and chat. A chat keeps only its own permission level, Plan first and model.
-        </span>
-        <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
-          <X size={14} />
+    <div role={said?.bad ? 'alert' : 'status'} className={said ? 'memory-toast st-toast' : undefined}>
+      {said && (
+        <>
+          <span>{said.text}</span>
+          {back && (
+            <button type="button" onClick={undo}>
+              Undo
+            </button>
+          )}
+          <button type="button" aria-label="Close this note" onClick={() => useSaves.setState({ said: null })}>
+            ×
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Not read: what is wrong, and another try. */
+const Unread = ({ section, error, read }: { section: AppSection; error: string | null; read: () => void }) => (
+  <section aria-label={nameOf(section)}>
+    <Title name={nameOf(section)}>{error ? 'Nothing of it can be changed until it is read.' : 'Reading it…'}</Title>
+    {error && (
+      <div className="st-unread" role="alert">
+        <span>The settings could not be read: {error}</span>
+        <button type="button" className="btn" onClick={read}>
+          Try again
         </button>
       </div>
-      <div className="settings-panel" ref={body}>
-        <AppSections
-          section={section}
-          onSection={setSection}
-          project={project}
-          spend={spend}
-          desktopAvailable={desktopAvailable}
-          more={more}
-        >
-          {/* (Made when shown: it keeps nothing typed, each choice is kept as it is made.) */}
-          {section === 'voice' && <VoiceSettings />}
-          <div hidden={section !== 'data'}>
-            <YourData shown={section === 'data'} />
-          </div>
-        </AppSections>
+    )}
+  </section>
+)
+
+interface TopProps {
+  where: ReturnType<typeof useWhere>
+  /** How many are not their defaults. */
+  yours: number
+  onClose: () => void
+}
+
+const Top = ({ where: { words, setWords, mine, setMine }, yours, onClose }: TopProps) => (
+  <div className="st-top">
+    <h1>Settings</h1>
+    <small>The same in every project and chat</small>
+    <label className="st-find">
+      <MagnifyingGlass size={16} aria-hidden />
+      <input
+        className="input"
+        type="search"
+        aria-label="Find a setting"
+        placeholder="Find a setting"
+        value={words}
+        onChange={e => setWords(e.target.value)}
+        onKeyDown={e => e.key === 'Escape' && setWords('')}
+      />
+    </label>
+    <button type="button" className="btn" aria-pressed={mine} onClick={() => setMine(!mine)}>
+      What I changed ({yours})
+    </button>
+    <button type="button" className="icon-btn" aria-label="Close settings" onClick={onClose}>
+      <X size={14} />
+    </button>
+  </div>
+)
+
+/**
+ * Settings (26 Dec 2026): the sections on the left, each with how it stands; its settings in the middle, each saved as
+ * it is changed, with Undo; on the right a picture of what they do. The same in every project and chat: a chat keeps
+ * only its own level, Before the work starts and model, and what belongs to one project is its Project page, in a
+ * window of its own (`ProjectWindow`).
+ */
+export function Settings({ project, onClose, picked, desktopAvailable, spend = null }: Props) {
+  const where = useWhere(picked)
+  const { section, words, mine, lit, show, go, open, unfold } = where
+  const { values, now } = useValues()
+  const { error, read } = useRead(now.settings !== null)
+  const { storage, count, shared, sharedError } = useData(section === 'data')
+  const [hot, setHot] = useState<string | null>(null)
+  const [secrets, setSecrets] = useState(false)
+  const busy = useSaves(s => Object.values(s.going).some(Boolean))
+  const page = useRef<HTMLElement>(null)
+  const around = { desktop: desktopAvailable, spend }
+  const query = words.trim()
+  const looking = query !== '' || mine
+  useFocus(page, where, picked)
+  useAsked(go)
+
+  const rows = { values, now, around, lit: lit?.key ?? null }
+  // (Voice is this browser's, and Your data is read on its own: both are there without the server's settings.)
+  const there = now.settings !== null || (!looking && (section === 'voice' || section === 'data'))
+  const found = looking ? findSettings(query, mine, rows) : []
+  const look = (target: EventTarget) =>
+    setHot((target as HTMLElement).closest<HTMLElement>('[data-setting]')?.dataset.setting ?? null)
+
+  function middle() {
+    if (!there) return <Unread section={section} error={error} read={read} />
+    if (looking)
+      return (
+        <Found
+          {...rows}
+          found={found}
+          words={query}
+          mine={mine}
+          project={project !== null}
+          onOpenPart={(at, rare) => {
+            show(at)
+            if (rare) unfold(at)
+          }}
+        />
+      )
+    const folded = { open: !!open[section], onOpen: (on: boolean) => unfold(section, on) }
+    return section === 'data' ? (
+      <DataBody
+        storage={storage}
+        onStorage={count}
+        shared={shared}
+        sharedError={sharedError}
+        secrets={secrets}
+        onSecrets={setSecrets}
+        {...folded}
+      />
+    ) : (
+      <SectionBody key={section} {...rows} section={section} projectId={project?.id ?? null} {...folded} />
+    )
+  }
+
+  return (
+    <section className="st-page" aria-label="Settings" aria-busy={busy} ref={page}>
+      {/* (The honey of every full cell of the page.) */}
+      <svg width="0" height="0" className="st-defs" aria-hidden="true">
+        <linearGradient id="st-honey" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" />
+          <stop offset="1" />
+        </linearGradient>
+      </svg>
+      <Top where={where} yours={findSettings('', true, rows).length} onClose={onClose} />
+      <div className="st-grid">
+        <Nav
+          section={looking ? null : section}
+          onSection={at => {
+            show(at)
+            page.current?.scrollTo?.(0, 0)
+          }}
+          short={at => shortOf(at, { values, now, around, storage })}
+          project={project?.name ?? null}
+        />
+        <div className="st-middle" onPointerOver={e => look(e.target)} onFocus={e => look(e.target)}>
+          {middle()}
+        </div>
+        {there && (
+          <Picture
+            section={found[0]?.section ?? section}
+            {...rows}
+            go={go}
+            hot={hot}
+            storage={storage}
+            secrets={secrets}
+          />
+        )}
       </div>
+      <Toast />
     </section>
   )
 }
 
-/** Settings › Your data: a backup, what KOLONİ's data takes on this machine, and the places its own file tools never open - read once shown. */
-function YourData({ shown }: { shown: boolean }) {
-  // What KOLONİ's own data takes on this machine (0.1.0-hijyen): counted each time it is shown.
-  const [storage, setStorage] = useState<Storage | null>(null)
-  const [shared, setShared] = useState<Folders | null>(null)
-  const [sharedError, setSharedError] = useState<string | null>(null)
-  const count = () => api.get<Storage>('/storage').then(setStorage, () => setStorage(null))
+/** A place asked for (a link, Ctrl+K): the focus goes to its heading - not under the Project page's window; a setting
+ *  gone to: to its control. */
+function useFocus(
+  page: { current: HTMLElement | null },
+  { asked, lit }: ReturnType<typeof useWhere>,
+  picked: Props['picked'],
+) {
+  const ofPage = picked !== undefined && isPagePlace(picked.section)
   useEffect(() => {
-    if (!shown) return
-    count()
-    api.get<Folders>('/folders').then(setShared, err => setSharedError(errorText(err)))
-  }, [shown])
-  return (
-    <>
-      <Said title="Your data">{dataSaid(storage, shared ? shared.never.length : null)}</Said>
-      <Backup />
-      {storage && (
-        <p className="choice-note">
-          KOLONİ’s data: db {mb(storage.db_mb)} · backups {mb(storage.backups_mb)} · copies {mb(storage.copies_mb)} ·
-          logs {mb(storage.logs_mb)}
-        </p>
-      )}
-      {storage && <KeptCopies storage={storage} onChanged={count} />}
-      <PageLink />
-      <FoldersSection shared={shared} sharedError={sharedError} />
-    </>
-  )
+    if (asked === undefined || ofPage) return
+    page.current?.querySelector<HTMLElement>('.st-middle h2')?.focus({ preventScroll: true })
+  }, [asked, ofPage, page])
+  useEffect(() => {
+    if (lit) focusRow(lit.key)
+  }, [lit])
 }
 
-/** A size the server counted; "–" where it did not count it in time. */
-const mb = (value: number | null) => (value === null ? '–' : `${value} MB`)
+/** Full access asked for from where its row is not shown (an Undo): the page goes to it, where it is asked. */
+function useAsked(go: (key: string) => void) {
+  const asking = useSaves(s => s.asking)
+  const seen = useRef(asking)
+  useEffect(() => {
+    if (asking && asking !== seen.current && !document.getElementById(rowId(asking.setting.key))) go(asking.setting.key)
+    seen.current = asking
+  })
+}

@@ -3,6 +3,8 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll } from 'vitest'
 import { resetLookingForTests } from './api/looking'
 import { useScm } from './git/scm'
+import { useOwn } from './shell/settings/now'
+import { resetSavesForTests } from './shell/settings/saves'
 import { useSettings } from './state/settings'
 import { resetStoreForTests } from './state/store'
 import { useVoice } from './voice/voice'
@@ -19,6 +21,9 @@ beforeAll(() => {
   useScm.setState(useScm.getInitialState(), true)
   // (the app's settings, 0.1.11: not read yet)
   useSettings.setState(useSettings.getInitialState(), true)
+  // (and those kept by endpoints of their own, and what Settings had on its way)
+  useOwn.setState(useOwn.getInitialState(), true)
+  resetSavesForTests()
 })
 
 // React Flow reads a node's zoom from DOMMatrixReadOnly as its handles are measured again (the recipe board's
