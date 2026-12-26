@@ -72,6 +72,7 @@ def test_it_works_with_kolonis_tools_and_its_own_are_refused(agy_session, wait_r
                 "touches": {str(project_dir / "hello.py"): "x"},
             },
             {"tool": "view_file", "parameters": {"AbsolutePath": str(project_dir / "hello.py")}},
+            koloni("read_file", path="hello.py"),
             koloni("write_file", path="hello.py", content="print('hello')\n"),
             {"say": "Written."},
         ]
@@ -80,12 +81,15 @@ def test_it_works_with_kolonis_tools_and_its_own_are_refused(agy_session, wait_r
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert hello(project_dir) == "print('hello')\n"
-    # KOLONİ's own row for the write; its own tools' refusals are no work of the agent's
-    assert rows(snap) == [("write_file", "succeeded", "koloni")]
+    # KOLONİ's own rows for its tools; its own tools' refusals are no work of the agent's
+    assert rows(snap) == [
+        ("read_file", "succeeded", "koloni"),
+        ("write_file", "succeeded", "koloni"),
+    ]
     assert snap["agents"][0]["provider_mode"] == "session"
     seen = agy_session.record()
     answers = [json.loads(ran["out"]) for ran in seen["hooks"]]
-    assert [one["decision"] for one in answers] == ["deny", "deny", "allow"]
+    assert [one["decision"] for one in answers] == ["deny", "deny", "allow", "allow"]
     assert answers[0]["reason"] == USE_KOLONIS
     assert "--mode" not in seen["argv"] and SKIP not in seen["argv"]
     # not in the project: an empty folder of KOLONİ's, gone after

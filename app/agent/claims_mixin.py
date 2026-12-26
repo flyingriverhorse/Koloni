@@ -4,15 +4,18 @@ them, and their release when the agent or its turn stops.
 """
 
 import asyncio
-from typing import TYPE_CHECKING
+import re
+from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import select
 
 from app.agent.ctx import Ctx
+from app.agent.merge import _digest_now
 from app.db.models import Agent, Conversation, Run
 from app.teams.roles import title_of
 from app.teams.team import quoted
-from app.workspace import Workspace
+from app.toolbox.tools import MAX_LINE_CHARS
+from app.workspace import Workspace, WorkspaceError, sha256_text
 from app.workspace.claims import place
 
 if TYPE_CHECKING:
@@ -25,9 +28,138 @@ NEVER_ENDS = (
     "change is still to be made when you are done, say so in your report."
 )
 
+# After a wait: the change is not made over what the agent waited for has left.
+READ_AGAIN = (
+    "conflict: {name} has finished with {path}, and the file is not as you last read "
+    "it; read it again, then make your change"
+)
+# The same for a file the agent has not read (and that is there): nothing is said of what it read.
+READ_FIRST = (
+    "conflict: {name} has finished with {path}, and you have not read it as it is now; "
+    "read it again, then make your change"
+)
+# Without a wait: whoever changed the file since it was read was done before: nobody is named.
+NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then make your change"
+# ...and a file that is there and was not read in this answer: an earlier answer may have read it,
+# and another agent written it since.
+NOT_READ = (
+    "not written: {path} is there already and you have not read it in this answer; read it first "
+    "with read_file, then make your change"
+)
+# ...of which it read a part: the rest of it would be lost unseen. (A line cut short is never
+# shown whole: edit_file is the way there.)
+PART_READ = (
+    "not written: you have read only a part of {path} in this answer; read the rest of it too, or "
+    "change it with edit_file, which leaves the rest as it is"
+)
+# ...or read beside this very call.
+JUST_READ = (
+    "not written: you asked to read {path} in this same step, so you composed this before you saw "
+    "what it holds; look at it, then make your change"
+)
+# read_file's last line but one.
+SHOWING = re.compile(r"\[showing lines (\d+)-(\d+) of (\d+)\]")
+
+
+class Seen(NamedTuple):
+    """What an agent knows of a file: a digest of what it held then, and how far it was shown it
+    from line 1 on - None, all of it."""
+
+    digest: str | None
+    through: int | None = None
+
+
+def shown_through(shown: str, through: int) -> int | None:
+    """How far an agent shown a file up to line `through` knows it once read_file said `shown`;
+    None: to its end.
+    shortcut: only a read that goes on from there counts, not one that leaves a gap for later;
+    keep the ranges if a model is seen to read a file from its end."""
+    *rows, said, _form = shown.split("\n") if "\n" in shown else ("", "", "")
+    if (found := SHOWING.fullmatch(said)) is None:
+        return through
+    first, last, total = map(int, found.groups())
+    if first > through + 1:
+        return through
+    for n, row in enumerate(rows, first):
+        if len(row.partition("\t")[2]) > MAX_LINE_CHARS:  # (cut short)
+            return max(through, n - 1)
+    return None if max(last, through) == total else max(last, through)
+
 
 class ClaimsMixin:
     """File claims of `AgentRunner`: who holds which file, who waits, and their release."""
+
+    # --- what an agent has seen of a file --------------------------------------
+
+    @staticmethod
+    def _seen_as(ctx: Ctx, ws: Workspace, path: object) -> tuple[tuple[str, str], str] | None:
+        """A file as `_seen` knows it, and its path in `ws`: one of the project by its place there,
+        also where it is named by its full path in the agent's copy; one outside by where it leads.
+        None for what is no path the agent may name."""
+        if not isinstance(path, str):
+            return None
+        try:
+            target = ws.resolve(path)
+        except (WorkspaceError, ValueError, OSError):
+            return None
+        shown = ws.rel(target)
+        return place(ctx.folder, shown) or (("", str(target).casefold()), shown)
+
+    def _was_shown(
+        self: "AgentRunner", ctx: Ctx, key: tuple[str, str], digest: str | None, shown: str
+    ) -> None:
+        """read_file showed this agent `shown` of a file that held `digest`."""
+        mine = self._seen.setdefault(ctx.agent_id, {})
+        was = mine.get(key)
+        same = was is not None and was.digest == digest
+        if same and was.through is None:
+            return
+        mine[key] = Seen(digest, shown_through(shown, was.through or 0 if same else 0))
+        if ctx.agent_id in self._just_read:
+            self._just_read[ctx.agent_id].add(key)
+
+    def _known(self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str) -> Seen | None:
+        """What this agent knows of the file as it is now: all of it, where there is nothing in it
+        to lose (it is not there, or empty); None where it has not seen it so."""
+        found = self._seen_as(ctx, ws, path)
+        held = _digest_now(ws, found[1]) if found else None
+        if found is None or held in (None, sha256_text("")):
+            return Seen(held)
+        seen = self._seen.get(ctx.agent_id, {}).get(found[0])
+        return seen if seen is not None and seen.digest == held else None
+
+    def _look_first(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str, name: str, waited: str | None
+    ) -> str | None:
+        """Why a change is not made over what another agent left: the agent looks first. After a
+        wait (for `waited`) that goes for every change; without one, for a whole write - `edit_file`
+        is made on what the file holds now, or fails for not finding its piece. A file it has not
+        read in this answer too: it may remember it from an earlier one (seen live: three functions
+        of other chats gone). But for an agent with no read_file, which could not look."""
+        known, found = self._known(ctx, ws, path), self._seen_as(ctx, ws, path)
+        read = found is not None and found[0] in self._seen.get(ctx.agent_id, {})
+        if known is None and waited:
+            return (READ_AGAIN if read else READ_FIRST).format(name=waited, path=path)
+        if name != "write_file" or "read_file" not in set(ctx.tools) - self._off():
+            return None
+        if known is None:
+            return (NOT_AS_READ if read else NOT_READ).format(path=path)
+        if known.through is not None:
+            return PART_READ.format(path=path)
+        just = found is not None and found[0] in self._just_read.get(ctx.agent_id, ())
+        return JUST_READ.format(path=path) if just else None
+
+    def _wrote(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, path: str, name: str, known: Seen | None
+    ) -> None:
+        """This agent has just changed the file, of which it knew `known`: one written whole is all
+        its own; an edit shows nothing of the rest."""
+        found = self._seen_as(ctx, ws, path)
+        if found is None or name != "write_file" and known is None:
+            return
+        whole = name == "write_file" or known is not None and known.through is None
+        now = Seen(_digest_now(ws, found[1]), None if whole else 0)
+        self._seen.setdefault(ctx.agent_id, {})[found[0]] = now
 
     # --- who holds which file --------------------------------------------------
 

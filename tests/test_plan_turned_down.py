@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.agent.planning_mixin import IN_THEIR_WORDS, NO_WHY, TURNED_DOWN
+from app.agent.planning_mixin import IN_THEIR_WORDS, NO_WHY, TURNED_DOWN, TURNED_DOWN_TOO
 from app.db.models import Run
 from tests.conftest import Gate
 from tests.test_agree_first import CARD, PLAN, WAYS
@@ -110,6 +110,26 @@ def test_an_older_plan_turned_down_beside_a_newer_one_is_not_said(
     wait_run(client, cid, approved.json()["run_id"])
     assert "Two." in [one["content"] for one in model.calls[-1]]
     assert told() not in [one["content"] for one in model.calls[-1]]
+
+
+@pytest.mark.parametrize("newer_first", [False, True])
+def test_an_older_plan_turned_down_is_told_with_a_newer_turned_down_too(
+    make_client, wait_run, project_dir, newer_first
+):
+    client, model = make_client(
+        [on_card(), text("One."), on_card("b"), text("Two."), text("Hello."), text("Ok.")]
+    )
+    cid, older = begin(client, project_dir)
+    wait_run(client, cid, older)
+    newer = say(client, cid, "plan it another way")
+    wait_run(client, cid, newer)
+    for run_id, why in ((newer, "too long"), (older, WHY))[:: 1 if newer_first else -1]:
+        reject(client, run_id, why)
+    wait_run(client, cid, say(client, cid, "go on"))
+    said = [one["content"] for one in model.calls[-1]]
+    words = IN_THEIR_WORDS.format(why=json.dumps(WHY))
+    earlier = TURNED_DOWN_TOO.format(what="plan", why=words)
+    assert said.index("Two.") < said.index(earlier) < said.index(told("too long"))
 
 
 def test_a_secret_in_it_is_masked_on_record(make_client, wait_run, project_dir):

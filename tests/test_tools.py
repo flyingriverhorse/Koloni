@@ -138,7 +138,7 @@ def test_write_and_edit_say_they_keep_a_files_line_endings_and_bom():
         assert "keeps its line endings (CRLF or LF) and its BOM" in said[name]
     # B-155 (live): a night's Coder read a file's last bytes with PowerShell before adding a line.
     assert "There is no need to read a file's bytes first." in said["edit_file"]
-    assert "read it with read_file in this answer first" in said["write_file"]
+    assert "read all of it with read_file in this answer first" in said["write_file"]
     assert "To add a line at the end, put the file's last line in old_string" in said["edit_file"]
 
 

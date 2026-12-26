@@ -53,6 +53,7 @@ NOT_ASKED = (
 )
 # Said to the chat's next answer, as the user's own decision (`_plans_refused`).
 TURNED_DOWN = "The user turned down the {what} you put on its card{why}"
+TURNED_DOWN_TOO = "The user turned down an earlier {what} of yours too{why}"
 IN_THEIR_WORDS = ". Why, in their own words: {why}"
 NO_WHY = ", and gave no reason."
 SPEC_ON = (
@@ -250,7 +251,9 @@ class PlanningMixin:
         """Adds to what an Orchestrator's history says after its messages (`_history_nudged`) each
         plan or design of its topic the user turned down, and why: after the last answer begun by
         then, so that a CLI's session, which is sent what came after its last word, is told it with
-        their next message, once. The answer at work as they did is not: the next one is."""
+        their next message, once. The answer at work as they did is not: the next one is. One that
+        had a newer beside it is told with that one, where it was turned down too, else not: said
+        alone after the newer, it would read as its answer."""
         if ctx.depth:
             return
         ends = {row.run_id: row.id for row in rows}  # each turn's last message, the turns in order
@@ -258,21 +261,29 @@ class PlanningMixin:
         with self._factory() as session:
             turns = {run_id: (plan, since) for run_id, plan, since in session.execute(of)}
         order = list(ends)
-        for run_id in order:
-            plan = turns[run_id][0] or {}
-            # (none of a plan turned down before 0.2.3, which kept no time)
-            if plan.get("status") != "rejected" or not plan.get("decided_at"):
+        # (none of a plan turned down before 0.2.3, which kept no time)
+        refused = {
+            run_id: datetime.fromisoformat(plan["decided_at"])
+            for run_id, (plan, _since) in turns.items()
+            if plan and plan["status"] == "rejected" and plan.get("decided_at")
+        }
+        for run_id in (one for one in order if one in refused):
+            newest, at, last = run_id, refused[run_id], run_id
+            while newest in refused:
+                at = max(at, refused[newest])
+                later = order[order.index(newest) + 1 :]
+                begun = [one for one in later if (since := turns[one][1]) and since <= at]
+                last = begun[-1] if begun else newest
+                if not (newer := [one for one in begun if turns[one][0]]):
+                    break
+                newest = newer[-1]
+            if newest not in refused or last == ctx.run_id:
                 continue
-            at = datetime.fromisoformat(plan["decided_at"])
-            later = order[order.index(run_id) + 1 :]
-            begun = [one for one in later if (since := turns[one][1]) and since <= at]
-            # (nor an older one beside a newer: said after that one, it would read as its answer)
-            last = begun[-1] if begun else run_id
-            if last != ctx.run_id and not any(turns[one][0] for one in begun):
-                why = IN_THEIR_WORDS.format(why=quoted(plan["why"])) if plan["why"] else NO_WHY
-                what = "design" if plan.get("design") else "plan"
-                said = TURNED_DOWN.format(what=what, why=why)
-                nudged.setdefault(ends[last], []).append(said)
+            plan = turns[run_id][0]
+            why = IN_THEIR_WORDS.format(why=quoted(plan["why"])) if plan["why"] else NO_WHY
+            what = "design" if plan.get("design") else "plan"
+            told = TURNED_DOWN if newest == run_id else TURNED_DOWN_TOO
+            nudged.setdefault(ends[last], []).append(told.format(what=what, why=why))
 
     def _plan_holds(self: "AgentRunner", ctx: Ctx, tool: str, reads: frozenset[str]) -> str | None:
         """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.

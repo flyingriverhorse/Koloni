@@ -86,10 +86,10 @@ TOOL_SCHEMAS = [
     ),
     _fn(
         "write_file",
-        "Create a file or replace its whole content. A file that is there already: read it with "
-        "read_file in this answer first. It keeps its line endings (CRLF or LF) and its BOM: "
-        "write plain \\n. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: never "
-        "write there.",
+        "Create a file or replace its whole content. A file that is there already: read all of "
+        "it with read_file in this answer first. It keeps its line endings (CRLF or LF) and its "
+        "BOM: write plain \\n. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: "
+        "never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
     ),

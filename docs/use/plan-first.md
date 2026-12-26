@@ -46,7 +46,8 @@ design is on its card. To ask first, and to put it there, is what the Orchestrat
 4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
    Orchestrator gets the whole plan with its details, the steps it must not do, and your lines in your own words. **Edit** lets you change
    the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one. The chat's next
-   answer is told both: write "show me the plan again with that fixed".
+   answer is told both: write "show me the plan again with that fixed". An older plan you reject beside a newer one is told of only
+   once you reject the newer one too.
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
