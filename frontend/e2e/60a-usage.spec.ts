@@ -88,6 +88,8 @@ for (const theme of ['light', 'dark'] as const)
     const budget = shelf.getByRole('button', { name: /^Monthly budget\. .+ USD left/ })
     await expect(plan).toBeVisible()
     await expect(budget).toBeVisible()
+    // (Its numbers on paper: the shelf of skills on Tools has jars and labels too.)
+    expect((await plan.locator('.jar-tag').first().boundingBox())!.width).toBeGreaterThan(40)
     expect((await plan.boundingBox())!.y).toBe((await budget.boundingBox())!.y)
     const box = async (of: typeof shelf) => (await of.boundingBox())!
     expect((await box(shelf)).x + (await box(shelf)).width).toBeLessThan((await box(reading)).x)
