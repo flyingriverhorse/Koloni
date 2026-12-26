@@ -4,9 +4,10 @@
   margin-inline: auto;
 }
 
-/* On a wide window the page stands still: what is longer than it scrolls by itself, one thing at a time. */
+/* On a wide window the page stands still: what is longer than it scrolls by itself, one thing at a time.
+   (By its bar: Tools and Usage are a .memory-page too, and scroll whole.) */
 @media (min-width: 861px) {
-  .memory-page:has(> [role='tabpanel']) {
+  .memory-page:has(> .memory-bar):has(> [role='tabpanel']) {
     overflow: hidden;
   }
 

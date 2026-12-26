@@ -715,7 +715,7 @@ function nextStep(all, tools = [], model = '') {
     const given = /^The Orchestrator answers \(its own words, not the user's\): "(.*)"$/.exec(String(last.content))
     if (given) return say('Reviewed in ' + given[1] + ' mode.')
     // Sent a message after it finished, it takes another turn and answers.
-    if (last.role === 'user' && String(last.content).startsWith('Message from Lead')) {
+    if (last.role === 'user' && String(last.content).startsWith('Message from Orchestrator')) {
       return say('There are no tests to check.')
     }
     // Slice 84c: told to hand on what it finds, it ends its report with findings, each for a role.
@@ -793,7 +793,7 @@ function nextStep(all, tools = [], model = '') {
           : say('Wrote notes.txt.')
       }
       if (last.role === 'user')
-        return /^Message from Lead/.test(String(last.content))
+        return /^Message from Orchestrator/.test(String(last.content))
           ? toolCall('c62', 'read_file', { path: 'notes.txt' })
           : toolCall('c61', 'write_file', { path: 'notes.txt', content: 'second\n' })
       const came = String(last.content)
@@ -803,7 +803,7 @@ function nextStep(all, tools = [], model = '') {
       }
       return say(came.startsWith('applied') ? 'Added my line to notes.txt.' : `I could not: ${came}`)
     }
-    const again = messages.some(m => m.role === 'user' && String(m.content).startsWith('Message from Lead'))
+    const again = messages.some(m => m.role === 'user' && String(m.content).startsWith('Message from Orchestrator'))
     const before = messages.some(m => m.role === 'assistant' && String(m.content).includes('it says bye'))
     if (last.role === 'user') {
       return toolCall(again ? 'c51' : 'c50', 'write_file', {
