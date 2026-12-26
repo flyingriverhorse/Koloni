@@ -250,6 +250,22 @@ test('every kind of card that waited on the page before waits here, by turns, wi
       },
     ),
     readyChats: {
+      copy: other('copy', {
+        runs: [run('r', 'completed')],
+        agents: [agent('r', 'completed')],
+        merges: [{ ...work, id: 'k', branch: null, kept_in: 'C:/koloni/kept', created_at: at(2) }],
+      }),
+      mcp: other('mcp', {
+        runs: [run('r', 'waiting_approval')],
+        agents: [agent('r', 'waiting')],
+        questions: [
+          question('mcp', 'r', {
+            question: 'shop-mcp wants to start as an MCP server of this project.',
+            options: ['Start it', 'Leave it'],
+            leave: true,
+          }),
+        ],
+      }),
       merge: other('merge', { runs: [run('r', 'completed')], agents: [agent('r', 'completed')], merges: [work] }),
       plan: other('plan', {
         runs: [
@@ -263,16 +279,19 @@ test('every kind of card that waited on the page before waits here, by turns, wi
     },
   })
   render(<Page />)
-  const has: [RegExp, string[]][] = [
+  // (Of two named alike, which: the oldest first.)
+  const has: [RegExp, string[], number?][] = [
     [/^Question: Which greeting/, ['hello', 'hi']],
     [/^Question: Allow this/, ['Allow', 'Reject']],
     [/^Secret/, ['Reject']],
     [/^File change: notes/, ['Approve', 'Reject']],
     [/^Plan/, ['Approve', 'Edit', 'Reject']],
     [/^Ready to take in/, ['Merge', 'Open pull request', 'Discard']],
+    [/^Ready to take in/, ['Take in', 'Discard'], 1],
+    [/^Question: .*MCP server/, ['Start it', 'Leave it']],
   ]
-  for (const [name, buttons] of has) {
-    await userEvent.click(within(waits()).getByRole('button', { name }))
+  for (const [name, buttons, at = 0] of has) {
+    await userEvent.click(within(waits()).getAllByRole('button', { name })[at])
     // One card's buttons, and no other's: the rest are drawn, and hidden.
     const shown = within(card())
       .getAllByRole('button')

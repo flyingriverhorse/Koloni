@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { Decision, DecisionLog, Merge, Work, WorkDone } from '../api/types'
@@ -439,6 +439,19 @@ test('while its chat is at work, work on its branch does not stop you: only unde
   expect(screen.getByText('And 2 more on their branches, in their chats.')).toBeInTheDocument()
   await userEvent.click(within(row).getByRole('button', { name: /on its branch$/, expanded: false }))
   expect(within(row).getByRole('button', { name: 'Merge' })).toBeInTheDocument()
+  // Its files moved between the press and the release: nothing goes in, and it is said.
+  const decideMerge = vi.fn(async () => {})
+  const moved = merge({ files: [{ ...merge().files[0], additions: 40 }] })
+  useApp.setState({ decideMerge })
+  fireEvent.pointerDown(within(row).getByRole('button', { name: 'Merge' }))
+  act(() =>
+    useApp.setState({
+      readyChats: { x: { ...chat, merges: [moved], runs: [run('rx', 'running', { conversation_id: 'x' })] } },
+    }),
+  )
+  fireEvent.click(within(row).getByRole('button', { name: 'Merge' }))
+  expect(decideMerge).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('The card changed while you were pressing: nothing was done.')
   // Its answer over and no agent at work: it waits for you.
   act(() =>
     useApp.setState({

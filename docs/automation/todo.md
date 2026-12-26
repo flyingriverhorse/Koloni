@@ -61,7 +61,7 @@ running](overnight.md).
 Each button says what it uses before you press it. Split names the model it asks first and whether that costs money; if that
 one does not answer, the next is asked in the same press.
 
-![Add to To-do at the right with the draft of a rough note: a story, its tasks each with a title and Done when, a cross to drop one, and Add](../images/todo-draft.png)
+![The draft of a rough note at the right of To-do: a story, its tasks each with a title and Done when, a cross to drop one, and Add](../images/todo-draft.png)
 
 *A rough note split into stories and tasks.*
 
@@ -90,7 +90,7 @@ makes one. Click a story's name to read it at the right: its state, its chat, it
 
 | State | When |
 |---|---|
-| **todo** | No task has started |
+| **to do** | No task has started |
 | **running** | The work of a task is running (a task only marked **doing** does not count) |
 | **stuck** | A task is stuck |
 | **done?** | Every task is done, or waits for your word |
