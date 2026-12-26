@@ -1,236 +1,16 @@
-import { type ChangeEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Role, Skill, SkillPreview, SkillRecordRow, SkillSource, SkillUpload } from '../api/types'
-import { ScriptsLeave, SkillShown } from '../agents/SkillApproval'
+import type { Role, Skill, SkillPreview, SkillRecordRow, SkillSource } from '../api/types'
+import { titleOf } from '../agents/agentStatus'
 import type { RoleChange } from '../agents/RolePanel'
-import { useConfirm } from '../shell/Confirm'
+import { cannotRun } from '../agents/SkillWindow'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import { SkillCard } from './SkillCard'
-
-/** What a skill may hold (app.extensions.skills.MAX_BYTES): a larger pick is refused here, before it is sent. */
-const MAX_SKILL_BYTES = 5 * 1024 * 1024
-/** A .zip may be larger (skills.MAX_ZIP_ENCODED): its .git and node_modules are left out unread, the rest held to 5 MiB there. */
-const MAX_ZIP_BYTES = 25 * 1024 * 1024
-// Not sent: the folders a skill's folder is read without (app.workspace.SKIP_DIRS); the app judges the rest again.
-const NOT_SENT = /(^|\/)(\.git|node_modules|\.venv|__pycache__)\//
-
-/** A file's bytes as base64 (a data URL's tail: no string of the whole file is built by hand). */
-const base64 = (file: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).replace(/^[^,]*,/, ''))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-
-/** A chosen folder's files (by the path the browser gives each), or a .zip, as the app takes them. */
-// shortcut: a browser may follow a link in a chosen folder and send what it leads to (a File cannot tell one); the
-// folder's note says so, and a .zip or the folder path keeps links out.
-async function uploadOf(files: File[], zip: boolean): Promise<SkillUpload> {
-  const sent = zip ? files.slice(0, 1) : files.filter(file => !NOT_SENT.test(file.webkitRelativePath))
-  const size = sent.reduce((sum, file) => sum + file.size, 0)
-  const mib = (bytes: number) => (bytes / 1024 / 1024).toFixed(1)
-  if (zip && size > MAX_ZIP_BYTES) throw new Error(`A skill’s .zip is at most 25 MiB; this is ${mib(size)} MiB.`)
-  if (!zip && size > MAX_SKILL_BYTES)
-    throw new Error(`A skill holds at most 5 MiB; this is ${mib(size)} MiB. Choose the skill’s own folder.`)
-  if (zip) return { zip: await base64(sent[0]) }
-  return {
-    files: await Promise.all(
-      sent.map(async file => ({ path: file.webkitRelativePath || file.name, data: await base64(file) })),
-    ),
-  }
-}
-
-/** A folder, a .zip or a GitHub repository, read and shown - its scripts whole, its licence, what is not copied - before its skill is kept. */
-function AddSkill({
-  onPreview,
-  onAdd,
-  kept,
-  onCancel,
-}: {
-  onPreview: (source: SkillSource) => Promise<SkillPreview>
-  onAdd: (source: SkillSource, unasked: boolean, sha256: string, replace: boolean) => Promise<void>
-  /** The names of the skills kept already (a name is one whatever its case, as extensions/skills.py `named` has it). */
-  kept: string[]
-  /** Put away (opened from the Add menu at the page's top). */
-  onCancel: () => void
-}) {
-  const [folder, setFolder] = useState('')
-  const [github, setGithub] = useState('')
-  // What was read, and from where: a repository's by the commit it was read at.
-  const [found, setFound] = useState<{ skill: SkillPreview; from: SkillSource } | null>(null)
-  const [unasked, setUnasked] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function act(action: () => Promise<void>) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const read = (source: SkillSource | Promise<SkillSource>) =>
-    void act(async () => {
-      const from = await source
-      const skill = await onPreview(from)
-      if (skill) setFound({ skill, from: 'github' in from ? { github: skill.source } : from })
-    })
-  const replacing = !!found && kept.some(name => name.toLowerCase() === found.skill.name.toLowerCase())
-  const folderPick = useRef<HTMLInputElement>(null)
-  const zipPick = useRef<HTMLInputElement>(null)
-  const upload = (zip: boolean) => (e: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? [])
-    e.target.value = '' // (so the same pick again is read again)
-    if (files.length > 0) read(uploadOf(files, zip).then(upload => ({ upload })))
-  }
-  // (Enter reads: it does not save the role around it.)
-  const enter = (source: SkillSource | null) => (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return
-    e.preventDefault()
-    if (source) read(source)
-  }
-
-  return (
-    // (Not a fold: its line, clicked, put the form away - the user's, 6 Nov. Cancel does.)
-    <section aria-labelledby="skill-add-title">
-      <div id="skill-add-title" className="kicker">
-        Add a skill
-      </div>
-      <div className="field">
-        <label htmlFor="skill-folder">Skill folder</label>
-        <input
-          id="skill-folder"
-          // (Shown only when asked for, from the Add menu: what is asked for takes the focus.)
-          autoFocus
-          className="input mono"
-          value={folder}
-          placeholder="The full path of a folder with a SKILL.md"
-          aria-describedby="skill-folder-note"
-          onChange={e => {
-            setFolder(e.target.value)
-            setFound(null)
-          }}
-          onKeyDown={enter(folder.trim() ? { folder: folder.trim() } : null)}
-        />
-        <span id="skill-folder-note" className="choice-note">
-          KOLONİ keeps a copy in its own store, which no agent writes, so a later change to the folder does not change
-          the skill. Secrets (a .env, a key, a credentials file) and links are not copied. A folder or a .zip chosen
-          here is uploaded from this browser (5 MiB at most) and read the same way. But with Choose folder… a browser
-          may follow a link and send what it points to: to keep links out, type the folder’s path or upload a .zip.
-        </span>
-      </div>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy || !folder.trim()}
-        onClick={() => read({ folder: folder.trim() })}
-      >
-        Read the folder
-      </button>{' '}
-      <button type="button" className="btn btn-small" disabled={busy} onClick={() => folderPick.current?.click()}>
-        Choose folder…
-      </button>{' '}
-      <button type="button" className="btn btn-small" disabled={busy} onClick={() => zipPick.current?.click()}>
-        Upload .zip…
-      </button>
-      {/* (webkitdirectory: not in React's types, but every browser's folder picker) */}
-      <input
-        ref={folderPick}
-        type="file"
-        hidden
-        multiple
-        {...{ webkitdirectory: '' }}
-        aria-label="A skill's folder to upload"
-        onChange={upload(false)}
-      />
-      <input
-        ref={zipPick}
-        type="file"
-        hidden
-        accept=".zip,application/zip"
-        aria-label="A skill's .zip to upload"
-        onChange={upload(true)}
-      />
-      <div className="field">
-        <label htmlFor="skill-github">From GitHub</label>
-        <input
-          id="skill-github"
-          className="input mono"
-          value={github}
-          placeholder="https://github.com/owner/repository/tree/main/folder"
-          aria-describedby="skill-github-note"
-          onChange={e => {
-            setGithub(e.target.value)
-            setFound(null)
-          }}
-          onKeyDown={enter(github.trim() ? { github: github.trim() } : null)}
-        />
-        <span id="skill-github-note" className="choice-note">
-          A public repository, or a folder in it. Only its file list, SKILL.md, licence and scripts are read now; the
-          rest is downloaded from the same commit when you add it.
-        </span>
-      </div>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy || !github.trim()}
-        onClick={() => read({ github: github.trim() })}
-      >
-        Read from GitHub
-      </button>{' '}
-      <button type="button" className="btn btn-small" onClick={onCancel}>
-        Cancel
-      </button>
-      {found && (
-        <div className="cmd-approval">
-          <SkillShown skill={found.skill} />
-          <ScriptsLeave
-            id="skill-new-leave"
-            skill={found.skill}
-            texts={found.skill.script_texts}
-            checked={unasked}
-            onChange={setUnasked}
-          />
-          {replacing && (
-            <p id="skill-new-replaces" className="choice-note">
-              A skill named <span className="mono">{found.skill.name}</span> is kept already: this replaces it, and the
-              roles that have it keep it.
-            </p>
-          )}
-          <div className="change-actions">
-            <button
-              type="button"
-              className="btn btn-small btn-primary"
-              disabled={busy}
-              aria-describedby={replacing ? 'skill-new-replaces' : undefined}
-              onClick={() =>
-                void act(async () => {
-                  await onAdd(found.from, unasked, found.skill.sha256, replacing)
-                  setFound(null)
-                  setFolder('')
-                  setGithub('')
-                })
-              }
-            >
-              {replacing ? 'Replace skill' : 'Add skill'}
-            </button>
-          </div>
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </section>
-  )
-}
+import { openInView } from './inView'
+import { AddSkill } from './AddSkill'
+import { ReadySkills } from './ReadySkills'
+import { Shelf } from './Shelf'
+import { SkillPanel } from './SkillPanel'
 
 /** What the Tools page's part for skills is asked to do; each throws ApiError. */
 export interface SkillActions {
@@ -248,73 +28,143 @@ export interface SkillActions {
 interface Props extends SkillActions {
   skills: Skill[]
   roles: Role[]
-  /** KOLONİ's own tools switched off on the Built-in tab: a skill that asks for one cannot run. */
+  /** KOLONİ's own tools switched off on the first tab: a skill that asks for one cannot run. */
   off: string[]
   /** The MCP servers switched off on the Servers tab: a skill that asks for one cannot run. */
   serversOff?: string[]
-  /** Asked for from a role ("skills") or a spawn card ("skill:<name>", its row open). */
+  /** Asked for from a role ("skills") or a spawn card ("skill:<name>", its jar open). */
   picked?: string
+  /** What is typed in the search over the page. */
+  wanted?: string
   adding: boolean
   onAdding: (open: boolean) => void
 }
 
-/** K-skill-uyum: KOLONİ's own store of skills, a card each (0.1.10) - on or off for every role, unfolded: what it asks, the roles it is given to, its SKILL.md, its scripts' leave, how it did; */
+/** What a skill is, in sight; the rest of it behind ⓘ. */
+const lead = (
+  <p className="muted provider-note tools-lead">
+    A skill is a folder of instructions for one kind of work. KOLONİ keeps a copy no agent writes.{' '}
+    <Hint doc={GUIDE.skills}>
+      You say here which roles know one; one you turn off is given to no role. Its agents are told each skill’s name and
+      line, and read the whole of one when they need it.
+    </Hint>
+  </p>
+)
+
+/** The Skills tab, KOLONİ's own store: the shelf of the skills kept, the panel of the one open, and what else there is to add. */
 export function SkillsSection({
   skills,
   roles,
   off,
   serversOff,
   picked,
+  wanted = '',
   adding,
   onAdding,
   onPatchRole,
   ...actions
 }: Props) {
   const [open, setOpen] = useState<string | null>(picked?.startsWith('skill:') ? picked.slice(6) : null)
-  // The record's rows: null until read (and where it cannot be - an unfolded card's window says why).
-  const [rows, setRows] = useState<SkillRecordRow[] | null>(null)
+  // The record's rows: null until read, a text where it could not be.
+  const [rows, setRows] = useState<SkillRecordRow[] | string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // The skill whose delete is asked about: its row holds the question.
-  const [deleting, setDeleting] = useState<string | null>(null)
-  const confirm = useConfirm()
+  const [fresh, setFresh] = useState<string | null>(null)
+  const [guest, setGuest] = useState<string | null>(null)
+  // The skill added a moment ago that its role could not be taught, by its id, and why.
+  const [untaught, setUntaught] = useState<{ id: string; role: string; why: string } | null>(null)
   const { onSkillRecord } = actions
   useEffect(() => {
     let latest = true
-    // (No bars where it cannot be read: the unfolded row says why.)
     onSkillRecord().then(
       read => latest && setRows(read),
-      () => {},
+      err => latest && setRows(errorText(err)),
     )
     return () => {
       latest = false
     }
   }, [onSkillRecord])
-  const openId = skills.find(skill => skill.name === open)?.id
+  const shown = skills.find(skill => skill.name === open)
+  const shownId = shown?.id
+  // The jar opened - pressed, just added, or picked from a role - is in sight.
   useLayoutEffect(() => {
-    if (picked?.startsWith('skill:') && openId)
-      document.getElementById(`tools-skill-${openId}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [picked, openId])
+    if (shownId) openInView(`tools-skill-${shownId}`)
+  }, [shownId])
   const act = (action: Promise<unknown>) => {
     setError(null)
-    action.catch(err => setError(errorText(err)))
+    return action.catch(err => setError(errorText(err)))
+  }
+  const show = (name: string) => {
+    setOpen(name)
+    setGuest(null)
+  }
+  const patch = (role: Role, change: RoleChange) => {
+    setUntaught(null)
+    if (change.skills && change.skills.length > role.skills.length) setGuest(role.id)
+    void act(onPatchRole!(role.id, change))
+  }
+  async function add(source: SkillSource, unasked: boolean, sha256: string, replace: boolean, role?: Role) {
+    const made = await actions.onAddSkill(source, unasked, sha256, replace)
+    onAdding(false)
+    show(made.name)
+    setFresh(made.id)
+    setUntaught(null)
+    if (!role || !onPatchRole || replace) return
+    // (As the panel's own switch of a role: one that cannot run it is not given it.)
+    const not = cannotRun(made, role, off, serversOff)
+    const why = not ? `it has ${not}` : await taught(role, made)
+    if (why) setUntaught({ id: made.id, role: titleOf(role.name), why })
+  }
+  /** Gives a skill just added to its role; what kept it from that, if anything did. */
+  async function taught(role: Role, made: Skill) {
+    setGuest(role.id)
+    return onPatchRole!(role.id, { skills: [...role.skills, made.name] }).then(() => null, errorText)
+  }
+  async function remove(skill: Skill) {
+    setError(null)
+    try {
+      await actions.onDeleteSkill(skill.id)
+    } catch (err) {
+      return setError(errorText(err))
+    }
+    // The panel is gone with it: the focus goes to the jar beside, or to the button that adds one.
+    const at = skills.indexOf(skill)
+    const next = skills[at + 1] ?? skills[at - 1]
+    setOpen(null)
+    document.getElementById(next ? `tools-skill-${next.id}` : 'tools-add')?.focus()
   }
   return (
     <>
-      <p className="muted provider-note tools-lead">
-        KOLONİ’s own store: a copy no agent writes.{' '}
-        <Hint doc={GUIDE.skills}>
-          A role is given one here, under its row; one you switch off is given to no role. Its agents are told each
-          skill’s name and line, and read the whole of one when they need it.
-        </Hint>
-      </p>
       {adding && (
-        <AddSkill
-          onPreview={actions.onPreviewSkill}
-          kept={skills.map(skill => skill.name)}
-          onCancel={() => onAdding(false)}
-          onAdd={async (source, unasked, sha256, replace) => {
-            await actions.onAddSkill(source, unasked, sha256, replace)
-          }}
+        <AddSkill onPreview={actions.onPreviewSkill} kept={skills} onCancel={() => onAdding(false)} onAdd={add} />
+      )}
+      <Shelf
+        skills={skills}
+        roles={roles}
+        off={off}
+        serversOff={serversOff}
+        open={open}
+        fresh={fresh}
+        guest={guest}
+        untaught={untaught}
+        onSettled={() => {
+          setFresh(null)
+          setGuest(null)
+        }}
+        onOpen={name => (name === open ? setOpen(null) : show(name))}
+      />
+      {shown && (
+        <SkillPanel
+          key={shown.id}
+          skill={shown}
+          roles={roles}
+          off={off}
+          serversOff={serversOff}
+          rows={rows}
+          untaught={untaught?.id === shown.id ? untaught : null}
+          onSwitch={() => void act(actions.onSkillOn(shown.id, !shown.enabled))}
+          onRemove={() => void remove(shown)}
+          onLeave={on => void act(actions.onSkillLeave(shown.id, on))}
+          onPatchRole={onPatchRole && patch}
         />
       )}
       {error && (
@@ -322,47 +172,15 @@ export function SkillsSection({
           {error}
         </div>
       )}
-      {skills.length === 0 ? (
-        <p className="muted hive-empty">
-          No skill yet. A skill is a folder of instructions (a SKILL.md) that a role’s agents read when they need it:
-          add one with Add › A skill, at the top.
-        </p>
-      ) : (
-        <ul className="tools-skills" aria-label="Skills">
-          {skills.map(skill => {
-            const shown = open === skill.name
-            return (
-              <SkillCard
-                key={skill.id}
-                skill={skill}
-                roles={roles}
-                off={off}
-                serversOff={serversOff}
-                rows={rows}
-                shown={shown}
-                onOpen={() => setOpen(shown ? null : skill.name)}
-                onSwitch={() => act(actions.onSkillOn(skill.id, !skill.enabled))}
-                onLeave={on => act(actions.onSkillLeave(skill.id, on))}
-                onDelete={() => {
-                  setDeleting(skill.id)
-                  confirm.ask(
-                    `Delete the skill ${skill.name}? Every role that has it loses it, and KOLONİ’s copy of it is removed.`,
-                    'Delete skill',
-                    () => {
-                      setOpen(was => (was === skill.name ? null : was))
-                      act(actions.onDeleteSkill(skill.id))
-                    },
-                    'Cancel',
-                  )
-                }}
-                question={deleting === skill.id && confirm.shown()}
-                onRecord={onSkillRecord}
-                onPatchRole={onPatchRole}
-              />
-            )
-          })}
-        </ul>
-      )}
+      <ReadySkills
+        skills={skills}
+        roles={roles}
+        wanted={wanted}
+        lead={lead}
+        onPreview={actions.onPreviewSkill}
+        onTeach={add}
+        onShow={show}
+      />
     </>
   )
 }

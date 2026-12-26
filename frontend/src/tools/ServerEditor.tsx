@@ -1,4 +1,4 @@
-import { Check, Plus, X } from '@phosphor-icons/react'
+import { CaretDown, Check, Plus, X } from '@phosphor-icons/react'
 import { type FormEvent, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type { McpRead, McpServer, McpTool } from '../api/types'
@@ -8,6 +8,7 @@ import { Hint } from '../shell/Hint'
 import { foundIn } from './cells'
 import { PackageLook } from './PackageLook'
 import { commandShown, count, downloadOf, packageOf, type Pasted } from './paste'
+import { readyOf } from './ready'
 import type { Props } from './ToolsPage'
 
 /** How many of a server's tools its table shows before "+ N more", with nothing typed in its search. */
@@ -26,9 +27,11 @@ const linesOf = (text: string) =>
     .map(line => line.trim())
     .filter(Boolean)
 
-export interface EditorProps extends Omit<Props, 'servers'> {
+export interface EditorProps extends Omit<Props, 'servers' | 'onDelete' | 'onAgents'> {
   server: McpServer | null
-  /** What a new server's form is filled from: a card (its variables with no value), or what was pasted. */
+  /** Added a moment ago: what its first reading would start is asked at once, if it downloads. */
+  fresh?: boolean
+  /** What a new server's form is filled from: what was pasted (a variable with no value is to be typed). */
   start?: Pasted
   onDone: (serverId: string | null) => void
 }
@@ -40,6 +43,9 @@ export interface EditorProps extends Omit<Props, 'servers'> {
 const secretRef = (value: string) => (field: HTMLInputElement | null) => {
   if (field && field.value !== value) field.value = value
 }
+
+/** Takes the focus as it is drawn. */
+const focused = (box: HTMLElement | null) => box?.focus()
 
 /** A path with what does not show in it written out, as an agent's card has it (`mcp_client.visible`): the yes is to what is seen. */
 const visible = (text: string) =>
@@ -56,7 +62,7 @@ function runsShown(files: Record<string, string | null>) {
   return paths.slice(0, 3).map(visible).join(', ') + more + always
 }
 
-/** What the form opens with: a saved server's, else what it was filled from (a card or a paste), else nothing. */
+/** What the form opens with: a saved server's, else what was pasted, else nothing. */
 const givenOf = (server: McpServer | null, start: Pasted | undefined) => ({
   name: server?.name ?? start?.name ?? '',
   command: server?.command ?? start?.command ?? [],
@@ -82,13 +88,23 @@ function toolsOf(server: McpServer | null, wanted: string, more: boolean) {
   return { on, chars, found, listed, offerable }
 }
 
+/** What a ready server is started with, its licence and source: said only of the command that was checked. */
+const checkedOf = (server: McpServer) => {
+  const ready = readyOf(server)
+  return ready && JSON.stringify(ready.command) === JSON.stringify(server.command) ? ready : null
+}
+
+/**
+ * A server's form: a new one's, or - in the panel under its flower - a saved one's: reading its tools, who may use it,
+ * and, folded, its tools with their marks and how it is set up.
+ */
 export function ServerEditor({
   server,
+  fresh = false,
   start,
   roles,
   onAdd,
   onSave,
-  onDelete,
   onRead,
   onRoleServers,
   onDone,
@@ -110,25 +126,34 @@ export function ServerEditor({
   const [error, setError] = useState<string | null>(null)
   const [read, setRead] = useState<McpRead | null>(null)
   // A command that may download what it runs is asked about before each reading starts it.
-  const [asking, setAsking] = useState(false)
+  // ('first': just added - the question itself takes the focus, so that a second Enter starts nothing unread.)
+  const [asking, setAsking] = useState<'first' | 'again' | null>(fresh && downloadOf(opened.command) ? 'first' : null)
+  const [starting, setStarting] = useState(false)
   // Its package looked for in osv.dev's known-malware records first (slice 92, A6): on unless taken off.
   const [osv, setOsv] = useState(true)
   // A server that runs files from a project, which agents can change, is not started until this is answered (97).
   const [inProject, setInProject] = useState<Record<string, string | null> | null>(null)
   const readButton = useRef<HTMLButtonElement>(null)
   const saved = server ? packageOf(server.command) : null
+  const has = roles.filter(role => server && role.mcp.includes(server.name))
   const readNow = (startFrom: Record<string, string | null> | null) => {
     if (!server) return
     const check = osv && saved !== null
     void run(async () => {
-      const got = await (startFrom ? onRead(server.id, check, startFrom) : onRead(server.id, check))
+      setStarting(true)
+      const reading = startFrom ? onRead(server.id, check, startFrom) : onRead(server.id, check)
+      const got = await reading.finally(() => setStarting(false))
       if (got.in_project) setInProject(got.in_project)
-      else setRead(got)
+      else {
+        setRead(got)
+        // Read, and nobody has it: who may use it is what is left to say.
+        if (!got.server.read_error && has.length === 0) setShown('agents')
+      }
     })
   }
   // Answered either way, the focus goes back to the button that asked.
   const answer = (yes: boolean) => {
-    setAsking(false)
+    setAsking(null)
     readButton.current?.focus()
     if (yes) readNow(null)
   }
@@ -176,44 +201,48 @@ export function ServerEditor({
   const wanted = find.trim().toLowerCase()
   const [more, setMore] = useState(false)
   const { on, chars, found, listed, offerable } = toolsOf(server, wanted, more)
-  // A saved server's name, command and variables are behind Edit; a new one's form is all there is.
-  const [editing, setEditing] = useState(server === null)
+  // A saved server's tools and its setup are folded; a new one's form is all there is.
+  const [shown, setShown] = useState<'agents' | 'tools' | 'setup' | null>(null)
   function setAll(mark: 'ask' | 'off') {
     if (server)
       void run(() => onSave(server.id, { marks: Object.fromEntries(offerable.map(tool => [tool.name, mark])) }))
   }
 
-  /** A saved server's bar: Read its tools, Edit and Delete server (its command is on its card's head). */
-  const bar = (server: McpServer) => (
-    <div className="tools-bar">
+  /** A saved server's bar: what is asked of it first, then its folds. */
+  const bar = (server: McpServer) => {
+    // Nothing of it is offered, or nothing new, until it is read: never, not well, or not since its command changed.
+    const due =
+      server.read_error !== null ||
+      server.read_at === null ||
+      (on.length === 0 && server.tools.some(tool => tool.unusable))
+    const fold = (part: 'agents' | 'tools' | 'setup', label: string) => (
       <button
         type="button"
-        className="btn btn-small"
-        disabled={busy}
-        title="Starts the server once, in an empty folder, asks it for its tools and ends it"
-        ref={readButton}
-        onClick={() => (downloadOf(server.command) ? setAsking(true) : answer(true))}
+        className="link-btn server-fold"
+        aria-expanded={shown === part}
+        onClick={() => setShown(shown === part ? null : part)}
       >
-        Read its tools
+        {label} <CaretDown size={12} aria-hidden />
       </button>
-      <button type="button" className="btn btn-small" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-        Edit
-      </button>
-      <button
-        type="button"
-        className="btn btn-small btn-danger"
-        disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            await onDelete(server.id)
-            onDone(null)
-          })
-        }
-      >
-        Delete server
-      </button>
-    </div>
-  )
+    )
+    return (
+      <div className="tools-bar server-bar">
+        <button
+          type="button"
+          className={`btn btn-small${due && !asking ? ' btn-primary' : ''}`}
+          disabled={busy}
+          title="Starts the server once, in an empty folder, asks it for its tools and ends it"
+          ref={readButton}
+          onClick={() => (downloadOf(server.command) ? setAsking('again') : answer(true))}
+        >
+          {starting ? 'Starting it…' : server.read_error ? 'Try again' : 'Read its tools'}
+        </button>
+        {fold('agents', 'Choose which agents')}
+        {server.tools.length > 0 && fold('tools', 'Choose which tools')}
+        {fold('setup', 'Its setup')}
+      </div>
+    )
+  }
 
   /** Its variables: a saved one's by name only, and the rows typed. */
   const variables = () => (
@@ -314,7 +343,7 @@ export function ServerEditor({
     </div>
   )
 
-  /** Its name, command and variables: a new one's whole form, a saved one's behind Edit. */
+  /** Its name, command and variables: a new one's whole form, a saved one's in its setup. */
   const fields = () => (
     <>
       <div className="field">
@@ -339,7 +368,7 @@ export function ServerEditor({
           id="mcp-command"
           className="input mono role-instructions"
           rows={4}
-          // Filled from a card: the line left to the user is here, or its variable's value is.
+          // Filled from a paste with no variable: what is left to the user is here.
           autoFocus={start !== undefined && Object.keys(start.env).length === 0}
           value={command}
           aria-describedby="mcp-command-note mcp-command-more"
@@ -360,7 +389,7 @@ export function ServerEditor({
         </span>
       </div>
       {variables()}
-      {/* Keyed by the command: another package's findings are not shown under this one's. (A saved server's: under Checks.) */}
+      {/* Keyed by the command: another package's findings are not shown under this one's. (A saved server's: `setup`.) */}
       {!server && spec && <PackageLook key={lines.join('\n')} spec={spec} command={lines} />}
       {actions()}
     </>
@@ -368,12 +397,26 @@ export function ServerEditor({
 
   /** Asked before a reading starts a command that may download what it runs. */
   const askDownload = (server: McpServer) => (
-    <section className="cmd-approval" aria-label="Read its tools?">
+    <section
+      className="cmd-approval"
+      aria-label="Read its tools?"
+      tabIndex={-1}
+      ref={asking === 'first' ? focused : undefined}
+    >
       <div className="kicker cmd-approval-kicker">Read its tools?</div>
       <p className="cmd-approval-note">
         It may download {downloadOf(server.command)} from the internet before it starts. The server runs on this machine
         with your rights.
       </p>
+      <p className="mono server-command">{givenShown.join(' ')}</p>
+      {checkedOf(server) && (
+        <p className="cmd-approval-note">
+          Licence {checkedOf(server)!.licence}.{' '}
+          <a href={checkedOf(server)!.source} target="_blank" rel="noreferrer noopener">
+            Its source: {checkedOf(server)!.source.replace('https://', '')}
+          </a>
+        </p>
+      )}
       {saved && (
         <label className="choice" htmlFor="mcp-osv">
           <input
@@ -395,7 +438,12 @@ export function ServerEditor({
       )}
       <div className="change-actions">
         {/* (Asked, the question takes the focus, as the undo card's does.) */}
-        <button type="button" className="btn btn-small btn-primary" autoFocus onClick={() => answer(true)}>
+        <button
+          type="button"
+          className="btn btn-small btn-primary"
+          autoFocus={asking === 'again'}
+          onClick={() => answer(true)}
+        >
           Download and read
         </button>
         <button type="button" className="btn btn-small" onClick={() => answer(false)}>
@@ -440,14 +488,12 @@ export function ServerEditor({
             ? ` osv.dev could not be asked (${read.malware.error}): it was started without that check.`
             : ` osv.dev lists no known-malware record for ${read.malware.package}.`)}
       </div>
-    ) : server.read_at === null ? (
+    ) : server.read_at === null && !asking ? (
       <p className="muted provider-note">
         Its tools have not been read yet: no agent is offered any. “Read its tools” starts the server once in an empty
         folder, asks for its tools and stops it. Agents get the tools as read, until you read them again.
       </p>
-    ) : (
-      <p className="muted provider-note">Its tools were last read {new Date(server.read_at).toLocaleString()}.</p>
-    )
+    ) : null
 
   /** One tool's row: its description and inputs, what it adds to every step, and its mark. */
   const toolRow = (server: McpServer, tool: McpTool) => (
@@ -566,18 +612,11 @@ export function ServerEditor({
     </>
   )
 
-  /** A saved server's checks, its tools and the roles that may use it (its trust is on its card's head). */
-  const checks = (server: McpServer) => (
-    <>
-      {/* What the package says of itself and what the last reading found: only what is on record. */}
-      <h4 className="kicker">Checks</h4>
-      {spec && <PackageLook key={lines.join('\n')} spec={spec} command={lines} />}
-      {reading(server)}
-      {server.tools.length > 0 && tools(server)}
-      {/* R191: an MCP server is given only to the roles that list it (`Role.mcp`). */}
-      <p className="muted provider-note">Agents use it only in the roles you tick here.</p>
-      <fieldset className="role-tools">
-        <legend>Roles that may use it</legend>
+  /** The roles whose agents are given it (R191: only those that list it, `Role.mcp`). */
+  const agents = (server: McpServer) => (
+    <fieldset className="server-roles">
+      <legend>Who may use it</legend>
+      <div className="server-roles-list">
         {roles.map(role => {
           const has = role.mcp.includes(server.name)
           return (
@@ -597,26 +636,60 @@ export function ServerEditor({
             </label>
           )
         })}
-      </fieldset>
+      </div>
       <p className="muted provider-note">
-        A sub-agent never gets a server the agent that opened it does not have: for a sub-agent to use this one, the
-        Orchestrator needs it too.
+        Agents use it only in the roles you tick here. A sub-agent never gets a server the agent that opened it does not
+        have: for a sub-agent to use this one, the Orchestrator needs it too.
       </p>
+    </fieldset>
+  )
+
+  /** How a saved server is started, what its package says of itself, and its form. */
+  const setup = (server: McpServer) => (
+    <div className="server-setup">
+      <p className="mono server-command" title={givenShown.join(' ')}>
+        {givenShown.join(' ')}
+      </p>
+      {server.read_at !== null && (
+        <p className="muted provider-note">Its tools were last read {new Date(server.read_at).toLocaleString()}.</p>
+      )}
+      {spec && !asking && <PackageLook key={lines.join('\n')} spec={spec} command={lines} />}
+      {fields()}
+    </div>
+  )
+
+  const failed = error && (
+    <div role="alert" className="alert">
+      {error}
+    </div>
+  )
+  const body = (server: McpServer) => (
+    <>
+      {reading(server)}
+      {failed}
+      {asking && askDownload(server)}
+      {asking && saved && <PackageLook key={saved} spec={saved} command={server.command} />}
+      {inProject && askProject(inProject)}
+      <p className="server-who">
+        {has.length > 0 ? `${has.map(role => titleOf(role.name)).join(', ')} may use it.` : 'No agent may use it yet.'}
+      </p>
+      {bar(server)}
+      {shown === 'agents' && agents(server)}
+      {shown === 'tools' && server.tools.length > 0 && tools(server)}
+      {shown === 'setup' && setup(server)}
     </>
   )
 
   return (
     <form className="role-editor tools-editor" onSubmit={submit}>
-      {server && bar(server)}
-      {editing && fields()}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
+      {server ? (
+        body(server)
+      ) : (
+        <>
+          {fields()}
+          {failed}
+        </>
       )}
-      {server && asking && askDownload(server)}
-      {server && inProject && askProject(inProject)}
-      {server && checks(server)}
     </form>
   )
 }
