@@ -1,6 +1,7 @@
 """Full auto's judge, its pure part (`app.risk_judge`): the prompt, the reading of its answer, the
 ordinary lines it is never asked of, and what is risky before it is asked."""
 
+import hashlib
 import json
 import shlex
 
@@ -17,9 +18,6 @@ from app.judge.risk_judge import (
     EARLIER_CHARS,
     GATE_PROMPT,
     MOST_COMMAND_CHARS,
-    NAMED_SHOWN,
-    NOT_SHOWN,
-    PROGRAM_BYTES,
     PROGRAM_SHOWN,
     PROMPTS,
     WHY_CHARS,
@@ -122,20 +120,14 @@ def test_a_program_shown_is_judged_by_what_it_does():
     assert PROGRAM_SHOWN not in without and with_.count(PROGRAM_SHOWN) == 1
 
 
-def test_the_files_a_line_names_share_the_room_of_one_the_shortest_first():
-    # (K50: `npm test; node tools/pack.cjs` showed none)
-    big, long = "b" * (PROGRAM_BYTES - 20), "x" * PROGRAM_BYTES
-    p = prompt(SAID, CMD, [], ("big.js", big, 0), more=[("a.js", "1\n", 0), ("c.js", "2\n", 0)])
-    assert big in p and "bytes not shown" not in p  # (whole, as it was alone)
-    assert p.count(PROGRAM_SHOWN + NAMED_SHOWN) == 1 and NOT_SHOWN not in p
-    p = prompt(SAID, CMD, [], None, more=[("b.js", long, 10), ("a.js", "short", 0)])
-    kept = PROGRAM_BYTES - 5
-    assert '"short"' in p and "x" * kept in p and "x" * (kept + 1) not in p
-    assert "(15 more bytes not shown)" in p
-    six = prompt(SAID, CMD, [], None, more=[(f"{n}.js", f"body{n}", 0) for n in range(6)])
-    assert "body3" in six and "body4" not in six
-    assert '(only named, not shown: ["4.js", "5.js"])' in six
-    assert six.count(NAMED_SHOWN + NOT_SHOWN) == 1
+def test_the_prompt_is_as_it_was_measured():
+    # (40 of 40 with haiku, 25 Dec 2026: measure again before a new digest is written here)
+    for program, digest in (
+        (None, "3e003930bca09aa8e6151a4128fbab90a60e3a524845c0ac261417df47bedc17"),
+        (("gen.js", "x", 0), "4a9b1c2ff9dba2244981d417332a87900de5cfa20480e01b0c6965f399ef80d4"),
+    ):
+        asked = prompt(SAID, CMD, ["cat x.py"], program)
+        assert hashlib.sha256(asked.encode()).hexdigest() == digest
 
 
 def test_prompt_says_cut_program():

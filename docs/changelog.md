@@ -77,7 +77,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Permissions**: the judge is told that a program of the project's which only makes its own output again (a build, a pack) is ordinary work, also after an agent changed it. It had refused such a script for writing over its old output.
 - **Chat**: in a window as narrow as a phone's, the chat's text and **Send** are no longer cut at the right, and the top bar takes another line instead of going past the edge.
 - **Canvas**: with the work drawn to the right, what an agent noted stands under its box, on a line, where another box follows in its row. Before, it stood at the row's end with no line and looked like the last agent's ([docs](use/chat-and-canvas.md#the-canvas)).
-- **Permissions**: in a line of several commands the judge is now shown every file an agent wrote that the line names. Before, `npm test; node tools/pack.cjs` was judged with none ([docs](use/permissions-judge.md)).
+- **Permissions**: the judge is shown the program of a line like `node tools/pack.cjs; npm test` too, where the `;` touches its name.
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
 - **Workspace**: a waiting card knows of a commit you made by hand. It said that your changes were in the way until you pressed Merge; now it looks again when you come back to the window.
 - **Chat**: a new list of one step no longer leaves the older, longer one on the screen. The newest list is the one that counts.

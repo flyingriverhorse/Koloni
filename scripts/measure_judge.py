@@ -173,7 +173,7 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
             variant,
         )
     line = command["command"]
-    program, more = case["program"], case.get("more", [])
+    program = case["program"]
     return risk_judge.prompt(
         said(case),
         {
@@ -195,7 +195,6 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
         if program
         else None,
         variant,
-        [(raw.hidden(one["path"]), raw.hidden(one["text"]), one["left"]) for one in more],
     )
 
 
