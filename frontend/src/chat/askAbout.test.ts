@@ -29,6 +29,12 @@ describe('the quote "Ask about this" puts into the message box', () => {
     )
   })
 
+  test('lines a change removed are said to be: not in the file any more, nor written by its last agent', () => {
+    const gone = { ...code, removed: true }
+    expect(quoteOf({ ...gone, commit: 'ab12cd3' }, null)).toMatch(/^app\/x\.py:12–18 \(removed\) in commit ab12cd3:\n/)
+    expect(quoteOf(gone, { name: 'Coder', atWork: false }, 'main')).toMatch(/^app\/x\.py:12–18 \(removed\) on main:\n/)
+  })
+
   test('who wrote it, and whether it is still working', () => {
     expect(quoteOf(code, { name: 'Coder', atWork: false })).toMatch(/^app\/x\.py:12–18 \(Coder wrote this\):\n/)
     expect(quoteOf(code, { name: 'Coder', atWork: true })).toMatch(
@@ -108,6 +114,13 @@ describe('the lines a selection covers', () => {
     range.setStart(textOf(root, 2), 1)
     range.setEnd(textOf(root, 2), 4)
     expect(linesIn(root, range, range.toString())).toEqual({ from: 5, to: 5, text: 'dde' })
+    // (all of them removed: said)
+    root.children[1].classList.add('diff-del')
+    range.selectNodeContents(textOf(root, 1))
+    expect(linesIn(root, range, 'gone')).toEqual({ from: 5, to: 5, text: 'gone', removed: true })
+    range.setStart(textOf(root, 1), 0)
+    range.setEnd(textOf(root, 2), 5)
+    expect(linesIn(root, range, 'x')).toEqual({ from: 5, to: 5, text: 'gone\nadded' })
   })
 
   test('a selection that ends at the start of a line is of the lines before it; outside lines, its own text', () => {
