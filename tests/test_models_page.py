@@ -140,7 +140,9 @@ def test_each_model_s_window_is_said_with_nobody_asked_and_an_unknown_one_stays_
         },
         headers={"Origin": ORIGIN},
     ).json()
-    kept = own_models.Kept((), [{"name": "gpt-6-luna", "resolved": None}], "", 0, {})
+    kept = own_models.Kept(
+        (), [{"name": "gpt-6-luna", "resolved": None, "efforts": None}], "", 0, {}
+    )
     kept.windows["gpt-6-luna"] = 272_000, None
     monkeypatch.setitem(own_models._kept, codex["id"], kept)
     said = client.get("/api/models/known").json()["models"]
