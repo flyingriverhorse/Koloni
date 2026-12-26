@@ -43,7 +43,7 @@ def test_a_lead_on_an_api_model_is_told_and_its_sub_agent_on_a_session_is_not(
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     lead = default.calls[0][0]["content"]
-    assert f"{ASK_PROMPT} {ASKED_IN_WORDS} {AS_UNDERSTOOD}" in lead, lead
+    assert ASK_PROMPT + " " + ASKED_IN_WORDS in lead and AS_UNDERSTOOD in lead, lead
     # (the Reviewer may ask too: it is told how, not this)
     reviewer = instructions(session_app.record()["stdin"])
     assert ASK_PROMPT in reviewer and ASKED_IN_WORDS not in reviewer, reviewer
@@ -68,7 +68,7 @@ def test_a_lead_as_a_session_is_told_and_its_sub_agent_on_an_api_model_is_not(
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     lead = instructions(session_app.record()["stdin"])
-    assert f"{ASK_PROMPT} {ASKED_IN_WORDS} {AS_UNDERSTOOD}" in lead, lead
+    assert ASK_PROMPT + " " + ASKED_IN_WORDS in lead and AS_UNDERSTOOD in lead, lead
     reviewer = default.calls[0][0]["content"]
     assert ASK_PROMPT in reviewer and ASKED_IN_WORDS not in reviewer, reviewer
     assert AS_UNDERSTOOD not in reviewer, reviewer
@@ -80,4 +80,20 @@ def test_a_native_cli_lead_is_told(native_app, wait_run, project_dir):  # noqa: 
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     lead = instructions(native_app.record()["stdin"])
-    assert f"{ASK_PROMPT} {ASKED_IN_WORDS} {AS_UNDERSTOOD}" in lead, lead
+    assert ASK_PROMPT + " " + ASKED_IN_WORDS in lead and AS_UNDERSTOOD in lead, lead
+
+
+def test_an_orchestrator_without_the_question_tool_says_how_it_understood_too(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider, _ = native_app([{"say": "ok"}])
+    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
+    tools = [tool for tool in lead["tools"] if tool != "ask_user"]
+    changed = client.patch(f"/api/roles/{lead['id']}", json={"tools": tools})
+    assert changed.status_code == 200, changed.text
+    cid, run_id = start_native(client, project_dir, provider)
+    wait_run(client, cid, run_id, timeout=30)
+    told = instructions(native_app.record()["stdin"])
+    assert ASK_PROMPT not in told and AS_UNDERSTOOD in told, told

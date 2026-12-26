@@ -5,7 +5,9 @@ sub-agents work at once."""
 
 import asyncio
 import contextlib
+import itertools
 import re
+from collections.abc import Callable, Collection, Iterable
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
@@ -117,6 +119,40 @@ def _unheard(session: Session, texts: list[Message]) -> list[str]:
     return found if goes_on else []
 
 
+def _final_words(
+    rows: Iterable[tuple[str, str]],
+    calls_of: Callable[[str], set[str]],
+    between: Collection[str],
+) -> list[str]:
+    """For `_last_text`, the parts of a finished agent's final answer, in order, read off its
+    messages (id, words) from the last one back. `between`: those its CLI marked as said between its
+    steps, passed over - with none of them an answer, the last of them. One that marks them marks
+    its answer by that too: an empty message at the end is then no answer left out."""
+    said: list[str] = []
+    aside, passed = "", False
+    for number, content in rows:
+        calls = calls_of(number)
+        works = bool(calls - KEEPS)
+        if number in between:
+            if said and works:
+                break
+            aside, passed = aside or content.strip(), True
+            continue
+        if said and (works or not calls and not passed):
+            break
+        passed = False
+        if content or not between:
+            said.insert(0, content.strip())
+            if works and not content:
+                break
+    # (What a later part says whole is not said twice: a report written again after the call.)
+    return [
+        one
+        for at, one in enumerate(said or [aside])
+        if one and not any(one in later for later in said[at + 1 :])
+    ]
+
+
 def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
     """What the agent wrote in the turn's chat, the last first - not in a shared place (a
     discussion, a board or a room)."""
@@ -172,16 +208,24 @@ class RoomsMixin:
         return payload["id"]
 
     @staticmethod
-    def last_answer(session, run_id: str, agent_id: str) -> Message | None:
-        """What the agent last wrote in the turn's chat (`_answers`); None: nothing."""
-        return session.scalar(_answers(run_id, agent_id).limit(1))
+    def last_answer(
+        session, run_id: str, agent_id: str, between: Collection[str] = ()
+    ) -> Message | None:
+        """What the agent last wrote in the turn's chat (`_answers`); None: nothing. `between`: its
+        messages said between its steps (`_commentary`), taken only where it wrote nothing else.
+        shortcut: a plan alone is read so. The `Say:` line, recall, what an evolve ended on and the
+        page take the last message as it is: it is commentary where Codex ends on that, not seen
+        live; mark the message's row (a migration) if it is."""
+        texts = session.scalars(_answers(run_id, agent_id)).all()
+        return next((one for one in texts if one.id not in between), texts[0] if texts else None)
 
     def _take_plan(self: "AgentRunner", run_id: str, ctx: Ctx, strongest: bool) -> None:
         """A plan turn's last answer is its plan, put before the user to decide on. None
         written, there is nothing to approve: the turn ends as any other."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
-            message = self.last_answer(session, run_id, ctx.agent_id)
+            between = self._commentary.get(ctx.agent_id, ())
+            message = self.last_answer(session, run_id, ctx.agent_id, between)
             if message is None:
                 return
             run.plan = {
@@ -255,8 +299,8 @@ class RoomsMixin:
         of it (seen live, haiku: the report and `remember` in one step, then "I changed no
         files", which alone was the report). For one cut short, the last thing it said. With
         `after`, only what it wrote since that message counts.
-        shortcut: a word before such a call ("Let me note that") stands over the report too, and a
-        report written twice stands twice; have the model hand its report back if that misleads.
+        shortcut: a word before such a call ("Let me note that") stands over the report too; have
+        the model hand its report back if that misleads.
         """
         query = select(Message.id, Message.role, Message.content).where(
             Message.agent_id == agent_id,
@@ -264,33 +308,31 @@ class RoomsMixin:
             Message.role.in_(("assistant", "agent")),
             Message.discussion_id.is_(None),  # said to a discussion, not reported
         )
-        between = self._commentary.get(agent_id, set())
-        said: list[str] = []
-        if not final_only:
-            query = query.where(Message.content != "")
         with self._factory() as session:
             if after is not None:
                 since = session.execute(
                     text("SELECT rowid FROM messages WHERE id = :id"), {"id": after}
                 ).scalar_one()
                 query = query.where(literal_column("messages.rowid") > since)
-            rows = session.execute(
+            found = session.execute(
                 query.order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-            )
-            for number, role, content in rows:
-                if role == "agent":
-                    if said:
-                        break
-                    continue
-                calls = set(
+            ).all()
+            if not final_only:
+                said = (row.content.strip() for row in found if row.role == "assistant")
+                return next(filter(None, said), "")
+            # (a note that came after its last words is passed by)
+            its = itertools.dropwhile(lambda row: row.role == "agent", found)
+            rows = [
+                (row.id, row.content)
+                for row in itertools.takewhile(lambda row: row.role != "agent", its)
+            ]
+
+            def calls_of(number: str) -> set[str]:
+                return set(
                     session.scalars(select(ToolCall.name).where(ToolCall.message_id == number))
                 )
-                if said and (not calls or calls - KEEPS or number in between):
-                    break
-                said.insert(0, content.strip())
-                if not final_only or (calls - KEEPS and not content):
-                    break
-        return "\n\n".join(filter(None, said))
+
+            return "\n\n".join(_final_words(rows, calls_of, self._commentary.get(agent_id, ())))
 
     async def _create_role(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict

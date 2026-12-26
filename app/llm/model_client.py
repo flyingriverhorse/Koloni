@@ -148,6 +148,22 @@ def with_files(messages: list[dict]) -> list[dict]:
     return out
 
 
+def in_one(messages: list[dict]) -> list[dict]:
+    """Messages with an agent's in a row, no call between them (`Commentary`, then the answer), as
+    one: some models' templates refuse two. As sent only: a summary counts them as they are."""
+    out: list[dict] = []
+    for message in messages:
+        last = out[-1] if out else message
+        if last is not message and (
+            last["role"] == message["role"] == "assistant" and not last.get("tool_calls")
+        ):
+            words = filter(None, (last.get("content"), message.get("content")))
+            out[-1] = {**message, "content": "\n\n".join(words)}
+        else:
+            out.append(message)
+    return out
+
+
 def count_of(value: object) -> int | None:
     """A number of tokens as a provider reported it; None for anything else."""
     return value if isinstance(value, int) and not isinstance(value, bool) else None
@@ -550,7 +566,7 @@ class OpenAICompatClient:
         effort = None if self.refused_effort else self.effort_instead.get(effort, effort)  # pyrefly: ignore[no-matching-overload]  # (a None key finds none)
         payload: dict = {
             "model": model_id,
-            "messages": with_files(messages),
+            "messages": with_files(in_one(messages)),
             "stream": True,
             "stream_options": {"include_usage": True},
             **_leveled(effort, model_id, self._base, self._off_as),

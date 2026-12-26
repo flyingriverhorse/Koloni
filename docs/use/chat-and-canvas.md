@@ -88,7 +88,8 @@ switched on in Settings › Notifications.
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
-  its output comes, or when it failed.
+  its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
+  Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.

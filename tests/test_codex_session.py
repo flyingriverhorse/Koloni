@@ -12,6 +12,8 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.cards import _needs_its_tools
+from app.agent.context_mixin import ASK_PROMPT
+from app.agent.words import AS_UNDERSTOOD
 from app.config import load_settings
 from app.db.models import Provider
 from app.llm.model_native import (
@@ -27,6 +29,7 @@ from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
+from tests.test_asked_in_words import instructions
 from tests.test_native_agent import start
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
@@ -340,6 +343,25 @@ def test_as_a_session_too_its_words_between_its_steps_are_shown_and_its_answer_s
         "It prints hi.",
     ]
     assert [c["message_id"] for c in snap["tool_calls"]] == [said[0]["id"]]
+
+
+def test_its_plan_is_its_answer_not_the_commentary_after_it(codex_session, wait_run, project_dir):
+    client, provider = codex_session(
+        [
+            {"say": "1. Say hello.", "phase": "final_answer"},
+            {"say": "Plan written.", "phase": "commentary"},
+        ]
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    chosen = {"provider_id": provider["id"], "plan_first": True}
+    assert client.patch(f"/api/conversations/{cid}", json=chosen).status_code == 200
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "greet"}).json()
+    run = wait_run(client, cid, sent["run"]["id"])["runs"][0]
+    assert run["plan"] and run["plan"]["text"] == "1. Say hello.", run
+    # (The plan waits for the user's word: how it understood them is for work it goes on with.)
+    told = instructions(codex_session.record()["stdin"])
+    assert ASK_PROMPT in told and AS_UNDERSTOOD not in told, told
 
 
 @pytest.mark.parametrize(

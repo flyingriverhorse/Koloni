@@ -35,16 +35,6 @@ TERMINAL = frozenset({"completed", "failed", "cancelled", "interrupted"})
 FLUSH_SECONDS = 0.5
 
 
-def ran_on(messages: list[dict], content: str) -> bool:
-    """Whether an agent's words went on the end of its own right before them, with no call between
-    (`Commentary`, then the answer): some models' templates refuse two of its messages in a row."""
-    last = messages[-1] if messages else {}
-    if last.get("role") != "assistant" or last.get("tool_calls") or "blocks" in last:
-        return False
-    last["content"] += f"\n\n{content}"
-    return True
-
-
 def joined(content: str, text: str) -> str:
     """A streamed answer with its next piece: `content` and `text` put together.
     An emoji's surrogate pair a model split between two pieces (its high half last in one, its
@@ -281,13 +271,13 @@ class _Transcript:
 
     async def on_text(self, text: str) -> None:
         """Add a streamed piece of text to the open message (one is opened if none is), tell the
-        page at once, and save it at most every `FLUSH_SECONDS`. An answer right after what was said
-        between its steps (`Commentary`) is a message of its own: the last one is read as it."""
+        page at once, and save it at most every `FLUSH_SECONDS`. What it says between its steps
+        (`Commentary`) and its answer are never one message, whichever comes first."""
         runner, ctx = self._runner, self._ctx
-        if self._between and not isinstance(text, Commentary):
+        if (between := isinstance(text, Commentary)) != self._between:
             self.end()
             text = text.lstrip()  # (the blank line between them: it begins here)
-        self._between = isinstance(text, Commentary)
+        self._between = between
         message_id = self._open or self._begin()
         if self._between:
             runner._commentary.setdefault(ctx.agent_id, set()).add(message_id)

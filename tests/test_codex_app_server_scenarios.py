@@ -243,27 +243,58 @@ def test_a_report_a_cli_wrote_right_before_it_kept_a_sentence_is_the_report(
     assert snap["agents"][1]["report"] == "It prints hi.\n\nI changed no files."
 
 
-def test_a_model_that_takes_over_reads_commentary_and_answer_as_one_answer(
+ASIDE, ANSWER = {"phase": "commentary"}, {"phase": "final_answer"}
+HI = {"say": "It prints hi.", **ANSWER}
+LOOKED, LOOKED_AGAIN = ({"run": f"python hello.py {n}", "output": "hi\n"} for n in (1, 2))
+KEPT = {"koloni": "remember", "args": {"text": "hello.py prints hi.", "about": "hello.py"}}
+
+
+@pytest.mark.parametrize(
+    "script, said, report",
+    [
+        (
+            [HI, LOOKED, {"say": "Wrapped up.", **ASIDE}],
+            ["It prints hi.", "Wrapped up."],
+            "It prints hi.",
+        ),
+        ([HI, {"say": "Wrapped up.", **ASIDE}], ["It prints hi.", "Wrapped up."], "It prints hi."),
+        (
+            [HI, {"say": "You ask why.", **ASIDE}, {"say": "Because of print.", **ANSWER}],
+            ["It prints hi.", "You ask why.", "Because of print."],
+            "It prints hi.\n\nBecause of print.",
+        ),
+        ([{"say": "Looking.", **ASIDE}, LOOKED, LOOKED_AGAIN], ["Looking."], "Looking."),
+        (
+            [HI, KEPT, {"say": "Noting.", **ASIDE}, {"say": "I changed no files.", **ANSWER}],
+            ["It prints hi.", "Noting.", "I changed no files."],
+            "It prints hi.\n\nI changed no files.",
+        ),
+        (
+            [HI, LOOKED, {"say": "I look again.", **ASIDE}, {"say": "It prints hello.", **ANSWER}],
+            ["It prints hi.", "I look again.", "It prints hello."],
+            "It prints hello.",
+        ),
+    ],
+    ids=["work-after", "aside-after", "two-answers", "no-answer", "kept", "worked-on"],
+)
+def test_a_report_is_the_answer_wherever_the_commentary_stands(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
+    script,
+    said,
+    report,
 ):
-    # Some models' templates refuse two messages of the assistant in a row.
-    client, provider, default = native_app(
-        [
-            {"say": "I sum up.", "phase": "commentary"},
-            {"say": "Done.", "phase": "final_answer"},
-        ],
-        default_steps=[text("Yes.")],
+    client, provider, _ = native_app(
+        script, default_steps=[spawn("Coder", "What does it print?"), text("ok")]
     )
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    client.patch(f"/api/conversations/{cid}", json={"provider_id": None})
-    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "sure?"}).json()["run"]
-    snap = wait_run(client, cid, run["id"])
-    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
-    sent = [m for m in default.calls[0] if m["role"] == "assistant"]
-    assert [m["content"] for m in sent] == ["I sum up.\n\nDone."]
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    coder = snap["agents"][1]
+    mine = [m["content"] for m in snap["messages"] if m["agent_id"] == coder["id"]]
+    assert [one for one in mine if one in said] == said, mine
+    assert (coder["status"], coder["report"]) == ("completed", report)
 
 
 def test_what_codex_does_is_on_record_and_its_account_is_nowhere(

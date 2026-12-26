@@ -151,7 +151,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         + len(WHO_SPLITS)
         + 1
         + len(" " + ASKED_IN_WORDS)
-        + len(" " + AS_UNDERSTOOD)
+        + len("\n\n" + AS_UNDERSTOOD)
         + len(" " + USER_AWAY.format(record=RECORDED))  # (a project's chat: note_decision)
         + sum(
             len(told) + 2

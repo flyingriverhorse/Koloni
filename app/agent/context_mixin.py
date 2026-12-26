@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, folders_of
-from app.agent.ctx import Ctx, ran_on
+from app.agent.ctx import Ctx
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
     _ById,
@@ -1302,7 +1302,8 @@ class ContextMixin:
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
-            system += f" {ASKED_IN_WORDS} {AS_UNDERSTOOD} {away}" if ctx.depth == 0 else ""
+            system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
+        system += "" if ctx.depth or (turn and turn.plan_turn) else f"\n\n{AS_UNDERSTOOD}"
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "update_plan" in has:
@@ -1790,7 +1791,7 @@ class ContextMixin:
                     **({"files": parts} if parts else {}),
                 }
             )
-        elif content and not (row.role == "assistant" and ran_on(messages, content)):
+        elif content:
             messages.append(
                 {
                     "role": row.role,

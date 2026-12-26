@@ -822,8 +822,9 @@ FOUND = "## Done\nIt prints hi."
             f"{FOUND}\n\nThat is all.",
         ),
         ([step(READS, KEEP, content="One more look."), text(FOUND)], FOUND),
+        ([step(KEEP, content=FOUND), text(f"All of it:\n{FOUND}")], f"All of it:\n{FOUND}"),
     ],
-    ids=["a-word-after", "nothing-after", "not-the-step-before", "it-worked-on"],
+    ids=["a-word-after", "nothing-after", "not-the-step-before", "it-worked-on", "written-twice"],
 )
 def test_a_report_written_in_the_step_that_keeps_a_sentence_is_the_report(
     make_client, wait_run, project_dir, steps, report
