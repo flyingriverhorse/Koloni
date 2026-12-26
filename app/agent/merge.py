@@ -964,7 +964,10 @@ def recover_interrupted(session_factory) -> int:
     """Settle work a previous process left open; nothing is ever re-run. The number of runs marked
     interrupted."""
     restarted = "interrupted: the server restarted before this tool call finished"
+    from app.agent.long_command_mixin import cut_off_said  # (it imports the agent's modules)
+
     with session_factory() as session:
+        cut_off_said(session)  # (before its calls and commands are closed here)
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         run_ids = [run.id for run in runs]
         for run in runs:

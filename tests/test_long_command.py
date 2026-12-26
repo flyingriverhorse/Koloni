@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner, long_command_mixin
+from app.agent import AgentRunner, long_command_mixin, recover_interrupted
 from app.agent.ctx import Ctx
 from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks
@@ -177,6 +177,48 @@ def test_a_turn_koloni_stops_takes_its_long_command_with_it(
     snap = until(client, cid, lambda s: s["commands"][0]["status"] != "running", 30)
     assert snap["commands"][0]["status"] == "killed"
     assert notes(client, cid) == [] and woken_runs(client, cid) == []
+
+
+def restarted(client, cid):
+    """What the chat's KOLONİ lines say after KOLONİ started twice more."""
+    for _start in range(2):
+        recover_interrupted(client.app.state.session_factory)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+@pytest.mark.parametrize("how", ["closed", "crashed"])
+def test_one_koloni_closed_on_is_named_in_its_chat_once_at_the_next_start(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    how,
+):
+    client, provider, _ = native_app([slow(), {"say": "It runs."}])
+    cid, _run_id, _command = begins(client, provider, project_dir, wait_run)
+    if how == "closed":
+        client.portal.call(client.app.state.runner.shutdown)
+    (line,) = restarted(client, cid)
+    assert line.startswith("KOLONİ closed while `") and "` was running" in line, line
+    assert notes(client, cid) == [] and woken_runs(client, cid) == []
+
+
+@pytest.mark.parametrize("what", ["one the user stopped", "a server"])
+def test_no_other_is_named_at_the_next_start(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    what,
+):
+    step = slow() if what != "a server" else {**slow(), "koloni": "start_server"}
+    client, provider, _ = native_app([step, {"say": "It runs."}])
+    cid, _run_id, command = begins(client, provider, project_dir, wait_run)
+    if what != "a server":
+        client.post(f"/api/commands/{command['id']}/stop", headers=OWN)
+        until(client, cid, lambda s: s["commands"][0]["status"] == "killed", 30)
+    assert restarted(client, cid) == []
 
 
 async def _over(runner, run_id):  # (on the loop: as the canary's trip does)
