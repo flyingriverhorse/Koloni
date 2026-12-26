@@ -1149,12 +1149,20 @@ WRITE_TOOLS = frozenset({"write_file", "edit_file"})
 
 
 def parse_arguments(raw: str) -> dict:
-    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error."""
+    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error, which
+    says where broken JSON breaks."""
     if not raw.strip():
         return {}
     try:
         value = json.loads(raw)
-    except ValueError:
+    except json.JSONDecodeError as exc:
+        # (7 characters, one fewer than the shortest secret: `raw.MIN_SECRET`)
+        near = json.dumps(raw[max(0, exc.pos - 4) : exc.pos + 3], ensure_ascii=False)
+        raise ToolError(
+            f"arguments must be a JSON object: {exc.msg} at character {exc.pos + 1} of {len(raw)}, "
+            f"near {near}"
+        ) from None
+    except ValueError:  # (a number too long to read)
         value = None
     if not isinstance(value, dict):
         raise ToolError("arguments must be a JSON object")

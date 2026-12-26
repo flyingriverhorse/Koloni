@@ -109,6 +109,20 @@ def test_parse_arguments_rejects_non_objects(raw):
         parse_arguments(raw)
 
 
+def test_broken_arguments_say_where_they_break_and_show_no_secret_whole():
+    with pytest.raises(ToolError) as told:
+        parse_arguments('{"path": "a.py" "text": "x"}')
+    assert str(told.value) == (
+        "arguments must be a JSON object: Expecting ',' delimiter at character 17 of 28, near "
+        r'"py\" \"te"'
+    )
+    secret = "Zq81"  # (shorter than any KOLONİ holds for one: `raw.MIN_SECRET`)
+    for raw in (f'{{"a": {secret * 2}}}', f'{{"a": "b" {secret * 2}}}'):
+        with pytest.raises(ToolError, match="near") as told:
+            parse_arguments(raw)
+        assert secret * 2 not in str(told.value)
+
+
 def test_parse_arguments_accepts_empty_string_as_empty_object():
     assert parse_arguments("") == {}
     assert parse_arguments('{"path": "a"}') == {"path": "a"}
