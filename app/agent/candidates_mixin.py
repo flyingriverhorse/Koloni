@@ -141,7 +141,7 @@ class CandidatesMixin:
         why = (
             None
             if score is not None
-            else evolve.NO_NUMBER
+            else evolve.why_no_score(output)
             if code == 0
             else f"the measure command failed (exit code {code})"
             if code is not None

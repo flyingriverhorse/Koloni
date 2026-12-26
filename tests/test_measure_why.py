@@ -65,6 +65,26 @@ def test_the_time_limit_is_named(make_client, wait_run, project_dir, monkeypatch
     assert "take Coder in" not in line
 
 
+def test_a_number_out_of_range_is_not_called_no_number(make_client, wait_run, project_dir):
+    line = line_of(make_client, wait_run, project_dir, script="print('ms')\nprint(2904.4)\n")
+    assert "no score (its number is not from 0 to 100);" in line, line
+    assert "2904" not in line
+
+
+@pytest.mark.parametrize(
+    ("last", "why"),
+    [
+        ("101", evolve.OUT_OF_RANGE),
+        ("-5", evolve.OUT_OF_RANGE),
+        ("85%", evolve.NO_NUMBER),
+        ("nan", evolve.NO_NUMBER),
+        ("", evolve.NO_NUMBER),
+    ],
+)
+def test_only_a_plain_number_is_said_to_be_out_of_range(last, why):
+    assert evolve.why_no_score(f"3\n{last}\n" if last else "") == why
+
+
 def test_a_measure_that_cannot_start_is_named(make_client, wait_run, project_dir, monkeypatch):
     async def no_start(*_args, **_more):
         raise StartError("no shell here")

@@ -12,10 +12,15 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 ROUND_RESULT = "Evolve round "
 
 
+def _last(output: str) -> str:
+    """The last non-empty line of `output`, "" for none."""
+    return next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
+
+
 def score_of(output: str) -> float | None:
     """The score a measure command printed: its last non-empty line, a single number from 0 to
     100. Anything else - words, a sign, a percent, a number out of range - is no score."""
-    last = next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
+    last = _last(output)
     if not _NUMBER.fullmatch(last):
         return None
     score = float(last)
@@ -27,6 +32,7 @@ def score_of(output: str) -> float | None:
 # sentence, nor a system's error.
 NO_MEASURE = "no measure command"
 NO_NUMBER = "no number"
+OUT_OF_RANGE = "its number is not from 0 to 100"
 NO_COPY = "it has no copy of its own"
 NOTHING = "there was nothing to measure"
 WEB_OFF = "web access is off on the Tools page and the measure command needs it"
@@ -41,8 +47,13 @@ STOPPED_BY_USER = "the user stopped the measure command"
 STOPPED = "the measure command was stopped before its end"
 NOT_STARTED = "the measure command could not be started"
 SAID_WHY = (NO_MEASURE, NO_NUMBER, NO_COPY, NOTHING, WEB_OFF, JUDGED, CAPPED, CHANGED, LIMITED) + (
-    *(TIMED_OUT, STOPPED_BY_USER, STOPPED, NOT_STARTED),
+    *(OUT_OF_RANGE, TIMED_OUT, STOPPED_BY_USER, STOPPED, NOT_STARTED),
 )
+
+
+def why_no_score(output: str) -> str:
+    """Why `score_of` finds none in the output of a command that ended well."""
+    return OUT_OF_RANGE if _NUMBER.fullmatch(_last(output).removeprefix("-")) else NO_NUMBER
 
 
 def number(score: float | None) -> str:
