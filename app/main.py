@@ -39,6 +39,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import backup as backups
+from app import page_key as page_keys
 from app.agent import (
     AgentRunner,
     asks_open,
@@ -190,7 +191,7 @@ class NoFrame:
 
 
 class PageKey:
-    """Middleware: every request to the API must carry the key this start made.
+    """Middleware: every request to the API must carry the page key.
     The key goes in the `X-KOLONI-Key` header, or in `?key=` where a header cannot go (an event
     stream, an image's source; a download is fetched with the header, its address kept in the
     browser's list of downloads). A request without it is answered 401 before anything else is
@@ -296,19 +297,50 @@ async def open_page(body: OpenIn, request: Request):
     return {"key": state.page_key}
 
 
+@opening.post("/open/new", response_model=OpenOut, dependencies=[Depends(require_own_origin)])
+async def new_link(request: Request):
+    """A new page key, for the page that asked: the old one, the code not used yet and the streams
+    opened on the old one end at once, and the window shows the new link. Refused where
+    KOLONI_PAGE_KEY gives the key (409), or where the new one cannot be kept (503): the old one
+    would be back at the next start. (No await: two of these never mix their keys.)"""
+    state = request.app.state
+    if state.settings.page_key:
+        raise HTTPException(
+            409, "KOLONI_PAGE_KEY sets the link: change it there, then start KOLONİ again."
+        )
+    try:
+        state.page_key = page_keys.renew(state.settings.runtime_root)
+    except OSError as exc:
+        raise HTTPException(
+            503, f"The new link could not be kept, so the old one stays: {exc.strerror or exc}"
+        ) from None
+    state.open_code = None
+    raw.read_again()  # (hidden in output from now on)
+    ended, state.closing = state.closing, asyncio.Event()
+    ended.set()
+    with contextlib.suppress(OSError, ValueError):  # (a window that is gone)
+        say_link(state.settings.port, state.page_key)
+    return {"key": state.page_key}
+
+
+def say_link(port: int, key: str) -> None:
+    """The link that opens the page with its key, printed in the window, never logged: a log is
+    kept, and read by more than the user."""
+    print(f"KOLONİ is open at http://127.0.0.1:{port}/#key={key}", flush=True)
+
+
 def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> Callable[[], None]:
     """In the window, in place of uvicorn's "running on" line: the link that opens the page
-    with its key - after "#", which a browser never sends. Printed, never logged: a log is
-    kept, and read by more than the user. With `opening`, the page is opened once in a new
-    tab of the default browser too, now that the server listens - with a one-time code from
-    `opening`, never the key. Returns what takes the filter away again."""
+    with its key - after "#", which a browser never sends (`say_link`). With `opening`, the page
+    is opened once in a new tab of the default browser too, now that the server listens - with a
+    one-time code from `opening`, never the key. Returns what takes the filter away again."""
     # (uvicorn says "running on" at INFO: at a quieter level there is no line to replace.)
     logger = logging.getLogger("uvicorn.error")
 
     def instead(record: logging.LogRecord) -> bool:
         if not str(record.msg).startswith("Uvicorn running on"):
             return True
-        print(f"KOLONİ is open at http://127.0.0.1:{port}/#key={key}", flush=True)
+        say_link(port, key)
         if opening is not None:
             with contextlib.suppress(Exception):  # no browser: the printed link is enough
                 webbrowser.open_new_tab(f"http://127.0.0.1:{port}/#open={opening()}")
@@ -385,9 +417,9 @@ def create_app(
     database is migrated and tidied, turns the last process left unfinished are recovered, a
     working copy still there is deleted - unless it holds changes that never reached the project -
     and the built-in roles and the providers are seeded. No docs or schema are served: they are
-    outside /api, where no key is asked. The page key is `settings.page_key`, or a new one made
-    for this start. Three middlewares wrap the routes: `PageKey` (innermost), then one that lets
-    only the host names 127.0.0.1 and localhost through - a page on another origin cannot reach
+    outside /api, where no key is asked. The page key is `settings.page_key`, or the kept
+    one (`app.page_key`). Three middlewares wrap the routes: `PageKey` (innermost), then one that
+    lets only the host names 127.0.0.1 and localhost through - a page on another origin cannot reach
     the API by pointing its own host name at 127.0.0.1 (DNS rebinding) - and `NoFrame` around
     both, so that the answer to a host that is not allowed has its headers too."""
 
@@ -464,7 +496,7 @@ def create_app(
     app = FastAPI(
         title="KOLONİ", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
-    app.state.page_key = settings.page_key or secrets.token_urlsafe(32)
+    app.state.page_key = settings.page_key or page_keys.at_start(settings.runtime_root)
     # Innermost of the three: its refusal has NoFrame's headers; a wrong host is told so first.
     app.add_middleware(PageKey)
     # Loopback names only: a page on another origin cannot reach the API by pointing
@@ -514,7 +546,8 @@ def create_app(
         lambda: loose_values(factory),
     )
     app.state.bus = EventBus(factory)
-    # Set by the server's exit signal (`ClosingServer`): the page's open streams end on it.
+    # Set by the server's exit signal (`ClosingServer`) and by a new link (`new_link`, which puts
+    # another in its place): the page's open streams end on it.
     app.state.closing = asyncio.Event()
     app.state.runner = AgentRunner(settings, factory, app.state.bus, app.state.providers, executors)
     app.state.local_server = LocalServer(
