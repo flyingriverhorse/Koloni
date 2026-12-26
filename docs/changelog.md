@@ -106,6 +106,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent and the Orchestrator are told that your uncommitted work, which the agent's branch begins with, is yours and no leak, and the branch's first commit says it too. Before, an Orchestrator could have it removed there, and it then went from your folder too, or told you that putting the branch in commits it. ([docs](use/workspace.md#what-the-branch-starts-from)).
 - **Models**: in a discussion, Claude Sonnet 5.6 with an API key shows when it is thinking, as Sonnet 5.5 does. KOLONİ took it for the older Sonnet 5.
 - **Chat**: the reason in "Evolve ended after round 1 of 3 by the Orchestrator - …" is no longer cut in the middle of a word.
+- **Tools**: **Read pages** reads an address with `author=`, `keyword=` or `assignee=` in it as any other. KOLONİ took such a word for a secret, for the letters of `auth` or `key` in it, and fetched the page itself without the question asked.
 
 ### Security
 
