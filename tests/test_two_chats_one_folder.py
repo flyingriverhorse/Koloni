@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.agent.merge import BESIDE_LANDED
 from app.db.models import FileChange
+from app.llm.codex_own import NO_REVIEW
 from app.llm.told_changes import TOLD
 from tests.conftest import scaled
 from tests.test_beside_readers import at_work
@@ -109,8 +110,9 @@ def test_an_edit_a_look_saw_before_its_cli_told_of_it_is_its_own(native_app, wai
     assert landed(snap) == ["In the project: hello.py (+1 −1)."], changes(snap)
     (change,) = snap["file_changes"]
     (call,) = [c for c in snap["tool_calls"] if c["id"] == change["tool_call_id"]]
-    assert change["origin"] == "cli" and call["result"].startswith("changed by the CLI")
-    assert call["result"].endswith(": hello.py (+1 -1)") and "not known" not in call["result"]
+    assert change["origin"] == "cli"
+    # (its row keeps who looked at it, as one told first does)
+    assert call["result"] == f"changed by the CLI ({NO_REVIEW}): hello.py (+1 -1)"
     with client.app.state.session_factory() as session:
         mine = select(FileChange.origin).where(FileChange.run_id == one[1])
         assert session.scalars(mine).all() == [TOLD]
