@@ -81,7 +81,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
 after its name.
 
-On the page the roles are cards in categories: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
+On the page the roles are cards in categories: **Plan**, **Build**, **Data**, **ML**, **Ops**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
 category to move it. A role in **Check** ends its report with findings for the other roles; the others report in their own
 words. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
 
@@ -92,7 +92,7 @@ Click a card to open the role's panel.
 | Tab | What it shows |
 |---|---|
 | **Overview** | Its category, what it may do, and its **Model** |
-| **Instructions** | What the role is told. Left empty, it is told what stands under **What it does** |
+| **Instructions** | What the role is told. Left empty, it is told what stands under **What it does** (not the Orchestrator) |
 | **Tools** | The tools it may use. Under them, its MCP servers and skills, which you change on the **Tools** page |
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 

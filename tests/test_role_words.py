@@ -7,7 +7,6 @@ import json
 import pytest
 
 from app.agent.spawn_mixin import CHECK_BESIDE
-from app.executors.host import SHELL_WRITES
 from app.memory import knowledge
 from app.teams.roles import RAN
 from app.toolbox.tools import CREATE_ROLE_SCHEMA
@@ -61,6 +60,8 @@ def test_an_agent_is_told_of_the_shell_it_has_and_of_changes_only_where_it_write
     told = _told(request, wait_run, project_dir, runs, role)
     mine, other = (ITS_OWN, KOLONIS) if runs in ("Codex", "Claude") else (KOLONIS, ITS_OWN)
     assert mine in told and other not in told
+    assert ("Commands run on this machine" in told) == (mine == KOLONIS)  # (KOLONİ's shell)
+    assert "check your work. A non-zero exit code" in told or mine == KOLONIS
     # (a Coder on a CLI is offered no write tool of KOLONİ's, and writes all the same)
     assert (CHANGES in told) == (role == "Coder")
     assert "Use the tools to inspect files before you answer questions about them" in told
@@ -92,6 +93,7 @@ def test_agy_is_told_what_is_true_for_the_way_it_runs(
     document, _end = json.JSONDecoder().raw_decode(prompt[prompt.index('{"instructions"') :])
     told = _one_line(document["instructions"])
     assert [one for one in (KOLONIS, ITS_OWN) if one in told] == ([shell] if shell else [])
+    assert ("Commands run on this machine" in told) == (shell == KOLONIS)
     assert (CHANGES in told) == changes
 
 
@@ -161,8 +163,6 @@ def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
         knowledge.SECTIONED,
     ):
         assert "read_file" not in said, said
-    # ("" off Windows)
-    assert SHELL_WRITES == "" or "write_file or your own file tool" in SHELL_WRITES
 
 
 def test_an_agent_that_makes_a_role_is_told_what_its_instructions_are_for():

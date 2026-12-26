@@ -6,7 +6,8 @@ them; the Dependency keeper may read the page it found; the Data analyst goes to
 Performance engineer to Build, whose reports need no findings. A role whose instructions the user
 changed is left alone, and so is one whose tools say otherwise (`FITS`) or whose category they
 picked. Each is found by its own name, also as "Planner (built-in)" (0174). Going back gives the
-old words, tools and categories where the new ones still stand.
+old words, tools and categories where the new ones still stand - also where the user set one of
+them so themselves (the category picked, Read pages ticked on): nothing tells the two apart.
 
 Revision ID: 0253
 Revises: 0252
@@ -78,9 +79,14 @@ WORDS = (
         f'{_SITE}; say "not run" of anything else.',
     ),
 )
-# A tool the new words speak of, and whether the role must hold it: the user may have ticked it off
-# the Researcher, or Run commands on for the Accessibility reviewer.
-FITS = {"Researcher": ("web_search", True), "Accessibility reviewer": ("run_command", False)}
+# The tools the new words speak of, and whether the role must hold them: the user may have ticked
+# one off the Researcher or the Planner, or Run commands on for the Accessibility reviewer.
+FITS = {
+    ("Researcher", "description"): (("web_search", "browser_open"), True),
+    ("Researcher", "instructions"): (("web_search",), True),
+    ("Planner", "instructions"): (("spawn_agent",), True),
+    ("Accessibility reviewer", "instructions"): (("run_command",), False),
+}
 KEEPER = "Dependency keeper"
 # (role, its instructions, its category as it was, as it is)
 MOVED = (
@@ -129,9 +135,10 @@ def _set(row, column: str, value: str) -> None:
 def _words(back: bool) -> None:
     for name, column, *texts in WORDS:
         old, new = reversed(texts) if back else texts
-        tool, held = FITS.get(name, ("", False))
+        needs, held = FITS.get((name, column), ((), True))
         for row in _rows(name):
-            if getattr(row, column) == old and (back or (tool in _tools(row)) == held):
+            fits = back or all((tool in _tools(row)) == held for tool in needs)
+            if getattr(row, column) == old and fits:
                 _set(row, column, new)
 
 

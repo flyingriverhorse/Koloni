@@ -295,7 +295,9 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
         said = said.replace(MAKES_CHANGES, "")
     if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
         return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
-    return said.replace(KOLONIS_SHELL, OWN_SHELL) if getattr(model, "native", False) else said
+    if getattr(model, "native", False):  # ({where} is KOLONİ's shell)
+        said = said.replace(KOLONIS_SHELL, OWN_SHELL).replace("{where} ", "")
+    return said
 
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided

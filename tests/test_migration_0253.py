@@ -13,7 +13,6 @@ from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
 from app.db.models import Role
-from app.teams.roles import BUILTIN_ROLES
 from tests.test_migration_0002 import _config
 
 # Read off the migration itself: it is renumbered when the slices are merged.
@@ -32,12 +31,13 @@ DOES = {
     **{name: old for (name, column), old in WAS.items() if column == "instructions"},
 }
 TOUCHED = sorted(DOES)
-OLD_KIND = {name: old for name, _does, old, _new in M.MOVED}
-
-
-def _tools_before(name) -> list[str]:
-    tools = BUILTIN_ROLES[name].tools
-    return [one for one in tools if name != M.KEEPER or one != "read_page"]
+KINDS = {name: (old, new) for name, _does, old, new in M.MOVED}
+TOOLS = {
+    "Researcher": ["read_file", "web_search", "browser_open"],
+    "Planner": ["read_file", "spawn_agent"],
+    M.KEEPER: ["read_file", "web_search", "run_command"],
+}
+SAYS = "What it does."
 
 
 @pytest.fixture
@@ -53,10 +53,10 @@ def before(tmp_path):
         migration, unset, is left out."""
         of = of or name
         row = {
-            "description": WAS.get((of, "description"), BUILTIN_ROLES[of].description),
+            "description": WAS.get((of, "description"), SAYS),
             "instructions": DOES[of],
-            "tools": _tools_before(of),
-            "kind": OLD_KIND.get(of, BUILTIN_ROLES[of].kind),
+            "tools": TOOLS.get(of, ["read_file"]),
+            "kind": KINDS.get(of, ("check",))[0],
             **more,
         }
         with Session(engine) as session:
@@ -79,7 +79,7 @@ def _roles(db) -> dict[str, tuple]:
         }
 
 
-def test_a_role_as_koloni_gave_it_becomes_todays_and_back(before):
+def test_a_role_as_koloni_gave_it_gets_the_new_words_tools_and_category_and_back(before):
     db, cfg, add = before
     for name in TOUCHED:
         add("Planner (built-in)" if name == "Planner" else name, name)  # (0174's name)
@@ -87,9 +87,12 @@ def test_a_role_as_koloni_gave_it_becomes_todays_and_back(before):
     command.upgrade(cfg, M.revision)
     now = _roles(db)
     for name in TOUCHED:
-        spec = BUILTIN_ROLES[name]
         held = now["Planner (built-in)" if name == "Planner" else name]
-        assert held == (spec.description, spec.instructions, list(spec.tools), spec.kind), name
+        tools = TOOLS.get(name, ["read_file"])
+        if name == M.KEEPER:
+            tools = ["read_file", "web_search", "read_page", "run_command"]
+        says, does = NOW.get((name, "description"), SAYS), NOW.get((name, "instructions"))
+        assert held == (says, does or DOES[name], tools, KINDS.get(name, ("check",))[-1]), name
     command.downgrade(cfg, M.down_revision)
     assert _roles(db) == was
 
@@ -108,12 +111,22 @@ def test_what_the_user_ticked_or_picked_stays(before):
     db, cfg, add = before
     reads = ["read_file", "search"]
     add("Researcher", tools=reads)  # (the web taken off it)
+    add("Planner", tools=reads)  # (it opens no agent)
     add("Accessibility reviewer", tools=[*reads, "run_command"])  # (it runs commands: lists them)
     add("Dependency keeper", tools=reads)
     add("Data analyst", kind="plan")
     was = _roles(db)
     command.upgrade(cfg, M.revision)
     assert _roles(db) == was
+
+
+def test_a_researcher_with_no_browser_is_not_said_to_have_one(before):
+    db, cfg, add = before
+    add("Researcher", tools=["read_file", "web_search"])
+    command.upgrade(cfg, M.revision)
+    says, does, *_rest = _roles(db)["Researcher"]
+    assert says == WAS["Researcher", "description"]
+    assert does == NOW["Researcher", "instructions"]
 
 
 def test_a_category_that_is_gone_is_not_given(before):
