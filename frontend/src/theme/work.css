@@ -36,7 +36,8 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: 14px 24px 40px;
+  --foot: 40px;
+  padding: 14px 24px var(--foot);
   overflow-y: auto;
   container: work / inline-size;
 }
@@ -374,6 +375,19 @@
 .wk-card :is(.question-options, .change-actions, .cmd-approval-actions) > .btn {
   padding: 9px 18px;
   font-size: var(--text-subsection);
+}
+
+/* (A plan is long on a low window or a phone: what is pressed stays at its foot.) */
+.wk-card-plan .cmd-approval > .change-actions {
+  position: sticky;
+  /* (Over the page's own space at its foot.) */
+  bottom: calc(-1 * var(--foot));
+  padding: 14px 0 8px;
+  background: linear-gradient(transparent, var(--shelf-far) 10px);
+}
+
+.wk-card .plan-long .card-more {
+  margin-bottom: 6px;
 }
 
 .wk-card .question-options > .btn {
@@ -1642,7 +1656,8 @@
 
   .ready-left,
   .ready-right {
-    padding: 12px 14px 28px;
+    --foot: 28px;
+    padding: 12px 14px var(--foot);
   }
 
   .wk-now {

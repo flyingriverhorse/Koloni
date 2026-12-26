@@ -5,7 +5,7 @@
 import { existsSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, messageBox, openFreshConversation } from './helpers'
+import { OWN, messageBox, openFreshConversation, rail, waitingCard } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -32,7 +32,36 @@ test('/candidates 2 with Plan first on: two plans read, one plan to approve, its
   await expect(chat.getByText('2 of 2 plan candidates reported')).toBeVisible()
   await expect(chat.getByText("I take Coder 2's plan")).toBeVisible()
   expect(existsSync(FILE)).toBe(false)
-  await card.getByRole('button', { name: 'Approve', exact: true }).click()
+  // On Work the same card (0.2.4): its steps once, as boxes, the rest folded, its buttons in sight in a low window and on
+  // a phone; a line half typed on it is there after another page, and goes with Approve.
+  await rail(page, 'Work').click()
+  const there = await waitingCard(page, /^Plan: Orchestrator asks/)
+  await expect(there.getByRole('checkbox')).toHaveCount(2)
+  await expect(there.getByText('Read it back.')).toHaveCount(1)
+  await expect(there.getByText("I take Coder 2's plan")).toBeHidden()
+  await there.getByText('Read the whole plan').click()
+  await expect(there.getByText("I take Coder 2's plan")).toBeVisible()
+  const add = there.getByRole('textbox', { name: 'Add to the plan' })
+  await add.fill('Say so when it is there')
+  await rail(page, 'Chats').click()
+  await expect(there).toHaveCount(0)
+  await rail(page, 'Work').click()
+  await expect(add).toHaveValue('Say so when it is there')
+  for (const [width, height] of [
+    [1280, 950],
+    [1280, 720],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height })
+    for (const name of ['Approve', 'Edit', 'Reject'])
+      await expect(there.getByRole('button', { name, exact: true }), `${name} at ${width}`).toBeInViewport({ ratio: 1 })
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await there.getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect(page.getByText('Approved: its work starts as a new answer.')).toBeVisible()
+  await expect(page.getByText(/^It no longer waits/)).toHaveCount(0)
+  await rail(page, 'Canvas').click()
+  await expect(messageBox(page)).toHaveValue('')
   await expect.poll(() => existsSync(FILE), { timeout: 40_000 }).toBe(true)
   await expect(chat.getByText('Did the plan: pl1.py is written.')).toBeVisible({ timeout: 20_000 })
 })

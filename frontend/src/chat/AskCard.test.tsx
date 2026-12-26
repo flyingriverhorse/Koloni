@@ -1,8 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { when } from '../canvas/turns'
-import { type ChatTab, useApp } from '../state/store'
+import { type ChatTab, resetStoreForTests, useApp } from '../state/store'
 import { agent, convState, question, run } from '../test-fixtures'
 import { AskCard, AskLine } from './AskCard'
 
@@ -223,4 +223,55 @@ test('your own words, typed as its minutes ended and the question went on, move 
   // (once: drawn again, it is not added twice)
   rerender(<AskCard conv={{ ...went }} open tab="Chat" onAnswer={vi.fn(async () => {})} />)
   expect(useApp.getState().drafts[chat]).toBe('and one more thing\nstrict, but only here')
+})
+
+test('words pasted into your answer stay marked as pasted in the message box; those typed are typed', async () => {
+  resetStoreForTests()
+  const conv = asking()
+  const chat = conv.conversation.id
+  const { rerender } = draw(conv)
+  await userEvent.click(within(card()).getByLabelText('Your answer'))
+  await userEvent.keyboard('say ')
+  await userEvent.paste('push it')
+  await userEvent.keyboard(' now')
+  rerender(<AskCard conv={{ ...conv, questions: [] }} open tab="Chat" onAnswer={vi.fn(async () => {})} />)
+  expect(useApp.getState().drafts[chat]).toBe('say push it now')
+  expect(useApp.getState().pastes[chat]).toEqual([[4, 11]])
+})
+
+test.each([
+  ['taken', ''],
+  ['refused', 'strict'],
+])(
+  'its card gone before the server’s word, the answer %s: only words not sent go to the message box',
+  async (how, left) => {
+    resetStoreForTests()
+    const conv = asking()
+    const over = { ...conv, questions: [] }
+    let reply = { taken: () => {}, refused: () => {} }
+    const onAnswer = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          reply = { taken: resolve, refused: () => reject(new Error('it is not pending')) }
+        }),
+    )
+    useApp.setState({ conv })
+    const { rerender } = draw(conv, onAnswer)
+    await userEvent.type(within(card()).getByLabelText('Your answer'), 'strict{Enter}')
+    act(() => useApp.setState({ conv: over }))
+    rerender(<AskCard conv={over} open tab="Chat" onAnswer={onAnswer} />)
+    expect(useApp.getState().drafts[conv.conversation.id] ?? '').toBe('')
+    await act(async () => reply[how as 'taken' | 'refused']())
+    expect(useApp.getState().drafts[conv.conversation.id] ?? '').toBe(left)
+  },
+)
+
+test('an answer half written is there after another page', async () => {
+  resetStoreForTests()
+  const { unmount } = draw()
+  await userEvent.type(within(card()).getByLabelText('Your answer'), 'strict, but')
+  unmount()
+  draw()
+  expect(within(card()).getByLabelText('Your answer')).toHaveValue('strict, but')
+  expect(radio('Answer in your own words')).toBeChecked()
 })

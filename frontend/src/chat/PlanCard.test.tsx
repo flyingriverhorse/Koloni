@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import { resetStoreForTests, useApp } from '../state/store'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
 import { planParts, planSteps, unlisted } from './planText'
@@ -11,6 +12,8 @@ const proposed = (strongest = true) =>
     plan_turn: true,
     plan: { text: '1. read\n2. write', status: 'proposed', model_id: 'big-model', strongest },
   })
+
+beforeEach(resetStoreForTests)
 
 test('while the plan is written, the turn says nothing changes before it is approved', () => {
   render(<PlanCard run={run('p', 'running', { plan_turn: true })} onDecide={vi.fn()} />)
@@ -206,36 +209,77 @@ test('a line typed and not added still goes with Approve; Edit starts from what 
   const onDecide = vi.fn().mockResolvedValue(undefined)
   render(<PlanCard run={four} onDecide={onDecide} />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Add to the plan' }), 'look at Safari')
-  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
-  const text = `${FOUR}\n\nThe user added, in their own words:\n- look at Safari`
-  expect(onDecide).toHaveBeenCalledWith('approve', text)
   await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const text = `${FOUR}\n\nThe user added, in their own words:\n- look at Safari`
   expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(text)
   expect(screen.queryByRole('checkbox')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Approve edited plan' }))
+  expect(onDecide).toHaveBeenCalledWith('approve', text)
+})
+
+test('drawn again - another page and back -, what was typed on it is there; sent, it is not', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const add = () => screen.getByRole('textbox', { name: 'Add to the plan' })
+  const first = render(<PlanCard run={four} onDecide={onDecide} />)
+  await userEvent.type(add(), 'try it{Enter}look at Safari')
+  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+  expect(screen.getByLabelText('Why not (optional)')).toHaveFocus()
+  await userEvent.keyboard('too long')
+  first.unmount()
+  const second = render(<PlanCard run={four} onDecide={onDecide} />)
+  expect(add()).toHaveValue('look at Safari')
+  expect(screen.getByRole('checkbox', { name: /try it/ })).toBeChecked()
+  expect(screen.getByLabelText('Why not (optional)')).toHaveValue('too long')
+  expect(screen.getByLabelText('Why not (optional)')).not.toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  expect(onDecide).toHaveBeenCalledWith(
+    'approve',
+    `${FOUR}\n\nThe user added, in their own words:\n- try it\n- look at Safari`,
+  )
+  second.unmount()
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  expect(add()).toHaveValue('')
+  // (The why was not sent: it is still there.)
+  expect(screen.getByLabelText('Why not (optional)')).toHaveValue('too long')
+})
+
+test('an edited plan’s own words are marked as pasted, only what the user wrote as typed', async () => {
+  render(<PlanCard run={proposed()} onDecide={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(Object.values(useApp.getState().drafts).filter(Boolean)).toEqual([]) // (unchanged: nothing of theirs)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Plan' }), '!')
+  const { drafts, pastes } = useApp.getState()
+  const [key] = Object.keys(drafts).filter(one => drafts[one])
+  expect(drafts[key]).toBe('1. read\n2. write!')
+  expect(pastes[key]).toEqual([[0, 16]])
 })
 
 test.each([
   ['a plan turn', true],
   ['asked for in words', false],
-])('%s: without its answer (Work) the card holds the plan, folded where its steps are shown', (_, plan_turn) => {
-  const { rerender } = render(<PlanCard alone run={{ ...four, plan_turn }} onDecide={vi.fn()} />)
-  const plan = () => screen.getByText('The plan').closest('details')
-  expect(plan()).not.toHaveAttribute('open')
-  expect(plan()).toHaveTextContent('Risks: none.')
-  expect(screen.getAllByText(/Risks: none/)).toHaveLength(1)
-  rerender(
-    <PlanCard
-      alone
-      key="b"
-      run={{ ...four, plan_turn, plan: { ...four.plan!, text: 'I read it.' } }}
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(plan()).toHaveAttribute('open')
-  expect(screen.getByText('I read it.')).toBeVisible()
-  rerender(<PlanCard key="c" run={{ ...four, plan_turn: true }} onDecide={vi.fn()} />)
-  expect(screen.queryByText('The plan')).toBeNull() // (in the chat it stands above, as the answer)
-})
+])(
+  '%s: without its answer (Work) the card holds the plan: its steps once, as boxes, the rest folded',
+  (_, plan_turn) => {
+    const { rerender } = render(<PlanCard alone run={{ ...four, plan_turn }} onDecide={vi.fn()} />)
+    const plan = () => screen.getByText('Read the whole plan').closest('details')
+    expect(plan()).not.toHaveAttribute('open')
+    expect(plan()).toHaveTextContent('Risks: none.')
+    expect(plan()?.querySelector('li')).toBeNull()
+    expect(screen.getAllByText(/Risks: none/)).toHaveLength(1)
+    rerender(
+      <PlanCard
+        alone
+        key="b"
+        run={{ ...four, plan_turn, plan: { ...four.plan!, text: 'I read it.' } }}
+        onDecide={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('I read it.')).toBeVisible()
+    expect(screen.queryByText('Read the whole plan')).toBeNull()
+    rerender(<PlanCard key="c" run={{ ...four, plan_turn: true }} onDecide={vi.fn()} />)
+    expect(screen.queryByText('Read the whole plan')).toBeNull() // (in the chat it stands above, as the answer)
+  },
+)
 
 test('a plan gone stale has no steps to choose', () => {
   render(<PlanCard run={four} stale onDecide={vi.fn()} />)
@@ -267,16 +311,17 @@ test.each([
   expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toEqual({ line: `1. ${words}`, title, detail })
 })
 
-test('where a heading may say more to do than the boxes, the plan stands open beside them (Work)', () => {
+test('where a heading may say more to do than the boxes, the fold says so (Work)', () => {
   const card = (text: string) => (
     <PlanCard alone key={text} run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />
   )
   const { rerender } = render(card('## 1. Clean up\nDrop it.\n## 2. Work\n1. Read it\n2. Mend it'))
   expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-  expect(screen.getByText('The plan').closest('details')).toHaveAttribute('open')
+  const more = screen.getByText('Read the whole plan: it says more than its steps').closest('details')
+  expect(more).toHaveTextContent('Drop it.')
   rerender(card('## Step 1: Read it\n## Step 2: Mend it'))
   expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-  expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
+  expect(screen.getByText('Read the whole plan').closest('details')).not.toHaveAttribute('open')
 })
 
 const parted = 'You will have a dark page.\n\n1. Add the colours\n2. Try it\n\n## Details\n\n1. theme.ts\n2. a test'
@@ -300,9 +345,11 @@ test('what stands under the exact line ## Details is folded; its lists are no st
   expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(told)
 })
 
-test('on Work the short words stand open, the details folded in them', () => {
+test('on Work the short words are folded, the details folded in them', () => {
   render(<PlanCard alone run={{ ...four, plan: { ...four.plan!, text: parted } }} onDecide={vi.fn()} />)
-  expect(screen.getByText('The plan').closest('details')).toHaveAttribute('open')
+  const more = screen.getByText('Read the whole plan: it says more than its steps').closest('details')
+  expect(more).toHaveTextContent('You will have a dark page.')
+  expect(more).toHaveTextContent('theme.ts')
   expect(screen.getByText('Details').closest('details')).not.toHaveAttribute('open')
 })
 

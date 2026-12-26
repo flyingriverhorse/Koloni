@@ -8,23 +8,25 @@ import {
   ListChecks,
   Question as QuestionMark,
 } from '@phosphor-icons/react'
-import { type FocusEvent, type FormEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type FocusEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { askerOf, questionTitle } from '../agents/QuestionCard'
 import { shownOption } from '../agents/teamRun'
-import type { Work, WorkAgent, WorkDone } from '../api/types'
+import { api } from '../api/client'
+import type { Snapshot, Work, WorkAgent, WorkDone } from '../api/types'
 import { count, since } from '../board/columns'
-import { type Range, lf, sentRanges, shifted, typedInput } from '../chat/pastedMarks'
+import { overCards, toBox, typedCards } from '../chat/cardDrafts'
 import { StopButton } from '../chat/StopButton'
 import { type RequestHandlers, WaitingCard } from '../chat/MessageList'
 import { koloniAbout } from '../chat/waiting'
 import { SecretWanted } from '../commands/SecretWanted'
 import { Cell } from '../shell/Cell'
-import { useApp } from '../state/store'
+import { type ConvState, fromSnapshot } from '../state/applyEvent'
+import { scopeOf, useApp } from '../state/store'
 import { asks, stopOf } from './AtWork'
 import { CELL } from './cells'
 import { Report } from './Report'
-import { type ReadyItem, WORK_HEAD, kindWord, readyId } from './ready'
+import { type ReadyItem, WORK_HEAD, inScope, kindWord, readyId } from './ready'
 import type { useReady } from './useReady'
 import { CHANGED, usePressGuard } from './usePressGuard'
 
@@ -90,7 +92,7 @@ export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: 
     return (
       <SecretWanted
         call={row.item}
-        who={agentOf(item)?.name || 'Agent'}
+        who={askerOf(agentOf(item)) ?? 'The agent'}
         onSent={given => {
           told.done(key, given ? 'Given to its commands, for this message only.' : 'Rejected: no secret was given.')
           readAgain(state.conversation.id)
@@ -101,7 +103,9 @@ export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: 
   return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
 }
 
-const agentOf = ({ state, row }: ReadyItem) => state.agents.find(a => a.id === row.agentId)
+/** The agent a card is of; a plan's: the Orchestrator of the turn that wrote it. */
+const agentOf = ({ state, row }: ReadyItem) =>
+  state.agents.find(a => (row.what === 'plan' ? a.run_id === row.item.id && a.depth === 0 : a.id === row.agentId))
 
 /** What a card says under the finger that presses it: another text is another card. */
 export const signatureOf = ({ row }: ReadyItem) => JSON.stringify(row.what === 'plan' ? row.item.plan : row.item)
@@ -175,54 +179,59 @@ export function goTo(id: string): boolean {
   return at !== null
 }
 
-/** What is typed in a card's field, and what of it was pasted (`chat/pastedMarks`). */
-type Typed = { value: string; ranges: Range[] }
+/** A card that is over with a word of the user's not taken: `typed` - what they had typed is in that chat's message box. */
+type Kept = { card: string; of: ReadyItem['row']['what']; title: string; typed: boolean }
 
-/** Words of a card put after what is in its chat's message box: what was pasted stays marked as pasted. */
-function toBox(chat: string, { value, ranges }: Typed) {
-  const { setDraft } = useApp.getState()
-  let box = useApp.getState().drafts[chat] ?? ''
-  const add = (text: string, typed: boolean) => text && setDraft(chat, (box += text), typed)
-  if (!box.trim()) setDraft(chat, (box = ''), true)
-  else if (!box.endsWith('\n')) add('\n', true)
-  const words = Array.from(value.trim())
-  let at = 0
-  for (const [start, end] of sentRanges(value, ranges)) {
-    add(words.slice(at, start).join(''), true)
-    add(words.slice(start, end).join(''), false)
-    at = end
-  }
-  add(words.slice(at).join(''), true)
-}
+/** `done`: what the user did with that card, where they did. */
+const keptWords = ({ of, title, typed }: Kept, done: string | null) =>
+  `${done ? done.replace(/[^.]$/, '$&.') : `It no longer waits for ${of === 'question' ? 'an answer' : 'your word'}.`} ${typed ? `What you typed is in the message box of “${title}”.` : 'KOLONİ could not confirm what you pressed.'}`
 
 /**
  * Once a card is gone: the focus it held goes to the card shown now, else to the page's heading - never to the top of the
- * document -, and an answer half typed on a question nobody waits for any more goes to its chat's message box, as the
- * chat's own card does it. `onKept`: that is the newest to say.
+ * document -, and what was typed on it and not sent goes to its chat's message box, as the chat's own card does it
+ * (`chat/cardDrafts`): the server's word and the card's end come in either order. `onKept`: that is the newest to say.
  */
-function useGone(items: ReadyItem[], shown: string | null, onKept: () => void) {
+function useGone(items: ReadyItem[], shown: string | null, onKept: (card: string) => void) {
   const held = useRef<string | null>(null)
   // (An answer on its way: its card may go before the server's word comes back.)
   const sent = useRef(new Map<string, ReadyItem>())
-  const typed = useRef<Record<string, Typed>>({})
-  // (A paste's text arrives as the input after it, sometimes as typing.)
-  const pasting = useRef(false)
   const was = useRef(items)
-  const [kept, setKept] = useState<string | null>(null)
-  const keep = (item: ReadyItem) => {
-    const words = typed.current[item.key]
-    delete typed.current[item.key]
-    if (!words?.value.trim() || item.row.what !== 'question') return
-    const { id, title } = item.state.conversation
-    toBox(id, words)
-    onKept()
-    setKept(`It no longer waits for an answer. What you typed is in the message box of “${title}”.`)
+  const [kept, setKept] = useState<Kept | null>(null)
+  const scope = useApp(scopeOf)
+  const keep = ({ conversation }: ConvState, card: string, of: Kept['of'], refused = false) => {
+    const typed = toBox(conversation.id, card, refused)
+    if (!typed && !refused) return
+    onKept(card)
+    setKept({ card, of, title: conversation.title, typed })
   }
+  // One that ended while another page was shown: its chat is asked, as only it knows what waits there.
+  useEffect(() => {
+    let live = true
+    const { conv } = useApp.getState()
+    const look = (state: ConvState) => {
+      for (const card of overCards(state))
+        keep(state, card, state.runs.some(run => run.id === card) ? 'plan' : 'question')
+    }
+    for (const chat of new Set(typedCards().map(one => one.chat))) {
+      if (chat === conv?.conversation.id) look(conv)
+      else
+        void api.get<Snapshot>(`/conversations/${chat}?turns=1`).then(
+          read => live && look(fromSnapshot(read)),
+          () => {}, // (not read: the words stay with their card, till the page is opened again)
+        )
+    }
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the page opens, and another project's cards are shown
+  }, [scope])
   useLayoutEffect(() => {
     const gone = was.current.filter(item => !items.some(one => one.key === item.key))
     was.current = items
     for (const item of gone) {
-      if (!sent.current.has(item.key)) keep(item)
+      // (Another project shown: its card still waits, what is typed on it with it.)
+      const out = !inScope(item.state.conversation.project_id, scope)
+      if (!out && !sent.current.has(item.key)) keep(item.state, item.key, item.row.what)
       if (held.current === item.key) {
         held.current = null
         if (document.activeElement === document.body) goTo(shown ? readyId(shown) : WORK_HEAD)
@@ -233,35 +242,23 @@ function useGone(items: ReadyItem[], shown: string | null, onKept: () => void) {
     (event.target as Element).closest<HTMLElement>('[data-card]')?.dataset.card ?? null
   return {
     kept,
-    clear: () => setKept(null),
+    /** Its words are the newest: another card's are no longer said. */
+    clear: (card?: string) => setKept(now => (now?.card === card ? now : null)),
     sent: (key: string) => {
       const item = was.current.find(one => one.key === key)
       if (item) sent.current.set(key, item)
     },
-    /** Its answer came back: refused with its card gone, what was typed is kept. */
+    /** Its answer came back, its card gone already: what is typed on it and was not taken is kept. */
     back: (key: string, refused: boolean) => {
       const item = sent.current.get(key)
       sent.current.delete(key)
-      if (item && refused && !was.current.some(one => one.key === key)) keep(item)
+      if (item && !was.current.some(one => one.key === key)) keep(item.state, key, item.row.what, refused)
     },
     on: {
       onFocus: (event: FocusEvent<HTMLElement>) => void (held.current = keyAt(event)),
       // (To nothing - its button is off while the answer goes, or it is gone - it still holds the focus.)
       onBlur: (event: FocusEvent<HTMLElement>) => {
         if (event.relatedTarget) held.current = null
-      },
-      onPasteCapture: () => void (pasting.current = true),
-      onKeyDownCapture: () => void (pasting.current = false),
-      onInput: (event: FormEvent<HTMLElement>) => {
-        const byHand = !pasting.current && typedInput((event.nativeEvent as InputEvent).inputType)
-        pasting.current = false
-        const field = event.target as HTMLInputElement
-        const key = keyAt(event)
-        // (A secret is kept nowhere.)
-        if (!key || field.type === 'password') return
-        const was = typed.current[key] ?? { value: '', ranges: [] }
-        const value = lf(field.value)
-        typed.current[key] = { value, ranges: shifted(was.value, value, was.ranges, !byHand) }
       },
     },
   }
@@ -300,13 +297,13 @@ export function WaitsForYou({ waits, openChat, work, asked, onStopped }: Props) 
   const [said, setSaid] = useState<{ key: string; words: string; task: string | null } | null>(null)
   const taskOf = (item: ReadyItem) =>
     work?.finished.find(done => done.merge_id === item.key)?.task ?? agentOf(item)?.task ?? null
-  const gone = useGone(items, key, () => setSaid(null))
+  const gone = useGone(items, key, card => setSaid(now => (now?.key === card ? now : null)))
   const told: Told = {
     sent: gone.sent,
     done: (of, words) => {
       const item = items.find(one => one.key === of)
       gone.back(of, false)
-      gone.clear()
+      gone.clear(of)
       setSaid({ key: of, words, task: item?.row.what === 'merge' ? taskOf(item) : null })
     },
     failed: of => gone.back(of, true),
@@ -342,7 +339,7 @@ export function WaitsForYou({ waits, openChat, work, asked, onStopped }: Props) 
       </div>
       <div className="wk-now" {...guard.on} aria-busy={guard.settling}>
         <p role="status" className="wk-told wk-told-kept">
-          {done ?? gone.kept}
+          {gone.kept ? keptWords(gone.kept, done) : done}
         </p>
         {guard.refused && (
           <p role="alert" className="wk-refused">

@@ -44,8 +44,10 @@ A longer list at the right does not move the card you are answering.
    Beside it, **Stop** stops the agent that waits, with no answer from you.
 4. **The next card comes**, and a line says what was done with the last one.
 
-What you type stays as the page is read again, as another card comes, and when sending it failed. Did the question go on without you
-while you typed? Your words are then in its chat's message box, and the page says so.
+What you type stays as the page is read again, as another card comes, when sending it failed, and while you look at another page. It
+is there until you reload KOLONİ, as in the message box. Is the card over with your words not sent (the question went on without
+you, you answered in the chat, you pressed an option instead)? They are then in its chat's message box, and the page says so. Words
+that were sent are not put there. If KOLONİ could not confirm what you pressed before the card went, the page says that too.
 
 !!! note "“The card changed while you were pressing: nothing was done.”"
     A press counts only for the card you saw. If the card changed, or another took its place under your pointer, KOLONİ does
@@ -72,7 +74,7 @@ In a chat, a card with a honey edge asks you something. A card with a grey edge 
 | **Merge koloni/… into main?** | **Merge**, **Put in uncommitted** (your uncommitted changes hold the merge up), **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
 | **Take in …'s work?** and other kept cards | **Take in**, **Discard** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
 | **Orchestrator asks** | its own options, or your own words | The Orchestrator has a question ([A question waits](talk-while-agents-work.md#a-question-waits-for-you)) |
-| **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on ([Plan first](plan-first.md)) |
+| **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on. Its steps are checkboxes; **Read the whole plan** opens the rest of its text ([Plan first](plan-first.md)) |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name ([below](#a-secret)) |
 | **Suggested by the Orchestrator** | **This project**, **Every project**, **Not now** | The Orchestrator heard a wish for later work ([below](#a-suggestion)) |
 | A file's name and its changed lines | **View diff**, **Approve**, **Reject**; then **Revert** | A file you attached with **Save these to the project too** has a name that steers agents, such as `AGENTS.md` |

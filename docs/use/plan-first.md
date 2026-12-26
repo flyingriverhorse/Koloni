@@ -42,7 +42,8 @@ design is on its card. To ask first, and to put it there, is what the Orchestrat
 3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox, and the plan's text above
    leaves them to the card until you decide. Uncheck one to leave it out. **Add something
    to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
-   checkboxes and is approved as a whole.
+   checkboxes and is approved as a whole. On **Work** the card has the steps, and the rest under **Read the whole plan** over them; a long
+   plan scrolls inside the card, and its buttons stay in sight.
 4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
    Orchestrator gets the whole plan with its details, the steps it must not do, and your lines in your own words. **Edit** lets you change
    the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one. The chat's next

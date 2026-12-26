@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Board, Merge, Question, WorkAgent } from '../api/types'
+import type { Board, Merge, Question, Run, WorkAgent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, conversation, convState, question, run, toolCall, waitingChange } from '../test-fixtures'
@@ -145,6 +145,7 @@ test('Enter on a secret whose card came a moment ago gives nothing; its value is
   fireEvent.keyDown(field, { key: 'Enter' })
   await waitFor(() => expect(posts().map(([url]) => url)).toEqual(['/api/tool-calls/t/secret']))
   expect(document.body.innerHTML).not.toContain('not-to-be-seen')
+  expect(JSON.stringify(useApp.getState().drafts)).not.toContain('not-to-be-seen')
   act(() => useApp.setState({ conv: asking([]) }))
   expect(await screen.findByText('Given to its commands, for this message only.')).toBeInTheDocument()
 })
@@ -195,6 +196,250 @@ test('an answer on its way as its card goes, then refused: what was typed is kep
   expect(useApp.getState().drafts[conversation.id]).toBeUndefined()
   await act(async () => refuse(new Error('it is not pending')))
   expect(useApp.getState().drafts[conversation.id]).toBe('good morning')
+})
+
+// How a card ends: your word on it, in every kind of box; `sent`: what of the words typed goes with it.
+type Way = {
+  conv: () => ConvState
+  press: (user: ReturnType<typeof userEvent.setup>) => Promise<void>
+  sent: unknown[]
+  typed: string
+  left: string
+}
+const PLAN = '1. read\n2. write'
+const planning = () =>
+  convState({
+    runs: [
+      run('p', 'completed', {
+        plan_turn: true,
+        plan: { text: PLAN, status: 'proposed', model_id: 'm', strongest: false } as Run['plan'],
+      }),
+    ],
+    agents: [agent('p', 'completed')],
+  })
+const inCard = (role: string, name: string | RegExp) => within(card()).getByRole(role, { name })
+const asksLeave = (options: string[]) => () => asking([question('q1', 'r', { options, leave: true })])
+const WAYS: Record<string, Way> = {
+  'your own words': {
+    conv: () => asking([Q1]),
+    press: user => user.type(inCard('textbox', 'Your answer'), 'good morning{Enter}'),
+    sent: ['q1', 'good morning'],
+    typed: 'good morning',
+    left: '',
+  },
+  'an option, over words typed': {
+    conv: () => asking([Q1]),
+    press: async user => {
+      await user.type(inCard('textbox', 'Your answer'), 'good morn')
+      await user.click(inCard('button', 'hello'))
+    },
+    sent: ['q1', 'hello'],
+    typed: 'good morn',
+    left: 'good morn',
+  },
+  'Ask for changes': {
+    conv: asksLeave(['Take it', 'Ask for changes']),
+    press: async user => {
+      await user.click(inCard('button', 'Ask for changes'))
+      await user.type(inCard('textbox', 'What to change'), 'smaller{Enter}')
+    },
+    sent: ['q1', 'Ask for changes: smaller'],
+    typed: 'smaller',
+    left: '',
+  },
+  'a permission': {
+    conv: asksLeave(['Allow', 'Deny']),
+    press: user => user.click(inCard('button', 'Allow')),
+    sent: ['q1', 'Allow'],
+    typed: '',
+    left: '',
+  },
+  'a plan approved with a line of yours': {
+    conv: planning,
+    press: async user => {
+      await user.type(inCard('textbox', 'Add to the plan'), 'try it')
+      await user.click(inCard('button', 'Approve'))
+    },
+    sent: ['p', 'approve', `${PLAN}\n\nThe user added, in their own words:\n- try it`],
+    typed: 'try it',
+    left: '',
+  },
+  'a plan approved as edited': {
+    conv: planning,
+    press: async user => {
+      await user.click(inCard('button', 'Edit'))
+      await user.type(inCard('textbox', 'Plan'), ' it')
+      await user.click(inCard('button', 'Approve edited plan'))
+    },
+    sent: ['p', 'approve', `${PLAN} it`],
+    typed: `${PLAN} it`,
+    left: '',
+  },
+  'a plan approved over a why typed': {
+    conv: planning,
+    press: async user => {
+      await user.click(inCard('button', 'Reject'))
+      await user.type(inCard('textbox', /^Why not/), 'too long')
+      await user.click(inCard('button', 'Approve'))
+    },
+    sent: ['p', 'approve', undefined],
+    typed: 'too long',
+    left: 'too long',
+  },
+  'a plan rejected with why': {
+    conv: planning,
+    press: async user => {
+      await user.click(inCard('button', 'Reject'))
+      await user.type(inCard('textbox', /^Why not/), 'too long')
+      await user.click(inCard('button', 'Reject plan'))
+    },
+    sent: ['p', 'reject', 'too long'],
+    typed: 'too long',
+    left: '',
+  },
+  'work taken in': {
+    conv: () => convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')], merges: [taking] }),
+    press: user => user.click(inCard('button', 'Take in')),
+    sent: ['k'],
+    typed: '',
+    left: '',
+  },
+}
+const taking: Merge = {
+  id: 'k',
+  run_id: 'r',
+  agent_id: 'r',
+  status: 'pending',
+  files: [
+    { path: 'a.txt', kind: 'new', state: 'ready', whole: false, diff: '', additions: 1, deletions: 0, note: null },
+  ],
+  kept_in: 'C:/koloni/kept',
+  check: null,
+  commit: null,
+  created_at: at(1),
+  decided_at: null,
+  branch: null,
+}
+const EVENTS = [
+  'the reply, then the list',
+  'the list, then the reply',
+  'the list, then a refusal',
+  'a refusal, then the list',
+]
+
+test.each(Object.keys(WAYS).flatMap(way => EVENTS.map(order => [way, order])))(
+  'a card over by %s - %s: only what was not sent is kept, and it is said',
+  async (name, order) => {
+    const way = WAYS[name]
+    let reply = { ok: () => {}, no: () => {} }
+    const word = vi.fn(
+      (..._said: unknown[]) =>
+        new Promise<void>((resolve, reject) => {
+          reply = { ok: resolve, no: () => reject(new Error('it is not pending')) }
+        }),
+    )
+    useApp.setState({ conv: way.conv(), answerQuestion: word, decidePlan: word, decideMerge: word })
+    render(<Page />)
+    await way.press(userEvent.setup())
+    expect(word).toHaveBeenCalledTimes(1)
+    expect(word.mock.calls[0].slice(0, way.sent.length)).toEqual(way.sent)
+    const steps: Record<string, () => void> = {
+      reply: () => reply.ok(),
+      refusal: () => reply.no(),
+      list: () => useApp.setState({ conv: convState({}) }),
+    }
+    for (const step of order.split(', then ')) await act(async () => steps[step.split(' ').at(-1)!]())
+    const refused = order.includes('refusal')
+    const kept = refused ? way.typed : way.left
+    expect(useApp.getState().drafts[conversation.id] ?? '').toBe(kept)
+    const status = within(waits()).getByRole('status')
+    if (kept) expect(status).toHaveTextContent(/What you typed is in the message box of “/)
+    else expect(status).not.toHaveTextContent(/What you typed/)
+    if (!refused) {
+      expect(status).toHaveTextContent(/^(Answered|Approved|Rejected|Your word)/)
+      expect(status).not.toHaveTextContent('It no longer waits')
+    } else if (kept) expect(status).toHaveTextContent(/^It no longer waits for/)
+    else if (order.startsWith('the list')) expect(status).toHaveTextContent('could not confirm what you pressed')
+    // (Nothing is left behind under the card.)
+    const { drafts } = useApp.getState()
+    expect(Object.keys(drafts).filter(key => key !== conversation.id && drafts[key])).toEqual([])
+  },
+)
+
+test('answered in the chat or another window while a word is typed: kept, for a plan too', async () => {
+  useApp.setState({ conv: planning() })
+  render(<Page />)
+  await userEvent.type(inCard('textbox', 'Add to the plan'), 'try it{Enter}and Safari')
+  act(() => useApp.setState({ conv: convState({}) }))
+  expect(useApp.getState().drafts[conversation.id]).toBe('try it\nand Safari')
+  expect(within(waits()).getByRole('status')).toHaveTextContent(/^It no longer waits for your word\. What you typed/)
+})
+
+test('an answer half typed is there after another page; its card over meanwhile, it is in the message box, and it is said', async () => {
+  const first = render(<Page />)
+  await userEvent.type(inCard('textbox', 'Your answer'), 'good morn')
+  first.unmount()
+  const second = render(<Page />)
+  expect(inCard('textbox', 'Your answer')).toHaveValue('good morn')
+  second.unmount()
+  gone('q1')
+  render(<Page />)
+  expect(await screen.findByText(/^It no longer waits for an answer\. What you typed/)).toBeVisible()
+  expect(useApp.getState().drafts[conversation.id]).toBe('good morn')
+})
+
+test('another chat’s card over while another page was shown: its chat is asked first; not read, the words stay', async () => {
+  const there = { ...asking([Q1]), conversation: { ...conversation, id: 'there', title: 'There' } }
+  useApp.setState({ conv: null, readyChats: { there } })
+  const first = render(<Page />)
+  await userEvent.type(inCard('textbox', 'Your answer'), 'good morn')
+  first.unmount()
+  useApp.setState({ readyChats: {} })
+  const left = () => Object.entries(useApp.getState().drafts).filter(([, text]) => text)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{}', { status: 500 })),
+  )
+  const second = render(<Page />)
+  await waitFor(() =>
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain('/api/conversations/there?turns=1'),
+  )
+  await act(async () => {})
+  expect(left()).toEqual([['card:there:q1:', 'good morn']])
+  second.unmount()
+  const { conversation: of, runs, agents } = there
+  const snapshot = { conversation: of, runs, agents, questions: [{ ...Q1, status: 'answered' }] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (url: string) =>
+        new Response(JSON.stringify(String(url).includes('there') ? snapshot : {}), { status: 200 }),
+    ),
+  )
+  render(<Page />)
+  expect(await screen.findByText(/message box of “There”/)).toBeVisible()
+  expect(left()).toEqual([['there', 'good morn']])
+})
+
+test('another project shown: its cards still wait, with what was typed on them', async () => {
+  useApp.setState({ conv: { ...asking([Q1]), conversation: { ...conversation, project_id: 'a' } }, projectId: 'a' })
+  render(<Page />)
+  await userEvent.type(inCard('textbox', 'Your answer'), 'good morn')
+  act(() => useApp.setState({ projectId: 'b' }))
+  expect(screen.getByText('Nothing waits for you')).toBeVisible()
+  expect(screen.queryByText(/What you typed/)).toBeNull()
+  act(() => useApp.setState({ projectId: 'a' }))
+  expect(inCard('textbox', 'Your answer')).toHaveValue('good morn')
+})
+
+test('one asker has one name: the plan’s is the Orchestrator, as a question’s; unknown, the agent', async () => {
+  useApp.setState({ conv: planning() })
+  const { unmount } = render(<Page />)
+  expect(card()).toHaveTextContent('Orchestrator asks')
+  unmount()
+  useApp.setState({ conv: { ...planning(), agents: [] } })
+  render(<Page />)
+  expect(card()).toHaveTextContent('The agent asks')
 })
 
 const worker = (n: number, over: Partial<WorkAgent> = {}): WorkAgent => ({
@@ -385,9 +630,12 @@ test('an agent that waits has its Stop on its card, the same the page had: not o
   await userEvent.click(stop())
   expect(asked.mock.calls.map(([url]) => url)).toEqual(['/api/runs/r/cancel'])
   expect(onStopped).toHaveBeenCalled()
-  // (Its cards go, as the server's event has it.)
+  // (Its cards go, as the server's event has it: what was half typed on one is kept.)
+  await userEvent.type(within(card()).getByLabelText('Your answer'), 'call me Ada')
   act(() => useApp.setState({ conv: asking([]) }))
-  expect(await screen.findByText('Orchestrator was stopped.')).toBeInTheDocument()
+  const said = await screen.findByText(/^Orchestrator was stopped\./)
+  expect(said).toHaveTextContent('What you typed is in the message box')
+  expect(useApp.getState().drafts[conversation.id]).toBe('call me Ada')
 })
 
 test('an agent that waits in a chat not read here has its Stop on that chat’s line', async () => {
