@@ -279,6 +279,8 @@ class _Transcript:
             text = text.lstrip()  # (the blank line between them: it begins here)
         self._between = isinstance(text, Commentary)
         message_id = self._open or self._begin()
+        if self._between:
+            runner._commentary.setdefault(ctx.agent_id, set()).add(message_id)
         content = joined(runner._live[message_id][1], text)
         runner._live[message_id] = (ctx.cid, content)
         runner.bus.emit_transient(

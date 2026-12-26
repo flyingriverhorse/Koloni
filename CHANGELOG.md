@@ -12,6 +12,7 @@ How to write an entry (every release looks the same):
 - **Chat**: for a request that leaves open what should come out, such as "clean this up", the Orchestrator begins with a sentence or two on how it understood it and goes on without waiting, so you can put it right while it works ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 
 ### Changed · ### Fixed · 
+- **Agents**: an agent's report reaches the Orchestrator whole. Where it wrote the report and kept a sentence for the next chats in the same step, only its last small remark ("I changed no files") went on, and the work was done again.
 - **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 
 ### Security · ### Removed · ### Deprecated

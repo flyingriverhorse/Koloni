@@ -24,6 +24,7 @@ from app.db.models import (
     Provider,
     Role,
     Run,
+    ToolCall,
 )
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
@@ -60,6 +61,8 @@ SAY_MOST = 1500
 # The page has the same (`onlyWaits`, frontend/src/voice/speakable.ts).
 _DOTS = re.compile(r"(?:\*{0,2}Say:\*{0,2} *)?(?:[\"'`*]{0,3}(?:\.\.|…)[.…]*[\"'`*]{0,3})?")
 WAITS = "..."
+# The tools that only write a sentence down and give nothing back to work with (`_last_text`).
+KEEPS = frozenset({"post_note", "remember"})
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
 
 
@@ -247,14 +250,22 @@ class RoomsMixin:
         """What an agent has to show for its work.
 
         For one that finished, its final answer and nothing else: what it said along
-        the way is not a report. For one cut short, the last thing it said. With `after`,
-        only what it wrote since that message counts.
+        the way is not a report. Its final answer begins where its work ended: what it wrote in a
+        step whose only calls keep a sentence (`KEEPS`), with nothing but such steps after it, is
+        of it (seen live, haiku: the report and `remember` in one step, then "I changed no
+        files", which alone was the report). For one cut short, the last thing it said. With
+        `after`, only what it wrote since that message counts.
+        shortcut: a word before such a call ("Let me note that") stands over the report too, and a
+        report written twice stands twice; have the model hand its report back if that misleads.
         """
-        query = select(Message.content).where(
+        query = select(Message.id, Message.role, Message.content).where(
             Message.agent_id == agent_id,
-            Message.role == "assistant",
+            # (what another agent wrote to it, too: an answer before it is not this one's)
+            Message.role.in_(("assistant", "agent")),
             Message.discussion_id.is_(None),  # said to a discussion, not reported
         )
+        between = self._commentary.get(agent_id, set())
+        said: list[str] = []
         if not final_only:
             query = query.where(Message.content != "")
         with self._factory() as session:
@@ -263,12 +274,23 @@ class RoomsMixin:
                     text("SELECT rowid FROM messages WHERE id = :id"), {"id": after}
                 ).scalar_one()
                 query = query.where(literal_column("messages.rowid") > since)
-            content = session.scalar(
-                query.order_by(
-                    Message.created_at.desc(), literal_column("messages.rowid").desc()
-                ).limit(1)
+            rows = session.execute(
+                query.order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             )
-        return (content or "").strip()
+            for number, role, content in rows:
+                if role == "agent":
+                    if said:
+                        break
+                    continue
+                calls = set(
+                    session.scalars(select(ToolCall.name).where(ToolCall.message_id == number))
+                )
+                if said and (not calls or calls - KEEPS or number in between):
+                    break
+                said.insert(0, content.strip())
+                if not final_only or (calls - KEEPS and not content):
+                    break
+        return "\n\n".join(filter(None, said))
 
     async def _create_role(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict

@@ -204,6 +204,8 @@ def test_a_codex_sub_agents_report_is_its_answer_alone(
     client, provider, default = native_app(
         [
             {"say": "I will read it first.", "phase": "commentary"},
+            # (nor is it with a call that keeps a sentence: `KEEPS`)
+            {"koloni": "remember", "args": {"text": "hello.py prints hi.", "about": "hello.py"}},
             {"say": "It prints hi.", "phase": "final_answer"},
         ],
         default_steps=[spawn("Coder", "What does it print?"), text("It prints hi.")],
