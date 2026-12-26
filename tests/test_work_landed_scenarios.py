@@ -286,6 +286,7 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     client, _model = make_client(
         {
             "Lead": [
+                step(call("read_file", {"path": "hello.py"}, "r")),
                 step(write("hello.py", "print('yo')\n")),
                 step(write("hello.py", "print('hi')\n", id="w2")),
                 step(call("run_command", {"command": "python make.py"}, "rc")),

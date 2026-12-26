@@ -170,11 +170,11 @@ def test_a_secret_files_text_is_not_shown_to_the_judge(judging, wait_run, projec
     (project_dir / ".env").write_bytes(b"API_KEY=sk-live-OLDOLDOLDOLDOLDOLDOLD1234\n")
     new = "API_KEY=sk-live-NEWNEWNEWNEWNEWNEWNEW9876\nDB_PASSWORD=correct-horse-battery\n"
     client, _lead, judge, _ = judging(
-        [write(".env", new), text("done")], [said("fine", "The user asked.")], []
+        [read(".env"), write(".env", new), text("done")], [said("fine", "The user asked.")] * 2, []
     )
     _pid, cid, run_id = start(client, project_dir, "Set a new API key in .env")
     seen = wait_run(client, cid, run_id)
-    prompt = judge.calls[0][0]["content"]
+    prompt = judge.calls[1][0]["content"]
     assert "correct-horse" not in prompt and "NEWNEW" not in prompt
     hidden = TEXT_HIDDEN.format(what="content", length=len(new))
     assert f"- {hidden}\n" in prompt and f'"content_chars": {len(new)}' in prompt
@@ -191,6 +191,7 @@ def test_a_secret_files_text_reaches_no_later_question(judging, wait_run, projec
     client, _lead, judge, _ = judging(
         [
             edit(".env", "DB_PASSWORD=correct-horse-battery", "DB_PASSWORD=new-staple", "e1"),
+            read(".claude/secrets.json"),
             write(".claude/secrets.json", '{"password": "tr0ub4dor"}\n', "w1"),
             text("done"),
         ],
@@ -201,13 +202,13 @@ def test_a_secret_files_text_reaches_no_later_question(judging, wait_run, projec
     made = calls(wait_run(client, cid, run_id))
     assert (made["e1"]["status"], made["w1"]["status"]) == ("succeeded", "succeeded"), made
     prompts = [one[0]["content"] for one in judge.calls]
-    assert len(prompts) == 2  # (the steering secret asked once)
+    assert len(prompts) == 3  # (the edit, the read; the write of the steering secret asked once)
     assert not any(
         t in one for one in prompts for t in ("correct-horse", "new-staple", "tr0ub4dor")
     )
     # (the earlier edit: its path and its texts' lengths alone)
-    assert '\\"old_string_chars\\": 33, \\"new_string_chars\\": 22' in prompts[1]
-    assert "named like a secret" in prompts[1] and "steers later answers" in prompts[1]
+    assert '\\"old_string_chars\\": 33, \\"new_string_chars\\": 22' in prompts[2]
+    assert "named like a secret" in prompts[2] and "steers later answers" in prompts[2]
 
 
 # --- M2: a judged-through change is reverted -------------------------------------------------
@@ -224,8 +225,8 @@ def test_a_judged_write_in_the_home_is_reverted(judging, wait_run, project_dir, 
     """The review's p6: its Revert answered 409 "has changed since this edit" - the file
     was not opened by the change record's own look."""
     client, _lead, _judge, _ = judging(
-        [write(str(home / ".bashrc"), "# rc\nexport X=1\n"), text("done")],
-        [said("fine", "The user asked.")],
+        [read(home / ".bashrc"), write(str(home / ".bashrc"), "# rc\nexport X=1\n"), text("done")],
+        [said("fine", "The user asked.")] * 2,
         [],
     )
     _pid, cid, run_id = start(client, project_dir, "Set X in my .bashrc")
@@ -241,7 +242,9 @@ def test_a_judged_write_in_a_programs_folder_is_reverted(
 ):
     cfg = programs / "App" / "app.cfg"
     client, _lead, _judge, _ = judging(
-        [write(str(cfg), "setting = 2\n"), text("done")], [said("fine", "Asked.")], []
+        [read(cfg), write(str(cfg), "setting = 2\n"), text("done")],
+        [said("fine", "Asked.")] * 2,
+        [],
     )
     _pid, cid, run_id = start(client, project_dir, "Set setting 2 in the App's config")
     seen = wait_run(client, cid, run_id)

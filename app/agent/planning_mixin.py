@@ -4,19 +4,22 @@ language; its plan - a design, where the chat has Spec and plan on - then waits 
 turn's does (`Run.plan`), or the chat's Spec and plan goes on (`Conversation.plan_first`). It turns
 nothing off: that is the user's. And which model writes a plan turn's plan (`_lead_model`)."""
 
+from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
+
+from sqlalchemy import select
 
 from app.agent import asks_open, candidates_plans
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
-from app.db.models import Agent, Conversation, Provider, Run
+from app.db.models import Agent, Conversation, Message, Provider, Run
 from app.llm.providers import mode_of
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import find_role, shown_name
-from app.teams.team import Would, would_run
+from app.teams.team import Would, quoted, would_run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, TRY_WAYS_SCHEMA
 
@@ -48,6 +51,10 @@ NOT_ASKED = (
     "{tool} is not for this answer: it is for the user's own message, and they wrote none now. Go "
     "on without it."
 )
+# Said to the chat's next answer, as the user's own decision (`_plans_refused`).
+TURNED_DOWN = "The user turned down the {what} you put on its card{why}"
+IN_THEIR_WORDS = ". Why, in their own words: {why}"
+NO_WHY = ", and gave no reason."
 SPEC_ON = (
     "Spec and plan is on in this chat now. It holds for this answer, and for a later one only "
     "where your instructions say so.\n\n"
@@ -233,6 +240,35 @@ class PlanningMixin:
             session.commit()
             self.bus.emit(ctx.cid, None, "conversation.updated", conversation_out(conversation))
         return SPEC_ON + SPEC_AND_PLAN.format(today=date.today().isoformat())
+
+    def _plans_refused(
+        self: "AgentRunner",
+        ctx: Ctx,
+        rows: Sequence[Message],
+        nudged: dict[str | None, list[str]],
+    ) -> None:
+        """Adds to what an Orchestrator's history says after its messages (`_history_nudged`) each
+        plan or design of its topic the user turned down, and why: after the last answer begun by
+        then, so that a CLI's session, which is sent what came after its last word, is told it with
+        their next message, once. The answer at work as they did is not: the next one is."""
+        if ctx.depth:
+            return
+        ends = {row.run_id: row.id for row in rows}  # each turn's last message, the turns in order
+        of = select(Run.id, Run.plan, Run.started_at).where(Run.id.in_(ends))
+        with self._factory() as session:
+            turns = {run_id: (plan, since) for run_id, plan, since in session.execute(of)}
+        for run_id in ends:
+            plan = turns[run_id][0] or {}
+            # (none of a plan turned down before 0.2.3, which kept no time)
+            if plan.get("status") != "rejected" or not plan.get("decided_at"):
+                continue
+            at = datetime.fromisoformat(plan["decided_at"])
+            begun = [one for one in ends if (since := turns[one][1]) and since <= at]
+            if begun and begun[-1] != ctx.run_id:
+                why = IN_THEIR_WORDS.format(why=quoted(plan["why"])) if plan["why"] else NO_WHY
+                what = "design" if plan.get("design") else "plan"
+                said = TURNED_DOWN.format(what=what, why=why)
+                nudged.setdefault(ends[begun[-1]], []).append(said)
 
     def _plan_holds(self: "AgentRunner", ctx: Ctx, tool: str, reads: frozenset[str]) -> str | None:
         """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.

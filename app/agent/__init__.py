@@ -515,6 +515,12 @@ READ_FIRST = (
 )
 # Without a wait: whoever changed the file since it was read was done before: nobody is named.
 NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then make your change"
+# ...and a file that is there and was not read in this answer: an earlier answer may have read it,
+# and another agent written it since.
+NOT_READ = (
+    "not written: {path} is there already and you have not read it in this answer; read it first "
+    "with read_file, then make your change"
+)
 # (A wait that would never end is not begun: `claims_mixin.NEVER_ENDS`.)
 
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
@@ -970,9 +976,10 @@ class AgentRunner(
         # Who holds which file, for every project: an agent about to change a file takes
         # it and keeps it until its work is over; another waits for it (`app.workspace.claims`).
         self.claims = Claims()
-        # agent id -> the files it has seen (read, or written itself), each as a digest
-        # of what it held then: what a whole write, and any change made after a wait, is
-        # checked against
+        # agent id -> the files it has seen (read with read_file, or written whole itself; an edit
+        # of one it had seen), each as a digest of what it held then: what a whole write, and any
+        # change made after a wait, is checked against. An agent is new in each answer: what it
+        # remembers of an earlier one is not here.
         self._seen: dict[str, dict[tuple[str, str], str | None]] = {}
         # agent id -> how many files it is waiting for (one, but for a CLI that asks
         # for two things at once)
@@ -2804,25 +2811,40 @@ class AgentRunner(
             self.bus.emit(ctx.cid, ctx.run_id, kind, payload)
         return failure
 
+    @staticmethod
+    def _seen_as(ctx: Ctx, ws: Workspace, path: object) -> tuple[tuple[str, str], str] | None:
+        """A file as `_seen` knows it, and its path in `ws`: one of the project by its place there,
+        also where it is named by its full path in the agent's copy; one outside by where it leads.
+        None for what is no path the agent may name."""
+        if not isinstance(path, str):
+            return None
+        try:
+            target = ws.resolve(path)
+        except (WorkspaceError, ValueError, OSError):
+            return None
+        shown = ws.rel(target)
+        return place(ctx.folder, shown) or (("", str(target).casefold()), shown)
+
     def _saw(self, ctx: Ctx, ws: Workspace, path: object) -> None:
         """This agent has just read the file, or written it: what it holds now is what
         the agent knows of it."""
-        found = place(ctx.folder, path)
+        found = self._seen_as(ctx, ws, path)
         if found is not None:
             self._seen.setdefault(ctx.agent_id, {})[found[0]] = _digest_now(ws, found[1])
 
-    def _has_seen(self, ctx: Ctx, path: object) -> bool:
+    def _has_seen(self, ctx: Ctx, ws: Workspace, path: object) -> bool:
         """Whether this agent has read the file, or written it, in its work so far."""
-        found = place(ctx.folder, path)
+        found = self._seen_as(ctx, ws, path)
         return found is not None and found[0] in self._seen.get(ctx.agent_id, {})
 
     def _as_last_seen(self, ctx: Ctx, ws: Workspace, path: str) -> bool:
-        """Whether the file is as this agent last read or wrote it - or, for a file it
-        never read, is not there, as it was not when the agent asked."""
-        found = place(ctx.folder, path)
+        """Whether the file is as this agent last read or wrote it - or there is nothing in it to
+        lose: it is not there, or empty."""
+        found = self._seen_as(ctx, ws, path)
         if found is None:
             return True
-        return self._seen.get(ctx.agent_id, {}).get(found[0]) == _digest_now(ws, found[1])
+        held = _digest_now(ws, found[1])
+        return held in (None, sha256_text(""), self._seen.get(ctx.agent_id, {}).get(found[0]))
 
     def _off(self) -> frozenset[str]:
         """The tools switched off on the Tools page."""
@@ -3659,7 +3681,7 @@ class AgentRunner(
         cid = ctx.cid
         # (A plain chat's file is nobody's to claim: it has no folder.)
         found = (
-            place(ctx.folder, args.get("path"))
+            self._seen_as(ctx, ws, args.get("path"))
             if name == "read_file" and ctx.root is not None
             else None
         )
@@ -3742,16 +3764,18 @@ class AgentRunner(
         copy = await self._working_copy(ctx, owner) if owner and not outside else None
         if copy is not None:
             ws = self._copy_ws(copy, planned)
-        read = self._has_seen(ctx, planned.path)
+        read = self._has_seen(ctx, ws, planned.path)
+        as_seen = self._as_last_seen(ctx, ws, planned.path)
         # Not written over what another agent left: the agent looks first. After a wait
-        # that goes for every change; without one, for a whole write of a file the agent
-        # has read - `edit_file` is made on what the file holds now, or fails for not
-        # finding its piece, and a file never read is written with no such look.
-        if (waited or (read and name == "write_file")) and not self._as_last_seen(
-            ctx, ws, planned.path
+        # that goes for every change; without one, for a whole write - `edit_file` is made on
+        # what the file holds now, or fails for not finding its piece. A file it has not read in
+        # this answer too: it may remember it from an earlier one (seen live: three functions of
+        # other chats gone). But for an agent with no read_file, which could not look.
+        if not as_seen and (
+            waited or name == "write_file" and (read or "read_file" in set(ctx.tools) - self._off())
         ):
             if not waited:
-                return "failed", NOT_AS_READ.format(path=planned.path)
+                return "failed", (NOT_AS_READ if read else NOT_READ).format(path=planned.path)
             said = READ_AGAIN if read else READ_FIRST
             return "failed", said.format(name=waited, path=planned.path)
         if waited or copy is not None:
@@ -3790,7 +3814,8 @@ class AgentRunner(
         outcome, failure, payload = self._write_decided(change_id, "approve", ws, copy)
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
-            self._saw(ctx, ws, planned.path)
+            if as_seen or name == "write_file":  # (an edit shows nothing of the rest)
+                self._saw(ctx, ws, planned.path)
             # (In a copy: beside a CLI that works in the same one, as a sub-agent may.)
             await self._seen_by_watchers(ctx, {planned.path}, copy)
         return self._write_said(ctx, planned, outcome, failure, copy, owner)

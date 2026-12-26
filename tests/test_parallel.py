@@ -305,7 +305,11 @@ def test_two_agents_writing_one_file_are_both_recorded_truthfully(
                 ),
                 text("done"),
             ],
-            "Coder": [a.step(write("from the first\n", "w1")), text("A done")],
+            "Coder": [
+                a.step(step(call("read_file", {"path": "shared.txt"}, "r1"))),
+                write("from the first\n", "w1"),
+                text("A done"),
+            ],
             "Coder 2": [write("from the second\n", "w2"), text("B done")],
         }
     )

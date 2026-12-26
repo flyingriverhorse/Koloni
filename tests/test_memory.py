@@ -2039,7 +2039,7 @@ def test_a_cli_is_told_with_its_next_result_that_what_it_was_given_no_longer_sta
     changed = NOTES.replace("merhaba", "selam")
     script = (
         [
-            {"call": "read_notes"},
+            {"call": "read_file", "args": {"path": "notes.md"}},
             {"call": "write_file", "args": {"path": "notes.md", "content": changed}},
             {"call": "read_notes"},
             {"say": "Changed."},
@@ -2391,6 +2391,7 @@ def test_what_recall_showed_is_watched_like_what_the_briefing_gave(
                     call("recall", {"query": "tests"}, "r3"),
                     call("recall", {"query": "stale"}, "r4"),
                 ),
+                step(call("read_file", {"path": "notes.md"}, "rn")),
                 step(call("write_file", {"path": "notes.md", "content": changed}, "wr")),
                 gate.step(step(call("read_file", {"path": "hello.py"}, "r5"))),
                 # its own newer note on the subject: nobody removed the older one
@@ -2424,10 +2425,10 @@ def test_what_recall_showed_is_watched_like_what_the_briefing_gave(
     # whose source had changed already when it was shown, or the one its own note replaced
     assert told(snap) == [(lead["id"], changed_words), (lead["id"], removed_words)]
     requests = [[m["content"] for m in request if m["role"] == "user"] for request in model.calls]
-    assert not any(changed_words in request for request in requests[:5])
-    assert all(request.count(changed_words) == 1 for request in requests[5:])
-    assert not any(removed_words in request for request in requests[:6])
-    assert all(request.count(removed_words) == 1 for request in requests[6:])
+    assert not any(changed_words in request for request in requests[:6])
+    assert all(request.count(changed_words) == 1 for request in requests[6:])
+    assert not any(removed_words in request for request in requests[:7])
+    assert all(request.count(removed_words) == 1 for request in requests[7:])
 
 
 def test_what_was_looked_up_in_an_earlier_turn_is_not_replayed_as_it_stood(

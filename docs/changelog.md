@@ -134,6 +134,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: a small change in a large file is shown: where the whole file is over 256 KB, the diff holds the parts that changed, with how many lines are left out between them. Before, it said "too large to show" ([docs](use/source-control.md)).
 - **Workspace**: a diff no longer ends with an empty line that is not in the file.
 - **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
+- **Agents**: an agent no longer writes a whole file over what others added to it. Seen live: an Orchestrator read a file in one answer, two other chats added to it, and its next answer wrote the file from memory; their functions and tests were gone and nothing said so. Now `write_file` over a file the agent has not read in this answer is refused, with the word to read it first. A new or empty file is written at once, and `edit_file` is as before. A CLI's own write tools (**Native**) are not changed by this.
+- **Chat**: **Reject** on a plan or a design reaches the Orchestrator. The chat's next answer is told that you turned it down, and your reason in your own words, on every model and CLI. Before, the reason was only kept on the card: "show it again with that fixed" brought the same plan. A key in the reason is hidden.
+- **Agents**: a role of your own named "Orchestrator" can be named in a hand-over (its findings, its report). Before, the name was always read as the chat's Orchestrator.
 
 ### Security
 
