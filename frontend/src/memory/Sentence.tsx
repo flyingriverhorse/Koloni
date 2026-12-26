@@ -25,6 +25,7 @@ import { Evidence } from './RecordCard'
 import { TestRun } from './TestRun'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 import type { Draft } from './useDrafts'
+import { Ways } from './Ways'
 
 /** What can be done with a sentence; each that asks the server throws ApiError with its reason. */
 export interface Doing {
@@ -287,6 +288,7 @@ function Behind({ record }: { record: MemoryRecord }) {
   return (
     <>
       <Tried record={record} />
+      <Ways ways={record.ways} />
       <dl className="sentence-more">
         <Said name="Checked with">{record.proof?.test && <TestRun proof={record.proof} />}</Said>
         <Said name="Changed then">{record.proof && proofFiles(record.proof)}</Said>

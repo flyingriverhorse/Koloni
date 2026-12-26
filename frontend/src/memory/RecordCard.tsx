@@ -15,6 +15,7 @@ import {
   whoWhen,
 } from './memoryText'
 import { TestRun } from './TestRun'
+import { Ways } from './Ways'
 
 /** Lines of a file as they are, under where they are. */
 function Lines({ label, text }: { label: string; text: string }) {
@@ -73,6 +74,7 @@ function Behind({ record }: { record: MemoryRecord }) {
           </div>
         </details>
       )}
+      <Ways ways={record.ways} />
       {record.proof?.test && (
         <div className="memory-meta muted">
           <span>last test run before it:</span> <TestRun proof={record.proof} />

@@ -11,6 +11,10 @@ itself. `/evolve`: round after round, each opened by the Orchestrator from the p
 then, up to Settings' rounds and the target - one round where the project has no measure command
 (nothing tells a round better).
 
+With the last order the Orchestrator is asked, once, to keep what came out as one sentence of the
+project's memory (`KEEP`): what is worth keeping is its judgement. What KOLONİ measured of each way
+(`Wish.ways`) is put under that sentence by code (`tried`, `MemoryMixin._remember`).
+
 With Plan first on, `/candidates` is a plan turn (0.2.0): the Orchestrator opens agents that only
 read (`candidates_plans`), each answering with a plan, and waits for them in the same answer - no
 branch, no measure; KOLONİ says only who reported (`PLANS_REPORTED`), and the Orchestrator's own
@@ -181,6 +185,18 @@ EVOLVE_CUT = (
     "Evolve ended after round {n} of {rounds}: the answer that was to decide ended ({how})."
 )
 WHY_MOST = 200  # (characters of its why said in the line)
+# With the last order, to an Orchestrator that has `remember`; the chat's line does not say it.
+KEEP = (
+    "{when} keep what came out for the next chats: call remember once with one short sentence, "
+    "kind tried - what was tried, what came out and why, with the numbers you saw. Say none was "
+    "the best where none has a score or the first ones have the same, and say it where one stopped "
+    "or failed. KOLONİ puts each way's score, place and branch under the sentence from its own "
+    "record: do not list them. If nothing of it would help a next agent, keep nothing."
+)
+KEEP_NOW = "Before your last message,"
+KEEP_IF_OVER = "If you end the evolve here, before your last message"
+KEPT_TOLD = " KOLONİ put each way's score, place and branch under it, from its own record."
+FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.ways`: why not)
 # A wish whose turn ended with none of them opened (the chat's line).
 NOT_OPENED = "Candidates were not opened in this answer: the Orchestrator answered without them."
 
@@ -205,6 +221,10 @@ class Wish:
     stopped: bool = False  # (one of them cancelled with its turn: no next round)
     deciding: bool = False  # (a round done, another allowed: the Orchestrator's word, `NEXT_ROUND`)
     over: set[str] = field(default_factory=set)  # (its turns ended before it was deciding)
+    keeps: bool = False  # (its Orchestrator has `remember`: `KEEP`)
+    ways: list[dict] = field(default_factory=list)  # (each round's, as measured: `_ways`)
+    heads: set[str] = field(default_factory=set)  # (its messages' turns, once it has an order)
+    about: str | None = None  # (the subject of the sentence kept of it: `tried`)
 
 
 def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
@@ -296,6 +316,10 @@ def reads(runner: "AgentRunner", session: Session, ctx: "Ctx", runs: set[str]) -
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
     wishes = _wishes(runner)
+    ordered = _ordered(runner).get(ctx.cid)
+    if ordered is not None and ordered.runs & runs:
+        ordered.runs.add(ctx.run_id)
+        ordered.heads.add(chain_of(session, ctx.run_id)[0])
     waits = (one for one in wishes.values() if one.deciding and one.runs & runs)
     wish = next(waits, None)
     if wish is None or of_run(runner, ctx.run_id) is not None:
@@ -368,6 +392,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
         )
+    wish.keeps = "remember" in ctx.tools
     wish.opened.append(child.agent_id)
     wish.role = wish.role or child.role
 
@@ -412,15 +437,25 @@ def _said(runner: "AgentRunner", agent: str) -> str:
     and its evidence (`candidates.said`), or that there is none (`NO_EVIDENCE`): only a candidate
     that finished is said so."""
     scored = runner._scored.get(agent) or {}
-    why = scored.get("why") or NOT_MEASURED
     score = (
         SCORE.format(score=evolve.number(scored["score"]))
         if scored.get("score") is not None
-        else NO_SCORE.format(why=why if why in SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED)
+        else NO_SCORE.format(why=_unscored(scored))
     )
-    found = scored.get("evidence")
-    said = NO_EVIDENCE if found is None else candidates.said(found)
+    said = _change(scored)
     return score + (f"; {said}" if said else "")
+
+
+def _unscored(scored: dict) -> str:
+    """Why a candidate that finished has no score, in KOLONİ's own words alone (`SAID_WHY`)."""
+    why = scored.get("why") or NOT_MEASURED
+    return why if why in SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED
+
+
+def _change(scored: dict) -> str:
+    """What a candidate that finished changed, or that KOLONİ has no evidence of it."""
+    found = scored.get("evidence")
+    return NO_EVIDENCE if found is None else candidates.said(found)
 
 
 def after(runner: "AgentRunner", child: "Ctx", finished: bool, stopped: bool = False) -> str:
@@ -527,6 +562,11 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
         note, deciding = _round(runner, wish, run_id, cands, ranked)
         said += " " + note
     runner._koloni_line(wish.cid, run_id, said)
+    wish.ways, wish.about = wish.ways + _ways(runner, wish, cands, ranked), None
+    wish.heads |= {key for key, one in _wishes(runner).items() if one is wish}
+    _ordered(runner)[wish.cid] = wish
+    if wish.keeps and not wish.stopped:
+        said += " " + KEEP.format(when=KEEP_IF_OVER if deciding else KEEP_NOW)
     for agent in wish.opened:
         runner._scored.pop(agent, None)
     wish.deciding = deciding
@@ -538,6 +578,66 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
             session.scalars(select(Run.id).where(Run.id.in_(wish.runs), Run.status.in_(TERMINAL)))
         )
     return said
+
+
+def _ordered(runner: "AgentRunner") -> dict[str, Wish]:
+    """Each chat's last wish that has an order, by the chat, after it is let go too: the answer that
+    reads its order may keep a sentence of it (`tried`). shortcut: in memory - after a restart in
+    between, the sentence stands without KOLONİ's facts; keep them on record if that is missed."""
+    return runner.__dict__.setdefault("_chat_ordered", {})
+
+
+def _ways(runner: "AgentRunner", wish: Wish, cands: list, ranked: list[int]) -> list[dict]:
+    """The round's ways as KOLONİ's record has them, in its order: a place only where there is a
+    score (`tied`: another has the same), else why there is none, what it changed, its branch."""
+    with runner._factory() as session:
+        cards = session.scalars(select(Merge).where(Merge.agent_id.in_(wish.opened)))
+        branches = {one.agent_id: (one.branch or {}).get("name") for one in cards}
+        agents = session.scalars(select(Agent).where(Agent.id.in_(wish.opened)))
+        failed = {one.id for one in agents if one.status == "failed"}
+    scores = [cands[at].score for at in ranked]
+    ways = []
+    for at in [*ranked, *(at for at in range(len(cands)) if at not in ranked)]:
+        one, agent = cands[at], wish.opened[at]
+        scored = runner._scored.get(agent) or {}
+        counts = at in ranked and one.score is not None
+        why = (
+            (FAILED if agent in failed else STOPPED_WAY)
+            if not one.finished
+            else None
+            if counts
+            else candidates.gate(one) or _unscored(scored)
+        )
+        ways.append(
+            {
+                "round": wish.round,
+                "name": one.name,
+                "place": ranked.index(at) + 1 if counts else None,
+                "score": one.score if counts else None,
+                "tied": counts and scores.count(one.score) > 1,
+                "why": why,
+                "change": _change(scored) if one.finished and at in ranked else None,
+                "branch": branches.get(agent),
+            }
+        )
+    return ways
+
+
+def tried(
+    runner: "AgentRunner", session: Session, ctx: "Ctx", kind: str | None, about: str | None
+) -> list[dict]:
+    """The ways that go under a sentence the Orchestrator keeps now - what was tried (`kind`), in an
+    answer of the chat's last wish with an order -; [] for any other. The first such sentence after
+    an order is the wish's; then only one on the same subject, which takes its place."""
+    from app.agent.chain import chain_of  # (the chain imports the agent's modules)
+
+    wish = _ordered(runner).get(ctx.cid)
+    if wish is None or ctx.depth or kind != "tried" or wish.about not in (None, about):
+        return []
+    if ctx.run_id not in wish.runs and chain_of(session, ctx.run_id)[0] not in wish.heads:
+        return []
+    wish.about = about
+    return list(wish.ways)
 
 
 def _unsure(one: Candidate) -> bool:

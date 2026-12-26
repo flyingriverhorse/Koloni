@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.checked.ledger import TESTS
-from app.db.models import Agent, Command, Conversation, FileChange, Memory, Run
+from app.db.models import Agent, Command, Conversation, FileChange, Memory, Message, Run
 from app.llm.told_changes import on_record
 from app.teams.roles import shown_name
 from app.workspace import Workspace, WorkspaceError
@@ -103,6 +103,35 @@ class Around:
             .where(Conversation.project_id == self._project, Run.started_at.is_not(None))
         )
         return [(start, end) for start, end in rows if start]
+
+    @cached_property
+    def _ways(self) -> dict[str, dict[str, list[dict]]]:
+        """By answer that said KOLONİ's facts of candidates under a sentence it kept ("Learned: …",
+        `Message.blocks`): each sentence it kept, by id, with those facts."""
+        runs = {one.run_id for one in self._records if one.run_id and one.kind == "tried"}
+        said = self._session.execute(
+            select(Message.run_id, Message.blocks).where(
+                Message.run_id.in_(runs),
+                Message.role == "koloni",
+                Message.content.startswith("Learned: "),
+            )
+        )
+        found: dict[str, dict[str, list[dict]]] = defaultdict(dict)
+        for run, blocks in said:
+            for one in (blocks or {}).get("memory") or ():
+                found[run][one] = blocks.get("ways") or []
+        return {run: kept_ for run, kept_ in found.items() if any(kept_.values())}
+
+    def ways(self, record: Memory) -> list[dict]:
+        """The candidates a sentence speaks of, as KOLONİ measured them; [] for none. One the user
+        said is still true, or corrected, stands in the place of the agent's: it has its facts."""
+        said, one = self._ways.get(record.run_id or ""), record
+        while said and one.id not in said:
+            before = self._session.get(Memory, one.supersedes_id) if one.supersedes_id else None
+            if before is None or before.run_id != record.run_id:
+                return []
+            one = before
+        return said[one.id] if said else []
 
     def tested(self, record: Memory) -> Row | None:
         """The last test an agent ran before it wrote a sentence, in that answer."""

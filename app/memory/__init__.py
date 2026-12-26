@@ -1521,6 +1521,7 @@ def out(
         "agent_name": shown_name(name) if name else None,
         "injection": orders(record),
         "proof": around.proof(record),
+        "ways": around.ways(record),
         "source": {
             "path": record.source_path,
             "start": record.source_start,

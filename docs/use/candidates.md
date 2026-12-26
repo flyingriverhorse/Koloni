@@ -70,6 +70,9 @@ start another in that answer.
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
 5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
+6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
+   the next chats are given it. KOLONİ puts the measured scores, the order and the branches under it. The chat says **Learned: …**, with
+   **Undo**. Where there is nothing worth keeping, it keeps nothing.
 
 ![One round in the chat: the cards of Coder and Coder 3, which wait with Merge and Discard; between them Coder 2's work, taken in by the Orchestrator; under them the score KOLONİ measured for each, and KOLONİ's order: Coder 2, Coder, Coder 3](../images/candidates-order.png)
 
@@ -85,6 +88,7 @@ count, put them in your measure command.
     - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
     - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
     - After its last order, an agent the Orchestrator opens is an ordinary one again.
+    - No sentence for Memory is asked for where only one was opened, after **Stop everything**, or for plans.
     - KOLONİ's line on each candidate stays with its card.
 
 ## KOLONİ's evidence { #kolonis-evidence }
@@ -149,7 +153,7 @@ whether that is at the target of 80, the facts of the best one's change and how 
 Reaching the target ends nothing by itself, because a score can be gamed.
 
 These end an evolve without a decision: the last round Settings allows, a round in which no candidate has a score, a candidate that was
-stopped, and an answer that was stopped or failed. With no measure command there is one round. To go on, send `/evolve` again. It
+stopped, and an answer that was stopped or failed. Its sentence in Memory is written when it ends, and has every round under it. With no measure command there is one round. To go on, send `/evolve` again. It
 starts from the project as it is.
 
 ## With Plan first on: the candidates write plans { #with-plan-first-on-the-candidates-write-plans }

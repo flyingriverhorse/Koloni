@@ -13,6 +13,7 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
+from app.agent import chat_candidates
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
 from app.agent.words import (
     ANSWER_TOOLS,
@@ -300,11 +301,15 @@ class MemoryMixin:
                     checked_how=checked,
                 )
                 told = learned.told(session, note, ctx.folder)
+                # (KOLONİ's own facts of the candidates it speaks of, by code: `around.Around.ways`)
+                ways = chat_candidates.tried(self, session, ctx, asked.kind, asked.about_key)
+                told += chat_candidates.KEPT_TOLD if ways else ""
                 line = f"Learned: {quoted(note.text)}"
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None
-        self._koloni_line(ctx.cid, ctx.run_id, line, {"memory": [note_id]})
+        said = {"memory": [note_id], **({"ways": ways} if ways else {})}
+        self._koloni_line(ctx.cid, ctx.run_id, line, said)
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
         announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
         return told

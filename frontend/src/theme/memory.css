@@ -116,10 +116,42 @@
 
 .test-run > pre {
   max-height: 220px;
+  font-size: var(--text-mono);
   margin: 6px 0 0;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The ways candidates tried, under the sentence kept of them. */
+.ways h4 {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.ways ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ways li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.ways li .sentence-facts {
+  display: block;
+  margin: 0;
+}
+
+.way-place {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .memory-lines {

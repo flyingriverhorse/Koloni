@@ -22,6 +22,7 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
+from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
 from app.shapes.schemas_notes import CiWatchOut, QuestionNoteOut
 from app.shell.commands import held_back
@@ -2987,6 +2988,7 @@ class MemoryOut(BaseModel):
     detail: str | None = None  # (what was tried, and when it holds)
     kind: Literal["tried", "works"] | None = None
     proof: MemoryProof | None = None
+    ways: list[MemoryWay] = []
     opened: int = 0  # (in how many answers an Orchestrator looked it up; on the Memory page)
     connected: list[MemoryConnection] = []  # (the nearest first; on the Memory page)
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
