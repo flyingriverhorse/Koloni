@@ -99,7 +99,7 @@ run_command, use your own equivalents. {reach}
 
 {how}
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 REACH_NONE = (
     "You have nothing here to reach the user or another agent with: where the instructions "
     "speak of asking someone or handing work on, do that part yourself, or say plainly that "

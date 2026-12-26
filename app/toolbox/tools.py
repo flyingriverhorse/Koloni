@@ -12,6 +12,7 @@ from app.llm.providers import CLI_COMMANDS, TIERS
 from app.teams.roles import title_of
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
+from app.toolbox.ask_user import ASK_USER_SCHEMA
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.computer_tools import fn as _fn
 from app.workspace import (
@@ -368,26 +369,6 @@ def skill_schemas(skills, run: bool) -> list[dict]:
     return schemas
 
 
-ASK_USER_SCHEMA = _fn(
-    "ask_user",
-    "Ask the user a question and wait for their answer. Use it when the request is "
-    "ambiguous, when you need a decision only they can make, or before a step that is hard "
-    "to undo. Not for what you can find out yourself, and never for a secret: ask_secret.",
-    {
-        "question": {
-            "type": "string",
-            "description": "The question, with what they need to know to answer it.",
-        },
-        "options": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Optional: 2 to 6 short answers to choose from. The user can "
-            "always write their own answer instead.",
-        },
-    },
-    ["question"],
-)
-
 MAX_WHY_CHARS = 500
 # Offered with run_command, whatever the role - a secret is only for commands.
 ASK_SECRET_SCHEMA = _fn(
@@ -500,8 +481,8 @@ def spawn_schema(roles, team=()) -> dict:
         }
         properties["model"] = {
             "type": "string",
-            "description": "Optional, only together with provider: one of that provider's "
-            "listed models. Left out, the provider's default model is used.",
+            "description": "Optional: one of the models listed above - of that provider, "
+            "where one is named. Left out, the provider's default model is used.",
         }
         properties["why"] = {
             "type": "string",

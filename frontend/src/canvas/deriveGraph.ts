@@ -537,8 +537,8 @@ function planNode(
   nodes: GraphNode[],
   edges: GraphEdge[],
 ) {
-  // A plan turn: what became of its plan, at its start. (Queued, or ended with none, no node.)
-  if (request && run.plan_turn && (run.plan || (run.status !== 'queued' && !TERMINAL.has(run.status)))) {
+  // What became of the message's plan, at its start; a plan turn's while it is written too. (Queued, or ended with none, no node.)
+  if (request && (run.plan || (run.plan_turn && run.status !== 'queued' && !TERMINAL.has(run.status)))) {
     const data: PlanData = run.plan
       ? { status: run.plan.status, by: plannedBy(run.plan) }
       : { status: 'writing', by: null }
@@ -554,7 +554,7 @@ function planNode(
  * run right after the plan's turn, which had to be the newest - so no later message is taken for it.
  */
 function approvedPlan(before: Run | undefined, run: Run, agents: Agent[], nodes: GraphNode[], edges: GraphEdge[]) {
-  if (!before?.plan_turn || before.plan?.status !== 'approved') return
+  if (before?.plan?.status !== 'approved') return
   const data: PlanData = { status: 'approved', by: plannedBy(before.plan) }
   const id = `planned:${before.id}`
   nodes.push({ id, kind: 'plan', runId: run.id, refId: before.id, data })

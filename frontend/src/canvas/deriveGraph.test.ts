@@ -706,6 +706,20 @@ test('the work turn of an approved plan has that plan over its Lead; a rejected 
   expect(turns(null)).toEqual([])
 })
 
+test('a plan the user asked for in words has the same nodes, on an answer that is no plan turn', () => {
+  const plan = { text: 'x', status: 'approved' as const, model_id: 'big-model', strongest: false }
+  const state = convState({
+    runs: [run('p', 'completed', { plan }), run('w')],
+    agents: [agent('p', 'completed'), agent('w')],
+    messages: [userMessage('p', 'a'), userMessage('w', 'b')],
+  })
+  expect(
+    deriveGraph(state)
+      .nodes.filter(n => n.kind === 'plan')
+      .map(n => n.id),
+  ).toEqual(['plan:p', 'planned:p'])
+})
+
 test('an approved plan has one line of its own down to the Lead of its work turn; none before that turn has a Lead', () => {
   const plan = { text: 'x', status: 'approved' as const, model_id: 'big-model', strongest: false }
   const graph = (agents: string[]) =>

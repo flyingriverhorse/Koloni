@@ -442,6 +442,9 @@ class ApprovalsMixin:
         # While its own question waits for the user, a CLI's own tools only read (`asks_open`).
         if tool not in asks_open.CLI_READS and asks_open.waits(self, ctx):
             return deny(asks_open.STILL_OPEN, fixed=True)
+        # ...and so while its plan waits on its card.
+        if held := self._plan_holds(ctx, tool, asks_open.CLI_READS):
+            return deny(held, fixed=True)
         # As for KOLONİ's own tools: no canary in what it runs, fetches or hands an MCP server.
         # shortcut: only what reaches this hook - not a CLI's own web search with none (Codex's,
         # agy's), nor `env | curl -d @-` (it names nothing), nor the key encoded, or written to

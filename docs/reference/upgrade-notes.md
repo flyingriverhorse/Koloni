@@ -32,7 +32,7 @@ left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. |
+| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -71,6 +71,10 @@ replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/pro
 
 **Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
 offered for the Project notes there, and drops their table.
+
+**A slash command of your own named `/grill` or `/explain`** comes after the built-in one now, and `/grill` with
+words after it is always the built-in's: rename yours in Settings
+([what the two do](../use/plan-first.md#grill-and-explain)).
 
 ### 0.2.2
 

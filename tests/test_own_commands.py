@@ -41,6 +41,11 @@ def test_names_fold_as_the_menu_does(client):
     assert _make(client, name="strasse").status_code == 201
 
 
+def test_the_boxs_own_names_are_refused(client):
+    for name in ("spec", "Grill", "explain"):
+        assert _make(client, name=name).status_code == 422
+
+
 def test_a_roles_name_is_refused_but_the_leads(client):
     refused = _make(client, name="CODER")
     assert refused.status_code == 409 and "role" in refused.json()["detail"]

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { AttachmentPreview, Minis } from '../chat/Attach'
 import { linksIn } from '../chat/attachments'
-import { Markdown } from '../chat/Markdown'
+import { PlanText } from '../chat/PlanWords'
 import { plannedBy } from '../chat/planText'
 import { AgentCard } from '../agents/AgentCard'
 import { titleOf } from '../agents/agentStatus'
@@ -259,7 +259,7 @@ function planPanel({ state, kind, refId, onClose }: Shown): ReactNode {
     <>
       <Header icon={<ListChecks size={16} />} title={`Plan · ${plan.status}`} sub={plannedBy(plan)} onClose={onClose} />
       <div className="insp-body markdown">
-        <Markdown>{plan.text}</Markdown>
+        <PlanText>{plan.text}</PlanText>
       </div>
     </>
   )

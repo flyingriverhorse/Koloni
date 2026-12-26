@@ -113,6 +113,59 @@
   font-size: var(--text-note);
 }
 
+/* The steps of a proposed plan, each a checkbox; one taken out is struck through (0.2.3). */
+.plan-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-note);
+}
+
+.plan-steps li + li {
+  border-top: 1px solid var(--border);
+}
+
+.plan-steps label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 0;
+  line-height: 1.45;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.plan-steps input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent-fill);
+}
+
+.plan-steps span {
+  min-width: 0;
+}
+
+.plan-steps small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.plan-steps input:not(:checked) + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.plan-add {
+  display: flex;
+  gap: 8px;
+}
+
+.plan-add .input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* A folder's path in it (a kept copy's): it has no spaces to break at, so it breaks anywhere rather than run past the card. */
 .cmd-approval-path {
   overflow-wrap: anywhere;
