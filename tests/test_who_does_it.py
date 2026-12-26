@@ -6,7 +6,7 @@ from datetime import timedelta
 import pytest
 
 from app.agent import spawn_mixin
-from app.agent.context_mixin import TEAM_PROMPT
+from app.agent.context_mixin import AGAIN_PROMPT, TEAM_PROMPT
 from app.agent.tiers_mixin import USERS_WORD
 from app.db.models import Provider
 from app.llm.model_client import ModelUnavailable
@@ -46,7 +46,7 @@ def test_the_models_are_in_the_instructions_and_what_is_left_after_the_users_mes
     wait_run(client, cid, run_id)
     first, second = default.calls[0], default.calls[1]
     system = first[0]["content"]
-    assert TEAM_PROMPT + "\n\nModels for sub-agents, by provider" in system
+    assert TEAM_PROMPT + AGAIN_PROMPT + "\n\nModels for sub-agents, by provider" in system
     assert '- "Codex" (' in system and "left, read" not in system
     left = (
         "\n\n(KOLONİ: What is left of the plans your sub-agents' models run on: Codex: 60% of its "

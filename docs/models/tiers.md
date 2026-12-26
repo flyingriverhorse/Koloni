@@ -60,7 +60,9 @@ the plan, then speed. Where two are equally good, a plan comes before a model pa
 - **Say it once, and it stays.** "Never give this to haiku again" or "use Astra for the big coding jobs": the
   Orchestrator writes it into that model's note, on every provider that lists the model. The chat shows **Noted on …**
   what was written and the sentence it is from, with **See in Models** and **Undo**, which brings back the note before. It
-  is written at once: **Ask me first** (Settings) is for your preferences only.
+  is written at once: **Ask me first** (Settings) is for your preferences only. A model has one note, up to 240
+  characters: a second wish is joined to the first where both hold. The line says what the new note stands in place of. To
+  go back more than one step, press **Undo** on the newest line first.
 - **A role whose model you chose** (**One model** or a **Try first** list) keeps it, unless you name another in the chat.
   A role on **One tier** keeps to that tier, also when you name a model of another: change the role for that.
 - **A model that cannot run** (its server is down or busy, or a limit is reached) gives way once to the next one of its tier,

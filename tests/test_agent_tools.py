@@ -121,7 +121,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         REPORT_ONCE,
         TEAM_PROMPT,
     )
-    from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
+    from app.agent.context_mixin import AGAIN_PROMPT, ASKED_IN_WORDS, USER_AWAY
     from app.agent.questions_mixin import RECORDED
     from app.agent.words import REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
     from app.executors.host import SHELL_WRITES
@@ -159,7 +159,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 MESSAGE_PROMPT,
                 PROVIDERS_PROMPT,
                 HAND_ON_PROMPT,
-                TEAM_PROMPT,
+                TEAM_PROMPT + AGAIN_PROMPT,
                 KEEP_PROMPT,
                 STEPS_PROMPT,
                 AGREE_PROMPT,

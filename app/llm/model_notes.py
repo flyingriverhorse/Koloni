@@ -5,26 +5,27 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Message, now
 from app.llm.providers import MAX_MODEL_NOTE, _line, list_providers
-from app.memory.preference_words import UNDONE, kept_line
+from app.memory import preference_words
 from app.teams.roles import shown_name
 from app.teams.team import guide, quoted
 
 # (The page knows it by its first words: `KoloniLine.tsx`.)
 NOTED = "Noted on {model} ({where}): {note}, from your words {said}"
+IN_PLACE_OF = ", in place of {was}"  # (what the note held before, where it held another)
 
 
 class Changed(ValueError):
     """The note is not the one the line wrote any more."""
 
 
-def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, dict]:
+def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, dict, str]:
     """`note`, from the user's `sentence`, as the note of `model` on every provider that lists it.
-    Returns KOLONİ's line for the chat and what its Undo needs (`Message.blocks`). ValueError says
-    why not. Not committed."""
-    kept = _line(kept_line(note), MAX_MODEL_NOTE, "a model's note")
+    Returns KOLONİ's line for the chat, what its Undo needs (`Message.blocks`) and the other notes
+    it took the place of, each once ("": none). ValueError says why not. Not committed."""
+    kept = _line(preference_words.kept_line(note), MAX_MODEL_NOTE, "a model's note")
     if kept is None:
         raise ValueError("the note is empty")
-    before, where = {}, []
+    before, where, gone = {}, [], {}
     providers = list_providers(session)
     for one in providers:
         for row in one.models or []:
@@ -32,6 +33,8 @@ def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, 
                 # (Said again, the same note: Undo takes it away, it does not put it back.)
                 before[one.id] = None if row.get("note") == kept else row.get("note")
                 where.append(shown_name(one.name))
+                if before[one.id]:
+                    gone.setdefault(quoted(before[one.id]), []).append(where[-1])
     if not before:
         names = {name for entry in guide(providers) for name, _note in entry.models}
         listed = ", ".join(quoted(name) for name in sorted(names)) or "none"
@@ -41,9 +44,16 @@ def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, 
         )
     _put(session, model, dict.fromkeys(before, kept))
     line = NOTED.format(
-        model=model, where=" and ".join(where), note=quoted(kept), said=quoted(kept_line(sentence))
+        model=model,
+        where=" and ".join(where),
+        note=quoted(kept),
+        said=quoted(preference_words.kept_line(sentence)),
     )
-    return line, {"model_note": {"model": model, "note": kept, "before": before}}
+    was = " and ".join(
+        old if len(gone) == 1 else f"{old} ({', '.join(names)})" for old, names in gone.items()
+    )
+    line += IN_PLACE_OF.format(was=was) if was else ""
+    return line, {"model_note": {"model": model, "note": kept, "before": before}}, was
 
 
 def undo(session: Session, message: Message) -> None:
@@ -52,7 +62,7 @@ def undo(session: Session, message: Message) -> None:
     kept = (message.blocks or {}).get("model_note")
     if message.role != "koloni" or not kept:
         raise LookupError("no note of a model was written by that")
-    if message.content.endswith(UNDONE):
+    if message.content.endswith(preference_words.UNDONE):
         raise Changed("it was undone already")
     rows = [
         row
@@ -64,7 +74,7 @@ def undo(session: Session, message: Message) -> None:
     if not rows or any(row.get("note") != kept["note"] for row in rows):
         raise Changed("the note was changed since: change it on the Models page")
     _put(session, kept["model"], kept["before"])
-    message.content += UNDONE
+    message.content += preference_words.UNDONE
 
 
 def _put(session: Session, model: str, notes: dict[str, str | None]) -> None:

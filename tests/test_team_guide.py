@@ -271,7 +271,7 @@ def test_the_guide_is_saved_tidied_and_read_back(client):
         ("models", [{"name": "  "}], "needs a name"),
         ("models", [{"name": "a\nb"}], "line breaks"),
         ("models", [{"name": "x" * 201}], "at most 200"),
-        ("models", [{"name": "a", "note": "y" * 121}], "at most 120"),
+        ("models", [{"name": "a", "note": "y" * 241}], "at most 240"),
         ("models", [{"name": "a", "note": "new\rline"}], "line breaks"),
         ("models", [{"name": "a"}, {"name": "b"}, {"name": " a "}], "twice"),
         ("only_listed", True, "at least one model"),

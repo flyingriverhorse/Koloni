@@ -57,6 +57,7 @@ from app.toolbox.tools_at_work import (
     KEPT_HERE_TOLD,
     LINE_MOST,
     MODEL_NOTED,
+    MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -632,7 +633,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             ):
                 raise ToolError(f"quote: {OWN_SENTENCE} - typed by them, not pasted or quoted")
             try:
-                line, before = model_notes.write(session, model.strip(), note, sentence)
+                line, before, was = model_notes.write(session, model.strip(), note, sentence)
             except ValueError as exc:
                 raise ToolError(str(exc)) from None
             told = Message(
@@ -646,7 +647,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             session.commit()
             shown = message_out(told)
         self.bus.emit(ctx.cid, ctx.run_id, "message.completed", shown)
-        return MODEL_NOTED
+        return MODEL_NOTED + (MODEL_NOTED_OVER.format(was=was) if was else "")
 
 
 def _heard(

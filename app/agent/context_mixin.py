@@ -338,7 +338,7 @@ MESSAGE_PROMPT = (
     "You can talk to the other agents of this turn with message_agent: carry on with a "
     "sub-agent that has finished, or ask the agent you work for when your task is unclear."
 )
-# Said to an agent that can open sub-agents, with or without a team guide: asked for a
+# Said to an Orchestrator that can open sub-agents, with or without a team guide: asked for a
 # provider that is not there, it says what there is rather than run into the tool's error.
 PROVIDERS_PROMPT = (
     "If the user asks for a provider or model that is not in your list of models for "
@@ -347,13 +347,15 @@ PROVIDERS_PROMPT = (
 # Before the list of them (`team.describe`). The order - quality, plan, speed - is the user's
 # own (25 Dec 2026). What is left of the plans goes after the user's message (`plans_left`).
 TEAM_PROMPT = (
-    "For each sub-agent choose the model, and with it how hard it thinks (effort), from the list "
-    "below: first the quality its job needs, then what is left of the plan, then speed; at equal "
-    "quality, a plan before one paid per token. A model the user names comes first, then their "
-    "notes, then what was measured here. Work that came out badly goes back to the same agent "
-    "once; if that does not mend it, to a stronger model, and say why. Important work may be "
-    "checked by a different model than wrote it. A role whose line says the user chose its model "
-    "keeps it, unless they name another."
+    "For each sub-agent choose model and effort from the list below: first the quality its job "
+    "needs (tiers go from fast, the lightest, to strongest), then what is left of the plan, then "
+    "speed; a plan before paid per token. A model the user names comes first, then their notes, "
+    "then what was measured. A role whose model the user chose keeps it, unless they name another."
+)
+# ...and to the Orchestrator alone, who answers for the work.
+AGAIN_PROMPT = (
+    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
+    "stronger model, and say why. Important work may be checked by a different model than wrote it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder
@@ -1353,12 +1355,13 @@ class ContextMixin:
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str
     ) -> str:
         """`system` with how an agent that opens others does it."""
-        system += "\n\n".join(("", PROVIDERS_PROMPT, HAND_ON_PROMPT, BRIEF_PROMPT))
+        system += "\n\n".join(("", HAND_ON_PROMPT, BRIEF_PROMPT))
         if ctx.depth == 0:
-            system += "\n\n" + REPORT_ONCE
+            system += "\n\n".join(("", PROVIDERS_PROMPT, REPORT_ONCE))
         # (Read at every step, as the tool's own: what the user unticks is gone at once.)
         if team := guide(list_providers(session), models_dev.load(self.settings.runtime_root)):
-            system += f"\n\n{TEAM_PROMPT}\n\n{describe(team)}"
+            again = "" if ctx.depth else AGAIN_PROMPT
+            system += f"\n\n{TEAM_PROMPT}{again}\n\n{describe(team)}"
         if ctx.depth == 0 and turn is not None and turn.started_at is not None:
             # As it stood when the turn began, made once: the same at every step.
             measured = self._measured.get(ctx.run_id)

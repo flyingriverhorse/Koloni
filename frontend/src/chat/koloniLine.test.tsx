@@ -163,7 +163,8 @@ test('note_model: the line says what was noted on which model; See in Models ope
   const lists = (id: string, name: string) => ({ id, models: [{ name }] }) as Provider
   useApp.setState({ loadProviders, providers: [lists('p1', 'haiku'), lists('p2', 'haiku:4b')] })
   const onModels = vi.fn()
-  const said = 'Noted on haiku:4b (Local): "never for a refactor", from your words "Never let haiku refactor."'
+  const said =
+    'Noted on haiku:4b (Local): "never for a refactor", from your words "Never let haiku refactor.", in place of "for tests"'
   const { rerender } = render(<KoloniLine message={line(said)} onModels={onModels} />)
   expect(screen.getByRole('note')).toHaveTextContent(`${said} · See in Models · Undo`)
   await userEvent.click(screen.getByRole('button', { name: 'See in Models' }))

@@ -85,7 +85,7 @@ The **Models** tab lists the models that you and agents can pick, at most 30. Ea
 | **On** | Off: the model is not used at all. |
 
 The mark beside a name says whether the model can be used now: **●** yes, **!** no (and why), **?** not known. **Check**
-asks the CLI or server for its list again; no model is run. Open a row for **Its note for agents** (up to 120
+asks the CLI or server for its list again; no model is run. Open a row for **Its note for agents** (up to 240
 characters) and **Used in 30 days**.
 
 To put models on the list:

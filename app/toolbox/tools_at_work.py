@@ -505,8 +505,9 @@ NOTE_MODEL_SCHEMA = _fn(
         },
         "note": {
             "type": "string",
-            "description": "The whole note, at most 120 characters, clear without this chat. It "
-            "replaces the note there: keep what still holds of that.",
+            "description": "The whole note, at most 240 characters, clear without this chat. It "
+            "replaces the note that stands by the model in that list: write in it what still holds "
+            "of that too.",
         },
         "quote": {
             "type": "string",
@@ -516,6 +517,9 @@ NOTE_MODEL_SCHEMA = _fn(
     ["model", "note", "quote"],
 )
 MODEL_NOTED = "Kept as the note on that model. The chat says so, and the user can undo it."
+MODEL_NOTED_OVER = (
+    " It replaced {was}. If any of that still holds, call again with both in one note."
+)
 QUOTE_LEAST = 8  # characters of a quote that can be told for the user's (not "yes")
 OWN_SENTENCE = "the user's own sentence that states it, word for word"  # (a quote refused)
 SUGGESTED = (
