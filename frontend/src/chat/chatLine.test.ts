@@ -1,6 +1,16 @@
 import { beforeEach, expect, test } from 'vitest'
 import type { ConvState } from '../state/applyEvent'
-import { agent, assistantMessage, command, convState, fileChange, question, run, userMessage } from '../test-fixtures'
+import {
+  agent,
+  assistantMessage,
+  command,
+  convState,
+  fileChange,
+  question,
+  run,
+  toolCall,
+  userMessage,
+} from '../test-fixtures'
 import {
   answerLast,
   isLeadAsk,
@@ -32,6 +42,12 @@ test('the closed chat’s line is the Lead’s answer, not KOLONİ’s line said
     agent_id: null,
   }
   expect(latestOf(convState({ runs: [run('r', 'completed')] }), [...said, landed])).toBe('All done.')
+})
+
+test('the closed chat’s line is the answer, not the remark after the step that kept a sentence', () => {
+  const said = [assistantMessage('m', 'r', 'It greets twice.\nDetails'), assistantMessage('m2', 'r', 'I noted that.')]
+  const toolCalls = [toolCall('c', 'r', 'remember', 'succeeded', '{}', { message_id: 'm' })]
+  expect(latestOf(convState({ runs: [run('r', 'completed')], toolCalls }), said)).toBe('It greets twice.')
 })
 
 test('KOLONİ’s line on full tests that failed after the answer stays under it', () => {

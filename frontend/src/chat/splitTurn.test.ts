@@ -46,7 +46,7 @@ test('answersOf: an answer begins where its work ended - a step that only keeps 
   }
   const [read, end] = [
     ['m1', 'I read it.', 'read_file'],
-    ['m9', 'I noted that.'],
+    ['m9', 'Noted.'],
   ] as [string, string, string?][]
   expect(said(read, ['m2', 'It greets twice.', 'remember'], end)).toEqual(['m2', 'm9'])
   expect(said(read, ['m2', 'It greets twice.', 'remember'], ['m3', '', 'note_decision'], end)).toEqual(['m2', 'm9'])
@@ -55,6 +55,8 @@ test('answersOf: an answer begins where its work ended - a step that only keeps 
   expect(said(['m2', 'Let me note that.', 'remember'], read, end)).toEqual(['m9'])
   expect(said(['m2', 'It greets twice.', 'remember'], ['u', 'USER'], end)).toEqual(['m9'])
   expect(said(['m2', 'It greets twice.'], end)).toEqual(['m9'])
+  // A lead-in is not the answer: only a part longer than the last words is (it folds as it did).
+  expect(said(['m2', 'Let me save it.', 'remember'], ['m3', 'It greets twice, in two files.'])).toEqual(['m3'])
   // Written again whole after the call: said once.
   expect(said(['m2', 'It greets.', 'remember'], ['m3', 'It greets. Noted.'])).toEqual(['m3'])
 })

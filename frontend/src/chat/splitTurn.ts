@@ -17,8 +17,9 @@ const onlyKeeps = (message: Message, calls: ToolCall[]) =>
 
 /**
  * Each turn's answer: its last words of the Lead's, and before them those of steps that only kept a sentence (`KEEPS`) -
- * "I noted that." after the answer is not the answer. By the rule of a sub-agent's report (`_final_words`); one said
- * whole again later is left out.
+ * "I noted that." after the answer is not the answer -, where they are longer than the last ones: "Let me save what I
+ * found." is no answer. Unlike a sub-agent's report (`_final_words`), which keeps every part, as a word dropped there is
+ * lost - here it only folds -, and knows what a CLI said between its steps. One said whole again later is left out.
  */
 export function answersOf(messages: Message[], callsOf: Map<string, ToolCall[]>): Map<string, Message[]> {
   const answers = new Map<string, Message[]>()
@@ -30,6 +31,14 @@ export function answersOf(messages: Message[], callsOf: Map<string, ToolCall[]>)
     if (parts && !onlyKeeps(message, callsOf.get(id) ?? [])) begun.add(run_id)
     else if (role === 'assistant' && content && !parts?.some(later => later.content.includes(content.trim())))
       answers.set(run_id, [message, ...(parts ?? [])])
+  }
+  for (const [run, parts] of answers) {
+    const last = parts.at(-1)!
+    const longer = (one: Message) => one.content.trim().length > last.content.trim().length
+    answers.set(
+      run,
+      parts.filter(one => one === last || longer(one)),
+    )
   }
   return answers
 }

@@ -9,6 +9,8 @@ import { activeRun, type ConvState } from '../state/applyEvent'
 import { drawn } from './checked'
 import { shortWords } from './planText'
 import { questionLine } from './questionNote'
+import { answersOf } from './splitTurn'
+import { callsByMessage } from './toolRuns'
 import { waitingOf } from './waiting'
 
 export const WIDTH_KEY = 'koloni-chat-width'
@@ -56,6 +58,13 @@ export const leadQuestions = (conv: ConvState): Question[] =>
 /** The Orchestrator's question that waits for your answer: the first. */
 export const leadQuestion = (conv: ConvState): Question | undefined => leadQuestions(conv)[0]
 
+/** Where the answer `last` ends begins: "I noted that." after it is not its first line (`answersOf`). */
+function beginOf(conv: ConvState, inChat: Message[], last: Message): Message {
+  if (last.role !== 'assistant') return last
+  const its = inChat.filter(m => m.run_id === last.run_id)
+  return answersOf(its, callsByMessage(conv.toolCalls)).get(last.run_id)?.[0] ?? last
+}
+
 /** What the closed chat says happened last: what the Orchestrator asks, else who is at work, else the first line of the newest message in it. */
 export function latestOf(conv: ConvState, inChat: Message[]): string {
   // (Its turn waits on the question, whoever else is at work: 0.1.4.)
@@ -73,7 +82,7 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
     const { who, said } = questionLine(conv, last)
     return `${who}: ${said}`
   }
-  return firstLine(shortWords(last?.content ?? ''))
+  return last ? firstLine(shortWords(beginOf(conv, inChat, last).content ?? '')) : ''
 }
 
 // KOLONİ's line, in an old chat (from before Checked was removed), on a whole suite that failed after the answer (the
