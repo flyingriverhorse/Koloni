@@ -21,7 +21,11 @@ STANDS_THERE = "the project's folder has {files} of its own, which the agent mad
 NO_FILE = "{files}: a link or a submodule - only a merge brings one in"
 BY_MERGE = (
     "{files}: only a merge brings it in (a link or a file is on its way, or a git filter, as Git "
-    "LFS's, writes it)"
+    "LFS's, writes it or may by it)"
+)
+ONE_OF_TWO = (
+    "{file} is a hard link: the same file has another name, and deleted here and put back it would "
+    "be a file of its own"
 )
 NOT_READ = "{files} could not be read or written: {why}"
 NOTHING_DONE = "{why}: nothing was put in"
@@ -158,7 +162,8 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
     drivers = core._drivers(project, git, core.SHORT_SECONDS)
     named = core._filtered(project, git, list(entries)) if drivers else None
     filtered = {path for path, driver in (named or {}).items() if driver in drivers}
-    by_merge: list[str] = []
+    # (Attributes the work changes: which files a filter writes then, the folder does not know yet.)
+    by_merge = [one for one in entries if drivers and one.lower().endswith(".gitattributes")]
     changed: list[str] = []
     stands: list[str] = []
     scratch.mkdir(parents=True, exist_ok=True)
@@ -209,11 +214,44 @@ def on_top_why(project: Path, since: str, tip: str, paths: list[str], scratch: P
 
 def _write(ws: Workspace, path: str, data: bytes | None, new: bool) -> None:
     if data is None:
+        if has_other_names(ws.root / path):
+            raise WorkspaceError(ONE_OF_TWO.format(file=path))
         ws.delete(path)
     elif new:
         ws.write_new(path, data)  # (never over one made meanwhile)
     else:
         ws._write_bytes(ws.to_write(path), data)
+
+
+def _writing(path: str) -> str:
+    """How what a file is being given is named in `kept`, till it is whole there."""
+    return f"writing-{hashlib.sha256(path.encode()).hexdigest()[:16]}-"
+
+
+def _written(ws: Workspace, kept: Path, path: str, data: bytes | None, new: bool) -> None:
+    """`_write`, so that a file KOLONİ dies writing is known for its own (`_torn`). In place, not
+    another file put in its stead: that one loses its access rights, owner and streams, and Windows
+    refuses it where a program merely has the file open.
+    shortcut: a lost power may leave other bytes than the first of `data`: then it reads as the
+    user's change; flush each write if that is seen."""
+    if data is not None:
+        # (a name for each text: one half written keeps its own as Undo begins another)
+        name = core._writing(path) + hashlib.sha256(data).hexdigest()[:16]
+        (kept / name).write_bytes(data)
+    core._write(ws, path, data, new)
+    core._whole(kept, path)
+
+
+def _whole(kept: Path, path: str) -> None:
+    with contextlib.suppress(OSError):
+        for one in list(kept.glob(f"{core._writing(path)}*")):
+            one.unlink(missing_ok=True)
+
+
+def _torn(kept: Path, path: str, held: bytes | None) -> bool:
+    """Whether a file holds only the first part of what KOLONİ was writing into it."""
+    texts = kept.glob(f"{core._writing(path)}*")
+    return held is not None and any(one.read_bytes().startswith(held) for one in texts)
 
 
 def _runs(place: Path, runs: bool) -> None:
@@ -253,7 +291,7 @@ def put_on_top(
                 raise core.Refused(core.NOT_AS_BEGUN.format(files=step.path))
             done.append(step)
             if step.now != step.was:
-                core._write(ws, step.path, step.now, step.was is None)
+                core._written(ws, kept, step.path, step.now, step.was is None)
             if step.runs is not None and os.name != "nt":
                 core._runs(place, step.runs)
         if moved := [one.path for one in steps if core._held(ws.root / one.path) != one.now]:
@@ -263,7 +301,8 @@ def put_on_top(
         core._write_record(kept, {**record, "files": put})
     except (core.Refused, WorkspaceError, OSError) as exc:
         why = core.NOTHING_DONE.format(why=exc)
-        stays = core._put_back(ws, done, {one["path"]: one["mode"] for one in record["files"]})
+        modes = {one["path"]: one["mode"] for one in record["files"]}
+        stays = core._put_back(ws, done, modes, kept)
         core._folders_gone(ws, record["folders"])
         if stays:
             raise core.Refused(
@@ -305,7 +344,9 @@ def _write_record(kept: Path, record: dict) -> None:
     (kept / "new").replace(kept / core.RECORD)
 
 
-def _put_back(ws: Workspace, done: list[_Step], modes: dict[str, int | None]) -> list[str]:
+def _put_back(
+    ws: Workspace, done: list[_Step], modes: dict[str, int | None], kept: Path
+) -> list[str]:
     """A put, or its Undo, broke off: each file it wrote - the last maybe in part - is again as it
     was. The files someone else changed since, which stay."""
     stays = []
@@ -313,12 +354,12 @@ def _put_back(ws: Workspace, done: list[_Step], modes: dict[str, int | None]) ->
         try:
             held = core._held(ws.root / step.path)
             if held != step.was:
-                ours = held == step.now or held and step.now and step.now.startswith(held)
-                if not ours and held != b"":  # (b"": emptied by the write that failed)
+                if held != step.now and not core._torn(kept, step.path, held):
                     stays.append(step.path)
                     continue
-                core._write(ws, step.path, step.was, held is None)
+                core._written(ws, kept, step.path, step.was, held is None)
             core._mode_back(ws.root / step.path, modes[step.path])
+            core._whole(kept, step.path)
         except (WorkspaceError, OSError):
             stays.append(step.path)
     return stays
@@ -369,15 +410,16 @@ def take_off(project: Path, kept: Path) -> list[str]:
             now, mode = core._held(place), core._mode(place)
             if core._digest(now) != held[path]:
                 raise core.Refused(f"{path} changed as it was taken back")
-            done.append(core._Step(path, now, data))
+            torn = held[path] not in (one["now"], one["was"])
+            done.append(core._Step(path, data if torn else now, data))  # (never torn again)
             modes[path] = mode
             if now != data:
-                core._write(ws, path, data, now is None)
+                core._written(ws, kept, path, data, now is None)
             if mode in (None, one.get("put") or mode):  # (else the user's own since)
                 core._mode_back(place, one["mode"])
     except (core.Refused, WorkspaceError, OSError) as exc:
         why = core.NOT_BACK.format(why=exc)
-        if stays := core._put_back(ws, done, modes):
+        if stays := core._put_back(ws, done, modes, kept):
             why = core.STAYS.format(why=why, files=core._named(stays), folder=kept)
         else:
             why = core.KEPT_IN.format(why=why, folder=kept)
@@ -390,17 +432,21 @@ def take_off(project: Path, kept: Path) -> list[str]:
 
 def _as_put(ws: Workspace, files: list[dict], kept: Path) -> dict[str, str | None]:
     """What each file of `kept`'s record holds now, as a digest: Refused, naming the files, where
-    one is neither as it was put in nor as it was before."""
+    one is neither as it was put in nor as it was before - nor half written by KOLONİ (`_torn`)."""
     held, moved = {}, []
     for one in files:
         place = core._place(ws, one["path"])
         try:
-            held[one["path"]] = core._digest(core._held(place)) if place else ""
+            now = core._held(place) if place else None
+            held[one["path"]] = core._digest(now) if place else ""
+            torn = held[one["path"]] not in (one["now"], one["was"]) and core._torn(
+                kept, one["path"], now
+            )
         except OSError as exc:
             raise core.Refused(
                 core.NOT_READ.format(files=one["path"], why=exc.strerror or exc)
             ) from None
-        if held[one["path"]] not in (one["now"], one["was"]):
+        if held[one["path"]] not in (one["now"], one["was"]) and not torn:
             moved.append(one["path"])
     if moved:
         why = core.NOT_AS_PUT.format(files=core._named(moved))

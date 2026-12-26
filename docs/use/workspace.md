@@ -208,7 +208,9 @@ agent's changes into your folder. Nothing is staged or committed, and what you s
 - **If KOLONİ is closed half way through**, the next start gives your files back. If you saved one of them meanwhile, all stay
   as they are, and the card says so and where the earlier versions are.
 - **Some files only a merge brings in**: links, submodules, a rename of upper and lower case alone, a file that takes a folder's
-  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). On Windows a file cannot be marked
+  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). Where such a filter is set up on your
+  computer, that holds for work that changes a `.gitattributes` too. A file with a second name elsewhere (a hard link) is never written or
+  deleted. On Windows a file cannot be marked
   as a program: the card says so.
 
 The Orchestrator can do it too, on its own judgement: its `take_in` is told of this way where a merge waits for uncommitted changes.
