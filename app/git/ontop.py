@@ -277,8 +277,13 @@ def _keep(ws: Workspace, steps: list[_Step], kept: Path) -> None:
         one = {"path": step.path, "was": core._digest(step.was), "now": core._digest(step.now)}
         files.append({**one, "mode": mode, "kept": name})
     record = {"project": str(ws.root), "files": files, "folders": sorted(folders, reverse=True)}
+    core._write_record(kept, record)
+
+
+def _write_record(kept: Path, record: dict) -> None:
+    """Whole, or as it was before."""
     (kept / "new").write_text(json.dumps(record), encoding="utf-8")
-    (kept / "new").replace(kept / core.RECORD)  # (whole, or not there: nothing is written yet)
+    (kept / "new").replace(kept / core.RECORD)
 
 
 def _put_back(ws: Workspace, done: list[_Step], kept: Path) -> list[str]:
@@ -316,16 +321,20 @@ def _folders_gone(ws: Workspace, folders) -> None:
 def take_off(project: Path, kept: Path) -> list[str]:
     """`put_on_top` undone from what it kept: each file is again as it was, only where every one
     is still as it was put in - or is as it was already (an undo that broke off). Returns the
-    files; `kept` is the caller's to `drop` once that is on record. Refused, naming the files, with
-    nothing changed."""
+    files; `kept` is the caller's to `drop` once that is on record, and says till then that it is
+    undone: asked again, nothing is written. Refused, naming the files, with nothing changed."""
     ws = Workspace(project)
     try:
         record = json.loads((kept / core.RECORD).read_text("utf-8"))
-        was = [
-            None if one["was"] is None else (kept / one["kept"]).read_bytes()
-            for one in record["files"]
+        paths, folders = [one["path"] for one in record["files"]], record["folders"]
+        if record.get("undone"):
+            return paths
+        was = [  # (a record of before 26 December names no `kept`: its files are 0, 1, 2 ...)
+            None if one["was"] is None else (kept / one.get("kept", str(at))).read_bytes()
+            for at, one in enumerate(record["files"])
         ]
-    except (OSError, ValueError):
+        _ = [(one["now"], one["mode"]) for one in record["files"]]  # (all there, before a write)
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):  # (gone, or odd)
         raise core.Refused(core.KEPT_GONE) from None
     held, moved = {}, []
     for one in record["files"]:
@@ -353,8 +362,10 @@ def take_off(project: Path, kept: Path) -> list[str]:
             core._mode_back(place, one["mode"])
         except (WorkspaceError, OSError) as exc:
             raise core.Refused(core.UNDO_AGAIN.format(why=exc)) from None
-    core._folders_gone(ws, record["folders"])
-    return [one["path"] for one in record["files"]]
+    core._folders_gone(ws, folders)
+    with contextlib.suppress(OSError):  # (the files are back already: nothing to refuse)
+        core._write_record(kept, {**record, "undone": True})
+    return paths
 
 
 def drop(kept: Path) -> None:

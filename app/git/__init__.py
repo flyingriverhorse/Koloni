@@ -819,6 +819,7 @@ from app.git.ontop import (  # noqa: E402, F401
     _steps,
     _stored,
     _write,
+    _write_record,
     drop,
     half_back,
     held_by_head,

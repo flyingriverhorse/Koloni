@@ -4,6 +4,7 @@ the card is any branch card's, decided by the same step (`_merge_waiting`): its 
 with way uncommitted."""
 
 import asyncio
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,8 @@ from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+log = logging.getLogger(__name__)
 
 PUT_IN = "put_in"  # (the card's commit step of such work: there is no commit)
 UNCOMMITTED = "uncommitted"  # (take_in's `way`, and the button's)
@@ -46,18 +49,27 @@ def settle(runtime: Path, session) -> None:
     they were; where the user changed one since, all stay, and the card says so and where what they
     held is. (Kept for a card decided since: left alone - it may be the only copy.)"""
     for record in list((runtime / "put-in").glob(f"*/{git.RECORD}")):
-        merge = session.get(Merge, record.parent.name)
-        if merge is None or merge.status != "interrupted":
-            continue
-        run = session.get_one(Run, merge.run_id)
-        conversation = session.get_one(Conversation, run.conversation_id)
-        root = Path(session.get_one(Project, conversation.project_id).root_path)
-        why = git.half_back(root, record.parent)
-        if (merge.commit or {}).get("state") == PUT_IN:  # (cut off before the card was closed)
-            merge.commit = None
-        if why:
-            merge.branch = {**(merge.branch or {}), "note": why}
-        session.commit()
+        try:
+            _settled(session, record.parent)
+        except Exception:  # (none of them may keep KOLONİ from starting: its folder stays)
+            log.exception("what was put in is left as it is: %s", record.parent)
+            session.rollback()
+
+
+def _settled(session, kept: Path) -> None:
+    merge = session.get(Merge, kept.name)
+    if merge is None or merge.status != "interrupted":
+        return
+    run = session.get_one(Run, merge.run_id)
+    conversation = session.get_one(Conversation, run.conversation_id)
+    root = Path(session.get_one(Project, conversation.project_id).root_path)
+    why = git.half_back(root, kept)
+    if (merge.commit or {}).get("state") == PUT_IN:  # (cut off before the card was closed)
+        merge.commit = None
+    if why:
+        log.warning("%s: %s", kept, why)
+        merge.branch = {**(merge.branch or {}), "note": why}
+    session.commit()
 
 
 def looked(look: dict) -> dict:

@@ -228,6 +228,73 @@ def test_what_an_undo_left_behind_never_takes_a_merge_back(
     assert merges(snap_of(client, cid))[0]["commit"]["state"] == "committed"
 
 
+def test_what_an_undo_left_behind_never_takes_the_users_commit_back(
+    make_client, wait_run, mine, monkeypatch
+):
+    """As above, the card still waiting: the user writes the agent's lines and commits them."""
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    agents = (mine / "lines.txt").read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr(app_git, "drop", lambda _kept: None)
+        assert press(client, merge, "undo").status_code == 200
+    (mine / "lines.txt").write_bytes(agents)
+    git(mine, "commit", "-qam", "mine")
+    client = restarted(make_client, client)
+    assert (mine / "lines.txt").read_bytes() == agents
+    (card,) = merges(snap_of(client, cid))
+    assert card["status"] == "kept" and "broke off" not in str(card["branch"])
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_an_undo_cut_off_before_its_card_said_so_is_undone_again(
+    make_client, wait_run, mine, monkeypatch, edited
+):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    held, runner = (mine / "lines.txt").read_bytes(), type(client.app.state.runner)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+
+    async def dies(*_args):
+        raise RuntimeError("cut off")
+
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="cut off"):
+        patch.setattr(runner, "_seen_by_watchers", dies)
+        press(client, merge, "undo")
+    assert (mine / "lines.txt").read_bytes() == held
+    if edited:
+        held += b"the user went on\n"
+        (mine / "lines.txt").write_bytes(held)
+    client = restarted(make_client, client)
+    assert press(client, merge, "undo").status_code == 200
+    (card,) = merges(snap_of(client, cid))
+    assert card["status"] == "kept" and card["commit"] is None
+    assert (mine / "lines.txt").read_bytes() == held
+
+
+def test_an_odd_record_neither_stops_a_start_nor_goes(
+    make_client, wait_run, mine, monkeypatch, caplog
+):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    kept = client.app.state.runner.settings.runtime_root / "put-in" / merge["id"]
+    kept.mkdir(parents=True)
+    (kept / app_git.RECORD).write_text("[]", encoding="utf-8")
+    client = restarted(make_client, client)
+    assert "no longer kept" in merges(snap_of(client, cid))[0]["branch"]["note"]
+    assert str(kept) in caplog.text
+
+    def odd(*_args):
+        raise KeyError("odd")
+
+    monkeypatch.setattr(app_git, "half_back", odd)
+    caplog.clear()
+    client = restarted(make_client, client)
+    assert merges(snap_of(client, cid))[0]["status"] == "kept"
+    assert str(kept) in caplog.text and (kept / app_git.RECORD).exists()
+
+
 def test_undo_ends_on_its_card_where_git_does_not_answer_then(
     make_client, wait_run, mine, monkeypatch
 ):

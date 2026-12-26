@@ -1,6 +1,7 @@
 """K48: an agent's work put into the user's folder on top of what is not committed, and taken back
 out (`git.put_on_top`, `git.take_off`) - on real repositories, each made by its test."""
 
+import json
 import os
 import shutil
 import sys
@@ -286,6 +287,45 @@ def test_undo_refused_says_where_the_first_text_is(begun, repo, tmp_path):
         git.take_off(repo, kept)
     assert str(refused.value).endswith(f"held before is in {kept}")
     assert (kept / "0-a.txt").read_bytes() == first
+
+
+def test_an_undo_asked_again_writes_nothing(begun, repo, tmp_path):
+    """KOLONİ died after the files were back, before the card said so; the user went on."""
+    (begun.root / "a.txt").write_bytes(b"the agent's\n")
+    look = committed(begun, tmp_path)
+    _files, kept = put(begun, look, tmp_path)
+    assert git.take_off(repo, kept) == ["a.txt"]
+    for text in (b"the agent's\n", b"the user's next\n"):
+        (repo / "a.txt").write_bytes(text)
+        assert git.take_off(repo, kept) == ["a.txt"]
+        assert (repo / "a.txt").read_bytes() == text
+    assert git.half_back(repo, kept) == "" and not kept.exists()
+    assert (repo / "a.txt").read_bytes() == b"the user's next\n"
+
+
+def test_a_record_that_does_not_name_what_it_kept(begun, repo, tmp_path):
+    (begun.root / "a.txt").write_bytes(b"the agent's\n")
+    look = committed(begun, tmp_path)
+    first = (repo / "a.txt").read_bytes()
+    _files, kept = put(begun, look, tmp_path)
+    record = json.loads((kept / git.RECORD).read_text("utf-8"))
+    for at, one in enumerate(record["files"]):
+        (kept / one.pop("kept")).rename(kept / str(at))
+    (kept / git.RECORD).write_text(json.dumps(record), encoding="utf-8")
+    assert git.take_off(repo, kept) == ["a.txt"]
+    assert (repo / "a.txt").read_bytes() == first
+
+
+ODD = ["", "[]", "{}", '{"files": [1], "folders": []}', '{"files": [{"path": "a"}], "folders": []}']
+
+
+@pytest.mark.parametrize("text", ODD)
+def test_an_odd_record_is_refused_and_stays(repo, tmp_path, text):
+    (tmp_path / git.RECORD).write_text(text, encoding="utf-8")
+    with pytest.raises(git.Refused, match="no longer kept"):
+        git.take_off(repo, tmp_path)
+    assert "no longer kept" in git.half_back(repo, tmp_path)
+    assert (tmp_path / git.RECORD).read_text("utf-8") == text
 
 
 def test_a_put_that_broke_off_with_a_file_saved_since_says_so(begun, repo, tmp_path):
