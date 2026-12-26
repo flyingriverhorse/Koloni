@@ -22,6 +22,8 @@ export interface Spent extends Omit<Row, 'name' | 'key'> {
   sub: string
   costText: string
   mono?: boolean
+  /** Of a model: false where all of it failed and said nothing. */
+  answered?: boolean
 }
 
 export const modelSpent = (row: ModelRow, providers: Provider[]): Spent => {
@@ -31,6 +33,7 @@ export const modelSpent = (row: ModelRow, providers: Provider[]): Spent => {
     text: modelName(row.model_id),
     sub: provider,
     mono: true,
+    answered: row.answered,
     numbers: row,
     cost: row.cost,
     costText: costWords(row, providers),

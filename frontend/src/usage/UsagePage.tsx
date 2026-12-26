@@ -14,6 +14,7 @@ import {
   count,
   currenciesOf,
   type ModelRow,
+  onCreditsSaid,
   plansSaid,
   agentsIn,
   restOnPlans,
@@ -288,6 +289,7 @@ function Summary({
           cost: totalCost(usage.by_model, prices),
           plansOnly,
           budget,
+          credits: onCreditsSaid(plans, usage),
           plans: plansSaid(plans),
         })}
       </p>

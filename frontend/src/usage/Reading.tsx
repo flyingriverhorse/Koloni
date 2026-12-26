@@ -119,7 +119,11 @@ export function Reading(props: Props) {
         <PlanReading
           plan={plans.find(one => one.provider.id === view.id)}
           at={limits.at}
-          rows={spent?.models.filter(row => 'provider' in row.view && row.view.provider === view.id) ?? []}
+          rows={
+            spent?.models.filter(
+              row => 'provider' in row.view && row.view.provider === view.id && row.answered !== false,
+            ) ?? []
+          }
           everywhere={props.everywhere}
           when={when}
           checking={limits.checking}

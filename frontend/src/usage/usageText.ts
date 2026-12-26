@@ -2,7 +2,7 @@ import type { Budget, Provider, Usage } from '../api/types'
 import { paidOf } from '../models/cards'
 import { inNearest } from './budgetText'
 import { money, unitsSaid } from './cost'
-import { windowName } from './limitsText'
+import { onCredits, windowName } from './limitsText'
 import { type Period, WHEN } from './period'
 import { onServer, type Plan } from './plans'
 import { capital } from './view'
@@ -101,6 +101,21 @@ export function dayWords(row: Usage['by_day'][number] | undefined, by: By, plans
   return tokensOf(row) === null ? 'nothing reported' : `${tokensShortly(row)} tokens`
 }
 
+/** The plans on credits now, all of a limit used, that ran in the period: nothing says how many credits that took. */
+export function onCreditsSaid(plans: Plan[], usage: Usage): string | null {
+  const names = plans
+    .filter(
+      ({ provider, told, levels }) =>
+        typeof told === 'object' &&
+        onCredits(told) &&
+        levels.some(level => level.left === 0) &&
+        usage.by_model.some(row => row.provider_id === provider.id && row.answered !== false),
+    )
+    .map(plan => plan.provider.name)
+  if (!names.length) return null
+  return `${listed.format(names)} ${names.length === 1 ? 'is past its limit and spends' : 'are past their limits and spend'} credits: how many is not known.`
+}
+
 const listed = new Intl.ListFormat('en', { type: 'conjunction' })
 
 /** The plan with the least left of those known, for the page's sentence; then whose main limit is not known now, and how
@@ -142,6 +157,7 @@ export function summarySentence({
   cost,
   plansOnly,
   budget,
+  credits,
   plans,
 }: {
   period: Period
@@ -152,6 +168,8 @@ export function summarySentence({
   plansOnly: boolean
   /** KOLONİ's month against its budget: given with All projects (and in a chat with no folder), none with This project. */
   budget?: Budget | null
+  /** The plans that spend credits (`onCreditsSaid`): then it is not said that no money was. */
+  credits?: string | null
   plans: string | null
 }): string {
   const when = capital(WHEN[period])
@@ -163,8 +181,8 @@ export function summarySentence({
       : cost !== '–'
         ? `${when} ${cost.replace(/≥ /g, 'at least ').replace(/≈ /g, 'about ').replace(/< /g, 'less than ')} was spent.`
         : plansOnly
-          ? `${when} everything ran on your plans, so no money was counted.`
+          ? `${when} everything ran on your plans${credits ? '' : ', so no money was counted'}.`
           : `${when} no money was counted: what ran was on a plan, had no price or reported nothing.`
   const over = budget?.over && `This month’s budget is spent${inNearest(budget)}: new work asks you first.`
-  return [spent, over, plans].filter(Boolean).join(' ')
+  return [spent, credits, over, plans].filter(Boolean).join(' ')
 }

@@ -77,6 +77,7 @@ const worded = (name: string | null) => (name && !/^[a-z0-9_]+$/.test(name) ? na
 /** A window by its length, where that is known; else by the name its CLI gives it. A name in words is said too. */
 export function windowName({ minutes, name }: Window): string {
   if (minutes === 10080) return worded(name) ? `${name} this week` : 'the week'
+  if (minutes && minutes >= 2880 && minutes % 1440 === 0) return `${minutes / 1440} days`
   if (minutes && minutes % 60 === 0) return `${minutes / 60} hours`
   if (minutes) return `${minutes} minutes`
   return worded(name) ?? (name ? `the ${name} window` : 'its window')

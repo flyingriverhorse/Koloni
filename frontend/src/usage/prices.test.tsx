@@ -196,6 +196,17 @@ test('with the usage not read a model can still be priced, and nothing is said o
   expect(reading().queryByText('It did not run in this period.')).toBeNull()
 })
 
+test('a plan lists no model that gave no answer; the Models tab keeps it', async () => {
+  const refused = { ...ran('Claude Code', 'not-on-account'), answered: false }
+  show({ onLoad: vi.fn().mockResolvedValue({ ...usage, by_model: [usage.by_model[1], refused] }) })
+  await userEvent.click(await screen.findByRole('tab', { name: 'Models' }))
+  expect(screen.getByRole('button', { name: /^not-on-account/ })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /^claude-fable-5 Claude Code/ }))
+  await press('See what is left of Claude Code')
+  expect(reading().getByRole('button', { name: /^claude-fable-5/ })).toBeInTheDocument()
+  expect(reading().queryByRole('button', { name: /^not-on-account/ })).toBeNull()
+})
+
 test('a plan says whose use it lists, and one agent is one', async () => {
   show()
   await userEvent.click(await screen.findByRole('tab', { name: 'Models' }))

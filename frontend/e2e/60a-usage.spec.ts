@@ -130,6 +130,10 @@ for (const theme of ['light', 'dark'] as const)
       await page.setViewportSize({ width, height: 844 })
       expect((await box(reading)).y).toBeGreaterThan((await box(shelf)).y)
       expect(await page.locator('.usage-page').evaluate(p => p.scrollWidth <= p.clientWidth)).toBe(true)
+      // (The buttons are clipped by their group: the last of them has to be in it whole.)
+      expect(
+        await page.locator('.usage-seg').evaluateAll(all => all.every(seg => seg.scrollWidth <= seg.clientWidth)),
+      ).toBe(true)
     }
     await shot(page, `60a-usage-phone-${theme}`)
   })

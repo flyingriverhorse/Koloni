@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { cached } from '../shell/tokens'
 import { count, short, tokensOf } from './usageText'
 import { type Row, rowNotes } from './UsageTable'
@@ -41,13 +41,23 @@ export function RowFacts({
 }) {
   const { numbers: n, requests } = row
   const part = n.unknown_agents > 0
+  const cache = [
+    [n.cache_read_tokens, 'of it read again from the cache'],
+    [n.cache_write_tokens, 'written to the cache'],
+  ] as const
   const notes = rowNotes(row).filter(note => note !== cached(n) && !note.endsWith('in no message'))
   return (
     <>
       <Facts
         facts={[
           requests ? ['Requests', count(n.agents), 'in no message'] : ['Answers', count(n.runs), worked],
-          ['Tokens sent', shortly(n.input_tokens, part), cached(n)],
+          [
+            'Tokens sent',
+            shortly(n.input_tokens, part),
+            ...cache.map(
+              ([many, what]) => many !== null && <Fragment key={what}>{[shortly(many, part), ' ', what]}</Fragment>,
+            ),
+          ],
           ['Tokens written', shortly(n.output_tokens, part)],
           cost.startsWith('plan')
             ? ['Cost', 'On a plan', 'A plan has no price for a token.', cost.split(' · ').slice(1).join(' · ')]

@@ -33,12 +33,6 @@
   cursor: pointer;
 }
 
-@media (max-width: 520px) {
-  .usage-seg button {
-    padding: 5px 8px;
-  }
-}
-
 /* (Inside its rim: the group clips what is outside it.) */
 .usage-seg button:focus-visible {
   outline-offset: -3px;
@@ -705,6 +699,12 @@
 }
 
 @container (max-width: 520px) {
+  /* (All five periods in what a phone leaves beside the rail.) */
+  .usage-seg button {
+    padding: 5px 6px;
+    font-size: var(--text-note);
+  }
+
   .usage-row {
     grid-template-columns: minmax(0, 1fr) 60px minmax(76px, auto);
   }

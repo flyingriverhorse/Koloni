@@ -6,9 +6,10 @@ import { DecidedToday } from '../ready/DecidedToday'
 import { Days } from './Days'
 import { daysLeft } from './budgetText'
 import { since } from './period'
+import { windowName } from './limitsText'
 import { plansOf } from './plans'
 import { UsagePage } from './UsagePage'
-import { costWords, plansSaid, restOnPlans, short, summarySentence } from './usageText'
+import { costWords, onCreditsSaid, plansSaid, restOnPlans, short, summarySentence } from './usageText'
 import { HOME } from './view'
 
 // Usage's words and lists: the summary in a sentence, the plans' levels, the strip of days, where it went, "plan" for a
@@ -137,6 +138,38 @@ test('the plan with the least left is said of those read, then how many were not
   // not read yet: not a word
   expect(said({})).toBeNull()
   expect(said({}, [])).toBeNull()
+})
+
+test('a plan on credits that ran in the period: credits were spent, how many is not known', () => {
+  const credits = { balance: '12', has_credits: true, unlimited: false }
+  const plans = plansOf(
+    [cli('a', 'Codex'), cli('b', 'Second'), cli('c', 'Idle')],
+    {
+      a: limits([window(100)], { credits }),
+      b: limits([window(99.6)], { credits }),
+      c: limits([window(100)], { credits }),
+    },
+    AT,
+  )
+  const ran = usage([row({ provider_id: 'a' }), row({ provider_id: 'b' })])
+  const said = onCreditsSaid(plans, ran)
+  expect(said).toBe('Codex is past its limit and spends credits: how many is not known.')
+  expect(summarySentence({ period: 'today', usage: ran, cost: '–', plansOnly: true, credits: said, plans: null })).toBe(
+    'Today everything ran on your plans. Codex is past its limit and spends credits: how many is not known.',
+  )
+  expect(onCreditsSaid(plans, usage([row({ provider_id: 'b' })]))).toBeNull()
+  expect(onCreditsSaid(plans, usage([row({ provider_id: 'a' }), row({ provider_id: 'c' })]))).toBe(
+    'Codex and Idle are past their limits and spend credits: how many is not known.',
+  )
+})
+
+test('a window of whole days is said in days from two on', () => {
+  expect([1440, 2880, 43200, 3000].map(minutes => windowName(window(1, { minutes })))).toEqual([
+    '24 hours',
+    '2 days',
+    '30 days',
+    '50 hours',
+  ])
 })
 
 test('a plan’s main limit is the whole account’s longest; one of none has no jar; near and past its line by what is known', () => {
@@ -278,7 +311,7 @@ const asRead: Usage = {
   by_conversation: [
     talk('a', 'Login', { cost: usd(6.15) }),
     talk('b', 'Plan only', { input_tokens: 9000 }),
-    talk('c', 'Report export', { cost: usd(9.4) }),
+    talk('c', 'Report export', { cost: usd(9.4), cache_read_tokens: 28_082_729 }),
     talk('d', 'Reset', { cost: usd(4.02) }),
     talk('e', 'Silent', { input_tokens: null, output_tokens: null, unknown_agents: 1 }),
     talk('f', 'Last', { input_tokens: 5, project_id: null }),
@@ -352,6 +385,8 @@ test('where it went: the most first by tokens or by money, five of them, then al
   expect(report).toHaveAttribute('aria-pressed', 'true')
   expect(reading).toHaveTextContent('Report export')
   expect(reading).toHaveTextContent('demo. Today')
+  // a count is short in every reading, as in the summary
+  expect(reading).toHaveTextContent('28M of it read again from the cache')
   await userEvent.click(within(reading).getByRole('button', { name: 'Open chat' }))
   expect(onOpen).toHaveBeenCalledWith('c')
   await userEvent.click(within(reading).getByRole('button', { name: '‹ Summary' }))
