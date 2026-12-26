@@ -286,14 +286,14 @@ async def research(
     search: Search,
     ask: Ask,
     on_model: Callable[[int], None],
+    on_kept: Callable[[], None],
 ) -> int:
-    """Look up each of `models` (its name, the model its alias runs) and keep what was found, all
-    in one write at the end: one that is stopped or fails (`on_model`, called before each, may
-    raise too) leaves the file as it was. Returns how many the search gave no answer for: theirs
-    stays as it was. `web.WebError`: it answered for none."""
+    """Look up each of `models` (its name, the model its alias runs), and keep each as it is found:
+    one that is stopped or fails (`on_model`, called before each, may raise too), or a KOLONİ that
+    is closed, has what was finished, and what was not stays as it was. Returns how many the search
+    gave no answer for: theirs stays too. `web.WebError`: it answered for none of some in a row."""
     yours = {name for name, one in says(load(runtime_root)).items() if one.yours}
-    found: list[Says] = []
-    missed = in_a_row = 0
+    missed = in_a_row = kept = 0
     for at, (name, runs) in enumerate(models):
         on_model(at)
         if _heading(name) in yours:
@@ -305,11 +305,13 @@ async def research(
                 raise web.WebError("the web search does not answer")
             continue
         in_a_row = 0
-        found.append(one)
-    # (Read again: the user may have written in it meanwhile. Nothing is awaited from here.)
-    now = to_write(runtime_root)
-    save(runtime_root, now, BEFORE)
-    save(runtime_root, put(now, found))
+        # (Read again: the user may have written in it meanwhile. Nothing is awaited from here.)
+        now = to_write(runtime_root)
+        if not kept:
+            save(runtime_root, now, BEFORE)
+        save(runtime_root, put(now, [one]))
+        kept += 1
+        on_kept()
     return missed
 
 

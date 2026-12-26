@@ -62,6 +62,7 @@ class Research:
     task: asyncio.Task | None = field(default=None, repr=False)
     error: str | None = None
     missed: int = 0
+    kept: int = 0  # how many it looked up, each in the file
 
 
 class WebSays(BaseModel):
@@ -264,7 +265,7 @@ async def undo(request: Request, session: Session = Depends(get_session)):
 
 @router.post("/stop", response_model=ModelsWeb, dependencies=OWN)
 async def stop(request: Request, session: Session = Depends(get_session)):
-    """End the research at work: the file stays as it was."""
+    """End the research at work: what it looked up until now is kept."""
     if running := _running(request):
         assert running.task is not None
         running.task.cancel()
@@ -331,19 +332,36 @@ async def start(request: Request, session: Session = Depends(get_session)):
         research.at = at
         _still_pays(factory, payer_id, name)
 
+    def on_kept() -> None:
+        research.kept += 1
+
+    def stopped(why: str) -> str:
+        """How it ended before its end, and what is left to do."""
+        why = why.rstrip(".")
+        if not research.kept:
+            return f"It stopped, and nothing was changed: {why}."
+        return (
+            f"It looked up {research.kept} of {len(models)} models and stopped: {why}. What it "
+            "found is kept. To look up the rest, press Research my models again: it goes through "
+            "all of them."
+        )
+
     async def run() -> None:
         day = datetime.now().astimezone().date().isoformat()
         try:
-            research.missed = await models_md.research(root, models, day, search, ask, on_model)
-        except (web.WebError, PlanSpent) as exc:
-            research.error = f"It stopped: {exc}. Nothing was changed."
-        except models_md.NotWritten as exc:
-            research.error = f"It stopped, and nothing was changed: {exc}"
+            research.missed = await models_md.research(
+                root, models, day, search, ask, on_model, on_kept
+            )
+        except asyncio.CancelledError:
+            research.error = stopped("you pressed Stop")
+            raise
+        except (web.WebError, PlanSpent, models_md.NotWritten) as exc:
+            research.error = stopped(str(exc))
         except ModelUnavailable as exc:
             reason = str(exc).replace(key, "[key]") if key else str(exc)
-            research.error = f"It stopped: {name} isn't answering ({reason}). Nothing was changed."
+            research.error = stopped(f"{name} isn't answering ({reason})")
         except Exception as exc:  # (its kind only: nothing of what was read is repeated)
-            research.error = f"It stopped ({type(exc).__name__}). Nothing was changed."
+            research.error = stopped(f"an error of KOLONİ's own ({type(exc).__name__})")
 
     research.task = asyncio.get_running_loop().create_task(run())
     request.app.state.models_research = research

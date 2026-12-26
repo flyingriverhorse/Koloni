@@ -39,7 +39,9 @@ Press a model's name to read it beside:
 **Research my models**, at the top of the page, looks up on the web what the models open to agents are good at, and keeps
 two short sentences on each, with its pages and the day.
 
-- It starts only when you press it, and stops with **Stop**. A stopped or failed one changes nothing.
+- It starts only when you press it, and stops with **Stop**. Each model is kept as it is looked up, so one that stops half
+  way, by **Stop**, an error or the plan's limit, keeps what it finished; the others stay as they were. The page says how
+  many were looked up and why it stopped. Press **Research my models** again for the rest: it goes through all of them.
 - **It runs on a plan, never on a key paid per token.** The plan of Claude Code, Codex or GitHub Copilot with the most left
   pays, and the page says which. A plan that is used up does not pay with its credits: before each model the page looks at
   the plan's last reading, and stops at its limit. If what is left of no plan is known now, press **Read now** first.

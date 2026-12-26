@@ -152,7 +152,7 @@ def test_only_models_open_to_agents_are_looked_up_each_name_once(app_of, found):
     assert [(one["text"], one["sources"]) for one in told["says"]] == [(None, []), (None, [])]
 
 
-def test_stop_and_a_failure_leave_the_file_as_it_was(app_of, found):
+def test_a_stop_or_a_failure_before_any_is_finished_leaves_the_file_as_it_was(app_of, found):
     async def held(on_delta):
         await asyncio.Event().wait()
 
@@ -164,6 +164,7 @@ def test_stop_and_a_failure_leave_the_file_as_it_was(app_of, found):
     until(lambda: _model.calls)
     stopped = press(client, "stop").json()
     assert (stopped["running"], stopped["says"], stopped["undo"]) == (None, [], False)
+    assert stopped["error"] == "It stopped, and nothing was changed: you pressed Stop."
     assert research(client).is_success
     told = ended(client)
     assert "isn't answering (it broke)" in told["error"] and told["undo"] is False
@@ -180,8 +181,53 @@ def test_a_search_that_does_not_answer_is_not_nothing_found(app_of, found):
     found["results"]["haiku"] = web.WebError("down")
     research(client)
     told = ended(client)
-    assert told["error"] == "It stopped: the web search does not answer. Nothing was changed."
+    assert told["error"] == ("It stopped, and nothing was changed: the web search does not answer.")
     assert [one["name"] for one in told["says"]] == ["haiku"]
+
+
+def half(done, of, why):
+    return (
+        f"It looked up {done} of {of} models and stopped: {why}. What it found is kept. To look up "
+        "the rest, press Research my models again: it goes through all of them."
+    )
+
+
+@pytest.mark.parametrize("how", ["stopped", "failed"])
+def test_one_that_stops_half_way_keeps_what_it_finished_and_undo_takes_it_back(app_of, found, how):
+    async def held(_on_delta):
+        await asyncio.Event().wait()
+
+    last = held if how == "stopped" else ModelUnavailable("it broke")
+    client, model = app_of([text(SAID), last], "opus", "haiku", "fable")
+    for name in ("opus", "haiku", "fable"):
+        found["results"][name] = pages(name, "https://a.example/1", "https://a.example/2")
+    # The user's own lines, an entry they changed, and one of an earlier research.
+    old = models_md.put("# mine\n", [Says("haiku", DAY, "Quick."), Says("fable", DAY, "Deep.")])
+    old = old.replace("Deep.", "Deep, I say.")
+    root = root_of(client)
+    models_md.save(root, old)
+    assert research(client).is_success
+    if how == "stopped":
+        until(lambda: len(model.calls) == 2)
+        # What is finished is in the file already, whole: KOLONİ may be closed at any moment.
+        assert set(models_md.says(models_md.load(root))) == {"haiku", "fable", "opus"}
+        assert not list((root / "data").glob("*.part"))
+        told, why = press(client, "stop").json(), "you pressed Stop"
+    else:
+        told, why = ended(client), "Claude isn't answering (it broke)"
+    assert told["error"] == half(1, 3, why) and told["undo"] is True
+    said = {one["name"]: one["text"] for one in told["says"]}
+    assert said["opus"].startswith("Strong at large refactors")
+    assert (said["haiku"], said["fable"]) == ("Quick.", "Deep, I say.")
+    now = models_md.load(root)
+    assert now.startswith(old)
+
+    # One that finishes nothing writes nothing: Undo still means the one before.
+    model.steps[:] = [ModelUnavailable("it broke")]
+    research(client)
+    assert "nothing was changed" in ended(client)["error"] and models_md.load(root) == now
+    press(client, "undo")
+    assert models_md.load(root) == old
 
 
 # --- who pays --------------------------------------------------------------------------
@@ -221,7 +267,7 @@ def test_a_plan_whose_use_is_not_known_now_does_not_pay(app_of, found):
 
 
 def test_a_research_stops_once_its_plan_is_at_its_limit(app_of, found):
-    client, _model = app_of([], "opus", "haiku")
+    client, _model = app_of([], "opus", "haiku", "fable")
     with client.app.state.session_factory() as session:
         claude = session.scalar(select(Provider.id).where(Provider.name == "Claude"))
 
@@ -233,8 +279,8 @@ def test_a_research_stops_once_its_plan_is_at_its_limit(app_of, found):
     found["results"]["opus"] = pages("opus", "https://a.example/1", "https://a.example/2")
     assert research(client).is_success
     told = ended(client)
-    assert told["error"] == "It stopped: Claude's plan is at its limit. Nothing was changed."
-    assert (told["says"], told["undo"]) == ([], False)
+    assert told["error"] == half(1, 3, "Claude's plan is at its limit")
+    assert [one["name"] for one in told["says"]] == ["opus"] and told["undo"] is True
     assert [q.split()[0] for q in found["queries"]] == ["opus"]  # (haiku was not looked up)
 
 

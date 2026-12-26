@@ -119,9 +119,9 @@ test('nothing found is said as that, with no source', async () => {
   expect(cellOf('opus')).toHaveTextContent('Say what it is good for')
 })
 
-test('Undo asks first; a failure says nothing was changed', async () => {
-  const calls = open(told({ says: [says({})], undo: true, error: 'It stopped: x. Nothing was changed.' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was changed.')
+test('Undo asks first; how the last one stopped is said', async () => {
+  const calls = open(told({ says: [says({})], undo: true, error: 'It looked up 1 of 2 models and stopped: x.' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('It looked up 1 of 2 models and stopped: x.')
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(calls.undo).not.toHaveBeenCalled()
   await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Undo it' }))
