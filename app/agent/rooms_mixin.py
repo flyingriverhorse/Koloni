@@ -64,7 +64,8 @@ SAY_MOST = 1500
 _DOTS = re.compile(r"(?:\*{0,2}Say:\*{0,2} *)?(?:[\"'`*]{0,3}(?:\.\.|…)[.…]*[\"'`*]{0,3})?")
 WAITS = "..."
 # The tools that only write a sentence down and give nothing back to work with (`_last_text`).
-KEEPS = frozenset({"post_note", "remember"})
+# The page has the same (`answersOf`, frontend/src/chat/splitTurn.ts).
+KEEPS = frozenset({"post_note", "remember", "note_decision", "note_model", "suggest_preference"})
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
 
 

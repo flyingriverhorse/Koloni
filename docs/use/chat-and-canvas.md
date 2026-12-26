@@ -92,7 +92,8 @@ switched on in Settings › Notifications.
   Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
-  the first reason under it. What waits for you stays outside, in sight.
+  the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
+  Orchestrator kept a sentence for later as it wrote it.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
   table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
 - **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:

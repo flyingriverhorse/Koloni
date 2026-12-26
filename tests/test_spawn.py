@@ -5,10 +5,12 @@ import os
 import re
 import tempfile
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from app.agent.rooms_mixin import KEEPS
 from app.checked.ledger import NO_CHANGE
 from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
 from app.teams.roles import BUILTIN_ROLES, effective_tools
@@ -837,6 +839,12 @@ def test_a_report_written_in_the_step_that_keeps_a_sentence_is_the_report(
     kid = snap["agents"][1]
     assert (kid["status"], kid["report"]) == ("completed", report)
     assert reported(model.calls[-1][-1]["content"]) == f"Reviewer finished.\n\n{report}"
+
+
+def test_the_page_has_the_same_tools_that_only_keep_a_sentence():
+    page = Path(__file__).parents[1] / "frontend" / "src" / "chat" / "splitTurn.ts"
+    (names,) = re.findall(r"KEEPS = new Set\(\[(.*?)\]\)", page.read_text(encoding="utf-8"), re.S)
+    assert set(re.findall(r"'(\w+)'", names)) == KEEPS
 
 
 def test_a_failed_child_still_says_how_far_it_got(make_client, wait_run, project_dir):

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
-import { assistantMessage, toolCall } from '../test-fixtures'
-import { type Group, splitTurn } from './splitTurn'
+import { assistantMessage, toolCall, userMessage } from '../test-fixtures'
+import { callsByMessage } from './toolRuns'
+import { answersOf, type Group, splitTurn } from './splitTurn'
 
 const group = (id: string, ...pieces: [string, boolean][]): Group => ({
   message: assistantMessage(id, 'r', id),
@@ -31,6 +32,31 @@ test('splitTurn: what folds, what stays out in its order, the answer and after',
     ['m2', ['w2']],
   ])
   expect(split.calls.map(call => call.id)).toEqual(['w1', 'x', 'w2'])
+})
+
+test('answersOf: an answer begins where its work ended - a step that only keeps a sentence is of it', () => {
+  const said = (...steps: [string, string, string?][]) => {
+    const messages = steps.map(([id, words]) =>
+      words === 'USER' ? userMessage('r', id) : assistantMessage(id, 'r', words),
+    )
+    const calls = steps.flatMap(([id, , tool]) =>
+      tool ? [toolCall(`c-${id}`, 'r', tool, 'succeeded', '{}', { message_id: id })] : [],
+    )
+    return (answersOf(messages, callsByMessage(calls)).get('r') ?? []).map(m => m.id)
+  }
+  const [read, end] = [
+    ['m1', 'I read it.', 'read_file'],
+    ['m9', 'I noted that.'],
+  ] as [string, string, string?][]
+  expect(said(read, ['m2', 'It greets twice.', 'remember'], end)).toEqual(['m2', 'm9'])
+  expect(said(read, ['m2', 'It greets twice.', 'remember'], ['m3', '', 'note_decision'], end)).toEqual(['m2', 'm9'])
+  expect(said(read, end)).toEqual(['m9'])
+  // Work after it: not of the answer. Nor what stood before the user's own word, or a word with no call.
+  expect(said(['m2', 'Let me note that.', 'remember'], read, end)).toEqual(['m9'])
+  expect(said(['m2', 'It greets twice.', 'remember'], ['u', 'USER'], end)).toEqual(['m9'])
+  expect(said(['m2', 'It greets twice.'], end)).toEqual(['m9'])
+  // Written again whole after the call: said once.
+  expect(said(['m2', 'It greets.', 'remember'], ['m3', 'It greets. Noted.'])).toEqual(['m3'])
 })
 
 test('splitTurn: under two steps, or with no answer among the groups, nothing folds', () => {
