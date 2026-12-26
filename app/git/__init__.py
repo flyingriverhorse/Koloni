@@ -791,6 +791,7 @@ from app.git.merge import (  # noqa: E402, F401
 from app.git.ontop import (  # noqa: E402, F401
     ATTRIBUTES,
     BY_MERGE,
+    EMPTY,
     HALF_IN,
     KEPT_GONE,
     KEPT_IN,
@@ -807,6 +808,7 @@ from app.git.ontop import (  # noqa: E402, F401
     _as_put,
     _checked_out,
     _digest,
+    _empty,
     _entries,
     _folders_gone,
     _held,

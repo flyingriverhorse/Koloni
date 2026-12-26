@@ -16,6 +16,7 @@ from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
     hooked_app,
     write_file,
 )
+from tests.test_browser import FAKE
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
     WRITE,
@@ -262,7 +263,10 @@ def test_what_a_cli_sends_before_its_plan_in_one_step_is_made(chat, kind, native
     assert before[0] == "succeeded" and after[0] != "succeeded" and HELD in after[1]
 
 
-def test_what_only_reads_goes_on_while_the_plan_waits(make_client, wait_run, project_dir):
+def test_what_only_reads_goes_on_while_the_plan_waits(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    monkeypatch.setenv("KOLONI_BROWSER_FAKE", FAKE)
     ready(project_dir)
     client, _model = make_client(
         [
@@ -271,6 +275,8 @@ def test_what_only_reads_goes_on_while_the_plan_waits(make_client, wait_run, pro
                 call("command_output", {"id": "nope"}, "o"),
                 call("git", {"action": "status"}, "g1"),
                 call("git", {"action": "stage", "paths": ["hello.py"]}, "g2"),
+                call("browser_screenshot", {}, "b1"),
+                call("browser_screenshot", {"path": "shot.png"}, "b2"),
             ),
             text("On its card."),
         ]
@@ -282,6 +288,10 @@ def test_what_only_reads_goes_on_while_the_plan_waits(make_client, wait_run, pro
     status, stage = said_by(snap, "git")
     assert status[0] == "succeeded", status
     assert stage[0] != "succeeded" and HELD in stage[1]
+    # A screenshot only reads, but not one saved into the project.
+    looks, saves = said_by(snap, "browser_screenshot")
+    assert looks[0] == "succeeded" and HELD in saves[1], (looks, saves)
+    assert not (project_dir / "shot.png").exists()
 
 
 def test_nothing_that_writes_sends_or_starts_is_among_what_only_reads():

@@ -70,10 +70,13 @@ def test_the_sentence_is_asked_for_once_and_koloni_puts_its_own_facts_under_it(
     fixed = client.patch(f"/api/memory/{note['id']}", json={"about": "a.py size"}, headers=OWN)
     assert fixed.status_code == 200, fixed.text
     assert fixed.json()["ways"] == note["ways"]
+    words = {"text": "a.py's length: the longest of three came out first."}
+    fixed = client.patch(f"/api/memory/{fixed.json()['id']}", json=words, headers=OWN).json()
+    assert (fixed["ways"], fixed["kind"], fixed["origin"]) == (note["ways"], "tried", "user")
     # the next chat is given the sentence as any other
     with client.app.state.session_factory() as session:
         given, _ids = kept.briefing(session, session.get_one(Project, pid), "x", lead=True)
-    assert SAID in given
+    assert words["text"] in given
 
 
 def test_a_cli_orchestrator_is_asked_too_and_its_sentence_has_the_facts(

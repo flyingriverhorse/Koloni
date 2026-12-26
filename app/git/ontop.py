@@ -35,6 +35,11 @@ NOT_READ = "{files} could not be read or written: {why}"
 NOTHING_DONE = "{why}: nothing was put in"
 # ...a file that moved between two writes, or the disk refused one: what was written goes back.
 STAYS = "{why}. {files} changed meanwhile too and stays as it is now; what it held is in {folder}"
+# ...said after it, or after `NOT_AS_PUT`, of a file that was not there before (`_torn`).
+EMPTY = (
+    ". {files} is empty: KOLONİ may have been making it as it broke off - delete it if it is not "
+    "yours"
+)
 # Undo, where a file is no longer as it was put in.
 NOT_AS_PUT = "{files} changed since it was put in: nothing was taken back"
 KEPT_IN = "{why}. What the files held before is in {folder}"
@@ -253,10 +258,25 @@ def _whole(kept: Path, path: str) -> None:
             one.unlink(missing_ok=True)
 
 
-def _torn(kept: Path, path: str, held: bytes | None) -> bool:
-    """Whether a file holds only the first part of what KOLONİ was writing into it."""
+def _torn(kept: Path, path: str, held: bytes | None, made: bool) -> bool:
+    """Whether a file holds only the first part of what KOLONİ was writing into it. An empty one
+    is no proof where there was none before (`made`): it may be the user's, and going back deletes
+    it. One that held something gets that back, which loses nothing."""
+    if held is None or made and not held:
+        return False
     texts = kept.glob(f"{core._writing(path)}*")
-    return held is not None and any(one.read_bytes().startswith(held) for one in texts)
+    return any(one.read_bytes().startswith(held) for one in texts)
+
+
+def _empty(ws: Workspace, kept: Path, made: list[str]) -> str:
+    """`EMPTY` of those of `made` - left as they are, no file before - that KOLONİ may have been
+    making; "" for none."""
+    empty = []
+    for path in made:
+        with contextlib.suppress(OSError):  # (one that cannot be read is named already)
+            if any(kept.glob(f"{core._writing(path)}*")) and core._held(ws.root / path) == b"":
+                empty.append(path)
+    return core.EMPTY.format(files=core._named(empty)) if empty else ""
 
 
 def _runs(place: Path, runs: bool) -> None:
@@ -309,12 +329,10 @@ def put_on_top(
     except (core.Refused, WorkspaceError, OSError) as exc:
         why = core.NOTHING_DONE.format(why=exc)
         modes = {one["path"]: one["mode"] for one in record["files"]}
-        stays = core._put_back(ws, done, modes, kept)
+        stays = core._put_back(ws, done, modes, kept, why)
         core._folders_gone(ws, record["folders"])
         if stays:
-            raise core.Refused(
-                core.STAYS.format(why=why, files=core._named(stays), folder=kept)
-            ) from None
+            raise core.Refused(stays) from None
         core.drop(kept)
         raise core.Refused(why) from None
     no_bit: list[str] = [step.path for step in steps if step.runs is not None and os.name == "nt"]
@@ -352,16 +370,16 @@ def _write_record(kept: Path, record: dict) -> None:
 
 
 def _put_back(
-    ws: Workspace, done: list[_Step], modes: dict[str, int | None], kept: Path
-) -> list[str]:
-    """A put, or its Undo, broke off: each file it wrote - the last maybe in part - is again as it
-    was. The files someone else changed since, which stay."""
+    ws: Workspace, done: list[_Step], modes: dict[str, int | None], kept: Path, why: str
+) -> str:
+    """A put, or its Undo, broke off (`why`): each file it wrote - the last maybe in part - is
+    again as it was. `STAYS` of the files someone else changed since; "" for none."""
     stays = []
     for step in reversed(done):
         try:
             held = core._held(ws.root / step.path)
             if held != step.was:
-                if held != step.now and not core._torn(kept, step.path, held):
+                if held != step.now and not core._torn(kept, step.path, held, step.was is None):
                     stays.append(step.path)
                     continue
                 core._written(ws, kept, step.path, step.was, held is None)
@@ -369,7 +387,11 @@ def _put_back(
             core._whole(kept, step.path)
         except (WorkspaceError, OSError):
             stays.append(step.path)
-    return stays
+    if not stays:
+        return ""
+    made = [step.path for step in done if step.was is None and step.path in stays]
+    said = core.STAYS.format(why=why, files=core._named(stays), folder=kept)
+    return said + core._empty(ws, kept, made)
 
 
 def _mode(place: Path) -> int | None:
@@ -426,11 +448,8 @@ def take_off(project: Path, kept: Path) -> list[str]:
                 core._mode_back(place, one["mode"])
     except (core.Refused, WorkspaceError, OSError) as exc:
         why = core.NOT_BACK.format(why=exc)
-        if stays := core._put_back(ws, done, modes, kept):
-            why = core.STAYS.format(why=why, files=core._named(stays), folder=kept)
-        else:
-            why = core.KEPT_IN.format(why=why, folder=kept)
-        raise core.Refused(why) from None
+        stays = core._put_back(ws, done, modes, kept, why)
+        raise core.Refused(stays or core.KEPT_IN.format(why=why, folder=kept)) from None
     core._folders_gone(ws, folders)
     with contextlib.suppress(OSError):  # (the files are back already: nothing to refuse)
         core._write_record(kept, {**record, "undone": True})
@@ -447,7 +466,7 @@ def _as_put(ws: Workspace, files: list[dict], kept: Path) -> dict[str, str | Non
             now = core._held(place) if place else None
             held[one["path"]] = core._digest(now) if place else ""
             torn = held[one["path"]] not in (one["now"], one["was"]) and core._torn(
-                kept, one["path"], now
+                kept, one["path"], now, one["was"] is None
             )
         except OSError as exc:
             raise core.Refused(
@@ -457,7 +476,9 @@ def _as_put(ws: Workspace, files: list[dict], kept: Path) -> dict[str, str | Non
             moved.append(one["path"])
     if moved:
         why = core.NOT_AS_PUT.format(files=core._named(moved))
-        raise core.Refused(core.KEPT_IN.format(why=why, folder=kept))
+        made = [one["path"] for one in files if one["was"] is None and one["path"] in moved]
+        said = core.KEPT_IN.format(why=why, folder=kept) + core._empty(ws, kept, made)
+        raise core.Refused(said)
     return held
 
 

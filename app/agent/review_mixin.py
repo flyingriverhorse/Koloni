@@ -42,6 +42,8 @@ class ReviewMixin:
         plan waits for the user's word (`PlanningMixin._plan_holds`): it only reads."""
         if refused := candidates_plans.refuses(self, ctx, tool):  # (a plan's candidate)
             raise ToolError(refused)
-        reads_git = tool == "git" and args.get("action") in GIT_READS
-        if not reads_git and (held := self._plan_holds(ctx, tool, PLAN_READS)):
+        reads = PLAN_READS | {"git"} if args.get("action") in GIT_READS else PLAN_READS
+        if args.get("path") is not None:  # (a screenshot is then a file of the project too)
+            reads -= {"browser_screenshot"}
+        if held := self._plan_holds(ctx, tool, reads):
             raise ToolError(held)
