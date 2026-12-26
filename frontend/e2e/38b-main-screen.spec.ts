@@ -29,9 +29,11 @@ test('open, the chat is a column at the canvas’s left edge, as tall as it, wid
   await openFreshConversation(page)
   const chat = chatOf(page)
   const [stage, open] = [await box(page.locator('.stage')), await box(chat)]
-  // At the stage's left edge, from its top to its foot, over the canvas: the canvas has the whole stage.
+  // At the stage's left edge, from the tabs (beside the canvas's row) to the stage's foot, over the canvas: the canvas has
+  // the whole stage.
   expect(Math.round(open.x - stage.x)).toBe(0)
-  expect(Math.round(open.y - stage.y)).toBe(0)
+  const tabs = await box(page.locator('.open-chats'))
+  expect(Math.round(open.y - tabs.y - tabs.height)).toBe(0)
   expect(Math.round(stage.y + stage.height - open.y - open.height)).toBe(0)
   expect(await across(page)).toBe(420)
   expect(await box(page.locator('.canvas-flow'))).toEqual(stage)
@@ -140,7 +142,7 @@ test('while the canvas works, its nodes at work stay in view as the chat grows a
   await dragTo(page, 480)
   expect(await across(page)).toBe(480)
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(3, { timeout: 15_000 })
-  await expect(page.getByText(/WORKING · 2 agents/)).toBeVisible()
+  await expect(page.locator('.topbar').getByRole('button', { name: /^2 agents at work/ })).toBeVisible()
   await expect.poll(() => workInView(page, running)).toBe(true)
 
   // A reviewer at work selected: the inspector slides in and the canvas narrows; the zoom stays,
@@ -179,7 +181,7 @@ test('while the canvas works, its nodes at work stay in view as the chat grows a
   await expect
     .poll(async () => Math.round((await box(page.locator('.canvas-flow'))).width))
     .toBe(Math.round((await box(page.locator('.main'))).width))
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 20_000 })
 })
 
 test('as the inspector slides in and out over work in progress, every node at work stays in view; its Fit View draws the turn beside the chat, not under the inspector; Esc on a node closes it', async ({
@@ -224,7 +226,7 @@ test('as the inspector slides in and out over work in progress, every node at wo
     // (Stopped, so that nothing runs on into the next test.)
     if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
       await chat.getByRole('button', { name: 'Stop', exact: true }).click()
-    await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
   }
 })
 
@@ -263,7 +265,7 @@ for (const theme of ['light', 'dark'] as const) {
     } finally {
       if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
         await chat.getByRole('button', { name: 'Stop', exact: true }).click()
-      await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
     }
     // over: no blinking, no time, and how it ended
     await expect(now).toHaveCount(0)

@@ -547,7 +547,7 @@ for (const theme of ['light', 'dark'] as const)
       // (A page of sections, one shown at a time: the list, then each section - together as much text as the one form held.
       // 0.1.11: one list, no levels - the four that were This project's read here with How agents work and When you’re
       // asked. Its list is the eight sections' names: the line under it, "… has its own page: Project page →", went
-      // with slice 4 - the Project page opens in its own window from ⚙ beside the folder button, the Chats page and
+      // with slice 4 - the Project page opens in its own window from the project's tab, the Chats page and
       // Ctrl+K.)
       const settings = page.locator('.settings-panel')
       // (0.2.0: seven - When the work is done is gone)

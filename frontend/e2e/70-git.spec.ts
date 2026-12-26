@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { contrasts, discard, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, discard, leadWritesTiles, LINK, OWN, putAppBack, projectPanel, projectTab } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -76,13 +76,16 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.goto(LINK)
   await page.getByLabel('Message', { exact: true }).waitFor()
 
-  // The top bar: the branch and what is not committed, read with git.
+  // The branch, in the project's panel, and what is not committed, on Changes: read with git.
   // (What waits on git's read waits longer: the server gives git up to 5 s, LOOK_SECONDS - under load one read took 4.7 s
   // - and an open map reads again 3 s after each answer.)
   const READ = { timeout: 15_000 }
   const bar = page.locator('.topbar')
-  const status = page.getByRole('button', { name: '⑂ main · 1 changed' })
-  await expect(status).toBeVisible(READ)
+  const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
+  await expect(changes).toHaveAccessibleName('Changes: Source Control, 1 changed', READ)
+  const status = (await projectPanel(page)).getByRole('button', { name: 'Branch: main' })
+  await expect(status).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies, in git')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -94,10 +97,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
 
   // Where the work is, in the Source Control bar (0.1.11; it was the top bar's map): the agents' copies of this chat
   // and the other branches, each a section folded until asked for - with its count and a line - and in words once opened.
-  await page
-    .getByRole('navigation', { name: 'Side bars' })
-    .getByRole('button', { name: 'Source Control, 1 changed' })
-    .click()
+  await changes.click()
   const map = page.getByRole('complementary', { name: 'Source control' })
   await expect(map).toBeVisible()
   const copies = map.getByRole('group', { name: 'Agents’ copies' })
@@ -136,8 +136,9 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await both(page, bar, 'top-bar')
 
-  // The top bar's git button opens the branch picker alone: a field, New branch, the local branches - the one the
+  // The panel's Branch opens the branch picker alone: a field, New branch, the local branches - the one the
   // project is on marked; no switch while a coder works in the project, and each row says why.
+  await projectPanel(page)
   await status.click()
   const picker = page.getByRole('dialog', { name: 'Switch to a branch' })
   await expect(picker.getByRole('combobox', { name: 'Switch to a branch' })).toBeFocused()
@@ -184,6 +185,8 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.keyboard.press('Escape')
   await expect(picker).toBeHidden()
   await expect(status).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(projectTab(page)).toBeFocused()
   // In a narrow window the bar lies over the page: Look in it closes it first - the inspector it opens is in sight.
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await page.setViewportSize({ width: 1100, height: 900 })
@@ -193,8 +196,8 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(map).toBeHidden()
   await expect(inspector).toBeVisible()
   await expect(inspector).toContainText('Coder 2')
-  // (the focus on the strip's button, not lost with the bar)
-  await expect(page.getByRole('navigation', { name: 'Side bars' }).getByRole('button')).toBeFocused()
+  // (the focus on Changes, not lost with the bar)
+  await expect(changes).toBeFocused()
   await page.setViewportSize({ width: 1440, height: 900 })
 
   // The agent window: its working copy so far, its diff in the Workspace.
@@ -208,27 +211,24 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     await expect(
       page.locator('.react-flow__node-agent').filter({ has: page.locator('.node-title', { hasText: name }) }),
     ).toContainText('1 file')
-  // In a narrow window the inspector lies over the page - beside Source Control's strip, not over it: the strip's
-  // button can still be pressed.
+  // In a narrow window the inspector lies over the page - under the canvas's row, not over it: Changes can still be
+  // pressed.
   await page.setViewportSize({ width: 1100, height: 900 })
   // (Polled: the inspector slides in - 160 ms - and is measured where it comes to rest.)
   await expect
     .poll(() =>
       page.evaluate(() => {
         const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
-        const [over, strip] = [box('.inspector'), box('.scm-strip')]
+        const [over, row] = [box('.inspector'), box('.canvas-row')]
         const position = getComputedStyle(document.querySelector('.inspector') as Element).position
-        return { position, beside: over?.right === strip?.left, edge: strip?.right }
+        return { position, under: over!.top >= row!.bottom, edge: over?.right }
       }),
     )
-    .toEqual({ position: 'absolute', beside: true, edge: 1100 })
-  const stripButton = page
-    .getByRole('navigation', { name: 'Side bars' })
-    .getByRole('button', { name: /^Source Control/ })
-  await stripButton.click()
-  await expect(stripButton).toHaveAttribute('aria-pressed', 'true')
-  await stripButton.click()
-  await expect(stripButton).toHaveAttribute('aria-pressed', 'false')
+    .toEqual({ position: 'absolute', under: true, edge: 1100 })
+  await changes.click()
+  await expect(changes).toHaveAttribute('aria-pressed', 'true')
+  await changes.click()
+  await expect(changes).toHaveAttribute('aria-pressed', 'false')
   await page.setViewportSize({ width: 1440, height: 900 })
   await inspector.getByRole('button', { name: 'Open window' }).click()
   const own = page.getByRole('region', { name: 'Agent window' })
@@ -258,7 +258,6 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   // (Show git: the Source Control bar opens, where the work is)
   await said.getByRole('button', { name: 'Show git' }).click()
   await expect(map).toBeVisible()
-  await expect(page.getByRole('button', { name: /^⑂ fix-login/ })).toBeVisible(READ)
   await expect(map.locator('.scm-branch')).toContainText('fix-login', READ)
   await others.locator('summary').click()
   await expect(row('Branch main')).toContainText('joined ✓', READ)

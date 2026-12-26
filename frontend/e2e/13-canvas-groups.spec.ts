@@ -99,5 +99,5 @@ test('an agent that waits for your answer is lit, and says so on its state line'
   const card = page.getByRole('region', { name: 'Chat' }).getByRole('form', { name: 'Orchestrator asks' })
   await card.getByRole('radio', { name: 'strict' }).check()
   await card.getByRole('button', { name: 'Submit' }).click()
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible()
 })

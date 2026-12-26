@@ -26,7 +26,7 @@ test('the agent asks, waits through a reload, and goes on with the chosen answer
   await expect(chat.getByText('Going with hey.')).toBeVisible()
   await expect(chat.getByLabel('Your answer', { exact: true })).toHaveCount(0)
   await expect(chat.getByText('Which greeting should I use?')).toBeVisible()
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible()
 })
 
 test('a question can be answered in your own words', async ({ page }) => {

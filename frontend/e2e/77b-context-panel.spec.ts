@@ -1,4 +1,4 @@
-// K-baglam-paneli in the browser: the lead's context in the top bar opens each agent's of the turn, and Compact now
+// K-baglam-paneli in the browser: the state in the top bar opens each agent's context of the turn, and Compact now
 // is pressed there - in a 1280×720 window, clear of the floating chat's message box.
 import { expect, test, type APIRequestContext } from './fixtures'
 import { OWN, openFreshConversation, say, shot } from './helpers'
@@ -30,9 +30,9 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await say(page, 'Compact me.', 'It prints hi.')
 
-    const trigger = page.locator('.topbar').getByRole('button', { name: 'context 12%' })
+    const trigger = page.locator('.topbar').getByRole('button', { name: /, context 12%$/ })
     await trigger.click()
-    const panel = page.getByRole('dialog', { name: 'Each agent’s context' })
+    const panel = page.getByRole('dialog', { name: 'This answer' })
     await expect(panel).toBeFocused()
     const row = panel.getByRole('listitem').filter({ hasText: 'Orchestrator' })
     await expect(row).toContainText('12%')

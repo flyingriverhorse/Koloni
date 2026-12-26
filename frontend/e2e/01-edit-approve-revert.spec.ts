@@ -16,7 +16,7 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   // The agent reads the file, then edits it: at Full auto (every chat's level) it is written at once.
   const changes = page.getByRole('region', { name: 'Workspace' })
   await expect(page.getByText('Updated the greeting in hello.py.')).toBeVisible()
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible()
   // An answer over folds its steps into one line ("Completed 2 steps in <1s") - with the fake model often before any
   // look at them: opened, they show it read the file.
   const steps = page.locator('details.turn-steps')
@@ -25,7 +25,7 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
     steps.getByText('read_file hello.py').first(),
     `the answer's steps, opened: ${await steps.evaluateAll(all => all.map(one => [(one as HTMLDetailsElement).open, one.textContent]))}`,
   ).toBeVisible()
-  await expect(page.getByText('in 120 · out 54').first()).toBeVisible()
+  await expect(page.getByText('120 in, 54 out').first()).toBeVisible()
   expect(hello()).toBe("print('hello')\n")
 
   // The canvas shows the work as real records: You and the Agent (its tools and files are in its panel).

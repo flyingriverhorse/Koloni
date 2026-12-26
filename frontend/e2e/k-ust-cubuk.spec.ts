@@ -146,6 +146,9 @@ for (const theme of ['light', 'dark'] as const)
         await apart(page, '.open-chats')
       }).toPass({ timeout: 10_000 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      // (the chat's name gives way before the project's, which is short: whole)
+      const project = page.locator('.open-chat-open .open-chat-title')
+      expect(await project.evaluate(el => el.scrollWidth - el.clientWidth), `the project's name at ${width}`).toBe(0)
       await expect(page.getByRole('button', { name: 'Open another project' })).toBeInViewport({ ratio: 1 })
       await shot(page, `bar-many-${width}-${theme}`)
     }
@@ -187,6 +190,18 @@ for (const theme of ['light', 'dark'] as const)
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
     // Never Done while a chat elsewhere waits: whose it is, is said.
     await expect(state(page)).toHaveAccessibleName('Changes wait for you, in “Address book”', { timeout: 15_000 })
+    // The open chat's own work comes first, counted.
+    await page.getByLabel('Message', { exact: true }).fill('have both files reviewed')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(state(page)).toHaveAccessibleName(/^2 agents at work/, { timeout: 15_000 })
+    await shot(page, `bar-work-${theme}`)
+    await bar(page)
+      .getByRole('button', { name: /^Notifications/ })
+      .click()
+    await expect(page.getByRole('dialog', { name: 'Recent notifications' })).toBeVisible()
+    await shot(page, `bar-panel-bell-${theme}`)
+    // (over before the next test, which would be told of it)
+    await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 20_000 })
   })
 
 test('the state’s panel holds Stop everything while nothing runs; held, Resume is on the strip at 390 px; the connection lost is said', async ({
@@ -264,6 +279,8 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
   const row = (await page.locator('.canvas-row').boundingBox())!
   expect(scm.y).toBeGreaterThanOrEqual(row.y + row.height - 1)
   expect(scm.x + scm.width).toBe(1440)
+  await expect(page.locator('.scm')).toContainText('new.txt', { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Fit View' }).click()
   await shot(page, 'bar-changes')
   await changes.click()
   await expect(page.locator('.scm')).toHaveCount(0)

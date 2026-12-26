@@ -67,7 +67,7 @@ test('a file of yours where the branch makes one is not written over: Merge says
   const { chat } = await inTheWay(page)
   await shot(page, '19c-card-with-a-conflict')
   await discarded(chat)
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 15_000 })
   expect(readFileSync(path.join(root, 'alpha.txt'), 'utf8')).toBe('mine\n')
 })
 
@@ -99,7 +99,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect((await look.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `19c-worth-a-look-${theme}`)
     await discarded(chat)
-    await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 15_000 })
   })
 }
 
@@ -108,7 +108,7 @@ test('Stop keeps the work: what each Coder changed is committed on its branch an
 }) => {
   const { chat, cid } = await twoCoders(page)
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
-  await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
   // The agent that was at work: what it had changed waits on its card, its branch's.
   await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
     timeout: 15_000,
@@ -145,7 +145,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
       timeout: 15_000,
     })
-    await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 15_000 })
     const why = chat.getByRole('note', { name: 'Not merged yet' })
     await expect(why).toContainText('or press Put in uncommitted')
     expect((await why.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

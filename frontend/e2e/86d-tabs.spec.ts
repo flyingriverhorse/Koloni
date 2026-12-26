@@ -1,16 +1,27 @@
 // Slices 86d and 86e: the tabs over the canvas, one per project - opened by opening one of its chats, gone back to by
-// their tab (its chat opened last), closed by their × (no chat goes), brought back with "+", remembered across a
-// reload, orange while one of its chats waits for you; switching a chat's main folder after a turn opens a new chat in
-// that folder's tab, an empty chat moves; and a narrow window keeps to its width.
+// their tab (its chat opened last), closed (no chat goes), brought back with "+", remembered across a reload, marked
+// while one of its chats waits for you; a chat of one project stays in it as another is opened; a plain chat with no turn
+// yet is given a folder; and a narrow window keeps to its width.
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
-import { contrasts, e2eProject, LINK, OWN, openFreshConversation, rail, say, shot, answerAsk } from './helpers'
+import {
+  contrasts,
+  e2eProject,
+  LINK,
+  OWN,
+  openFreshConversation,
+  rail,
+  say,
+  shot,
+  answerAsk,
+  projectPanel,
+} from './helpers'
 import { OUTSIDE_DIR } from './paths.mjs'
 
 const tabs = (page: Page) => page.getByRole('tablist', { name: 'Open projects' })
 const tab = (page: Page, name: string) => tabs(page).getByRole('tab', { name: new RegExp(`^${name}`) })
-const title = (page: Page) => page.locator('.topbar-title strong')
+const title = (page: Page) => page.locator('.chat-name-title')
 
 /** A chat, named, made as another window would (null: no folder): the page knows it once it reads the list again. */
 async function namedChat(page: Page, name: string, projectId: string | null) {
@@ -33,7 +44,7 @@ async function folder(page: Page, name: string) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a tab per project: gone back to by its tab, closed by ×, brought back by "+", kept across a reload, orange while one of its chats waits (${theme})`, async ({
+  test(`a tab per project: gone back to by its tab, closed from its panel, brought back by "+", kept across a reload, marked while one of its chats waits (${theme})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -65,9 +76,10 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(tabs(page).getByRole('tab')).toHaveCount(2)
     await expect(tab(page, 'No folder')).toHaveAttribute('aria-selected', 'true')
     await expect(title(page)).toHaveText(two)
-    // The project where a chat waits for you is orange, though it is not the open one.
+    // The project where a chat waits for you says so, though it is not the open one.
     await expect(tab(page, 'project').locator('..')).toHaveClass(/open-chat-waits/, { timeout: 10_000 })
     await expect(tab(page, 'project')).toHaveAccessibleName('project, waits for you')
+    await expect(tab(page, 'project')).toContainText('waits')
     const pieces = await page.locator('.open-chats').evaluate(contrasts)
     expect(pieces.length).toBeGreaterThan(0)
     expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
@@ -86,21 +98,22 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(tab(page, 'project')).toBeVisible()
     await expect(tab(page, 'No folder')).toBeVisible()
 
-    // × closes the tab, never a chat.
-    await tab(page, 'project').click()
-    await expect(title(page)).toHaveText(one)
-    await tabs(page).getByRole('button', { name: 'Close No folder' }).click()
+    // Closed from its panel, never a chat with it: its neighbour is the open one.
+    await (await projectPanel(page)).getByRole('button', { name: 'Close this tab' }).click()
     await expect(tabs(page).getByRole('tab')).toHaveCount(1)
     await expect(tab(page, 'project')).toHaveAttribute('aria-selected', 'true')
+    await expect(tab(page, 'project')).toBeFocused()
+    await expect(title(page)).toHaveText(one)
     expect((await page.request.get(`/api/conversations/${twoId}`)).ok()).toBe(true)
 
-    // "+" brings it back, on its chat opened last.
-    await page.getByRole('button', { name: 'Go to another folder' }).click()
-    const offered = page.getByRole('dialog', { name: 'Go to another folder' })
-    await expect(offered.getByRole('button', { name: 'Open a folder…' })).toBeVisible()
+    // "+" brings it back, on its chat opened last; the project that is open is not offered.
+    await page.getByRole('button', { name: 'Open another project' }).click()
+    const offered = page.getByRole('dialog', { name: 'Open another project' })
+    await expect(offered.getByRole('button', { name: /^project/ })).toHaveCount(0)
+    await expect(offered.getByRole('button', { name: /^Choose a folder/ })).toBeVisible()
     expect((await offered.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `86e-tabs-add-${theme}`)
-    await offered.getByRole('button', { name: /^No folder/ }).click()
+    await offered.getByRole('button', { name: /^Chat without a folder/ }).click()
     await expect(tab(page, 'No folder')).toHaveAttribute('aria-selected', 'true')
     await expect(title(page)).toHaveText(two)
 
@@ -111,25 +124,23 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-test('switching the main folder after a turn opens a new chat in that folder’s tab, the old one left in its own; an empty chat moves, its tab with it', async ({
+test('another project opened by "+" gets its own tab and a new chat, the first chat left in its own; a plain chat with no turn yet is given a folder, its tab with it', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const name = `other86e-${Date.now()}`
   const other = await folder(page, name)
   const oldId = await openFreshConversation(page)
+  const box = page.getByLabel('Message', { exact: true })
   await say(page, 'what can you do here, 86a', 'I can read the files here.')
   await expect(tabs(page).getByRole('tab')).toHaveCount(1)
+  await box.fill('half a thought')
 
-  // A chat that has a turn: a new chat in the other folder, under its tab.
-  await page.getByRole('button', { name: /^Folder: project/ }).click()
-  const panel = page.getByRole('dialog', { name: 'This chat’s folders' })
-  await panel.getByRole('button', { name: /^Change/ }).click()
-  await panel
-    .getByRole('region', { name: 'Switch the main folder' })
+  await page.getByRole('button', { name: 'Open another project' }).click()
+  await page
+    .getByRole('dialog', { name: 'Open another project' })
     .getByRole('button', { name: new RegExp(`^${name}`) })
     .click()
-  await expect(page.getByRole('button', { name: `Folder: ${name}` })).toBeVisible()
   await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true')
   await expect(tabs(page).getByRole('tab')).toHaveCount(2)
   await expect(title(page)).toHaveText('New conversation')
@@ -139,30 +150,27 @@ test('switching the main folder after a turn opens a new chat in that folder’s
   const listed: { id: string; project_id: string | null }[] = await (
     await page.request.get('/api/conversations')
   ).json()
-  const fresh = listed.filter(c => c.project_id === other)
-  expect(fresh).toHaveLength(1)
-  // The old chat's tab still opens it.
+  expect(listed.filter(c => c.project_id === other)).toHaveLength(1)
+  // The first chat's tab still opens it, with what was half written there.
+  await expect(box).toHaveValue('')
   await tab(page, 'project').click()
-  await expect(page.getByRole('button', { name: /^Folder: project/ })).toBeVisible()
-  await tab(page, name).click()
+  await expect(title(page)).toHaveText('what can you do here, 86a')
+  await expect(box).toHaveValue('half a thought')
+  await box.fill('')
 
-  // An empty chat, with no turn yet, moves: its tab, the only one of its folder, becomes the new folder's.
-  await page.getByRole('button', { name: `Folder: ${name}` }).click()
-  await panel.getByRole('button', { name: /^Change/ }).click()
-  await panel
-    .getByRole('region', { name: 'Switch the main folder' })
-    .getByRole('button', { name: /^No folder/ })
-    .click()
-  await expect(page.getByRole('button', { name: 'Folder: No folder' })).toBeVisible()
+  // A plain chat, with no turn yet, given a folder from its tab: it moves, and its tab with it.
+  await page.getByRole('button', { name: 'Open another project' }).click()
+  await page.getByRole('button', { name: /^Chat without a folder/ }).click()
   await expect(tab(page, 'No folder')).toHaveAttribute('aria-selected', 'true')
-  await expect(tab(page, name)).toHaveCount(0)
-  expect(
-    (await (await page.request.get(`/api/conversations/${fresh[0].id}`)).json()).conversation.project_id,
-  ).toBeNull()
+  await (await projectPanel(page)).getByRole('button', { name: 'New chat' }).click()
+  await expect(title(page)).toHaveText('New conversation')
+  await (await projectPanel(page)).getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true')
+  await expect(tabs(page).getByRole('tab')).toHaveCount(3)
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`at 700 px the tabs keep to the window: names cut short, the rest in "+N", the top bar as it was (${theme})`, async ({
+  test(`at 700 px the tabs keep to the window: names cut short, the rest in "+N", the top bar over them (${theme})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 700, height: 800 })
@@ -179,13 +187,13 @@ for (const theme of ['light', 'dark'] as const)
     await page.goto(LINK)
     await page.getByLabel('Message', { exact: true }).waitFor()
     await expect(tabs(page).getByRole('tab').first()).toBeVisible()
-    const more = page.getByRole('button', { name: /^\d+ more open projects$/ })
+    const more = page.getByRole('button', { name: /^\d+ more open projects?(, \d+ waiting)?$/ })
     await expect(more).toBeVisible()
     expect(await tabs(page).getByRole('tab').count()).toBeLessThan(6)
 
     const row = page.locator('.open-chats')
     expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-    const add = page.getByRole('button', { name: 'Go to another folder' })
+    const add = page.getByRole('button', { name: 'Open another project' })
     const [bar, strip] = [(await page.locator('.topbar').boundingBox())!, (await row.boundingBox())!]
     for (const each of [bar, strip, (await more.boundingBox())!, (await add.boundingBox())!])
       expect(each.x + each.width).toBeLessThanOrEqual(700)

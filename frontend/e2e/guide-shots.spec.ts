@@ -254,7 +254,6 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     await expect(page.getByRole('button', { name: /^Claude Code/ })).toContainText('42% left this week')
     await expect(page.getByRole('button', { name: /^Codex/ })).toContainText('93% left this week')
     await expect(page.getByRole('region', { name: 'Fast' }).getByRole('listitem')).toHaveCount(3)
-    await expect(page.getByRole('button', { name: '⑂ main' })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 700 })
     await picture(page, 'models')
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
@@ -466,7 +465,7 @@ test('Stop on a running command’s row', async ({ page }) => {
   }
 })
 
-test('the Project page, opened by ⚙ beside the folder button', async ({ page }) => {
+test('the Project page, opened from the project’s tab', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 780 }) // (its last parts, from a heading on)
   await openChat(page)
   const form = await projectPage(page)
@@ -1136,7 +1135,7 @@ test('Source Control: a staged file’s diff beside the bar, the Graph in lanes'
     await openFreshConversation(page, { root: own.root })
     await say(page, 'Review the cart: is the total right?', 'Shall I have a Coder fix that?')
     const READ = { timeout: 15_000 }
-    const opener = page.getByRole('navigation', { name: 'Side bars' }).getByRole('button', { name: /^Source Control/ })
+    const opener = page.getByRole('button', { name: /^Changes: Source Control/ })
     await expect(opener).toBeVisible(READ)
     if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
     const bar = page.getByRole('complementary', { name: 'Source control' })

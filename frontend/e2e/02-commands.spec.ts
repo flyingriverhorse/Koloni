@@ -53,7 +53,7 @@ test('a running command streams its output, survives a reload, and Stop kills it
 
   await page.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect(chat.getByText('killed')).toBeVisible()
-  await expect(page.getByText('STOPPED', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="cancelled"]')).toBeVisible()
   // (Stopped is not a failure: it closes, as a command that ended well does.)
   await expect(row).toHaveAttribute('aria-expanded', 'false')
   await row.click()

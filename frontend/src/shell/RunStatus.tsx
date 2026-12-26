@@ -166,7 +166,8 @@ function goOf(now: Now, openId: string | undefined, { onOpen, onWork }: Pick<Pro
  *  full its lead's context is, but not beside another chat's state. */
 function saidOf(conv: ConvState | null, now: Now, lost: boolean) {
   const run = conv && shownRun(conv)
-  const status = run?.status
+  // (over, with agents of it at work still: not over yet)
+  const status = nowIn(conv)?.look === 'run' ? 'running' : run?.status
   if (lost) return { status, look: 'wait' as const, words: LOST, short: LOST, said: null, full: null }
   const { look, words } = now
   const own = conv && run?.started_at && !now.elsewhere

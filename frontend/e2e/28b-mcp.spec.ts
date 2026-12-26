@@ -116,7 +116,7 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
     ),
   ).toBeVisible()
   await shot(page, '28b-judged')
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible()
   await expect(chat.getByRole('button', { name: /^fake · echo\s*done$/ })).toBeVisible()
   // it ran in an empty folder of KOLONİ's own - not in the project - and got what the user was shown
   const [, started, called] = recorded()

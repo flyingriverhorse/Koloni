@@ -380,8 +380,8 @@
 
 /* (The chat's name gives way first, to a few letters; then the project's.) */
 .open-chat-open .chat-name {
-  flex-shrink: 100;
-  min-width: 70px;
+  flex: 1 1 70px;
+  max-width: max-content;
 }
 
 .open-chat-open .open-chat-title {

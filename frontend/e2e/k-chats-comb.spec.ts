@@ -54,7 +54,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(row).toHaveCount(0)
     // (Opened, it is seen: a row again.)
     await ended.click()
-    await expect(page.getByRole('banner').getByText(done, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Chat: ${done}`, exact: true })).toBeVisible()
     // (Seen once its event stream is open: a chat left before that stays "not seen".)
     const unseen = async () => {
       const board = await (await page.request.get('/api/board')).json()
@@ -80,10 +80,10 @@ for (const theme of ['light', 'dark'] as const)
 
     // A press opens the chat at once: from its row, and from its cell.
     await row.click()
-    await expect(page.getByRole('banner').getByText(done, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Chat: ${done}`, exact: true })).toBeVisible()
     await rail(page, 'Chats').click()
     await cell.click()
-    await expect(page.getByRole('banner').getByText(waits, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Chat: ${waits}`, exact: true })).toBeVisible()
 
     // A phone: nothing scrolls sideways, and the cells' words stay in them.
     await rail(page, 'Chats').click()

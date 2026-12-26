@@ -74,46 +74,44 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await page.getByLabel('Message', { exact: true }).waitFor()
   // (What waits on git's read waits longer: the server gives git up to 5 s.)
   const READ = { timeout: 15_000 }
-  // The strip at the page's right edge: one button, with how many files changed. The top bar has the branch alone -
-  // no Source Control button, and no "this machine".
-  const strip = page.getByRole('navigation', { name: 'Side bars' })
-  const open = strip.getByRole('button', { name: 'Source Control, 3 changed' })
+  // Changes, at the right end of the canvas's row, with how many files changed; no Source Control in the top bar.
+  const row = page.locator('.canvas-row')
+  const open = row.getByRole('button', { name: 'Changes: Source Control, 3 changed' })
   await expect(open).toBeVisible(READ)
   await expect(open).toHaveAttribute('aria-pressed', 'false')
   await expect(open.locator('.scm-count')).toHaveText('3')
   const top = page.locator('.topbar')
-  await expect(top.getByRole('button', { name: '⑂ main · 3 changed' })).toBeVisible()
   await expect(top.getByRole('button', { name: /Source Control/ })).toHaveCount(0)
   await expect(top.getByText('this machine')).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
-  /** Where the message box, the bar and the strip stand, and whether the page scrolls sideways. */
+  /** Where the message box, the bar and the canvas's row stand, and whether the page scrolls sideways. */
   const sides = () =>
     page.evaluate(() => {
       const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
-      const [scm, message, edge] = [box('.scm'), box('[aria-label="Message"]'), box('.scm-strip')]
+      const [scm, message, edge] = [box('.scm'), box('[aria-label="Message"]'), box('.canvas-row')]
       const page = document.documentElement
       return {
         scm: scm?.left,
         scmRight: scm?.right,
         message: message?.right,
         messageWide: message?.width,
-        strip: edge?.left,
-        stripRight: edge?.right,
+        scmTop: scm?.top,
+        row: edge?.bottom,
+        rowRight: edge?.right,
         wide: window.innerWidth,
         scrolls: page.scrollWidth > page.clientWidth,
       }
     })
   const closed = await sides()
-  expect(closed.stripRight).toBe(closed.wide) // at the very edge
-  expect(closed.message).toBeLessThanOrEqual(closed.strip as number) // beside the chat, not over it
+  expect(closed.rowRight).toBe(closed.wide) // to the very edge
   await page.screenshot({ path: path.join(SHOTS, 'strip-light.png') })
-  // Its count and its mark stand out from the strip, in both themes.
+  // Its count and its mark stand out from the row, in both themes.
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
-    expect((await strip.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    expect((await row.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
-  // By the keyboard: the button takes the focus, shows it, and Enter opens the bar beside the strip.
+  // By the keyboard: the button takes the focus, shows it, and Enter opens the bar under the row.
   await open.focus()
   await page.keyboard.press('Enter')
   const bar = page.getByRole('complementary', { name: 'Source control' })
@@ -126,11 +124,11 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(bar.getByRole('region', { name: 'Staged changes' })).toHaveCount(0)
   await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
   const opened = await sides()
-  expect(opened.stripRight).toBe(opened.wide) // the strip keeps the edge
-  expect(opened.scmRight).toBe(opened.strip) // the bar beside it
+  expect(opened.scmRight).toBe(opened.wide) // at the edge
+  expect(opened.scmTop).toBeGreaterThanOrEqual(opened.row as number) // under the row
   expect(opened.message).toBeLessThanOrEqual(opened.scm as number) // beside the chat, not over it
 
-  // The bar's branch opens the branch picker, as the top bar's git button does: New branch and the local branches,
+  // The bar's branch opens the branch picker, as the project's panel does: New branch and the local branches,
   // the one the project is on marked - nothing else. Esc closes it, the focus back on the branch.
   const branch = bar.getByRole('button', { name: 'main', exact: true })
   await branch.click()
@@ -149,18 +147,17 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(picker).toHaveCount(0)
   await expect(branch).toBeFocused()
 
-  // In a narrow window the bar lies over the page, beside the strip; closed, the chat has the page less the strip -
-  // and nothing scrolls sideways.
+  // In a narrow window the bar lies over the page, under the row; closed, the chat has the page - and nothing scrolls sideways.
   await page.setViewportSize({ width: 700, height: 800 })
   const narrow = await sides()
   expect(narrow.scrolls).toBe(false)
-  expect(narrow.stripRight).toBe(narrow.wide)
-  expect(narrow.scmRight).toBe(narrow.strip)
+  expect(narrow.scmRight).toBe(narrow.wide)
+  expect(narrow.scmTop).toBeGreaterThanOrEqual(narrow.row as number)
   expect(narrow.scm).toBeGreaterThanOrEqual(0)
   await page.getByRole('button', { name: 'Close Source Control' }).click()
   const narrowClosed = await sides()
   expect(narrowClosed.scrolls).toBe(false)
-  expect(narrowClosed.message).toBeLessThanOrEqual(narrowClosed.strip as number)
+  expect(narrowClosed.message).toBeLessThanOrEqual(narrowClosed.wide)
   expect(narrowClosed.messageWide).toBeGreaterThan(300)
   await page.screenshot({ path: path.join(SHOTS, 'narrow-light.png') })
   await open.click()
@@ -326,7 +323,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await page.setViewportSize({ width: 700, height: 800 })
   await coversStage()
   await page.setViewportSize({ width: 1440, height: 900 })
-  await strip.getByRole('button', { name: /^Source Control/ }).click()
+  await open.click()
   await expect(message).toHaveValue('Say hi there')
   expect(await besideChat()).toBeGreaterThan(400)
   // Its ✕ closes it, the focus back on its row; so does Esc in the Workspace, which it closes.
@@ -498,7 +495,7 @@ test('Source Control: what changed, a diff, stage and commit, a discard brought 
   await expect(page.getByRole('complementary', { name: 'Source control' })).toBeVisible(READ)
   await page.getByRole('button', { name: 'Close Source Control' }).click()
   await expect(page.getByRole('complementary', { name: 'Source control' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Source Control/ })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: /^Changes: Source Control/ })).toHaveAttribute('aria-pressed', 'false')
 
   // On a laptop with a touch screen - its mouse hovers, a finger cannot: a row's buttons are in sight wherever any
   // pointer is coarse, not only where none hovers, so that a finger never taps one unseen. (Chromium emulates touch
@@ -576,8 +573,7 @@ test('Source Control as the draft has it: the Graph in lanes with branches and a
   await page.goto(LINK)
   await page.getByLabel('Message', { exact: true }).waitFor()
   const READ = { timeout: 15_000 }
-  const strip = page.getByRole('navigation', { name: 'Side bars' })
-  const opener = strip.getByRole('button', { name: /^Source Control/ })
+  const opener = page.getByRole('button', { name: /^Changes: Source Control/ })
   await expect(opener).toBeVisible(READ)
   if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
   const bar = page.getByRole('complementary', { name: 'Source control' })
@@ -724,9 +720,9 @@ test('Source Control holds its place from the first paint, before git answers; n
   await page.goto(LINK)
   await page.getByLabel('Message', { exact: true }).waitFor()
   const READ = { timeout: 15_000 }
-  const strip = page.getByRole('navigation', { name: 'Side bars' })
-  await expect(strip.getByRole('button', { name: 'Source Control, 1 changed' })).toBeVisible(READ)
-  if ((await strip.getByRole('button').getAttribute('aria-pressed')) !== 'true') await strip.getByRole('button').click()
+  const opener = page.getByRole('button', { name: /^Changes: Source Control/ })
+  await expect(opener).toHaveAccessibleName('Changes: Source Control, 1 changed', READ)
+  if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
   const bar = page.getByRole('complementary', { name: 'Source control' })
   const changes = bar.getByRole('region', { name: 'Changes' })
   await expect(changes.getByRole('listitem')).toHaveText(['hello.pyM'], READ)
@@ -744,25 +740,23 @@ test('Source Control holds its place from the first paint, before git answers; n
       await route.continue()
     },
   )
-  /** Where the message box, the bar and the strip stand. */
+  /** Where the message box, the bar and the button stand. */
   const sides = () =>
     page.evaluate(() => {
       const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
-      const [scm, message, edge] = [box('.scm'), box('[aria-label="Message"]'), box('.scm-strip')]
-      return { scm: scm?.left, message: message?.right, strip: edge?.left }
+      const [scm, message, edge] = [box('.scm'), box('[aria-label="Message"]'), box('.canvas-row')]
+      return { scm: scm?.left, message: message?.right, row: edge?.bottom }
     })
   await page.reload()
   await page.getByLabel('Message', { exact: true }).waitFor()
-  // At the first paint: the strip (no count read yet) and the bar's frame, reading - both reads asked at once, the
+  // At the first paint: the button (no count read yet) and the bar's frame, reading - both reads asked at once, the
   // bar's own not after the top bar's. (Waited for while git's reads are held: what comes now came before git answered.)
-  await expect(strip).toBeVisible()
+  await expect(opener).toBeVisible()
   await expect(bar).toBeVisible()
   const before = await sides()
-  await expect(strip.getByRole('button', { name: 'Source Control', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await expect(strip.locator('.scm-count')).toHaveCount(0)
+  await expect(opener).toHaveAccessibleName('Changes: Source Control')
+  await expect(opener).toHaveAttribute('aria-pressed', 'true')
+  await expect(opener.locator('.scm-count')).toHaveCount(0)
   await expect(bar.getByText('Reading git…')).toBeVisible()
   await expect.poll(() => [...asked].sort()).toEqual([`/api/projects/${pid}/git`, `/api/projects/${pid}/git/state`])
   // Nothing in it to press but its ✕: no file, no Commit, no Sync, no Stage or Discard on what was read before.
@@ -776,7 +770,7 @@ test('Source Control holds its place from the first paint, before git answers; n
   // git answers: the lists and the count come in where the frame stood - the page does not narrow.
   release()
   await expect(changes.getByRole('listitem')).toHaveText(['hello.pyM'], READ)
-  await expect(strip.getByRole('button', { name: 'Source Control, 1 changed' })).toBeVisible()
+  await expect(opener).toHaveAccessibleName('Changes: Source Control, 1 changed')
   await expect(bar.getByText('Reading git…')).toHaveCount(0)
   expect(await sides()).toEqual(before)
 })

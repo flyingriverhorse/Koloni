@@ -314,10 +314,20 @@ export async function seeRow(chat: Locator, row: Locator, timeout = 20_000) {
   }).toPass({ timeout })
 }
 
-/** The open chat's Project page (0.1.11), opened by ⚙ beside the folder button in a window over the chat: its form.
+/** The open project's tab, over the canvas. */
+export const projectTab = (page: Page) =>
+  page.getByRole('tablist', { name: 'Open projects' }).getByRole('tab', { selected: true })
+
+/** What the open project's tab opens (0.2.3): its folder, branch, the chat's other folders, the part to work in. */
+export async function projectPanel(page: Page) {
+  await projectTab(page).click()
+  return page.getByRole('dialog', { name: 'This project' })
+}
+
+/** The open chat's Project page (0.1.11), opened from its project's panel in a window over the chat: its form.
  *  Its ✕ (`closeProjectPage`) or Esc closes it. */
 export async function projectPage(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true }).click()
+  await (await projectPanel(page)).getByRole('button', { name: 'Project page', exact: true }).click()
   return page.getByRole('dialog', { name: /^Project · / }).getByRole('form', { name: 'Project page' })
 }
 
@@ -383,7 +393,7 @@ export async function projectRules(page: Page) {
   return form
 }
 
-/** Recent, opened from its button in the top bar where it is not open (slice 38b; 107). */
+/** Recent, opened from its button in the canvas's row where it is not open (slice 38b; 107). */
 export async function openTurns(page: Page) {
   const button = page.getByRole('button', { name: /^Recent/ })
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()

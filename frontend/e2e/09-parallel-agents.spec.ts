@@ -12,14 +12,14 @@ test('two sub-agents opened in one step work at the same time', async ({ page })
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
   // Both are at work at once: the top bar counts them, and the chat has a row for each.
-  await expect(page.getByText(/WORKING · 2 agents/)).toBeVisible()
+  await expect(page.locator('.topbar').getByRole('button', { name: /^2 agents at work/ })).toBeVisible()
   await expect(chat.getByRole('button', { name: /Reviewer 2.*Review check\.py slowly/ })).toContainText('working')
   await expect(chat.getByRole('button', { name: /Reviewer Review hello\.py slowly/ })).toContainText('working')
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(3)
 
   await expect(chat.getByText('Both reviewers are done.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByRole('button', { name: /Reviewer 2.*Review check\.py slowly/ })).toContainText('done')
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible()
 })
 
 test('with one agent at a time the second waits for a free slot', async ({ page }) => {

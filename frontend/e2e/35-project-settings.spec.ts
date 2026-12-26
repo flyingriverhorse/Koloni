@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
-import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, shot } from './helpers'
+import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, shot, projectTab } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -65,7 +65,7 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   await gear.click()
   await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
   await expect(agents).toHaveCount(3, { timeout: 15_000 })
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 20_000 })
   await gear.click()
   await settled(page)
   await expect.poll(inView).toBe(true)
@@ -230,7 +230,7 @@ test('the Project page’s header reads at a narrow window: the title shows and 
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`the Project page opens in a window over the chat from ⚙ beside the folder button and from the Chats page, and its one Save sends what changed (${theme})`, async ({
+  test(`the Project page opens in a window over the chat from the project’s tab and from the Chats page, and its one Save sends what changed (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
@@ -254,10 +254,10 @@ for (const theme of ['light', 'dark'] as const)
     await expect(form.getByRole('status').last()).toHaveText('Saved')
     await shot(page, `35-project-page-${theme}`)
     if (theme === 'dark') expect((await region.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    // Esc closes it, the focus back on ⚙.
+    // Esc closes it, the focus back on the tab.
     await page.keyboard.press('Escape')
     await expect(region).toHaveCount(0)
-    await expect(page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true })).toBeFocused()
+    await expect(projectTab(page)).toBeFocused()
     // From the Chats page: the open project's, over the list, the chat left open; Settings' list is not shown.
     await rail(page, 'Chats').click()
     const chats = page.locator('.conv-page')
