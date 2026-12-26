@@ -26,7 +26,7 @@ const project: Project = {
   held_env: [],
   koloni: { rules_kept: false, rules: null, broken: [] },
 }
-const base = { desktopAvailable: true, onClose: vi.fn() }
+const base = { desktopAvailable: true, onClose: vi.fn(), onPage: vi.fn() }
 
 /** Settings with the Project page's window, as the app opens them; the folder `project` unless said. */
 const Opened = ({ folder = project, ...rest }: Partial<Parameters<typeof OpenedSettings>[0]>) => (
@@ -88,7 +88,7 @@ test('a place asked for lands on its section, each time it is asked, the focus o
   rerender(<Settings {...base} project={project} picked={{ section: 'limits', n: 2 }} />)
   expect(levels().getByRole('button', { name: 'Limits and money' })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
-  // (More limits, by its old place: open)
+  // (what is rarely needed there: open)
   rerender(<Settings {...base} project={project} picked={{ section: 'more-limits', n: 3 }} />)
   expect(screen.getByLabelText('Agents at work, all chats together')).toBeVisible()
   // the same place asked again, after a click elsewhere: it is shown again - a click in the list keeps the focus there
@@ -98,7 +98,7 @@ test('a place asked for lands on its section, each time it is asked, the focus o
   expect(screen.getByLabelText('Monthly budget')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
   // Notifications, a section of its own once: its one setting, in sight, the focus on it.
-  rerender(<Settings {...base} project={project} picked={{ section: 'notifications', n: 5 }} />)
+  rerender(<Settings {...base} project={project} picked={{ section: 'set-notify_desktop', n: 5 }} />)
   expect(levels().getByRole('button', { name: 'When you’re asked' })).toHaveAttribute('aria-current', 'true')
   expect(screen.getByRole('switch', { name: 'Show a desktop notification' })).toHaveFocus()
 })

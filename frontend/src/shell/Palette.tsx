@@ -12,6 +12,8 @@ export interface Place {
 
 interface Props {
   places: Place[]
+  /** What the words find in Settings, as its own Find a setting does. */
+  onFind?: (words: string) => Place[]
   /** It opened: what it lists may be read anew. */
   onOpen: () => void
   /** Open slice 22a's search of what was said, with these words. */
@@ -20,10 +22,10 @@ interface Props {
 
 /**
  * Ctrl+K (⌘K): a box that finds a place by its name as it is typed - conversations by their
- * name only; "Search in messages" takes the words to the memory's search. Arrows move, Enter
+ * name only, a setting by what it does too; "Search in messages" takes the words to the memory's search. Arrows move, Enter
  * goes, Esc closes; either way the focus goes back to where it was when it opened.
  */
-export function Palette({ places, onOpen, onSearch }: Props) {
+export function Palette({ places, onFind, onOpen, onSearch }: Props) {
   const [open, setOpen] = useState(false)
   const [words, setWords] = useState('')
   const [at, setAt] = useState(0)
@@ -66,8 +68,11 @@ export function Palette({ places, onOpen, onSearch }: Props) {
 
   if (!open) return null
   const wanted = fold(words.trim())
+  const named = places.filter(place => [place.name, ...(place.also ?? [])].some(name => fold(name).includes(wanted)))
+  const found = (wanted && onFind?.(words)) || []
   const shown: Place[] = [
-    ...places.filter(place => [place.name, ...(place.also ?? [])].some(name => fold(name).includes(wanted))),
+    ...named,
+    ...found.filter(one => !named.some(({ name }) => name === one.name)),
     {
       kind: 'Search',
       name: wanted ? `Search in messages: “${words.trim()}”` : 'Search in messages',

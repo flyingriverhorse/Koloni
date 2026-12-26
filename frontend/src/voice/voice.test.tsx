@@ -57,7 +57,13 @@ function page(conv: ConvState = opened) {
 /** Settings › Voice, what few need of it open. */
 function openVoice() {
   const opened = render(
-    <Settings project={null} desktopAvailable onClose={() => {}} picked={{ section: 'voice', n: 1 }} />,
+    <Settings
+      project={null}
+      desktopAvailable
+      onClose={() => {}}
+      onPage={() => {}}
+      picked={{ section: 'voice', n: 1 }}
+    />,
   )
   fireEvent.click(screen.getByRole('button', { name: /^Rarely needed/ }))
   return opened

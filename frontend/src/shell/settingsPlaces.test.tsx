@@ -6,7 +6,8 @@ import type { Project, Provider } from '../api/types'
 import { useApp } from '../state/store'
 import { convState } from '../test-fixtures'
 import { PAGE_PLACES } from './ProjectPage'
-import { APP_MOVED, APP_OLD_NAMES, APP_SECTIONS } from './sectionNames'
+import { APP_OLD_NAMES, APP_SECTIONS, nameOf } from './sectionNames'
+import { SETTINGS } from './settings/list'
 import { OpenedSettings, settingsServer } from '../test-settings'
 import { useVoice } from '../voice/voice'
 
@@ -77,17 +78,22 @@ test('the list is buttons in their order, reached by the keyboard; a section cho
   expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
 })
 
-test('each place a link or Ctrl+K asks for lands on its section - a place folded into one, its fold open; a place of the Project page, its window over Settings', () => {
+test('each place a link or Ctrl+K asks for lands on its section - what is rarely needed there, its fold open; a setting, its row; a place of the Project page, its window over Settings', () => {
   render(<Opened />)
   for (const [key, name] of APP_SECTIONS) {
     act(() => useApp.getState().askSettings(key))
     expect(current(), key).toEqual([name])
   }
-  for (const [place, [section, , setting]] of Object.entries<readonly [string, string, string?]>(APP_MOVED)) {
-    act(() => useApp.getState().askSettings(place as never))
-    expect(current(), place).toEqual([APP_SECTIONS.find(([key]) => key === section)![1]])
-    if (setting) expect(document.getElementById(`set-row-${setting}`), place).toBeVisible()
-    else expect(screen.getByRole('button', { name: /^Rarely needed/ }), place).toHaveAttribute('aria-expanded', 'true')
+  for (const [key, name] of APP_SECTIONS.filter(([key]) => key !== 'data')) {
+    act(() => useApp.getState().askSettings(`more-${key}`))
+    expect(current(), key).toEqual([name])
+    expect(screen.getByRole('button', { name: /^Rarely needed/ }), key).toHaveAttribute('aria-expanded', 'true')
+  }
+  // (writer, Written down by, is there only once the speech models are known)
+  for (const { key, section } of SETTINGS.filter(one => !one.hidden)) {
+    act(() => useApp.getState().askSettings(`set-${key}`))
+    expect(current(), key).toEqual([nameOf(section)])
+    expect(document.getElementById(`set-row-${key}`), key).toBeVisible()
   }
   for (const { place } of PAGE_PLACES) {
     act(() => useApp.getState().askSettings(place))

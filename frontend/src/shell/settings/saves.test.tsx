@@ -408,7 +408,7 @@ test('closed and opened again, Settings has no old question and no old Undo; wha
   await userEvent.click(screen.getByRole('radio', { name: 'Full access' }))
   unmount()
   expect(useSaves.getState()).toMatchObject({ asking: null, said: null })
-  render(<Settings project={null} desktopAvailable onClose={vi.fn()} />)
+  render(<Settings project={null} desktopAvailable onClose={vi.fn()} onPage={vi.fn()} />)
   expect(row('answer_in').getByText(/You chose Turkish\./)).toBeVisible()
   expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(toast()).toBeNull()

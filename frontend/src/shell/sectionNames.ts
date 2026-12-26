@@ -11,15 +11,8 @@ export const APP_SECTIONS: [AppSection, string][] = [
 ]
 export const nameOf = (section: AppSection) => APP_SECTIONS.find(([key]) => key === section)![1]
 
-/** What was a section of its own, or a part with a name, before: where it is now - the setting it opens at, or what is
- *  folded there. Ctrl+K still finds each by its old name. */
-export const APP_MOVED = {
-  'own-commands': ['agents', 'Slash commands'],
-  commands: ['asking', 'Commands and secrets'],
-  'more-limits': ['limits', 'More limits'],
-  notifications: ['asking', 'Notifications', 'notify_desktop'],
-} as const satisfies Record<string, readonly [AppSection, string, string?]>
-export type AppPlace = keyof typeof APP_MOVED
+/** A place in Settings: a section, what is rarely needed there, a setting by its key. */
+export type AppPlace = AppSection | `more-${AppSection}` | `set-${string}`
 /** The sections' names before, which Ctrl+K still finds them by. */
 export const APP_OLD_NAMES: Partial<Record<AppSection, string[]>> = {
   agents: ['Agents'],

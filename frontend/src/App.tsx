@@ -37,6 +37,7 @@ import { PageGuard } from './shell/PageGuard'
 import { HoldStatus } from './shell/HoldStatus'
 import { ProjectWindow, usePageAsk } from './shell/ProjectWindow'
 import { Settings, settingsPlaces } from './shell/Settings'
+import { foundPlaces } from './shell/settings/search'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
 import { NotificationBell } from './shell/NotificationBell'
@@ -622,6 +623,7 @@ export function App() {
         // Not known yet is not "none": the server refuses it where there is none.
         desktopAvailable={health?.desktop_available ?? true}
         spend={budget}
+        onPage={show}
         onClose={() => {
           setSettingsOpen(false)
           gear.current?.focus()
@@ -1092,6 +1094,9 @@ export function App() {
     return (
       <Palette
         places={places}
+        onFind={words =>
+          foundPlaces(words, { desktop: health?.desktop_available ?? true, spend: budget }, !!project, show)
+        }
         onOpen={() =>
           void useApp
             .getState()

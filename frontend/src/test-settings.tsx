@@ -31,7 +31,7 @@ export function OpenedSettings({
   }
   return (
     <>
-      <Settings project={folder} picked={picked ?? undefined} desktopAvailable onClose={vi.fn()} />
+      <Settings project={folder} picked={picked ?? undefined} desktopAvailable onClose={vi.fn()} onPage={vi.fn()} />
       <ProjectWindow
         project={folder}
         asked={page.asked}
@@ -91,7 +91,7 @@ export async function openSettings(
   { rows, ...props }: { rows?: Record<string, unknown> } & Partial<ComponentProps<typeof Settings>> = {},
 ) {
   const server = settingsServer(over, rows)
-  const page = render(<Settings project={null} desktopAvailable onClose={vi.fn()} {...props} />)
+  const page = render(<Settings project={null} desktopAvailable onClose={vi.fn()} onPage={vi.fn()} {...props} />)
   await act(async () => {}) // (what it reads as it opens is answered)
   return { ...server, ...page }
 }

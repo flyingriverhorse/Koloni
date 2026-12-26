@@ -54,9 +54,9 @@ let turns = 0
 let line = Promise.resolve()
 
 /** A setting as the page shows it: as chosen while that is on its way, else as it is kept. */
-export const shownValue = (setting: Setting): Value | undefined => {
+export const shownValue = (setting: Setting, now = nowOf()): Value | undefined => {
   const going = getState().going[setting.key]
-  return going ? going.value : setting.read(nowOf())
+  return going ? going.value : setting.read(now)
 }
 
 /**

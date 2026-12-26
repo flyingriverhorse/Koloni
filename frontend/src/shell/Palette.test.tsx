@@ -313,7 +313,7 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
     ['agents', 'How agents work'],
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
-    ['commands and secrets', 'When you’re asked › Commands and secrets'],
+    ['commands and secrets', 'When you’re asked › Planted test key (canary)'],
     ['asking and away', 'When you’re asked'],
     ['slash commands', 'How agents work'],
     ['new chats start with', 'Project › New chats start with'],
@@ -335,7 +335,7 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
   }
 })
 
-test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its More, or the rules', async ({
+test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its setting, or the rules', async ({
   signal,
 }) => {
   render(<App />)
@@ -349,14 +349,14 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   }
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
-  // Commands and secrets, both its parts (0.1.11): what stayed, under When you’re asked › More...
-  await go('commands and secrets', 'When you’re asked › Commands and secrets')
-  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
-  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
-  // ...and, second, what moved onto the Project page, opened in its window.
+  // Commands and secrets, both its parts (0.1.11): what stayed, a setting of When you’re asked now...
   await keys('{Control>}k{/Control}')
   await keys('commands and secrets', 'paste')
-  await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
+  await userEvent.click(within(palette()!).getByRole('option', { name: /^When you’re asked › Planted test key/ }))
+  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  // ...and, first, what moved onto the Project page, opened in its window.
+  await go('commands and secrets', 'Project › Commands and secrets')
   expect(screen.getByLabelText('Secret variables commands may see')).toBeVisible()
   await go('runs without asking', 'Project › Runs without asking')
   expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
@@ -366,6 +366,48 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
   expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+})
+
+test('a setting is found as Find a setting finds it, once, and opened at its row; what is on another page opens that page', async ({
+  signal,
+}) => {
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const keys = live(signal)
+  const find = async (words: string) => {
+    await keys('{Control>}k{/Control}')
+    await keys(words, 'paste')
+    return within(palette()!)
+      .getAllByRole('option')
+      .map(one => one.querySelector('.palette-name')!.textContent)
+  }
+  for (const [words, first] of [
+    ['judge', 'When you’re asked › A judge looks at commands'],
+    ['budget', 'Limits and money › Monthly budget'],
+    ['export', 'Your data › Export everything'],
+    ['how many agents at once', 'Limits and money › Agents at the same time'],
+    ['dark', 'Left menu › Theme'],
+  ]) {
+    expect((await find(words))[0], words).toBe(first)
+    await keys('{Escape}')
+  }
+  // (named and found: listed once)
+  const named = await find('commands and secrets')
+  expect(new Set(named).size).toBe(named.length)
+  await keys('{Escape}')
+  await find('budget')
+  await keys('{Enter}')
+  expect(screen.getByRole('heading', { name: 'Limits and money' })).toBeVisible()
+  await waitFor(() => expect(screen.getByLabelText('Monthly budget')).toHaveFocus())
+  await find('dark')
+  await keys('{Enter}')
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Theme: switch to/ })).toHaveFocus())
+  await find('tier')
+  await keys('{Enter}')
+  expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+  expect(
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Models' }),
+  ).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Settings is, on its first section', async () => {

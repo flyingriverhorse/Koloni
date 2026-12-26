@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Budget, Folders, Project, Storage } from '../api/types'
 import { loadSettings } from '../state/settings'
+import { useApp } from '../state/store'
 import { loadModels } from '../voice/voice'
 import { isPagePlace, PAGE_PLACES, type PagePlace } from './ProjectPage'
-import { APP_MOVED, APP_OLD_NAMES, APP_SECTIONS, type AppPlace, type AppSection, nameOf } from './sectionNames'
+import type { View } from './Rail'
+import { APP_OLD_NAMES, APP_SECTIONS, type AppPlace, type AppSection, nameOf } from './sectionNames'
 import { Found, SectionBody, Title } from './settings/Body'
 import { DataBody } from './settings/DataBody'
 import { SETTINGS } from './settings/list'
@@ -13,26 +15,24 @@ import { Nav } from './settings/Nav'
 import { type OwnPath, readOwn } from './settings/now'
 import { Picture } from './settings/pictures'
 import { forget, undo, useSaves } from './settings/saves'
+import { goTo, type Read, search, type Thing } from './settings/search'
+import type { Setting } from './settings/setting'
 import { focusRow, rowId } from './settings/SettingRow'
-import { findSettings, useValues } from './settings/values'
+import { useValues, yoursOf } from './settings/values'
 import { shortOf } from './settings/words'
 
-/** Where Settings may be asked to open (Ctrl+K, a link): a section, a place in one by its old name, or a place of the
- *  Project page - which opens in its own window over the chat (`ProjectWindow`), not in Settings. */
-export type SettingsPlace = AppSection | AppPlace | PagePlace
+/** Where Settings may be asked to open (Ctrl+K, a link): a place in it, or one of the Project page - which opens in its
+ *  own window over the chat (`ProjectWindow`), not in Settings. */
+export type SettingsPlace = AppPlace | PagePlace
 
-/** Ctrl+K's settings: each section by its name, found by a name it had before too; each part folded into another, by
- *  its old name after the one it is in now; and the Project page, with what moved onto it. */
+/** Ctrl+K's, before anything is typed: each section by its name, found by a name it had before too; and the Project
+ *  page, with what moved onto it. What is in them it finds as Find a setting does (`foundPlaces`). */
 export const settingsPlaces = (project: boolean): { place: SettingsPlace; name: string; also?: string[] }[] => [
-  ...Object.entries(APP_MOVED).map(([place, [section, old]]) => ({
-    place: place as AppPlace,
-    name: `${nameOf(section)} › ${old}`,
-  })),
   ...(project ? PAGE_PLACES : []),
   ...APP_SECTIONS.map(([place, name]) => ({ place, name, also: APP_OLD_NAMES[place] })),
 ]
 
-const isSection = (place: SettingsPlace): place is AppSection => APP_SECTIONS.some(([key]) => key === place)
+const isSection = (place: string): place is AppSection => APP_SECTIONS.some(([key]) => key === place)
 
 interface Props {
   /** The open chat's folder; none for a plain chat. */
@@ -43,6 +43,8 @@ interface Props {
   spend?: Budget | null
   /** A place asked for, each time with a new count: Settings shows it. */
   picked?: { section: SettingsPlace; n: number }
+  /** To another page: what is looked for here and is there. */
+  onPage: (page: View) => void
   onClose: () => void
 }
 
@@ -72,20 +74,20 @@ function useWhere(picked: Props['picked']) {
   }
   const place = (at: SettingsPlace) => {
     if (isPagePlace(at)) return
-    if (isSection(at)) return show(at)
-    const moved: readonly [AppSection, string, string?] | undefined = APP_MOVED[at]
+    const key = at.replace(/^set-/, '')
+    if (key !== at && SETTINGS.some(one => one.key === key)) return go(key)
+    const rare = at.replace(/^more-/, '')
     // (A place no longer there - "checks", gone in 0.2.0 - opens Settings at its top.)
-    if (!moved) return show('agents')
-    if (moved[2]) return go(moved[2])
-    show(moved[0])
-    unfold(moved[0])
+    if (!isSection(rare)) return show('agents')
+    show(rare)
+    if (rare !== at) unfold(rare)
   }
   const [asked, setAsked] = useState<number | undefined>(undefined)
   if (picked && picked.n !== asked) {
     setAsked(picked.n)
     place(picked.section)
   }
-  return { section, words, setWords, mine, setMine, open, unfold, lit, show, go, asked }
+  return { section, words, setWords, mine, setMine, open, unfold, lit, show, go, place, asked }
 }
 
 /** What KOLONİ's data takes, and the places its file tools never open; the first counted again as Your data is shown. */
@@ -213,9 +215,9 @@ const Top = ({ where: { words, setWords, mine, setMine }, yours, onClose }: TopP
  * only its own level, Before the work starts and model, and what belongs to one project is its Project page, in a
  * window of its own (`ProjectWindow`).
  */
-export function Settings({ project, onClose, picked, desktopAvailable, spend = null }: Props) {
+export function Settings({ project, onClose, onPage, picked, desktopAvailable, spend = null }: Props) {
   const where = useWhere(picked)
-  const { section, words, mine, lit, show, go, open, unfold } = where
+  const { section, words, mine, lit, show, go, place, open, unfold } = where
   const { values, now } = useValues()
   const { error, read } = useRead(now.settings !== null)
   const { storage, count, shared, sharedError } = useData(section === 'data')
@@ -236,7 +238,8 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
   const rows = { values, now, around, lit: lit?.key ?? null }
   // (Voice is this browser's, and Your data is read on its own: both are there without the server's settings.)
   const there = now.settings !== null || (!looking && (section === 'voice' || section === 'data'))
-  const found = looking ? findSettings(query, mine, rows) : []
+  const yours = yoursOf(values, now)
+  const found = foundOf(query, mine, yours, rows, project !== null)
   const look = (target: EventTarget) =>
     setHot((target as HTMLElement).closest<HTMLElement>('[data-setting]')?.dataset.setting ?? null)
 
@@ -246,14 +249,10 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
       return (
         <Found
           {...rows}
-          found={found}
+          {...found}
           words={query}
           mine={mine}
-          project={project !== null}
-          onOpenPart={(at, rare) => {
-            show(at)
-            if (rare) unfold(at)
-          }}
+          onGo={to => goTo(to, onPage, at => (isPagePlace(at) ? useApp.getState().askSettings(at) : place(at)))}
         />
       )
     const folded = { open: !!open[section], onOpen: (on: boolean) => unfold(section, on) }
@@ -281,7 +280,7 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
           <stop offset="1" />
         </linearGradient>
       </svg>
-      <Top where={where} yours={findSettings('', true, rows).length} onClose={onClose} />
+      <Top where={where} yours={yours.length} onClose={onClose} />
       <div className="st-grid">
         <Nav
           section={looking ? null : section}
@@ -299,7 +298,7 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
         </div>
         {there && (
           <Picture
-            section={found[0]?.section ?? section}
+            section={found.best.find(one => one.setting)?.setting?.section ?? section}
             {...rows}
             go={go}
             hot={hot}
@@ -310,6 +309,12 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
       </div>
     </section>
   )
+}
+
+/** What a search finds, or What I changed lists - of it, what has the words. */
+function foundOf(query: string, mine: boolean, yours: Setting[], rows: Read, project: boolean) {
+  const all: { best: Thing[]; rest: Thing[] } = { best: mine ? yours.map(setting => ({ setting })) : [], rest: [] }
+  return query ? search(query, rows, { project, among: mine ? yours : undefined }) : all
 }
 
 /** A place asked for (a link, Ctrl+K): the focus goes to its heading - not under the Project page's window; a setting

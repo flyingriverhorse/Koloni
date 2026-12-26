@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { OwnCommands } from '../OwnCommands'
 import { APP_SECTIONS, type AppSection, nameOf } from '../sectionNames'
 import { VoiceModels, WHERE } from '../../voice/Models'
 import { Fold } from './Fold'
 import { SETTINGS } from './list'
+import type { Elsewhere, Thing } from './search'
 import { type RowProps, SettingRow } from './SettingRow'
 import { useSaves, wrongOf } from './saves'
 import { type Setting, wordOf } from './setting'
 import { times } from '../sections/said'
-import { hasWords, isYours } from './values'
+import { isYours } from './values'
 import { SENTENCES } from './words'
 
 export interface BodyProps extends Omit<RowProps, 'setting' | 'lit'> {
@@ -115,82 +116,95 @@ export function SectionBody({
   )
 }
 
-/** What of Settings is no single setting, and where it is: found by its name and these words. */
-const PARTS: { section: AppSection; name: string; words: string; rare?: boolean }[] = [
-  { section: 'data', name: 'Export everything', words: 'backup zip save secrets keys' },
-  { section: 'data', name: 'Restore from a file', words: 'backup import zip' },
-  { section: 'data', name: 'The link to KOLONİ', words: 'key browser copy new address' },
-  { section: 'data', name: 'Work kept for your word', words: 'copies discard' },
-  { section: 'data', name: 'Always blocked', words: 'places never open secret folders', rare: true },
-  { section: 'agents', name: 'Slash commands', words: 'own / menu', rare: true },
-  { section: 'voice', name: 'What it needs', words: 'download model reads aloud writes down' },
-]
+/** What is no setting here, each with where it is and the way there. */
+const Elsewheres = ({ those, onGo }: { those: Elsewhere[]; onGo: (to: Elsewhere['to']) => void }) => (
+  <div className="st-card">
+    {those.map(({ name, on, says, to }) => {
+      const go = `Go to ${to === 'theme' ? 'the button' : on}`
+      return (
+        <div key={name} className="st-row st-row-line">
+          <div>
+            <div className="st-name">{name}</div>
+            <p>{says}</p>
+          </div>
+          <div className="st-control">
+            <button type="button" className="btn btn-small" aria-label={`${go}: ${name}`} onClick={() => onGo(to)}>
+              {go}
+            </button>
+          </div>
+        </div>
+      )
+    })}
+  </div>
+)
 
-const ELSEWHERE =
-  'A provider’s own settings are on Models, a role’s on Agents, a project’s on its Project page (the cell at the end of the list, or ⚙ beside the folder button).'
+type Going = { onGo: (to: Elsewhere['to']) => void }
 
-/** The settings with these words, by section - or those that are not their defaults. They are changed right here. */
+/** What is found, a card for each section: first the one with the best of it. */
+function Things({ things, onGo, ...rest }: BodyProps & Going & { things: Thing[] }) {
+  const groups = [...new Set(things.map(one => one.setting?.section))]
+  return groups.map(group =>
+    group ? (
+      <Card
+        key={group}
+        title={nameOf(group)}
+        settings={things.flatMap(({ setting }) => (setting?.section === group ? [setting] : []))}
+        {...rest}
+      />
+    ) : (
+      <Elsewheres key="elsewhere" those={things.flatMap(({ elsewhere }) => elsewhere ?? [])} onGo={onGo} />
+    ),
+  )
+}
+
+/** The sections, each with what it is about: where nothing is found. */
+const Sections = ({ onGo }: Going) => (
+  <Elsewheres
+    those={APP_SECTIONS.map(([to, name]) => ({ name, on: name, says: SENTENCES[to], find: '', to }))}
+    onGo={onGo}
+  />
+)
+
+/** What is found - settings, changed right here, and the way to what is elsewhere - or the settings that are not their
+ *  defaults. */
 export function Found({
-  found,
+  best,
+  rest: fewer,
   words,
   mine,
-  project,
-  onOpenPart,
   ...rest
-}: BodyProps & {
-  found: Setting[]
-  words: string
-  mine: boolean
-  project: boolean
-  onOpenPart: (section: AppSection, rare: boolean) => void
-}) {
-  const parts = mine
-    ? []
-    : PARTS.filter(
-        one =>
-          hasWords(`${one.name} ${one.words} ${nameOf(one.section)}`, words) &&
-          (project || one.name !== 'Slash commands'),
-      )
-  const count = found.length + parts.length
+}: BodyProps & Going & { best: Thing[]; rest: Thing[]; words: string; mine: boolean }) {
+  const [all, setAll] = useState(false)
+  const settings = best.filter(one => one.setting).length
   return (
     <section aria-label={mine ? 'What I changed' : 'Found settings'}>
-      <Title name={titleOf(count, words, mine)}>{sentenceOf(count, words, mine)}</Title>
-      {APP_SECTIONS.map(([key, name]) => (
-        <Card key={key} title={name} settings={found.filter(one => one.section === key)} {...rest} />
-      ))}
-      {parts.length > 0 && (
-        <div className="st-card">
-          {parts.map(one => (
-            <div key={one.name} className="st-row st-row-line">
-              <div>
-                <div className="st-name">{one.name}</div>
-                <p>In {nameOf(one.section)}</p>
-              </div>
-              <div className="st-control">
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  aria-label={`Open ${one.name}`}
-                  onClick={() => onOpenPart(one.section, !!one.rare)}
-                >
-                  Open
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+      <Title name={mine ? mineOf(settings) : titleOf(best.length, settings, words)}>
+        {mine ? mineSaid(settings, words) : foundSaid(best.length, settings)}
+      </Title>
+      <Things things={best} {...rest} />
+      {fewer.length > 0 && (
+        <Fold label={`With fewer of the words (${fewer.length})`} open={all} onOpen={setAll}>
+          <Things things={fewer} {...rest} />
+        </Fold>
       )}
+      {!mine && !best.length && <Sections onGo={rest.onGo} />}
     </section>
   )
 }
 
-function titleOf(count: number, words: string, mine: boolean) {
-  if (mine) return count ? `${times(count, 'setting')} you changed` : 'You changed nothing here'
-  return count ? times(count, 'setting') : `Nothing is called “${words}”`
-}
+const mineOf = (count: number) => (count ? `${times(count, 'setting')} you changed` : 'You changed nothing here')
 
-function sentenceOf(count: number, words: string, mine: boolean) {
-  if (!mine) return `${count ? 'You can change them here.' : 'Try another word.'} ${ELSEWHERE}`
+function mineSaid(count: number, words: string) {
   if (count) return 'The rest is as KOLONİ comes. “Back to” puts one as it was.'
   return words ? 'No setting of yours has this word.' : 'Every setting is as KOLONİ comes.'
+}
+
+function titleOf(found: number, settings: number, words: string) {
+  if (settings) return times(settings, 'setting')
+  return found ? 'It is not a setting here' : `Nothing is found for “${words}”`
+}
+
+function foundSaid(found: number, settings: number) {
+  if (settings) return 'You can change them here.'
+  return found ? 'Here is where it is.' : 'Try another word, or look in a section.'
 }

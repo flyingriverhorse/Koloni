@@ -379,14 +379,11 @@ const find = (words: string) => userEvent.type(screen.getByRole('searchbox', { n
 const found = () =>
   Array.from(document.querySelectorAll<HTMLElement>('.st-middle [data-setting]'), one => one.dataset.setting)
 
-test('a search finds a setting by its name, its words or its section, says what lives elsewhere, and changes it right there', async () => {
+test('a search finds a setting by its name, its words or its section, and changes it right there', async () => {
   const { sent } = await openSettings()
   await find('canary')
   expect(found()).toEqual(['canary'])
   expect(screen.getByRole('heading', { name: '1 setting' })).toBeVisible()
-  expect(
-    screen.getByText(/A provider’s own settings are on Models, a role’s on Agents, a project’s on its Project page/),
-  ).toBeVisible()
   expect(screen.getByRole('navigation', { name: 'Settings sections' }).querySelector('[aria-current]')).toBeNull()
   await userEvent.click(screen.getByRole('switch', { name: 'Planted test key (canary)' }))
   expect(sent).toEqual([['/settings', { canary: false }]])
@@ -397,12 +394,9 @@ test('a search finds a setting by its name, its words or its section, says what 
   expect(found()).toEqual(['notify_desktop'])
   await userEvent.type(box, '{Escape}')
   expect(screen.getByRole('heading', { name: 'How agents work' })).toBeVisible()
-  await find('nothing like this')
-  expect(screen.getByRole('heading', { name: 'Nothing is called “nothing like this”' })).toBeVisible()
-  await userEvent.clear(box)
   // What is no single setting: the way to it.
   await find('restore')
-  await userEvent.click(screen.getByRole('button', { name: 'Open Restore from a file' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Go to Your data: Restore from a file' }))
   expect(screen.getByRole('heading', { name: 'Your data' })).toBeVisible()
   expect(box).toHaveValue('')
 })
@@ -457,6 +451,6 @@ test('Full auto says what becomes of a risky command: not run, or run where the 
 test('a part is found by its words in any order, as a setting is', async () => {
   await openSettings()
   await userEvent.type(screen.getByRole('searchbox', { name: 'Find a setting' }), 'zip export')
-  expect(screen.getByRole('button', { name: 'Open Export everything' })).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Open Restore from a file' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Go to Your data: Export everything' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Go to Your data: Restore from a file' })).toBeNull()
 })

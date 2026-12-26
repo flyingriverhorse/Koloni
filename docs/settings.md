@@ -39,8 +39,11 @@ button says how many there are and which are yours.
 
 ### Find a setting { #find-a-setting }
 
-- **Find a setting**, at the top, searches all of them, by their old names too. You can change what it finds right there.
-  If what you look for is on another page, such as a provider's limits or a role's model, it says where.
+- **Find a setting**, at the top, takes plain words: `how many agents at once`, `stop spending`. What has the most of your
+  words stands first, and you can change it right there. What has fewer of them is folded below. Old names work too.
+- If what you look for is on another page, such as a model's tier or the theme, it names the page and takes you there. If
+  nothing is found, it says so and lists the sections.
+- **Ctrl+K** finds the same settings, from any page.
 - **What I changed** lists only the settings that are not as KOLONİ comes.
 
 ### Saving
@@ -76,6 +79,8 @@ What each chat you start from now on begins with. Chats you already have keep th
 
 - A Native provider's own **New chats start at** (Models page) goes before **Permission level**.
 - A chat KOLONİ opens itself, or that a request from outside its page asks for, always starts at Full auto.
+- In the list, **(default)** is what the provider runs on where no model is named: it follows a change of that default. The
+  same model without it stays that model.
 - If the chosen model cannot be used, the row says so, and a new chat starts on the Models page's first.
 
 ### Rarely needed { #how-agents-work-more }
