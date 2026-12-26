@@ -41,9 +41,11 @@ def backups(db_path: Path) -> list[Backup]:
     One named later than now (a clock that was ahead, or is behind) is left out: whether it is the
     newest is not known, so it is neither the one that stays nor deleted."""
     folder, now, found = db_path.absolute().parent / "backups", datetime.now(UTC), []
-    if _is_link(folder) or not folder.is_dir():
+    try:
+        names = [] if _is_link(folder) else os.listdir(folder)
+    except OSError:  # (none yet, or not ours to read)
         return []
-    for name in os.listdir(folder):
+    for name in names:
         made = backup_made(db_path, name)
         if made is None or made > now:
             continue

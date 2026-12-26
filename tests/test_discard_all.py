@@ -13,7 +13,15 @@ from app.agent import AgentRunner
 from app.api import merges
 from app.db.models import Agent, Merge, now
 from app.workspace import copies
+from tests.conftest import Gate
+from tests.keyed import OWN
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import git_project, write
+from tests.test_copy_scenarios import LONG, began, kept_cards, one, worktrees
 from tests.test_old_kept_cards import AGENT, old_card, upgraded
+from tests.test_parallel import until
+from tests.test_spawn import step
+from tests.test_take_in_scenarios import git, needs_git
 
 URL = "/api/merges/discard-all"
 
@@ -74,6 +82,34 @@ def test_all_that_were_asked_about_go_and_the_project_is_as_it_was(three, projec
         assert {one.status for one in s.query(Merge)} == {"rejected"}  # (as its own Discard says)
     # Pressed twice: what is gone is nothing that failed.
     assert client.post(URL, json={"merge_ids": [*folders]}).json() == {"discarded": 0, "left": []}
+
+
+@needs_git
+def test_a_branchs_worktree_goes_as_its_own_discard_takes_it(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """What is kept since 0.2.0: a branch, its worktree in the project's own `.koloni/`."""
+    git_project(project_dir, monkeypatch)
+    first = Gate()
+    client, _model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [step(write("a.txt", "A")), first.step(text("A done"))],
+    )
+    until(client, cid, lambda s: began(s, "write_file"), timeout=LONG)
+    first.wait_partial()
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    wait_run(client, cid, run_id)
+    first.release()
+    (kept,) = kept_cards(client, cid)["merges"]
+    branch = kept["branch"]["name"]
+    assert listed(client) == {kept["id"]} and len(worktrees(project_dir)) == 1
+    assert branch in git(project_dir, "branch", "--list", branch)
+    said = client.post(URL, json={"merge_ids": [kept["id"]]}, headers=OWN)
+    assert said.json() == {"discarded": 1, "left": []}
+    assert listed(client) == set() and worktrees(project_dir) == []
+    assert not git(project_dir, "branch", "--list", branch).strip()
+    assert not (project_dir / "a.txt").exists()
 
 
 def test_one_that_came_since_is_not_touched(three):
@@ -181,10 +217,10 @@ def test_two_presses_at_once_discard_each_once(three):
         )
         for _ in range(2)
     ]
-    for one in presses:
-        one.start()
-    for one in presses:
-        one.join()
+    for press in presses:
+        press.start()
+    for press in presses:
+        press.join()
     assert sum(one["discarded"] for one in answers) == 3, answers
     assert listed(client) == set()
 

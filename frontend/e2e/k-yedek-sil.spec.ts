@@ -1,6 +1,6 @@
 // Settings › Your data, 27 Dec 2026: Delete old backups, on the real server and real files of this run's own runtime
 // folder (its start made one backup, which stays); and Discard all's question, the kept copies told by the test.
-import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
 import { appSettings, contrasts, LINK, shot } from './helpers'
@@ -8,6 +8,7 @@ import { E2E_ROOT } from './paths.mjs'
 
 const BACKUPS = path.join(E2E_ROOT, 'data', 'backups')
 const OLD = ['daily-koloni-20260101T080000.db', 'koloni-0100-20260102T080000.db', 'koloni-20260103T080000.db']
+const SINCE = 'koloni-0101-20260104T080000.db'
 const THEIRS = 'koloni-mine.db'
 
 const kept = Array.from({ length: 4 }, (_, i) => ({
@@ -22,6 +23,7 @@ for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme: the old backups go after one question, the newest and what is not KOLONİ's stay; Discard all asks`, async ({
     page,
   }) => {
+    rmSync(path.join(BACKUPS, SINCE), { force: true }) // (of a run before this one that failed)
     for (const name of [...OLD, THEIRS]) writeFileSync(path.join(BACKUPS, name), Buffer.alloc(1024 * 1024))
     await page.route('**/api/storage', async route => {
       const told = await route.fetch()
@@ -40,8 +42,13 @@ for (const theme of ['light', 'dark'] as const)
     await expect(asks.getByRole('button', { name: 'Keep them' })).toBeFocused()
     expect((await card.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     if (process.env.KOLONI_SHOTS) await shot(page, `backups-ask-${theme}`)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await asks.scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    if (process.env.KOLONI_SHOTS) await shot(page, `backups-ask-390-${theme}`)
+    await page.setViewportSize({ width: 1280, height: 720 })
     // One more while it asks: nothing goes, and it asks again.
-    writeFileSync(path.join(BACKUPS, 'koloni-0101-20260104T080000.db'), Buffer.alloc(1024 * 1024))
+    writeFileSync(path.join(BACKUPS, SINCE), Buffer.alloc(1024 * 1024))
     await asks.getByRole('button', { name: 'Delete them' }).click()
     await expect(asks).toContainText('nothing was deleted yet. Delete 4 old backups (4 MB) for good?')
     expect(OLD.every(name => existsSync(path.join(BACKUPS, name)))).toBe(true)

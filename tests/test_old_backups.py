@@ -163,6 +163,15 @@ def test_none_or_one_is_nothing_to_delete(tmp_path, sound):
     assert there(db) == {NEWEST}
 
 
+def test_a_folder_that_cannot_be_read_has_none(db, monkeypatch):
+    def shut(_folder):
+        raise PermissionError(13, "not yours")
+
+    monkeypatch.setattr(os, "listdir", shut)
+    assert old_backups.shown(db) is None
+    assert old_backups.delete_old(db, "0" * 64) == {"refused": "changed"}
+
+
 def test_nothing_else_in_the_folder_is_counted_or_touched(db, tmp_path):
     folder = db.parent / "backups"
     outside = tmp_path / "outside"
