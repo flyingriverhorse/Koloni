@@ -229,8 +229,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Spec and plan**
 : The third choice under **Before the work starts**: for any job but a small, obvious one the Orchestrator first agrees
-  with you on a design, written in `.koloni/specs/`, then writes the plan and works by it. It asks in the chat, with no
-  card. See [Spec and plan](../use/plan-first.md#spec-and-plan).
+  with you on a design. It asks what is open, then the design waits on a card for your word. Approved, it is kept in
+  `.koloni/specs/`. See [Spec and plan](../use/plan-first.md#spec-and-plan).
 
 **Spoken**
 : The mark on a message you said with **Talk**. See [Voice](../use/voice.md).

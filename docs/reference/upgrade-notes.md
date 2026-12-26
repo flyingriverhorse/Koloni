@@ -75,6 +75,12 @@ replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/pro
 **Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
 offered for the Project notes there, and drops their table.
 
+**An approved plan leaves a file in your project** now, in `.koloni/plans/`, and an approved design in `.koloni/specs/`. If you do not want
+them in git, add those two folders to your `.gitignore` ([the document](../use/plan-first.md#the-document)).
+
+**A slash command of your own named `/plan` or `/spec`** no longer takes words after it: `/plan` and `/spec` with a job after them are the
+built-in ones' now.
+
 **A slash command of your own named `/grill` or `/explain`** comes after the built-in one now, and `/grill` with
 words after it is always the built-in's: rename yours in Settings
 ([what the two do](../use/plan-first.md#grill-and-explain)).

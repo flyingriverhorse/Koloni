@@ -298,7 +298,8 @@ With **Plan first** on, each new message first gets a plan. While it plans, an a
 The work you approve runs at the chat's level. The plan's words are the model's, not yours: a push or a pull request it
 mentions still needs your own word ([After you approve](plan-first.md#after-you-approve)).
 
-**Spec and plan** asks nothing on a card and holds nothing back ([Spec and plan](plan-first.md#spec-and-plan)).
+With **Spec and plan** the questions come first, and until the design is on its card only the Orchestrator's instructions hold it
+back. From then on nothing changes before your click either ([Spec and plan](plan-first.md#spec-and-plan)).
 
 ## While you are away { #while-you-are-away }
 

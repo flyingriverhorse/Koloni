@@ -7,9 +7,21 @@ choices:
 |---|---|---|
 | **Off** | The work starts at once | "Full auto" |
 | **Plan first** (`/plan`) | A plan on a card. Nothing changes before you approve it | "Full auto · plan" |
-| **Spec and plan** (`/spec`) | Questions about what is wanted, then a design and a plan as files | "Full auto · spec" |
+| **Spec and plan** (`/spec`) | Questions until nothing is open, then a design on the same card | "Full auto · spec" |
 
-`/plan` and `/spec` turn their choice on, and off again. Each chat keeps its own choice. A new chat can start with one: Settings › How
+**Which one?**
+
+| | Plan first | Spec and plan |
+|---|---|---|
+| Choose it when | you know what you want, and want to see the steps before they are done | you are not sure yet what you want, or there is more than one way |
+| Before the card | a question only where it cannot plan without you | one question at a time, each with what it recommends; for a big job also the two or three ways there are |
+| The card | **Approve this plan?** | **Approve this design?**: the steps too, and under **Details** why, what is left out, the ways weighed, the decisions and **Done when** |
+| Which jobs | every message | any but a question or a job with one obvious result |
+| Kept in the project | `.koloni/plans/` | `.koloni/specs/` |
+
+`/plan` and `/spec` alone turn their choice on, and off again. **With a job after it**, the message is sent at once: `/plan add a CSV
+export` gets a plan for that job alone, and the chat's choice stays as it was. `/spec add a CSV export` turns **Spec and plan** on, as
+that takes more than one message; turn it off in the menu when you are done. Each chat keeps its own choice. A new chat can start with one: Settings › How
 agents work › [A new chat starts with](../settings.md#a-new-chat-starts-with) › **Before the work starts**. A chat with no folder
 keeps the choice, but goes by it only once it is moved into a folder.
 
@@ -17,8 +29,8 @@ keeps the choice, but goes by it only once it is moved into a folder.
 
 To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-and-explain).
 
-**The difference:** KOLONİ itself holds Plan first, so nothing can change before your click. Spec and plan is a way of working that the
-Orchestrator is told to follow.
+**What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. With Spec and plan that is so once the
+design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
 
 ## Plan first { #plan-first }
 
@@ -48,6 +60,7 @@ Which changes the Orchestrator makes itself, and which go to a sub-agent, is set
 Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4 steps", with the plan folded in it. The work
 runs as it does for any message:
 
+- KOLONİ keeps what you approved as [a document in your project](#the-document).
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
 - The Orchestrator takes the work in when it judges it ready. If you want to look first, say so in the chat.
@@ -57,6 +70,20 @@ runs as it does for any message:
 once you approve it, and neither does what you add with **Edit** or as a line under its steps. The same goes for a pull request, a role the plan names and a line
 to keep as a preference. A push nobody typed for is refused, also in an answer that an agent's report started. Say it in the chat
 instead ([one key for a push](permissions.md#two-keys-for-a-push)).
+
+### The document { #the-document }
+
+When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<name>.md`, or the design to `.koloni/specs/`, and the chat says
+where. Nothing is written before that, and nothing if you reject it.
+
+- It holds the text you approved, word for word, with your edits.
+- Each step is a checkbox. The Orchestrator is told to mark a step there as soon as it is done, and to give the path to an agent it opens.
+- A step you left out is struck through, and your own lines stand under "The user added, in their own words".
+- A secret KOLONİ knows, or knows by its shape, is written as `***`.
+- No file is written over: a second one of the same name gets a number.
+
+It is a new file of your project: it shows in **Workspace** and in git, and you may edit, commit or delete it. It is not counted as an agent's
+change. If it cannot be written, because `.koloni` is a link, say, the chat says why and the work goes on without it.
 
 ### On the canvas { #on-the-canvas }
 
@@ -75,7 +102,7 @@ You do not need the menu. The Orchestrator reads what you ask for, and decides; 
 | You write, for example | What happens |
 |---|---|
 | "Add a dark mode, but show me a plan first" | Its plan waits on the card **Approve this plan?**, as with [Plan first](#plan-first). For this one job: the menu stays as it was |
-| "Let's design this together first" | [Spec and plan](#spec-and-plan) turns on in this chat. The level's button shows it, and you turn it off there |
+| "Let's design this together first" | [Spec and plan](#spec-and-plan) turns on in this chat, and its design waits on the card **Approve this design?**. The level's button shows it, and you turn it off there |
 | "Just do it, don't ask", a question, a bug to mend, a small clear job | Neither. The work starts |
 
 For a big job whose result is not clear, the Orchestrator is told to ask you once whether to talk it over first. It is told
@@ -133,34 +160,35 @@ a plan, so both are off until you switch it off.
 
 ## Spec and plan { #spec-and-plan }
 
-The Orchestrator is told to work like this:
+For a job you want to think through together. The Orchestrator is told to work like this:
 
-1. It reads the project, then asks you only what would change the result, one question at a time.
-2. It writes the **design** to `.koloni/specs/YYYY-MM-DD-<name>.md`: what is wanted and why, what is left out, the ways it weighed, the
-   decisions, and **Done when**, a numbered list of what can be shown at the end.
-3. It tells you in a sentence or two what you will have, says where the document is, and asks whether to go ahead. You answer in the
-   chat, in your own words. The document itself begins with the same plain words; the rest of it is for whoever does the work.
-4. It writes the **plan** to `.koloni/plans/`, under the same file name: the steps, the files, and who does each step. It does
-   not ask about the plan again, and marks each step as it is done.
-5. At the end it goes through **Done when** line by line: done and how that was shown, not done and why, or for you to look at.
+1. It reads the project, then asks what is still open, one question at a time, each with what it recommends. For a big job it also shows the
+   two or three ways there are, and which one it would take.
+2. When nothing is open, the **design** comes on the card **Approve this design?**: what you will have in a sentence or two, and the steps
+   as checkboxes, with a line for your own. Folded under **Details**: why, what is left out, the ways it weighed, the decisions, and **Done when**, a
+   numbered list of what can be shown at the end.
+3. You [approve, edit or reject it](#plan-first), as you do a plan. Once it is approved, KOLONİ writes it to
+   `.koloni/specs/YYYY-MM-DD-<name>.md` ([the document](#the-document)), and the work starts.
+4. For a small job that one short document is all. For a big one the Orchestrator first writes a plan of its own to `.koloni/plans/`: the
+   files, and who does each step. It does not ask about that again.
+5. At the end it goes through **Done when** in the document and marks each point with how it was shown. In the chat it says what you have
+   now, how to try it and what is missing: of Done when only a point that is not met, or one for you to look at.
 
-A question, or a job with one obvious result such as a rename, goes without documents. Any other job is agreed on first, also a quick
-one.
+A question, or a job with one obvious result such as a rename, goes with no card and no document.
 
-- **"Don't ask me"**: the Orchestrator decides itself, writes down what it decided, and goes on.
-- **You change your mind**: say so. It updates the design and asks again.
+- **You want something else while the card waits**: write it, "also add a sound". The design is made anew, and the card comes again.
+  The older one can then only be rejected. The same goes for a change of mind later.
+- **"Don't ask me"**: no question and no card. The Orchestrator decides itself, writes the document itself with what it decided, and goes on.
 - **You change the choice** in the middle of a chat: the next step goes by it.
 
-!!! note "KOLONİ does not check these steps"
+!!! note "What KOLONİ checks, and what it does not"
 
-    There is no card and no stage. KOLONİ does not check that a design was written, that you said yes, or that a **Done when** is true.
-    A model may skip a step: say so, and it goes back. Where nothing may change before your click, use **Plan first**.
-
-**The two documents are files of your project.** They show in **Workspace**, in **Changes** and in git, as any new file does. Commit
-them or not, as you like.
+    Once the design is on its card, nothing changes before your click, [as with a plan asked for in words](#in-words). Before that, only the
+    Orchestrator's instructions hold it: a model may skip the questions, or start at once. Say so, and it goes back. KOLONİ does not check
+    that a step was marked, or that a **Done when** is true. Where nothing may change from your first word on, use **Plan first**.
 
 ??? note "What an agent on a branch may do with the plan"
 
-    It gets the plan's full path and may read it in the project. It is told to work in its own copy. A file tool's write to
+    It is given the document's full path and may read it in the project. It is told to work in its own copy. A file tool's write to
     the project's plan is refused. A command that would change it there goes to Full auto's judge. At Full access, or in a CLI that goes by
     its own check, KOLONİ does not stop it.
