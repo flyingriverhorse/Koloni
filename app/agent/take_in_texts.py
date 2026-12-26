@@ -12,13 +12,13 @@ from app.toolbox.tools_at_work import PR_WORDS
 TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Decide work that waits: take it into the project, send it as a pull request, or discard it. "
+    "The user's uncommitted work in the same file is no reason to discard: way uncommitted puts "
+    "the agent's changes in beside it, with no commit. "
     "An agent's finished work does not go in by itself: it "
     "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
     "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
-    "into the project's branch here as one commit. way uncommitted writes its changes into the "
-    "project's folder with no commit, where a merge waits for changes not committed there: only "
-    "where every file it changed is still exactly what its agent began from, else nothing is "
-    "written. way pull_request pushes its branch to origin "
+    "into the project's branch here as one commit. way uncommitted writes only where each file it "
+    "changed is still what its agent began from. way pull_request pushes its branch to origin "
     "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
     "merged here, the branch stays here unless its commits hold a secret KOLONİ knows, and the "
     "push goes only where the user's words in this chat ask for a pull request or a push of "

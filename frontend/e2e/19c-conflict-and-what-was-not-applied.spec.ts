@@ -161,7 +161,16 @@ for (const theme of ['light', 'dark'] as const)
 
     // The record is KOLONİ's, not the page's.
     await page.reload()
-    await chat.getByRole('button', { name: 'Undo', exact: true }).click()
+    const undo = chat.getByRole('button', { name: 'Undo', exact: true })
+    // Saved over since: refused, and the folder it names is read whole in the chat's width.
+    writeFileSync(path.join(root, 'big.txt'), 'saved since\n')
+    await undo.click()
+    const refused = chat.getByRole('alert')
+    await expect(refused).toContainText('held before is in', { timeout: 15_000 })
+    expect(await refused.evaluate(one => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0)
+    await shot(page, `k48-undo-refused-${theme}`)
+    writeFileSync(path.join(root, 'big.txt'), 'line\n'.repeat(301))
+    await undo.click()
     await expect(chat.getByRole('note', { name: 'Taken back out' })).toBeVisible({ timeout: 15_000 })
     expect(big()).toBe('mine\n')
     await shot(page, `k48-undone-${theme}`)

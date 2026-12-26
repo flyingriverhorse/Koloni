@@ -363,7 +363,7 @@ function UndoPutIn({ id, name }: { id: string; name: string }) {
         </button>
       </div>
       {error && (
-        <div role="alert" className="alert">
+        <div role="alert" className="alert merge-note">
           {error}
         </div>
       )}
