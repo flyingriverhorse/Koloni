@@ -55,7 +55,8 @@ Two things can still reach your project directly:
 - a command that names your project from the worktree, where Full auto's judge, the CLI's own check or a Full access
   chat lets it;
 - what a command writes in `node_modules`, `.venv` or `venv`. These folders are linked into the worktree, not copied, so they
-  are your project's own ([Known limits](../reference/known-limits.md#clis)).
+  are your project's own ([Known limits](../reference/known-limits.md#clis)). Where one of them is a link to a folder that
+  holds something else, such as your code, a Claude Code run **Native** is not let into it.
 
 ### Where git can hold no branch { #no-git-branch-here }
 
