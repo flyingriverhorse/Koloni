@@ -75,15 +75,17 @@ def test_a_write_there_is_judged_once_told_what_it_is(
 ):
     config = home / ".codex" / "config.toml"
     client, _model, judge, _ = judging(
-        [write(str(config), "model = 'n'\n"), text("ok")], [said(verdict)], []
+        [read(config), write(str(config), "model = 'n'\n"), text("ok")],
+        [said("fine"), said(verdict)],
+        [],
     )
     cid, run_id = start(client, project(client, project_dir))
     snap = wait_run(client, cid, run_id)
-    (prompt,) = prompts(judge)  # (one judgement: outside, and that CLI's settings)
+    (_read, prompt) = prompts(judge)  # (one judgement: outside, and that CLI's settings)
     assert f"- {WRITE_FACT}\n" in prompt and "it names a path outside the project" in prompt
     held = config.read_text(encoding="utf-8")
     assert held == ("model = 'n'\n" if verdict == "fine" else "model = 'o'\n")
-    assert snap["tool_calls"][0]["status"] == ("succeeded" if verdict == "fine" else "denied")
+    assert snap["tool_calls"][1]["status"] == ("succeeded" if verdict == "fine" else "denied")
 
 
 def test_a_key_in_such_a_file_is_hidden_from_the_model(judging, wait_run, project_dir, home):

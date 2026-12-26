@@ -316,6 +316,9 @@ def read(path, id="r"):
     return step(call("read_file", {"path": path}, id))
 
 
+WAS = read("shared.txt")  # (what is there, before a whole write over it)
+
+
 def edit(old, new, id="e", path="hello.py"):
     return step(call("edit_file", {"path": path, "old_string": old, "new_string": new}, id))
 
@@ -643,7 +646,7 @@ def test_a_sibling_waits_for_its_sibling_though_the_lead_held_the_file_first(
     client, model = make_client(
         {
             "Lead": [step(write("shared.txt", "lead")), two(), text("done")],
-            "Coder": [step(write("shared.txt", "one")), first.step(text("A done"))],
+            "Coder": [WAS, step(write("shared.txt", "one")), first.step(text("A done"))],
             "Coder 2": [second.step(step(write("shared.txt", "two"))), text("B done")],
         }
     )
@@ -1069,9 +1072,7 @@ def test_a_file_changed_since_the_agent_read_it_is_not_written_over_though_nobod
 
 
 @pytest.mark.parametrize("mode", ["full_auto"])
-def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_read_as_before(
-    make_client, wait_run, project_dir, mode
-):
+def test_an_agents_own_writes_one_after_another_are_made(make_client, wait_run, project_dir, mode):
     client, model, cid = one(
         make_client,
         project_dir,
@@ -1082,19 +1083,15 @@ def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_rea
             edit("'hi'", "'hello'"),
             step(write("hello.py", "print('whole')\n", "w3")),
             step(write("hello.py", "print('again')\n", "w4")),
-            # one it never read, changed by nobody it waited for: written as it always was
-            step(write("README.md", "mine\n", "w5")),
             text("done"),
         ],
     )
-    (project_dir / "README.md").write_text("theirs\n", encoding="utf-8")
     run_id = start(client, cid, permission_mode=mode)
     snap = wait_run(client, cid, run_id)
-    assert [f["status"] for f in snap["file_changes"]] == ["applied"] * 6
-    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 7
+    assert [f["status"] for f in snap["file_changes"]] == ["applied"] * 5
+    assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 6
     assert (project_dir / "new.txt").read_text(encoding="utf-8") == "two"
     assert hello(project_dir) == "print('again')\n"
-    assert (project_dir / "README.md").read_text(encoding="utf-8") == "mine\n"
 
 
 def test_an_edit_made_on_what_the_file_holds_now_needs_no_second_look_when_nobody_was_waited_for(
@@ -1270,12 +1267,13 @@ def test_a_file_goes_down_the_line_without_a_wait_and_back_up_it_as_each_agent_e
         {
             "Lead": [step(write("shared.txt", "lead")), CODER_AND_WRITER, last.step(text("done"))],
             "Coder": [
+                WAS,
                 step(write("shared.txt", "one")),
                 spawn("Coder", "s3"),
                 coder_on.step(text("A done")),
             ],
             "Writer": [sibling.step(step(write("shared.txt", "two"))), text("B done")],
-            "Coder 2": [step(write("shared.txt", "three")), below.step(text("C done"))],
+            "Coder 2": [WAS, step(write("shared.txt", "three")), below.step(text("C done"))],
         },
     )
     run_id = start(client, cid, spawn_max_parallel=3)
@@ -1395,7 +1393,7 @@ def test_an_agent_of_another_conversation_is_told_whom_it_waits_for_as_the_file_
                 text("done"),
                 text("done"),
             ],
-            "Coder": [step(write("shared.txt", "one")), working.step(text("A done"))],
+            "Coder": [WAS, step(write("shared.txt", "one")), working.step(text("A done"))],
             "Writer": [step(write("shared.txt", "two")), text("B done")],
         },
     )

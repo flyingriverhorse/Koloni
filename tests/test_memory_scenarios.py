@@ -670,13 +670,14 @@ def test_an_agent_is_told_when_the_source_of_what_it_was_given_changes_under_it(
             text("done"),
         ],
         "Coder": [
+            step(call("read_file", {"path": "notes.md"}, "rd")),
             step(call("write_file", {"path": "notes.md", "content": changed}, "wr")),
             text("changed it"),
         ],
     }
     client, model, cid, pid, note = learned(make_client, wait_run, project_dir, scripts)
     second_turn(client, wait_run, cid)
-    first, last = [
+    first, _read, last = [
         json.dumps(request, ensure_ascii=False)
         for request in model.calls
         if TASK in json.dumps(request) and SECOND not in json.dumps(request)
