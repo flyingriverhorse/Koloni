@@ -926,6 +926,7 @@ from app.git.status import (  # noqa: E402, F401
     _compared,
     _drop_stale_indexes,
     _letter,
+    _raw,
     _said_lines,
     _tree,
     _where,

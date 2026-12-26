@@ -392,10 +392,49 @@ def _compared(project: Path, ref: str) -> tuple[str, float, list[str]]:
     if not core.AN_ID.fullmatch(ref):
         return *core._branch(project, ref), [f"HEAD...{ref}"]
     git, until = core._looking(project)
-    if core._said(project, git, until, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}") is None:
+    asked = (*core.NO_GRAPH, "rev-parse", "-q", "--verify")
+    if core._said(project, git, until, *asked, f"{ref}^{{commit}}") is None:
         raise core.Refused("git has no such commit")
-    parent = core._said(project, git, until, "rev-parse", "-q", "--verify", f"{ref}^1")
+    parent = core._said(project, git, until, *asked, f"{ref}^1")
+    if parent is None:
+        # (No parent - or one left out of a shallow clone: the commit's own header still names it.)
+        header = core._said(project, git, until, "cat-file", "commit", ref)
+        if header is None or "\nparent " in header.split("\n\n", 1)[0]:
+            raise core.Refused("the commit before it is not in this copy of the project")
     return git, until, [(parent or "").strip() or core.EMPTY_TREE[len(ref)], ref]
+
+
+def _raw(
+    project: Path, git: str, until: float, two: list[str], *rel: str
+) -> list[tuple[str, dict | None]] | None:
+    """Each name `git diff` lists between `two` (`_compared`), or of those `rel` brings, with the
+    change as it is shown: None for a secret by its name, a link or a submodule on either side."""
+    said = core._said(
+        project,
+        git,
+        until,
+        "diff",
+        "--raw",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--ignore-submodules=all",
+        *two,
+        "--",
+        *rel,
+    )
+    if said is None:
+        return None
+    parts = said.split("\0")
+    found: list[tuple[str, dict | None]] = []
+    # (each ":<old mode> <new mode> <old id> <new id> <letter>", then its path)
+    for fields, path in zip(parts[::2], parts[1::2], strict=False):
+        words = fields.lstrip(":").split()
+        hidden = len(words) != 5 or is_secret(path) or {"120000", "160000"} & set(words[:2])
+        letter = words[-1] if words and words[-1] in ("A", "D") else "M"
+        found.append((path, None if hidden else {"path": path, "status": letter}))
+    return found
 
 
 def _tree(said: str) -> list[tuple[str, str, str, str, str]]:
@@ -459,49 +498,31 @@ def changes_at(project: Path, ref: str) -> list[dict] | None:
     submodule on either side. None with no commit of the project's to compare from. Refused
     as `_compared`."""
     git, until, two = core._compared(project, ref)
-    said = core._said(
-        project,
-        git,
-        until,
-        "diff",
-        "--raw",
-        "-z",
-        "--no-renames",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--ignore-submodules=all",
-        *two,
-        "--",
-    )
-    if said is None:
+    listed = core._raw(project, git, until, two)
+    if listed is None:
         return None
-    parts = said.split("\0")
-    found = []
-    # (each ":<old mode> <new mode> <old id> <new id> <letter>", then its path)
-    for fields, path in zip(parts[::2], parts[1::2], strict=False):
-        words = fields.lstrip(":").split()
-        if (
-            len(words) == 5
-            and path
-            and not is_secret(path)
-            and not {"120000", "160000"} & set(words[:2])
-        ):
-            found.append({"path": path, "status": words[4] if words[4] in "AD" else "M"})
-    return sorted(found, key=lambda one: one["path"])
+    return sorted((one for _, one in listed if one), key=lambda one: one["path"])
 
 
 def diff_at(project: Path, ref: str, rel: str) -> str | None:
     """One file's diff of a branch or a commit (`_compared`), whole, as `diff` reads one. None with
     no commit to compare from. Refused as `_compared`.
     Refused for a path that is not one file it lists (`changes_at`): git takes it for a
-    pathspec, and a folder would bring every file in it, a secret too.
+    pathspec, and a folder - on one side alone, a file in its place on the other - would bring
+    every file in it, a secret too.
     shortcut: as `diff`, the whole diff is piped before its size is checked."""
-    listed = core.changes_at(project, ref)
+    git, until, two = core._compared(project, ref)
+    listed = core._raw(project, git, until, two, rel)
     if listed is None:
         return None
-    if rel not in {one["path"] for one in listed}:
+    if "\ufffd" in rel and not listed:
+        raise core.Refused("its name cannot be read as text, so its diff is not shown")
+    if len(listed) > 1 and rel in dict(listed):
+        raise core.Refused(
+            "it took the place of a folder of the same name, or gave way to one: no diff"
+        )
+    if [name for name, one in listed if one] != [rel]:
         raise core.Refused("not a file it changed")
-    git, until, two = core._compared(project, ref)
     return core._said(
         project,
         git,
