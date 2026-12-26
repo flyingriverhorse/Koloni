@@ -22,8 +22,9 @@ async function putBack({ request }: { request: APIRequestContext }) {
   // (the app's: every project's since 0.1.11)
   await request.patch('/api/settings', {
     headers: OWN,
-    data: { canary: true, search_order: 'builtin', turn_token_limit: null },
+    data: { canary: true, search_order: 'builtin', turn_token_limit: null, new_chat_mode: 'full_auto' },
   })
+  await request.put('/api/answer-in', { headers: OWN, data: { answer_in: null } })
 }
 test.beforeEach(putBack)
 test.afterEach(putBack)
@@ -141,6 +142,61 @@ test('Full access asks first: Esc and the no leave the page as it was, and nothi
   await expect(question).toHaveCount(0)
   await expect(settings.getByRole('radio', { name: 'Full auto' })).toBeChecked()
   expect(sent).toEqual([])
+})
+
+test('a double click on Full access never answers its question, wherever the row stands in a low window', async ({
+  page,
+}) => {
+  await openFreshConversation(page)
+  const settings = await appSettings(page, 'How agents work')
+  const full = settings.getByRole('radio', { name: 'Full access' })
+  const question = settings.getByRole('alertdialog')
+  await page.setViewportSize({ width: 700, height: 240 })
+  // (The question comes into view as it opens, and the page moves under the pointer: at one of these places
+  // "Use Full access" is where the second press is.)
+  for (let top = 72; top < 216; top += 12) {
+    const at = await full.evaluate((radio, y) => {
+      const label = radio.closest('label')!
+      document.querySelector('.st-page')!.scrollTop += label.getBoundingClientRect().top - y
+      const box = label.getBoundingClientRect()
+      return { x: box.x + 12, y: box.y + box.height / 2 }
+    }, top)
+    await page.mouse.dblclick(at.x, at.y)
+    await expect(question, `the row at ${top}`).toBeVisible()
+    await expect(full).not.toBeChecked()
+    await question.getByRole('button', { name: 'Keep Full auto' }).click()
+    await expect(question).toHaveCount(0)
+  }
+})
+
+test('what is typed in one field and the Undo or the yes pressed next both hold', async ({ page }) => {
+  await openFreshConversation(page)
+  const sent: unknown[] = []
+  page.on('request', r => {
+    if (r.method() === 'PATCH' && /\/api\/settings$/.test(r.url())) sent.push(r.postDataJSON())
+  })
+  await appSettings(page, 'Memory and web')
+  const settings = page.getByRole('region', { name: 'Settings', exact: true })
+  await settings.getByRole('radio', { name: 'A CLI first' }).click()
+  await settingsSaved(page)
+  await settings.getByRole('button', { name: 'Voice', exact: true }).click()
+  await rarelyNeeded(settings)
+  // (This browser's own: saved, and said, before the click is through - unlike what goes to the server.)
+  const speaks = settings.getByLabel('How the Orchestrator speaks')
+  await speaks.fill('short')
+  await settings.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => sent).toEqual([{ search_order: 'cli' }, { search_order: 'builtin' }])
+  await expect(speaks).toHaveValue('short')
+
+  await settings.getByRole('button', { name: 'How agents work', exact: true }).click()
+  await settings.getByRole('radio', { name: 'Full access' }).click()
+  const language = settings.getByLabel('Answer in')
+  await language.fill('Turkish')
+  await settings.getByRole('button', { name: 'Use Full access' }).click()
+  await expect.poll(() => sent.at(-1)).toEqual({ new_chat_mode: 'full_access' })
+  await settingsSaved(page)
+  await expect(language).toHaveValue('Turkish')
+  await expect(settings.getByRole('radio', { name: 'Full access' })).toBeChecked()
 })
 
 for (const theme of ['light', 'dark'] as const) {

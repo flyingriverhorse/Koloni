@@ -12,7 +12,7 @@ import { SETTINGS } from './settings/list'
 import { Nav } from './settings/Nav'
 import { type OwnPath, readOwn } from './settings/now'
 import { Picture } from './settings/pictures'
-import { undo, useSaves } from './settings/saves'
+import { forget, undo, useSaves } from './settings/saves'
 import { focusRow, rowId } from './settings/SettingRow'
 import { findSettings, useValues } from './settings/values'
 import { shortOf } from './settings/words'
@@ -130,14 +130,24 @@ function Toast() {
   const said = useSaves(s => s.said)
   // (Changed again since - here or on another page: there is nothing to take back.)
   const { values } = useValues()
-  const back = said?.undo && values[said.undo.setting.key] === said.undo.left
+  const back = said?.undo && values[said.undo.setting.key] === said.undo.left ? said.undo : undefined
+  // (What the press began on: a field it leaves is saved, and said here, before the click comes.)
+  const aimed = useRef(back)
   return (
-    <div role={said?.bad ? 'alert' : 'status'} className={said ? 'memory-toast st-toast' : undefined}>
+    <div className={said ? 'memory-toast st-toast' : undefined}>
+      {/* (An alert is heard as it comes: a note in the other's place would not be.) */}
+      <span>
+        <span role="status">{!said?.bad && said?.text}</span>
+        {said?.bad && <span role="alert">{said.text}</span>}
+      </span>
       {said && (
         <>
-          <span>{said.text}</span>
           {back && (
-            <button type="button" onClick={undo}>
+            <button
+              type="button"
+              onPointerDown={() => (aimed.current = back)}
+              onClick={e => undo((e.detail && aimed.current) || back)}
+            >
               Undo
             </button>
           )}
@@ -218,6 +228,10 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
   const looking = query !== '' || mine
   useFocus(page, where, picked)
   useAsked(go)
+  useEffect(() => {
+    forget()
+    return forget
+  }, [])
 
   const rows = { values, now, around, lit: lit?.key ?? null }
   // (Voice is this browser's, and Your data is read on its own: both are there without the server's settings.)
@@ -280,6 +294,8 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
         />
         <div className="st-middle" onPointerOver={e => look(e.target)} onFocus={e => look(e.target)}>
           {middle()}
+          {/* (Here, not after the picture: from the last row it is the next Tab.) */}
+          <Toast />
         </div>
         {there && (
           <Picture
@@ -292,7 +308,6 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend = n
           />
         )}
       </div>
-      <Toast />
     </section>
   )
 }

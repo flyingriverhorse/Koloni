@@ -159,6 +159,5 @@ function numberSaid({ control, numbers }: Setting, value: number) {
   return unit ? `${grouped(value)}${unit === '%' ? '' : ' '}${unit}` : grouped(value)
 }
 
-/** The way back to its default, in words. */
-export const usualWord = (setting: Setting, now: Now) =>
-  setting.usualSaid ?? wordOf(setting, setting.usual, now).replace(/^[A-Z](?=[a-z])/, one => one.toLowerCase())
+/** The way back to its default, in words: a choice as its control has it. */
+export const usualWord = (setting: Setting, now: Now) => setting.usualSaid ?? wordOf(setting, setting.usual, now)

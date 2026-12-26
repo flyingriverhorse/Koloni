@@ -18,10 +18,16 @@ interface Asking {
   left?: Value
 }
 
+interface Undo {
+  setting: Setting
+  was: Value
+  left: Value
+}
+
 interface Said {
   text: string
   bad?: boolean
-  undo?: { setting: Setting; was: Value; left: Value }
+  undo?: Undo
 }
 
 interface Saves {
@@ -64,39 +70,81 @@ export function change(setting: Setting, value: Value, { sure = false, left }: {
   put('failed', key, undefined)
   // (Not read yet: nothing is written over what is not known.)
   if (shown === undefined) return
-  if (shown === value) return setState({ asking: null })
+  if (shown === value) return setState(unasked(setting))
   if (opensAll(setting, value)) {
     if (useSettings.getState().settings?.elevated) return put('failed', key, { value, why: ELEVATED_SAID })
     if (!sure) return setState({ asking: { setting, value, left } })
   }
   const turn = ++turns
   put('going', key, { value, turn })
-  setState({ asking: null, said: null })
+  // (Another's question and Undo stay: this may be a field left by the very press that answers them.)
+  setState(s => ({ ...unasked(setting)(s), said: s.said?.undo && s.said.undo.setting !== setting ? s.said : null }))
   if (setting.here) void send({ setting, value, left }, turn)
   else line = line.then(() => send({ setting, value, left }, turn))
 }
 
-async function send({ setting, value, left }: Asking, turn: number) {
+/** No more asked of this one; another's question stays. */
+const unasked = (setting: Setting) => (s: Saves) => ({ asking: s.asking?.setting === setting ? null : s.asking })
+
+/** How long KOLONİ may take over one change, in ms: the ones after it wait no longer. */
+export const LIMIT = 15_000
+
+/** An answer in time, or why not; `late`: once it is here after all, or will not come. */
+function inTime<T>(work: Promise<T>, late: () => void) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`KOLONİ has not answered for ${LIMIT / 1000} seconds`))
+      work.then(late, late)
+    }, LIMIT)
+    work.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
+/** Says what was saved, with the way back to what it `was`. */
+function saySaved({ setting, left }: Asking, was: Value | undefined) {
+  const now = nowOf()
+  const kept = setting.read(now)
+  const word = wordOf(setting, kept, now)
+  setState({
+    said:
+      left !== undefined
+        ? { text: `${setting.name} is back to ${word}.` }
+        : {
+            text: `Saved. ${setting.name}: ${word}`,
+            undo: was === undefined || kept === undefined ? undefined : { setting, was, left: kept },
+          },
+  })
+}
+
+/** An answer came too late: what it says may be older than what was saved since, so it is read again, in the line. */
+function lateFor(asked: Asking, was: Value | undefined) {
+  const { setting, value } = asked
+  line = line.then(async () => {
+    try {
+      await inTime(setting.reload(), () => {})
+    } catch {
+      return
+    }
+    // (Said not to be saved, and it is.)
+    if (getState().failed[setting.key]?.value !== value || setting.read(nowOf()) !== value) return
+    put('failed', setting.key, undefined)
+    saySaved(asked, was)
+  })
+}
+
+async function send(asked: Asking, turn: number) {
+  const { setting, value, left } = asked
   const { key, name } = setting
   const newest = () => getState().going[key]?.turn === turn
   try {
-    if (left !== undefined) await setting.reload()
-    const was = setting.read(nowOf())
-    if (left !== undefined && was !== left)
-      return setState({ said: { text: `${name} was changed again since, so it stays as it is.` } })
-    await setting.save(value)
-    const now = nowOf()
-    const kept = setting.read(now)
-    const word = wordOf(setting, kept, now)
-    setState({
-      said:
-        left !== undefined
-          ? { text: `${name} is back to ${word}.` }
-          : {
-              text: `Saved. ${name}: ${word}`,
-              undo: was === undefined || kept === undefined ? undefined : { setting, was, left: kept },
-            },
-    })
+    let was = setting.read(nowOf())
+    if (left !== undefined) {
+      await inTime(setting.reload(), () => lateFor(asked, was))
+      was = setting.read(nowOf())
+      if (was !== left) return setState({ said: { text: `${name} was changed again since, so it stays as it is.` } })
+    }
+    await inTime(setting.save(value), () => lateFor(asked, was))
+    saySaved(asked, was)
   } catch (err) {
     const why = errorText(err)
     if (newest()) put('failed', key, { value, why })
@@ -107,9 +155,16 @@ async function send({ setting, value, left }: Asking, turn: number) {
 }
 
 /** Takes back what was saved last, that alone - and only while it still is as that left it. */
-export function undo() {
-  const back = getState().said?.undo
-  if (back) change(back.setting, back.was, { left: back.left })
+export const undo = ({ setting, was, left }: Undo) => change(setting, was, { left })
+
+/** Settings is closed or opened: a question not answered and what was said last are gone, what is not saved stays. */
+export const forget = () => setState({ asking: null, said: null })
+
+/** What is typed in it is dropped: it shows what is kept. False where nothing was. */
+export function drop({ key }: Setting) {
+  const typed = getState().typed[key] !== undefined
+  put('typed', key, undefined)
+  return typed
 }
 
 export const type = (setting: Setting, text: string) =>

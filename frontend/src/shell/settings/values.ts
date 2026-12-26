@@ -18,18 +18,20 @@ export function useValues(): { now: Now; values: Values } {
 export const isYours = (setting: Setting, values: Values) =>
   values[setting.key] !== undefined && values[setting.key] !== setting.usual
 
+/** Whether each of the words asked for is in it, in any order. */
+export const hasWords = (text: string, words: string) =>
+  words
+    .toLowerCase()
+    .split(/\s+/)
+    .every(word => text.toLowerCase().includes(word))
+
 /** Whether it has the words asked for: in its name, its line, its explanation, its card, its section's name. */
 function matches(setting: Setting, words: string, section: string, values: Values, now: Now, around: Around) {
   const value = values[setting.key]
   const says = value === undefined ? '' : setting.says?.(value, values, now, around)
   const options = setting.control === 'pick' ? setting.options!(now).map(([, word]) => word) : []
   const all = [setting.name, says, setting.group, setting.find, setting.more, section, ...options]
-    .join(' ')
-    .toLowerCase()
-  return words
-    .toLowerCase()
-    .split(/\s+/)
-    .every(word => all.includes(word))
+  return hasWords(all.join(' '), words)
 }
 
 /** The settings with these words - or those that are not their defaults. */

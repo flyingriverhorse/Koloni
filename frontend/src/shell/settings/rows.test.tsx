@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Budget, JudgeOut, Provider } from '../../api/types'
 import { useApp } from '../../state/store'
 import { openSettings } from '../../test-settings'
-import { ADVISOR_WHY, FROM_WORDS_WHY, SETTINGS } from './list'
+import { SETTINGS } from './list'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -234,8 +234,8 @@ test('the Advisor model is another provider’s until one is chosen; New prefere
   await unfold()
   const advisor = screen.getByLabelText('Advisor model')
   expect(names(advisor).slice(0, 2)).toEqual(['Another provider’s than the Orchestrator’s', 'Local · quick (fast)'])
-  expect(screen.getByText(ADVISOR_WHY)).toBeInTheDocument()
-  expect(screen.getByText(FROM_WORDS_WHY)).toBeInTheDocument()
+  expect(screen.getByText(/^A model the Orchestrator may ask for advice\./)).toBeInTheDocument()
+  expect(screen.getByText(/^When you say in a chat how you want work done from now on/)).toBeInTheDocument()
   await userEvent.selectOptions(advisor, 'Claude Code · haiku (fast)')
   expect(sent.at(-1)).toEqual(['/advisor', { provider_id: 'p2', model_id: 'haiku' }])
   expect(screen.getByRole('radio', { name: 'Add them, tell me' })).toBeChecked()
@@ -431,8 +431,32 @@ test('What I changed counts and lists what is not its default, by section, each 
   await userEvent.click(screen.getByRole('button', { name: 'Back to 75%' }))
   expect(sent).toEqual([['/compaction', { compact_at: 75 }]])
   expect(found()).toEqual(['when_away', 'spawn_max_parallel'])
-  await userEvent.click(screen.getByRole('button', { name: 'Back to the Orchestrator decides' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Back to The Orchestrator decides' }))
   await userEvent.click(screen.getByRole('button', { name: 'Back to 2' }))
   expect(await screen.findByRole('heading', { name: 'You changed nothing here' })).toBeVisible()
   expect(mine).toHaveAccessibleName('What I changed (0)')
+})
+
+test('Full auto says what becomes of a risky command: not run, or run where the judge is off or has no model to ask', async () => {
+  const says = (line: RegExp, cell: string) => {
+    expect(row('new_chat_mode').getByText(line)).toBeVisible()
+    expect(within(picture()).getByRole('button', { name: /^Changes and commands run/ })).toHaveTextContent(cell)
+  }
+  const { unmount } = await openSettings()
+  says(/A command the judge finds risky is not run/, 'A risky command is not run')
+  unmount()
+  vi.restoreAllMocks()
+  const off = await openSettings({ full_auto_judge: false })
+  says(/The judge is off, so nothing looks for a risky command first/, 'No judge looks at them')
+  off.unmount()
+  vi.restoreAllMocks()
+  await openSettings({}, { rows: { '/judge': { ...JUDGE, now: null, choices: [] } } })
+  says(/The judge has no model to ask, so a risky command runs/, 'The judge has no model to ask, so none looks at them')
+})
+
+test('a part is found by its words in any order, as a setting is', async () => {
+  await openSettings()
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Find a setting' }), 'zip export')
+  expect(screen.getByRole('button', { name: 'Open Export everything' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Open Restore from a file' })).toBeNull()
 })

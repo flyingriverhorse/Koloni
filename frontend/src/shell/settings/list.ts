@@ -13,14 +13,22 @@ import { OWN_USUAL } from '../sections/usual'
 import { saveSettings, loadSettings } from '../../state/settings'
 import { gone, goneName, keyOf, newChatModels, split } from './newChat'
 import { askOwn, type Now, putOwn } from './now'
-import { ofApp, ofOwn, ofVoice, type Setting } from './setting'
+import { ofApp, ofOwn, ofVoice, type Setting, type Values } from './setting'
 
-const ON_LEVELS: Record<string, string> = {
-  full_auto:
+const FULL_ACCESS =
+  'No judge, no card, no push question: agents do what your account can. KOLONİ’s own data is still kept from them.'
+
+/** Full auto as the judge stands now. */
+const FULL_AUTO = {
+  looks:
     'Changes and commands run. A command the judge finds risky is not run; ask again in your own words to have it run.',
-  full_access:
-    'No judge, no card, no push question: agents do what your account can. KOLONİ’s own data is still kept from them.',
+  off: 'Changes and commands run. The judge is off, so nothing looks for a risky command first.',
+  none: 'Changes and commands run. The judge has no model to ask, so a risky command runs on its agent’s own reading.',
 }
+
+/** Whether a command is looked at before it runs: `none` where the judge has no model it can ask. */
+export const judging = (values: Values, { own }: Now): keyof typeof FULL_AUTO =>
+  !values.full_auto_judge ? 'off' : own['/judge']?.now === null ? 'none' : 'looks'
 
 const MODE_WHY =
   'The level every chat you start from now on begins at. A chat made before keeps its own level, Before the work starts and model: they are under its message box, and changing them there changes only that chat. A Native provider’s own level (Models page) goes first for a chat on its model. A chat KOLONİ opens itself - Plan it in a chat, a request from anywhere but this page - starts at Full auto. A chat that was at Auto-edit files, gone in 0.2.1, is at Full auto now. At Full access only KOLONİ’s own data and records are kept from agents, and that only by reading what they run.'
@@ -34,11 +42,11 @@ const PLANS: Record<string, string> = {
 const ANSWER_WHY =
   'The language the agents write in, in every project and chat, the ones made before too. Empty, or Auto: the language you write in. Whether the Orchestrator changes files is not a setting here but its Tools tiles, as for any role (Agents page): as it comes it does small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (with Run commands still on, a command of its own can change files).'
 
-export const ADVISOR_WHY =
+const ADVISOR_WHY =
   "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and its recent steps, masked."
 
 /** The setting's words (the user's, 28 Nov). */
-export const FROM_WORDS_WHY =
+const FROM_WORDS_WHY =
   'When you say in a chat how you want work done from now on, the Orchestrator can keep it: for every project in Your preferences, or for this project alone. Add them, tell me: your own sentence is added at once in your own words - never the model’s wording - and the chat says so, with Undo; it does not count where KOLONİ decides until you Keep it as yours. Ask me first: a card in the chat shows your words and the line, for This project, Every project or Not now.'
 
 const JUDGE_WHY =
@@ -108,8 +116,10 @@ const AGENTS: Setting[] = [
     section: 'agents',
     group: 'A new chat starts with',
     name: 'Permission level',
-    says: (value, _values, { settings }) =>
-      `${ON_LEVELS[String(value)]}${settings?.elevated ? ` Full access: ${ELEVATED_SAID}.` : ''}`,
+    says: (value, values, now) =>
+      `${value === 'full_access' ? FULL_ACCESS : FULL_AUTO[judging(values, now)]}${
+        now.settings?.elevated ? ` Full access: ${ELEVATED_SAID}.` : ''
+      }`,
     more: MODE_WHY,
     doc: GUIDE.newChat,
     control: 'pick',

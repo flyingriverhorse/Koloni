@@ -31,7 +31,7 @@ import { hexPath } from './hexPath'
 import { gone, goneName, newChatModels } from './newChat'
 import type { Around, Now } from './now'
 import { change } from './saves'
-import { SETTINGS } from './list'
+import { judging, SETTINGS } from './list'
 import type { Values } from './setting'
 import { CELLS, partsOf, shares, totalOf } from './stored'
 
@@ -102,8 +102,14 @@ const PLAN = {
   spec: { title: 'You talk it over, then approve', look: 'rim', says: 'A design and a plan are written' },
 } as const
 
+const JUDGED = {
+  looks: 'A risky command is not run',
+  off: 'No judge looks at them',
+  none: 'The judge has no model to ask, so none looks at them',
+}
+
 function Agents(props: PictureProps) {
-  const { values, go, hot } = props
+  const { values, now, go, hot } = props
   const at = { go, hot }
   const model = useLeadModel(props)
   const plan = PLAN[values.new_chat_plan_first as keyof typeof PLAN]
@@ -128,7 +134,7 @@ function Agents(props: PictureProps) {
         </Step>
       ) : (
         <Step {...at} of="new_chat_mode" icon={ShieldCheck} title="Changes and commands run">
-          {values.full_auto_judge ? 'A risky command is not run' : 'No judge looks at them'}
+          {JUDGED[judging(values, now)]}
         </Step>
       )}
       <Step
@@ -150,13 +156,14 @@ function Agents(props: PictureProps) {
 function Judge({ values, now, go, hot }: PictureProps) {
   const at = { go, hot }
   const judge = now.own['/judge']
-  if (!values.full_auto_judge)
+  const looks = judging(values, now)
+  if (looks === 'off')
     return (
       <Step {...at} of="full_auto_judge" icon={ShieldCheck} title="No judge looks" look="off">
         It runs
       </Step>
     )
-  if (judge?.now === null)
+  if (looks === 'none')
     return (
       <Step {...at} of="judge" icon={ShieldCheck} title="No model to ask" look="no">
         It runs on its agent’s own reading

@@ -2,10 +2,10 @@ import { type KeyboardEvent, useEffect } from 'react'
 import { several } from '../../usage/budgetText'
 import { opensAll } from './list'
 import type { Around, Now } from './now'
-import { change, commit, leave, shownValue, type, useSaves, wrongOf } from './saves'
+import { change, commit, drop, leave, shownValue, type, useSaves, wrongOf } from './saves'
 import { type Setting, shownNumber, type Value } from './setting'
 
-export interface FieldProps {
+interface FieldProps {
   setting: Setting
   value: Value | undefined
   now: Now
@@ -84,7 +84,8 @@ function Switch({ setting, value, off }: FieldProps) {
   )
 }
 
-/** What a field that is typed in has in common: it is saved on Enter or as it is left - as the page closes too. */
+/** What a field that is typed in has in common: it is saved on Enter or as it is left - as the page closes too - and
+ *  Escape drops what is typed, and that alone. */
 function useTyped(setting: Setting, shown: string) {
   const typed = useSaves(s => s.typed[setting.key])
   useEffect(() => () => commit(setting), [setting])
@@ -96,7 +97,12 @@ function useTyped(setting: Setting, shown: string) {
     onChange: (e: { target: { value: string } }) => type(setting, e.target.value),
     onBlur: () => leave(setting),
     onKeyDown: (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+      if (e.nativeEvent.isComposing) return
+      if (e.key === 'Escape' && drop(setting)) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      if (e.key !== 'Enter' || e.shiftKey) return
       e.preventDefault()
       commit(setting)
     },

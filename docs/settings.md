@@ -46,13 +46,13 @@ button says how many there are and which are yours.
 ### Saving
 
 There is no Save button. A switch or a choice is saved as you make it. What you type is saved when you press Enter or
-leave the field.
+leave the field. Text you are still typing when the browser window closes is not saved.
 
 - **"Saved."** at the foot of the page says what was saved. **Undo** takes back that one setting, as long as it was not
   changed again since.
 - **"Not saved."** under a name means the value cannot be used, and says the rule. What you typed stays there for you to
-  correct.
-- If KOLONİ could not save it, the row shows the old value again, says why and what you chose, and has **Try again**.
+  correct. **Esc** in the field drops it and shows the saved value.
+- If KOLONİ could not save it, or did not answer for 15 seconds, the row shows the old value again, says why and what you chose, and has **Try again**.
 - **Full access** asks first, each time you turn it on.
 
 ## How agents work

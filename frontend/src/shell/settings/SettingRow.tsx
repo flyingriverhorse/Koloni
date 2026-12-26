@@ -2,6 +2,7 @@ import { ArrowCounterClockwise } from '@phosphor-icons/react'
 import { type KeyboardEvent, useEffect, useRef } from 'react'
 import { Hint } from '../Hint'
 import { Field, fieldId, lineId, moreId } from './Field'
+import { opensAll } from './list'
 import { type Around, type Now, readOwn, useOwn } from './now'
 import { change, useSaves, wrongOf } from './saves'
 import { type Setting, usualWord, type Value, type Values, wordOf } from './setting'
@@ -63,7 +64,9 @@ function Sure({ setting, value, left }: { setting: Setting; value: Value; left?:
         <button
           type="button"
           className="btn btn-danger"
-          onClick={() => {
+          onClick={e => {
+            // (A double click on the choice: in a low window the question can come under its second press.)
+            if (e.detail > 1) return
             change(setting, value, { sure: true, left })
             focusRow(setting.key)
           }}
@@ -78,10 +81,30 @@ function Sure({ setting, value, left }: { setting: Setting; value: Value; left?:
   )
 }
 
+/** Another's sentence, with one full stop. */
+const ended = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`)
+
+/** What was chosen and could not be saved, and why. */
+function Refused({ setting, now }: Pick<RowProps, 'setting' | 'now'>) {
+  const failed = useSaves(s => s.failed[setting.key])
+  if (!failed) return null
+  // (As administrator Full access is never taken: no other try can do it.)
+  const never = opensAll(setting, failed.value) && now.settings?.elevated
+  return (
+    <p className="st-bad">
+      Not saved: {ended(failed.why)} You chose {ended(wordOf(setting, failed.value, now))}{' '}
+      {!never && (
+        <button type="button" className="link-btn" onClick={() => change(setting, failed.value)}>
+          Try again
+        </button>
+      )}
+    </p>
+  )
+}
+
 /** Under a row's name: what it does - or what is wrong with it, first. */
 function Lines({ setting, value, values, now, around }: RowProps & { value: Value | undefined }) {
   const typed = useSaves(s => s.typed[setting.key])
-  const failed = useSaves(s => s.failed[setting.key])
   const unread = useOwn(s => (setting.path ? s.failed[setting.path] : undefined))
   const wrong = wrongOf(setting, typed)
   const off = setting.off?.(values, now, around)
@@ -100,17 +123,10 @@ function Lines({ setting, value, values, now, around }: RowProps & { value: Valu
         )}
         {note && <p className="st-bad">{note}</p>}
       </div>
-      {failed && (
-        <p className="st-bad">
-          Not saved: {failed.why}. You chose {wordOf(setting, failed.value, now)}.{' '}
-          <button type="button" className="link-btn" onClick={() => change(setting, failed.value)}>
-            Try again
-          </button>
-        </p>
-      )}
+      <Refused setting={setting} now={now} />
       {unread && path && (
         <p className="st-bad" role="alert">
-          It could not be read: {unread}.{' '}
+          It could not be read: {ended(unread)}{' '}
           <button type="button" className="link-btn" onClick={() => void readOwn(path)}>
             Try again
           </button>

@@ -8,7 +8,7 @@ import { type RowProps, SettingRow } from './SettingRow'
 import { useSaves, wrongOf } from './saves'
 import { type Setting, wordOf } from './setting'
 import { times } from '../sections/said'
-import { isYours } from './values'
+import { hasWords, isYours } from './values'
 import { SENTENCES } from './words'
 
 export interface BodyProps extends Omit<RowProps, 'setting' | 'lit'> {
@@ -148,7 +148,7 @@ export function Found({
     ? []
     : PARTS.filter(
         one =>
-          `${one.name} ${one.words}`.toLowerCase().includes(words.toLowerCase()) &&
+          hasWords(`${one.name} ${one.words} ${nameOf(one.section)}`, words) &&
           (project || one.name !== 'Slash commands'),
       )
   const count = found.length + parts.length
