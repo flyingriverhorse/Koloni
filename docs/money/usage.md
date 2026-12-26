@@ -39,8 +39,11 @@ from the record.
 what is left: a full jar is unused, an empty one is used up, and says when it refills.
 
 - A plan's large jar is its main limit, such as the week. The small ones beside it are its other limits, such as 5 hours.
-- A jar with no honey, a dashed line and **Not read, so no level** was not read, or too long ago to say. KOLONİ guesses no
-  level, and does not say when a plan will run out.
+- A jar with no honey and a dashed line has no level that is known now, and says why: **Not read**, **Read too long ago to
+  say**, **Filled again since it was read**, or **Its CLI names no limit**, as with a Copilot plan that has none. KOLONİ
+  guesses no level, and does not say when a plan will run out.
+- **Not read just now, last read 3 h ago**: the last **Check now** failed. The honey is the last reading's.
+- A CLI on a model server of your own is on no plan, so it has no jar.
 - An API that says its rate limits or its balance has a line under the shelf.
 
 **Day by day** shows the last 30 days, whatever the period. A day that ran with nothing known has a dashed stub.
@@ -56,7 +59,7 @@ what is left: a full jar is unused, an empty one is used up, and says when it re
 it was read, a day's numbers, a chat with **Open chat**, a model with its price. **‹ Summary** goes back.
 
 The summary is of the period you choose (**Today**, **7 days**, **This month**, **30 days** or **All**), for **This project**
-or **All projects**: a sentence or two (what was spent, which plan has the least left, and how many plans were not read), then
+or **All projects**: a sentence or two (what was spent, which plan has the least left, and which plans that is not known of), then
 **Answers**, **Tokens sent**, **Tokens written** and **Cost**. With **This project** it also has:
 
 - how many decisions were made for you, with **Open in Work** ([Decisions](../use/decisions.md));

@@ -4,7 +4,7 @@ import { inNearest } from './budgetText'
 import { money, unitsSaid } from './cost'
 import { windowName } from './limitsText'
 import { type Period, WHEN } from './period'
-import type { Plan } from './plans'
+import { onServer, type Plan } from './plans'
 import { capital } from './view'
 
 export type ModelRow = Usage['by_model'][number]
@@ -27,6 +27,10 @@ export const STARTERS: Record<Start['started_by'], string> = {
   trigger: 'A trigger, with nobody watching',
   koloni: 'KOLONİ itself',
 }
+
+/** How many agents worked in some answers, and - of a model or a day - agents and KOLONİ's own requests together. */
+export const agentsIn = (n: number) => `${n === 1 ? '1 agent' : `${count(n)} agents`} worked in them`
+export const agentsAnd = (n: number) => (n === 1 ? '1 agent or request' : `${count(n)} agents and requests`)
 
 /** A starter in a line: "3 answers to your messages", "2 requests by KOLONİ itself" (these are in no message). */
 export const started = (row: Start) =>
@@ -70,15 +74,17 @@ export function tokensShortly(row: Measured): string {
 export const mostFirst = <T extends Measured>(rows: T[], by: By): T[] =>
   [...rows].sort((a, b) => (valueOf(b, by) ?? -1) - (valueOf(a, by) ?? -1))
 
-/** Whether a model's work is on a plan: a subscription's, or an API key that is one. */
+/** Whether a model's work is on a plan: a subscription's, or an API key that is one - not a CLI on your own server. */
 export function onPlan(row: ModelRow, providers: Provider[]): boolean {
   const provider = providers.find(p => p.id === row.provider_id)
-  return Boolean(provider && (paidOf(provider) === 'subscription' || provider.plan))
+  if (!provider || onServer(provider)) return false
+  return paidOf(provider) === 'subscription' || Boolean(provider.plan)
 }
 
-/** Whether all that has no cost in these rows is a plan's work: a day or a chat with no cost then ran on plans alone. */
+/** Whether all that has no cost in these rows is a plan's work: a day or a chat with no cost then ran on plans alone. A
+ *  priced model some of whose agents did not report everything could be what it ran on: its cost is not known then. */
 export const restOnPlans = (rows: ModelRow[], providers: Provider[]) =>
-  currenciesOf(rows).size < 2 && rows.every(row => row.cost || onPlan(row, providers))
+  currenciesOf(rows).size < 2 && rows.every(row => onPlan(row, providers) || (row.cost && row.unknown_agents === 0))
 
 /** What a model's row says in its Cost cell where it has no cost: "plan" for a subscription's, "–" else; what its CLI
  *  says it spent beside either (`unitsSaid`). */
@@ -95,25 +101,35 @@ export function dayWords(row: Usage['by_day'][number] | undefined, by: By, plans
   return tokensOf(row) === null ? 'nothing reported' : `${tokensShortly(row)} tokens`
 }
 
-/** The plan with the least left of those read, for the page's sentence, and how many were not read: they could have less.
- *  Null: no plan, or none asked yet. */
+const listed = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/** The plan with the least left of those known, for the page's sentence; then whose main limit is not known now, and how
+ *  many were not read: those could have less. Null: nothing to say (no plan, none asked yet, or none with a limit). */
 export function plansSaid(plans: Plan[]): string | null {
   // (A provider switched off runs nothing: what is left there is on the shelf alone.)
   const asked = plans.filter(plan => plan.told !== undefined && plan.provider.enabled !== false)
-  if (!asked.length) return null
-  const read = asked.filter(plan => plan.levels.some(level => level.left !== null))
-  const least = read
+  const unread = asked.filter(plan => plan.unread).length
+  const dark = asked.filter(plan => !plan.unread && plan.levels[0]?.left === null)
+  const known = asked.filter(plan => plan.levels.some(level => level.left !== null))
+  const least = known
     .flatMap(({ provider, levels }) => levels.map(level => ({ provider, ...level })))
     .filter(level => level.left !== null)
     .sort((a, b) => a.left! - b.left!)[0]
-  if (!least) return 'What is left of your plans is not known.'
-  const what = `${least.left}% of ${windowName(least.w)}`
-  const said =
-    read.length === 1
-      ? `${least.provider.name} has ${what} left.`
-      : `${least.provider.name} has the least left: ${what}.`
-  const unread = asked.length - read.length
-  return unread ? `${said} ${unread === 1 ? '1 plan was' : `${unread} plans were`} not read.` : said
+  if (!least && unread) return 'What is left of your plans is not known.'
+  const what = least && `${least.left}% of ${windowName(least.w)}`
+  return (
+    [
+      least &&
+        (known.length === 1
+          ? `${least.provider.name} has ${what} left.`
+          : `${least.provider.name} has the least left: ${what}.`),
+      dark.length > 0 &&
+        `What is left of ${listed.format(dark.map(({ provider, levels }) => `${windowName(levels[0].w)} on ${provider.name}`))} is not known.`,
+      unread > 0 && `${unread === 1 ? '1 plan was' : `${unread} plans were`} not read.`,
+    ]
+      .filter(Boolean)
+      .join(' ') || null
+  )
 }
 
 /**
@@ -145,7 +161,7 @@ export function summarySentence({
         ? 'No agent reported usage today.'
         : 'No agent ran in this period.'
       : cost !== '–'
-        ? `${when} ${cost.replace(/≥ /g, 'at least ').replace(/≈ /g, 'about ')} was spent.`
+        ? `${when} ${cost.replace(/≥ /g, 'at least ').replace(/≈ /g, 'about ').replace(/< /g, 'less than ')} was spent.`
         : plansOnly
           ? `${when} everything ran on your plans, so no money was counted.`
           : `${when} no money was counted: what ran was on a plan, had no price or reported nothing.`

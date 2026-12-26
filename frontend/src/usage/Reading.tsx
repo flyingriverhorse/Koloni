@@ -2,8 +2,17 @@ import type { Budget, Provider, Usage } from '../api/types'
 import { RowFacts } from './Facts'
 import { pricedModels } from './PriceForm'
 import type { Plan } from './plans'
-import { BudgetReading, HowReading, ModelReading, PlanReading, type Prices, PricesReading, Title } from './Readings'
-import { restOnPlans, STARTERS } from './usageText'
+import {
+  BudgetReading,
+  HowReading,
+  ModelReading,
+  NOT_KNOWN,
+  PlanReading,
+  type Prices,
+  PricesReading,
+  Title,
+} from './Readings'
+import { agentsAnd, agentsIn, restOnPlans, STARTERS } from './usageText'
 import { money } from './cost'
 import type { useLimits } from './useLimits'
 import { capital, type Open, same, type View } from './view'
@@ -15,6 +24,8 @@ interface Props {
   usage?: Usage
   nameOf: (projectId: string | null) => string
   when: string
+  /** Whether it is every project's usage, not one's. */
+  everywhere: boolean
   /** The 30 days of the strip. */
   days?: Usage
   plans: Plan[]
@@ -29,14 +40,20 @@ interface Props {
 }
 
 /** A chat's numbers in the period, and the way to it. */
-function ChatReading({ view, row, when, onOpenChat }: Pick<Props, 'view' | 'when' | 'onOpenChat'> & { row?: Spent }) {
+function ChatReading({
+  view,
+  usage,
+  row,
+  when,
+  onOpenChat,
+}: Pick<Props, 'view' | 'usage' | 'when' | 'onOpenChat'> & { row?: Spent }) {
   return (
     <>
       <Title under={`${view.where}. ${capital(when)}`}>{view.name}</Title>
       {row ? (
-        <RowFacts row={row} worked={`${row.numbers.agents} agents worked in them`} cost={row.costText} />
+        <RowFacts row={row} worked={agentsIn(row.numbers.agents)} cost={row.costText} />
       ) : (
-        <p className="usage-note">Nothing ran in it in this period.</p>
+        <p className="usage-note">{usage ? 'Nothing ran in it in this period.' : NOT_KNOWN}</p>
       )}
       <div className="usage-acts">
         <button type="button" className="btn btn-primary btn-small" onClick={() => onOpenChat(view.id!)}>
@@ -59,24 +76,24 @@ function DayReading({ id, days, providers }: { id: string; days?: Usage; provide
       {row ? (
         <RowFacts
           row={{ numbers: row, cost: row.cost }}
-          worked={`${row.agents} agents and requests`}
+          worked={agentsAnd(row.agents)}
           cost={row.cost ? money(row.cost) : plan ? 'plan' : '–'}
         />
       ) : (
-        <p className="usage-note">Nothing ran on this day.</p>
+        <p className="usage-note">{days ? 'Nothing ran on this day.' : 'What ran on this day could not be read.'}</p>
       )}
     </>
   )
 }
 
-function WhoReading({ view, row, when }: { view: View; row?: Spent; when: string }) {
+function WhoReading({ view, usage, row, when }: Pick<Props, 'view' | 'usage' | 'when'> & { row?: Spent }) {
   return (
     <>
       <Title under={capital(when)}>{STARTERS[view.id as keyof typeof STARTERS]}</Title>
       {row ? (
-        <RowFacts row={row} worked={`${row.numbers.agents} agents worked in them`} cost={row.costText} />
+        <RowFacts row={row} worked={agentsIn(row.numbers.agents)} cost={row.costText} />
       ) : (
-        <p className="usage-note">Nothing ran in this period.</p>
+        <p className="usage-note">{usage ? 'Nothing ran in this period.' : NOT_KNOWN}</p>
       )}
       {view.id === 'koloni' && (
         <p className="usage-note">Requests in no message, such as the day in words or an expert’s guide.</p>
@@ -87,7 +104,7 @@ function WhoReading({ view, row, when }: { view: View; row?: Spent; when: string
 
 /** A model's rows in the period: the one pressed, or, from the prices (a model alone), one of each provider it ran on. */
 const ranAs = (spent: ReturnType<typeof spentOf> | null | undefined, view: View & { of: 'model' }) =>
-  (spent?.models ?? []).filter(({ view: ran }) =>
+  spent?.models.filter(({ view: ran }) =>
     view.provider === undefined ? ran.of === 'model' && ran.model === view.model : same(ran, view),
   )
 
@@ -103,6 +120,7 @@ export function Reading(props: Props) {
           plan={plans.find(one => one.provider.id === view.id)}
           at={limits.at}
           rows={spent?.models.filter(row => 'provider' in row.view && row.view.provider === view.id) ?? []}
+          everywhere={props.everywhere}
           when={when}
           checking={limits.checking}
           onCheck={limits.check}
@@ -121,7 +139,7 @@ export function Reading(props: Props) {
     case 'chat':
       return <ChatReading {...props} row={spent?.chats.find(row => same(row.view, view))} />
     case 'who':
-      return <WhoReading view={view} row={spent?.who.find(row => same(row.view, view))} when={when} />
+      return <WhoReading view={view} usage={usage} row={spent?.who.find(row => same(row.view, view))} when={when} />
     case 'model':
       return (
         <ModelReading

@@ -16,8 +16,11 @@ export interface Near {
   text: string
 }
 
+/** What is left of a share used, in whole percents: 0 only once all of it is used - 6 of 1,500 left are 1%. */
+export const leftOf = (used: number) => (used >= 100 ? 0 : Math.max(1, 100 - Math.round(used)))
+
 /**
- * What is left of a window at `at`, in whole percents (rounded as the Models cards round it); null where that is not
+ * What is left of a window at `at`, in whole percents (`leftOf`); null where that is not
  * known: not said, reset since it was read, or read longer ago than the window lasts - a day, where its length is not
  * known (as llm/limits.py `plan_used`).
  */
@@ -25,8 +28,16 @@ export function leftNow(w: Window, limits: Limits, at: number): number | null {
   const read = w.read_at ?? limits.read_at
   if (limits.unknown || w.stale || w.used_percent === null || !read) return null
   if (at - Date.parse(read) >= (w.minutes ?? 1440) * 60000) return null
-  return Math.max(0, 100 - Math.round(w.used_percent))
+  return leftOf(w.used_percent)
 }
+
+/** Why nothing is known now of a window that was read (`leftNow` null). */
+export const darkWords = (w: Window) =>
+  w.stale
+    ? 'Filled again since it was read'
+    : w.used_percent === null
+      ? 'How much is left was not said'
+      : 'Read too long ago to say'
 
 /** The windows used to NEAR_AT% or more now; one of which nothing is known now never is. */
 export const nearOf = (limits: Limits, at = Date.now()): Window[] =>
@@ -39,7 +50,7 @@ export const stepsDown = (w: Window) =>
 
 /** What the bell's note says of a window near its limit, or at it. */
 export function nearWords(provider: string, w: Window): string {
-  const left = Math.max(0, 100 - Math.round(w.used_percent!))
+  const left = leftOf(w.used_percent!)
   return `${provider} is ${left ? 'near' : 'at'} its limit: ${left}% left of ${windowName(w)}${w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''}`
 }
 

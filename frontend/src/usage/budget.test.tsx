@@ -96,6 +96,13 @@ test('Usage has the month’s budget as a jar of what is left, and all of it in 
   expect(screen.getByRole('meter', { name: 'Monthly budget left' })).toHaveAttribute('aria-valuenow', '0')
   await userEvent.click(screen.getByRole('button', { name: '‹ Summary' }))
   expect(reading()).toHaveTextContent('This month’s budget is spent: new work asks you first.')
+  // By next to nothing, or by nobody knows how much: never "0.00".
+  rerender(page(spend({ spent: 12.00001, share: 1.000001, over: true })))
+  expect(jar()).toHaveTextContent('Over by less than 0.0001 USD')
+  rerender(page(spend({ spent: 12.00001, share: 1.000001, over: true, at_least: true })))
+  expect(jar()).toHaveTextContent('Over, by how much is not known')
+  rerender(page(spend({ spent: 11.99999, share: 0.999999, at_least: true })))
+  expect(jar()).toHaveTextContent('≤ 0.0001USD left')
   // A spend known only in part is the least it was: what is left is the most.
   rerender(page(spend({ at_least: true })))
   expect(jar()).toHaveAccessibleName(/^Monthly budget\. at most 1\.50 of 12 USD left/)

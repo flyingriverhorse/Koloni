@@ -187,6 +187,26 @@ test('the models can be priced though no agent ran, and a refused price says why
   expect(onLoad).toHaveBeenCalledTimes(2)
 })
 
+test('with the usage not read a model can still be priced, and nothing is said of what it ran', async () => {
+  show({ onLoad: vi.fn().mockRejectedValue({ detail: 'down' }) })
+  expect(await screen.findByText('The usage could not be read.')).toBeInTheDocument()
+  await openPrice('claude-haiku-5-5')
+  expect(reading().getByRole('form', { name: 'Its price' })).toBeInTheDocument()
+  expect(reading().getByText('What ran in this period could not be read.')).toBeInTheDocument()
+  expect(reading().queryByText('It did not run in this period.')).toBeNull()
+})
+
+test('a plan says whose use it lists, and one agent is one', async () => {
+  show()
+  await userEvent.click(await screen.findByRole('tab', { name: 'Models' }))
+  await userEvent.click(screen.getByRole('button', { name: /^claude-fable-5 Claude Code/ }))
+  expect(reading().getByText('1 agent or request')).toBeInTheDocument()
+  await press('See what is left of Claude Code')
+  expect(reading().getByRole('heading', { name: 'What used it in this project, today' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'All projects' }))
+  expect(await reading().findByRole('heading', { name: 'What used it in KOLONİ, today' })).toBeInTheDocument()
+})
+
 test('without the price handlers the page has no way to prices, and with nothing to list it says so', async () => {
   const onLoad = vi.fn().mockResolvedValue(nothing)
   const { unmount } = show({ onLoad, providers: [cli], onPrice: undefined, onRemovePrice: undefined })

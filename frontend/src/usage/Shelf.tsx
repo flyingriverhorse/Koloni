@@ -4,7 +4,7 @@ import { cents } from '../shell/tokens'
 import { apiLine, limitName, limitWord, onCredits, readAgo, balance, refills, stepsDown } from './limitsText'
 import { Jar, JarColours, type JarProps } from './Jar'
 import type { Plan } from './plans'
-import { budgetLeft, capital, type Open, same, toGo, type View } from './view'
+import { atMost, budgetLeft, capital, type Open, overBy, same, toGo, type View } from './view'
 
 /** A plan or the budget on the shelf: its jars, and what is said under them. */
 interface Item {
@@ -26,13 +26,17 @@ function creditsLine(limits: Limits): string | null {
   return left && Number(left) !== 0 ? `${balance(left)} credits beside it` : null
 }
 
-function planLines({ told, levels, near, past }: Plan, at: number): Item['lines'] {
+function planLines({ told, levels, dark, unread, near, past }: Plan, at: number): Item['lines'] {
   if (told === undefined) return [{ text: 'Reading…' }]
   const main = levels[0]
   const credits = typeof told === 'object' && creditsLine(told)
+  const failed = typeof told === 'object' && told.failed
   const spent = levels.filter(level => level.left === 0)
   return [
-    ...(main?.left == null ? [{ text: 'Not read, so no level', hot: true }] : []),
+    ...(failed
+      ? [{ text: `Not read just now${told.read_at ? `, last ${readAgo(told.read_at)}` : ''}`, hot: true }]
+      : []),
+    ...(dark ? [{ text: `${dark}, so no level`, hot: unread }] : []),
     ...spent.map(({ w }) => ({
       text: `${limitName(w)} used up${w.resets_at ? `, refills ${refills(w.resets_at, at)}` : ''}`,
       hot: true,
@@ -68,9 +72,8 @@ function planItem(plan: Plan, at: number): Item {
 /** A month with a budget: the money left. A spend known only in part is the least it was: what is left is the most. */
 function monthItem(budget: Budget, { left, of, whole, currency }: NonNullable<ReturnType<typeof budgetLeft>>): Item {
   const most = budget.at_least && left > 0
-  const amount = left < 1000 ? cents(left) : Math.floor(left).toLocaleString('en-US')
-  const over =
-    left < 0 ? `Over by ${budget.at_least ? 'at least ' : ''}${cents(-left)} ${currency}` : 'All of it is spent'
+  const said = atMost(cents(Math.max(left, 0)), most)
+  const over = left < 0 ? `Over${overBy(budget, left)}` : 'All of it is spent'
   return {
     view: { of: 'budget' },
     name: 'Monthly budget',
@@ -78,11 +81,11 @@ function monthItem(budget: Budget, { left, of, whole, currency }: NonNullable<Re
       {
         large: true,
         left: Math.max(0, (left / of) * 100),
-        big: left > 0 ? `${most ? '≤ ' : ''}${amount}` : '0',
+        big: left <= 0 ? '0' : `${most ? '≤ ' : ''}${left < 1000 ? said : Math.floor(left).toLocaleString('en-US')}`,
         word: `${currency.slice(0, 5)} left`,
       },
     ],
-    said: `${most ? 'at most ' : ''}${cents(Math.max(left, 0))} of ${whole} left`,
+    said: `${most ? 'at most ' : ''}${said} of ${whole} left`,
     lines: budget.over
       ? [{ text: over, hot: true }, { text: 'New work asks you first' }]
       : [...(budget.warn ? [{ text: 'Near its limit', hot: true }] : []), { text: `of ${whole}, ${toGo()}` }],
@@ -164,8 +167,8 @@ export function Shelf({
               </span>
               <span className="usage-jar-words">
                 <b>{item.name}</b>
-                {item.lines.map(line => (
-                  <span key={line.text} className={line.hot ? 'usage-hot' : undefined}>
+                {item.lines.map((line, nth) => (
+                  <span key={nth} className={line.hot ? 'usage-hot' : undefined}>
                     {line.text}
                   </span>
                 ))}

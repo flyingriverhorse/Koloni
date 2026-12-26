@@ -163,6 +163,7 @@
   font-size: var(--text-note);
   line-height: 1.45;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .usage-jar-words b {
@@ -713,13 +714,27 @@
     display: none;
   }
 
+  /* (Two plans to a row, each with two jars; one with more takes the row, and its jars shrink to it. Its words give no width.) */
   .usage-jar {
-    flex-basis: 50%;
+    flex-basis: auto;
+    min-width: 50%;
+    max-width: 100%;
   }
 
-  /* (Two plans to a row, each with two jars.) */
+  .usage-jar-words {
+    box-sizing: border-box;
+    width: 0;
+    min-width: 100%;
+  }
+
   .usage-stand {
     zoom: 0.8;
+  }
+
+  .usage-stand svg {
+    flex: 0 1 auto;
+    min-width: 0;
+    height: auto;
   }
 
   .usage-strip {

@@ -9,7 +9,10 @@ type Cost = Usage['by_model'][number]['cost']
  */
 export function money(cost: Cost) {
   if (typeof cost?.amount !== 'number') return '–'
-  return `${cost.at_least ? '≥' : '≈'} ${cents(cost.amount)} ${cost.currency}`
+  const amount = cents(cost.amount)
+  // (Next to nothing, where a part is not known, is at least nothing.)
+  if (amount.startsWith('<')) return `${cost.at_least ? '≥ 0.00' : amount} ${cost.currency}`
+  return `${cost.at_least ? '≥' : '≈'} ${amount} ${cost.currency}`
 }
 
 /**

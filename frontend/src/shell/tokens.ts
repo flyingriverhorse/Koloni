@@ -86,9 +86,12 @@ export function cached({
   return `${show(read)} read again from the cache${written === null ? '' : ` · ${show(written)} written to it`}`
 }
 
-/** An amount of money: two decimals, thousands set apart; below a hundredth up to four, for it would read as nothing. */
+/** An amount of money: two decimals, thousands set apart; below a hundredth up to four, and less than that is
+ *  said so: neither reads as nothing. */
 export const cents = (amount: number) =>
-  amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: amount < 0.01 ? 4 : 2 })
+  amount > 0 && amount < 0.0001
+    ? '< 0.0001'
+    : amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: amount < 0.01 ? 4 : 2 })
 
 /** What Claude Code says a run cost at list prices - its worth, not money billed; null where it said none. */
 export function listed(cost: number | null | undefined, atLeast = false): string | null {

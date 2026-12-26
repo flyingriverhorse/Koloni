@@ -8,7 +8,7 @@ import { daysLeft } from './budgetText'
 import { since } from './period'
 import { plansOf } from './plans'
 import { UsagePage } from './UsagePage'
-import { plansSaid, short, summarySentence } from './usageText'
+import { costWords, plansSaid, restOnPlans, short, summarySentence } from './usageText'
 import { HOME } from './view'
 
 // Usage's words and lists: the summary in a sentence, the plans' levels, the strip of days, where it went, "plan" for a
@@ -114,8 +114,21 @@ test('the plan with the least left is said of those read, then how many were not
     'Claude Code has the least left: 38% of the week. 1 plan was not read.',
   )
   const dark = { a: limits([window(null, { stale: true })]), c: limits([], { unknown: 'no' }) }
-  expect(said({ ...dark, b: full.b })).toBe('Claude Code has 38% of the week left. 2 plans were not read.')
+  // one that was read and whose main limit is not known now is named
+  expect(said({ ...dark, b: full.b })).toBe(
+    'Claude Code has 38% of the week left. What is left of the week on Codex is not known. 1 plan was not read.',
+  )
   expect(said({ ...dark, b: 'away' })).toBe('What is left of your plans is not known.')
+  const half = limits([window(null, { stale: true }), window(20, { minutes: 300 })])
+  expect(said({ a: half }, [three[0]])).toBe(
+    'Codex has 80% of 5 hours left. What is left of the week on Codex is not known.',
+  )
+  expect(said({ a: dark.a }, [three[0]])).toBe('What is left of the week on Codex is not known.')
+  // one that names no limit has nothing to miss; one whose reading failed with nothing known left was not read
+  const free = limits([], { unknown: "Copilot's answer says nothing of a limited plan" })
+  expect(said({ ...full, c: free })).toBe('Claude Code has the least left: 38% of the week.')
+  expect(said({ a: free }, [three[0]])).toBeNull()
+  expect(said({ a: { ...dark.a, failed: 'no answer' } }, [three[0]])).toBe('What is left of your plans is not known.')
   // one switched off runs nothing: it is not missed
   expect(said({ ...full, c: 'away' }, [three[0], three[1], cli('c', 'agy', { enabled: false })])).toBe(
     'Claude Code has the least left: 38% of the week.',
@@ -140,8 +153,9 @@ test('a plan’s main limit is the whole account’s longest; one of none has no
     ['seven_day_fable', 3],
   ])
   expect([three.near, three.past]).toEqual([true, false])
-  // used up is no longer near it
-  expect([plan([window(99.6)]).near, plan([window(100), window(95, { minutes: 300 })]).near]).toEqual([false, true])
+  // used up is no longer near it; a little left is not used up
+  expect([plan([window(100)]).near, plan([window(100), window(95, { minutes: 300 })]).near]).toEqual([false, true])
+  expect([99.6, 99.99, 100].map(used => plan([window(used)]).levels[0].left)).toEqual([1, 1, 0])
   // one model's week does not send the plan's picks a tier lower
   expect(plan([window(97, { name: 'seven_day_fable' }), window(79.9)], 80).past).toBe(false)
   expect(plan([window(80)], 80).past).toBe(true)
@@ -258,7 +272,7 @@ const talk = (id: string, title: string, over: Partial<Usage['by_conversation'][
 const usd = (amount: number) => ({ amount, currency: 'USD' })
 const asRead: Usage = {
   by_model: [
-    row({ provider_id: 'x', cost: usd(19.57) }),
+    row({ provider_id: 'x', cost: { ...usd(19.57), at_least: true }, unknown_agents: 1 }),
     row({ provider_id: 'cc', provider_name: 'Claude Code', model_id: 'opus', input_tokens: 9000 }),
   ],
   by_conversation: [
@@ -266,12 +280,29 @@ const asRead: Usage = {
     talk('b', 'Plan only', { input_tokens: 9000 }),
     talk('c', 'Report export', { cost: usd(9.4) }),
     talk('d', 'Reset', { cost: usd(4.02) }),
-    talk('e', 'Silent', { input_tokens: null, output_tokens: null }),
+    talk('e', 'Silent', { input_tokens: null, output_tokens: null, unknown_agents: 1 }),
     talk('f', 'Last', { input_tokens: 5, project_id: null }),
   ],
   by_start: [],
   by_day: [],
 }
+test('"plan" is said only of what no priced or unpriced model could have run', () => {
+  const providers = [
+    { id: 'cc', name: 'Claude Code', kind: 'claude_cli' },
+    { id: 'own', name: 'Own', kind: 'codex_cli', base_url: 'http://localhost:1234/v1' },
+    { id: 'x', name: 'Paid', kind: 'openai_compat' },
+    { id: 'key', name: 'Key', kind: 'openai_compat', plan: true },
+  ] as Provider[]
+  const on = (provider_id: string | null, over = {}) => row({ provider_id, ...over })
+  expect(restOnPlans([on('cc'), on('key'), on('x', { cost: usd(1) })], providers)).toBe(true)
+  expect(restOnPlans([on('cc', { unknown_agents: 1 })], providers)).toBe(true)
+  expect(restOnPlans([on('x', { cost: usd(1), unknown_agents: 1 })], providers)).toBe(false)
+  expect(restOnPlans([on('cc'), on('x')], providers)).toBe(false)
+  expect(restOnPlans([on('own')], providers)).toBe(false)
+  expect(restOnPlans([on(null)], providers)).toBe(false)
+  expect(costWords(on('own'), providers)).toBe('–')
+})
+
 const show = (read: Usage, onOpen = vi.fn()) =>
   render(
     <UsagePage
@@ -293,11 +324,12 @@ test('where it went: the most first by tokens or by money, five of them, then al
   await screen.findByRole('tab', { name: 'Chats' })
   // by tokens; what reported nothing last, with a dash and no bar
   expect(listed()).toEqual([
-    'Plan only 9k tokens plan',
+    // (A chat with no cost may be of the priced model that did not report everything: not "plan".)
+    'Plan only 9k tokens –',
     'Login 11 tokens ≈ 6.15 USD',
     'Report export 11 tokens ≈ 9.40 USD',
     'Reset 11 tokens ≈ 4.02 USD',
-    'Last 6 tokens plan',
+    'Last 6 tokens –',
   ])
   await userEvent.click(screen.getByRole('button', { name: 'Money' }))
   expect(listed().slice(0, 3)).toEqual([
@@ -307,7 +339,7 @@ test('where it went: the most first by tokens or by money, five of them, then al
   ])
   await userEvent.click(screen.getByRole('button', { name: 'Show all 6' }))
   expect(listed()).toHaveLength(6)
-  const silent = screen.getByRole('button', { name: 'Silent – tokens plan' })
+  const silent = screen.getByRole('button', { name: 'Silent – tokens –' })
   expect(silent.querySelector('.usage-share i')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Show the first 5' }))
   expect(listed()).toHaveLength(5)
@@ -343,7 +375,7 @@ test('costs in two currencies are never compared or added: no Money to choose, t
   expect(listed()[0]).toMatch(/^Plan only/)
   // what has no cost is then not known to be a plan's
   expect(listed()[0]).toMatch(/–$/)
-  expect(screen.getByText('≈ 19.57 USD + ≈ 2.00 EUR')).toBeInTheDocument()
+  expect(screen.getByText('≥ 19.57 USD + ≈ 2.00 EUR')).toBeInTheDocument()
 })
 
 test('with no cost at all there is no Money to choose; work on plans alone says so', async () => {

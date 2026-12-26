@@ -15,6 +15,7 @@ import {
   currenciesOf,
   type ModelRow,
   plansSaid,
+  agentsIn,
   restOnPlans,
   started,
   summarySentence,
@@ -109,7 +110,7 @@ function Totals({
         [
           'Answers',
           count(usage.by_start.reduce((n, row) => n + row.runs, 0)),
-          `${agents === 1 ? '1 agent' : `${count(agents)} agents`} worked in them`,
+          agentsIn(agents),
           itself && started(itself),
         ],
         [
@@ -304,6 +305,29 @@ function Summary({
   )
 }
 
+/** The summary, or that there is none to read: a model can be priced all the same. */
+function Opening({
+  reading,
+  error,
+  ...rest
+}: Omit<Parameters<typeof Summary>[0], 'reading'> & { reading: PeriodRead | null; error: string | null }) {
+  if (reading) return <Summary reading={reading} {...rest} />
+  return (
+    <>
+      <p className="muted">{error ? 'The usage could not be read.' : 'Reading the usage…'}</p>
+      {error && rest.prices.onPrice && (
+        <button
+          type="button"
+          className="usage-open"
+          onClick={event => rest.onOpen({ of: 'prices' }, event.currentTarget)}
+        >
+          Set prices
+        </button>
+      )}
+    </>
+  )
+}
+
 /** What the project's record adds to its usage: its day under Today, and the period's decisions. */
 const OfProject = ({ period, today, decisions }: { period: Period } & Pick<Props, 'today' | 'decisions'>) => (
   <>
@@ -492,18 +516,15 @@ export function UsagePage({
         <section ref={place} tabIndex={-1} className="usage-read" aria-label="Reading">
           {/* (Kept under another reading: the day's words in it were paid for.) */}
           <div hidden={view.of !== 'home'}>
-            {reading ? (
-              <Summary
-                reading={reading}
-                prices={priceable}
-                providers={providers}
-                budget={ours}
-                plans={plans}
-                onOpen={open}
-              />
-            ) : (
-              <p className="muted">{error ? 'The usage could not be read.' : 'Reading the usage…'}</p>
-            )}
+            <Opening
+              reading={reading}
+              error={error}
+              prices={priceable}
+              providers={providers}
+              budget={ours}
+              plans={plans}
+              onOpen={open}
+            />
             {!everywhere && <OfProject period={period} today={today} decisions={decisions} />}
             <button type="button" className="usage-open" onClick={event => open({ of: 'how' }, event.currentTarget)}>
               How this is counted
@@ -520,6 +541,7 @@ export function UsagePage({
                 nameOf={nameOf}
                 days={days?.rows}
                 when={WHEN[shown.period]}
+                everywhere={everywhere}
                 plans={plans}
                 limits={limits}
                 budget={ours}

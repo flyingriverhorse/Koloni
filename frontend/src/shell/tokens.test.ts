@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import type { Run } from '../api/types'
 import { agent } from '../test-fixtures'
-import { cached, contextOf, spent, tokens } from './tokens'
+import { money } from '../usage/cost'
+import { cached, cents, contextOf, spent, tokens } from './tokens'
 
 const run = (input: number | null, output: number | null) => ({ input_tokens: input, output_tokens: output }) as Run
 
@@ -80,4 +81,10 @@ test('K-r152: a turn where some agents said no tokens says what was said, at lea
   // All said, or none: said as before.
   expect(partTokens(conv(said('a', 1, 2)), turn)).toBeNull()
   expect(partTokens(conv(said('a', null, null)), turn)).toBeNull()
+})
+
+test('an amount of money never reads as nothing where it is something', () => {
+  expect([0, 0.00004, 0.0018, 0.4667, 1234.5].map(cents)).toEqual(['0.00', '< 0.0001', '0.0018', '0.47', '1,234.50'])
+  expect(money({ amount: 0.00004, currency: 'USD' })).toBe('< 0.0001 USD')
+  expect(money({ amount: 0.00004, currency: 'USD', at_least: true })).toBe('≥ 0.00 USD')
 })

@@ -105,7 +105,7 @@ test('each plan has jars of what is left, and what is not known now has no honey
   )
   expect(await jar('Claude Code')).toHaveTextContent('1%5 hours–Limit')
   expect(honey(await jar('Claude Code'))).toEqual([true, false])
-  expect(await jar('agy')).toHaveAccessibleName('agy. Not read, so no level')
+  expect(await jar('agy')).toHaveAccessibleName('agy. Its CLI names no limit, so no level')
   expect(honey(await jar('agy'))).toEqual([false])
   // A model server that says nothing of its limits is not on the shelf. Opening the page asks nobody afresh.
   expect(screen.queryByText('Local')).not.toBeInTheDocument()
@@ -115,9 +115,9 @@ test('each plan has jars of what is left, and what is not known now has no honey
     ['k', false],
     ['a', false],
   ])
-  // A plan not read hides none that was: how many is said beside it.
   const reading = screen.getByRole('region', { name: 'Reading' })
-  expect(reading).toHaveTextContent('Claude Code has the least left: 1% of 5 hours. 1 plan was not read.')
+  expect(reading).toHaveTextContent('Claude Code has the least left: 1% of 5 hours.')
+  expect(reading).not.toHaveTextContent('not read')
 
   // Its reading: a bar for what is known now alone, why the other is not, the time it was read (89l) and from where.
   await open('Claude Code')
@@ -127,7 +127,7 @@ test('each plan has jars of what is left, and what is not known now has no honey
       .map(m => [m.getAttribute('aria-label'), m.getAttribute('aria-valuenow')]),
   ).toEqual([['Claude Code: 5 hours left', '1']])
   expect(reading).toHaveTextContent('Near its limit.')
-  expect(reading).toHaveTextContent('Not knownIt has filled again since it was read.')
+  expect(reading).toHaveTextContent('Not knownFilled again since it was read.')
   expect(reading).toHaveTextContent(`Read just now (${asOf(claude.read_at!)}), from its last run`)
   await open('Codex')
   expect(reading).toHaveTextContent('Plan: pro. Read 3 min ago')
@@ -201,19 +201,58 @@ test('a line shows where a plan’s picks go a tier lower: past it its jar and i
   expect(again).toHaveTextContent('Under 20% left, at the line, a model picked by tier on this plan is one tier lower.')
 })
 
+test('a jar with no level says the real reason; only a plan whose reading failed or is missing was "not read"', async () => {
+  const none = { name: 'premium requests', minutes: null, limit: 0, remaining: 0 }
+  const told: Record<string, Limits> = {
+    a: unknown("Copilot's answer says nothing of a limited plan"),
+    b: { ...codex, credits: null, windows: [week(null, none)] },
+    c: { ...codex, credits: null, windows: [week(null, { stale: true })] },
+    d: unknown('not read yet'),
+    e: unknown('a model server does not say what is left of a plan'),
+  }
+  const copilot = (id: string, name: string) => provider(id, name, 'copilot_cli')
+  show(
+    [
+      copilot('a', 'Unlimited'),
+      copilot('b', 'Free'),
+      provider('c', 'Reset', 'codex_cli'),
+      provider('d', 'New', 'codex_cli'),
+      { ...provider('e', 'Own server', 'codex_cli'), base_url: 'http://localhost:1234/v1' },
+    ],
+    async id => told[id],
+  )
+  await waitFor(async () =>
+    expect(await jar('Unlimited')).toHaveAccessibleName('Unlimited. Its CLI names no limit, so no level'),
+  )
+  expect(await jar('Free')).toHaveAccessibleName('Free. Premium requests: none on your plan, so no level')
+  expect(await jar('Reset')).toHaveAccessibleName('Reset. Week: not known. Filled again since it was read, so no level')
+  expect(await jar('New')).toHaveAccessibleName('New. Not read, so no level')
+  // A CLI on a model server of your own is on no plan.
+  expect(screen.queryByRole('button', { name: /^Own server/ })).toBeNull()
+})
+
+test('two limits of one name used up are each said', async () => {
+  const errors = vi.spyOn(console, 'error')
+  const group = { name: 'Gemini Models', resets_at: null }
+  show([provider('a', 'agy', 'agy_cli')], async () => ({ ...codex, windows: [week(100, group), week(100, group)] }))
+  await waitFor(async () => expect((await jar('agy')).textContent!.match(/used up/g)).toHaveLength(2))
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
+})
+
 test('a reading older than its window says nothing of now: no honey, no tier line, and why', async () => {
   const read_at = new Date(Date.now() - 8 * 86400000).toISOString()
   show([{ ...codexCli, step_down_at: 80 }], async () => ({ ...codex, read_at, windows: [week(90)] }))
   await waitFor(async () =>
     expect(await jar('Codex')).toHaveAccessibleName(
-      'Codex. Week: not known. Not read, so no level. 1,234.56 credits beside it',
+      'Codex. Week: not known. Read too long ago to say, so no level. 1,234.56 credits beside it',
     ),
   )
   expect((await jar('Codex')).querySelector('.jar-mark')).toBeNull()
   const reading = await open('Codex')
   expect(within(reading).queryByRole('meter')).toBeNull()
   expect(reading).toHaveTextContent('Week Not known')
-  expect(reading).toHaveTextContent('It was read too long ago to say.')
+  expect(reading).toHaveTextContent('Read too long ago to say.')
 })
 
 test('opening the page reads nothing afresh; "Check now" does, and a reading that fails says why', async () => {
@@ -235,13 +274,14 @@ test('opening the page reads nothing afresh; "Check now" does, and a reading tha
   await check()
   await waitFor(() => expect(reading).toHaveTextContent('Could not be read: the server is away'))
   await check()
-  await waitFor(() => expect(reading).toHaveTextContent('It has filled again since it was read.'))
+  await waitFor(() => expect(reading).toHaveTextContent('Filled again since it was read.'))
   // A reading that fails after a good one leaves the good one, with its time, and says so beside it.
   await check()
   await waitFor(() => expect(reading).toHaveTextContent('93% left'))
   expect(reading).toHaveTextContent(
     'Could not be read just now: Codex did not answer within 15 seconds. Last read 3 min ago',
   )
+  expect(await jar('Codex')).toHaveTextContent('Not read just now, last read 3 min ago')
   expect(onLimits.mock.calls.map(([, afresh]) => afresh)).toEqual([false, true, true, true, true])
 })
 

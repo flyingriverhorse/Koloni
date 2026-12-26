@@ -12,6 +12,7 @@ import {
   amount,
   asOf,
   balance,
+  darkWords,
   limitName,
   NEAR_AT,
   NONE_ON_PLAN,
@@ -20,10 +21,10 @@ import {
   refills,
   stepsDown,
 } from './limitsText'
-import type { Plan, Window } from './plans'
+import { onServer, type Plan, type Window } from './plans'
 import { PriceForm } from './PriceForm'
-import { short, tokensOf } from './usageText'
-import { budgetLeft, capital, type Open, toGo } from './view'
+import { agentsAnd, short, tokensOf } from './usageText'
+import { atMost, budgetLeft, capital, type Open, overBy, toGo } from './view'
 import type { Spent } from './Where'
 
 /** The top of a reading: what it is of, and a line under it. */
@@ -36,18 +37,10 @@ export function Title({ children, under }: { children: ReactNode; under?: ReactN
   )
 }
 
-/** Why nothing is known of a limit now: never a made-up number. */
-const unknownWords = (w: Window) =>
-  w.stale
-    ? 'It has filled again since it was read.'
-    : w.used_percent === null
-      ? 'How much is left was not said.'
-      : 'It was read too long ago to say.'
-
 /** What is said under a limit's bar. */
 const limitNotes = (w: Window, left: number | null, at: number) =>
   [
-    left === null ? unknownWords(w) : left === 0 ? 'Used up.' : w.used_percent! >= NEAR_AT && 'Near its limit.',
+    left === null ? `${darkWords(w)}.` : left === 0 ? 'Used up.' : w.used_percent! >= NEAR_AT && 'Near its limit.',
     typeof w.remaining === 'number' &&
       typeof w.limit === 'number' &&
       `${amount(w.remaining)} of ${amount(w.limit)} left.`,
@@ -129,11 +122,15 @@ function PlanNotes({ plan: { provider, told, step, past } }: { plan: Plan }) {
   )
 }
 
+/** What a reading says while the period's usage is not there: not that nothing ran. */
+export const NOT_KNOWN = 'What ran in this period could not be read.'
+
 /** A plan: each of its limits, when it was read, what its limits mean, and the models that used it in the period. */
 export function PlanReading({
   plan,
   at,
   rows,
+  everywhere,
   when,
   checking,
   onCheck,
@@ -145,6 +142,8 @@ export function PlanReading({
   at: number
   /** The models that ran on it in the period, the most first. */
   rows: Spent[]
+  /** Whether `rows` are of every project: said, for its jars are the whole account's. */
+  everywhere: boolean
   when: string
   checking: boolean
   onCheck?: () => void
@@ -176,7 +175,9 @@ export function PlanReading({
       </div>
       {rows.length > 0 && (
         <>
-          <h4>What used it, {when}</h4>
+          <h4>
+            What used it {everywhere ? 'in KOLONİ' : 'in this project'}, {when}
+          </h4>
           <Small
             rows={rows.map(row => ({
               key: row.view.id!,
@@ -235,8 +236,8 @@ function MonthReading({ budget, month }: { budget: Budget; month: NonNullable<Re
     <>
       <Title under="All of KOLONİ, every project">
         {left < 0
-          ? `Over this month’s budget by ${budget.at_least ? 'at least ' : ''}${cents(-left)} ${currency}`
-          : `${budget.at_least ? 'At most ' : ''}${cents(left)} ${currency} left this month`}
+          ? `Over this month’s budget${overBy(budget, left)}`
+          : `${budget.at_least ? 'At most ' : ''}${atMost(cents(left), Boolean(budget.at_least))} ${currency} left this month`}
       </Title>
       <div className="usage-limit">
         <p>
@@ -294,8 +295,8 @@ export function ModelReading({
   model: string | null
   /** Its provider now, where it is known. */
   provider?: Provider
-  /** Its numbers in the period: one of each provider it ran on. */
-  rows: Spent[]
+  /** Its numbers in the period: one of each provider it ran on; none where the usage could not be read. */
+  rows?: Spent[]
   when: string
   /** Whether it is among the models that can have a price (`pricedModels`). */
   priced: boolean
@@ -307,18 +308,19 @@ export function ModelReading({
   return (
     <>
       <Title
-        under={[rows.map(row => row.sub).join(' and ') || provider?.name, capital(when)].filter(Boolean).join('. ')}
+        under={[rows?.map(row => row.sub).join(' and ') || provider?.name, capital(when)].filter(Boolean).join('. ')}
       >
         <span className="mono">{modelName(model)}</span>
       </Title>
-      {rows.length === 0 && <p className="usage-note">It did not run in this period.</p>}
-      {rows.map(row => (
+      {!rows && <p className="usage-note">{NOT_KNOWN}</p>}
+      {rows?.length === 0 && <p className="usage-note">It did not run in this period.</p>}
+      {rows?.map(row => (
         <Fragment key={row.view.id}>
           {rows.length > 1 && <h4>{row.sub}</h4>}
-          <RowFacts row={row} worked={`${row.numbers.agents} agents and requests`} cost={row.costText} />
+          <RowFacts row={row} worked={agentsAnd(row.numbers.agents)} cost={row.costText} />
         </Fragment>
       ))}
-      {provider?.kind.endsWith('_cli') && (
+      {provider?.kind.endsWith('_cli') && !onServer(provider) && (
         <div className="usage-acts">
           <button
             type="button"
