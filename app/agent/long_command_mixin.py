@@ -48,9 +48,15 @@ class LongCommandMixin:
         a turn whose end a note may wake an answer after (`_users_chain`)."""
         return getattr(ctx.model, "command", "") == "codex" and self._users_chain(ctx.run_id)
 
-    def _long_command_on(self: "AgentRunner", ctx: Ctx, command_id: str, life: asyncio.Future):
-        """It runs on past its call (`CommandRunner.tells`): its end is waited for."""
-        task = asyncio.create_task(self._long_command(ctx, command_id, life))
+    def _long_command_on(
+        self: "AgentRunner",
+        ctx: Ctx,
+        command_id: str,
+        life: asyncio.Future,
+        goes_on: asyncio.Future,
+    ) -> None:
+        """It runs (`CommandRunner.tells`): its end is waited for."""
+        task = asyncio.create_task(self._long_command(ctx, command_id, life, goes_on))
         self._long_commands[command_id] = (ctx.run_id, task)
 
     def end_long_commands(self: "AgentRunner", of: str | None = None) -> None:
@@ -73,13 +79,18 @@ class LongCommandMixin:
         return [_line(session.get_one(Command, one).command, mask) for one in ids]
 
     async def _long_command(
-        self: "AgentRunner", ctx: Ctx, command_id: str, life: asyncio.Future
+        self: "AgentRunner",
+        ctx: Ctx,
+        command_id: str,
+        life: asyncio.Future,
+        goes_on: asyncio.Future,
     ) -> None:
         """Its end told: a note left and an answer woken for it. Stopped - by the user, by
-        stop_command, by KOLONİ closing -, it is told nobody: its row says how it ended."""
+        stop_command, by KOLONİ closing -, it is told nobody: its row says how it ended. Nor one
+        that ended within its call, which said so (`goes_on` False)."""
         try:
-            await asyncio.wait({life})
-            if life.cancelled() or self._closing:
+            await asyncio.wait({life, goes_on})
+            if not goes_on.result() or life.cancelled() or self._closing:
                 return
             left: list[tuple[dict, str]] = []
             await _till_done(lambda: left.extend(self._long_command_note(ctx, command_id)))

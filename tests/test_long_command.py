@@ -20,6 +20,7 @@ from app.llm.model_native import (
     CopilotNativeClient,
 )
 from app.shapes.serialize import message_out
+from app.shell import command_runner
 from app.shell.commands import OutputMask
 from tests.keyed import OWN
 from tests.test_native_agent import native_app, start, wait_run  # noqa: F401  (fixtures)
@@ -102,7 +103,7 @@ def test_an_end_while_an_answer_is_at_work_is_read_there(
 ):
     client, provider, _ = native_app([slow(), {"await_steer": True}, {"say": "It passed."}])
     cid, run_id = start(client, project_dir, provider)
-    until_true(lambda: client.app.state.runner._long_commands, 30)
+    until(client, cid, lambda s: [c["status"] for c in s["tool_calls"]] == ["succeeded"], 30)
     slow.go()
     wait_run(client, cid, run_id)
     snap = settled(client, cid, 30)
@@ -197,6 +198,52 @@ def test_an_answer_you_stop_names_the_command_that_goes_on(
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
     assert said.startswith("Still at work: `") and "`. What comes of it will start" in said, said
     assert snap["commands"][0]["status"] == "running"
+
+
+@pytest.fixture
+def first_words(monkeypatch):
+    """The call waits for the command's first words till it ends."""
+    monkeypatch.setattr(command_runner, "SERVE_QUIET", 600)
+    monkeypatch.setattr(command_runner, "SERVE_AT_MOST", 600)
+
+
+def test_an_answer_stopped_while_the_first_words_are_awaited_is_told_the_end_too(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    first_words,
+):
+    client, provider, _ = native_app([slow(), {"say": "never said"}])
+    cid, run_id = start(client, project_dir, provider)
+    until_true(lambda: client.app.state.runner.commands._serving, 30)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
+    snap = until(client, cid, lambda s: any(m["role"] == "koloni" for m in s["messages"]), 30)
+    assert snap["commands"][0]["status"] == "running"
+    native_app.rescript([{"say": "It ended."}])
+    slow.go()
+    assert woken_one(client, cid, 30).woken_by == run_id
+    ((note, _read),) = notes(client, cid)
+    assert "ended with exit code 0 after " in note
+
+
+def test_one_whose_first_words_are_awaited_ends_with_a_turn_koloni_stops(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    first_words,
+):
+    client, provider, _ = native_app([slow(), {"say": "never said"}])
+    cid, run_id = start(client, project_dir, provider)
+    runner = client.app.state.runner
+    until_true(lambda: runner.commands._serving, 30)
+    client.portal.call(_over, runner, run_id)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "failed"
+    snap = until(client, cid, lambda s: s["commands"][0]["status"] != "running", 30)
+    assert snap["commands"][0]["status"] == "killed"
+    assert notes(client, cid) == [] and woken_runs(client, cid) == []
 
 
 def test_a_secret_split_by_a_colour_is_hidden_in_what_is_told(
