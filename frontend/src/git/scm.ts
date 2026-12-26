@@ -44,16 +44,23 @@ export interface DraftWords {
   noHooks: boolean
 }
 
-/** Which side of a file a diff of the bar shows: what is staged of it, or what is not staged yet - and in words. */
-export type Side = 'staged' | 'worktree'
-export const SIDE_WORDS: Record<Side, string> = { staged: 'Staged', worktree: 'Changes' }
+/** What a diff of the bar shows: what is staged of a file, what is not staged yet, or a commit of the Graph - and in words. */
+export type Side = 'staged' | 'worktree' | 'commit'
+export const SIDE_WORDS: Record<Side, string> = { staged: 'Staged', worktree: 'Changes', commit: 'Commit' }
 
-/** A file's diff the bar opened: its path, its side, the last agent on record of changing it (as its row says). */
+/**
+ * A diff the bar opened: a file's path, its side, the last agent on record of changing it (as its row says) - or a
+ * commit, its whole id the path, and its subject.
+ */
 export interface ScmDiff {
   path: string
   side: Side
   by: GitEntry['by']
+  subject?: string
 }
+
+/** A diff's name: its file's path, or the commit's short id. */
+export const diffName = (diff: ScmDiff) => (diff.side === 'commit' ? diff.path.slice(0, 7) : diff.path)
 
 /** The Workspace's tab of the bar's diff: one, the file clicked last - as an editor's preview tab is. */
 export const SCM_DIFF = 'scm:diff'
@@ -99,6 +106,13 @@ export function makeWay(open: () => void) {
   open()
 }
 
+/** A diff of the bar's opened in the Workspace on the canvas (`SCM_DIFF`) - the bar closed first where it lies over the page. */
+export const openDiff = (diff: ScmDiff) =>
+  makeWay(() => {
+    useScm.setState({ diff })
+    useApp.getState().openFiles(SCM_DIFF)
+  })
+
 /**
  * A request for the Orchestrator, put into the message box of the open chat (after what is typed there) - yours to
  * change, and sent only when you send it.
@@ -133,6 +147,7 @@ export function closeDiff(orElse = false) {
 /** After a read of git: the bar's diff is closed where its file has nothing left on that side (staged, committed, discarded). */
 export function keepDiff(git: GitState) {
   const open = useScm.getState().diff
+  if (open?.side === 'commit') return
   const list = open?.side === 'staged' ? git.staged : unstaged(git)
   if (open && !list.some(one => one.path === open.path)) useScm.setState({ diff: null })
 }

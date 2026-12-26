@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { GitCommitRow } from '../api/types'
 import { when } from '../canvas/turns'
+import { useApp } from '../state/store'
 import { lanesOf, refKind, type Lanes } from './lanes'
+import { openDiff, useScm } from './scm'
 
 /** How many commits the Graph reads. */
 const HISTORY = 30
@@ -55,7 +57,8 @@ function Lines({ row, wide }: { row: Lanes; wide: number }) {
 /**
  * GRAPH, open as the bar opens (it was History): the branch's last commits, newest first, drawn in lanes - each its
  * subject, its author and the branches and tags that point at it (HEAD is the first row), its short id and when in its
- * title. Read only; what a commit says of itself is its author's words, shown as text. ⇣ beside it fetches.
+ * title; pressed, what it changed opens in the Workspace. Read only; what a commit says of itself is its author's
+ * words, shown as text. ⇣ beside it fetches.
  */
 export function Graph({
   projectId,
@@ -127,6 +130,8 @@ function Ref({ ref_, kind }: { ref_: string; kind: keyof typeof KIND_WORDS }) {
 
 function Commits({ commits, remotes }: { commits: GitCommitRow[]; remotes: string[] }) {
   const rows = lanesOf(commits)
+  const looking = useApp(s => s.filesOpen && s.filesRef === null)
+  const opened = useScm(s => (s.diff?.side === 'commit' ? s.diff.path : null))
   const wide = Math.max(0, ...rows.flatMap(row => [row.at, ...row.by, ...row.down.map(([, to]) => to)]))
   return (
     <ol className="scm-commits" aria-label="The last commits">
@@ -136,7 +141,15 @@ function Commits({ commits, remotes }: { commits: GitCommitRow[]; remotes: strin
           <li key={one.sha} title={[one.sha.slice(0, 7), one.author, at].filter(Boolean).join(' · ')}>
             <Lines row={rows[n]} wide={wide} />
             <span className="visually-hidden">{one.sha.slice(0, 7)} </span>
-            <span className="scm-subject">{one.subject}</span>
+            <button
+              type="button"
+              className="scm-subject"
+              data-diff={`commit:${one.sha}`}
+              aria-current={(looking && opened === one.sha) || undefined}
+              onClick={() => openDiff({ path: one.sha, side: 'commit', subject: one.subject, by: null })}
+            >
+              {one.subject || 'no message'}
+            </button>
             <span className="muted scm-by">{one.author}</span>
             {at && <span className="visually-hidden"> · {at}</span>}
             {one.refs

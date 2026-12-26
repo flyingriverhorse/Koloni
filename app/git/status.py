@@ -378,6 +378,26 @@ def _branch(project: Path, ref: str) -> tuple[str, float]:
     return git, until
 
 
+# The tree with nothing in it, by how long the repository's ids are: before the first commit.
+EMPTY_TREE = {
+    40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
+}
+
+
+def _compared(project: Path, ref: str) -> tuple[str, float, list[str]]:
+    """git, the look's time, and what `git diff` compares: a branch (`_branch`) with where it left
+    the project's; a commit, by its whole id, with its first parent - a merge: what it brought -,
+    the first one with nothing. Refused for any other word."""
+    if not core.AN_ID.fullmatch(ref):
+        return *core._branch(project, ref), [f"HEAD...{ref}"]
+    git, until = core._looking(project)
+    if core._said(project, git, until, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}") is None:
+        raise core.Refused("git has no such commit")
+    parent = core._said(project, git, until, "rev-parse", "-q", "--verify", f"{ref}^1")
+    return git, until, [(parent or "").strip() or core.EMPTY_TREE[len(ref)], ref]
+
+
 def _tree(said: str) -> list[tuple[str, str, str, str, str]]:
     """`ls-tree -z --long` as (mode, type, object id, size, name)."""
     found = []
@@ -434,11 +454,11 @@ def file_at(project: Path, ref: str, rel: str, most: int) -> bytes | int | None:
 
 
 def changes_at(project: Path, ref: str) -> list[dict] | None:
-    """What a branch changed since it left the project's (`git diff HEAD...<ref>`), for the
+    """What a branch changed since it left the project's, or a commit did (`_compared`), for the
     Changes tab as `changes` lists the working tree's - no secret by its name, no link or
     submodule on either side. None with no commit of the project's to compare from. Refused
-    as `_branch`."""
-    git, until = core._branch(project, ref)
+    as `_compared`."""
+    git, until, two = core._compared(project, ref)
     said = core._said(
         project,
         git,
@@ -450,7 +470,8 @@ def changes_at(project: Path, ref: str) -> list[dict] | None:
         "--no-ext-diff",
         "--no-textconv",
         "--ignore-submodules=all",
-        f"HEAD...{ref}",
+        *two,
+        "--",
     )
     if said is None:
         return None
@@ -470,8 +491,8 @@ def changes_at(project: Path, ref: str) -> list[dict] | None:
 
 
 def diff_at(project: Path, ref: str, rel: str) -> str | None:
-    """One file's diff from the project's branch to `ref` since they parted (`HEAD...<ref>`),
-    whole, as `diff` reads one. None with no commit to compare from. Refused as `_branch`.
+    """One file's diff of a branch or a commit (`_compared`), whole, as `diff` reads one. None with
+    no commit to compare from. Refused as `_compared`.
     Refused for a path that is not one file it lists (`changes_at`): git takes it for a
     pathspec, and a folder would bring every file in it, a secret too.
     shortcut: as `diff`, the whole diff is piped before its size is checked."""
@@ -479,8 +500,8 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
     if listed is None:
         return None
     if rel not in {one["path"] for one in listed}:
-        raise core.Refused("not a file this branch changed")
-    git, until = core._branch(project, ref)
+        raise core.Refused("not a file it changed")
+    git, until, two = core._compared(project, ref)
     return core._said(
         project,
         git,
@@ -491,7 +512,7 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
         "--no-textconv",
         "--ignore-submodules=all",
         "--unified=1000000",
-        f"HEAD...{ref}",
+        *two,
         "--",
         rel,
     )

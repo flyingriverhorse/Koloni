@@ -12,7 +12,7 @@ import { AT_WORK } from '../agents/agentStatus'
 import { LONGEST_COLOURED, MOST_COLOURED, colourLines, languageOf } from '../changes/highlight'
 import { Markdown } from '../chat/Markdown'
 import { commandStatus } from '../commands/commandStatus'
-import { SCM_DIFF, SIDE_WORDS, useScm } from '../git/scm'
+import { SCM_DIFF, SIDE_WORDS, diffName, useScm } from '../git/scm'
 import { ScmDiff } from '../git/ScmDiff'
 import { useMove } from '../shell/move'
 import { useApp } from '../state/store'
@@ -232,7 +232,7 @@ export function FilesWindow({
   // left on that side - the tab goes, the focus left where it is.
   const scmDiff = useScm(s => s.diff)
   const scmTab = () => {
-    if (scmDiff) nameIn(SCM_DIFF, `${scmDiff.path} (${SIDE_WORDS[scmDiff.side]})`)
+    if (scmDiff) nameIn(SCM_DIFF, `${diffName(scmDiff)} (${SIDE_WORDS[scmDiff.side]})`)
     else if (tabs.includes(SCM_DIFF)) dropTab(SCM_DIFF)
   }
   scmTab()

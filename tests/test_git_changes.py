@@ -196,6 +196,53 @@ def test_a_folder_named_to_a_diff_brings_none_of_its_files_a_secret_least(client
     )
 
 
+def test_a_commit_shows_what_it_changed_a_merge_what_it_brought(client, repo):
+    first = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "-c", "feature")
+    (repo / "src" / "keep.txt").write_text("keep\nmore\n")
+    (repo / "gone.txt").unlink()
+    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")
+    run(repo, "add", "-f", "-A")
+    run(repo, "commit", "-q", "-m", "more")
+    second = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "main")
+    (repo / "main.txt").write_text("main\n")
+    run(repo, "add", "main.txt")
+    run(repo, "commit", "-q", "-m", "on main")
+    run(repo, "merge", "-q", "--no-ff", "-m", "merge", "feature")
+    merge = run(repo, "rev-parse", "HEAD").strip()
+    (repo / "hello.py").write_text("not committed\n")
+    base = f"/api/projects/{_project(client, repo)}"
+
+    def get(what, ref, **params):
+        return client.get(f"{base}/{what}", params={"ref": ref, **params})
+
+    brought = [{"path": "gone.txt", "status": "D"}, {"path": "src/keep.txt", "status": "M"}]
+    assert get("changes", second).json() == brought == get("changes", merge).json()
+    for commit in (second, merge):
+        diff = get("changes/diff", commit, path="src/keep.txt").json()["diff"]
+        assert "+more" in diff and " keep" in diff
+        secret = get("changes/diff", commit, path=".env")
+        assert secret.status_code == 404 and "s3cr3t" not in secret.text
+    # The first one: all of it is new.
+    assert {one["status"] for one in get("changes", first).json()} == {"A"}
+    assert "+keep" in get("changes/diff", first, path="src/keep.txt").json()["diff"]
+    assert get("changes/diff", first, path="pic.png").status_code == 415
+    # Only a commit's whole id: never a word handed to git as it is, no other object, none not there.
+    tree = run(repo, "rev-parse", f"{first}^{{tree}}").strip()
+    for wrong in (
+        first[:7],
+        f"{first}^",
+        f"{first} ",
+        first.upper() + "\n",
+        tree,
+        "0" * 40,
+        "--all",
+    ):
+        for what in ("changes", "changes/diff"):
+            assert get(what, wrong, path="gone.txt").status_code == 404, (what, wrong)
+
+
 def test_only_kolonis_own_in_koloni_is_no_change_listed(repo):
     # (0.2.2: agents write in `.koloni/` as anywhere, and `git add -A` takes it: all else shows.
     # KOLONİ's own is left out by its place, no .gitignore there yet)
