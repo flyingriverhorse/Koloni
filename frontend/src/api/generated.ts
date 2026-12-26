@@ -4564,8 +4564,9 @@ export interface paths {
         put?: never;
         /**
          * Approve Plan
-         * @description The plan, as it was or as the user edited it, is approved: the work starts in a new
-         *     turn of the same topic that carries it, with the conversation's own model and tools.
+         * @description The plan, as it was or as the user edited it, is approved: it is kept as a document of the
+         *     project (`plan_document`), and the work starts in a new turn of the same topic that carries
+         *     it, with the conversation's own model and tools.
          */
         post: operations["approve_plan_api_runs__run_id__plan_approve_post"];
         delete?: never;
@@ -9379,6 +9380,8 @@ export interface components {
         };
         /** PlanOut */
         PlanOut: {
+            /** Design */
+            design?: boolean | null;
             /** Model Id */
             model_id: string | null;
             /**

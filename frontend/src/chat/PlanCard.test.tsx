@@ -69,9 +69,28 @@ test('over the budget the work waits for the user’s word: Cancel goes back to 
   expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).toBeNull()
 })
 
-test('the card says it is approved here, and that a new message plans again', () => {
+test('the card says it is approved here, and what a new message does', () => {
   render(<PlanCard run={proposed()} onDecide={vi.fn()} />)
-  expect(screen.getByText('Approve here — a new message plans again.')).toBeInTheDocument()
+  expect(screen.getByText('Approve this plan?')).toBeInTheDocument()
+  expect(screen.getByText('Approve here. A new message leaves this plan behind.')).toBeInTheDocument()
+})
+
+test('Spec and plan’s design is asked on the same card, by its own name', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const plan = { ...proposed().plan!, design: true }
+  const { rerender } = render(<PlanCard run={run('p', 'completed', { plan })} onDecide={onDecide} />)
+  expect(screen.getByText('Approve this design?')).toBeInTheDocument()
+  expect(screen.getByText(/write what you want changed: the design is made anew/)).toBeInTheDocument()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Design' })).toHaveValue('1. read\n2. write')
+  expect(screen.getByRole('button', { name: 'Approve edited design' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+  expect(screen.getByRole('button', { name: 'Reject design' })).toBeInTheDocument()
+  rerender(<PlanCard run={run('p', 'completed', { plan })} stale onDecide={onDecide} />)
+  expect(screen.getByText('This design was not decided')).toBeInTheDocument()
+  rerender(<PlanCard run={run('p', 'completed', { plan: { ...plan, status: 'approved' } })} onDecide={onDecide} />)
+  expect(screen.getByRole('note')).toHaveTextContent('Design approved: its work starts as a new answer.')
 })
 
 test('Reject asks why first, then sends the reason if one is written; a refusal is said', async () => {

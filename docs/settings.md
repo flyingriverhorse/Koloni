@@ -65,7 +65,7 @@ What each chat you start from now on begins with. Chats you already have keep th
 | Setting | What it does | At first |
 |---|---|---|
 | **Permission level** | **Full auto**: commands run, and a judge looks at the risky ones. **Full access**: no judge, no card and no push question; it asks you once to confirm, and is not offered while KOLONİ runs as administrator or root. See [Permissions](use/permissions.md#full-access). | Full auto |
-| **Before the work starts** | **Plan first** gives you a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan** first [agrees on a design with you](use/plan-first.md#spec-and-plan). | Off |
+| **Before the work starts** | **Plan first** gives you a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan** asks you what is open, then gives you a [design](use/plan-first.md#spec-and-plan) to approve. | Off |
 | **Model** | The provider and model a new chat runs on. | The first provider on the Models page |
 
 - A Native provider's own **New chats start at** (Models page) goes before **Permission level**.

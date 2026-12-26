@@ -146,7 +146,8 @@ PLAN_SHAPE = (
     "they will have when it is done. Then the steps as one numbered list, at most five, each one "
     "short sentence on what will be done. A small job needs no list: the one sentence is the whole "
     "plan. Only where their choice changes the result: one line with that question, and what you "
-    "do if they do not answer."
+    "do if they do not answer. Write all of it, headings and details too, in the language of the "
+    "user's latest message, or in the one your instructions name."
 )
 DETAILS = "## Details"
 
@@ -154,20 +155,27 @@ DETAILS = "## Details"
 AGREE_FIRST_SCHEMA = _fn(
     "agree_first",
     "Agree on the work with the user before anything changes, where they asked for it. way plan: "
-    "your plan goes on a card they approve, change or turn down; then end your answer - nothing "
-    "may change before their word. way spec: Spec and plan is turned on in this chat, and you are "
-    "told how it goes.",
+    "your plan - your design, where Spec and plan is on - goes on a card they approve, change or "
+    "turn down; then end your answer - nothing may change before their word. Approved, KOLONİ "
+    "writes it into the project as a document. way spec: Spec and plan is turned on in this chat, "
+    "and you are told how it goes.",
     {
         "way": {"type": "string", "enum": ["plan", "spec"]},
         "plan": {
             "type": "string",
-            "description": f"With way plan: the plan. {PLAN_SHAPE}",
+            "description": f"With way plan: the plan, or the design. {PLAN_SHAPE}",
         },
         "details": {
             "type": "string",
-            "description": "With way plan: what the one who does the work needs and the user need "
-            "not read - the files, which role does which part, cases, checks, risks. The page "
-            "folds it away.",
+            "description": "Written in the same language as `plan`, headings too. With way plan: "
+            "what the one who does the work needs and the user need not read - the files, which "
+            "role does which part, cases, checks, risks; of a design what your instructions say. "
+            "The page folds it away.",
+        },
+        "name": {
+            "type": "string",
+            "description": "With way plan: what the job is, in two to four words: its document is "
+            "named so.",
         },
     },
     ["way"],
@@ -175,12 +183,12 @@ AGREE_FIRST_SCHEMA = _fn(
 # ...and when: the Orchestrator's rule beside it, where Spec and plan is not on
 # (`LeadToolsMixin._spec_told`).
 AGREE_PROMPT = (
-    "Agree on work before you start it only where the user asks for that, in any language. They "
-    "want to see a plan before anything changes: call agree_first with way plan. They want to "
-    "design it together or talk it over first: call it with way spec. A clear small job, a "
-    'question, a bug to mend, or "just do it, don\'t ask": neither. A big job that could mean '
-    "many things: before any change, ask once whether to talk it over first. Never put a plan or "
-    "a document in their way unasked."
+    "Agree on work first only where the user asks for it, in any language. To see a plan first: "
+    "call agree_first with way plan. To talk the design over first: call it with way spec at "
+    "once, before any question of yours; an answer to one is not yet a yes to the design. A "
+    'small clear job, a question, a bug to mend, "just do it": neither. A big job that could mean '
+    "many things: before any change, ask once whether to talk it over. Never put a plan or a "
+    "document in their way unasked."
 )
 
 # Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).

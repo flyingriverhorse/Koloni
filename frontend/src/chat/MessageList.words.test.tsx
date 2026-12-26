@@ -82,6 +82,21 @@ test.each(['proposed', 'approved'] as const)('a plan turn, its plan %s: its step
 const PLAN = 'You will have a dark page.\n\n1. Add the colours\n2. Try it\n3. Tell me'
 const DETAILS = '\n\n## Details\n\n1. theme.ts, https://example.com/a'
 
+test('a design’s message says so, with nothing of where KOLONİ wrote it', () => {
+  const wrote = 'KOLONİ wrote it to C:\\shop\\.koloni\\specs\\a.md - the document of this work. Mark each step there.'
+  const go = `Go ahead: carry out the approved plan below.\n\n${wrote}\n\nThe approved design:\n${PLAN}`
+  const { container } = render(
+    <MessageList
+      {...handlers}
+      state={convState({ runs: [run('r', 'completed')], messages: [userMessage('r', go)] })}
+    />,
+  )
+  const bubble = container.querySelector('.msg-user .msg-bubble')!
+  expect(bubble.firstChild).toHaveProperty('nodeValue', 'Approved the design')
+  expect(bubble.querySelector('summary')).toHaveTextContent('The design')
+  expect(bubble).not.toHaveTextContent('KOLONİ wrote it')
+})
+
 test.each([
   ['as it was', PLAN + DETAILS, 'Approved the plan'],
   ['with a step out', chosenPlan(PLAN + DETAILS, ['2. Try it'], []), 'Approved the plan: 2 of 3 steps'],
