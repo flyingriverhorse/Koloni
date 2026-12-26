@@ -3009,7 +3009,8 @@ class ClaudeNativeClient(CodexNativeClient):
                             return
                         if _control_line(line, replies, answering, answer):
                             continue
-                        if stopped and line.get("subtype") == "task_notification":
+                        ends = ("task_notification", "background_tasks_changed")
+                        if stopped and line.get("subtype") in ends:
                             continue  # (cut off, whatever it says: "failed", 2.1.358)
                         resting = resting and line.get("type") != "assistant"
                         if file := output_file(line):
