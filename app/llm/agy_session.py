@@ -61,10 +61,11 @@ class AgySessionClient(AgyClient):
         own: frozenset[str] = frozenset(),
         read_only: bool = False,
         home: Path | None = None,
+        more: tuple[str, ...] = (),
     ) -> str:
         folder = home and home / ".gemini" / "antigravity-cli" / "mcp" / SERVER
         rules = RULES.format(definitions=DEFINED_IN.format(folder=folder) if folder and own else "")
-        return _user_line(build_session_prompt(messages, rules))
+        return _user_line(build_session_prompt(messages, "\n\n".join((rules, *more))))
 
     async def run_session(
         self,

@@ -128,7 +128,9 @@ HOW_NATIVE = (
     "You may change files and run commands here. Your own permission mode decides on your tools; "
     "KOLONİ refuses only what your role may not do and what reaches KOLONİ's own data and "
     "records. A refusal is a decision, not an error to work around another way: leave that step, "
-    "go on with the rest, and say in your answer what was not done."
+    "go on with the rest, and say in your answer what was not done. What your own shell starts "
+    "ends with your answer, and nobody is told of it: wait for a long command before you finish, "
+    "or start it with KOLONİ's start_command, where you have it."
 )
 
 # KOLONİ's door for its hook, next to hooks.json: {"port", "key"} (`agy_hook`); and the
@@ -400,12 +402,13 @@ class AgyClient(CodexNativeClient):
         own: frozenset[str] = frozenset(),
         read_only: bool = False,
         home: Path | None = None,
+        more: tuple[str, ...] = (),
     ) -> str:
         """What is written to its stdin: the whole prompt as one JSON line.
         `root`: the project it works in; None when it is only tried out, in a folder that is no
         project - and is not said to be one. `own`: KOLONİ's tools it has; `read_only`: started
         read-only for its role, it writes with them; `home`: this run's own, where agy keeps their
-        definitions."""
+        definitions; `more`: what it is told besides."""
         instructions = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         document = {"instructions": instructions, "conversation": conversation(messages)}
         if root is None:
@@ -424,7 +427,7 @@ class AgyClient(CodexNativeClient):
             rules = AGY_RULES.format(reach=reach, how=HOW_READS if self.reads else HOW_NATIVE)
             if read_only:
                 rules += f"\n\n{READ_ONLY_RULES}"
-            told = f"{rules}\n\n{WHERE.format(root=root)}"
+            told = "\n\n".join((rules, *more, WHERE.format(root=root)))
         return _user_line(f"{told}\n\n" + json.dumps(document, ensure_ascii=False))
 
     async def run_native(  # noqa: C901
@@ -491,6 +494,7 @@ class AgyClient(CodexNativeClient):
             own_named = [one for one in linked if Path(one).name.casefold() in copies.LINKED]
             for folder in (*own_named, *also):
                 mode += ("--add-dir", folder)
+        more = (agy_own.IN_SANDBOX,) if own is not None and sys.platform == "win32" else ()
         hooked = None if self.reads else _Hooked(own)
 
         def answer(decision: str, reason: str = "") -> tuple[bool, str]:
@@ -679,7 +683,9 @@ class AgyClient(CodexNativeClient):
                     await on_item(
                         "completed", {"type": "bridge_not_started", "why": BRIDGE_NOT_STARTED}
                     )
-                    return self._input(unbridged() if unbridged else messages, root, frozenset())
+                    return self._input(
+                        unbridged() if unbridged else messages, root, frozenset(), more=more
+                    )
                 await asyncio.sleep(0.05)
             if own is not None and agy_own.NOT_THERE.search(await asyncio.to_thread(_log_of, home)):
                 raise OwnStop(agy_own.NOT_HERE)  # (said before its task: `_in_mode`)
@@ -747,6 +753,7 @@ class AgyClient(CodexNativeClient):
                 read_only=read_only,
                 home=home,
                 mode=mode,
+                more=more,
             )
         finally:
             await bridge.close()
@@ -813,13 +820,14 @@ class AgyClient(CodexNativeClient):
         read_only: bool = False,
         home: Path | None = None,
         mode: tuple[str, ...] = (),
+        more: tuple[str, ...] = (),
     ) -> SessionResult:
         """One run of the CLI in `workdir`, started with `mode`.
         `root`: the project it is told it works in - None where the folder is no project (a
         try-out). Natively: its hook's door (`server`), and the steps its hook asked about
         (`hooked`). What it waits for before it is given its task (`ready`, which may give another
         prompt). `bridged`: KOLONİ's tools over its bridge (reading only, the bridge's server is
-        `server`); `read_only` and `home`: as `_input`."""
+        `server`); `read_only`, `home` and `more`: as `_input`."""
         # A try-out's is never started: there is no tool to call.
         server = server or ToolServer([], call_tool)
         command, shim = self._command()
@@ -840,7 +848,12 @@ class AgyClient(CodexNativeClient):
                 [*command, *self._leveled(self._agy_arguments(mode), effort)],
                 shim,
                 self._input(
-                    messages, root, bridged.offered if bridged else frozenset(), read_only, home
+                    messages,
+                    root,
+                    bridged.offered if bridged else frozenset(),
+                    read_only,
+                    home,
+                    more,
                 ),
                 workdir,
                 server,

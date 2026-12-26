@@ -833,7 +833,7 @@ class NativeMixin:
         return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
 
     def _servers_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """start_server (Codex: start_command too), with the tools that read and stop what it
+        """start_server (Codex, agy: start_command too), with the tools that read and stop what it
         started (`_serving_call`): the Orchestrator's of a native CLI that may run commands, at its
         own work in the project itself (`CommandRunner._may_serve`: a copy has none)."""
         if (
