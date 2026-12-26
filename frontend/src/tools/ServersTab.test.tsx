@@ -1,8 +1,8 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { McpServer, McpTool, Role } from '../api/types'
+import type { McpRead, McpServer, McpTool, Role } from '../api/types'
 import { READY, readyOf } from './ready'
 import { ToolsPage } from './ToolsPage'
 
@@ -913,6 +913,27 @@ test('what osv.dev said of the package is said beside what the reading found', a
       /osv\.dev could not be asked \(api\.osv\.dev could not be reached\): it was started without that check\./,
     ),
   ).toBeInTheDocument()
+})
+
+test('while a server that may download is started the page says that it can take minutes; of another it does not', async () => {
+  const h = handlers()
+  let done = (_read: McpRead) => {}
+  h.onRead.mockImplementation(() => new Promise<McpRead>(resolve => (done = resolve)))
+  const saying = 'It may be downloading mcp-server-fetch. The first start can take a few minutes.'
+  const fetch = server({ name: 'fetch', command: ['uvx', 'mcp-server-fetch'], env_names: [], read_error: 'It ended.' })
+  const { unmount } = render(<ToolsPage servers={[fetch]} roles={[]} picked="s1" {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(screen.queryByText(saying)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Download and read' }))
+  expect(screen.getByRole('status')).toHaveTextContent(saying)
+  expect(screen.queryByText(/It ended\./)).toBeNull()
+  await act(async () => done({ server: { ...fetch, read_error: null }, new: [], changed: [], gone: [] } as McpRead))
+  expect(screen.queryByText(saying)).toBeNull()
+  unmount()
+  render(<ToolsPage servers={[server({ tools: [], read_at: null })]} roles={[]} picked="s1" {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Read its tools' }))
+  expect(screen.getByRole('button', { name: 'Starting it…' })).toBeInTheDocument()
+  expect(screen.queryByText(/downloading/)).toBeNull()
 })
 
 test('osv.dev is offered only for a package it would be asked about', async () => {

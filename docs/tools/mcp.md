@@ -28,10 +28,10 @@ meadow and starts nothing. One that needs a key asks for it first and says where
 | **DBHub** | Asks your database: Postgres, MySQL or SQLite | The database's address. It can change and delete data: give it a user that can only read |
 | **Supabase** | Looks into your Supabase project, reading only | A Supabase access token |
 | **Figma (Framelink)** | Turns a Figma design into code | A Figma key. Free Figma plans allow only a few file reads a month |
-| **Sentry** | Shows the errors your live app throws | A Sentry User Auth Token |
+| **Sentry** | Shows the errors your live app throws | A Sentry User Auth Token. It has 86 tools: turn off the ones you do not need |
 | **Mobile MCP** | Tries your app on a phone; it also installs and removes apps on it | Android tools, or a Mac with Xcode |
 | **shadcn/ui** | Finds ready-made screen parts | – |
-| **REA** | Looks inside a finished program | A large download, and about 170 tools: turn off the ones you do not need |
+| **REA** | Looks inside a finished program | Node 24.22.1 or newer (22.23.4+ and 26.12.1+ do too). A large download, and almost 300 tools: turn off the ones you do not need |
 
 Each has a fixed version. Figma's and Mobile MCP's usage reports are switched off. The search at the top finds one by
 what it does. A server that asks for an address or a key can be added again, for a second database or account.
@@ -58,7 +58,8 @@ A server reached by a web address is not accepted. A project's own `.mcp.json` i
 ## Reading its tools
 
 A new server offers nothing until its tools are read. That starts the server. If its command may download a program, KOLONİ
-shows the command and asks first; for a ready one it also shows its licence and source.
+shows the command and asks first; for a ready one it also shows its licence and source. Such a first start has 5 minutes, and
+the page says that it may be downloading; any other start has one minute.
 
 - **What does it do?** looks into an `npx` or `uvx` package first. It downloads the package and reads it as text, without
   running it: what it may reach, which addresses it names, what runs when it is installed. Its dependencies are not read.

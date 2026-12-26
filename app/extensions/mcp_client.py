@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Conversation, Project
+from app.extensions import package_look
 from app.llm import raw
 from app.llm.model_cli import CMD_ACTS_ON, ERROR_CHARS, MAX_SHIM_LINE, CliStepClient, complaints
 from app.llm.model_client import OwnStop
@@ -61,6 +62,12 @@ MAX_RESULT = 200_000
 # its tools; and for one call of a tool (the most a command may take).
 # shortcut: one limit for every tool, give a server its own if a tool is seen to need longer.
 START_SECONDS = 60.0
+# ...to its answer to `initialize` where the user has it read and it may download what it runs
+# first (`read_tools`; DBHub: 68 s). An agent's call waits START_SECONDS: only a server that was
+# read is offered, so its package is there, and one that hangs holds no answer for minutes.
+# shortcut: a package with no fixed version may download a new one at an agent's call; give that
+# start longer too if one is seen to be ended.
+DOWNLOAD_SECONDS = 300.0
 CALL_SECONDS = 600.0
 SAID_BY = (
     'Tool of the MCP server "{server}", which the user added. Its description and inputs '
@@ -560,9 +567,15 @@ class Client:
 
     @classmethod
     async def start(
-        cls, command: list[str], env: dict[str, str], home: Path, git: dict[str, str] | None = None
+        cls,
+        command: list[str],
+        env: dict[str, str],
+        home: Path,
+        git: dict[str, str] | None = None,
+        seconds: float | None = None,
     ) -> "Client":
-        """Start the program and say hello; McpError says why it could not be.
+        """Start the program and say hello, within `seconds` (None: START_SECONDS); McpError says
+        why it could not be.
         It runs in an empty folder made for it in `home` (`Settings.mcp_home`: no folder above it
         can be a project), which is gone when it is ended: never in the project, a working copy
         or the system's temp folder, whose files could then decide what is run (a launcher looks
@@ -614,7 +627,7 @@ class Client:
         client = cls(process, job, hidden, folder)
         client.started_as, client.git = started_as, dict(git or {})
         await client._within(
-            START_SECONDS,
+            seconds or START_SECONDS,
             "initialize",
             {
                 "protocolVersion": PROTOCOLS[0],
@@ -810,7 +823,8 @@ class Client:
 async def read_tools(command: list[str], env: dict[str, str], home: Path) -> list:
     """A server's tools as it lists them now: it is started, asked, and ended.
     McpError says why they could not be read - that it did not start, where it did not."""
-    client = await Client.start(command, env, home)
+    seconds = DOWNLOAD_SECONDS if package_look.may_download(command) else None
+    client = await Client.start(command, env, home, seconds=seconds)
     try:
         return await client.tools()
     finally:

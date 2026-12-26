@@ -145,6 +145,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: agy at Full auto on Windows no longer says that Python is not installed where only its sandbox hides the `py` launcher. It is told to use the project's `.venv` or a `python.exe` by its full path.
 - **CLIs**: a commit agy makes itself, run **Native**, carries your name and e-mail also where only your own `~/.gitconfig` has them.
 - **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
+- **Tools**: the first start of a server that has to be downloaded is no longer ended in the middle of it. When you read the tools of an `npx`, `uvx` or Docker server it has 5 minutes, where it had one, and the page says that it may be downloading. Sentry's line now says that it has 86 tools, and REA's which Node it needs and that it has almost 300 ([docs](tools/mcp.md#reading-its-tools)).
 
 ### Security
 

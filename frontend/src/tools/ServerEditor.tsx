@@ -473,9 +473,13 @@ export function ServerEditor({
     </section>
   )
 
-  /** What the last reading of its tools found, or that none was made. */
+  /** What its reading waits for, what the last one found, or that none was made. */
   const reading = (server: McpServer) =>
-    server.read_error ? (
+    starting && downloadOf(server.command) ? (
+      <p role="status" className="muted provider-note">
+        It may be downloading {downloadOf(server.command)}. The first start can take a few minutes.
+      </p>
+    ) : server.read_error ? (
       <div role="alert" className="alert">
         Its tools could not be read. {server.read_error}
         {server.tools.length > 0 && ' What is listed below is from the reading before.'}
