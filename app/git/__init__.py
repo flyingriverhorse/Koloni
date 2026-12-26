@@ -914,6 +914,7 @@ from app.git.shelf import (  # noqa: E402, F401
 )
 from app.git.status import (  # noqa: E402, F401
     BRANCHES,
+    EMPTY_TREE,
     FIELD_CHARS,
     MOST_BRANCHES,
     MOST_LISTED,
@@ -922,8 +923,10 @@ from app.git.status import (  # noqa: E402, F401
     SIDES,
     STALE_SECONDS,
     _branch,
+    _compared,
     _drop_stale_indexes,
     _letter,
+    _raw,
     _said_lines,
     _tree,
     _where,

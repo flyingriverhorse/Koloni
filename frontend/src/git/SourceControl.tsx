@@ -14,10 +14,10 @@ import { CommitBox } from './CommitBox'
 import { dropStash, useDraft, type Draft } from './commit'
 import { Graph } from './Graph'
 import {
-  SCM_DIFF,
   keepDiff,
   letterOf,
   makeWay,
+  openDiff,
   movedKey,
   names,
   unstaged,
@@ -722,16 +722,6 @@ function IconAction({
   )
 }
 
-/**
- * A file's diff, of one side, opened in the Workspace on the canvas (`SCM_DIFF`) - the bar closed first where it lies
- * over the page - with what its row says: its path and the last agent on record of it.
- */
-const openDiff = (one: GitEntry, side: Side) =>
-  makeWay(() => {
-    useScm.setState({ diff: { path: one.path, side, by: one.by ?? null } })
-    useApp.getState().openFiles(SCM_DIFF)
-  })
-
 /** A list's head: ▾ / ▸ folds it (remembered while the page is open), its name, how many; its own buttons at the right. */
 function ListHead({ title, count, head }: { title: string; count: number; head?: ReactNode }) {
   const folded = useScm(s => !!s.folded[title])
@@ -830,7 +820,7 @@ function FileRow({
         aria-current={selected || undefined}
         disabled={!diffed}
         title={diffed ? `${one.path}: its diff, in the Workspace` : one.path}
-        onClick={() => side && openDiff(one, side)}
+        onClick={() => side && openDiff({ path: one.path, side, by: one.by ?? null })}
       >
         {fileName(one.path)}
       </button>

@@ -52,6 +52,22 @@ def test_every_answer_of_the_guide_keeps_cdn_scripts_out(tmp_path):
             assert "frame-ancestors 'none'" in policy[0] and "unpkg" not in policy[0]
 
 
+def test_a_guide_built_anew_is_seen_at_once(tmp_path):
+    site = tmp_path / "runtime" / "site"
+    site.mkdir(parents=True)
+    page = site / "index.html"
+    page.write_text("guide home", encoding="utf-8")
+    with client_for(tmp_path) as client:
+        first = client.get("/guide/")
+        # Kept by the browser, but asked for again each time: unchanged, only 304 comes back.
+        assert first.headers["cache-control"] == "no-cache"
+        kept = {"if-none-match": first.headers["etag"]}
+        again = client.get("/guide/", headers=kept)
+        assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+        page.write_text("guide home, built anew", encoding="utf-8")
+        assert client.get("/guide/", headers=kept).text == "guide home, built anew"
+
+
 def test_without_a_build_the_guide_says_how_to_make_one(tmp_path):
     (tmp_path / "zensical.toml").write_text(
         '[project]\nsite_url = "https://example.github.io/koloni/"\n', encoding="utf-8"

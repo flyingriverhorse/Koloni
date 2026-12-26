@@ -246,12 +246,12 @@ def text_at(root_path: str, ref: str, rel: str) -> dict:
 
 
 def changes_at(root_path: str, ref: str) -> list[dict] | None:
-    """What a branch changes, as `git.changes_at` gives it; Refused (404) where git refuses."""
+    """What a branch or a commit changed (`git.changes_at`); Refused (404) where git refuses."""
     return _from_git(git.changes_at, Path(root_path), ref)
 
 
 def diff_at(root_path: str, ref: str, rel: str) -> dict:
-    """One change of a branch as a diff, read from git; Refused (404) where there is none."""
+    """One change of a branch or a commit as a diff; Refused (404) where there is none."""
     rel = _in_branch(rel)
     said = _from_git(git.diff_at, Path(root_path), ref, rel) if rel else None
     if said is None:

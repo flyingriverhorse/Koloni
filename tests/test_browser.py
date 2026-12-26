@@ -403,6 +403,36 @@ def chrome_waits(monkeypatch):
     monkeypatch.setattr(browser, "LOAD_WAIT", 40.0)
 
 
+MAC = {
+    "chrome": "Google Chrome.app/Contents/MacOS/Google Chrome",
+    "edge": "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+}
+WINDOWS = {
+    "chrome": "Google/Chrome/Application/chrome.exe",
+    "edge": "Microsoft/Edge/Application/msedge.exe",
+}
+
+
+@pytest.mark.parametrize("platform, at", [("darwin", MAC), ("win32", WINDOWS)])
+def test_a_browser_is_found_where_the_system_installs_it(monkeypatch, tmp_path, platform, at):
+    monkeypatch.delenv("KOLONI_BROWSER_FAKE", raising=False)
+    monkeypatch.setattr(browser.shutil, "which", lambda name: None)
+    everyones, own = folders = [tmp_path / "Applications", tmp_path / "home" / "Applications"]
+
+    def install(folder, name):
+        exe = folder / at[name]
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"")
+        return [str(exe)]
+
+    assert browser.find_browser(platform, folders) is None
+    edge = install(everyones, "edge")
+    assert browser.find_browser(platform, folders) == edge
+    # Chrome first, the user's own too.
+    chrome = install(own, "chrome")
+    assert browser.find_browser(platform, folders) == chrome
+
+
 def REAL(test):
     """A test on the real Chrome or Edge of this machine (skipped where there is none), with
     the waits of a busy one (`chrome_waits`)."""

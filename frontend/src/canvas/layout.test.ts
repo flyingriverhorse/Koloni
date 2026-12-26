@@ -985,6 +985,36 @@ test.each([
   },
 )
 
+test.each([1, 3])(
+  'going down, your %i file(s) stand beside your message while all is read so, under it in a narrower canvas: they make nothing smaller there',
+  files => {
+    const request = chain(2, [])
+    const own = word('lead', files)
+    const nodes = [...request.nodes, ...own.nodes.slice(1).map(n => ({ ...n, into: undefined }))]
+    const edges = [...request.edges, ...own.edges.slice(1)]
+    const [message, first] = ['request:a', 'attachment:lead-0']
+    // (300 px: two side by side can be read there; with the files in a column beside them they could not)
+    for (const [width, under] of [
+      [800, false],
+      [300, true],
+    ] as const) {
+      const columns = bestColumns(nodes, edges, { width, height: 650 }, 5)
+      const { positions: pos, ways } = layoutGraph(nodes, edges, 'down', columns)
+      expect(pos[first].x === pos[message].x, `${width}`).toBe(under)
+      expect(pos['agent:s0'].y, `${width}`).toBe(pos['agent:s1'].y)
+      if (under) {
+        const right = Math.max(...nodes.map(n => pos[n.id].x)) + NODE_W
+        expect(right - Math.min(...nodes.map(n => pos[n.id].x))).toBe(2 * NODE_W + 40)
+        // Your message's line goes straight on, out from under them.
+        expect(ways['request:a>agent:lead']).toBeUndefined()
+        expect(pos['agent:lead'].y).toBe(pos[`attachment:lead-${files - 1}`].y + FILE_H + STEP_DOWN)
+      }
+      expectOnward({ nodes, edges }, 'down', columns)
+    }
+    expectSound(nodes)
+  },
+)
+
 /** `request` with a card under these: what they noted, or - `:top`, by the Orchestrator - everyone's. */
 const withCards = ({ nodes, edges }: ReturnType<typeof chain>, cards: Record<string, string>) => ({
   nodes: [

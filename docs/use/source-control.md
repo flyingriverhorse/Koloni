@@ -159,8 +159,11 @@ you switch to.
 ### The graph
 
 **Graph** draws the branch's last 30 commits, newest first: a dot a commit, in lanes, with each one's subject, author, branches and tags.
-Its short id and time are in the tooltip. At most three lanes are drawn; a commit past them is a hollow dot with no line. It is read
-only.
+Its short id and time are in the tooltip. At most three lanes are drawn; a commit past them is a hollow dot with no line.
+
+Click a commit, or press **Enter** on it, to see what it changed. Its files open in the Workspace, where a file's diff does, the first
+one's diff already in sight. A merge shows what it brought into the branch. Up to 200 files are listed. Secrets, links and submodules are
+left out, and a diff over 256 KB says so instead. Nothing is checked out or changed.
 
 ## Discard, and bring back
 
