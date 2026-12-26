@@ -461,11 +461,15 @@ class SpawnMixin:
         """The roles that are off and the user's own words name in the chat of `run_id`, each with
         the place of the last answer they did, and when: in a message from the app's own page
         (`Run.by_user`), what they typed (`typed_said`), and in their answers to the Orchestrator's
-        own questions (G115); never an agent's words."""
-        roles = session.execute(
-            select(Role.name, Role.enabled, Role.created_by_agent, Role.created_at)
-        ).all()
-        off = {name.casefold() for name, enabled, *_ in roles if not enabled}
+        own questions (G115); never an agent's words, nor one of theirs from before they switched
+        the role off (`Role.off_at`)."""
+        roles = session.execute(select(Role.name, Role.created_by_agent, Role.created_at)).all()
+        off = {
+            name.casefold(): at
+            for name, at in session.execute(
+                select(Role.name, Role.off_at).where(Role.enabled.is_(False))
+            )
+        }
         if not off:
             return {}
         here = Run.conversation_id == session.get_one(Run, run_id).conversation_id
@@ -494,9 +498,10 @@ class SpawnMixin:
         said_all = [(place, at, at, told) for place, at, told in words.values()]
         for place, wrote, at, told in [*said_all, *answers]:
             # (Not one an agent made after they wrote; a tie: not named.)
-            known = [name for name, _on, by_agent, made in roles if not by_agent or made < wrote]
-            for name in names_said(known, told) & off:
-                found[name] = max((place, at), found.get(name, (place, at)))
+            known = [name for name, by_agent, made in roles if not by_agent or made < wrote]
+            for name in names_said(known, told) & off.keys():
+                if (shut := off[name]) is None or at > shut:
+                    found[name] = max((place, at), found.get(name, (place, at)))
         return found
 
     def _close_role(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:

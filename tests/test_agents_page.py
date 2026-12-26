@@ -376,6 +376,31 @@ def test_an_off_role_named_once_stays_open_in_that_chat_until_it_is_closed_there
     assert "close_role" not in {tool["function"]["name"] for tool in model.tool_args[sent_before]}
 
 
+def test_a_role_switched_off_after_the_user_named_it_is_closed_in_that_chat_too(
+    make_client, wait_run, project_dir
+):
+    """Their last word counts: the click on its card, until they name it again."""
+    client, _model = make_client(
+        {
+            "Lead": [
+                one
+                for n in range(3)
+                for one in (step(spawn("Translator", id=f"s{n}")), text(str(n)))
+            ],
+            "Translator": [text("bonjour")] * 2,
+        }
+    )
+    cid, run_id = begin(client, project_dir, content="ask the Translator")
+    wait_run(client, cid, run_id)
+    _translator_off(client)
+    for words in ("go on", "the Translator again"):
+        said = {"content": words}
+        sent = client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN)
+        snap = wait_run(client, cid, sent.json()["run"]["id"])
+    opened = [c["status"] for c in snap["tool_calls"]]
+    assert opened == ["succeeded", "failed", "succeeded"], snap["tool_calls"]
+
+
 def test_an_answer_that_names_the_role_after_it_was_closed_opens_it_again(
     make_client, wait_run, project_dir
 ):
@@ -429,7 +454,8 @@ def test_kolonis_own_message_names_no_role_nor_does_an_odd_close_role_stop_the_c
         call = {"run_id": first, "agent_id": snap["agents"][0]["id"], "provider_call_id": "x"}
         call["message_id"] = snap["messages"][-1]["id"]
         call |= {"name": "close_role", "status": "succeeded", "ended_at": now()}
-        session.add_all([ToolCall(arguments=one, **call) for one in ("[1]", "{", "{}")])
+        odd = enumerate(("[1]", "{", "{}"), 50)
+        session.add_all([ToolCall(arguments=one, seq=seq, **call) for seq, one in odd])
         session.commit()
         assert SpawnMixin._named(session, first) == {"translator"}
 
