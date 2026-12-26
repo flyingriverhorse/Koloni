@@ -76,6 +76,13 @@ def test_the_note_is_on_every_provider_that_lists_the_model_and_undo_gives_back_
     assert client.post(undo).status_code == 409  # (undone already)
 
 
+def test_undo_of_a_note_that_was_there_already_takes_it_away(team, wait_run, project_dir):  # noqa: F811
+    client, line, _result = told(team, wait_run, project_dir, note="for typos")
+    assert notes(client) == {"Codex": "for typos", "Fast": "for typos"}
+    assert client.post(f"/api/tiers/notes/{line['id']}/undo").status_code == 204
+    assert notes(client) == {"Codex": None, "Fast": "small and quick"}
+
+
 def test_undo_leaves_a_note_the_user_changed_since(team, wait_run, project_dir):  # noqa: F811
     client, line, _result = told(team, wait_run, project_dir)
     codex = team.providers["Codex"]["id"]

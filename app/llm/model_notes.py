@@ -29,7 +29,8 @@ def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, 
     for one in providers:
         for row in one.models or []:
             if row["name"] == model:
-                before[one.id] = row.get("note")
+                # (Said again, the same note: Undo takes it away, it does not put it back.)
+                before[one.id] = None if row.get("note") == kept else row.get("note")
                 where.append(shown_name(one.name))
     if not before:
         names = {name for entry in guide(providers) for name, _note in entry.models}
