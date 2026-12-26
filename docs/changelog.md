@@ -171,6 +171,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent's report reaches the Orchestrator whole. Where it wrote the report and kept a sentence for the next chats in the same step, only its last small remark ("I changed no files") went on, and the work was done again.
 - **Chat**: an answer stays in sight where the Orchestrator kept a sentence in the same step. Its answer folded into the steps, and only its last small remark ("I noted that.") stood there; **Copy** and **Read aloud** took that alone too.
 - **CLIs**: a role without the web tiles that opens a page with Claude Code's own tool is told that: "tick Web requests or Read pages on it". It was told that it has no write tiles.
+- **Voice**: **End** can be pressed a second time until your last words are sent. It went away after the first press while sentences still waited, and nothing could stop them.
 - **Chats**: a chat you just looked at leaves the comb as you go back to Chats. It stood there as "Done, not seen" for up to five seconds more.
 - **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 

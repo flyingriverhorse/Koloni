@@ -341,6 +341,26 @@ test('End again does not wait: the words that wait are put in the box', async ()
   expect(server.messages()).toEqual([])
 })
 
+test('End again while what it left goes, one after the other: what has not gone yet is put in the box', async () => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages')) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  expect(line()).toHaveTextContent('Sending the last words')
+  await pressEnd()
+  expect(screen.queryByRole('group', { name: 'Talk' })).toBeNull()
+  answer()
+  await settle()
+  expect(server.messages().map(body => body.content)).toEqual(['Run it.'])
+  expect(screen.getByLabelText('Message')).toHaveValue('Then push.')
+})
+
 test('where the last words could not be written down, those heard so far are in the box, with why', async () => {
   await talk()
   await speak({ state: 'waiting', partial: 'run the test and' })
@@ -364,8 +384,10 @@ test('what End left to send stays in its own chat when the user opens another', 
   server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
   await pressEnd()
   await settle()
-  expect(talking()).toBe(false)
+  expect(useVoice.getState().talking).toBe(false)
   show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  await settle()
+  expect(talking()).toBe(false)
   answer()
   await settle()
   expect(server.messages().map(body => body.content)).toEqual(['Run it.'])
@@ -392,6 +414,7 @@ test.each([
   answer()
   await settle()
   expect(server.messages().map(body => body.content)).toEqual(goes ? ['Run it.'] : ['Run it.', 'Then push.'])
+  expect(talking()).toBe(!goes) // (its line is the new talk's)
   expect(useApp.getState().drafts).toEqual(goes ? { c: 'Then push.' } : {})
 })
 
