@@ -34,7 +34,8 @@ export function SkillBody({ skill }: { skill: SkillFound }) {
     <>
       <pre className="cmd-approval-command spawn-task">{skill.text}</pre>
       <div className="muted cmd-approval-note">
-        {skill.files.length} files, {sizeText(skill.size)}: <span className="mono">{skill.files.join(', ')}</span>
+        {skill.files.length} {skill.files.length === 1 ? 'file' : 'files'}, {sizeText(skill.size)}:{' '}
+        <span className="mono">{skill.files.join(', ')}</span>
       </div>
     </>
   )
@@ -132,7 +133,8 @@ export function SkillShown({ skill }: { skill: SkillPreview }) {
       </div>
       {skill.description && <div className="spawn-line">{skill.description}</div>}
       <div className="muted cmd-approval-note">
-        From <span className="mono">{skill.source}</span>: {skill.files.length} files, {sizeText(skill.size)}.
+        From <span className="mono">{skill.source}</span>: {skill.files.length}{' '}
+        {skill.files.length === 1 ? 'file' : 'files'}, {sizeText(skill.size)}.
       </div>
       {skill.injection_rules && skill.injection_rules.length > 0 && (
         <div role="note" className="cmd-approval-note">

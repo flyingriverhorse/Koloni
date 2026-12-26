@@ -150,7 +150,7 @@ export function AddSkill({
 
   return (
     // (Not a fold: its line, clicked, put the form away - the user's, 6 Nov. Cancel does.)
-    <section aria-labelledby="skill-add-title">
+    <section className="role-editor tools-editor" aria-labelledby="skill-add-title">
       <div id="skill-add-title" className="kicker">
         Add a skill
       </div>
@@ -177,20 +177,22 @@ export function AddSkill({
           may follow a link and send what it points to: to keep links out, type the folder’s path or upload a .zip.
         </span>
       </div>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy || !folder.trim()}
-        onClick={() => read({ folder: folder.trim() })}
-      >
-        Read the folder
-      </button>{' '}
-      <button type="button" className="btn btn-small" disabled={busy} onClick={() => folderPick.current?.click()}>
-        Choose folder…
-      </button>{' '}
-      <button type="button" className="btn btn-small" disabled={busy} onClick={() => zipPick.current?.click()}>
-        Upload .zip…
-      </button>
+      <div className="tools-bar">
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={busy || !folder.trim()}
+          onClick={() => read({ folder: folder.trim() })}
+        >
+          Read the folder
+        </button>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => folderPick.current?.click()}>
+          Choose folder…
+        </button>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => zipPick.current?.click()}>
+          Upload .zip…
+        </button>
+      </div>
       {/* (webkitdirectory: not in React's types, but every browser's folder picker) */}
       <input
         ref={folderPick}
@@ -228,17 +230,19 @@ export function AddSkill({
           rest is downloaded from the same commit when you add it.
         </span>
       </div>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy || !github.trim()}
-        onClick={() => read({ github: github.trim() })}
-      >
-        Read from GitHub
-      </button>{' '}
-      <button type="button" className="btn btn-small" onClick={onCancel}>
-        Cancel
-      </button>
+      <div className="tools-bar">
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={busy || !github.trim()}
+          onClick={() => read({ github: github.trim() })}
+        >
+          Read from GitHub
+        </button>
+        <button type="button" className="btn btn-small" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
       {found && (
         <SkillToAdd
           id="skill-new"

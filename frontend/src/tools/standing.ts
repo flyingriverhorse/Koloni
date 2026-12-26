@@ -41,7 +41,8 @@ export function runsOf(server: McpServer, taken: boolean): string {
     return 'You trust it. Its tools cannot be shown: one kept from before may run without asking.'
   const on = toolsOn(server)
   const free = on.filter(tool => tool.mark === 'free').length
-  if (free === 0) return 'You trust it. A second model still looks at each use first.'
+  if (free === 0)
+    return 'You trust it. A second model still looks at each use first, until you mark a tool “Runs without asking”.'
   if (free === on.length) return 'You trust it. Its tools run without asking.'
   return `You trust it. ${count(free, 'tool')} ${free === 1 ? 'runs' : 'run'} without asking; at each use of the other ${on.length - free} a second model looks first.`
 }

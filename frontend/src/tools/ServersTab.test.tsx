@@ -340,7 +340,10 @@ test('a trusted one says how many of its tools run without asking, and that kept
   }
   said({}, 'You trust it. 1 tool runs without asking; at each use of the other 1 a second model looks first.')
   said({ tools: [tool('a', { mark: 'free' })] }, 'You trust it. Its tools run without asking.')
-  said({ tools: [tool('a')] }, 'You trust it. A second model still looks at each use first.')
+  said(
+    { tools: [tool('a')] },
+    'You trust it. A second model still looks at each use first, until you mark a tool “Runs without asking”.',
+  )
   said({ tools: [], read_error: 'x' }, 'Its tools cannot be shown: one kept from before may run without asking.')
 })
 
