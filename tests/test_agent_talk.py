@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-from app.agent.take_in_mixin import NO_PLACE_TOLD
+from app.agent.take_in_mixin import NO_PLACE_TOLD, _handle_of, _is
 from app.llm.model_client import ModelUnavailable
 from app.toolbox.tools import ToolError
 from tests.test_chat_flow import text
@@ -354,6 +354,12 @@ def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypat
     monkeypatch.setattr(runner, "_message_why_not", lambda _known: "it was stopped")
     with pytest.raises(ToolError, match="^Orchestrator cannot be messaged by you now"):
         asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
+
+
+def test_a_card_of_the_orchestrators_is_shown_and_found_by_its_title():
+    lead = SimpleNamespace(name="Lead")
+    assert _handle_of(SimpleNamespace(id="3f2a91bc"), lead) == "Orchestrator #3f2a91"
+    assert _is(lead, "orchestrator") and _is(lead, "lead") and not _is(lead, "coder")
 
 
 def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_dir):

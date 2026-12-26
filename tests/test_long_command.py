@@ -2,6 +2,7 @@
 KOLONİ tells it how it ended. (Live, 25 Dec 2026: luna's own ended with its answer, and the "I will
 report when it ends" it wrote never came.)"""
 
+import re
 import sys
 from datetime import timedelta
 from types import SimpleNamespace
@@ -228,6 +229,9 @@ def test_the_next_answer_reads_what_koloni_cut_off_and_no_start_says_it_again(
     cid, _run_id, _command = begins(client, provider, project_dir, wait_run)
     (line,) = restarted(client, cid)
     native_app.rescript([{"say": "It was cut off."}])
+    # (no report of an agent's: the list of chats counts none)
+    listed = {one["id"]: one["reports"] for one in client.get("/api/conversations").json()}
+    assert listed[cid] == 0
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
     wait_run(client, cid, posted.json()["run"]["id"])
     assert line.split("` was running")[1] in str(native_app.record())
@@ -256,8 +260,15 @@ def test_one_that_ended_as_koloni_went_is_told_at_the_next_start_but_not_weeks_l
         session.commit()
     said = restarted(client, cid)
     assert len(said) == (0 if days else 1), said
-    assert days or "ended with exit code 3" in said[0]
     assert woken_runs(client, cid) == []
+    if days:
+        return
+    assert "ended with exit code 3" in said[0]
+    (shown,) = re.findall(r'command_output\(id="(\w+)"\)', said[0])
+    native_app.rescript([{"koloni": "command_output", "args": {"id": shown}}, {"say": "Read."}])
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "how was it?"})
+    wait_run(client, cid, posted.json()["run"]["id"])
+    assert "41 checks passed" in str(native_app.record()["results"])
 
 
 @pytest.mark.parametrize("what", ["one the user stopped", "a server"])

@@ -649,7 +649,9 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + 440
         + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(OWN_TESTS) + 2)
         + len(REMEMBER_PROMPT)
-        + 800  # (0.2.3: the filler grew two phrases; 640 to 960 pass, however long the folder is)
+        # (0.2.3: the filler grew two phrases, and each link names the Orchestrator, no longer the
+        # shorter "Lead": 810 to 1220 pass, however long the folder is)
+        + 1000
         # (0.2.0: every writer is told OWN_TESTS, 89 characters longer than 0.1.13's NEAR_TESTS: the
         # chain then fit whole, so the filler grew a phrase and the budget with it - measured)
         + 291
