@@ -314,6 +314,14 @@
   border-radius: 10px;
   background: var(--surface);
   font-size: var(--text-note);
+  container: shared-block / inline-size;
+}
+
+/* Under its agent it is too narrow for what was noted: its kind alone, the rest on hover. */
+@container shared-block (max-width: 100px) {
+  .shared-said {
+    display: none;
+  }
 }
 
 .shared-who {

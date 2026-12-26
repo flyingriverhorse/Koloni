@@ -43,6 +43,7 @@ import {
   isWait,
   keepInside,
   layoutGraph,
+  leftmost,
   withPut,
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
@@ -540,7 +541,8 @@ export function CanvasView({
   const lines = useRef(0)
   useEffect(() => {
     const past = graph.edges.filter(e => laid.ways[e.id])
-    lines.current = Math.min(0, ...past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE)))
+    const left = past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE))
+    lines.current = Math.min(0, ...left, leftmost(laid) - EDGE)
   })
   /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
@@ -980,6 +982,7 @@ export function CanvasView({
       return laid.lines[e.id]
         ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
+    if (laid.trunks[e.id]) return roundLine(e, { ...data, points: laid.trunks[e.id] })
     if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.messages) return { type: 'lane', data }
@@ -1044,8 +1047,11 @@ export function CanvasView({
   // Who talked on a line, its 💬 says - where both ends are someone.
   const whoOn = (e: GraphEdge) =>
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
+  // (On a trunk many run on each other: those at work, and lit, over the rest.)
+  const onTop = (e: GraphEdge) => (laid.trunks[e.id] ? Number(!!lit?.includes(e)) * 2 + Number(e.active) : 0)
   const edges: Edge[] = graph.edges
     .filter(e => !e.plan)
+    .sort((a, b) => onTop(a) - onTop(b))
     .map(e => {
       const drawn = lineOf(e)
       const { talking, talkHue } = talkOf(e, drawn, talkHues)

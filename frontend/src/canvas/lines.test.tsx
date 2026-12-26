@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Attachment, ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, convState, note, run, userMessage } from '../test-fixtures'
-import { along, drawScene, underCards } from './scenes.fixtures'
+import { along, type Drawn, drawScene, underCards } from './scenes.fixtures'
 
 const at = '2026-10-05T10:00:00Z'
 
@@ -172,6 +172,18 @@ const CASES: Record<string, [string[], () => ConvState]> = {
     ['handed:attachment:f>agent:s4', 'handed:attachment:g>agent:s5'],
     () => ({ ...scene(6), attachments: [file('f', ['s4', 's0']), file('g', ['s5'])] }),
   ],
+  'six files in a box, handed to agents of every row, and a sub-agent of one with more than a row of its own': [
+    [],
+    () => {
+      const conv = scene(6)
+      const kids = Array.from({ length: 6 }, (_, i) => ({
+        ...conv.agents[1],
+        ...{ id: `k${i}`, parent_agent_id: 's1', depth: 2 },
+      }))
+      const files = Array.from({ length: 6 }, (_, i) => file(`f${i}`, [`s${i}`, 'r']))
+      return { ...conv, agents: [...conv.agents, ...kids], attachments: files }
+    },
+  ],
   'four files, each handed to an agent of another row': [
     ['f', 'g', 'h', 'i'].map((id, n) => `handed:attachment:${id}>agent:s${n * 2}`),
     () => ({ ...scene(8), attachments: ['f', 'g', 'h', 'i'].map((id, n) => file(id, [`s${n * 2}`])) }),
@@ -225,6 +237,148 @@ describe.each([
     expect(drawn.edges.map(e => e.id)).toEqual(expect.arrayContaining(ids))
     expect(underCards(drawn)).toEqual([])
   })
+})
+
+/** Of the agents s0… opened together, how many stand in each row. */
+const rowsOf = ({ nodes }: Drawn) => {
+  const tops = nodes.filter(n => /^agent:s\d$/.test(n.id)).map(n => n.y)
+  return [...new Set(tops)].map(y => tops.filter(top => top === y).length)
+}
+/** The user's (26 Dec): agents opened together, one with a note, on a canvas of 535 px - less its buttons. */
+const opened = (n: number, woken: Record<string, string[]>) => ({
+  ...scene(n, woken),
+  boardPosts: [note('n1', 'r', { agent_id: 's1' })],
+})
+const everyone = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`)
+
+const box = ({ nodes }: Drawn, id: string) => nodes.find(b => b.id === id)!
+/** Where a line runs up or down for more than a row's gap: its trunk. */
+const trunkOf = (points: [number, number][]) =>
+  points.flatMap(([x, y], i) => (i && Math.abs(points[i - 1][1] - y) > 60 ? [x] : []))
+
+test('three agents opened together, one with a note, stand in one row on a canvas of 535 px, lines to their tops', async () => {
+  const drawn = await drawScene(opened(3, { w: everyone(3) }), {}, 494)
+  expect(rowsOf(drawn)).toEqual([3])
+  for (const id of everyone(3)) {
+    const points = along(drawn.edges.find(e => e.id === `agent:r>agent:${id}`)!.d)
+    expect(points[points.length - 1]).toEqual([box(drawn, `agent:${id}`).x + 110, box(drawn, `agent:${id}`).y])
+  }
+  expect(underCards(drawn)).toEqual([])
+})
+
+test.each([
+  [4, 494],
+  [5, 494],
+  [8, 494],
+  [8, 1600],
+])(
+  'each of %i opened together in several rows at %i px has a line in and a line out at its side, by a trunk between them',
+  async (n, wide) => {
+    const drawn = await drawScene(opened(n, { w: everyone(n) }), {}, wide)
+    expect(rowsOf(drawn).length).toBeGreaterThan(1)
+    expect(underCards(drawn)).toEqual([])
+    const [left, right] = [
+      box(drawn, 'agent:s0').x,
+      Math.max(...everyone(n).map(id => box(drawn, `agent:${id}`).x + 220)),
+    ]
+    const [ins, outs] = [new Set<number>(), new Set<number>()]
+    for (const id of everyone(n)) {
+      const { x, y } = box(drawn, `agent:${id}`)
+      const [into, out] = [`agent:r>agent:${id}`, `agent:${id}>agent:w`].map(one =>
+        along(drawn.edges.find(e => e.id === one)!.d),
+      )
+      for (const [at, line] of [
+        [into[into.length - 1], into],
+        [out[0], out],
+      ] as const) {
+        expect([x, x + 220], id).toContain(at[0])
+        expect(at[1] > y && at[1] < y + 80, id).toBe(true)
+        for (const [one] of line) expect(one >= left && one <= right, id).toBe(true)
+      }
+      trunkOf(into).forEach(one => ins.add(one))
+      trunkOf(out).forEach(one => outs.add(one))
+    }
+    // Who was opened and whose report went on run beside each other, never on each other.
+    for (const a of ins) for (const b of outs) expect(Math.abs(a - b)).toBeGreaterThanOrEqual(8)
+  },
+)
+
+test.each([
+  ['two of five woke an answer', 5, { w: ['s0', 's4'] }],
+  ['two answers, each woken by some of eight', 8, { w: ['s0', 's1', 's5'], x: ['s2', 's3', 's7'] }],
+  ['all of five woke one, two of them another', 5, { w: everyone(5), x: ['s1', 's2'] }],
+  ['all of five woke one, and again', 5, { w: everyone(5), x: everyone(5) }],
+])(
+  'of those in several rows only the reports that woke an answer lead to it, round no box: %s',
+  async (_name, n, woken) => {
+    const drawn = await drawScene(opened(n, woken), {}, 494)
+    expect(underCards(drawn)).toEqual([])
+    const left = Math.min(...drawn.nodes.map(b => b.x))
+    const right = Math.max(...drawn.nodes.map(b => b.x + b.width))
+    const linesTo = (id: string) => drawn.edges.filter(e => e.id.endsWith(`>agent:${id}`))
+    for (const [id, by] of Object.entries(woken)) {
+      expect(
+        linesTo(id)
+          .map(e => e.source)
+          .sort(),
+      ).toEqual(by.map(one => `agent:${one}`).sort())
+      for (const e of linesTo(id)) for (const [x] of along(e.d)) expect(x >= left && x <= right, e.id).toBe(true)
+    }
+    if (!('x' in woken)) return
+    // Lines into two answers share no way: which woke which can be told.
+    const [first, second] = ['w', 'x'].map(id => new Set(linesTo(id).flatMap(e => trunkOf(along(e.d)))))
+    expect([...first].filter(x => second.has(x))).toEqual([])
+    // Past the first answer they go on one side of it: no ring round it.
+    const w = box(drawn, 'agent:w')
+    const sides = linesTo('x')
+      .flatMap(e => along(e.d).filter(([, y]) => y > w.y && y < w.y + w.height))
+      .map(([x]) => x < w.x)
+    expect(new Set(sides).size).toBe(1)
+  },
+)
+
+test('of those in several rows the line to the one at work moves, drawn over the others on the trunk', async () => {
+  const conv = opened(5, { w: ['s0', 's1', 's2', 's4'] })
+  const agents = conv.agents.map(one => (one.id === 's3' ? { ...one, status: 'running' as const } : one))
+  const { edges } = await drawScene({ ...conv, agents: agents as ConvState['agents'] }, {}, 494)
+  const into = edges.filter(e => e.source === 'agent:r')
+  expect(into.length).toBe(5)
+  expect(into.filter(e => e.cls.includes('animated')).map(e => e.id)).toEqual(['agent:r>agent:s3'])
+  expect(into[4].id).toBe('agent:r>agent:s3')
+})
+
+test('one of those in several rows that opened several rows itself: a line in and out for each, behind no box', async () => {
+  const conv = scene(3, { w: everyone(3) })
+  const kids = everyone(4).map(id => ({
+    ...conv.agents.find(a => a.id === 's0')!,
+    id: `${id}-s0`,
+    parent_agent_id: 's0',
+    depth: 2,
+  }))
+  const drawn = await drawScene({ ...conv, agents: [...conv.agents, ...kids] }, {}, 494)
+  const theirs = drawn.nodes.filter(n => n.kind === 'agent' && !['agent:r', 'agent:w'].includes(n.id))
+  expect(theirs.length).toBe(7)
+  for (const { id } of theirs) expect(drawn.edges.filter(e => e.target === id && e.d).length, id).toBe(1)
+  expect(
+    drawn.edges
+      .filter(e => e.target === 'agent:w')
+      .map(e => e.source)
+      .sort(),
+  ).toEqual(['agent:s0', 'agent:s1', 'agent:s2'])
+  expect(underCards(drawn)).toEqual([])
+})
+
+test('talk with an agent of the second row keeps its count, on its line', async () => {
+  const drawn = await drawScene({ ...opened(5, {}), channelMessages: [said('r', 's3')] }, {}, 494)
+  expect(document.querySelectorAll('.edge-talk').length).toBe(1)
+  expect(underCards(drawn)).toEqual([])
+})
+
+test.each([3, 5, 8])('going right, %i opened together stand in one column, as before', async n => {
+  localStorage.setItem('koloni-canvas-direction', 'right')
+  const drawn = await drawScene(opened(n, { w: everyone(n) }), {}, 494)
+  expect(new Set(everyone(n).map(id => box(drawn, `agent:${id}`).x)).size).toBe(1)
+  expect(underCards(drawn)).toEqual([])
 })
 
 const NOTED = Object.entries(CASES).filter(([name]) => name.startsWith('notes'))
