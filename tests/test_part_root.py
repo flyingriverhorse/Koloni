@@ -195,6 +195,9 @@ def test_the_chats_part_is_the_leads_and_its_sub_agents_unless_the_lead_says(
     assert CORE_RULES in model.calls[0][0]["content"]
     assert CORE_RULES in system(model, "Coder") and CORE_RULES not in system(model, "Coder 2")
     assert "You work in the project's part" not in system(model, "Coder 2")
+    # (that the user chose it is said to the chat's Orchestrator alone)
+    chosen = "The user set this chat to one part of the project: what they ask for goes there"
+    assert chosen in model.calls[0][0]["content"] and chosen not in system(model, "Coder")
     # Another folder for the chat: its part was of the other one's map.
     other = client.post("/api/projects", json={"root_path": str(root / "web")}).json()["id"]
     moved = client.patch(url, json={"project_id": other}, headers=OWN)

@@ -88,6 +88,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **A chat set to work in one part of the project** puts its work there. Its Orchestrator is now told that you chose the part; before, Claude Haiku sometimes changed files at the top of the project.
 - **Memory**: an agent on a branch can keep a note that rests on lines it wrote there. Before, KOLONİ looked for them in the project's folder and refused it. The note is given to agents once that work is in the project.
 - **Memory**: agents follow what you said in a chat to hold "from now on", such as "always write commit messages in Turkish". They were told you had not confirmed it, and did not. It still gives no permission for anything, and words you only pasted or quoted are still marked as not confirmed ([docs](docs/memory.md)).
 - **Memory**: a wish you say again in the same words is not kept a second time, and no card asks you. Agents are told to keep a wish among your preferences only, not among what they learned as well.
