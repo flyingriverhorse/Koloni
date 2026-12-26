@@ -1,10 +1,13 @@
 """The skills KOLONİ gives a native Claude Code as skills of its own, in a plugin of KOLONİ's
-(`claude_plugin`), and the names of those the user's own setup or a project holds."""
+(`claude_plugin`), and the names of those the user's own setup or a project holds; and whether an
+agent of theirs stands in for Claude Code's own `web-fetch` (`own_web_agent`)."""
 
 import json
 import logging
 import os
+import re
 import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
 from app.extensions.skills import RUNS_AS_IT_LOADS, front
@@ -71,20 +74,49 @@ def claude_names(folder: Path) -> set[str]:
     return names | {p.stem for p in (folder / "commands").rglob("*.md")}
 
 
+def own_folder(env: dict[str, str]) -> Path:
+    """The user's own Claude Code folder."""
+    return Path(
+        env.get("CLAUDE_CONFIG_DIR")
+        or os.environ.get("CLAUDE_CONFIG_DIR")
+        or Path.home() / ".claude"
+    )
+
+
 def own_names(env: dict[str, str]) -> set[str]:
     """The names of the user's own Claude Code skills and commands (`~/.claude`'s, or
     CLAUDE_CONFIG_DIR's).
     shortcut: one named as a built-in is taken for the user's (no list of built-ins is
     kept); rename it, or keep the list, if a user is stopped so."""
-    home = Path(
-        env.get("CLAUDE_CONFIG_DIR")
-        or os.environ.get("CLAUDE_CONFIG_DIR")
-        or Path.home() / ".claude"
-    )
     try:
-        return claude_names(home)
+        return claude_names(own_folder(env))
     except OSError:
         raise OwnStop(
             "your own Claude Code skills and commands could not be listed, so "
             "KOLONİ cannot tell them from its own"
         ) from None
+
+
+# The built-in sub-agent Claude Code opens a page with: its only tool is WebFetch, which its run no
+# longer has itself (measured on 2.1.358, 26 Dec 2026).
+WEB_AGENT = "web-fetch"
+# What the frontmatter that takes that name holds: the name, or an escape YAML could spell it with.
+TAKES_ITS_NAME = re.compile(rf"{WEB_AGENT}|\\(?:[xu]|\r?$)", re.IGNORECASE | re.MULTILINE)
+
+
+def own_web_agent(projects: Iterable[Path], setup: bool = False) -> Path | None:
+    """The first agent file, of a project's (its folder's or one above it) or the user's own
+    (`setup`: it starts with theirs), that may be named `web-fetch`: Claude Code would start that
+    one, with what its file gives it, for its own. One that cannot be read is taken for such."""
+    folders = [above / ".claude" for one in projects for above in (one, *one.parents)]
+    for folder in dict.fromkeys([*folders, *([own_folder({})] if setup else [])]):
+        try:
+            for file in sorted((folder / "agents").rglob("*.md")):
+                said = file.read_text(encoding="utf-8", errors="replace")
+                parts = re.split(r"^---\s*$", said, maxsplit=2, flags=re.MULTILINE)
+                head = said if len(parts) < 3 else "\n".join(parts[:2])
+                if TAKES_ITS_NAME.search(f"{file.name}\n{head}"):
+                    return file
+        except OSError:
+            return folder / "agents"
+    return None
