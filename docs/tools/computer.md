@@ -28,19 +28,17 @@ If the bar and the light cannot be shown, KOLONİ says so in the chat, and which
 
 ## Switching it off { #switching-it-off }
 
-On the **Tools** page, tab **KOLONİ's tools**, under **Switch off for every agent**:
+On the **Tools** page, tab **KOLONİ's tools**, press the picture **Use this computer**. Its list has:
 
-| Switch | What it does |
+| Setting | What it does |
 |---|---|
 | **Use this computer** | Off: no agent is given any of these tools |
+| **Where it works** | [Behind you, in front, or as the agent judges](#behind-or-in-front) |
 | **Light at the screen's edges** | Off: only the light goes. The bar with Stop always shows |
 
-Press the picture **Use this computer** there for its tools and **Where it works**: [behind you, in front, or as the
-agent judges](#behind-or-in-front).
+![The list under the picture Use this computer: its switch, its tools, Where it works at Its choice, and Light at the screen's edges](../images/tools-computer.png)
 
-![The panel of Use this computer on the KOLONİ's tools tab: its tools, Choose which agents, and Where it works at Its choice](../images/tools-computer.png)
-
-*The panel of Use this computer, on Windows.*
+*Use this computer, on Windows.*
 
 To take the tools from one role alone, untick them on its **Tools** tab (**Agents** page), group **Computer**. The
 built-in roles that have the browser have them too, and so has any role of yours that had the browser when you updated to

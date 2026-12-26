@@ -123,12 +123,14 @@ Whatever an agent reads goes to the provider of its model, unless that model run
 
 ## The KOLONİ's tools tab
 
-![The KOLONİ's tools tab: six pictures side by side - Files, Run commands, Look at your app, Look things up, Use this computer, Work together -, and under them the switches that take a tool from every agent](../images/tools-koloni.png)
+![The KOLONİ's tools tab: six pictures side by side - Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Look things up is open: its three tools are listed under it, two of them with a switch](../images/tools-koloni.png)
 
 ### The pictures { #the-cells }
 
-Six pictures show what agents can do with KOLONİ's own tools. Press one: a panel under them names each tool in it.
-**Choose which agents** there opens the **Agents** page, where a role is given its tools.
+Six pictures show what agents can do with KOLONİ's own tools. Each says how many tools it has. Press one, and every tool
+in it is listed under the pictures. One is always open, **Files** at first.
+
+Which agents may use a tool is chosen on the **Agents** page. The link over the pictures opens it.
 
 | Picture | Groups of a role's **Tools** tab |
 |---|---|
@@ -139,25 +141,29 @@ Six pictures show what agents can do with KOLONİ's own tools. Press one: a pane
 | **Use this computer** (Windows, Mac) | Computer, and [where it works](computer.md#behind-or-in-front) |
 | **Work together** | Team, To-do, Memory |
 
-A picture turns grey and says "Switched off for every agent" when all of its tools are. On a Mac, **Use this computer**
+A picture says how many of its tools are switched off. It turns grey and says "Switched off for every agent" when all of
+them are. On a Mac, **Use this computer**
 says when a permission is missing.
 
-The search over the page opens the first picture that has the tool, and leaves the switches that match.
+The search over the page opens the first picture that has the tool and marks it there. Each other picture that has a match
+says how many.
+
+A tool this page has no picture for stands under the list, in **Other tools**.
 
 ### The switches
 
-**Switch off for every agent** is under the pictures. A tool switched off here is given to no agent, whatever its role
-says. The other tools are given role by role.
+Some tools have a switch at their row. Switched off, a tool is given to no agent, whatever its role says. A tool without a
+switch is given role by role.
 
-| Switch | Off means |
-|---|---|
-| **Search the web** | No web search, a CLI's own included |
-| **Web requests** | No request, and **Read pages** goes too |
-| **Read attached files** | No reading of the text of files you attach |
-| **Read earlier output again** | No second look at an output that was cut short |
-| **Diagram pictures** | No diagram pictures |
-| **Use this computer** (Windows, Mac) | None of the group **Computer** |
-| **Light at the screen's edges** (Windows, Mac) | No light. The bar with Stop still shows |
+| Switch | Picture | Off means |
+|---|---|---|
+| **Search the web** | Look things up | No web search, a CLI's own included |
+| **Web requests** | Look things up | No request, and **Read pages** goes too |
+| **Read attached files** | Files | No reading of the text of files you attach |
+| **Read earlier output again** | Run commands | No second look at an output that was cut short |
+| **Diagram pictures** | Files | No diagram pictures |
+| **Use this computer** (Windows, Mac) | Use this computer | None of the group **Computer** |
+| **Light at the screen's edges** (Windows, Mac) | Use this computer | No light. The bar with Stop still shows |
 
 While **Search the web** or **Web requests** is off, a command that KOLONİ sees would reach the internet (`curl`, `git
 clone`, an `https` address) is not run. Its row says "Not run: web access is off on the Tools page …".
