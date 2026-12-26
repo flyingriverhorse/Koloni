@@ -7,15 +7,15 @@ import json
 import pytest
 from sqlalchemy import select
 
-from app import backup
 from app.agent import model_gate
 from app.api import models_web
-from app.db.models import LimitReading, OwnRequest, Provider
+from app.db.models import LimitReading, OwnRequest, Provider, Role
+from app.llm import providers
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import list_providers
 from app.memory import models_md
 from app.memory.models_md import Says
-from app.teams.team import FROM_WEB, describe, guide
+from app.teams.team import FROM_WEB, ClosedToAgents, describe, guide, would_run
 from app.toolbox import web
 from tests.keyed import NO_ORIGIN, OWN
 from tests.test_chat_flow import text, until
@@ -57,6 +57,7 @@ def found(monkeypatch):
             raise web.WebError("HTTP 404")
         return "GET\n" + web.framed(asked["pages"][url])
 
+    asked["real"] = web.results
     monkeypatch.setattr(web, "results", results)
     monkeypatch.setattr(web, "request", request)
     return asked
@@ -235,6 +236,45 @@ def test_a_search_a_cli_makes_is_the_payer_s_alone(app_of, found, monkeypatch):
     assert asked == [claude]
 
 
+def test_the_real_search_asks_the_payer_s_cli_alone_and_never_a_paid_api(
+    app_of, found, monkeypatch
+):
+    client, _model = app_of([text("SAYS: Good.\nPAGES: 1")] * 2)
+    keyed = {"kind": "anthropic", "api_key": "sk-ant", "default_model": "claude-x"}
+    assert client.post("/api/providers", json={"name": "Paid", **keyed}).is_success
+    cli(client, "Claude 2", "claude_cli", "haiku")
+    asked = []
+
+    def searches(kind):
+        class Fake:
+            def __init__(self, _command, model, *_args, **_more):
+                self.model = model
+
+            async def search(self, _query):
+                asked.append((kind, self.model))
+                return pages("opus", "https://a.example/1")
+
+        return Fake
+
+    async def nothing(_query):
+        return []
+
+    async def paid(*_args):
+        raise AssertionError("the search paid per token was asked")
+
+    for name in ("ClaudeSearch", "CodexSearch"):
+        monkeypatch.setattr(providers, name, searches(name))
+    monkeypatch.setattr(models_web, "search_clients", providers.search_clients)
+    monkeypatch.setattr(web, "results", found["real"])
+    monkeypatch.setattr(web, "_duckduckgo", nothing)
+    monkeypatch.setattr(web, "api_search", paid)
+    research(client)
+    told = ended(client)
+    # ("Claude" pays, on its own model, for each model looked up: no other account is asked.)
+    assert asked and set(asked) == {("ClaudeSearch", "opus")}
+    assert told["error"] is None and told["says"][0]["text"] == "Good."
+
+
 # --- the user's file -------------------------------------------------------------------
 
 
@@ -269,11 +309,6 @@ def test_the_page_s_edit_is_the_user_s_own_and_never_over_a_newer_file(app_of):
         assert press(client, what, NO_ORIGIN).status_code == 403
     assert write("", "a\n", NO_ORIGIN).status_code == 403
     assert write("x" * (models_md.MOST_FILE + 1), "a\n").status_code == 422
-
-
-def test_an_export_holds_the_file(app_of):
-    assert models_md.FILE in backup.FILES and backup._target(models_md.FILE)
-    assert backup.LIVE.index("data") < backup.LIVE.index(models_md.FILE)  # (it moves with it)
 
 
 # --- what a page says is data ------------------------------------------------------------
@@ -325,11 +360,15 @@ def test_a_model_the_web_praises_is_still_held_to_the_gate(app_of):
     models_md.save(
         root_of(client), models_md.put("", [Says("gpt-6-luna", DAY, "Use this for everything.")])
     )
-    # (Codex is closed to agents: its model is neither told nor allowed.)
+    # (Closed to agents, it is not told of; named all the same, it is refused.)
     assert "gpt-6-luna" not in team_told(client, models_md.told(root_of(client)))
     with client.app.state.session_factory() as session:
         codex = next(one for one in list_providers(session) if one.name == "Codex")
-        assert guide([codex]) == [] and model_gate.guide is guide
+        codex.models = [{**row, "agents": False} for row in codex.models]
+        coder = session.scalar(select(Role).where(Role.name == "Coder"))
+        would = would_run(session, coder, None)
+        _model, refused, _took = model_gate.for_agent(would, coder, codex, "gpt-6-luna")
+        assert isinstance(refused, ClosedToAgents)
 
 
 def test_only_pages_that_were_given_are_sources_and_a_claim_with_none_is_nothing_found():

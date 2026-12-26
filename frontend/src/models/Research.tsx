@@ -135,6 +135,15 @@ export function ResearchLine({
   )
 }
 
+/** A page's site; null for an address that is none: it is only shown, never opened. */
+function siteOf(url: string): string | null {
+  try {
+    return new URL(url).host
+  } catch {
+    return null
+  }
+}
+
 /** What the web says of one model, and from which pages. */
 export function FromTheWeb({ says }: { says: WebSays | undefined }) {
   return (
@@ -149,9 +158,13 @@ export function FromTheWeb({ says }: { says: WebSays | undefined }) {
             <ul className="mp-sources">
               {says.sources.map(url => (
                 <li key={url}>
-                  <a href={url} target="_blank" rel="noreferrer" title={url}>
-                    {new URL(url).host}
-                  </a>
+                  {siteOf(url) ? (
+                    <a href={url} target="_blank" rel="noreferrer" title={url}>
+                      {siteOf(url)}
+                    </a>
+                  ) : (
+                    url
+                  )}
                 </li>
               ))}
             </ul>

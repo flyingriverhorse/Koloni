@@ -1,6 +1,10 @@
 import { expect, test } from './fixtures'
 import { openFreshConversation, OWN, rail } from './helpers'
 
+let added = ''
+// (Also after a failure: the specs after this one know nothing of it.)
+test.afterEach(async ({ request }) => void (await request.delete(`/api/providers/${added}`, { headers: OWN })))
+
 test('models.md is read and edited on the page, and a research shows its way, its Stop and what it found', async ({
   page,
   request,
@@ -13,7 +17,7 @@ test('models.md is read and edited on the page, and a research shows its way, it
     headers: OWN,
     data: { name: 'Looked up', kind: 'openai_compat', base_url: 'http://127.0.0.1:9/v1', models: [{ name }] },
   })
-  const { id } = await made.json()
+  added = (await made.json()).id
   await rail(page, 'Models').click()
 
   // The file itself: written on the page, kept by KOLONİ.
@@ -58,5 +62,4 @@ test('models.md is read and edited on the page, and a research shows its way, it
   now = { ...told, says: [{ ...found, sources: ['https://a.example/1'] }], undo: true }
   await expect(page.getByText('Looked up on the web on 26 Dec.')).toBeVisible()
   await expect(page.getByText('Web: Good at small jobs.')).toBeVisible()
-  await request.delete(`/api/providers/${id}`, { headers: OWN })
 })

@@ -105,6 +105,13 @@ test('a model says what the web says, from which pages and when; what a page wro
   expect(screen.getByRole('region', { name: 'From the web' })).toHaveTextContent('Not looked up yet.')
 })
 
+test('an address that is none is shown, not opened, and the page stays', async () => {
+  open(told({ says: [says({ sources: ['https://[', 'https://a.example/ok'] })] }))
+  const part = within(await screen.findByRole('region', { name: 'From the web' }))
+  expect(await part.findByText('https://[')).toBeInTheDocument()
+  expect(part.getAllByRole('link').map(a => a.textContent)).toEqual(['a.example'])
+})
+
 test('nothing found is said as that, with no source', async () => {
   open(told({ says: [says({ text: null, version: null, sources: [] })] }))
   const part = await screen.findByRole('region', { name: 'From the web' })

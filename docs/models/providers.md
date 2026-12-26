@@ -51,7 +51,7 @@ written to sell: that is why its pages stand beside it. It opens no model that i
 
 ## Which way do I add my model?
 
-[![Which way do I add my model: a plan with Claude Code, Codex or GitHub Copilot is added as that CLI, run Native; an API key as Anthropic API or an OpenAI-compatible server; a llama.cpp model as an OpenAI-compatible server on this machine; agy is experimental and Google's terms forbid it; then Test, and give each model a tier](../diagrams/add-model.svg)](../diagrams/add-model.svg)
+[![Which way do I add my model: a plan with Claude Code, Codex or GitHub Copilot is added as that CLI, run Native; an API key as Anthropic or Another service; a llama.cpp model as Your own model server; agy is experimental and Google's terms forbid it; then Test, and give each model a tier](../diagrams/add-model.svg)](../diagrams/add-model.svg)
 
 *Start from what you already have. ([full size](../diagrams/add-model.svg))*
 
@@ -79,16 +79,15 @@ The provider marked **default** is the one a new chat runs on.
 
 **Settings** on a provider's frame opens them beside the models. They have the tabs **Models**, **Connection** and **Limits**. A server on this machine also has **Server**.
 
-What **Connection** holds, besides what you filled in:
-
-What you type on **Connection** is kept when you press **Save**; leaving with something unsaved asks first.
+What you type on **Connection** is kept when you press **Save**; leaving with something unsaved asks first. It holds, besides
+what you filled in:
 
 | Field | What it does |
 |---|---|
 | **Default model** | The model used when nothing else names one. |
 | **At most this many agents at once** | How many agents may run here at the same time. It starts at 3 for a CLI and 8 for a service. For a llama.cpp server it is the server's own number of slots. |
 | **Agents may use this provider** | Whether agents may pick it by themselves ([Agents may use](tiers.md#agents-may-use)). |
-| **What it is good for** | A short note that agents read when they choose, up to 300 characters. |
+| **Your word on all its models together** | A short note that the Orchestrator reads when it chooses, up to 300 characters. |
 | **How it runs** (a CLI) | Whose tools the CLI works with: [Session or Native](setup-cli.md#how-it-runs). |
 | **New chats start at** (a saved Native provider) | The permission level of a new chat on this provider: **Same as Settings**, **Full auto** or **Full access**. It saves at once. Chats already open keep their level. See [Full access](../use/permissions.md#full-access). |
 | **Sign-in** (Claude Code, Codex) | **My own** or **Its own for KOLONİ**: [which account it uses](setup-cli.md#sign-in-for-claude-code-and-codex). |
