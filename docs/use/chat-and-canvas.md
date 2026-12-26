@@ -78,12 +78,14 @@ A thin bar over every page. From the left:
 - **The state, in words**: "Coder at work", "Orchestrator waits for you", "Done", "Held", or "Reconnecting…" while KOLONİ
   does not answer. What goes on in the open chat comes first. Else it says what waits or works in another chat, and in
   which: it says "Done" only when nothing runs or waits anywhere. Click it for a panel: **Go to it**, where something waits, the
-  answer's tokens, and [how full each agent is](#the-context-button).
+  answer's tokens, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
+  "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
+  shows what was read last.
 - **Stop**, while anything runs; **Resume**, while everything is held.
 - **The bell** and **Help**.
 
 In a narrow window the tokens go first, then the plans' names, then every plan but the one with the least left. The state is
-said at every width, and **Stop** or **Resume** keeps its place, as an icon at the narrowest.
+said at every width, and **Stop** or **Resume** keeps its place: at the narrowest Stop is an icon, Resume its word.
 
 ### The bell { #the-bell }
 
@@ -191,17 +193,22 @@ level. The open one also has its chat's name: click the name for the project's l
 - **+** opens another project: one you used before, **Choose a folder on this computer**, or **Chat without a folder**.
   Those already open are not listed.
 - Tabs with no room are under **+3**, which says how many of them wait.
-- **Close this tab** is in the project's panel (below), **✕** in the list under **+3**; or press Delete on a tab. Its chats
-  and their work go on. The only tab stays.
+- **×** closes a tab: point at one that is not open, or use the list under **+3**. For the open one, **Close this tab** is in
+  the project's panel (below). Delete closes the tab you are on with the keyboard. Its chats and their work go on. The only
+  tab stays.
+- **+2** on the open tab counts the other folders its chat may use; the project's panel lists them.
 
 Under the tabs the canvas has a row of its own: **Recent**, the chat's latest messages, and at its right end **Changes**,
-which opens [Source Control](source-control.md).
+which opens [Source Control](source-control.md). The branch's name stands beside it where there is room.
 
 ## The project's panel { #the-folder-button }
 
 Click the open project's name on its tab. The panel shows its folder, where agents work and commands run, with
-**New chat**, **Project page** and the **Branch** ([branches](source-control.md#branches)). A chat keeps its project: to work in another
-folder, open it with **+**. A chat with no folder is given one here.
+**New chat**, **Project page** and the **Branch** ([branches](source-control.md#branches)), with how many worktrees there are.
+
+**Change main folder** gives this chat another folder, or none. A chat with messages keeps its folder, so a new chat opens in
+the one you pick. Where KOLONİ refuses the change, it says why and offers a new chat there. A chat with no folder is given
+one here.
 
 **Other folders this chat may use** lists folders beside the project, each **read** or **read and write** (click to switch):
 

@@ -99,7 +99,8 @@ to the catalogue's.
 
 For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is **left**, such as "7%", from what
 each CLI last reported: of its windows, the one with the least left. At 20% or less it is in the warning colour. Click the jars
-for each plan in words, when it fills again, how old the reading is, and **Open Usage**. A plan that was never read is not there. At 10% left KOLONİ tells you.
+for each plan in words, when it fills again, how old the reading is, and **Open Usage**. When the monthly budget is near its
+end it is there too, with **Open the budget**. A plan that was never read is not there. At 10% left KOLONİ tells you.
 
 - **Check now**, above the jars on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
   takes a request on your plan.
