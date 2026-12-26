@@ -40,13 +40,17 @@ test('the user puts a provider in the team guide, the lead picks it for a sub-ag
   await expect(page.getByLabel('Never run a model that is not on this list')).toBeChecked()
   await page.keyboard.press('Escape')
 
-  // The lead reads the guide in spawn_agent and picks the provider for a hard job.
+  // The Orchestrator reads the list in its instructions and picks the provider for a hard job.
   await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await ask(page, 'a hard job: look at the greeting')
   // (0.2.1: no card asks before it opens - its pick, and why, are on its record)
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible()
   await expect(chat.getByText('Open this sub-agent?')).toHaveCount(0)
+  // Its line in the chat says the model, the level and why.
+  await expect(
+    chat.getByText(/^Strong · fake-qwen( · \w+)?: A hard review: the note says Strong is for those\.$/),
+  ).toBeVisible()
   await chat.getByRole('button', { name: /Reviewer.*Review hello.py/ }).click()
   // (its model and provider, and who chose them: under its window's Details)
   const own = await windowFromPanel(page)

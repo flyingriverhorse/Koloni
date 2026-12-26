@@ -1,0 +1,179 @@
+"""What a role's agent is told, true for that role and for what runs it (0.2.3): a CLI that works
+with its own shell is told to use that one, never KOLONİ's `run_command`; an agent with no writing
+tool is not told to make changes; a role with no instructions sends its "What it does"."""
+
+import json
+
+import pytest
+
+from app.agent.spawn_mixin import CHECK_BESIDE
+from app.memory import knowledge
+from app.teams.roles import RAN
+from app.toolbox.tools import CREATE_ROLE_SCHEMA
+from app.workspace import project_map
+from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_agy_agent import start as start_agy
+from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
+from tests.test_agy_session import agy_session  # noqa: F401  (a fixture)
+from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_discussion import discuss
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_native_agent import start as start_on
+from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
+from tests.test_spawn import begin, role_id, spawn
+
+KOLONIS = "Use run_command to run tests and builds and check your work."
+ITS_OWN = "Use your own shell to run tests and builds and check your work."
+CHANGES = "make the changes the user asks for"
+WAIT = 60.0  # (each starts a stand-in CLI, a process of its own)
+
+
+def _one_line(said: str) -> str:
+    return " ".join(said.split())
+
+
+def _told(request, wait_run, project_dir, runs: str, role: str) -> str:
+    """The instructions a sub-agent of `role` is started with on what `runs` it."""
+    lead = [spawn(role, "look at hello.py"), text("done")]
+    if runs == "KOLONİ":
+        client, model = request.getfixturevalue("make_client")({"Lead": lead, role: [text("ok")]})
+        cid, run_id = begin(client, project_dir, mode="full_auto")
+        wait_run(client, cid, run_id)
+        return _one_line(model.calls_of[role][0][0]["content"])
+    fixture = {"Codex": "native_app", "Claude": "claude_app", "Session": "session_app"}[runs]
+    app = request.getfixturevalue(fixture)
+    client, provider, _ = app([{"say": "ok"}], default_steps=lead)
+    client.patch(f"/api/roles/{role_id(client, role)}", json={"provider_id": provider["id"]})
+    cid, run_id = start_on(client, project_dir, None)
+    wait_run(client, cid, run_id, WAIT)
+    sent = app.record()["stdin"]
+    document, _end = json.JSONDecoder().raw_decode(sent[sent.index('{"instructions"') :])
+    return _one_line(document["instructions"])
+
+
+@pytest.mark.parametrize("role", ["Reviewer", "Coder"])
+@pytest.mark.parametrize("runs", ["KOLONİ", "Session", "Codex", "Claude"])
+def test_an_agent_is_told_of_the_shell_it_has_and_of_changes_only_where_it_writes(
+    request, wait_run, project_dir, runs, role
+):
+    told = _told(request, wait_run, project_dir, runs, role)
+    mine, other = (ITS_OWN, KOLONIS) if runs in ("Codex", "Claude") else (KOLONIS, ITS_OWN)
+    assert mine in told and other not in told
+    assert ("Commands run on this machine" in told) == (mine == KOLONIS)  # (KOLONİ's shell)
+    assert "check your work. A non-zero exit code" in told or mine == KOLONIS
+    # (a Coder on a CLI is offered no write tool of KOLONİ's, and writes all the same)
+    assert (CHANGES in told) == (role == "Coder")
+    assert "Use the tools to inspect files before you answer questions about them" in told
+
+
+@pytest.mark.parametrize("runs", ["KOLONİ", "Session", "Codex", "Claude"])
+def test_a_role_that_runs_no_commands_is_told_of_none(request, wait_run, project_dir, runs):
+    told = _told(request, wait_run, project_dir, runs, "Planner")
+    assert "run_command" not in told.split("You are the Planner sub-agent.")[0]
+    assert ITS_OWN not in told and "Commands run on this machine" not in told
+    assert "exit code" not in told
+    # (what stands before it and after it is as it was)
+    assert "a command the user declined to run. When you are done, say briefly what you did" in told
+
+
+@pytest.mark.parametrize(
+    ("runs", "shell", "changes"),
+    [("hooked_app", ITS_OWN, True), ("agy_session", KOLONIS, True), ("agy_app", None, False)],
+    ids=["native", "session", "reading only"],
+)
+def test_agy_is_told_what_is_true_for_the_way_it_runs(
+    request, wait_run, project_dir, runs, shell, changes
+):
+    app = request.getfixturevalue(runs)
+    client, provider, *_ = app([{"say": "ok"}])
+    cid, run_id = start_agy(client, project_dir, provider)
+    wait_run(client, cid, run_id, WAIT)
+    prompt = json.loads(app.record()["stdin"])["message"]["content"]
+    document, _end = json.JSONDecoder().raw_decode(prompt[prompt.index('{"instructions"') :])
+    told = _one_line(document["instructions"])
+    assert [one for one in (KOLONIS, ITS_OWN) if one in told] == ([shell] if shell else [])
+    assert ("Commands run on this machine" in told) == (shell == KOLONIS)
+    assert (CHANGES in told) == changes
+
+
+def test_a_speaker_in_a_discussion_that_can_run_nothing_is_told_of_no_command(
+    make_client, wait_run, project_dir
+):
+    talk = discuss("which name?", ["Coder"], rounds=1)
+    client, model = make_client(
+        {"Lead": [talk, *[text("ok")] * 3], "Coder": [text("short"), text("PASS")]}
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert "Use run_command" not in model.calls_of["Coder"][0][0]["content"]
+
+
+def _made(client, **more) -> None:
+    tools = more.pop("tools", ["read_file"])
+    body = {"name": "Namer", "description": "Picks short names.", "instructions": "", **more}
+    made = client.post("/api/roles", json={**body, "tools": tools})
+    assert made.status_code == 201, made.text
+
+
+@pytest.mark.parametrize("opens", ["spawn", "discuss"])
+def test_a_role_with_no_instructions_sends_what_it_does(make_client, wait_run, project_dir, opens):
+    first = spawn("Namer") if opens == "spawn" else discuss("which name?", ["Namer"], rounds=1)
+    client, model = make_client(
+        {"Lead": [first, *[text("ok")] * 3], "Namer": [text("tidy"), text("PASS")]}
+    )
+    _made(client)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls_of["Namer"][0][0]["content"]
+    assert "You are the Namer sub-agent. Picks short names.\nYour name here is" in told
+
+
+def test_a_cli_in_a_copy_is_sent_what_an_empty_role_does_too(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (what KOLONİ adds of its copy stands in its instructions, so they are never empty there)
+    client, provider, _ = native_app([{"say": "ok"}], default_steps=[spawn("Namer"), text("done")])
+    _made(client, tools=["read_file", "write_file", "edit_file", "run_command"])
+    client.patch(f"/api/roles/{role_id(client, 'Namer')}", json={"provider_id": provider["id"]})
+    cid, run_id = start_on(client, project_dir, None)
+    wait_run(client, cid, run_id, WAIT)
+    assert "You are the Namer sub-agent. Picks short names." in native_app.record()["stdin"]
+
+
+def test_a_role_with_instructions_sends_those_alone(make_client, wait_run, project_dir):
+    client, model = make_client({"Lead": [spawn("Namer"), text("ok")], "Namer": [text("tidy")]})
+    _made(client, instructions="Give three names.")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls_of["Namer"][0][0]["content"]
+    assert "You are the Namer sub-agent. Give three names.\n" in told
+    assert "Picks short names." not in told
+
+
+def test_no_word_sent_to_every_agent_has_it_read_with_a_tool_only_some_have():
+    for said in (
+        CHECK_BESIDE,
+        project_map.DOCS_HEAD,
+        knowledge.EXPERT,
+        knowledge.CODE_EXPERT,
+        knowledge.REPO_EXPERT,
+        knowledge.SECTIONED,
+    ):
+        assert "read_file" not in said, said
+
+
+def test_an_agent_that_makes_a_role_is_told_what_its_instructions_are_for():
+    said = CREATE_ROLE_SCHEMA["function"]["parameters"]["properties"]["instructions"]["description"]
+    for asked in ("hand back", "must not touch", "knows it is done", "two or three sentences"):
+        assert asked in said.lower()
+
+
+def test_only_a_role_that_runs_commands_is_asked_to_list_them():
+    from app.teams.roles import BUILTIN_ROLES
+
+    for name, spec in BUILTIN_ROLES.items():
+        assert "run_command" in spec.tools or '"ran:"' not in spec.instructions, name
+    assert RAN in BUILTIN_ROLES["Reviewer"].instructions
