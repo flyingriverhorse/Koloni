@@ -3,7 +3,7 @@
 import contextlib
 import contextvars
 import os
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 
@@ -19,7 +19,7 @@ CLI_HOME: contextvars.ContextVar[str | None] = contextvars.ContextVar("cli_home"
 
 
 @contextlib.contextmanager
-def at_home(home: Path) -> Iterator[None]:
+def at_home(home: Path) -> Generator[None]:
     """What is asked in here is asked for a CLI whose home is `home` (`CLI_HOME`)."""
     before = CLI_HOME.set(str(home))
     try:
