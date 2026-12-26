@@ -57,24 +57,24 @@ test('a day is today from local midnight, this week for the six days before it, 
   expect(dayOf(new Date(2026, 9, 14, 23, 59).getTime(), now)).toBe('Older')
 })
 
-test('the comb has what matters now, what waits for you first: at work, stuck today or unseen, done unseen - the newest first in each', () => {
+test('the comb has what matters now, what waits for you first: at work, stuck unseen, done unseen - the newest first in each', () => {
   const { chats, said, on } = page([
     made('done unseen', 'done', 3, { unseen: true }),
     made('done seen', 'done', 1),
-    made('stuck today', 'stuck', 2),
-    made('stuck long ago', 'stuck', 60),
+    made('stuck today, seen', 'stuck', 2),
     made('stuck long ago, unseen', 'stuck', 60, { unseen: true }),
+    made('stuck today, unseen', 'stuck', 3, { unseen: true }),
     made('works, begun first', 'running', 5),
     made('works, begun last', 'running', 1),
     made('stopped, unseen', 'queued', 1, { unseen: true }),
     made('waits', 'yours', 90),
     made('not read', null, 1),
   ])
-  expect(ids(chatsOfNow(chats, said, on, NOW))).toEqual([
+  expect(ids(chatsOfNow(chats, said, on))).toEqual([
     'waits',
     'works, begun last',
     'works, begun first',
-    'stuck today',
+    'stuck today, unseen',
     'stuck long ago, unseen',
     'done unseen',
   ])
@@ -88,7 +88,7 @@ test('an archived chat is in the comb only while it waits for you or is at work'
     made('stuck', 'stuck', 1, away),
     made('done', 'done', 1, away),
   ])
-  expect(ids(chatsOfNow(all.chats, all.said, all.on, NOW))).toEqual(['waits', 'works'])
+  expect(ids(chatsOfNow(all.chats, all.said, all.on))).toEqual(['waits', 'works'])
   expect(ids(placesOf(all.chats, all.said, all.on, 1200).archived)).toEqual(['stuck', 'done'])
 })
 
@@ -96,7 +96,7 @@ test('a chat that works on keeps its cell when its last change is a newer one', 
   const all = [made('a', 'running', 2), made('b', 'running', 1)]
   const order = () => {
     const { chats, said, on } = page(all)
-    return ids(chatsOfNow(chats, said, on, NOW))
+    return ids(chatsOfNow(chats, said, on))
   }
   expect(order()).toEqual(['b', 'a'])
   all[0].c.updated_at = hoursAgo(0)
@@ -106,6 +106,7 @@ test('a chat that works on keeps its cell when its last change is a newer one', 
 const KINDS = [
   (id: string) => made(id, 'yours', 1),
   (id: string) => made(id, 'running', 1),
+  (id: string) => made(id, 'stuck', 1, { unseen: true }),
   (id: string) => made(id, 'stuck', 1),
   (id: string) => made(id, 'done', 1, { unseen: true }),
   (id: string) => made(id, 'done', 40),
@@ -144,7 +145,7 @@ test('two cells stand side by side on a phone, in smaller cells; none reaches pa
 test('one sentence counts the comb; not read, it does not say that all is quiet', () => {
   const say = (all: Made[], read = true) => {
     const { chats, said, on } = page(all)
-    return nowSaid(chatsOfNow(chats, said, on, NOW), said, read)
+    return nowSaid(chatsOfNow(chats, said, on), said, read)
   }
   const two = [made('a', 'yours', 1), made('b', 'yours', 1)]
   expect(
@@ -152,11 +153,11 @@ test('one sentence counts the comb; not read, it does not say that all is quiet'
       ...two,
       made('c', 'running', 1),
       made('d', 'running', 1),
-      made('e', 'stuck', 1),
+      made('e', 'stuck', 1, { unseen: true }),
       made('f', 'done', 1, { unseen: true }),
     ]),
-  ).toBe('2 chats wait for you. 2 are at work. 1 is stuck. 1 finished while you were away.')
-  expect(say([made('e', 'stuck', 1)])).toBe('1 chat is stuck.')
+  ).toBe('2 chats wait for you. 2 are at work. 1 got stuck while you were away. 1 finished while you were away.')
+  expect(say([made('e', 'stuck', 1, { unseen: true })])).toBe('1 chat got stuck while you were away.')
   expect(say([made('c', 'running', 1)])).toBe('1 chat is at work.')
   expect(say([made('g', 'done', 1)])).toBe('All quiet. Nothing is at work, and nothing waits for you.')
   expect(say([made('g', null, 1)], false)).toBe('How the chats stand is not read yet.')

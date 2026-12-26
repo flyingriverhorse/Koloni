@@ -23,17 +23,15 @@ export const isAway = (c: ListedConversation, stands?: ChatStands) =>
 const ORDER = ['yours', 'running', 'stuck', 'done'] as const
 export type InComb = (typeof ORDER)[number]
 
-/** Whether a chat is one of now: it waits for you, is at work, got stuck today or unseen, or was done unseen. */
-function isNow(c: ListedConversation, stands: ChatStands | undefined, on: BoardConversation | undefined, now: Date) {
+/** Whether a chat is one of now: it waits for you, is at work, or got stuck or done where you have not looked since. */
+function isNow(c: ListedConversation, stands: ChatStands | undefined, on: BoardConversation | undefined) {
   if (stands === 'yours' || stands === 'running') return true
-  if (c.archived_at || !on || (stands !== 'stuck' && stands !== 'done')) return false
-  const ended = on.turn?.ended_at
-  return on.unseen || (stands === 'stuck' && !!ended && dayOf(Date.parse(ended), now) === 'Today')
+  return !c.archived_at && !!on?.unseen && (stands === 'stuck' || stands === 'done')
 }
 
 /** The chats of now, in the comb's order; within one state the answer that began or ended last first - not the last
  *  change, which would have the cells change places while agents work. */
-export function chatsOfNow(chats: ListedConversation[], said: SaidOf, on: OnBoard, now = new Date()) {
+export function chatsOfNow(chats: ListedConversation[], said: SaidOf, on: OnBoard) {
   const stands = (c: ListedConversation) => said.get(c.id)?.[0]
   const rank = (c: ListedConversation) => ORDER.indexOf(stands(c) as InComb)
   const since = (c: ListedConversation) => {
@@ -41,7 +39,7 @@ export function chatsOfNow(chats: ListedConversation[], said: SaidOf, on: OnBoar
     return Date.parse(turn?.ended_at ?? turn?.started_at ?? c.created_at)
   }
   return chats
-    .filter(c => isNow(c, stands(c), on.get(c.id), now))
+    .filter(c => isNow(c, stands(c), on.get(c.id)))
     .sort((a, b) => rank(a) - rank(b) || since(b) - since(a) || a.id.localeCompare(b.id))
 }
 
@@ -56,7 +54,7 @@ export function nowSaid(now: ListedConversation[], said: SaidOf, read: boolean):
   }
   say('yours', 'waits for you', 'wait for you')
   say('running', 'is at work', 'are at work')
-  say('stuck', 'is stuck', 'are stuck')
+  say('stuck', 'got stuck while you were away', 'got stuck while you were away')
   say('done', 'finished while you were away', 'finished while you were away')
   return parts.join(' ') || 'All quiet. Nothing is at work, and nothing waits for you.'
 }

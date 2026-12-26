@@ -58,7 +58,7 @@ interface Props {
 }
 
 /**
- * The Chats page's comb: a cell for each chat that matters now - it waits for you, is at work, got stuck today, was done
+ * The Chats page's comb: a cell for each chat that matters now - it waits for you, is at work, got stuck or was done
  * while you were away - and one for a new chat. A press opens the chat; what waits is answered on the Work page. The
  * comb is one stop of the Tab key, its cells reached by the arrows.
  */
