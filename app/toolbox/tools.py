@@ -489,8 +489,8 @@ def spawn_schema(roles, team=()) -> dict:
         }
         properties["why"] = {
             "type": "string",
-            "description": "Why this model and effort for this job: one sentence, at most 300 "
-            "characters. The user reads it in the chat.",
+            "description": "What in this job decided the model and effort: one sentence, at most "
+            "300 characters. The user reads it in the chat.",
         }
         properties["tier"] = {
             "type": "string",

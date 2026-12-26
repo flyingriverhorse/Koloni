@@ -670,7 +670,6 @@ class SpawnMixin:
         picked, picked_model, why, source, tier, asked = _spawn_args(args)
         named_model = bool(picked or picked_model)
         gave_tier = tier is not None
-        why = NO_REASON if named_model and why is None else why
         # (`why` stays the opener's: the on_branch check once rebound it to None.)
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut, unmoved = False, None, None, ""

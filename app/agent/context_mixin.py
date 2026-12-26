@@ -356,9 +356,9 @@ TEAM_PROMPT = (
     "For each sub-agent choose the model, and with it how hard it thinks (effort), from the list "
     "below: first the quality its job needs, then what is left of the plan, then speed; at equal "
     "quality, a plan before one paid per token. A model the user names comes first, then their "
-    "notes, then what was measured here. In why, say what in this job decided it. Work that came "
-    "out badly goes back to the same agent once; if that does not mend it, to a stronger model, "
-    "and say why. Important work may be checked by a different model than wrote it."
+    "notes, then what was measured here. Work that came out badly goes back to the same agent "
+    "once; if that does not mend it, to a stronger model, and say why. Important work may be "
+    "checked by a different model than wrote it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder

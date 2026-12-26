@@ -125,10 +125,10 @@ def test_naming_what_the_role_gets_anyway_passes_whatever_may_be_picked_for_it(
     )
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    # nothing to be had from the role's list; it named one and gave no reason (its row says so)
+    # no choice was made: nothing to be had from the role's list, and no reason to give
     assert results(snap)[0][0] == "succeeded", results(snap)
     kid = snap["agents"][1]
-    assert (kid["provider_name"], kid["chosen"], kid["chosen_why"]) == ("Local", False, NO_REASON)
+    assert (kid["provider_name"], kid["chosen"], kid["chosen_why"]) == ("Local", False, None)
 
 
 def test_the_roles_own_provider_and_model_can_be_named_though_no_agent_may_pick_them(
