@@ -72,6 +72,7 @@ from app.api import (
     mcp_servers,
     memory,
     merges,
+    models_page,
     own_commands,
     projects,
     providers,
@@ -439,7 +440,9 @@ def create_app(
     factory = make_session_factory(make_engine(settings.db_path))
     # What a session reads the user's copy of the catalogue from (`app.api.usage`'s prices),
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
-    factory.configure(info={"runtime_root": settings.runtime_root, "looked_down": {}})
+    factory.configure(
+        info={"runtime_root": settings.runtime_root, "looked_down": {}, "looked_at": {}}
+    )
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
     lead_questions.closed_on_restart(factory)  # (no asker waits for its note now)
     recover_interrupted(factory)
@@ -561,9 +564,11 @@ def create_app(
         hold,
         backup,
         knowledge_page,
+        models_page,
         judge,
     ):
         app.include_router(module.router)
+    app.include_router(models_page.known)
     app.include_router(providers.catalogue_router)
     app.include_router(providers.session_router)
     app.include_router(judge.advisor_router)  # (the Advisor model)

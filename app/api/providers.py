@@ -922,6 +922,22 @@ def _reached_by(provider: Provider) -> tuple:
     return provider.base_url, provider.api_key, provider.executable, provider.options
 
 
+def _looked(session: Session, provider: Provider) -> dict:
+    """What is known of a provider with nobody asked: whether a CLI's command is on this machine,
+    and its last full reading where it is still reached as it was then."""
+    down = looked_down(session)
+    cli = provider.kind in CLI_NAMES
+    installed = catalog.installed(provider.kind, provider.executable) if cli else None
+    if installed is False:
+        down[provider.id] = ("not installed", None)
+    elif installed and down.get(provider.id, ("",))[0] == "not installed":
+        del down[provider.id]  # (whether it is signed in is not read here)
+    read_as, told = looked_at(session).get(provider.id, (None, None))
+    if told and told["installed"] == installed and read_as == _reached_by(provider):
+        return told
+    return {"installed": installed, "models": []}
+
+
 @router.get(
     "/{provider_id}/availability",
     response_model=AvailabilityOut,
@@ -938,20 +954,11 @@ async def availability(
     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
     provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
     `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
-    on this machine - nothing is started and nobody is asked."""
+    on this machine, and what the last full reading said - nothing is started, nobody is asked."""
     provider = _provider(session, provider_id)
-    down = looked_down(session)
     if free:
-        installed = (
-            catalog.installed(provider.kind, provider.executable)
-            if (provider.kind in CLI_NAMES)
-            else None
-        )
-        if installed is False:
-            down[provider.id] = ("not installed", None)
-        elif installed and down.get(provider.id, ("",))[0] == "not installed":
-            del down[provider.id]  # (whether it is signed in is not read here)
-        return {"installed": installed, "models": []}
+        return _looked(session, provider)
+    down = looked_down(session)
     kind = provider.kind
     copy = _copy(request)
     names = dict.fromkeys(
@@ -1011,7 +1018,15 @@ async def availability(
             catalog.facts(kind, provider.base_url, row["name"], copy)[0]["deprecated"] is True
         )
         row.update(own_models.facts(provider, row["name"]))  # (as the CLI's own list says it)
+    looked_at(session)[provider.id] = read_as, told
     return told
+
+
+def looked_at(session: Session) -> dict[str, tuple[tuple, dict]]:
+    """Provider id -> what it was reached by and what its last full reading said (`availability`),
+    one for all the app's sessions as `looked_down` is: the page opens on it and asks nobody.
+    shortcut: in memory only, so after a restart the page says "not checked yet" until a Check."""
+    return session.info.setdefault("looked_at", {})
 
 
 async def _listed_by(provider: Provider, providers) -> tuple[list[str] | None, str | None]:
