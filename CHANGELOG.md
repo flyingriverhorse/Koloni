@@ -126,6 +126,7 @@ How to write an entry (every release looks the same):
 - **Agents**: where a CLI's agent changed a file and KOLONİ also saw a change in it that may be your own save, the Orchestrator's record of the answer says how many lines are the agent's own and how many were only seen. Before, all of the file read as maybe yours.
 - **CLIs**: on Windows, a file GitHub Copilot run **Native** made itself is known to be its own. When it staged or committed the file, KOLONİ said it might be your unfinished work.
 - **Permission levels**: a commit whose message holds `(`, `[` or `&` in double quotes, such as `git commit -m "fix(ui): the list [2]"`, no longer waits for Full auto's judge. The same holds for a commit KOLONİ makes for an agent. `$(…)`, a backtick or `%…%` in it, and the same marks outside the message, still go to the judge.
+- **Voice**: when you speak into an answer you had started in writing, it is read aloud from its short spoken line, as an answer you started by voice is. It had no such line.
 
 ### Security
 
