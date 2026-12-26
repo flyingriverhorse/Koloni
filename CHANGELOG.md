@@ -123,6 +123,7 @@ How to write an entry (every release looks the same):
 - **Chat**: the reason in "Evolve ended after round 1 of 3 by the Orchestrator - …" is no longer cut in the middle of a word.
 - **Tools**: **Read pages** reads an address with `author=`, `keyword=` or `assignee=` in it as any other. KOLONİ took such a word for a secret, for the letters of `auth` or `key` in it, and fetched the page itself without the question asked.
 - **Tools**: a model that sends a tool broken JSON is told what is wrong with it and where, so it can mend the call. It read only "arguments must be a JSON object".
+- **Agents**: where a CLI's agent changed a file and KOLONİ also saw a change in it that may be your own save, the Orchestrator's record of the answer says how many lines are the agent's own and how many were only seen. Before, all of the file read as maybe yours.
 
 ### Security
 
