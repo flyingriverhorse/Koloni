@@ -146,7 +146,8 @@ PLAN_SHAPE = (
     "they will have when it is done. Then the steps as one numbered list, at most five, each one "
     "short sentence on what will be done. A small job needs no list: the one sentence is the whole "
     "plan. Only where their choice changes the result: one line with that question, and what you "
-    "do if they do not answer."
+    "do if they do not answer. Write all of it, headings and details too, in the language of the "
+    "user's latest message, or in the one your instructions name."
 )
 DETAILS = "## Details"
 
@@ -154,20 +155,26 @@ DETAILS = "## Details"
 AGREE_FIRST_SCHEMA = _fn(
     "agree_first",
     "Agree on the work with the user before anything changes, where they asked for it. way plan: "
-    "your plan goes on a card they approve, change or turn down; then end your answer - nothing "
-    "may change before their word. way spec: Spec and plan is turned on in this chat, and you are "
-    "told how it goes.",
+    "your plan - your design, where Spec and plan is on - goes on a card they approve, change or "
+    "turn down; then end your answer - nothing may change before their word. Approved, KOLONİ "
+    "writes it into the project as a document. way spec: Spec and plan is turned on in this chat, "
+    "and you are told how it goes.",
     {
         "way": {"type": "string", "enum": ["plan", "spec"]},
         "plan": {
             "type": "string",
-            "description": f"With way plan: the plan. {PLAN_SHAPE}",
+            "description": f"With way plan: the plan, or the design. {PLAN_SHAPE}",
         },
         "details": {
             "type": "string",
             "description": "With way plan: what the one who does the work needs and the user need "
-            "not read - the files, which role does which part, cases, checks, risks. The page "
-            "folds it away.",
+            "not read - the files, which role does which part, cases, checks, risks; of a design "
+            "what your instructions say. In the plan's language. The page folds it away.",
+        },
+        "name": {
+            "type": "string",
+            "description": "With way plan: what the job is, in two to four words: its document is "
+            "named so.",
         },
     },
     ["way"],

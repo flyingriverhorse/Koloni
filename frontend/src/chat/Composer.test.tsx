@@ -614,7 +614,7 @@ test('/plan turns Plan first over, before a Planner role of the same start; with
   expect(box).toHaveValue('')
   // (/spec, from Plan first: Spec and plan in its place)
   await userEvent.type(box, '/spec')
-  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on')
+  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on - or write the job after it')
   await userEvent.keyboard('{Enter}')
   expect(onPlanFirst).toHaveBeenLastCalledWith('spec')
   rerender(<Composer {...props} />)

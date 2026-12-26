@@ -440,7 +440,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
     def _spec_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """How to agree on the work first, where the chat has Spec and plan on (`SPEC_AND_PLAN`) -
         as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
-        with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
+        with no folder, nor in a plan answer Plan first queued before the switch, nor in the work
+        of an approved one: that is agreed on, and its message says how it goes. Where it is not
         on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
         a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
         and /explain are (`TALKS_PROMPT`); and in an approved plan's work, to show its steps
@@ -450,12 +451,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         talks = not (run.plan_turn or ctx.answering or ctx.discussion)
         work = bool(ctx.root) and talks
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
-        told = [SPEC_AND_PLAN.format(today=date.today().isoformat())] if on and work else []
+        agreed = work and (on or run.users_click) and plan_work(session, run.id)
+        told = []
+        if on and work and not agreed:
+            told.append(SPEC_AND_PLAN.format(today=date.today().isoformat()))
         if self._by_words(session, ctx):
-            told = [*(told or [AGREE_PROMPT]), WAYS_PROMPT]
+            told += [WAYS_PROMPT] if on else [AGREE_PROMPT, WAYS_PROMPT]
         if talks and not (ctx.depth or run.task_id):
             told.append(TALKS_PROMPT)
-        if work and run.users_click and plan_work(session, run.id):
+        if agreed and run.users_click:
             told.append(PLAN_STEPS)
         return "\n\n".join(told)
 

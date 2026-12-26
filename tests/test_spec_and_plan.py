@@ -1,5 +1,6 @@
 """Spec and plan (0.2.2): the third choice beside Plan first. Its answers are ordinary ones - no plan
-turn, no card - whose Orchestrator is told how to agree on the work first, the same whatever runs it."""
+turn - whose Orchestrator is told how to agree on the work first, the same whatever runs it (its
+design's card and document: test_plan_document.py). And `/plan <job>`, `/spec <job>` (0.2.3)."""
 
 from datetime import date
 
@@ -85,3 +86,56 @@ def test_only_leaving_plan_first_needs_the_apps_own_page(make_client, project_di
     assert start.status_code == 200, start.text
     assert client.post("/api/conversations", json=made).json()["plan_first"] == "plan"
     assert client.post("/api/conversations", json=made, headers=OWN).json()["plan_first"] == "spec"
+
+
+def test_slash_plan_with_a_job_plans_that_job_alone(make_client, wait_run, project_dir):
+    client, model = make_client([text("1. Add it"), text("Hello."), text("Mine.")])
+    cid, run_id = begin(client, project_dir, content="/Plan add an export")
+    snap = wait_run(client, cid, run_id)
+    (run,) = snap["runs"]
+    assert (run["plan_turn"], run["plan"]["status"]) == (True, "proposed")
+    assert snap["conversation"]["plan_first"] == "off"
+    for words in ("hello", "/planning is hard"):
+        run = wait_run(client, cid, say(client, cid, words))["runs"][-1]
+        assert (run["plan_turn"], run["plan"]) == (False, None)
+    assert "This turn is for a plan only" not in model.calls[-1][0]["content"]
+
+
+def test_slash_spec_with_a_job_turns_it_on(make_client, wait_run, project_dir):
+    client, model = make_client([text("For whom?")])
+    cid, run_id = begin(client, project_dir, content="/spec\nadd an export")
+    snap = wait_run(client, cid, run_id)
+    assert snap["conversation"]["plan_first"] == "spec" and not snap["runs"][0]["plan_turn"]
+    assert SAID in model.calls[0][0]["content"]
+
+
+def test_a_job_agreed_on_first_never_goes_into_the_answer_at_work(
+    make_client, wait_run, project_dir, gate
+):
+    """Sent now, `/plan <job>` waits for an answer of its own: the one at work may change files."""
+    client, _model = make_client([gate.step(text("Working."), partial="W"), text("1. Add it")])
+    cid, run_id = begin(client, project_dir)
+    gate.wait_partial()
+    sent = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "/plan add an export", "now": True},
+        headers=OWN,
+    ).json()["run"]
+    assert (sent["status"], sent["plan_turn"], sent["id"] != run_id) == ("queued", True, True)
+    gate.release()
+    assert wait_run(client, cid, sent["id"])["runs"][-1]["plan"]["status"] == "proposed"
+
+
+def test_leaving_plan_first_by_slash_spec_needs_the_apps_own_page(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client([text("For whom?")])
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    assert switch(client, cid, "plan").status_code == 200
+    url, words = f"/api/conversations/{cid}/messages", {"content": "/spec add an export"}
+    assert client.post(url, json=words).status_code == 403
+    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["plan_first"] == "plan"
+    run = client.post(url, json=words, headers=OWN).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert snap["conversation"]["plan_first"] == "spec" and not snap["runs"][-1]["plan_turn"]

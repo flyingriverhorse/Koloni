@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, and_, literal_column, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.agent.ctx import TERMINAL
-from app.agent.words import AGENT_TERMINAL, APPROVED
+from app.agent.words import AGENT_TERMINAL, PLAN_GO
 from app.db.models import Agent, Conversation, Merge, Message, Run
 from app.teams.roles import title_of
 
@@ -55,7 +55,7 @@ def answers_of(session: Session, run_id: str) -> list[str]:
 
 def plan_work(session: Session, run_id: str) -> bool:
     """Whether a turn counts with an approved plan's work: its chain's head is the user's click
-    (`Run.users_click`) whose message KOLONİ wrote as one (`APPROVED`, the plan after it) - not
+    (`Run.users_click`) whose message KOLONİ wrote as one (`approved_work`) - not
     Change and redo's click, nor any message that only reads like it. From the run, never from
     a model's words (k-canli-2a review: take_in's `said` could claim it)."""
     head = session.get(Run, chain_of(session, run_id)[0])
@@ -67,7 +67,7 @@ def plan_work(session: Session, run_id: str) -> bool:
         .order_by(Message.created_at, literal_column("messages.rowid"))
         .limit(1)
     )
-    return (first or "").startswith(APPROVED)
+    return (first or "").startswith(PLAN_GO)
 
 
 def plan_waits(session: Session, cid: str) -> str | None:

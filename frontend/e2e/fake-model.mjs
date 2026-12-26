@@ -869,6 +869,15 @@ function nextStep(all, tools = [], model = '') {
         plan: 'You will have a dark page for the evenings.\n\n1. Add the dark colours\n2. Look at it in the browser',
         details: 'The Coder, in theme.ts. Risk: none, no other page changes.',
       })
+    // (/spec and a job: its question, then the design on its card)
+    if (/^\/spec a night mode/.test(last.content)) return say('When shall it be dark? I would say in the evenings.')
+    if (/^for the evenings, name it night(.*)/.test(last.content))
+      return toolCall(`c23d${messages.length}`, 'agree_first', {
+        way: 'plan',
+        name: 'Night mode for the shop',
+        plan: 'You will have a dark page in the evenings.\n\n1. Add the night colours\n2. Add a switch',
+        details: `Why: bright pages at night.\n\nDone when\n1. The switch turns it on${/also a sound/.test(last.content) ? ', with a sound' : ''}`,
+      })
     if (/^let us design the dark mode first/.test(last.content))
       return toolCall(`c23s${messages.length}`, 'agree_first', { way: 'spec' })
     if (String(messages[0].content).includes('This turn is for a plan only'))

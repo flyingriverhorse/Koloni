@@ -407,8 +407,8 @@ class PlanOut(BaseModel):
     # The model that wrote it, as it said; whether it was the guide's strongest (else the chat's).
     model_id: str | None
     strongest: bool
-    # Why the user turned it down, in their words; None where they gave no reason.
-    why: str | None = None
+    why: str | None = None  # Why the user turned it down, in their words, if they said.
+    design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
 
 
 class RunOut(Out):

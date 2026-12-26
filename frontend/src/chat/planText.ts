@@ -15,8 +15,10 @@ export interface PlanStep {
 /** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
 const DETAILS = '## Details'
 
-/** How the message an approved plan's work starts with begins (`APPROVED`, app/agent/words.py). */
-const APPROVED = 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\n'
+/** How the message an approved plan's work starts with begins (`approved_work`, app/agent/words.py), with where KOLONİ
+ *  wrote it and how the work goes by it. */
+const APPROVED =
+  /^Go ahead: carry out the approved plan below\.\n\n(?:KOLONİ wrote it to .*\n\n)?The approved (plan|design):\n/
 
 /** How the lines over what the user left out and what they added end (`chosenPlan`). */
 const LEFT_OUT = 'the user left them out:'
@@ -158,14 +160,16 @@ export function chosenPlan(text: string, out: string[], added: string[]): string
 
 /** The message an approved plan's work starts with, as the chat says it: what the user did, and the plan as it was
  *  approved. Null: any other message. */
-export function approvedPlan(message: string): { said: string; plan: string } | null {
-  if (!message.startsWith(APPROVED)) return null
-  const plan = message.slice(APPROVED.length)
+export function approvedPlan(message: string): { what: string; said: string; plan: string } | null {
+  const [head, what] = APPROVED.exec(message) ?? []
+  if (!head) return null
+  const plan = message.slice(head.length)
   const { plain } = planParts(plan)
   const under = (head: string) => plain.split(`${head}\n`)[1]?.split('\n\n')[0].split('\n').length ?? 0
   const out = under(LEFT_OUT)
   const all = (planSteps(plain)?.length ?? 0) + under(ADDED) // (as its button counted them)
-  return { said: out ? `Approved the plan: ${all - out} of ${all} steps` : 'Approved the plan', plan }
+  const said = `Approved the ${what}`
+  return { what, said: out ? `${said}: ${all - out} of ${all} steps` : said, plan }
 }
 
 /** A message's words where only the first of them are shown (the canvas's You box, Recent, a change's heading). */
