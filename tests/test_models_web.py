@@ -226,7 +226,7 @@ def test_one_that_stops_half_way_keeps_what_it_finished_and_undo_takes_it_back(a
     model.steps[:] = [ModelUnavailable("it broke")]
     research(client)
     assert "nothing was changed" in ended(client)["error"] and models_md.load(root) == now
-    press(client, "undo")
+    assert press(client, "undo").json()["error"] is None
     assert models_md.load(root) == old
 
 

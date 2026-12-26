@@ -260,6 +260,7 @@ async def undo(request: Request, session: Session = Depends(get_session)):
     if not (_root(request) / models_md.BEFORE).is_file():
         raise HTTPException(409, "there is nothing to undo")
     models_md.undo(_root(request))
+    request.app.state.models_research = None  # (how it ended is no longer so)
     return _state(request, session)
 
 
