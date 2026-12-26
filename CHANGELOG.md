@@ -124,6 +124,7 @@ How to write an entry (every release looks the same):
 - **Install**: `KOLONI_HOST=::1` is refused at the start, in a plain sentence that names the two that work. The guide said it could be used, but the page never opened there ([docs](docs/reference/environment.md#where-and-how-koloni-runs)).
 - **Tools**: on a Mac the agents' browser finds Chrome or Edge in the Applications folder, or in your own. Before, it said there was none unless one was on the PATH. Nobody has tried it on a Mac yet.
 - **Chat**: **End** in a talk no longer loses what you said last. The microphone closes at once, the line says **Writing down the last words**, and they are sent as the others were. Press **End** again not to wait ([docs](docs/use/voice.md#talk)).
+- **Canvas**: files you attached no longer make the picture small in a narrow window: where the work goes down they stand under your message there, not in a column beside it ([docs](docs/use/chat-and-canvas.md)).
 
 ### Security
 
