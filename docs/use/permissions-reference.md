@@ -209,7 +209,6 @@ These are judged as a file step is, with the same ends:
 | sends a form, types into a password field, clicks Sign in, or acts inside a frame | the same |
 | clicks Pay, Buy, Checkout, Subscribe, Place order or Delete account, or presses Enter in such a form | fine **only** where your own words ask for that very payment or purchase |
 | adds a skill (`add_skill`) | risky, unless you asked for this skill |
-| uses a program open on your computer, other than the one being built | fine where your words, or the work you asked for, call for that program ([Your computer](../tools/computer.md#what-an-agent-may-do)) |
 
 **What the judge is shown**: the request's method, address and the first 1,000 characters of its body; a header's name,
 never its value; an MCP call's server, tool and the first 1,000 characters of its arguments; what is typed into a
@@ -220,6 +219,9 @@ never trusts an MCP server: **Trust this server** stays yours. A skill let in is
 until you tick **Run the scripts … without asking**.
 
 A step that was let through and then failed (a send that timed out) is still listed in Decided for you.
+
+For a program open on your computer the judge is asked in another way:
+[Your computer](../tools/computer.md#what-an-agent-may-do).
 
 ??? note "Refused in code, the judge not asked"
     - an address on this machine or its network, each redirect checked again

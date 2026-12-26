@@ -231,7 +231,8 @@ inside the text is made harmless.
   a short list of phrases, not a classifier: words that steer without them pass it.
 - Only where such text would reach a judge is it refused: a preference the Orchestrator would suggest, or a read outside
   the project. For a command, the judge is told instead.
-- A sub-agent's message, an agent's note, To-do task or notebook line that reads so is kept, marked, and handed on as data.
+- An agent's note, To-do task or notebook line that reads so is kept, marked, and handed on as data. So is its message to
+  another agent, but not to one it opened.
 
 What is **not** framed: project files an agent reads, the later output of a command that keeps running (a dev server's
 log), what a native CLI reads with its own tools, and files you attach yourself.
