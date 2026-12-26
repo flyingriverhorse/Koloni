@@ -7,21 +7,22 @@ from app.db.models import Message, now
 from app.llm.providers import MAX_MODEL_NOTE, _line, list_providers
 from app.memory.preference_words import UNDONE, kept_line
 from app.teams.roles import shown_name
-from app.teams.team import quoted
+from app.teams.team import guide, quoted
 
 # (The page knows it by its first words: `KoloniLine.tsx`.)
-NOTED = "Noted on {model} ({where}): {note}"
+NOTED = "Noted on {model} ({where}): {note}, from your words {said}"
 
 
 class Changed(ValueError):
     """The note is not the one the line wrote any more."""
 
 
-def write(session: Session, model: str, note: str) -> tuple[str, dict]:
-    """`note` as the note of `model` on every provider that lists it. Returns KOLONİ's line for the
-    chat and what its Undo needs (`Message.blocks`). ValueError says why not. Not committed."""
-    said = _line(kept_line(note), MAX_MODEL_NOTE, "a model's note")
-    if said is None:
+def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, dict]:
+    """`note`, from the user's `sentence`, as the note of `model` on every provider that lists it.
+    Returns KOLONİ's line for the chat and what its Undo needs (`Message.blocks`). ValueError says
+    why not. Not committed."""
+    kept = _line(kept_line(note), MAX_MODEL_NOTE, "a model's note")
+    if kept is None:
         raise ValueError("the note is empty")
     before, where = {}, []
     providers = list_providers(session)
@@ -31,15 +32,17 @@ def write(session: Session, model: str, note: str) -> tuple[str, dict]:
                 before[one.id] = row.get("note")
                 where.append(shown_name(one.name))
     if not before:
-        names = {row["name"] for one in providers for row in one.models or []}
+        names = {name for entry in guide(providers) for name, _note in entry.models}
         listed = ", ".join(quoted(name) for name in sorted(names)) or "none"
         raise ValueError(
-            f"no provider lists a model named {quoted(model)}. Listed: {listed}. One that is not "
-            "there is added first, by the user, on the Models page"
+            f"no provider lists a model named {quoted(model)}. Listed for agents: {listed}. One "
+            "that is not there is added first, by the user, on the Models page"
         )
-    _put(session, model, dict.fromkeys(before, said))
-    line = NOTED.format(model=model, where=" and ".join(where), note=quoted(said))
-    return line, {"model_note": {"model": model, "note": said, "before": before}}
+    _put(session, model, dict.fromkeys(before, kept))
+    line = NOTED.format(
+        model=model, where=" and ".join(where), note=quoted(kept), said=quoted(kept_line(sentence))
+    )
+    return line, {"model_note": {"model": model, "note": kept, "before": before}}
 
 
 def undo(session: Session, message: Message) -> None:

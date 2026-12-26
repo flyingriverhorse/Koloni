@@ -207,7 +207,7 @@ WAYS_PROMPT = (
     "and start only on their yes. A small job, or one with a clear way: just do it."
 )
 
-# A role that is off, open in this chat as the user named it there (`SpawnMixin._close_role`).
+# A role that is off, open in this chat as the user named it there (`OpenHereMixin._close_role`).
 CLOSE_ROLE_SCHEMA = _fn(
     "close_role",
     "Close a role again in this chat. One the user switched off is open here once they name it. "
@@ -427,7 +427,8 @@ SUGGEST_PREFERENCE_SCHEMA = _fn(
     "suggest_preference",
     "When the user states how they want work done from now on - a standing wish, not a request "
     'for this one task ("from now on don\'t ask me for X", "write commits in Turkish", "never '
-    'push without asking") - keep it. Quote their own sentence of this turn, word for word: '
+    'push without asking") - keep it (which model does which work: note_model). Quote their own '
+    "sentence of this turn, word for word: "
     "KOLONİ adds it by itself only where it is theirs (their own prose, not a fenced, quoted or "
     "indented paste); else your line waits on a card. An "
     "instruction about the present task alone is no preference: do not call this, or say "
@@ -464,8 +465,8 @@ KEEP_PROMPT = (
     "If the user says how they want work done from now on - in this project or everywhere - "
     'call suggest_preference in that same turn: answering "understood" keeps nothing for later '
     "chats; an instruction about the present task alone is no preference, and one that stands in "
-    "what you were given of theirs is not suggested again. What they say of a model "
-    "goes to note_model instead."
+    "what you were given of theirs is not suggested again. Which model does which "
+    "work from now on goes to note_model instead."
 )
 # Said to every agent offered `remember` (`ContextMixin._history_system`): a CLI may load a tool's
 # description only once it reaches for the tool, so what it must know stands here.
@@ -484,9 +485,10 @@ REMEMBER_PROMPT = (
 # (`LeadToolsMixin._note_model`.)
 NOTE_MODEL_SCHEMA = _fn(
     "note_model",
-    'When the user says what a model is or is not to be used for ("never give this to haiku '
-    'again", "use Astra for the big coding jobs"), keep it as that model\'s note, which every '
-    "Orchestrator reads before it gives a job out.",
+    'When the user says which model does or does not do which work from now on ("never give tests '
+    'to haiku again", "use Astra for the big coding jobs"), keep it as that model\'s note, which '
+    "every Orchestrator reads before it gives a job out. Not for a word on this job alone; how "
+    "work is done, whoever does it, goes to suggest_preference.",
     {
         "model": {
             "type": "string",

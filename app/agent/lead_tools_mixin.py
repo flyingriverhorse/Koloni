@@ -605,7 +605,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         """The note_model tool: a word of the user's on a model, kept as its note (`model_notes`).
         Only from a turn they started from KOLONİ's page, with a `quote` found in one sentence of
         their own prose of it, as suggest_preference's; the wording is the Orchestrator's ("this"
-        says nothing to who reads it later), shown in KOLONİ's line in the chat, with Undo.
+        says nothing to who reads it later), shown with that sentence in the chat, with Undo.
         shortcut: written at once also where new preferences are to be asked first; a card of its
         own if that is missed."""
         model, note, quote = (args.get(key) for key in ("model", "note", "quote"))
@@ -619,10 +619,16 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             if not session.get_one(Run, ctx.run_id).by_user:
                 raise ToolError(NOT_THEIRS)
             theirs = preference_words.users_own(session, ctx.run_id)
-            if preference_words.sentence_of(theirs, quote) is None:
-                raise ToolError(f"quote: {OWN_SENTENCE}")
+            message, sentence = preference_words.sentence_of(theirs, quote) or ("", "")
+            # (Nobody looks at it on a card first, as at a preference: words of others are refused.)
+            if (
+                not sentence
+                or preference_words.not_own(message, sentence) == preference_words.SHOWN
+                or preference_words.pasted(session, ctx.run_id, message, sentence)
+            ):
+                raise ToolError(f"quote: {OWN_SENTENCE} - typed by them, not pasted or quoted")
             try:
-                line, before = model_notes.write(session, model.strip(), note)
+                line, before = model_notes.write(session, model.strip(), note, sentence)
             except ValueError as exc:
                 raise ToolError(str(exc)) from None
             told = Message(
