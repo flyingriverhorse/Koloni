@@ -51,7 +51,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/chats.png" alt="The Chats page: what waits for your word on top, then each chat with how it stands"><br><sub>What is done and what waits for you</sub></td>
-<td width="50%"><img src="docs/images/usage.png" alt="The Usage page: this month's cost, the budget as ten cells, and the spend by day, model and chat"><br><sub>What was spent, and on which model</sub></td>
+<td width="50%"><img src="docs/images/usage.png" alt="The Usage page: a jar of honey for what is left of each plan and of the budget, the days, and where it went"><br><sub>What is left, and where it went</sub></td>
 </tr>
 </table>
 

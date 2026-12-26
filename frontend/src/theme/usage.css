@@ -53,56 +53,688 @@
   font-weight: var(--weight-title);
 }
 
-/* The summary: a sentence first, as Ready's report; the numbers under it, then the budget's cells and the plans. */
-.usage-lede {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px;
-  border-left: 4px solid var(--accent-fill);
-  border-radius: 0 var(--radius) var(--radius) 0;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+/* The page: what is left and, under it, where it went; the reading beside both. One column where it is narrow. */
+.usage-two {
+  display: grid;
+  grid-template: 'shelf read' auto 'rest read' 1fr / minmax(0, 1.75fr) minmax(320px, 1fr);
+  gap: 18px 28px;
+  align-items: start;
 }
 
-.usage-big {
-  max-width: 60ch;
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1.4;
+/* (Nothing to put on a shelf: no row for it.) */
+.usage-two:not(:has(> .usage-shelf)) {
+  grid-template: 'rest read' auto / minmax(0, 1.75fr) minmax(320px, 1fr);
 }
 
-.usage-lede .usage-two > .memory-section {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.usage-lede .usage-stats > div {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.usage-lede .usage-stats .usage-stat {
+.usage-two h3 {
   font-size: var(--text-heading);
+  font-weight: var(--weight-title);
 }
 
-/* The month's budget as ten cells, a tenth each, set as a honeycomb's row. */
-.budget-comb {
+/* The shelf: jars on a plank, their names on the paper under it. */
+.usage-shelf {
+  grid-area: shelf;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--shelf) linear-gradient(var(--shelf-far), var(--shelf) 70%);
+}
+
+.usage-shelf-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 20px 0;
+}
+
+.usage-shelf-head h3 {
+  margin-right: auto;
+}
+
+.usage-shelf-head .muted {
+  font-size: var(--text-note);
+}
+
+.usage-jars {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* (As wide as its jars at least: a plan with many limits takes its room, the next goes under it.) */
+.usage-jar {
+  position: relative;
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  min-width: min-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.usage-jar:focus-visible {
+  outline-offset: -4px;
+}
+
+.usage-stand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 194px;
+  margin-bottom: -9px;
+}
+
+/* The light a full jar gives: less of it as it empties. */
+.usage-stand::before {
+  position: absolute;
+  inset: -6px -34px -20px;
+  background: radial-gradient(closest-side, var(--honey-glow), transparent);
+  content: '';
+  opacity: var(--full);
+  pointer-events: none;
+}
+
+.usage-stand svg {
+  position: relative;
+  flex: none;
+  overflow: visible;
+  transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.usage-jar:hover svg,
+.usage-jar[aria-pressed='true'] svg {
+  transform: translateY(-3px);
+}
+
+.usage-jar-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 35px 10px 15px;
+  background: var(--surface)
+    linear-gradient(var(--plank-lit), var(--plank) 19px, var(--plank-edge) 19px 24px, transparent 24px);
+  color: var(--muted);
+  font-size: var(--text-note);
+  line-height: 1.45;
+  text-align: center;
+}
+
+.usage-jar-words b {
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.usage-jar:hover b {
+  color: var(--accent);
+}
+
+.usage-jar[aria-pressed='true'] .usage-jar-words {
+  box-shadow: inset 0 -3px var(--accent);
+}
+
+.usage-hot {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+/* A jar: the glass, the honey in it, its lid and its paper label. */
+.jar-colours {
+  position: absolute;
+}
+
+.jar-glass,
+.jar-edge,
+.jar-rim {
+  fill: none;
+  stroke: var(--glass);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.jar-glass {
+  fill: rgb(255 255 255 / 7%);
+}
+
+.jar-unread {
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+}
+
+.jar-edge {
+  stroke-width: 1;
+  stroke-opacity: 0.45;
+}
+
+.jar-rim {
+  stroke-width: 2.4;
+}
+
+.jar-light {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-opacity: 0.4;
+}
+
+.jar-surface {
+  stroke: #fff3c4;
+  stroke-width: 1.4;
+  stroke-opacity: 0.8;
+}
+
+.jar-bubble {
+  fill: #fff;
+  fill-opacity: 0.3;
+  stroke: #fff2c0;
+  stroke-opacity: 0.75;
+  stroke-width: 0.7;
+}
+
+/* (Dark under a white dash: it is seen on the honey and on the empty glass, in both themes.) */
+.jar-mark {
+  fill: none;
+  stroke: #fff;
+  stroke-dasharray: 3 3;
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 1px #2a1c08);
+}
+
+.jar-lid-top {
+  fill: #dcb06a;
+}
+
+.jar-lid-ring {
+  fill: none;
+  stroke: #8a5f2a;
+  stroke-opacity: 0.6;
+}
+
+.jar-label {
+  fill: var(--honey-lid);
+}
+
+.jar-big,
+.jar-word {
+  fill: var(--honey-ink);
+  font-weight: var(--weight-title);
+  text-anchor: middle;
+}
+
+.jar-word {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.jar-stop-light {
+  stop-color: #fff0b0;
+}
+
+.jar-stop-bright {
+  stop-color: #ffb42a;
+}
+
+.jar-stop-honey {
+  stop-color: #f08c10;
+}
+
+.jar-stop-deep {
+  stop-color: #ba5a07;
+}
+
+.jar-stop-dark {
+  stop-color: #a04a05;
+}
+
+.jar-stop-glow {
+  stop-color: #ffe27a;
+  stop-opacity: 0.85;
+}
+
+.jar-stop-none {
+  stop-color: #ffb42a;
+  stop-opacity: 0;
+}
+
+.jar-stop-wood {
+  stop-color: #b88343;
+}
+
+.jar-stop-wood-light {
+  stop-color: #d8a860;
+}
+
+.jar-stop-wood-dark {
+  stop-color: #65431c;
+}
+
+/* What the APIs say: a line each, on the shelf's paper. */
+.usage-apis {
+  margin: 0;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-note);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.usage-apis b {
+  color: var(--text);
+}
+
+.usage-shelf-head + .usage-apis {
+  margin-top: 12px;
+}
+
+/* The days and where it went. */
+.usage-rest {
+  display: flex;
+  grid-area: rest;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.usage-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+
+.usage-line > .usage-seg,
+.usage-line > .muted {
+  margin-left: auto;
+}
+
+/* The last 30 days, a bar a day: the chosen period's in honey; a day with nothing known is a dashed stub. */
+.usage-strip {
+  display: flex;
+  align-items: flex-end;
   gap: 3px;
-  padding-bottom: 6px;
+  height: 84px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--border-strong);
 }
 
-.budget-comb .cell:nth-child(even) {
-  margin-top: 6px;
-  margin-bottom: -6px;
+.usage-strip button {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: none;
+  cursor: pointer;
 }
 
-/* A share as a bar (usage/Bar.tsx): its fill in the honey's text colour, orange where its row says why; the line on it
-   is where a plan's picks go a tier lower. */
+.usage-strip button:hover,
+.usage-strip button[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.usage-strip button[aria-pressed='true'] {
+  box-shadow: 0 3px var(--accent);
+}
+
+.usage-strip i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--shelf-bar);
+}
+
+.usage-strip .usage-in i {
+  background: var(--accent-fill);
+}
+
+.usage-strip button i.usage-strip-unknown {
+  height: 4px;
+  border-top: 2px dashed var(--muted);
+  border-radius: 0;
+  background: none;
+}
+
+.usage-axis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.usage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+/* A row: its name, its share as a bar, its tokens, its cost. */
+.usage-rows {
+  margin: 6px -10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(60px, 1fr) 66px minmax(96px, auto);
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.usage-row:hover,
+.usage-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.usage-row[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.usage-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-row small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.usage-share i {
+  display: block;
+  min-width: 2px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent-fill);
+}
+
+.usage-row-tokens,
+.usage-row-cost {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usage-row-cost {
+  color: var(--muted);
+}
+
+.usage-under {
+  display: flex;
+  gap: 20px;
+  margin-top: 8px;
+}
+
+#usage-where > .tools-table {
+  margin-top: 10px;
+}
+
+.usage-none {
+  padding: 18px 0;
+}
+
+/* The reading: one thing at a time, in view as the page beside it goes on. */
+.usage-read {
+  position: sticky;
+  top: 0;
+  grid-area: read;
+  padding: 20px 24px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow-wrap: anywhere;
+  scroll-margin-top: 12px;
+}
+
+.usage-read .usage-big {
+  max-width: 60ch;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+
+.usage-read h4 {
+  margin: 20px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
+
+.usage-back {
+  margin: -4px 0 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.usage-back:hover {
+  text-decoration: underline;
+}
+
+.usage-under-title,
+.usage-note,
+.usage-limit small,
+.usage-fact-note {
+  color: var(--muted);
+  font-size: var(--text-note);
+  line-height: 1.5;
+}
+
+.usage-under-title {
+  margin: 3px 0 0;
+}
+
+.usage-note {
+  margin: 12px 0 0;
+}
+
+.usage-facts {
+  margin: 18px 0 0;
+}
+
+.usage-facts > div {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.usage-facts dt {
+  color: var(--muted);
+}
+
+.usage-facts dd {
+  grid-column: 2;
+  margin: 0;
+  font-weight: var(--weight-title);
+}
+
+.usage-facts .usage-fact-note {
+  font-weight: var(--weight-body);
+}
+
+.usage-day > .usage-facts {
+  margin-top: 0;
+}
+
+.usage-open + .usage-day {
+  margin-top: 14px;
+}
+
+.usage-day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.usage-day .btn {
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* (A way on that stands alone under the numbers.) */
+.usage-read > div > .usage-open {
+  display: block;
+  margin-top: 14px;
+}
+
+.usage-limit {
+  margin-top: 16px;
+}
+
+.usage-limit p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+
+.usage-limit small {
+  display: block;
+}
+
+.usage-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.usage-small {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-small button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.usage-small button:hover {
+  background: var(--accent-soft);
+}
+
+.usage-small .muted {
+  text-align: right;
+}
+
+/* A model's price: its boxes two to a line, each with its name over it. */
+.usage-price {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.usage-price > :not(label) {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.usage-price .usage-acts {
+  margin-top: 2px;
+}
+
+.usage-price label {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.usage-price .input {
+  width: 100%;
+  margin-top: 3px;
+}
+
+/* (By the page, not the window: the chats beside it take their own width.) */
+.usage-page {
+  container-type: inline-size;
+}
+
+@container (max-width: 880px) {
+  .usage-two {
+    grid-template: 'shelf' 'read' 'rest' / minmax(0, 1fr);
+  }
+
+  .usage-two:not(:has(> .usage-shelf)) {
+    grid-template: 'read' 'rest' / minmax(0, 1fr);
+  }
+
+  .usage-read {
+    position: static;
+  }
+}
+
+@container (max-width: 520px) {
+  .usage-row {
+    grid-template-columns: minmax(0, 1fr) 60px minmax(76px, auto);
+  }
+
+  .usage-row .usage-share,
+  .usage-shelf-head .muted {
+    display: none;
+  }
+
+  .usage-jar {
+    flex-basis: 50%;
+  }
+
+  /* (Two plans to a row, each with two jars.) */
+  .usage-stand {
+    zoom: 0.8;
+  }
+
+  .usage-strip {
+    gap: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usage-stand svg {
+    transition: none;
+  }
+}
+
+/* A share as a bar (usage/Bar.tsx): what is left, in the honey's text colour, orange where its row says why; the line on
+   it is where a plan's picks go a tier lower. */
 .usage-bar {
   position: relative;
   display: block;
@@ -131,173 +763,6 @@
   width: 2px;
   margin-left: -1px;
   background: var(--text);
-}
-
-/* Day by day: the last 30 days in one quiet strip, today in honey; a day that ran with nothing known is a dashed stub. */
-.usage-days h3 {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.usage-days h3 .memory-hint {
-  font-weight: var(--weight-body);
-}
-
-.usage-strip-box {
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.usage-strip {
-  display: grid;
-  grid-template-columns: repeat(30, minmax(0, 1fr));
-  gap: 3px;
-  height: 84px;
-  margin: 0;
-  padding: 8px 10px 0;
-  list-style: none;
-}
-
-.usage-strip li {
-  display: flex;
-  align-items: flex-end;
-}
-
-.usage-strip i {
-  display: block;
-  width: 100%;
-  border-radius: 3px 3px 0 0;
-  background: var(--border-strong);
-}
-
-.usage-strip-today i {
-  background: var(--accent);
-}
-
-.usage-strip i.usage-strip-unknown {
-  height: 4px;
-  border-top: 2px dashed var(--muted);
-  border-radius: 0;
-  background: none;
-}
-
-.usage-axis {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 4px 10px 8px;
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-/* By model on the left; the chats, who started it and the decisions on the right. A fold opened there takes the page's
-   width: its table is as wide as the others. */
-.usage-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
-}
-
-.usage-grid:has(.usage-side details[open]) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (max-width: 920px) {
-  .usage-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.usage-grid > .memory-section,
-.usage-side > .memory-section {
-  margin-top: 0;
-}
-
-.usage-grid h3 {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.usage-side {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.usage-side-box {
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.usage-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  font-size: var(--text-body);
-  list-style: none;
-}
-
-.usage-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  overflow-wrap: anywhere;
-}
-
-/* Who started it: its name, a bar of its share, its amount. */
-.usage-who li {
-  display: grid;
-  grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
-  align-items: center;
-}
-
-.usage-share {
-  position: relative;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--hover);
-}
-
-.usage-share i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 4px;
-  background: var(--border-strong);
-}
-
-.usage-more > summary {
-  color: var(--accent);
-  font-size: var(--text-note);
-}
-
-.usage-more[open] > summary {
-  margin-bottom: 10px;
-}
-
-/* The period's decisions, a line in a box of its own, its way to the Work page at its end. */
-.usage-side > .decided-today,
-.memory-page > .decided-today {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 10px;
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-/* The page's last word: nothing is estimated. */
-.usage-honest {
-  max-width: 80ch;
 }
 
 .usage-table {
@@ -357,19 +822,13 @@ th[aria-sort='descending'] > .sort-head::after {
   content: ' ↓' / '';
 }
 
-/* This month's spend against the budget, on one line where it fits. */
-.usage-summary {
-  font-size: var(--text-body);
-  line-height: 1.6;
-}
-
-/* Plan limits, a server's tools: a line of words for each row, not a column of numbers. */
+/* A server's tools: a line of words for each row, not a column of numbers. */
 .usage-limits td,
 .usage-limits thead th {
   text-align: left;
 }
 
-/* A conversation's name, which opens it. */
+/* A name that opens what it names, or a small way on. */
 .usage-open {
   padding: 0;
   border: 0;
@@ -383,65 +842,6 @@ th[aria-sort='descending'] > .sort-head::after {
   text-decoration: underline;
 }
 
-/* The models' prices, on a card like the tables'. */
-.price-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-/* One model's price: its name, the two prices, the currency, Save and Remove. */
-.price-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px 110px 72px 92px 76px;
-  gap: 8px;
-  align-items: center;
-}
-
-/* The name only: the fields are mono too. */
-.price-row > span.mono {
-  overflow: hidden;
-  font-size: var(--text-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Under them, the two it may have besides: for what is read from a cache and written to it. */
-.price-cache {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  grid-column: 2 / -1;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.price-cache label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.price-cache .input {
-  width: 90px;
-}
-
-/* Narrow: the name has a line of its own, the fields and buttons wrap under it. */
-@media (max-width: 720px) {
-  .price-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .price-row > span.mono,
-  .price-cache {
-    grid-column: 1 / -1;
-  }
-}
-
 /* This month's spend against the budget (slice 55). */
 .budget-meter {
   display: block;
@@ -449,96 +849,8 @@ th[aria-sort='descending'] > .sort-head::after {
   height: 12px;
 }
 
-/* The boxes on top (slice 60a): what each counts, its number large, a line or two under it. */
-.usage-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: 10px;
-}
-
-.usage-stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  font-size: var(--text-note);
-  color: var(--muted);
-}
-
-.usage-stats dd {
-  margin: 0;
-}
-
-.usage-stats .usage-stat {
-  font-size: var(--text-title);
-  font-weight: var(--weight-title);
-  color: var(--text);
-}
-
-/* Today's own boxes, right under the usage's: one block of numbers. */
-.usage-day,
-.usage-day > .usage-stats {
-  margin-top: 0;
-}
-
-/* Plan limits and this month's budget: cards side by side where there is room; one alone takes the width. */
-.usage-two {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
-  gap: 14px;
-  align-items: start;
-}
-
-.usage-two:empty {
-  display: none;
-}
-
-.usage-two > .memory-section {
-  margin-top: 0;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.usage-two .usage-table {
-  width: 100%;
-  box-shadow: none;
-}
-
-.usage-two .usage-table :is(th, td) {
-  padding: 8px 0 8px 12px;
-}
-
-.usage-two .usage-table th:first-child {
-  padding-left: 0;
-}
-
-/* A table folded under its heading, with what it holds counted beside the heading. */
-.usage-fold > summary {
-  cursor: pointer;
-}
-
-.usage-fold > summary h3 {
-  display: inline;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.usage-fold > summary .muted {
-  margin-left: 10px;
-  font-size: var(--text-note);
-}
-
-.usage-fold[open] > summary {
-  margin-bottom: 10px;
-}
-
-/* Today's decisions in one line (karar defteri): how many, and the way to the Work page, which says each. */
+/* The period's decisions in one line (karar defteri): how many, and the way to the Work page, which says each. */
 .decided-today {
-  margin: 10px 0 0;
+  margin: 12px 0;
   color: var(--muted);
 }

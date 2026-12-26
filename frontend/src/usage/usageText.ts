@@ -1,14 +1,25 @@
-import type { Budget, Limits, Provider, Usage } from '../api/types'
-import { inNearest, usedPercent } from './budgetText'
-import { money } from './cost'
+import type { Budget, Provider, Usage } from '../api/types'
+import { paidOf } from '../models/cards'
+import { inNearest } from './budgetText'
+import { money, unitsSaid } from './cost'
 import { windowName } from './limitsText'
 import { type Period, WHEN } from './period'
+import type { Plan } from './plans'
+import { capital } from './view'
 
-type Cost = Usage['by_model'][number]['cost']
+export type ModelRow = Usage['by_model'][number]
+type Cost = ModelRow['cost']
 type Start = Usage['by_start'][number]
 
 /** A number a model reported, or "–" (its row says why) - never a made-up zero. */
 export const count = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
+
+/** The same in short: "675k", "1.2M", "20M"; the whole number is in the table. */
+export function short(n: number): string {
+  if (n < 1000) return `${n}`
+  if (n < 999_500) return `${Math.round(n / 1000)}k`
+  return n < 9_950_000 ? `${(n / 1e6).toFixed(1)}M` : `${count(Math.round(n / 1e6))}M`
+}
 
 /** Who started it, as its row says: KOLONİ's own requests with no message are "KOLONİ itself" (K-56). */
 export const STARTERS: Record<Start['started_by'], string> = {
@@ -34,77 +45,109 @@ type Measured = {
   unknown_agents: number
 }
 
+/** What days and rows are compared by: the page's Tokens / Money. */
+export type By = 'tokens' | 'money'
+
+/** The currencies these models' costs are in. In more than one, a day's or a chat's money cannot be compared (no rate is
+ *  known), and the server gives it none: Money is then not offered. */
+export const currenciesOf = (rows: ModelRow[]) =>
+  new Set(rows.flatMap(row => (typeof row.cost?.amount === 'number' ? [row.cost.currency.toUpperCase()] : [])))
+
+/** What a row counts for; null where that is not known - never a zero. */
+export const valueOf = (row: Measured, by: By): number | null =>
+  by === 'money' ? (row.cost?.amount ?? null) : tokensOf(row)
+
+/** Whether a row's tokens are only a part of what was sent and written. */
+const partly = (row: Measured) => row.unknown_agents > 0 || row.input_tokens === null || row.output_tokens === null
+
+/** A row's tokens in short: "≥ 9.7M", "–". */
+export function tokensShortly(row: Measured): string {
+  const tokens = tokensOf(row)
+  return tokens === null ? '–' : `${partly(row) ? '≥ ' : ''}${short(tokens)}`
+}
+
+/** The row that counts for more first; one of which nothing is known last. */
+export const mostFirst = <T extends Measured>(rows: T[], by: By): T[] =>
+  [...rows].sort((a, b) => (valueOf(b, by) ?? -1) - (valueOf(a, by) ?? -1))
+
+/** Whether a model's work is on a plan: a subscription's, or an API key that is one. */
+export function onPlan(row: ModelRow, providers: Provider[]): boolean {
+  const provider = providers.find(p => p.id === row.provider_id)
+  return Boolean(provider && (paidOf(provider) === 'subscription' || provider.plan))
+}
+
+/** Whether all that has no cost in these rows is a plan's work: a day or a chat with no cost then ran on plans alone. */
+export const restOnPlans = (rows: ModelRow[], providers: Provider[]) =>
+  currenciesOf(rows).size < 2 && rows.every(row => row.cost || onPlan(row, providers))
+
+/** What a model's row says in its Cost cell where it has no cost: "plan" for a subscription's, "–" else; what its CLI
+ *  says it spent beside either (`unitsSaid`). */
+export function costWords(row: ModelRow, providers: Provider[]): string {
+  const units = unitsSaid([row])
+  return [row.cost ? money(row.cost) : onPlan(row, providers) ? 'plan' : '–', units].filter(Boolean).join(' · ')
+}
+
+/** A day in words, on its bar: "18 Dec: 9.9M tokens". */
+export function dayWords(row: Usage['by_day'][number] | undefined, by: By, plansOnly: boolean): string {
+  if (!row) return 'nothing ran'
+  if (by === 'money')
+    return row.cost ? money(row.cost) : plansOnly ? 'only work on plans, no money' : 'no money counted'
+  return tokensOf(row) === null ? 'nothing reported' : `${tokensShortly(row)} tokens`
+}
+
+const listed = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/** The plan with the least left, for the page's sentence. Where a plan's main limit is not known it says that instead: the
+ *  least of the others could be more than what is left there. Null: no plan, or none read yet. */
+export function plansSaid(plans: Plan[]): string | null {
+  // (A provider switched off runs nothing: what is left there is on the shelf alone.)
+  const read = plans.filter(plan => plan.told !== undefined && plan.provider.enabled !== false)
+  const dark = read.filter(plan => plan.levels[0]?.left == null).map(plan => plan.provider.name)
+  if (dark.length) return `What is left of ${listed.format(dark)} is not known.`
+  const least = read
+    .flatMap(({ provider, levels }) => levels.map(level => ({ provider, ...level })))
+    .filter(level => level.left !== null)
+    .sort((a, b) => a.left! - b.left!)[0]
+  if (!least) return null
+  const what = `${least.left}% of ${windowName(least.w)}`
+  return read.length === 1
+    ? `${least.provider.name} has ${what} left.`
+    : `${least.provider.name} has the least left: ${what}.`
+}
+
 /**
- * What rows are compared by - a day's bar, a chat's place, a starter's: their money where any has a cost, all in one
- * currency; else the tokens their models reported (`mixed`: costs in two currencies, never added nor compared). What
- * is not known is null, and says so - never a zero; a sum of only part of it is "≥".
- */
-export function measureOf<T extends Measured>(rows: T[]) {
-  const currencies = new Set(
-    rows.flatMap(row => (typeof row.cost?.amount === 'number' ? [row.cost.currency.toUpperCase()] : [])),
-  )
-  const inMoney = currencies.size === 1
-  const value = (row: T) => (inMoney ? (row.cost?.amount ?? null) : tokensOf(row))
-  const said = (row: T) => {
-    // (A row with no cost may be one whose models' costs are in two currencies: not "no money".)
-    if (inMoney) return row.cost ? money(row.cost) : 'no cost in one currency'
-    const tokens = tokensOf(row)
-    if (tokens === null) return 'nothing reported'
-    const part = row.unknown_agents > 0 || row.input_tokens === null || row.output_tokens === null
-    return `${part ? '≥ ' : ''}${count(tokens)} tokens`
-  }
-  return { inMoney, mixed: currencies.size > 1, value, said }
-}
-
-/** The plan window used most, of what the subscriptions last said, as the page's summary says it; null: none known. */
-export function fullestPlan(providers: Provider[], told: Record<string, Limits | string>): string | null {
-  const found = providers.flatMap(provider => {
-    const limits = told[provider.id]
-    return typeof limits === 'object' && !limits.unknown
-      ? limits.windows.filter(w => w.used_percent !== null && !w.stale).map(w => ({ provider, w }))
-      : []
-  })
-  const top = found.reduce<(typeof found)[number] | null>(
-    (most, one) => (most && most.w.used_percent! >= one.w.used_percent! ? most : one),
-    null,
-  )
-  return top && `${top.provider.name} has used ${Math.round(top.w.used_percent!)}% of ${windowName(top.w)}.`
-}
-
-/** This month's budget in the summary - by the currency nearest it, where prices are in several; null without one. Over it, what that means. */
-function budgetSaid(budget: Budget): string | null {
-  if (budget.budget === null) return null
-  const used = `This month’s budget is ${budget.at_least ? 'at least ' : ''}${usedPercent(budget)}% used${inNearest(budget)}`
-  return budget.over ? `${used}: a new message asks before its work starts.` : `${used}.`
-}
-
-/**
- * The page's summary, in a sentence or three: what the period cost (its signs said in words), KOLONİ's month against
- * its budget where one is set (with All projects), and the plan used most. Only what is known: with nothing priced no money is said.
+ * The page's summary, in a sentence or three: what the period cost (its signs said in words), that KOLONİ's month is over
+ * its budget (with All projects), and the plan with the least left. Only what is known: with nothing priced no money is said.
  */
 export function summarySentence({
   period,
   usage,
   cost,
+  plansOnly,
   budget,
-  plan,
+  plans,
 }: {
   period: Period
   usage: Usage
-  /** The period's cost as the Cost box says it (`totalCost`): "–" where nothing is priced. */
+  /** The period's cost as its Cost says it (`totalCost`): "–" where nothing is priced. */
   cost: string
+  /** Whether all of it ran on plans (`restOnPlans`). */
+  plansOnly: boolean
   /** KOLONİ's month against its budget: given with All projects (and in a chat with no folder), none with This project. */
   budget?: Budget | null
-  plan?: string | null
+  plans: string | null
 }): string {
-  const when = WHEN[period][0].toUpperCase() + WHEN[period].slice(1)
+  const when = capital(WHEN[period])
   const spent =
     usage.by_model.length === 0
       ? period === 'today'
         ? 'No agent reported usage today.'
         : 'No agent ran in this period.'
-      : cost === '–'
-        ? `${when} no money was counted: what ran was on a plan, had no price or reported nothing.`
-        : `${when} ${cost.replace(/≥ /g, 'at least ').replace(/≈ /g, 'about ')} was spent.`
-  return [spent, budget && budgetSaid(budget), plan].filter(Boolean).join(' ')
+      : cost !== '–'
+        ? `${when} ${cost.replace(/≥ /g, 'at least ').replace(/≈ /g, 'about ')} was spent.`
+        : plansOnly
+          ? `${when} everything ran on your plans, so no money was counted.`
+          : `${when} no money was counted: what ran was on a plan, had no price or reported nothing.`
+  const over = budget?.over && `This month’s budget is spent${inNearest(budget)}: new work asks you first.`
+  return [spent, over, plans].filter(Boolean).join(' ')
 }

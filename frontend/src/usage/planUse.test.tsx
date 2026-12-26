@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Board, Limits, Provider } from '../api/types'
 import { NotificationBell } from '../shell/NotificationBell'
-import type { Near } from './limitsText'
+import { leftNow, type Near } from './limitsText'
 import { PlanUse } from './PlanUse'
 
 const provider = (id: string, name: string, kind: Provider['kind']) => ({ id, name, kind }) as Provider
@@ -29,19 +29,19 @@ const providers = [
   provider('c', 'Codex', 'codex_cli'),
 ]
 
-test('each plan with a reading shows its fuller window used, in one button that opens Usage', async () => {
+test('each plan with a reading shows what is left of the window with the least left, in one button that opens Usage', async () => {
   const told: Record<string, Limits> = { k: claude, c: codex }
   const onLimits = vi.fn((id: string) => Promise.resolve(told[id]))
   const onOpen = vi.fn()
   render(<PlanUse providers={providers} onLimits={onLimits} every={60000} onOpen={onOpen} />)
   const button = await screen.findByRole('button', {
-    name: 'Plan use: Claude Code 93% of the week, Codex 8% of 5 hours; open Usage',
+    name: 'Left on your plans: Claude Code 7% of the week, Codex 92% of 5 hours; open Usage',
   })
-  expect(button).toHaveTextContent('Claude Code93%Codex8%')
+  expect(button).toHaveTextContent('Claude Code7% leftCodex92% left')
   // How old the reading is goes in the title, as the Models card says it.
   expect(button).toHaveAttribute(
     'title',
-    'Claude Code: 93% of the week used, read 4 h ago\nCodex: 8% of 5 hours used, read just now',
+    'Claude Code: 7% left of the week, read 4 h ago\nCodex: 92% left of 5 hours, read just now',
   )
   // Only the CLIs are asked; an API key has no plan to read.
   expect(onLimits.mock.calls.map(([id]) => id).sort()).toEqual(['c', 'k'])
@@ -49,21 +49,25 @@ test('each plan with a reading shows its fuller window used, in one button that 
   expect(onOpen).toHaveBeenCalledOnce()
 })
 
-test('a plan with no reading, a stale window or a failed read shows nothing - never a made-up 0%', async () => {
+test('a plan with no reading, a stale window, one read longer ago than it lasts or a failed read shows nothing - never a made-up 0%', async () => {
   const told: Record<string, Limits> = {
     k: { ...reading([]), unknown: 'not run yet' },
     c: reading([{ name: null, minutes: 300, used_percent: null, resets_at: null, stale: true }]),
+    o: reading(
+      [{ name: null, minutes: 300, used_percent: 40, resets_at: null, stale: false }],
+      new Date(Date.now() - 6 * 3600000).toISOString(),
+    ),
   }
   const onLimits = vi.fn((id: string) => (id in told ? Promise.resolve(told[id]) : Promise.reject(new Error('no'))))
   const { container } = render(
     <PlanUse
-      providers={[...providers, provider('a', 'agy', 'agy_cli')]}
+      providers={[...providers, provider('a', 'agy', 'agy_cli'), provider('o', 'Old', 'codex_cli')]}
       onLimits={onLimits}
       every={60000}
       onOpen={() => {}}
     />,
   )
-  expect(onLimits).toHaveBeenCalledTimes(3)
+  expect(onLimits).toHaveBeenCalledTimes(4)
   // Every answer has come and been drawn.
   await act(() => new Promise(done => setTimeout(done, 0)))
   expect(container).toBeEmptyDOMElement()
@@ -82,9 +86,9 @@ test('a week fuller than its 5 hours is what the bar shows (B-48: "Codex 0%" whi
       onOpen={() => {}}
     />,
   )
-  expect(await screen.findByRole('button', { name: 'Plan use: Codex 16% of the week; open Usage' })).toHaveTextContent(
-    'Codex16%',
-  )
+  expect(
+    await screen.findByRole('button', { name: 'Left on your plans: Codex 84% of the week; open Usage' }),
+  ).toHaveTextContent('Codex84% left')
 })
 
 test('another plan with no 5 hours shows the window it has, named in the label', async () => {
@@ -97,19 +101,19 @@ test('another plan with no 5 hours shows the window it has, named in the label',
       onOpen={() => {}}
     />,
   )
-  expect(await screen.findByRole('button', { name: 'Plan use: agy 61% of the week; open Usage' })).toHaveTextContent(
-    'agy61%',
-  )
+  expect(
+    await screen.findByRole('button', { name: 'Left on your plans: agy 39% of the week; open Usage' }),
+  ).toHaveTextContent('agy39% left')
 })
 
-test('a plan from 80% used on is marked to be shown in the warning colour; one under it is not', async () => {
+test('a plan with 20% left or less is marked to be shown in the warning colour; one with more is not', async () => {
   const told: Record<string, Limits> = {
     k: reading([{ name: null, minutes: 300, used_percent: 79.4, resets_at: null, stale: false }]),
     c: reading([{ name: null, minutes: 300, used_percent: 80, resets_at: null, stale: false }]),
   }
   render(<PlanUse providers={providers} onLimits={id => Promise.resolve(told[id])} every={60000} onOpen={() => {}} />)
-  const button = await screen.findByRole('button', { name: /^Plan use: Claude Code 79%.*Codex 80%/ })
-  expect(Array.from(button.querySelectorAll('.plan-use-hot'), meter => meter.textContent)).toEqual(['Codex80%'])
+  const button = await screen.findByRole('button', { name: /^Left on your plans: Claude Code 21%.*Codex 20%/ })
+  expect(Array.from(button.querySelectorAll('.plan-use-hot'), meter => meter.textContent)).toEqual(['Codex20% left'])
 })
 
 test('a plan used up that its credits carry on says so in the top bar, how many are left on hover; one without credits does not', async () => {
@@ -123,11 +127,11 @@ test('a plan used up that its credits carry on says so in the top bar, how many 
   }
   render(<PlanUse providers={providers} onLimits={id => Promise.resolve(told[id])} every={60000} onOpen={() => {}} />)
   const button = await screen.findByRole('button', {
-    name: 'Plan use: Claude Code 100% of the week, Codex 100% of the week, on credits: 15,476.37 left; open Usage',
+    name: 'Left on your plans: Claude Code 0% of the week, Codex 0% of the week, on credits: 15,476.37 left; open Usage',
   })
   // (In sight without its number: the bar keeps to one line.)
-  expect(button.textContent).toBe('Claude Code100%Codex100% · on credits')
-  expect(button.title).toContain('Codex: 100% of the week used, on credits: 15,476.37 left, read just now')
+  expect(button.textContent).toBe('Claude Code0% leftCodex0% left · on credits')
+  expect(button.title).toContain('Codex: 0% left of the week, on credits: 15,476.37 left, read just now')
 })
 
 test('a window at 90% or more is told as near its limit; a stale one, or one of no known share, never is', async () => {
@@ -148,14 +152,14 @@ test('a window at 90% or more is told as near its limit; a stale one, or one of 
       onNear={onNear}
     />,
   )
-  await screen.findByRole('button', { name: /^Plan use: Claude Code 91%/ })
+  await screen.findByRole('button', { name: /^Left on your plans: Claude Code 9%/ })
   // (the button shows before the effect that tells onNear has run: wait for the call, not the button)
   await waitFor(() =>
     expect(onNear).toHaveBeenLastCalledWith([
       {
         key: 'k five_hour',
         resets_at: '2026-10-25T18:10:00Z',
-        text: expect.stringMatching(/^Claude Code is near its limit: 91% of 5 hours used, resets /),
+        text: expect.stringMatching(/^Claude Code is near its limit: 9% left of 5 hours, resets /),
       },
     ]),
   )
@@ -204,9 +208,31 @@ test('K-claude-hesap: two Claude Code accounts side by side each say their own n
     />,
   )
   const button = await screen.findByRole('button', {
-    name: `Plan use: ${long} 8% of 5 hours, Home 8% of 5 hours; open Usage`,
+    name: `Left on your plans: ${long} 92% of 5 hours, Home 92% of 5 hours; open Usage`,
   })
-  expect(button).toHaveTextContent(`${long}8%Home8%`)
+  expect(button).toHaveTextContent(`${long}92% leftHome92% left`)
   expect(screen.getByText(long)).toHaveAttribute('title', long)
   expect(screen.getByText(long)).toHaveClass('plan-use-name') // (cut with an ellipsis by the theme where long)
+})
+
+test('what is left is known only while its reading holds: not one that reset, said nothing, or is older than its window', () => {
+  const at = Date.parse('2026-12-26T12:00:00Z')
+  const ago = (hours: number) => new Date(at - hours * 3600000).toISOString()
+  const window = { name: null, minutes: 300, used_percent: 41.6, resets_at: null, stale: false }
+  const left = (over: Partial<Limits['windows'][number]>, read_at: string | null = ago(1)) => {
+    const w = { ...window, ...over }
+    return leftNow(w, { ...reading([w]), read_at }, at)
+  }
+  expect(left({})).toBe(58)
+  expect(left({ used_percent: 130 })).toBe(0)
+  expect(left({ stale: true })).toBeNull()
+  expect(left({ used_percent: null })).toBeNull()
+  expect(left({}, null)).toBeNull()
+  expect(left({}, ago(4.9))).toBe(58)
+  expect(left({}, ago(5))).toBeNull()
+  // one whose length was not said holds for a day; one read by itself, by its own time (B-74)
+  expect(left({ minutes: null }, ago(23))).toBe(58)
+  expect(left({ minutes: null }, ago(24))).toBeNull()
+  expect(left({ read_at: ago(1) }, ago(9))).toBe(58)
+  expect(leftNow(window, { ...reading([window], ago(1)), unknown: 'not read yet' }, at)).toBeNull()
 })

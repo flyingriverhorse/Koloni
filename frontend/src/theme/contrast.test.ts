@@ -170,6 +170,14 @@ for (const [name, theme] of [
   ['light', light],
   ['dark', dark],
 ] as const) {
+  test(`what is written on Usage's shelf and its jars' labels reads, in the ${name} theme`, () => {
+    for (const wall of ['--shelf', '--shelf-far'])
+      for (const fg of ['--text', '--muted', '--accent'])
+        expect(ratio(theme[fg], theme[wall]), `${fg} on ${wall}`).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--honey-ink'], theme['--honey-lid']), 'a label').toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--glass'], theme['--shelf']), 'a jar’s glass').toBeGreaterThanOrEqual(3)
+  })
+
   test(`what is written in the memory's comb reads on honey of any age, and in an empty cell, in the ${name} theme`, () => {
     for (const honey of ['--honey-new', '--honey-old'])
       expect(ratio(theme['--honey-ink'], theme[honey]), `--honey-ink on ${honey}`).toBeGreaterThanOrEqual(4.5)

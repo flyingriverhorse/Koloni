@@ -7,7 +7,8 @@ import { Composer } from '../chat/Composer'
 import { renderApp } from '../shell/appHarness'
 import { NotificationBell } from '../shell/NotificationBell'
 import { resetStoreForTests } from '../state/store'
-import { BudgetPill, BudgetSection } from './Budget'
+import { BudgetPill } from './Budget'
+import { UsagePage } from './UsagePage'
 
 afterEach(() => resetStoreForTests())
 
@@ -25,9 +26,10 @@ const spend = (over: Partial<Budget> = {}): Budget => ({
 })
 // Prices in two currencies: none is added to another, the budget held for each on its own; the nearest is said.
 const two = { currency: 'EUR', currencies: ['EUR', 'USD'] }
+const noWork = () => Promise.resolve({ by_model: [], by_conversation: [], by_start: [], by_day: [] })
 const under = spend({ spent: 6, share: 0.5, warn: false })
 
-test('the top bar’s pill shows only near the budget: from 80% on, rounded down - by the currency nearest it; it opens Usage', async () => {
+test('the top bar’s pill shows only near the budget: from 80% on, what is left, never 0% while under it - by the currency nearest it; it opens Usage', async () => {
   const onOpen = vi.fn()
   const pill = () => screen.getByRole('button', { name: /^Budget / })
   const { rerender } = render(<BudgetPill budget={under} onOpen={onOpen} />)
@@ -35,84 +37,89 @@ test('the top bar’s pill shows only near the budget: from 80% on, rounded down
   rerender(<BudgetPill budget={null} onOpen={onOpen} />)
   expect(screen.queryByRole('button')).toBeNull()
   rerender(<BudgetPill budget={spend()} onOpen={onOpen} />)
-  expect(pill()).toHaveAccessibleName('Budget 87%')
-  expect(pill()).toHaveTextContent(/^ ?87%$/)
-  expect(pill()).toHaveAccessibleDescription('KOLONİ has used 87% of its monthly budget. Opens Usage.')
+  expect(pill()).toHaveAccessibleName('Budget 13% left')
+  expect(pill()).toHaveTextContent(/^ ?13% left$/)
+  expect(pill()).toHaveAccessibleDescription('KOLONİ has 13% of its monthly budget left. Opens Usage.')
   await userEvent.click(pill())
   expect(onOpen).toHaveBeenCalledTimes(1)
   rerender(<BudgetPill budget={spend({ spent: 11.99, share: 0.9999 })} onOpen={onOpen} />)
-  expect(pill()).toHaveAccessibleName('Budget 99%')
+  expect(pill()).toHaveAccessibleName('Budget 1% left')
   rerender(<BudgetPill budget={spend({ spent: 13, share: 13 / 12, over: true })} onOpen={onOpen} />)
   // Over it, in sight and in its name alike.
-  expect(pill()).toHaveTextContent(/^ ?over · 108%$/)
-  expect(pill()).toHaveAccessibleName('Budget over · 108%')
+  expect(pill()).toHaveTextContent(/^ ?8% over$/)
+  expect(pill()).toHaveAccessibleName('Budget 8% over')
   expect(pill()).toHaveAccessibleDescription(
-    /used 108% of its monthly budget: a new message asks before its work starts/,
+    /KOLONİ is 8% over its monthly budget: a new message asks before its work starts/,
   )
-  // A part of it is only the least it cost; 0.29 is 29%, though 0.29 * 100 is 28.999…
+  // Spent to the last cent: nothing is left, and it asks.
+  rerender(<BudgetPill budget={spend({ spent: 12, share: 1, over: true })} onOpen={onOpen} />)
+  expect(pill()).toHaveAccessibleName('Budget 0% left')
+  expect(pill()).toHaveAccessibleDescription(/has 0% of its monthly budget left: a new message asks/)
+  // A part of it is only the least it cost, so the most that is left; 0.29 leaves 71%, though 0.29 * 100 is 28.999…
   rerender(<BudgetPill budget={spend({ spent: 3.48, share: 0.29, warn: true, at_least: true })} onOpen={onOpen} />)
-  expect(pill()).toHaveAccessibleDescription(/KOLONİ has used at least 29% of its monthly budget/)
+  expect(pill()).toHaveAccessibleDescription(/KOLONİ has at most 71% of its monthly budget left/)
   // Prices in two currencies: the share of the one nearest the budget, named; under 80% in each, no pill.
   rerender(<BudgetPill budget={spend({ ...two, spent: 16, share: 16 / 12, over: true })} onOpen={onOpen} />)
-  expect(pill()).toHaveAccessibleName('Budget over · 133%')
+  expect(pill()).toHaveAccessibleName('Budget 33% over')
   expect(pill()).toHaveAccessibleDescription(
-    'KOLONİ has used 133% of its monthly budget in EUR (held for each currency on its own): a new message asks before its work starts. Opens Usage.',
+    'KOLONİ is 33% over its monthly budget in EUR (held for each currency on its own): a new message asks before its work starts. Opens Usage.',
   )
   rerender(<BudgetPill budget={spend({ ...two, spent: 6, share: 0.5, warn: false })} onOpen={onOpen} />)
   expect(screen.queryByRole('button')).toBeNull()
 })
 
-test('Usage shows this month’s spend against the budget, a bar and its numbers; unpriced turns said apart', () => {
-  const { rerender } = render(<BudgetSection budget={spend({ unpriced_runs: 2 })} />)
-  const bar = screen.getByRole('meter', { name: 'Monthly budget used' })
-  expect(bar).toHaveAttribute('aria-valuenow', '10.5')
-  expect(bar).toHaveAttribute('aria-valuemax', '12')
-  // Ten cells, a tenth each: 8.75 of them spent - eight full, one light, one empty; said in words beside them.
-  // (its tone and fill: "honey full")
-  const cells = () =>
-    Array.from(bar.querySelectorAll('.cell'), cell =>
-      Array.from(cell.classList)
-        .filter(name => name !== 'cell' && name !== 'cell-big')
-        .map(name => name.slice('cell-'.length))
-        .join(' '),
-    )
-  // (at 80% and more, what is left has a red-orange rim)
-  expect(cells()).toEqual([...Array(8).fill('honey full'), 'honey soft', 'warn none'])
-  expect(bar.querySelector('.cell')).toHaveAttribute('title', 'A tenth of the budget, 1.2 USD: spent')
-  expect(
-    screen.getByText(/Each cell is a tenth of it\. Once all are full, new work waits for your word/),
-  ).toBeInTheDocument()
-  expect(screen.getByText(/≈ 10\.50 USD of 12 USD/)).toBeInTheDocument()
-  expect(screen.getByText(/87% used/)).toBeInTheDocument()
-  expect(screen.getByText(/2 messages this month ran on a model with no price/)).toBeInTheDocument()
-  expect(screen.queryByText(/a new message asks/)).toBeNull()
-  // Over it, what that means is in sight here, where the top bar's pill leads.
-  rerender(<BudgetSection budget={spend({ spent: 13, share: 13 / 12, over: true })} />)
-  expect(screen.getByText(/used 108% of its monthly budget: a new message asks before its work starts/)).toBeVisible()
-  // Over it, every cell is full and red-orange; the meter says its most, the words the rest.
-  expect(cells()).toEqual(Array(10).fill('warn full'))
-  expect(bar).toHaveAttribute('aria-valuenow', '12')
-  rerender(<BudgetSection budget={spend(two)} />)
-  expect(screen.getByRole('meter', { name: 'Monthly budget used' })).toHaveAttribute('aria-valuenow', '10.5')
-  expect(screen.getByText(/≈ 10\.50 EUR of 12 EUR/)).toBeInTheDocument()
-  expect(
-    screen.getByText(
-      'Your prices are in more than one currency: the budget is held for each on its own - EUR’s spend, the nearest it, is shown.',
-    ),
-  ).toBeVisible()
-  rerender(<BudgetSection budget={spend({ at_least: true })} />)
-  expect(screen.getByText(/≥ 10\.50 USD of 12 USD/)).toBeInTheDocument()
-  expect(screen.getByRole('meter', { name: 'Monthly budget used' })).toHaveAttribute(
-    'aria-valuetext',
-    'at least 87% used',
-  )
-  // Read here, set in the project's settings.
+test('Usage has the month’s budget as a jar of what is left, and all of it in its reading; unpriced messages said apart', async () => {
   const onSettings = vi.fn()
-  rerender(<BudgetSection budget={spend()} onSettings={onSettings} />)
-  screen.getByRole('button', { name: 'Change in Settings →' }).click()
+  const page = (budget: Budget) => (
+    <UsagePage project={null} projects={[]} onLoad={noWork} onOpen={vi.fn()} budget={budget} onSettings={onSettings} />
+  )
+  const { rerender } = render(page(spend({ unpriced_runs: 2 })))
+  const jar = () => screen.getByRole('button', { name: /budget/i })
+  const reading = () => screen.getByRole('region', { name: 'Reading' })
+  expect(jar()).toHaveAccessibleName(/^Monthly budget\. 1\.50 of 12 USD left\. Near its limit\. of 12 USD, .+$/)
+  expect(jar()).toHaveTextContent('1.50USD left')
+  await userEvent.click(jar())
+  expect(reading()).toHaveTextContent('1.50 USD left this month')
+  expect(reading()).toHaveTextContent('≈ 10.50 USD spent of 12 USD')
+  expect(reading()).toHaveTextContent('Once the jar is empty, new work waits for your word.')
+  expect(reading()).toHaveTextContent('2 messages this month ran on a model with no price')
+  expect(screen.getByRole('meter', { name: 'Monthly budget left' })).toHaveAttribute('aria-valuenow', '12.5')
+  // Read here, set in the project's settings.
+  await userEvent.click(screen.getByRole('button', { name: 'Change in Settings' }))
   expect(onSettings).toHaveBeenCalledTimes(1)
-  rerender(<BudgetSection budget={spend({ budget: null, share: null, warn: false })} />)
-  expect(screen.queryByRole('region', { name: /^This month’s budget/ })).toBeNull()
+  // Over it: an empty jar, by how much, and what that means - here, and in the page's sentence.
+  rerender(page(spend({ spent: 13, share: 13 / 12, over: true })))
+  expect(jar()).toHaveAccessibleName('Monthly budget. 0.00 of 12 USD left. Over by 1.00 USD. New work asks you first')
+  expect(jar()).toHaveTextContent('0USD left')
+  expect(reading()).toHaveTextContent('Over this month’s budget by 1.00 USD')
+  expect(reading()).toHaveTextContent('The budget is spent: a new message asks before its work starts.')
+  expect(screen.getByRole('meter', { name: 'Monthly budget left' })).toHaveAttribute('aria-valuenow', '0')
+  await userEvent.click(screen.getByRole('button', { name: '‹ Summary' }))
+  expect(reading()).toHaveTextContent('This month’s budget is spent: new work asks you first.')
+  // A spend known only in part is the least it was: what is left is the most.
+  rerender(page(spend({ at_least: true })))
+  expect(jar()).toHaveAccessibleName(/^Monthly budget\. at most 1\.50 of 12 USD left/)
+  expect(jar()).toHaveTextContent('≤ 1.50USD left')
+  // Prices in two currencies: the budget is held for each, the nearest it shown.
+  rerender(page(spend(two)))
+  await userEvent.click(jar())
+  expect(reading()).toHaveTextContent('1.50 EUR left this month')
+  expect(reading()).toHaveTextContent('the budget is held for each on its own. EUR’s spend, the nearest it, is shown.')
+})
+
+test('without a budget there is a dashed jar to set one, where work has a price; with no price there is none', async () => {
+  const none = spend({ budget: null, share: null, warn: false })
+  const onSettings = vi.fn()
+  const page = (budget: Budget) => (
+    <UsagePage project={null} projects={[]} onLoad={noWork} onOpen={vi.fn()} budget={budget} onSettings={onSettings} />
+  )
+  const { rerender } = render(page(none))
+  await userEvent.click(screen.getByRole('button', { name: /^No monthly budget\. set one/ }))
+  expect(screen.getByText('No monthly budget is set')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Set one in Settings' }))
+  expect(onSettings).toHaveBeenCalled()
+  rerender(page({ ...none, spent: 0, currencies: [] }))
+  expect(screen.queryByRole('region', { name: 'What is left' })).toBeNull()
 })
 
 test('the monthly budget is set and taken away in Limits and money, an amount above zero or nothing - KOLONİ’s (0.1.11)', async () => {
@@ -195,12 +202,12 @@ test('reaching 80% is said once on the bell, whose Open goes to Usage', async ()
   expect(live).toBeEmptyDOMElement()
   expect(bellIn).toBeEmptyDOMElement()
   rerender(bell(spend()))
-  expect(live).toHaveTextContent('KOLONİ has used 87% of its monthly budget')
+  expect(live).toHaveTextContent('KOLONİ has 13% of its monthly budget left')
   rerender(bell(spend({ spent: 11, share: 11 / 12 })))
   await userEvent.click(screen.getByRole('button', { name: 'Notifications, 1 new' }))
   const list = screen.getByRole('dialog', { name: 'Recent notifications' })
   expect(within(list).getAllByRole('listitem')).toHaveLength(1)
-  expect(list).toHaveTextContent('KOLONİ has used 87% of its monthly budget')
+  expect(list).toHaveTextContent('KOLONİ has 13% of its monthly budget left')
   await userEvent.click(within(list).getByRole('button', { name: 'Open' }))
   expect(onUsage).toHaveBeenCalled()
   expect(document.querySelector('.toast')).toBeNull()

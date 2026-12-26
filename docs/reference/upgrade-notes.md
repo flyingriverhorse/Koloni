@@ -344,7 +344,7 @@ does not show you what it chose. **Look at Settings once, at these first:**
   too. Lower it if the sum is more than you want to spend.
 - **More than one currency**: the numbers were added as they are, and the budget is held for each currency on its own.
   If any price of yours is not in USD, work at the catalogue's USD price is not held by the budget: give those models a
-  price of your own (Usage › **Prices**).
+  price of your own (Usage › **Set prices**).
 - **Longest command** has no limit now, also where you had 10 minutes. Set one under Settings › When you're asked ›
   **More** if you want one ([what stops a command that hangs](known-limits.md#a-command-that-hangs)).
 - **Show a desktop notification**, on in one project, is on in all. Agents may then show notices too.

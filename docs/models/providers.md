@@ -150,7 +150,7 @@ on the [Agents page](../agents/roles.md).
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the card and the top bar show how much of the plan is used. **Read now** on the
+For Claude Code, Codex, agy and Copilot, the card and the top bar show how much of the plan is left. **Read now** on the
 card reads it again; for Claude Code that is one short request. See [Plan meters](../money/usage.md#plan-meters).
 
 !!! warning "A used-up plan with credits goes on spending"

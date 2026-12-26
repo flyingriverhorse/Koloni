@@ -23,7 +23,7 @@ test.afterEach(async ({ request }) => {
   }
 })
 
-test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usage, and over it a turn waits for your word', async ({
+test('a monthly budget: set in Settings, a jar on Usage, a pill at 80% that opens Usage, and over it a turn waits for your word', async ({
   page,
   request,
 }) => {
@@ -41,12 +41,9 @@ test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usag
   const settings = await appSettings(page, 'Limits and money')
   await settings.getByLabel('Monthly budget').fill((spent / 0.85).toFixed(6))
   await settings.getByRole('button', { name: 'Save' }).click()
-  const pill = page.getByRole('banner').getByRole('button', { name: /^Budget (over · )?\d+%$/ })
-  await expect(pill).toHaveAccessibleName(/^Budget 8\d%$/)
-  await expect(pill).toHaveAttribute(
-    'title',
-    /^KOLONİ has used (at least )?8\d% of its monthly budget\. Opens Usage\.$/,
-  )
+  const pill = page.getByRole('banner').getByRole('button', { name: /^Budget \d+% (left|over)$/ })
+  await expect(pill).toHaveAccessibleName(/^Budget 1\d% left$/)
+  await expect(pill).toHaveAttribute('title', /^KOLONİ has (at most )?1\d% of its monthly budget left\. Opens Usage\.$/)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
 
   await pill.click()
@@ -54,11 +51,12 @@ test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usag
   await expect(
     page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects', pressed: true }),
   ).toBeVisible()
-  const section = page.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })
-  await expect(section.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
-  await expect(section.getByText(/USD/)).toBeVisible()
+  await page.getByRole('button', { name: /^Monthly budget\. .* USD left\. Near its limit/ }).click()
+  const section = page.getByRole('region', { name: 'Reading' })
+  await expect(section.getByRole('meter', { name: 'Monthly budget left' })).toBeVisible()
+  await expect(section.getByText(/ USD left this month$/)).toBeVisible()
   // Read here, set in Settings › Limits and money.
-  await section.getByRole('button', { name: 'Change in Settings →' }).click()
+  await section.getByRole('button', { name: 'Change in Settings' }).click()
   await expect(settings.getByLabel('Monthly budget')).toBeVisible()
   await rail(page, 'Usage').click()
   await shot(page, '55-usage-budget')
@@ -66,7 +64,7 @@ test('a monthly budget: set in Spending, on Usage, a pill at 80% that opens Usag
   // Over it: the message waits for the user's word, and goes on with it.
   expect((await request.patch('/api/settings', { headers: OWN, data: { monthly_budget: spent / 2 } })).ok()).toBe(true)
   await rail(page, 'Canvas').click()
-  await expect(pill).toHaveAccessibleName(/^Budget over · \d+%$/, { timeout: 10_000 })
+  await expect(pill).toHaveAccessibleName(/^Budget \d+% over$/, { timeout: 10_000 })
   await expect(pill).toHaveAttribute('title', /a new message asks before its work starts/)
   await page.getByLabel('Message', { exact: true }).fill('one more over the budget')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

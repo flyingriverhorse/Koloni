@@ -1,4 +1,4 @@
-// 89l in the browser: the Usage page's Plan limits have one row per CLI, each with what it said, when it resets and
+// 89l in the browser: the Usage page has a jar for each CLI's plan, whose reading says what it said, when it refills and
 // the time of day it was read ("as of hh:mm"); one never read says so, never a number. Light and dark.
 import os from 'node:os'
 import path from 'node:path'
@@ -33,27 +33,36 @@ test.afterEach(async ({ request }) => {
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`each CLI's row says what it said and as of when, and what was never read says so, in the ${theme} theme`, async ({
+  test(`each CLI's reading says what it said and as of when, and what was never read says so, in the ${theme} theme`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     await rail(page, 'Usage').click()
-    const limits = page.getByRole('region', { name: 'Plan limits' })
-    const rows = limits.getByRole('table', { name: 'Plan limits by provider' })
-    await expect(rows.getByRole('row', { name: /^Usage89 Codex/ })).toContainText('not read yet — Check now')
-    await expect(rows.getByRole('row', { name: /^Usage89 Claude/ })).toContainText('not known — not run yet')
+    const limits = page.getByRole('region', { name: 'What is left' })
+    const reading = page.getByRole('region', { name: 'Reading' })
+    const jar = (name: string) => limits.getByRole('button', { name: new RegExp(`^${name}\\.`) })
+    await jar('Usage89 Codex').click()
+    await expect(reading).toContainText('Not read yet. Check now asks it.')
+    await jar('Usage89 Claude').click()
+    await expect(reading).toContainText('Not known: not run yet')
     await limits.getByRole('button', { name: 'Check now' }).click()
     await expect(limits.getByRole('button', { name: 'Check now' })).toBeEnabled()
     // agy's /quota from its stand-in: the window, its use, when it resets, and the time of day it was read.
-    const agy = rows.getByRole('row', { name: /^Usage89 agy/ })
-    await expect(agy).toContainText('8% of Gemini Models this week used')
-    await expect(agy).toContainText(/read just now \(as of \d{1,2}[:.]\d{2}/)
-    // Nothing made up for the ones not read: no meter, no time.
+    await jar('Usage89 agy').click()
+    await expect(reading.getByRole('meter', { name: 'Usage89 agy: Gemini Models this week left' })).toHaveAttribute(
+      'aria-valuenow',
+      '92',
+    )
+    await expect(reading).toContainText(/Read just now \(as of \d{1,2}[:.]\d{2}/)
+    // Nothing made up for the ones not read: a dash on a dashed jar, no meter, no time.
     for (const name of ['Usage89 Claude', 'Usage89 Codex']) {
-      const row = rows.getByRole('row', { name: new RegExp(`^${name}`) })
-      await expect(row.getByRole('meter')).toHaveCount(0)
-      await expect(row).not.toContainText('as of')
+      await expect(jar(name)).toHaveAccessibleName(`${name}. Not read, so no level`)
+      await expect(jar(name).locator('.jar-unread')).toHaveCount(1)
+      await jar(name).click()
+      await expect(reading.getByRole('heading', { name, level: 3 })).toBeVisible()
+      await expect(reading.getByRole('meter')).toHaveCount(0)
+      await expect(reading).not.toContainText('as of')
     }
     await expect
       .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))

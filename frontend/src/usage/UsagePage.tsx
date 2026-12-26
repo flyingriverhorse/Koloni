@@ -1,20 +1,27 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Budget, CataloguePrice, Limits, Price, Project, Provider, Usage } from '../api/types'
-import { paidOf } from '../models/cards'
-import { GUIDE } from '../shell/guide'
-import { Hint } from '../shell/Hint'
-import { HowItWorks } from '../shell/HowItWorks'
-import { modelName } from '../shell/modelName'
-import { BudgetSection } from './Budget'
-import { money, totalCost, unitsSaid } from './cost'
+import { totalCost } from './cost'
 import { Days } from './Days'
-import { type Period, PERIODS, since, stripFrom } from './period'
-import { PlanLimits } from './PlanLimits'
-import { Prices } from './Prices'
-import { TopChats, WhoStarted } from './Spenders'
-import { count, fullestPlan, started, summarySentence } from './usageText'
-import { type Numbers, UsageTable } from './UsageTable'
+import { Facts, shortly } from './Facts'
+import { type Period, PERIODS, since, stripFrom, WHEN } from './period'
+import { apisOf, type Plan, plansOf } from './plans'
+import { Reading } from './Reading'
+import type { Prices } from './Readings'
+import { Shelf } from './Shelf'
+import {
+  type By,
+  count,
+  currenciesOf,
+  type ModelRow,
+  plansSaid,
+  restOnPlans,
+  started,
+  summarySentence,
+} from './usageText'
+import { useLimits } from './useLimits'
+import { HOME, type Open, same, type View } from './view'
+import { spentOf, Where } from './Where'
 
 interface Props {
   /** The open chat's project; "This project" is this one. None for a plain chat: all are shown. */
@@ -24,10 +31,10 @@ interface Props {
   onLoad: (projectId: string | null, since: string | null) => Promise<Usage>
   /** Opens a conversation. */
   onOpen: (conversationId: string) => void
-  /** The providers, and how the plan of one is read: with both, the page has its "Plan limits". */
+  /** The providers, and how the plan of one is read: with both, the plans are on the shelf. */
   providers?: Provider[]
   onLimits?: (providerId: string, afresh: boolean) => Promise<Limits>
-  /** What the user says models cost, and how one is written or taken away: with both, the page has its "Prices". Each throws ApiError. */
+  /** What the user says models cost, and how one is written or taken away: with both, the page has its prices. Each throws ApiError. */
   prices?: Price[]
   /** models.dev's price of the models in use, where the user wrote none. */
   cataloguePrices?: CataloguePrice[]
@@ -56,93 +63,87 @@ const THESE: ['this' | 'all', string][] = [
  * or an agent of the row reported nothing or only part - with how many rows that is, said
  * apart. Never a made-up zero.
  */
-function total(rows: Numbers[], of: (row: Numbers) => number | null): { value: string; short: string | null } {
+function total(rows: ModelRow[], of: (row: ModelRow) => number | null): { value: ReactNode; short: string | null } {
   const known = rows.map(of).filter(n => n !== null)
   if (known.length === 0) return { value: '–', short: null }
-  const short = rows.filter(row => of(row) === null || row.unknown_agents > 0).length
-  const sum = count(known.reduce((a, b) => a + b, 0))
-  return short
-    ? { value: `≥ ${sum}`, short: `${short} of ${rows.length} rows not fully known` }
-    : { value: sum, short: null }
-}
-
-/** Opens the Prices fold and moves to it, which brings it into view. */
-function openPrices() {
-  const fold = document.getElementById('usage-prices') as HTMLDetailsElement | null
-  if (!fold) return
-  fold.open = true
-  fold.querySelector('summary')?.focus()
+  const part = rows.filter(row => of(row) === null || row.unknown_agents > 0).length
+  return {
+    value: shortly(
+      known.reduce((a, b) => a + b, 0),
+      part > 0,
+    ),
+    short: part ? `${part} of ${rows.length} models not fully known` : null,
+  }
 }
 
 /**
- * The boxes on top: a number each, and a line or two under it. Tokens and cost add up the rows
- * by model; turns and agents those by who started them, where each turn is counted once.
+ * The period's numbers, with a line or two under each. Tokens and cost add up the rows by model; answers and agents those by
+ * who started them, where each answer is counted once.
  */
-function Totals({ usage, prices, onPrices }: { usage: Usage; prices: Price[]; onPrices?: () => void }) {
+function Totals({
+  usage,
+  prices,
+  plansOnly,
+  onPrices,
+}: {
+  usage: Usage
+  prices: Price[]
+  plansOnly: boolean
+  onPrices?: (from: HTMLElement) => void
+}) {
   const rows = usage.by_model
   const sent = total(rows, row => row.input_tokens)
   const written = total(rows, row => row.output_tokens)
   const cache = [
-    [total(rows, row => row.cache_read_tokens), 'read from the cache'],
+    [total(rows, row => row.cache_read_tokens), 'of it read again from the cache'],
     [total(rows, row => row.cache_write_tokens), 'written to the cache'],
   ] as const
   const cost = totalCost(rows, prices)
-  const turns = usage.by_start.reduce((n, row) => n + row.runs, 0)
+  const priced = cost !== '–'
   // (KOLONİ's own requests are no agents: said apart, as in their row of "Who started it".)
   const agents = usage.by_start.reduce((n, row) => n + (row.started_by === 'koloni' ? 0 : row.agents), 0)
   const itself = usage.by_start.find(row => row.started_by === 'koloni')
-  const boxes: [string, string, ...ReactNode[]][] = [
-    ['Answers', count(turns), agents === 1 ? '1 agent' : `${count(agents)} agents`, itself && started(itself)],
-    [
-      'Tokens sent',
-      sent.value,
-      cache
-        .filter(([sum]) => sum.value !== '–')
-        .map(([sum, what]) => `${sum.value} ${what}`)
-        .join(' · '),
-      sent.short,
-    ],
-    ['Tokens written', written.value, written.short],
-    [
-      'Cost',
-      cost,
-      // The page's one word on prices: what has none counts nothing, here and in the budget.
-      <>
-        {cost !== '–' ? 'of what is priced' : prices.length === 0 ? 'no price set' : 'nothing priced yet'}
-        {onPrices && (
-          <>
-            {' · '}
-            <button type="button" className="usage-open" onClick={onPrices}>
-              set prices
-            </button>
-          </>
-        )}
-      </>,
-    ],
-  ]
   return (
-    <dl className="usage-stats">
-      {boxes.map(([label, value, ...notes]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd className="usage-stat mono">{value}</dd>
-          {notes.filter(Boolean).map((note, at) => (
-            <dd key={at}>{note}</dd>
-          ))}
-        </div>
-      ))}
-    </dl>
+    <Facts
+      facts={[
+        [
+          'Answers',
+          count(usage.by_start.reduce((n, row) => n + row.runs, 0)),
+          `${agents === 1 ? '1 agent' : `${count(agents)} agents`} worked in them`,
+          itself && started(itself),
+        ],
+        [
+          'Tokens sent',
+          sent.value,
+          ...cache.map(([sum, what]) => sum.value !== '–' && <Fragment key={what}>{[sum.value, ' ', what]}</Fragment>),
+          sent.short,
+        ],
+        ['Tokens written', written.value, written.short],
+        [
+          'Cost',
+          priced ? cost : plansOnly ? 'On your plans' : '–',
+          // The page's one word on prices: what has none counts nothing, here and in the budget.
+          <>
+            {priced
+              ? 'of what has a price'
+              : plansOnly
+                ? 'a plan has no price for a token'
+                : prices.length === 0
+                  ? 'no price set'
+                  : 'nothing priced yet'}
+            {onPrices && (
+              <>
+                {' · '}
+                <button type="button" className="usage-open" onClick={event => onPrices(event.currentTarget)}>
+                  Set prices
+                </button>
+              </>
+            )}
+          </>,
+        ],
+      ]}
+    />
   )
-}
-
-/** What a model's row says in its Cost cell where it has no cost: "plan" for a subscription's, "–" else; what its CLI
- *  says it spent beside either (`unitsSaid`). */
-function costWords(row: Usage['by_model'][number], providers: Provider[]): string | undefined {
-  const provider = providers.find(p => p.id === row.provider_id)
-  const plan = provider && (paidOf(provider) === 'subscription' || provider.plan)
-  const units = unitsSaid([row])
-  if (!units && (row.cost || !plan)) return undefined
-  return [row.cost ? money(row.cost) : plan ? 'plan' : '–', units].filter(Boolean).join(' · ')
 }
 
 /** A choice of one, as pressed buttons: the period, the projects. */
@@ -186,7 +187,7 @@ function Head({
     <div className="conv-head usage-head">
       <div>
         <h2>Usage</h2>
-        <p className="muted memory-hint">What was spent, who spent it, and how full the plans are.</p>
+        <p className="muted memory-hint">What is left, what was spent, and where it went.</p>
       </div>
       <div className="usage-filters">
         <Choice<Period> label="Period" options={PERIODS} value={period} onChange={onPeriod} />
@@ -201,15 +202,17 @@ function Head({
   )
 }
 
+type Usages = { rows: Usage; at: Date } | null
+
 /** The strip's 30 days of a project or of all, whatever the period, and the moment they were asked as of; read again
  *  when `again` changes (a price). Null until read, or where they cannot be: the period's reading says why. */
 function useDays(onLoad: Props['onLoad'], scope: string | null, again: number) {
-  const [days, setDays] = useState<{ rows: Usage['by_day']; at: Date } | null>(null)
+  const [days, setDays] = useState<Usages>(null)
   useEffect(() => {
     let latest = true
     const at = new Date()
     onLoad(scope, stripFrom(at)).then(
-      read => latest && setDays({ rows: read.by_day, at }),
+      rows => latest && setDays({ rows, at }),
       () => latest && setDays(null),
     )
     return () => {
@@ -219,10 +222,206 @@ function useDays(onLoad: Props['onLoad'], scope: string | null, again: number) {
   return days
 }
 
+/** The period's usage, the moment it is from, and the period it is of: the page is worded by that until the next one comes. */
+interface PeriodRead {
+  usage: Usage
+  period: Period
+  since: string | null
+}
+
+function usePeriod(onLoad: Props['onLoad'], scope: string | null, period: Period, again: number) {
+  const [reading, setReading] = useState<PeriodRead | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    // Only the latest reading counts: an earlier one that answers late is not shown.
+    let latest = true
+    const from = since(period)
+    onLoad(scope, from).then(
+      usage => {
+        if (!latest) return
+        setReading({ usage, period, since: from })
+        setError(null)
+      },
+      err => {
+        if (!latest) return
+        // What was read before is of another project or period: it is not left under this one.
+        setReading(null)
+        setError(errorText(err))
+      },
+    )
+    return () => {
+      latest = false
+    }
+  }, [onLoad, scope, period, again])
+  // (Until the first comes, the page is of the period chosen.)
+  return { reading, error, shown: reading ?? { usage: undefined, period, since: since(period) } }
+}
+
+const folderName = (projects: Project[], id: string | null) =>
+  id ? (projects.find(p => p.id === id)?.name ?? 'another project') : 'No folder'
+
+/** What the page opens with: the period in a sentence or three, and its numbers. */
+function Summary({
+  reading: { usage, period },
+  prices: { prices, onPrice },
+  providers,
+  budget,
+  plans,
+  onOpen,
+}: {
+  reading: PeriodRead
+  prices: Prices
+  providers: Provider[]
+  budget?: Budget | null
+  plans: Plan[]
+  onOpen: Open
+}) {
+  const plansOnly = restOnPlans(usage.by_model, providers)
+  const toPrices = onPrice && ((from: HTMLElement) => onOpen({ of: 'prices' }, from))
+  return (
+    <>
+      <p className="usage-big">
+        {summarySentence({
+          period,
+          usage,
+          cost: totalCost(usage.by_model, prices),
+          plansOnly,
+          budget,
+          plans: plansSaid(plans),
+        })}
+      </p>
+      {/* (Today's day may count a message that failed before any agent reported: not "none ran".) */}
+      {usage.by_model.length > 0 ? (
+        <Totals usage={usage} prices={prices} plansOnly={plansOnly} onPrices={toPrices} />
+      ) : (
+        toPrices && (
+          <button type="button" className="usage-open" onClick={event => toPrices(event.currentTarget)}>
+            Set prices
+          </button>
+        )
+      )}
+    </>
+  )
+}
+
+/** What the project's record adds to its usage: its day under Today, and the period's decisions. */
+const OfProject = ({ period, today, decisions }: { period: Period } & Pick<Props, 'today' | 'decisions'>) => (
+  <>
+    {period === 'today' && today}
+    {decisions?.(period)}
+  </>
+)
+
+/** Tokens or money, for the days and the lists alike: money only where all of it is in one currency. */
+function CountBy({ currencies, by, onBy }: { currencies: number; by: By; onBy: (by: By) => void }) {
+  if (currencies > 1) return <span className="muted">by tokens: costs are in more than one currency</span>
+  return currencies === 0 ? null : (
+    <Choice<By>
+      label="Count by"
+      options={[
+        ['tokens', 'Tokens'],
+        ['money', 'Money'],
+      ]}
+      value={by}
+      onChange={onBy}
+    />
+  )
+}
+
+/** What the reading place shows, and the focus with it: opened, the place takes it; "‹ Summary" gives it back to what
+ *  opened it, where that is still on the page. */
+function useView() {
+  const [view, setView] = useState<View>(HOME)
+  const place = useRef<HTMLElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const moved = useRef<'in' | 'back' | null>(null)
+  const open: Open = (to, from) => {
+    const inside = place.current?.contains(from)
+    // (Pressed again, a jar, a day or a row closes its reading.)
+    const closes = !inside && same(view, to)
+    if (view.of === 'home' || !inside) opener.current = from
+    moved.current = closes ? null : 'in'
+    setView(closes ? HOME : to)
+  }
+  const home = () => {
+    moved.current = 'back'
+    setView(HOME)
+  }
+  useEffect(() => {
+    const how = moved.current
+    moved.current = null
+    const box = place.current
+    if (!how || !box) return
+    if (how === 'back' && opener.current?.isConnected) return opener.current.focus()
+    box.focus({ preventScroll: true })
+    // (Where the page is one column the place is above or below what was pressed.)
+    const { top } = box.getBoundingClientRect()
+    if (top < 0 || top > window.innerHeight / 2) box.scrollIntoView?.({ block: 'start' })
+  }, [view])
+  return { view, place, open, home }
+}
+
+/** What was spent: each of 30 days, and where the period's went; both counted in tokens or in money. */
+function Spending({
+  usage,
+  days,
+  since,
+  providers,
+  here,
+  nameOf,
+  view,
+  onOpen,
+}: {
+  usage?: Usage
+  days: Usages
+  /** The period's first moment. */
+  since: string | null
+  providers: Provider[]
+  here: Project | null
+  nameOf: (projectId: string | null) => string
+  view: View
+  onOpen: Open
+}) {
+  const [counted, setCounted] = useState<By>('tokens')
+  // Money compares days and rows only in one currency, of the 30 days and the period alike.
+  const currencies = currenciesOf([usage, days?.rows].flatMap(read => read?.by_model ?? [])).size
+  const by: By = currencies === 1 ? counted : 'tokens'
+  return (
+    <div className="usage-rest">
+      {days && (
+        <section aria-label="Day by day">
+          <div className="usage-line">
+            <h3>Day by day</h3>
+            <CountBy currencies={currencies} by={by} onBy={setCounted} />
+          </div>
+          <Days
+            read={{ rows: days.rows.by_day, at: days.at }}
+            since={since}
+            by={by}
+            plansOnly={restOnPlans(days.rows.by_model, providers)}
+            view={view}
+            onOpen={onOpen}
+          />
+        </section>
+      )}
+      {usage && (
+        <Where
+          usage={usage}
+          spent={spentOf(usage, { by, providers, nameOf })}
+          by={by}
+          here={here}
+          view={view}
+          onOpen={onOpen}
+        />
+      )}
+    </div>
+  )
+}
+
 /**
- * What was spent and where: the tokens the agents' models reported, added up. Only what a
- * model reported is counted; what none reported is "unknown", and money is shown only from
- * prices the user wrote.
+ * What is left and what was spent: the plans and the month's budget as jars of honey, the days, where it went, and beside
+ * them one reading at a time. Only what a model or a CLI reported is counted; what none reported is not known, and money is
+ * counted only from prices.
  */
 export function UsagePage({
   project,
@@ -248,169 +447,103 @@ export function UsagePage({
   const [period, setPeriod] = useState<Period>('today')
   // Counted up when a price changes: the usage is then read again, with its cost.
   const [priced, setPriced] = useState(0)
-  // A reading, and the period it is of: the sentence is worded by that until the next one comes.
-  const [reading, setReading] = useState<{ usage: Usage; period: Period } | null>(null)
-  const usage = reading?.usage
-  const [error, setError] = useState<string | null>(null)
-  // What the plans last said (Plan limits reads them): the summary's plan used most.
-  const [plans, setPlans] = useState<Record<string, Limits | string>>({})
+  const limits = useLimits(providers, onLimits)
+  const { view, place, open, home } = useView()
   const scope = everywhere ? null : project.id
-
   // (Read first: the period's own reading is the last asked.)
   const days = useDays(onLoad, scope, priced)
-
-  useEffect(() => {
-    // Only the latest reading counts: an earlier one that answers late is not shown.
-    let latest = true
-    onLoad(scope, since(period)).then(
-      read => {
-        if (!latest) return
-        setReading({ usage: read, period })
-        setError(null)
-      },
-      err => {
-        if (!latest) return
-        // What was read before is of another project or period: it is not left under this one.
-        setReading(null)
-        setError(errorText(err))
-      },
-    )
-    return () => {
-      latest = false
-    }
-  }, [onLoad, scope, period, priced])
-
-  const nameOf = (projectId: string | null) =>
-    projectId ? (projects.find(p => p.id === projectId)?.name ?? 'another project') : 'No folder'
+  const { reading, error, shown } = usePeriod(onLoad, scope, period, priced)
+  const nameOf = (projectId: string | null) => folderName(projects, projectId)
   // (KOLONİ's, 0.1.11: under This project a project's spend never reads as its share of it.)
   const ours = everywhere ? budget : null
-  // The project's decisions in the period: beside the chats where the tables are, else under the summary.
-  const decided = !everywhere && decisions?.(period)
-  const ran = Boolean(usage?.by_model.length)
-
-  /** The summary: a sentence, the boxes under it, then the month's budget and the plans side by side. */
-  const lede = () => (
-    <article className="usage-lede" aria-label="Summary">
-      {!usage ? (
-        !error && <p className="muted">Reading the usage…</p>
-      ) : (
-        <>
-          <p className="usage-big">
-            {summarySentence({
-              period: reading!.period,
-              usage,
-              cost: totalCost(usage.by_model, prices),
-              budget: ours,
-              plan: fullestPlan(providers, plans),
-            })}
-          </p>
-          {/* (Today's day may count a message that failed before any agent reported: not "none ran".) */}
-          {usage.by_model.length > 0 && (
-            <Totals usage={usage} prices={prices} onPrices={onPrice && onRemovePrice ? openPrices : undefined} />
-          )}
-        </>
-      )}
-      <div className="usage-two">
-        {ours && <BudgetSection budget={ours} onSettings={onSettings} />}
-        {onLimits && <PlanLimits providers={providers} onLimits={onLimits} onModels={onModels} onRead={setPlans} />}
-      </div>
-    </article>
-  )
-
-  /** By provider and model on the left; on the right the chats that spent most, who started it, the decisions. */
-  const tables = () => {
-    if (!usage || !ran) return null
-    const costed = usage.by_model.some(row => row.cost)
-    // shortcut: a model's row counts KOLONİ's own requests among its agents and `by_model` does not say how many; give
-    // its rows their own count if two models' requests are to be told apart.
-    const itself = usage.by_start.find(row => row.started_by === 'koloni')
-    return (
-      <div className="usage-grid">
-        <section className="memory-section" aria-label="By provider and model">
-          <h3>By provider and model</h3>
-          <UsageTable
-            label="Usage by provider and model"
-            first="Provider and model"
-            cost
-            rows={usage.by_model.map(row => ({
-              key: `${row.provider_name}/${row.model_id}`,
-              text: `${row.provider_name ?? 'unknown provider'} · ${modelName(row.model_id)}`,
-              name: (
-                <>
-                  {row.provider_name ?? 'unknown provider'} · <span className="mono">{modelName(row.model_id)}</span>
-                </>
-              ),
-              numbers: row,
-              cost: row.cost,
-              costText: costWords(row, providers),
-              unpriced: Boolean(row.cost?.cache_unpriced),
-            }))}
-          />
-          {itself && <p className="muted memory-hint">Agents here include {started(itself)}, in no message.</p>}
-          <div className="muted memory-hint">
-            {costed
-              ? 'Cost: from the prices you entered. Cache reads and writes are counted at the cache prices you gave, and not at all without them. Where you entered no price, models.dev’s is used, and the model’s row says so.'
-              : 'Cost shows for a model with a price: yours, or else models.dev’s, where it has one.'}{' '}
-            <Hint doc={GUIDE.prices}>
-              {costed
-                ? 'Where a provider said nothing about a cache, all that was sent is counted at the input price. “≥” means an agent in the row reported nothing or only part, or cache tokens have no price: the amount covers only what was reported and priced.'
-                : 'Prices come from what you write under Prices, or else from models.dev, in USD.'}{' '}
-              A CLI on a plan has no price for a token, so it never has a cost here.
-            </Hint>
-          </div>
-        </section>
-        <div className="usage-side">
-          <TopChats rows={usage.by_conversation} here={project} nameOf={nameOf} onOpen={onOpen} />
-          <WhoStarted rows={usage.by_start} />
-          {decided}
-        </div>
-      </div>
-    )
+  const plans = plansOf(providers, limits.told, limits.at)
+  /** A price written or taken away: the usage is read again at it. */
+  const again = () => setPriced(n => n + 1)
+  const priceable: Prices = {
+    prices,
+    catalogue: cataloguePrices,
+    ...(onPrice &&
+      onRemovePrice && {
+        onPrice: price => onPrice(price).then(again),
+        onRemovePrice: model => onRemovePrice(model).then(again),
+      }),
   }
 
   return (
-    <div className="memory-page">
+    <div className="memory-page usage-page">
       <Head period={period} onPeriod={setPeriod} everywhere={everywhere} onEverywhere={setAll} here={!!project} />
-      <HowItWorks page="usage">
-        <p className="muted memory-hint">
-          Tokens as the agents’ models reported them, for work started in the period. What an agent sent is the sum of
-          its steps, and every step sends the whole conversation again. Nothing is estimated: what was not reported
-          shows as “–”, and an agent from before totals were kept has no total of what it sent. “≥” means part of a
-          total was not reported. What KOLONİ asks a model outside any message (the day in words, an expert’s guide, a
-          Check that runs a CLI) shows as “KOLONİ itself”, in the totals and in KOLONİ’s budget.
-        </p>
-      </HowItWorks>
       {error && (
         <div role="alert" className="alert">
           {error}
         </div>
       )}
-      {lede()}
-      {period === 'today' && !everywhere && today}
-      {!ran && decided}
-      <Days read={days} />
-      {tables()}
-      {onPrice && onRemovePrice && (
-        <Prices
-          providers={providers}
-          rows={usage?.by_model ?? []}
-          prices={prices}
-          catalogue={cataloguePrices}
-          onPrice={async price => {
-            await onPrice(price)
-            setPriced(n => n + 1)
-          }}
-          onRemovePrice={async modelId => {
-            await onRemovePrice(modelId)
-            setPriced(n => n + 1)
-          }}
+      <div className="usage-two">
+        <Shelf
+          plans={plans}
+          apis={apisOf(providers, limits.told)}
+          budget={ours}
+          at={limits.at}
+          view={view}
+          checking={limits.checking}
+          onCheck={limits.check}
+          onOpen={open}
+          onModels={onModels}
         />
-      )}
-      <p className="muted memory-hint usage-honest">
-        Nothing is estimated: tokens are only what the models reported, and what was not reported is “–”. Work on a
-        subscription says “plan”: it counts no money, and how full the plan is shows above. Copilot also counts in its
-        own unit, AI credits.
-      </p>
+        <section ref={place} tabIndex={-1} className="usage-read" aria-label="Reading">
+          {/* (Kept under another reading: the day's words in it were paid for.) */}
+          <div hidden={view.of !== 'home'}>
+            {reading ? (
+              <Summary
+                reading={reading}
+                prices={priceable}
+                providers={providers}
+                budget={ours}
+                plans={plans}
+                onOpen={open}
+              />
+            ) : (
+              <p className="muted">{error ? 'The usage could not be read.' : 'Reading the usage…'}</p>
+            )}
+            {!everywhere && <OfProject period={period} today={today} decisions={decisions} />}
+            <button type="button" className="usage-open" onClick={event => open({ of: 'how' }, event.currentTarget)}>
+              How this is counted
+            </button>
+          </div>
+          {view.of !== 'home' && (
+            <>
+              <button type="button" className="usage-back" onClick={home}>
+                ‹ Summary
+              </button>
+              <Reading
+                view={view}
+                usage={shown.usage}
+                nameOf={nameOf}
+                days={days?.rows}
+                when={WHEN[shown.period]}
+                plans={plans}
+                limits={limits}
+                budget={ours}
+                providers={providers}
+                prices={priceable}
+                onOpen={open}
+                onOpenChat={onOpen}
+                onModels={onModels}
+                onSettings={onSettings}
+              />
+            </>
+          )}
+        </section>
+        <Spending
+          usage={shown.usage}
+          days={days}
+          since={shown.since}
+          providers={providers}
+          here={everywhere ? null : project}
+          nameOf={nameOf}
+          view={view}
+          onOpen={open}
+        />
+      </div>
     </div>
   )
 }

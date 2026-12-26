@@ -3,6 +3,7 @@ import { errorText, overWhat } from '../api/client'
 import type { Day, DayWords } from '../api/types'
 import { Hint } from '../shell/Hint'
 import { ranOn } from '../shell/modelName'
+import { Facts } from './Facts'
 import { since } from './period'
 
 interface Props {
@@ -75,19 +76,13 @@ export function TodayView({ currentId, onLoad, onWords, onOpenTurn }: Props) {
   if (!day) return <p className="muted">Reading the day…</p>
   const failed = day.conversations.flatMap(c => c.failed_runs.map(run => ({ ...run, conversation: c })))
   return (
-    <section aria-label="Today" className="memory-section usage-day">
-      <dl className="usage-stats">
-        <div>
-          <dt>Failed</dt>
-          <dd className="usage-stat mono">{day.failed}</dd>
-          <dd>{day.failed === 1 ? 'message' : 'messages'} today</dd>
-        </div>
-        <div>
-          <dt>Files changed</dt>
-          <dd className="usage-stat mono">{day.changed_files.length}</dd>
-          <dd>in the project, each once</dd>
-        </div>
-      </dl>
+    <section aria-label="Today" className="usage-day">
+      <Facts
+        facts={[
+          ['Failed', day.failed, `${day.failed === 1 ? 'message' : 'messages'} today`],
+          ['Files changed', day.changed_files.length, 'in the project, each once'],
+        ]}
+      />
       {failed.length > 0 && (
         <details className="more">
           <summary>Failed today ({failed.length})</summary>

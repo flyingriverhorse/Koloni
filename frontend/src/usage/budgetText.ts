@@ -1,8 +1,14 @@
 import type { Budget } from '../api/types'
 
-/** How much of the budget is used, in whole percents rounded down: never "100%" while still under it. */
-// (+1e-9: 0.29 * 100 is 28.999999999999996, and 29% is what was used.)
-export const usedPercent = (budget: Budget) => Math.floor((budget.share ?? 0) * 100 + 1e-9)
+/** How much of the budget is left, in whole percents rounded up: never "0%" while still under it. Below zero once over. */
+// (+1e-9: 0.29 * 100 is 28.999999999999996, and 71% is what is left.)
+const leftPercent = (budget: Budget) => 100 - Math.floor((budget.share ?? 0) * 100 + 1e-9)
+
+/** "13% left"; over it, "8% over". */
+export function leftSaid(budget: Budget): string {
+  const left = leftPercent(budget)
+  return left < 0 ? `${-left}% over` : `${left}% left`
+}
 
 /**
  * With this month's spend in more than one currency none is added to another (no rate is known): the budget is held
@@ -23,10 +29,15 @@ export const nowIn = (spend: Budget | null) =>
       ? ` - now ${spend.currency}`
       : ''
 
-/** What the top bar's pill (its title) and the bell's note say at 80%: and, over it, what that means for the next message. */
+/** What the top bar's pill (its title) and the bell's note say at 80%: and, over it, what that means for the next message.
+ *  A spend known only in part is the least it was: what is left is then the most. */
 export function budgetWarning(budget: Budget) {
-  const used = `KOLONİ has used ${budget.at_least ? 'at least ' : ''}${usedPercent(budget)}% of its monthly budget${inNearest(budget)}`
-  return budget.over ? `${used}: a new message asks before its work starts` : used
+  const left = leftPercent(budget)
+  const where = inNearest(budget)
+  if (left < 0)
+    return `KOLONİ is ${budget.at_least ? 'at least ' : ''}${-left}% over its monthly budget${where}: a new message asks before its work starts`
+  const said = `KOLONİ has ${budget.at_least ? 'at most ' : ''}${left}% of its monthly budget left${where}`
+  return budget.over ? `${said}: a new message asks before its work starts` : said
 }
 
 /** The days of this month after today: the budget counts this calendar month. */
