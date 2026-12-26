@@ -14,6 +14,7 @@ import {
 import { Backup } from './Backup'
 import { FoldersSection } from './Folders'
 import { KeptCopies } from './KeptCopies'
+import { PageLink } from './PageLink'
 import { isPagePlace, PAGE_PLACES, type PagePlace } from './ProjectPage'
 import { Said } from './sections/part'
 import { dataSaid } from './sections/said'
@@ -143,6 +144,7 @@ function YourData({ shown }: { shown: boolean }) {
         </p>
       )}
       {storage && <KeptCopies storage={storage} onChanged={count} />}
+      <PageLink />
       <FoldersSection shared={shared} sharedError={sharedError} />
     </>
   )

@@ -5,7 +5,7 @@ Where KOLONİ keeps its files, so that you can back them up, look into them or d
 ## KOLONİ's own data: `runtime/`
 
 It is in KOLONİ's folder, or wherever `KOLONI_RUNTIME_ROOT` says. Git ignores it. Keep it private: the database holds
-your API keys in plain text.
+your API keys in plain text, and `page-key` the key to KOLONİ's page.
 
 | Path | What it holds |
 |---|---|
@@ -21,6 +21,7 @@ your API keys in plain text.
 | `voice/` | What you downloaded for [Voice](../use/voice.md): the speech models, the graphics card's part, and your choice at **Written down by**. No sound, and no word you said. |
 | `models_dev.json` | The model catalogue, once updated. |
 | `local-server.json` | The **Server** tab's settings, with the server's key if you gave it one. |
+| `page-key` | The key in KOLONİ's link ([what it is](../security/model.md#the-page-key)). Deleted, KOLONİ makes a new one at its next start. |
 | `before-restore/` | Your data as it was before a restore. KOLONİ never removes it. |
 
 ### The CLIs' sessions
@@ -68,4 +69,4 @@ project's own `.gitignore`. Files you save from a message go to `docs/attachment
 **Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json` and `local-server.json`; the keys
 KOLONİ stores in its settings only if you tick them in. A key ever written in a chat, an attached file, an agent's output
 or a command is in it either way. It does not hold your projects and their `.koloni/`, working copies, logs, CLI sign-ins,
-`voice/` or the database's backups. See [Backup and update](../backup-and-update.md).
+`voice/`, the page's key or the database's backups. See [Backup and update](../backup-and-update.md).

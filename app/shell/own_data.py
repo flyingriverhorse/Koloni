@@ -8,7 +8,8 @@ providers' API keys and the whole record. One line that runs unjudged there swit
 for good, and nothing shows it; a read hands the keys to a model's provider. Beside it the CLIs'
 sign-ins (`cli-homes/`), agy's homes with the keys to KOLONİ's doors (`agy-home/`), and a restore's
 copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at the next start);
-and the skills store (`skills/`; the owner, 31 Dec 2026).
+and the skills store (`skills/`; the owner, 31 Dec 2026); and the page's key (`page-key`), which
+answers cards and changes settings.
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
 own variable (its environment is the line's), a link the line goes through (`command_facts
@@ -73,10 +74,11 @@ HELD = (
     "local-server.json",
     "skills",
     "voice",
+    "page-key",
 )
 _HELD = re.compile(
     r"(?i)^(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes|local-server\.json"
-    r"|skills|voice|restore(?:[.-][\w.-]*)?)$"
+    r"|skills|voice|(?:restore|page-key)(?:[.-][\w.-]*)?)$"
 )
 # The database's file name: a word naming it runs only as a plain path landing outside (`_PLAIN`).
 _DB = re.compile(r"(?i)koloni\.db")
@@ -91,7 +93,7 @@ _NAMED = re.compile(r"(?i)koloni_runtime_root")
 # ...a held folder's or file's name after it: what it names in KOLONİ's data (`_variable_held`).
 _HELD_WORD = re.compile(
     r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
-    r"|local-server\.json|skills|voice|restore(?:[.-][\w.-]*)?)(?![\w-])"
+    r"|local-server\.json|skills|voice|(?:restore|page-key)(?:[.-][\w.-]*)?)(?![\w-])"
 )
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was

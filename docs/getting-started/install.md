@@ -71,8 +71,10 @@ KOLONİ is open at http://127.0.0.1:8790/#key=…
 ```
 
 - **The link has a key.** The page sends it with every request, so that a command an agent runs cannot approve cards or
-  change your settings. Each start makes a new key. An old tab says "Open KOLONİ from the link in its window": paste the
-  new link there.
+  change your settings. The key stays the same: after a restart an open tab goes on, and so does a bookmark of
+  `http://127.0.0.1:8790`.
+- **Another browser** needs the link once. Copy it from the window, or in the browser where KOLONİ is open: Settings ›
+  **Your data** › **Copy the link**. After that the plain address works there too.
 - **To stop**, press Ctrl+C in the window. A model server you started from the Models page and the agents' browsers stop
   with it.
 - **No page to open?** Without the `npm … run build` step KOLONİ serves only its API.

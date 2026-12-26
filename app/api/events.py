@@ -26,8 +26,8 @@ def frame(event_id: int | None, type: str, payload: dict) -> str:
 
 async def _until_closed(sub, closing: asyncio.Event, cursor: int):
     """A stream's events after its replay (those past `cursor`), a ping where none came for a
-    while - until KOLONİ closes (`main.closing_server`): the server waits for this stream before
-    its shutdown, and it ends then, not at the graceful time's end."""
+    while - until KOLONİ closes (`main.closing_server`; the server waits for this stream before
+    its shutdown, and it ends then, not at the graceful time's end) or a new link is made."""
     shut = asyncio.ensure_future(closing.wait())
     item: asyncio.Future | None = None
     try:
@@ -97,6 +97,8 @@ async def stream_events(
     """
     bus = request.app.state.bus
     runner = request.app.state.runner
+    # (Taken before anything is sent: a new link made meanwhile ends this stream too.)
+    closing = request.app.state.closing
     cursor = after if after is not None else int(request.headers.get("last-event-id") or 0)
 
     async def generate():
@@ -121,9 +123,7 @@ async def stream_events(
                 yield frame(None, "agent.live", one)
             if once:
                 return
-            async with contextlib.aclosing(
-                _until_closed(sub, request.app.state.closing, cursor)
-            ) as rest:
+            async with contextlib.aclosing(_until_closed(sub, closing, cursor)) as rest:
                 async for chunk in rest:
                     yield chunk
 

@@ -25,8 +25,7 @@ def require_origin(request: Request) -> None:
 
 
 def carries_key(scope) -> bool:
-    """Whether a request carries the key this start made: in `X-KOLONI-Key`, or
-    `?key=`."""
+    """Whether a request carries the page key: in `X-KOLONI-Key`, or `?key=`."""
     key = scope["app"].state.page_key.encode()
     given = (
         Headers(scope=scope).get("x-koloni-key"),
