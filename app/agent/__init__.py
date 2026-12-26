@@ -794,6 +794,7 @@ class AgentRunner(
         self._factory = session_factory
         with session_factory() as session:
             prune_commit_sides(settings.runtime_root, session)
+            on_top.settle(settings.runtime_root, session)
         self.bus = bus
         self.providers = providers
         self._tasks: dict[str, asyncio.Task] = {}

@@ -255,7 +255,8 @@ def _keep(ws: Workspace, steps: list[_Step], kept: Path) -> None:
         one = {"path": step.path, "was": core._digest(step.was), "now": core._digest(step.now)}
         files.append({**one, "mode": mode})
     record = {"project": str(ws.root), "files": files, "folders": sorted(folders, reverse=True)}
-    (kept / core.RECORD).write_text(json.dumps(record), encoding="utf-8")
+    (kept / "new").write_text(json.dumps(record), encoding="utf-8")
+    (kept / "new").replace(kept / core.RECORD)  # (whole, or not there: nothing is written yet)
 
 
 def _put_back(ws: Workspace, done: list[_Step], kept: Path) -> list[str]:
@@ -293,7 +294,8 @@ def _folders_gone(ws: Workspace, folders) -> None:
 def take_off(project: Path, kept: Path) -> list[str]:
     """`put_on_top` undone from what it kept: each file is again as it was, only where every one
     is still as it was put in - or is as it was already (an undo that broke off). Returns the
-    files; `kept` is gone then. Refused, naming the files, with nothing changed."""
+    files; `kept` is the caller's to drop once that is on record. Refused, naming the files, with
+    nothing changed."""
     ws = Workspace(project)
     try:
         record = json.loads((kept / core.RECORD).read_text("utf-8"))
@@ -329,7 +331,6 @@ def take_off(project: Path, kept: Path) -> list[str]:
         except (WorkspaceError, OSError) as exc:
             raise core.Refused(core.UNDO_AGAIN.format(why=exc)) from None
     core._folders_gone(ws, record["folders"])
-    shutil.rmtree(kept, ignore_errors=True)
     return [one["path"] for one in record["files"]]
 
 

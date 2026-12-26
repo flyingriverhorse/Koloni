@@ -7,6 +7,7 @@ import pytest
 from app import git as app_git
 from app.agent.take_in_texts import TOP_CANNOT, TOP_IN, TOP_MAY
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import branches, changes, snap_of, worktrees
 from tests.test_take_in_scenarios import (
@@ -119,6 +120,76 @@ def test_the_put_in_and_its_undo_outlive_a_restart(make_client, wait_run, mine):
     assert card["status"] == "kept" and card["taken"]["waits"] and card["branch"]["on_top"] == ""
     assert press(client, merge, body=UNCOMMITTED).status_code == 200
     assert lines(mine)[1] == "TWO-agent"
+
+
+def test_a_put_in_cut_off_before_its_card_said_so_is_taken_back_at_the_next_start(
+    make_client, wait_run, mine, monkeypatch
+):
+    """KOLONİ died between the files and the card: the user's own file must not be lost."""
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    held, put = (mine / "lines.txt").read_bytes(), app_git.put_on_top
+
+    def dies(*args):
+        put(*args)
+        raise RuntimeError("cut off")
+
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="cut off"):
+        patch.setattr(app_git, "put_on_top", dies)
+        press(client, merge, body=UNCOMMITTED)
+    assert lines(mine)[1] == "TWO-agent"  # (in the folder, and no card says it)
+    client.__exit__(None, None, None)
+    client, _model = make_client([text("x")])
+    client.headers["Origin"] = ORIGIN
+    assert (mine / "lines.txt").read_bytes() == held
+    assert merges(snap_of(client, cid))[0]["status"] == "kept"
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    assert press(client, merge, "undo").status_code == 200
+    assert (mine / "lines.txt").read_bytes() == held
+
+
+def test_undo_ends_on_its_card_where_git_does_not_answer_then(
+    make_client, wait_run, mine, monkeypatch
+):
+    client, _cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    held = (mine / "lines.txt").read_bytes()
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+
+    def silent(*_args):
+        raise app_git.Refused("git does not answer in this folder")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(app_git, "held_by_head", silent)
+        back = press(client, merge, "undo")
+    assert back.status_code == 200 and (mine / "lines.txt").read_bytes() == held
+    assert back.json()["status"] == "kept"
+    assert back.json()["branch"]["note"] == "git does not answer in this folder"
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+
+
+@pytest.mark.parametrize("path", [".husky/pre-commit", ".github/.gitattributes"])
+def test_what_take_in_leaves_to_the_user_it_does_not_put_in_either(
+    make_client, wait_run, mine, path
+):
+    spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s"))
+    coder = [step(edit("two", "TWO-agent"), write(path, "X=1\n", "w")), text("done")]
+    lead = [spawn, take(way="uncommitted", id="t"), text("it waits")]
+    client, _pid, cid, run_id = start(make_client, mine, coder, lead=lead)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("WAITS: "), result_of(model_of(client), "t")
+    assert lines(mine)[1] == "two" and not (mine / path).exists()
+    assert [one["status"] for one in merges(snap)] == ["kept"]
+
+
+def test_with_nothing_uncommitted_it_goes_in_the_same_way(make_client, wait_run, project_dir):
+    spawn = step(call("spawn_agent", {"role": "Coder", "task": "two"}, "s"))
+    lead = [spawn, take(way="uncommitted", id="t"), text("in")]
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("PUT IN, with no commit: lines.txt")
+    assert lines(project_dir)[1] == "TWO-agent"
+    assert merges(snap)[0]["commit"]["state"] == "put_in"
 
 
 def test_undo_refuses_where_a_file_is_not_as_it_was_put_in(make_client, wait_run, mine):

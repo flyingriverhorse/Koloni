@@ -4,6 +4,8 @@ the card is any branch card's, decided by the same step (`_merge_waiting`): its 
 with way uncommitted."""
 
 import asyncio
+import contextlib
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,7 +18,7 @@ from app.agent.merge import _as_branch
 from app.agent.take_in_texts import TOP_CANNOT, TOP_MAY, USERS_MERGE
 from app.db.models import Agent, Conversation, FileChange, Merge, Project, Run
 from app.shapes.serialize import file_change_out, merge_out
-from app.workspace import copies
+from app.workspace import WorkspaceError, copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -35,6 +37,21 @@ BRANCH_GONE = "its branch {branch} is gone, so Undo would lose this work: nothin
 def folder_of(runtime: Path, merge_id: str) -> Path:
     """Where what the files held before is kept for a card's Undo."""
     return runtime / "put-in" / merge_id
+
+
+def settle(runtime: Path, session) -> None:
+    """At the start: files KOLONİ was putting in as it died, their card not saying so, are again as
+    they were - where the user changed one since, all stay, and what they held stays kept."""
+    for record in (runtime / "put-in").glob(f"*/{git.RECORD}"):
+        merge = session.get(Merge, record.parent.name)
+        if merge is None or (merge.commit or {}).get("state") == PUT_IN:
+            continue
+        run = session.get_one(Run, merge.run_id)
+        conversation = session.get_one(Conversation, run.conversation_id)
+        root = Path(session.get_one(Project, conversation.project_id).root_path)
+        with contextlib.suppress(git.Refused, WorkspaceError, OSError):
+            git.take_off(root, record.parent)
+            shutil.rmtree(record.parent, ignore_errors=True)
 
 
 def looked(look: dict) -> dict:
@@ -194,23 +211,28 @@ class OnTopMixin:
         async with self._way_in(root):
             if (await asyncio.to_thread(git.branch_tip, root, branch))[0] is None:
                 raise git.Refused(BRANCH_GONE.format(branch=branch))
+            kept = folder_of(self.settings.runtime_root, merge_id)
             async with self._looks_held(root):
-                files = await asyncio.to_thread(
-                    git.take_off, root, folder_of(self.settings.runtime_root, merge_id)
-                )
+                files = await asyncio.to_thread(git.take_off, root, kept)
             await self._seen_by_watchers(ctx, set(files))
-            held = await asyncio.to_thread(git.held_by_head, root, step["since"], tip, files)
             record = {**state, "branch": branch, "snapshot": state.get("snapshot")}
             tree = Path(step["was_in"])
             copy = _as_branch(copies.Copy(root, tree, {}, {}, {}, git=True), record)
-            look = await self._branch_look(copy)
-            top = await self._top_look(copy, look)
+            # (The files are out: whatever git says from here, the card waits again.)
+            held, top = [], None
+            look: dict = {"conflicts": [], "dirty": []}
+            try:
+                held = await asyncio.to_thread(git.held_by_head, root, step["since"], tip, files)
+                look = await self._branch_look(copy)
+                top = await self._top_look(copy, look)
+                note = look["note"] or self._branch_notes(copy, look, project_id)[0]
+            except git.Refused as exc:
+                note = str(exc)
         in_commits = waiting.paths_said(held) if held else ""
         still = IN_COMMITS.format(files=in_commits) if held else ""
-        note, _said = self._branch_notes(copy, look, project_id)
         state.update({key: look[key] for key in ("conflicts", "dirty")})
         state.update(taken_out=TAKEN_OUT + still, in_commits=in_commits)
-        state.update(note=look["note"] or note, on_top=top)
+        state.update(note=note, on_top=top)
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             merge.status, merge.kept_in, merge.decided_at = "interrupted", step["was_in"], None
@@ -229,4 +251,5 @@ class OnTopMixin:
             payloads = [("merge.updated", merge_out(merge))] + [
                 ("file_change.updated", file_change_out(change)) for change in changes
             ]
+        await asyncio.to_thread(shutil.rmtree, kept, ignore_errors=True)
         self._kept_said(ctx, payloads)

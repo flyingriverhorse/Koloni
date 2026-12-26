@@ -2,6 +2,7 @@
 out (`git.put_on_top`, `git.take_off`) - on real repositories, each made by its test."""
 
 import os
+import shutil
 import sys
 
 import pytest
@@ -78,7 +79,7 @@ def test_every_kind_of_change_lands_uncommitted_and_goes_back(begun, repo, tmp_p
     assert git_state(repo) == state
     assert sorted(git.take_off(repo, kept)) == sorted(files)
     assert folder(repo) == was and git_state(repo) == state
-    assert not (repo / "deep").exists() and not kept.exists()
+    assert not (repo / "deep").exists()
 
 
 def test_a_file_changed_since_the_agent_began_puts_nothing_in(begun, repo, tmp_path):
@@ -247,6 +248,8 @@ def test_undo_only_where_every_file_is_as_it_was_put_in(begun, repo, tmp_path):
     (repo / "made.txt").write_bytes(b"new\n")
     git.take_off(repo, kept)
     assert not (repo / "made.txt").exists()
+    git.take_off(repo, kept)  # (cut off before its card said so: again, the same)
+    shutil.rmtree(kept)
     with pytest.raises(git.Refused, match="no longer kept"):
         git.take_off(repo, kept)
 
