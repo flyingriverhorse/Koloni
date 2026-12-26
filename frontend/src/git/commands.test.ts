@@ -32,7 +32,7 @@ it('has everything that works here, in groups, each in a sentence - off only whe
   const groups = [...new Set(all.map(one => one.group))]
   expect(groups.map(group => [group, all.filter(one => one.group === group).map(one => one.name)])).toEqual([
     ['GitHub', ['Look at GitHub again', 'Pull', 'Pull, then put yours on top', 'Push']],
-    ['Commit', ['Commit', 'Commit and push', 'Change the last commit', 'Undo the last commit']],
+    ['Commit', ['Commit', 'Commit and push', 'Change the last commit', 'Undo the last commit', 'Say who commits here']],
     ['Changes', ['Tick all', 'Untick all', 'Throw all away', 'Bring back thrown away files']],
     [
       'Set aside',
@@ -57,7 +57,10 @@ it('says why one is off', () => {
   expect(off(state())).toEqual({
     'Pull, then put yours on top': 'Only one side has new commits: a plain pull or push does it.',
     'Bring back thrown away files': 'Nothing thrown away is kept.',
+    'Say who commits here': 'Git commits here as The User <user@example.com>.',
   })
+  // (asked where git does not know)
+  expect(off(state({ identity: null }))).not.toHaveProperty('Say who commits here')
   // (an agent at work: what moves files waits; a commit and a push do not)
   expect(off(state({ busy: 'Coder is at work', behind: 1, stashes: 1 }))).toMatchObject({
     Pull: 'Coder is at work: this waits for it.',

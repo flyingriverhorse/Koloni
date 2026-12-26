@@ -40,7 +40,7 @@ import { RunStatus } from './shell/RunStatus'
 import { NotificationBell } from './shell/NotificationBell'
 import { TopBar } from './shell/TopBar'
 import { ScmButton, SourceControl } from './git/SourceControl'
-import { OPEN_CANVAS, useScm } from './git/scm'
+import { OPEN_CANVAS, leavePage, useScm } from './git/scm'
 import { BranchButton, GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
@@ -410,7 +410,7 @@ export function App() {
     const open = () => {
       setView('canvas')
       setSettingsOpen(false)
-      useScm.setState({ page: null })
+      leavePage()
     }
     window.addEventListener(OPEN_CANVAS, open)
     return () => window.removeEventListener(OPEN_CANVAS, open)

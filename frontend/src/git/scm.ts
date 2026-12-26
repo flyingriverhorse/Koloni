@@ -79,6 +79,8 @@ export function leavePage() {
   if (useScm.getState().page === null) return
   useScm.setState({ page: null })
   requestAnimationFrame(() => {
+    // (what opened in its place took the focus already)
+    if (document.activeElement && document.activeElement !== document.body) return
     const again = Array.from(document.querySelectorAll<HTMLElement>('.scm [data-from]')).find(
       one => one.dataset.from === opener?.dataset.from,
     )

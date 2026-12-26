@@ -62,6 +62,12 @@ function remoteRows({ git, actions }: Repo): Row[] {
   ]
 }
 
+/** Why who commits is not asked now: git knows it already, and says whom - or no commit is next. */
+function whoWhy({ git, draft }: Repo): string | undefined {
+  if (git.identity) return `Git commits here as ${git.identity.name} <${git.identity.email}>.`
+  return ['commit', 'finish'].includes(mainFor(git, draft).act) ? undefined : 'It is asked once a commit is next.'
+}
+
 function commitRows(repo: Repo): Row[] {
   const { git, actions, draft } = repo
   const why = commitWhy(git, draft)
@@ -99,22 +105,16 @@ function commitRows(repo: Repo): Row[] {
       why: top ?? busyWhy(git),
       act: actions.undoCommit,
     },
-    ...(git.identity
-      ? []
-      : [
-          {
-            name: 'Say who commits here',
-            say: 'Your name and e-mail, for this repository alone.',
-            form: 'git config --local',
-            why: ['commit', 'finish'].includes(mainFor(git, draft).act)
-              ? undefined
-              : 'It is asked once a commit is next.',
-            act: () => {
-              showPage('changes')
-              focusSoon('.scm-identity input')
-            },
-          },
-        ]),
+    {
+      name: 'Say who commits here',
+      say: 'Your name and e-mail, for this repository alone.',
+      form: 'git config --local',
+      why: whoWhy(repo),
+      act: () => {
+        showPage('changes')
+        focusSoon('.scm-identity input')
+      },
+    },
   ]
 }
 
