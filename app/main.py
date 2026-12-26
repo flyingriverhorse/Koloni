@@ -620,6 +620,8 @@ GUIDE_HEADERS = (
         ),
     ),
     (b"x-content-type-options", b"nosniff"),
+    # (A guide built anew keeps its files' names: the browser asks each time, 304 where unchanged.)
+    (b"cache-control", b"no-cache"),
 )
 
 
