@@ -9,7 +9,7 @@ To open it, press **Settings** (the gear) at the bottom of the left rail, or pre
 
 - A chat's own permission level, **Plan first** and model are under its message box ([more](#this-chat)).
 - What belongs to one project, such as the secrets its commands may see, is on its
-  [Project page](use/project-page.md): ⚙ beside the folder button.
+  [Project page](use/project-page.md): click the project's name on its tab.
 - Providers, models and their own limits are on the [Models](models/providers.md) page.
 
 ## One list { #one-list }
@@ -302,9 +302,9 @@ Each browser needs KOLONİ's link once. After that the plain address and a bookm
 | Setting | Where |
 |---|---|
 | Permission level, **Plan first**, model | Under the message box ([Chat and canvas](use/chat-and-canvas.md#writing-a-message)) |
-| Folders | The [folder button](use/chat-and-canvas.md#the-folder-button) at the top left |
+| Folders | [The project's panel](use/chat-and-canvas.md#the-folder-button), from its tab over the canvas |
 | A page's scripts | Over the page's preview in the Workspace ([A page's scripts](use/workspace.md#page-scripts)) |
-| Runs without asking | On the [Project page](use/project-page.md#runs-without-asking), by chat. In a chat with no folder: ⚙ beside the folder button |
+| Runs without asking | On the [Project page](use/project-page.md#runs-without-asking), by chat. In a chat with no folder: from its tab |
 
 ## Looking for a setting that moved? { #the-apps-sections-that-were-this-projects }
 

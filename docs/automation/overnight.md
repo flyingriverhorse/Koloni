@@ -52,7 +52,7 @@ More: [Known limits](../reference/known-limits.md#work-while-youre-away).
 | Your **Monthly budget**, and your provider's own limit | A new answer is not woken past it |
 | **Stuck after this many minutes with no progress** (30 at first) | An agent that works on after the answer. It is told once, then stopped |
 | **A background agent runs at most (hours)** (8 at first; empty: no limit) | The same agents, however it goes |
-| **Stop everything** in the top bar, and each agent's **Stop** | What you press it for |
+| **Stop** in the top bar, which stops everything, and each agent's **Stop** | What you press it for |
 
 !!! warning "For a CLI run Native, the hours are the only clock"
     KOLONİ does not see it think, so it cannot tell that it is stuck.

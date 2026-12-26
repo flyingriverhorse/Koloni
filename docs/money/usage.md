@@ -97,8 +97,9 @@ to the catalogue's.
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is **left**, such as "7% left", from what
-each CLI last reported. Click a meter to open Usage. At 10% left KOLONİ tells you.
+For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is **left**, such as "7%", from what
+each CLI last reported: of its windows, the one with the least left. At 20% or less it is in the warning colour. Click the jars
+for each plan in words, when it fills again, how old the reading is, and **Open Usage**. A plan that was never read is not there. At 10% left KOLONİ tells you.
 
 - **Check now**, above the jars on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
   takes a request on your plan.
@@ -114,7 +115,7 @@ each CLI last reported. Click a meter to open Usage. At 10% left KOLONİ tells y
 Set it under Settings › Limits and money › **Monthly budget**, in the currency of your prices, or else USD. It is for all
 of KOLONİ: this calendar month's messages in every project and every chat, and what KOLONİ asks a model for itself.
 
-- **At 80% spent** the top bar says how much is left ("Budget 20% left"), KOLONİ tells you once, on the top bar's bell, and an agent at work is told to do no more than its task needs.
+- **At 80% spent** the budget joins the plans in the top bar ("Budget 20%"), KOLONİ tells you once, on the top bar's bell, and an agent at work is told to do no more than its task needs.
 - **At 100% spent** a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on anyway** or
   **Cancel**. **Learn** on a knowledge asks the same way.
 

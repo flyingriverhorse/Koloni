@@ -128,7 +128,8 @@ its cards show only under **All projects**, or in such a chat.
 | The line over a working chat | "1 waits for you": what waits in this chat now. **Open Work** is in it |
 | Beside **Chat · Talk · Notes** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
 | The top bar's **bell** | What began to wait in a chat you were not looking at, with **Open** |
-| A project's tab over the canvas | An orange dot, while one of its chats waits |
+| The top bar, on every page | "Coder waits for you"; for another chat, which one. Click it for **Go to it** |
+| A project's tab over the canvas | **waits**, while one of its chats does |
 | Chats, under **All projects** | The chat's cell in the [comb](chats.md#now), and what it asks |
 | Ctrl+K | **Work › Agents’ work** and **Work › To-do** |
 

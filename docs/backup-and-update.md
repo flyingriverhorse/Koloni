@@ -65,7 +65,7 @@ way.**
    **Cancel** it.
 2. Close KOLONİ and start it again. The restore happens now. Your data as it was is set aside in
    `runtime/before-restore/`, not deleted.
-3. KOLONİ starts held: "What starts by itself waits until you press Resume." Press **Held · Resume** in the top bar.
+3. KOLONİ starts held: "What starts by itself waits until you press Resume." Press **Resume** in the top bar.
 
 If the file had no keys, the page lists what needs its key again.
 

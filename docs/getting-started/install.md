@@ -151,7 +151,7 @@ docker run -it --name koloni -p 127.0.0.1:8790:8790 \
 - **The link** with the key is printed at the start; `docker logs koloni` shows it again, to anyone
   who can read that log. **Make a new link** in Settings › **Your data** ends an old one.
 - **Your data** is in the `koloni-data` volume, with keys in plain text.
-- **Your projects** are the folders you mount under `/projects`. Open one with the folder button.
+- **Your projects** are the folders you mount under `/projects`. Open one with **+** over the canvas.
 
 ??? note "A model server on your computer, another port, updating, and limits"
 

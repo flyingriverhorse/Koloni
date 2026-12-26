@@ -35,7 +35,7 @@ A section or setting that had another name before is in
 
 ## The Project page
 
-The open chat's project alone. ⚙ beside the folder button opens it. See [The Project page](../use/project-page.md).
+The open chat's project alone. **Project page** in the project's panel, from its tab over the canvas, opens it. See [The Project page](../use/project-page.md).
 
 | Section | Settings |
 |---|---|
@@ -57,7 +57,7 @@ and **Delete project…**.
 | Under the box | **Workspace**, **New topic**, and **More** (**Candidates**, **Evolve**) |
 | Over a web page's preview in the Workspace | **Run once**, **Always run in this chat**, **Don’t run**, and **Ask each time** or **Turn off Always** |
 
-In a chat with no folder, ⚙ beside the folder button opens **Runs without asking in this chat**. See
+In a chat with no folder, its tab over the canvas has **Runs without asking in this chat**. See
 [Chat and canvas](../use/chat-and-canvas.md).
 
 ## Models page
