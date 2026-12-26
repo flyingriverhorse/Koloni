@@ -191,6 +191,17 @@ test('the main screen and the agent window', async ({ page }) => {
   await picture(page, 'agent-window')
 })
 
+test('the Agents page: the cells in their frames, the Reviewer read beside them', async ({ page }) => {
+  await openChat(page) // (the Reviewer worked in the test before this one)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await rail(page, 'Agents').click()
+  await page.getByRole('button', { name: /^Reviewer, on\./ }).click()
+  const panel = page.getByRole('complementary', { name: 'Role Reviewer' })
+  await expect(panel.getByRole('button', { name: /^Read files/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Reviewer, on\./ })).toHaveAccessibleName(/last on /)
+  await picture(page, 'agents-page')
+})
+
 /** What a set-up machine has beside Local, while `then` runs: Claude Code and Codex on their stand-ins, with what each
  *  says of its plan, and an API key; a tier for each model. */
 async function withProviders(page: Page, then: () => Promise<void>) {

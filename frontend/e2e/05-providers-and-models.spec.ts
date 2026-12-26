@@ -51,7 +51,7 @@ test('a role can be given its own model on the Agents page', async ({ page }) =>
   await editRole(page, 'Reviewer', 'tiers')
   await page.getByRole('radio', { name: 'One model' }).check()
   await page.getByLabel('Provider', { exact: true }).selectOption({ label: 'Second' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Which model, saved.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })

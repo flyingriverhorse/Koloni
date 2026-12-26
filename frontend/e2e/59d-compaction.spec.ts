@@ -1,16 +1,12 @@
 import { expect, test } from './fixtures'
-import { OWN, openAgentFold, openFreshConversation, rail, shot } from './helpers'
+import { openAgentFold, openFreshConversation, rail, sayWindow, shot } from './helpers'
 
 test('the working state is shown under the agent window’s context line, corrected there, and the next turn goes on from the correction', async ({
   page,
   request,
 }) => {
-  const lead = async () =>
-    (await (await request.get('/api/roles')).json()).find((r: { name: string }) => r.name === 'Lead')
   // A window the fake model's 800 tokens fill past three quarters (the fake is no llama-server).
-  expect(
-    (await request.patch(`/api/roles/${(await lead()).id}`, { data: { context_window: 1000 }, headers: OWN })).ok(),
-  ).toBe(true)
+  await sayWindow(request, 1000)
 
   await openFreshConversation(page)
   await page.getByLabel('Message', { exact: true }).fill('Fill the state.')
@@ -55,5 +51,5 @@ test('the working state is shown under the agent window’s context line, correc
   await expect(chat.getByText('Going on from your words.')).toBeVisible()
 
   // Put back, so that later runs start from the defaults.
-  expect((await request.post(`/api/roles/${(await lead()).id}/reset`, { headers: OWN })).ok()).toBe(true)
+  await sayWindow(request, null)
 })

@@ -1,14 +1,14 @@
 import { expect, type APIRequestContext, type Page, test } from './fixtures'
 import { OWN, contrasts, openFreshConversation, say, settled, shot } from './helpers'
 
-// Slice 81b, 63b: the Agents page - the Orchestrator's strip, every role once, a card in its category; off roles stay
-// in their group, muted; a role opens beside, read first. (Teams and recipes are gone: 0.2.1.) And the canvas node says the
+// The Agents page - the Orchestrator's row, every role once, a cell in its category's frame; off roles stay in theirs,
+// muted; a role is read beside them. (Teams and recipes are gone: 0.2.1.) And the canvas node says the
 // tier an agent ran at. Nothing leaves the machine: the fake model answers, and a Reviewer is opened on its balanced tier.
 type Named = { id: string; name: string }
 let local: { id: string; models: unknown[] }
 
 const roles = async (request: APIRequestContext) =>
-  (await (await request.get('/api/roles')).json()) as (Named & { enabled: boolean })[]
+  (await (await request.get('/api/roles')).json()) as (Named & { enabled: boolean; tools: string[] })[]
 const roleId = async (request: APIRequestContext, name: string) => (await roles(request)).find(r => r.name === name)!.id
 const patch = async (request: APIRequestContext, name: string, data: object) =>
   expect((await request.patch(`/api/roles/${await roleId(request, name)}`, { headers: OWN, data })).ok()).toBe(true)
@@ -38,17 +38,19 @@ test.afterEach(async ({ request }) => {
   }
 })
 
-/** Every line of every role's card is whole: none wider or taller than its box (a card grows, never cuts). */
+/** Every role's name is whole in its cell, and its other lines are not over one another. */
 const cutLines = (page: Page) =>
-  page
-    .locator('.lib-card')
-    .evaluateAll(rows =>
-      rows.flatMap(row =>
-        [...row.children]
-          .filter(line => line.scrollWidth > line.clientWidth + 1 || line.scrollHeight > line.clientHeight + 1)
-          .map(line => line.textContent),
-      ),
-    )
+  page.locator('.ag-cell').evaluateAll(cells =>
+    cells.flatMap(cell => {
+      const lines = [...cell.querySelectorAll(':scope > b, .ag-cell-what, .ag-cell-model, .ag-cell-foot')]
+      const name = cell.querySelector('b')!
+      const box = lines.map(line => line.getBoundingClientRect()).filter(one => one.height > 0)
+      const over = box.some((one, at) => at > 0 && one.top < box[at - 1].bottom - 1)
+      return over || name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1
+        ? [name.textContent]
+        : []
+    }),
+  )
 const pageScrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 const lowContrast = async (page: Page) =>
@@ -72,97 +74,103 @@ for (const theme of ['light', 'dark'] as const) {
     await settled(page)
     await shot(page, `81b-node-${theme}`)
 
-    // Roles (slice 63b): the Orchestrator's strip, every role once, a card in its category - and no team anywhere.
+    // The Orchestrator's row, every role once, a cell in its category's frame - and no team anywhere.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await expect(page.locator('.lead-strip')).toContainText('Orchestrator · Talks with the user')
-    await expect(page.locator('.lead-strip')).toContainText('Last: fake-qwen')
+    await expect(page.getByRole('heading', { name: 'You talk to the Orchestrator' })).toBeVisible()
+    await expect(page.getByText('nobody at work now')).toBeVisible()
     const library = page.getByRole('region', { name: 'Roles', exact: true })
     for (const kind of ['Plan', 'Build', 'Data', 'ML', 'Ops', 'Check', 'Write & keep up'])
       await expect(library.getByRole('region', { name: kind, exact: true })).toBeVisible()
     const check = library.getByRole('region', { name: 'Check' })
-    await expect(check.getByRole('button', { name: /^Reviewer/ })).toHaveText(/^RReviewer$/)
+    const reviewer = check.getByRole('button', { name: /^Reviewer, on\./ })
+    // named by what it can do, in words, and where it last ran
+    await expect(reviewer).toHaveAccessibleName(/ Can read files.*\. last on fake-qwen\.$/)
     await expect(page.getByRole('button', { name: 'New team' })).toHaveCount(0)
-    await expect(page.getByRole('tab')).toHaveText(['Roles', 'History'])
-    // off: muted in its own group, and counted
+    await expect(page.getByRole('tablist', { name: 'Agents' }).getByRole('tab')).toHaveText(['Roles', 'History'])
+    // off: muted in its own frame, and counted
     const write = library.getByRole('region', { name: 'Write & keep up' })
-    await expect(write.locator('.lib-card-off')).toHaveCount(1)
-    await expect(write.locator('.lib-card-off')).toContainText('Translator')
-    await expect(library.getByRole('button', { name: 'Off · 1' })).toBeVisible()
-    // its switch turns a role off and on, at once (DevOps: in Ops since K-takim-duzen)
+    await expect(write.locator('.ag-cell-off')).toHaveCount(1)
+    await expect(write.locator('.ag-cell-off')).toContainText('Translator')
+    await expect(library.getByRole('button', { name: 'Off 1' })).toBeVisible()
+    // its switch turns a role off and on, at once, opens nothing and keeps the focus
     const ops = library.getByRole('region', { name: 'Ops', exact: true })
-    await ops.getByRole('switch', { name: 'DevOps on' }).click()
+    const devops = ops.getByRole('switch', { name: 'DevOps on' })
+    await devops.click()
     await expect.poll(async () => (await roles(request)).find(r => r.name === 'DevOps')!.enabled).toBe(false)
-    await expect(library.getByRole('button', { name: 'Off · 2' })).toBeVisible()
-    await ops.getByRole('switch', { name: 'DevOps on' }).click()
+    await expect(library.getByRole('button', { name: 'Off 2' })).toBeVisible()
+    await expect(devops).toBeFocused()
+    await expect(page.getByRole('complementary', { name: 'Role DevOps' })).toHaveCount(0)
+    await devops.click()
     await expect.poll(async () => (await roles(request)).find(r => r.name === 'DevOps')!.enabled).toBe(true)
+    // found by name, the cursor kept while the cells are drawn again
+    const find = library.getByRole('searchbox', { name: 'Find a role' })
+    await find.pressSequentially('revwer')
+    await find.press('ArrowLeft')
+    await find.press('ArrowLeft')
+    await find.press('ArrowLeft')
+    await find.pressSequentially('ie')
+    await expect(find).toHaveValue('reviewer')
+    await expect(library.getByRole('region')).toHaveCount(1)
+    await find.fill('')
     expect(await cutLines(page)).toEqual([])
     expect(await pageScrollsSideways(page)).toBe(false)
     await shot(page, `81b-kind-1440-${theme}`)
     expect(await lowContrast(page)).toEqual([])
 
-    // A role opened beside: read first, its overview in words; its history, the jobs with their conversations.
-    await check.getByRole('button', { name: /^Reviewer/ }).click()
+    // A role read beside the cells: what it can do as six sides, each change kept at once and taken back.
+    await reviewer.click()
     const panel = page.getByRole('complementary', { name: 'Role Reviewer' })
+    await expect(panel).toBeFocused()
     await expect(panel.getByLabel("Reviewer's category")).toHaveValue('check')
-    await expect(panel).not.toContainText('In teams')
     await expect(panel).toContainText('Which modelOrchestrator · fast–strongest')
-    await expect(panel.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    const tools = async () => (await roles(request)).find(r => r.name === 'Reviewer')!.tools
+    const before = await tools()
+    const web = panel.getByRole('button', { name: /^Use the web/ })
+    await web.hover()
+    await expect(panel.getByText(/^Turns on: Search the web, /).last()).toBeVisible()
+    await web.click()
+    await expect(panel.getByRole('status')).toContainText('Use the web: on (Search the web, ')
+    await expect.poll(tools).toContain('web_search')
+    await panel.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(tools).toEqual(before)
+    await page.mouse.move(0, 0)
     expect(await cutLines(page)).toEqual([])
     await shot(page, `81b-panel-1440-${theme}`)
     expect(await lowContrast(page)).toEqual([])
-    // 0.1.0-ui: what it did is the page's History tab
-    await page.getByRole('tab', { name: 'History' }).click()
-    await expect(page.getByRole('region', { name: 'Roles' })).toContainText('Reviewer')
-    await page.getByRole('combobox', { name: 'Role' }).selectOption('Reviewer')
+    // What it did last, from the record; all of it is the page's History tab.
+    await panel.getByRole('tab', { name: 'Lately' }).click()
+    await expect(panel.getByRole('listitem').first()).toContainText('fake-qwen')
+    await panel.getByRole('button', { name: 'All its work, and its record by model' }).click()
+    await expect(page.getByRole('button', { name: /^Reviewer: \d+ jobs?, / })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('region', { name: 'Jobs' }).getByRole('row').nth(1)).toContainText('fake-qwen')
+    await expect(page.getByRole('complementary', { name: 'A role’s record' })).toContainText('Local · fake-qwen')
+    await shot(page, `81b-history-1440-${theme}`)
+    expect(await lowContrast(page)).toEqual([])
     await page.getByRole('tab', { name: 'Roles' }).click()
-    await panel.getByRole('tab', { name: 'Instructions' }).click()
-    await expect(panel.getByRole('textbox', { name: 'Instructions' })).toHaveCount(0)
-    await panel.getByRole('button', { name: 'Edit', exact: true }).click()
-    await expect(panel.getByRole('textbox', { name: 'Instructions' })).toBeVisible()
-    await panel.getByRole('button', { name: 'Cancel' }).click()
-    // Its safety stops: last in its form's model part, folded and closed - no money limit.
+    // Its safety stop: its last answer, closed - no money limit.
     await panel.getByRole('tab', { name: 'Overview' }).click()
-    await panel.getByRole('button', { name: 'Edit model' }).click()
-    const stops = panel.locator('details.role-limits')
-    await expect(stops).not.toHaveAttribute('open')
     await expect(panel.getByLabel('At most this many tokens')).toBeHidden()
-    await stops.locator('summary').click()
+    await panel.getByText('Safety stop', { exact: true }).click()
     await expect(panel.getByText('Stops one runaway agent of this role. Empty: no limit.')).toBeVisible()
-    // (no count of steps since 0.2.0)
-    await expect(panel.getByLabel('At most this many steps')).toHaveCount(0)
-    await expect(panel.getByLabel('At most this many tokens')).toBeVisible()
     await panel.getByLabel('At most this many tokens').scrollIntoViewIfNeeded()
     await shot(page, `81b-safety-stops-${theme}`)
-    await panel.getByRole('button', { name: 'Cancel' }).click()
-    await panel.getByRole('button', { name: 'Close the role' }).click()
 
-    // 1280 px: the cards and the role beside; no line is cut and the page never scrolls sideways.
-    await page.setViewportSize({ width: 1280, height: 800 })
-    expect(await cutLines(page)).toEqual([])
-    expect(await pageScrollsSideways(page)).toBe(false)
-    await check.getByRole('button', { name: /^Reviewer/ }).click()
-    expect(await cutLines(page)).toEqual([])
-    expect(await pageScrollsSideways(page)).toBe(false)
-    await shot(page, `81b-kind-1280-${theme}`)
-    // Narrower: still beside the cards, then in their place; whole in the window. Closed, the focus is on its card again.
-    for (const width of [1100, 700, 420]) {
+    // Narrower: beside the cells, then under them; nothing cut and nothing scrolls sideways.
+    for (const width of [1280, 1100, 700, 420]) {
       await page.setViewportSize({ width, height: 800 })
-      await expect(panel).toBeInViewport({ ratio: 1 })
-      expect(await cutLines(page)).toEqual([])
+      expect(await cutLines(page), `${width}px`).toEqual([])
       expect(await pageScrollsSideways(page)).toBe(false)
-      expect(await page.locator('.agents-page').evaluate(p => p.scrollWidth <= p.clientWidth)).toBe(true)
-      await expect(library).toBeVisible({ visible: width > 860 })
+      expect(await page.locator('.ag-page').evaluate(p => p.scrollWidth <= p.clientWidth), `${width}px`).toBe(true)
       for (const tab of ['Knowledge', 'Tools', 'Overview']) {
         await panel.getByRole('tab', { name: tab }).click()
         expect(await panel.evaluate(p => p.scrollWidth <= p.clientWidth), `${tab}, ${width}px`).toBe(true)
         await shot(page, `81b-narrow-${width}-${tab}-${theme}`)
       }
     }
-    await page.keyboard.press('Escape')
-    await expect(panel).toBeHidden()
-    await expect(check.getByRole('button', { name: /^Reviewer/ })).toBeFocused()
+    // Two cells to a row, however narrow the window; Back takes the focus to its cell.
+    await panel.getByRole('button', { name: 'Back to the roles' }).click()
+    await expect(reviewer).toBeFocused()
+    await expect(reviewer).toBeInViewport()
     expect(await lowContrast(page)).toEqual([])
-    expect(await pageScrollsSideways(page)).toBe(false)
   })
 }

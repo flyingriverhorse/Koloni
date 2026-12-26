@@ -3,8 +3,8 @@ import { contrasts, editRole, openFreshConversation, OWN, rail, shot } from './h
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// Slice 60d: with no model given a tier every role runs on the conversation's model; a box on Agents
-// and Models says so, and one preview fills every provider's tiers from the catalogue, saved only on
+// Slice 60d: with no model given a tier every role runs on the conversation's model; a line on
+// Models says so, and one preview fills every provider's tiers from the catalogue, saved only on
 // Save. Each role then says what it runs on. No CLI is run (the one added has no command on this
 // machine) and nothing leaves the machine.
 const NAME = 'Claude Code 60d'
@@ -18,7 +18,7 @@ async function remove(request: APIRequestContext) {
 
 test.beforeEach(async ({ request }) => {
   await remove(request)
-  // Every provider as it was, to be put back; and none with a tier, which is what the box is for.
+  // Every provider as it was, to be put back; and none with a tier, which is what the line is for.
   kept = await (await request.get('/api/providers')).json()
   for (const p of kept)
     await request.patch(`/api/providers/${p.id}`, {
@@ -47,22 +47,12 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    const box = page.getByRole('region', { name: 'No model has a tier' })
-    await expect(box).toHaveText(
-      'No model has a tier yet, so the Orchestrator cannot pick one: every role runs on the conversation’s model. Fill the tiers',
-    )
-    // (Slice 81b, 63b: its panel says its tier rule; where it runs is said in its form.)
-    await page
-      .getByRole('region', { name: 'Roles', exact: true })
-      .getByRole('button', { name: /^Summarizer/ })
-      .click()
-    await expect(page.getByRole('complementary', { name: 'Role Summarizer' })).toContainText(
-      'Which modelOrchestrator · fast–strongest',
-    )
+    await page.getByRole('button', { name: 'Models', exact: true }).click()
+    const none = page.getByText('No model has a tier yet. Fill the tiers from the catalogue')
+    await expect(none).toBeVisible()
 
     // The preview: every provider, its models and tiers, the tick; nothing changes before Save.
-    await box.getByRole('button', { name: 'Fill the tiers' }).click()
+    await page.getByRole('button', { name: 'Fill tiers' }).click()
     const preview = page.getByRole('region', { name: 'Tiers from the catalogue' })
     await expect(page.getByRole('heading', { name: 'Tiers from the catalogue' })).toBeFocused()
     // Its command is not on this machine, so it comes unticked: ticked here, by hand.
@@ -79,15 +69,19 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await preview.getByRole('button', { name: 'Save these tiers' }).click()
     await expect(preview).toBeHidden()
-    await expect(box).toBeHidden()
-    await expect(page.getByRole('status').filter({ hasText: /^The tiers are saved/ })).toBeFocused()
+    await expect(none).toBeHidden()
+    await expect(page.getByRole('status').filter({ hasText: /^The tiers are saved/ })).toBeAttached()
 
-    // With no tier given for the job a role runs on the balanced model now; its form says so on top, and why.
+    // With no tier given for the job a role runs on the balanced model now; its first answer says so, and why.
+    await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await editRole(page, 'Summarizer', 'tiers')
+    await expect(page.getByRole('complementary', { name: 'Role Summarizer' })).toContainText(
+      'Which modelOrchestrator · fast–strongest',
+    )
     await expect(page.locator('.role-runs')).toContainText(`Runs on ${NAME} · `)
     await expect(page.locator('.role-runs')).toContainText('the first balanced model of your team guide')
     await editRole(page, 'Summarizer', 'Tools')
-    await expect(page.locator('.role-tab')).toContainText(
+    await expect(page.locator('.ag-tab')).toContainText(
       'No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. Only the Orchestrator’s own questions come to you on a card.',
     )
     const agents = page.locator('.paged')

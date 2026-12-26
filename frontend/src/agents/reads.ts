@@ -1,4 +1,5 @@
-import type { ModelWindow, Provider, RoleModel } from '../api/types'
+import type { ModelFacts, ModelWindow, Provider, RoleModel } from '../api/types'
+import { sourceOf } from '../models/levels'
 import { modelName } from '../shell/modelName'
 import type { RoleValues } from './roleValues'
 
@@ -52,11 +53,15 @@ export function mayRunOn(values: RoleValues, providers: Provider[], runs: RoleMo
 
 export const num = (n: number) => n.toLocaleString('en-US')
 
+/** Where a number is from, in the Models page's words. */
+const fromOf = (source: string | null | undefined) =>
+  source ? sourceOf({ sources: { source } } as unknown as ModelFacts, 'source') : 'found by KOLONİ'
+
 /** What a model reads: what it says itself, else the number you said; undefined: neither. */
 export function windowOf(windows: ModelWindow[], { provider_id, model_id }: MayRun) {
   const row = windows.find(one => one.provider_id === provider_id && one.model_id === model_id)
-  if (row?.context_window) return { tokens: row.context_window, yours: false }
-  return row?.said_by_you ? { tokens: row.said_by_you, yours: true } : undefined
+  if (row?.context_window) return { tokens: row.context_window, yours: false, from: fromOf(row.source) }
+  return row?.said_by_you ? { tokens: row.said_by_you, yours: true, from: '' } : undefined
 }
 
 /** How much a role's agents read, in a few words: as the model each runs on. */

@@ -27,6 +27,8 @@ class ModelWindowOut(BaseModel):
     model_id: str
     # As the catalogue or its server says it; None: neither does.
     context_window: int | None
+    # Where that is from, as the Models page names it ("server", "models.dev" ...).
+    source: str | None = None
     # The user's own number for it: what counts while `context_window` is None.
     said_by_you: int | None
 
@@ -66,7 +68,7 @@ def _known(request: Request) -> list[tuple[ModelWindowOut, object]]:
         for provider in list_providers(session):
             for name in _names(provider, roles):
                 # (What a run is measured against: a CLI's own catalogue is only the Models page's.)
-                facts, _ = catalog.facts(provider.kind, provider.base_url, name, copy)
+                facts, sources = catalog.facts(provider.kind, provider.base_url, name, copy)
                 window = facts["context_window"]
                 client = None
                 if not window and provider.kind in ("openai_compat", "anthropic"):
@@ -78,6 +80,7 @@ def _known(request: Request) -> list[tuple[ModelWindowOut, object]]:
                     provider_id=provider.id,
                     model_id=name,
                     context_window=window,
+                    source=sources.get("context_window") if window else None,
                     said_by_you=window_said(provider, name),
                 )
                 found.append((row, client))
@@ -96,6 +99,7 @@ async def model_windows(request: Request):
     for row, client in found:
         if client is not None:
             row.context_window = said[client][1]
+            row.source = "server" if row.context_window else None
     return [row for row, _client in found]
 
 

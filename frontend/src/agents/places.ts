@@ -8,9 +8,9 @@ const GAP = 3
 const UNKNOWN = 744
 
 /** Where a frame's cells stand, by how wide the frame is: rows of them set into each other, two to a row where it is
- *  narrow, and one under the other where two would not hold their words. */
+ *  narrow, and one under the other where two would not hold a role's name. */
 export function places(count: number, width: number) {
-  const across = width < 300 ? 1 : Math.max(2, Math.floor(width / WIDE))
+  const across = width < 350 ? 1 : Math.max(2, Math.floor(width / WIDE))
   const wide = across === 1 ? Math.min(width, 240) : width / across
   // (One under the other nothing is set into the row before it.)
   const step = across === 1 ? CELL_HIGH + GAP : CELL_HIGH - CELL_SLOPE + GAP

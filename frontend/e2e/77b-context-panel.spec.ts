@@ -1,16 +1,13 @@
 // K-baglam-paneli in the browser: the lead's context in the top bar opens each agent's of the turn, and Compact now
 // is pressed there - in a 1280×720 window, clear of the floating chat's message box.
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, openFreshConversation, say, shot } from './helpers'
+import { openFreshConversation, say, sayWindow, shot } from './helpers'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-const lead = async (request: APIRequestContext) =>
-  (await (await request.get('/api/roles')).json()).find((r: { name: string }) => r.name === 'Lead')
-
-// The backend is shared with the other specs: the Lead's window is put back.
+// The backend is shared with the other specs: the model's window is put back.
 async function putBack({ request }: { request: APIRequestContext }) {
-  await request.post(`/api/roles/${(await lead(request)).id}/reset`, { headers: OWN })
+  await sayWindow(request, null)
 }
 test.beforeEach(putBack)
 test.afterEach(putBack)
@@ -22,11 +19,7 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // A window the fake model's 120 tokens fill to 12%.
-    expect(
-      (
-        await request.patch(`/api/roles/${(await lead(request)).id}`, { data: { context_window: 1000 }, headers: OWN })
-      ).ok(),
-    ).toBe(true)
+    await sayWindow(request, 1000)
     await openFreshConversation(page)
     await say(page, 'Compact me.', 'It prints hi.')
 

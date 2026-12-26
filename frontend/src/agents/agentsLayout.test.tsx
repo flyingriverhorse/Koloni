@@ -299,6 +299,7 @@ const windows = (...rows: [string, number | null, number | null][]) =>
       provider_id: 'p1',
       model_id,
       context_window,
+      source: context_window ? 'server' : null,
       said_by_you,
     })),
   )
@@ -317,6 +318,7 @@ test('how much it reads is its model’s: a number not known is set there for th
   const reads = answer('How much it reads')
   const list = await reads.findByRole('list', { name: 'How much each model reads, in tokens' })
   expect(within(list).getByText('200,000')).toBeInTheDocument()
+  expect(within(list).getByText('Local · from the server')).toBeInTheDocument()
   expect(within(list).queryByRole('button', { name: /big/ })).toBeNull()
   await userEvent.click(within(list).getByRole('button', { name: 'Not known, set how much small on Local reads' }))
   await userEvent.type(within(list).getByLabelText('At most this many tokens small reads'), '32000{Enter}')

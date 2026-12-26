@@ -57,7 +57,7 @@ test('the cells stand by the frame’s own width: set into each other, two to a 
   // the second row has one fewer, half a cell in
   expect(wide.cells.filter(cell => cell.top === wide.cells[4].top)).toHaveLength(3)
   expect(wide.cells[4].left).toBeCloseTo(744 / 4 / 2)
-  expect(places(4, 330).cells.filter(cell => cell.top === 0)).toHaveLength(2)
+  expect(places(4, 360).cells.filter(cell => cell.top === 0)).toHaveLength(2)
   const narrow = places(3, 280)
   expect(new Set(narrow.cells.map(cell => cell.left)).size).toBe(1)
   // none over another, and none out of the box

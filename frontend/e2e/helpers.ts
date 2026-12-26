@@ -451,21 +451,30 @@ export const roleRow = (page: Page, name: string) =>
     ? page.getByRole('button', { name: 'Open the Orchestrator' })
     : page
         .getByRole('region', { name: 'Roles', exact: true })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
-        .first()
+        .getByRole('button', { name: new RegExp(`^${name}, o(n|ff)\\.`) })
 
 /**
- * On the Agents page (slice 81b): a role opened, then one part of its form - its model, reasoning
- * and limits ("Edit model" on its Overview), or the form behind its Instructions or Tools tab.
+ * On the Agents page (slice 81b): a role opened, then one part of it - every answer about its model opened, on its
+ * Overview -, or its Instructions or Tools tab. (Each change there is kept at once; only its words have a Save.)
  */
 export async function editRole(page: Page, name: string, part: 'tiers' | 'Instructions' | 'Tools') {
   await roleRow(page, name).click()
   const panel = page.getByRole('complementary', { name: `Role ${name === 'Lead' ? 'Orchestrator' : name}` })
-  if (part === 'tiers') return panel.getByRole('button', { name: 'Edit model' }).click()
-  await panel.getByRole('tab', { name: part }).click()
-  // (Slice 81d: its tools are the tab's own tiles; K-skill-uyum: its skills too.)
-  if (part === 'Tools') return
-  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await panel.getByRole('tab', { name: part === 'tiers' ? 'Overview' : part }).click()
+  if (part === 'tiers')
+    await panel
+      .locator('details.ag-answer')
+      .evaluateAll(all => all.forEach(one => ((one as HTMLDetailsElement).open = true)))
+}
+
+/** How much the first provider's own model reads, as the user's number for it; null takes it away. */
+export async function sayWindow(request: APIRequestContext, tokens: number | null) {
+  const [local] = await (await request.get('/api/providers')).json()
+  const said = await request.put('/api/model-windows', {
+    headers: OWN,
+    data: { provider_id: local.id, model_id: local.default_model ?? '', context_window: tokens },
+  })
+  expect(said.ok()).toBe(true)
 }
 
 /**

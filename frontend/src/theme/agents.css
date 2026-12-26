@@ -219,8 +219,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 7px 14px;
-  margin: 0 -5px;
-  padding: 8px 5px;
+  margin: 0 -8px;
+  padding: 8px;
   background: var(--bg);
 }
 

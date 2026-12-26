@@ -128,6 +128,17 @@ def test_the_window_is_set_only_from_the_apps_own_page_and_must_make_sense(windo
     url, asked = "/api/model-windows", {"model_id": "qwen", "context_window": 1000}
     asked["provider_id"] = client.get("/api/providers").json()[0]["id"]
 
+    # A number that is known says where it is from; one that is not has no source.
+    deepseek = {
+        "name": "D",
+        "kind": "openai_compat",
+        "base_url": "https://api.deepseek.com",
+        "default_model": "deepseek-v4-pro",
+    }
+    made = client.post("/api/providers", json=deepseek).json()["id"]
+    sources = {row["provider_id"]: row["source"] for row in client.get(url).json()}
+    assert sources == {asked["provider_id"]: None, made: "models.dev"}
+
     def said():
         rows = client.get(url).json()
         return [row["said_by_you"] for row in rows if row["model_id"] == "qwen"]

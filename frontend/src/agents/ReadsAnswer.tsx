@@ -97,7 +97,7 @@ function WindowRow({
         <small className="muted">
           {provider}
           {working && ' · at work now'}
-          {found?.yours && ' · set by you'}
+          {found && ` · ${found.yours ? 'set by you' : found.from}`}
         </small>
       </span>
       <i aria-hidden="true">

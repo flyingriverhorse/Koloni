@@ -71,6 +71,8 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
   onFacts?: LoadFacts
   /** How many of its agents are at work now, and its latest jobs. */
   working?: number
+  /** The model it last ran on, where that is on record. */
+  lastOn?: string | null
   onJobs?: (roleId: string) => Promise<RoleJobs>
   onHistory: () => void
   onOpenConversation?: (conversationId: string) => void
@@ -512,7 +514,10 @@ export function RolePanel(props: Props) {
     ),
     Lately: () =>
       isLead ? (
-        <p className="muted">What the Orchestrator does is the chats themselves.</p>
+        <p className="muted">
+          What the Orchestrator does is the chats themselves.
+          {props.lastOn && ` It last ran on ${props.lastOn}.`}
+        </p>
       ) : (
         <Lately jobs={jobs} onHistory={props.onHistory} onOpenConversation={props.onOpenConversation} />
       ),

@@ -17,6 +17,7 @@ import type {
 } from '../api/types'
 import type { LoadFacts } from '../models/levels'
 import type { LoadModels } from '../models/ModelNameInput'
+import { modelName } from '../shell/modelName'
 import { ORCHESTRATOR, titleOf } from './agentStatus'
 import { canSwitch, drawn, kindName, openerId } from './chart'
 import { HistoryTab } from './HistoryTab'
@@ -84,6 +85,10 @@ export interface Props {
 // One array for "no providers": a new one at each render would read the roles' models again each time.
 const NO_PROVIDERS: Provider[] = []
 const NO_CATEGORIES: Category[] = []
+
+/** The model of a role's last agent, by its name; its provider's where the record has no model. */
+const lastOn = (last: RolesActivity['last'][string] | undefined) =>
+  last?.model_id ? modelName(last.model_id) : last?.provider_name
 
 /** The New role button. */
 const NEW_ROLE = 'agents-new-role'
@@ -481,6 +486,7 @@ export function AgentsPage(props: Props) {
           windows={windows}
           onSayWindow={sayWindow}
           working={activity?.running[current.name]}
+          lastOn={lastOn(activity?.last[current.name])}
           onHistory={() => {
             setView('history')
             setHistoryOf(current.name)
