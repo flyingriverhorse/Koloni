@@ -15,8 +15,9 @@ from app import git
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
 from app.judge import injection
+from app.levels import FULL_ACCESS
 from app.shapes.schemas import AttachmentOut, AttachmentTextOut
-from app.shapes.serialize import attachment_out
+from app.shapes.serialize import attachment_out, conversation_out
 from app.toolbox import git_issues, web
 from app.workspace import attachments, project_files
 from app.workspace.views import HEADERS, Refused
@@ -109,7 +110,8 @@ async def add_github_issue(
     """ "From a GitHub issue…": an issue - its number in the project's repository or its
     address - read with the user's own gh, kept as a file of the next message. Anyone can write
     an issue: its text is framed as data (`web.framed`, as a fetched page is), and noted where it
-    reads like orders; its name holds its number alone, never its title."""
+    reads like orders; its name holds its number alone, never its title. A chat at Full access goes
+    down to Full auto with it, however it came there: a new chat may start so by Settings."""
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise HTTPException(404, "conversation not found")
@@ -129,7 +131,14 @@ async def add_github_issue(
     marked = (f"{injection.NOTE}\n" if injection.scan(text, "web") else "") + web.framed(
         text, attachments.ISSUE
     )
+    session.refresh(conversation)  # (gh took its time)
+    lowered = conversation.permission_mode == FULL_ACCESS
+    if lowered:
+        conversation.permission_mode = "full_auto"
     added = await _keep(session, request, conversation_id, shown, None, marked.encode("utf-8"))
+    if lowered:
+        payload = conversation_out(conversation)
+        request.app.state.bus.emit(conversation_id, None, "conversation.updated", payload)
     return {"attachment": added, "number": found["number"], "url": found["url"]}
 
 

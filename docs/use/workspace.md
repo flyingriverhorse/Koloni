@@ -442,5 +442,7 @@ You need **gh** ([cli.github.com](https://cli.github.com)), signed in once with 
 token. The folder must be a git repository. The list and `#number` also need its remote to be on GitHub. Long issues are cut
 at about 20,000 characters.
 
-Anyone can write an issue, so its text is marked as data for the agents, never as your instructions
+Anyone can write an issue, so the chat starts at **Full auto**, also where your new chats start at **Full access**
+([permission levels](permissions.md)). You can raise it yourself. The issue's text is marked as data for the agents, never as
+your instructions
 ([Outside content](../security/model.md#outside-content)).

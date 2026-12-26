@@ -91,6 +91,7 @@ How to write an entry (every release looks the same):
 - **Chat**: **Plan first** no longer fails because your account does not have the strongest model. The next strongest one writes the plan, or the chat's own model where none is left ([docs](docs/models/providers.md)).
 - **Agents**: a role you switched off stays open in a chat once you name it there; you had to name it in every message. Say "do not use it any more" and the Orchestrator closes it in that chat, until you next name it. Other chats are not touched ([docs](docs/agents/roles.md#the-roles)).
 - **Chat**: `/evolve` in a project with no measure command says in the chat, as it starts, that it runs one round and why ([docs](docs/use/candidates.md#in-words)).
+- **Chat**: a chat started with **From a GitHub issue…** begins at **Full auto**, also where Settings or its provider starts new chats at **Full access**: anyone can write an issue. You can raise it yourself ([docs](docs/use/workspace.md#starting-from-a-github-issue)).
 
 ### Removed
 

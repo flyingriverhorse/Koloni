@@ -181,6 +181,25 @@ def test_without_gh_signed_in_or_a_github_remote_none_is_listed_and_why_is_said(
     assert issue_calls(gh) == []
 
 
+def test_a_chat_that_takes_an_issue_is_not_at_full_access(make_client, gh, repo):  # noqa: F811
+    """K40: strangers write an issue, and Settings or the model's provider may start every new chat
+    at Full access. Whichever way the chat came there, it is lowered where the text comes in;
+    raising it again is the user's own click."""
+    client, _model, _pid, cid = began(make_client, repo, [])
+
+    def level():
+        return client.get(f"/api/conversations/{cid}").json()["conversation"]["permission_mode"]
+
+    raised = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_access"})
+    assert raised.status_code == 200, raised.text
+    path = f"/api/conversations/{cid}/attachments/github-issue"
+    assert client.post(path, params={"ref": "nonsense"}).status_code == 422
+    assert level() == "full_access"  # (nothing came in)
+    made = client.post(path, params={"ref": "#7"})
+    assert made.status_code == 201, made.text
+    assert level() == "full_auto"
+
+
 def test_an_issue_by_number_or_address_is_kept_framed_as_a_file_of_the_next_message(
     make_client, gh, repo, monkeypatch
 ):  # noqa: F811
