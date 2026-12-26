@@ -205,7 +205,7 @@ FAST = "Tier strongest is not allowed for the Coder role: the role's own was loo
         (
             {},
             {"provider": "Fast", "tier": "strongest"},
-            None,
+            "quick",
             "Fast has no strongest model: the tier was left aside.",
         ),
         ({}, {"model": "deep"}, "deep", "deep was taken from Fast."),
@@ -254,7 +254,7 @@ def test_a_tier_beside_a_provider_or_a_model_is_no_refusal_the_more_exact_word_h
     ((status, told),) = results(snap)
     assert status == "succeeded" and f"\n\n{said}" in told, told
     assert snap["agents"][1]["provider_name"] == "Fast"
-    assert ran is None or ("Fast", ran) in team.asked
+    assert ("Fast", ran) in team.asked
 
 
 def test_a_model_named_alone_that_nobody_lists_is_refused_with_those_there_are(

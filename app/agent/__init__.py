@@ -861,6 +861,9 @@ class AgentRunner(
         # sub-agent id -> the levels its model said it takes (`_run_child`), for a sub-agent
         # asked a level (`_spawn`); None until its model was asked.
         self._took: dict[str, tuple[str, ...] | None] = {}
+        # Sub-agents whose opener named a provider or a model: moved within that provider alone
+        # (`_moved_on`), until their work is over.
+        self._named_there: set[str] = set()
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
@@ -1353,7 +1356,7 @@ class AgentRunner(
             if t.strongest:
                 t.provider = session.get_one(Provider, t.strongest[0].provider_id)
                 wanted, moved = t.strongest[1], stepped
-            t.model = self.providers.client(t.provider, wanted)
+            t.model = self.providers.client(t.provider, wanted, tries=True)
             if (
                 t.planning
                 and getattr(t.model, "native", False)

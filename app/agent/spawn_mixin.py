@@ -61,6 +61,7 @@ from app.llm.providers import (
     TIERS,
     NotListed,
     allowed,
+    list_providers,
     per_token,
     stand_in,
 )
@@ -280,6 +281,33 @@ def _untiered(role: Role | None, tier: Any) -> str | None:
     return untiered
 
 
+def _first_for(session, role: Role, would: Would) -> list[Entry]:
+    """The entries a model named alone is looked for in, in order: the role's own providers, then
+    those that can be had now, a plan before one paid per token; else the user's order."""
+    own = {role.provider_id, *(one["provider_id"] for one in role.models or [])}
+
+    def after(entry: Entry) -> tuple[bool, ...]:
+        return (
+            entry.provider_id not in own,
+            entry.name in would.cannot_pick or entry.name in would.past_limit,
+            entry.name in would.down,
+            per_token(session.get_one(Provider, entry.provider_id)),
+        )
+
+    return sorted(would.pick_from, key=after)
+
+
+def _refused_there(session, picked: Any, model: Any) -> str | None:
+    """Why a model an opener named is not in its list, where its CLI refused it as not on the
+    account (`not_on_plan`): the row's own reason, not that there is no such model."""
+    for one in list_providers(session):
+        if not (one.for_agents and model and (picked is None or is_named(one, picked))):
+            continue
+        if not_on_plan.off_said(one, model) and (why := not_listed(one, model)):
+            return why.to_agent
+    return None
+
+
 def _agents_pick(
     session,
     role: Role | None,
@@ -305,6 +333,7 @@ def _agents_pick(
         try:
             entry, entry_model = choose(would.pick_from, picked, named)
         except ValueError as exc:
+            exc = _refused_there(session, picked, named) or exc
             not_to_be_had = str(exc)
             if role is not None and role.pick_from is not None:
                 # A provider the tool lists is not there for this role: said why.
@@ -578,10 +607,14 @@ class SpawnMixin:
             if named_model and role is not None:
                 try:
                     picked, picked_model, taken = settled(
-                        would.pick_from, picked, picked_model and picked_model.strip(), tier
+                        _first_for(session, role, would),
+                        picked,
+                        picked_model and picked_model.strip(),
+                        tier,
                     )
                 except ValueError as exc:
-                    raise ToolError(str(exc)) from None
+                    refusal = _refused_there(session, None, picked_model.strip())
+                    raise ToolError(refusal or str(exc)) from None
                 unmoved += f"\n\n{taken}" if taken else ""
                 tier = None
             provider, model_name, chosen, not_to_be_had = _agents_pick(
@@ -698,11 +731,14 @@ class SpawnMixin:
             self._channel(ctx, handed[0], child.agent_id, "findings", handed[1])
         if asked:
             self._took[child.agent_id] = None
+        if named_model:
+            self._named_there.add(child.agent_id)
         try:
             await self._start_with_others(call_id)
             status, result = await self._see_through(ctx, child)
         finally:
             takes = self._took.pop(child.agent_id, None)
+            self._named_there.discard(child.agent_id)
         unmoved = self._said_with_result(
             child,
             role,

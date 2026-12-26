@@ -186,7 +186,7 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
     model = own.new_chat_model_id
     try:  # (as its first message would name the model, `resolved`, and be held to it)
         if provider is not None:
-            allowed(provider, model or provider.default_model or stand_in(provider))
+            allowed(provider, model or provider.default_model or stand_in(provider), tries=True)
     except NotListed:  # (switched off, not listed, an Anthropic one with no model: no choice)
         provider = None
     conversation = Conversation(

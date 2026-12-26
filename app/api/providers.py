@@ -976,8 +976,6 @@ async def availability(
         why = "needs an API key"
     home = cli_home(request.app.state.settings.runtime_root, provider)
     own = await own_models.read(provider, home, told.get("signed_in"), told.get("plan"), again)
-    if own is not None and again:
-        not_on_plan.again(session, provider)
     listed, failed = (
         (None, None) if why else await _listed_by(provider, request.app.state.providers)
     )
@@ -988,6 +986,9 @@ async def availability(
         session.refresh(provider)
     except InvalidRequestError:  # (deleted while it was read)
         raise HTTPException(404, "no such provider") from None
+    if own is not None and again:
+        session.expire_all()  # (the rows as they are now: the user may have changed one meanwhile)
+        not_on_plan.again(session, provider)
     if _reached_by(provider) != read_as:  # (changed as it was read: how it looked is the old one's)
         pass
     elif why:

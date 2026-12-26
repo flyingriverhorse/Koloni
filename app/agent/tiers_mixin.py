@@ -83,6 +83,14 @@ def _unpicked(note: str | None) -> str | None:
     return AUTO_PICKED_SAID.sub("", note or "").strip() or None
 
 
+def _with_last(had: str, note: str) -> str:
+    """An agent's reason and its latest move (`_then`): too long, what is between is shortened -
+    where it runs now is never cut off."""
+    if len(said := _then(had, note)) <= MAX_WHY:
+        return said
+    return f"{had[: max(0, MAX_WHY - len(note) - 2)].rstrip()}… {note}"[:MAX_WHY]
+
+
 class TiersMixin:
     """The part of the agent runner for providers, tiers and tokens: a step's usage and model,
     whether a provider may still run an agent, and the advice when a model failed."""
@@ -326,7 +334,7 @@ class TiersMixin:
         with self._factory() as session:
             provider = session.get(Provider, ctx.provider_id)
             if provider is not None:
-                allowed(provider, ctx.model_name)
+                allowed(provider, ctx.model_name, tries=not ctx.depth)
 
     @staticmethod
     def _model_of(ctx: Ctx) -> ModelClient:
@@ -402,8 +410,9 @@ class TiersMixin:
         (`chosen_why`). Returns its context on the new model and those words; None, among them,
         where it stays as it failed (told which providers have room, `_room`): nobody after it, and
         - unless its account does not have the model - an opener's pick, a role with a model of
-        its own and no list, a model outside its list and tier. A move onto a provider paid per
-        token is said in those words too (`PAID_SWITCH`): nobody is asked."""
+        its own and no list, a model outside its list and tier. Where its opener named the provider
+        or the model (`_named_there`), that provider's other models of the tier alone. A move onto
+        a provider paid per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
         if child.agent_id not in self._failed or (
             self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
         ):
@@ -424,10 +433,11 @@ class TiersMixin:
                 for one in role.models or []
             )
             tier = tier_of(provider, child.model_name)
+            held = child.agent_id in self._named_there  # (the opener's word: "use Codex")
             if not listed and tier not in tier_range(role):  # (stepped down: `Would.pick`)
                 if not refused:
                     return None
-                tier = tier_for(role, None)
+                tier = tier if held and role.provider_id else tier_for(role, None)
             conversation = session.get_one(Conversation, child.cid)
             would = would_run(
                 session,
@@ -462,7 +472,7 @@ class TiersMixin:
                 dict.fromkeys(
                     [
                         *would.preferred,
-                        *(would.tried(tier) if tier and not role.provider_id else []),
+                        *(would.tried(tier) if tier and (held or not role.provider_id) else []),
                         *([(own, role.model_id or own.default)] if own else []),
                     ]
                 )
@@ -488,6 +498,7 @@ class TiersMixin:
                     (entry, name)
                     for entry, name in ladder[at + 1 :]
                     if (entry.provider_id, name) not in tried
+                    and (not held or entry.provider_id == provider.id)
                     and entry.name not in would.past_limit
                     and entry.name not in would.cannot_pick
                     and entry.name not in would.down
@@ -536,7 +547,7 @@ class TiersMixin:
             provider_mode=mode_of(to),
             cli_context_used=None,  # (the CLI's it left, not where it runs now)
             cli_context_window=None,
-            chosen_why=_then(had or "", note)[:MAX_WHY],
+            chosen_why=_with_last(had or "", note),
             paid=paid,
         )
         note += f" {paid}." if paid else ""

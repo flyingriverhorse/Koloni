@@ -1,6 +1,8 @@
 """A model its CLI says this account cannot use: read in its own words, and its row switched off
 on the provider's list with why (`off_why`), so that no agent is offered it or begins with it.
-Never for a used-up plan, an outage or a name nobody knows: only these words are read."""
+Only these words are read: a used-up plan, an outage or a name nobody knows, said in others, marks
+nothing. That Codex says them only of the account is not known: it refused, one day, models it had
+run before."""
 
 import re
 from datetime import timedelta
@@ -34,7 +36,7 @@ TRY_AGAIN = "; tried again after a day, or once you press Check"
 # before (live, 26 Dec 2026). One try after that settles it: refused, it is off again.
 HOLDS = timedelta(days=1)
 # ...where it was the one model of the list still on: the provider is in no tier from then on.
-REFUSED_LAST = " - it was this provider's only model, so no tier uses it now"
+REFUSED_LAST = " - it was this provider's last model still on, so no tier uses it now"
 
 
 def refused(provider: Provider, model: str | None, said: str) -> bool:
@@ -60,14 +62,15 @@ def off_said(provider: Provider, model: str | None) -> str | None:
 
 
 def switch_off(session: Session, provider: Provider, model: str) -> None:
-    """`model` switched off, as the Models page's On does, on every provider of this account: the
-    user may switch it back on, and Check does (`again`). Committed.
+    """`model` switched off, as the Models page's On does: the user may switch it back on, and
+    Codex's Check does (`again`), so Codex's is on every provider of its account - Copilot's on this
+    one alone (`account` does not tell two Copilot tokens apart). Committed.
     shortcut: a provider with no list has no row to switch off: its default is tried again."""
     for one in list_providers(session):
         rows = one.models or []
-        if account(one) != account(provider) or not any(
-            m["name"] == model and m.get("enabled", True) for m in rows
-        ):
+        same = one.kind == "codex_cli" and account(one) == account(provider)
+        on = any(m["name"] == model and m.get("enabled", True) for m in rows)
+        if not on or not (same or one.id == provider.id):
             continue
         # (Refused though its account listed it: Copilot's list does not switch it on again.)
         listed = one.offers is not None and offered(model, one.offers)
