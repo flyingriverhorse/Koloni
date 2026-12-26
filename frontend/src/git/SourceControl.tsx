@@ -64,31 +64,38 @@ function useRepository(projectId: string) {
   const known = useScm(s => s.repos.includes(projectId))
   // (the page's one read of git, of this project: no request of the button's own)
   const top = useGit(projectId)
-  return { known: known || !!top, changed: top?.changed ?? 0 }
+  return { known: known || !!top, changed: top?.changed ?? 0, branch: top?.branch }
 }
 
-/** "Changes 4" at the right end of the canvas's row: opens and closes the Source Control bar under it. */
+/** The branch, and "Changes 4", at the right end of the canvas's row: it opens and closes the Source Control bar under it. */
 export function ScmButton({ projectId }: { projectId: string }) {
   const open = useScm(s => s.open)
-  const { known, changed } = useRepository(projectId)
+  const { known, changed, branch } = useRepository(projectId)
   if (!known) return null
   return (
-    <button
-      type="button"
-      className="btn btn-small scm-button"
-      aria-pressed={open}
-      aria-label={`Changes: Source Control${changed > 0 ? `, ${changed} changed` : ''}`}
-      title="Source Control: what changed, stage, commit, discard"
-      onClick={() => useScm.getState().setOpen(!open)}
-    >
-      <GitBranch size={13} aria-hidden />
-      Changes
-      {changed > 0 && (
-        <span className="scm-count" aria-hidden>
-          {changed}
+    <>
+      {branch && (
+        <span className="canvas-branch" title={`The project is on branch ${branch}`}>
+          {branch}
         </span>
       )}
-    </button>
+      <button
+        type="button"
+        className="btn btn-small scm-button"
+        aria-pressed={open}
+        aria-label={`Changes: Source Control${changed > 0 ? `, ${changed} changed` : ''}`}
+        title="Source Control: what changed, stage, commit, discard"
+        onClick={() => useScm.getState().setOpen(!open)}
+      >
+        <GitBranch size={13} aria-hidden />
+        Changes
+        {changed > 0 && (
+          <span className="scm-count" aria-hidden>
+            {changed}
+          </span>
+        )}
+      </button>
+    </>
   )
 }
 

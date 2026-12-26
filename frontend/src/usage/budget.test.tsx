@@ -30,9 +30,9 @@ const noWork = () => Promise.resolve({ by_model: [], by_conversation: [], by_sta
 const under = spend({ spent: 6, share: 0.5, warn: false })
 
 test('the budget joins the plans’ meters only near its end: from 80% on, what is left, never 0% while under it - by the currency nearest it; its panel opens Usage', async () => {
-  const onOpen = vi.fn()
+  const [onOpen, onBudget] = [vi.fn(), vi.fn()]
   const bar = (budget: Budget | null) => (
-    <PlanUse providers={[]} onLimits={vi.fn()} every={60_000} budget={budget} onOpen={onOpen} />
+    <PlanUse providers={[]} onLimits={vi.fn()} every={60_000} budget={budget} onOpen={onOpen} onBudget={onBudget} />
   )
   const meter = () => screen.getByRole('button', { name: /^Left on your plans/ })
   const note = () => screen.getByRole('dialog', { name: 'What is left' })
@@ -65,9 +65,12 @@ test('the budget joins the plans’ meters only near its end: from 80% on, what 
   expect(note()).toHaveTextContent(
     'KOLONİ is 33% over its monthly budget in EUR (held for each currency on its own): a new message asks before its work starts.',
   )
+  await userEvent.click(within(note()).getByRole('button', { name: 'Open the budget' }))
+  expect(onBudget).toHaveBeenCalledOnce()
+  // (the plans: Usage as it was left)
+  await userEvent.click(meter())
   await userEvent.click(within(note()).getByRole('button', { name: 'Open Usage' }))
-  // (at All projects: the budget is KOLONİ's, no project's)
-  expect(onOpen).toHaveBeenCalledExactlyOnceWith(true)
+  expect(onOpen).toHaveBeenCalledOnce()
   rerender(bar(spend({ ...two, spent: 6, share: 0.5, warn: false })))
   expect(screen.queryByRole('button')).toBeNull()
 })

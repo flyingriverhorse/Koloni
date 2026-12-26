@@ -172,6 +172,7 @@ export function App() {
   const builtinTools = useApp(s => s.builtinTools)
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
+  const boardFailed = useApp(s => s.everywhereMisses > 1)
   const budget = useApp(s => s.budget)
   // The plans' windows near their limit, from the top bar's readings: the bell says each once.
   const [near, setNear] = useState<Near[]>([])
@@ -519,6 +520,7 @@ export function App() {
     />
   )
 
+  const onCanvas = onScreen(view, settingsOpen, 'canvas') !== null
   /** The strip over every page: what is left of the plans; the state, Stop, the bell and Help. */
   const topBar = () => (
     <TopBar
@@ -528,8 +530,9 @@ export function App() {
           onLimits={lastLimits}
           every={BOARD_POLL_MS}
           budget={budget}
-          // (With the budget among them, Usage at All projects: it is KOLONİ's, not shown under This project.)
-          onOpen={all => (all ? go('usage', 'all') : show('usage'))}
+          onOpen={() => show('usage')}
+          // (Usage at All projects: the budget is KOLONİ's, not shown under This project.)
+          onBudget={() => go('usage', 'all')}
           onNear={setNear}
         />
       }
@@ -538,7 +541,9 @@ export function App() {
         conv={conv}
         connection={connection}
         board={everywhere}
+        boardFailed={boardFailed}
         every={BOARD_POLL_MS}
+        place={onCanvas || !conv ? null : `${project?.name ?? 'No folder'} · ${conv.conversation.title}`}
         onOpen={id => void openChat(id)}
         onWork={() => openWork()}
       />
@@ -569,7 +574,6 @@ export function App() {
       )
     )
 
-  const onCanvas = onScreen(view, settingsOpen, 'canvas') !== null
   /** The open projects' tabs, over the canvas; the open one's hold its folder, git and chat. */
   const openChats = () =>
     onCanvas && (

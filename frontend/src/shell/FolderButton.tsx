@@ -55,6 +55,9 @@ const rowsOfChat = (lists: Lists) =>
     lists.read_in.filter(f => !lists.also_in.includes(f)),
   )
 
+/** How many other folders a chat may use. */
+export const alsoCount = (lists: Lists | null) => (lists ? rowsOfChat(lists).length : 0)
+
 /** Whether two pairs of lists hold the same folders, in any order. */
 const same = (a: Lists, b: Lists) =>
   [a.also_in, a.read_in].every(
@@ -299,10 +302,11 @@ function PartPicker({
     )
   }, [project.id])
   const chosen = conversation.part ?? ''
+  // (Open where the chat was set to one as the panel opened: what limits its agents is in sight. Folding is the user's then.)
+  const [unfolded] = useState(chosen !== '')
   if (!parts.length && !chosen) return null
   return (
-    // (Open where the chat is set to one: what limits its agents is in sight.)
-    <details className="folder-part" open={chosen !== '' || undefined}>
+    <details className="folder-part" open={unfolded || undefined}>
       <summary>Work in one part only</summary>
       <p className="muted">For a big project: this chat’s agents start in this part and run their commands there.</p>
       <select
@@ -334,10 +338,65 @@ function PartPicker({
   )
 }
 
+interface Refused {
+  why: string
+  to: Project | null
+  offer: boolean
+}
+
+/** What the server refused, and for a 409 a new chat in the folder it was refused for. */
+function Refusal({ why, to, offer, onNew }: Refused & { onNew: (to: Project | null) => Promise<void> }) {
+  return (
+    <div role="alert" className="folder-refused">
+      <p className="alert">{why}</p>
+      {offer && (
+        <button type="button" className="btn btn-small btn-primary" onClick={() => void onNew(to)}>
+          {to ? `Open a new chat in ${to.name}` : 'Open a new chat with no folder'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** What the panel is of: the project and its folder, and that a chat of it runs at Full access. */
+function About({ project, full }: Pick<Props, 'project' | 'full'>) {
+  return (
+    <>
+      <h3 className="folder-panel-title">{project?.name ?? 'No folder'}</h3>
+      <p className={project ? 'mono muted folder-row-path' : 'muted'}>
+        {project ? project.root_path : 'A plain chat: no files and no commands.'}
+      </p>
+      {full && (
+        <p>
+          <span className="tag level-full-access">Full access</span> A chat of it runs commands without asking.
+        </p>
+      )}
+    </>
+  )
+}
+
+/** "Change main folder", and once pressed the folders to change to (a panel opened again starts folded). */
+function ChangeMain({ children }: { children: ReactNode }) {
+  const [asked, setAsked] = useState(false)
+  return (
+    <>
+      <button type="button" className="btn btn-small" aria-expanded={asked} onClick={() => setAsked(!asked)}>
+        Change main folder
+      </button>
+      {asked && (
+        <section aria-label="Change the main folder" className="folder-change">
+          <p className="muted">A chat with messages keeps its folder: a new chat opens in the one you pick.</p>
+          {children}
+        </section>
+      )}
+    </>
+  )
+}
+
 /**
  * What the open project's tab opens: its folder, a new chat, its Project page and branch, the chat's other folders (86b), the
- * part its agents work in, and its tab closed. A chat with no folder is given one here - one the server refuses says why, and a
- * new chat in that folder is offered.
+ * part its agents work in, and its tab closed. Its main folder is changed here, a chat with no folder is given one: a chat that
+ * has a turn keeps its own, and a new one opens there (slice 86e); one the server refuses says why, and a new chat is offered.
  */
 export function ProjectPanel({
   project,
@@ -358,7 +417,7 @@ export function ProjectPanel({
   onClose,
 }: Props) {
   // What the server refused, and the folder it was refused for: a new chat there is offered for a 409.
-  const [refused, setRefused] = useState<{ why: string; to: Project | null; offer: boolean } | null>(null)
+  const [refused, setRefused] = useState<Refused | null>(null)
   // Where the folder browser opened (false: it is closed), kept as it was when it opened.
   const [browsing, setBrowsing] = useState<string | null | false>(false)
   // The folder browser is open to add one of the chat's other folders.
@@ -394,19 +453,6 @@ export function ProjectPanel({
     }
   }
 
-  /** What the server refused, and for a 409 a new chat in the folder it was refused for. */
-  const refusal = () =>
-    refused && (
-      <div role="alert" className="folder-refused">
-        <p className="alert">{refused.why}</p>
-        {refused.offer && refused.to && (
-          <button type="button" className="btn btn-small btn-primary" onClick={() => void newChat(refused.to)}>
-            Open a new chat in {refused.to.name}
-          </button>
-        )}
-      </div>
-    )
-
   /** A project's own: the chat's other folders and the part its agents work in. */
   const ofProject = (main: Project) =>
     conversation && (
@@ -427,12 +473,12 @@ export function ProjectPanel({
       </>
     )
 
-  /** The folders a plain chat can be given. */
-  const giveFolder = () => (
+  /** The folders the chat can be moved to. */
+  const folders = () => (
     <FolderChoices
       projects={projects}
       conversations={conversations}
-      except={['none']}
+      except={[project?.id ?? 'none']}
       onPick={to => void move(to).then(moved => moved && close())}
       onBrowse={start => {
         close()
@@ -449,15 +495,8 @@ export function ProjectPanel({
       role="dialog"
       aria-label="This project"
     >
-      <h3 className="folder-panel-title">{project?.name ?? 'No folder'}</h3>
-      <p className={project ? 'mono muted folder-row-path' : 'muted'}>
-        {project ? project.root_path : 'A plain chat: no files and no commands.'}
-      </p>
-      {full && (
-        <p>
-          <span className="tag level-full-access">Full access</span> A chat of it runs commands without asking.
-        </p>
-      )}
+      <About project={project} full={full} />
+      {refused && <Refusal {...refused} onNew={newChat} />}
       <div className="folder-actions">
         <button type="button" className="btn btn-small btn-primary" onClick={() => void newChat(project)}>
           New chat
@@ -476,9 +515,10 @@ export function ProjectPanel({
           </button>
         )}
         {branch}
+        {project && <ChangeMain>{folders()}</ChangeMain>}
       </div>
-      {refusal()}
-      {project ? ofProject(project) : giveFolder()}
+      {!project && folders()}
+      {project && ofProject(project)}
       {onClose && (
         <div className="folder-close">
           <button

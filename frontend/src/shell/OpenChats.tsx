@@ -1,12 +1,21 @@
 import { CaretDown, Plus, X } from '@phosphor-icons/react'
-import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  type ComponentProps,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
+import { errorText } from '../api/client'
 import type { Board, FolderBrowse, ListedConversation, Project } from '../api/types'
 import { standingOf } from '../board/waiting'
 import { Cell } from './Cell'
 import { FolderBrowser } from './FolderBrowser'
-import { FolderChoices, ProjectPanel } from './FolderButton'
-import { ADD_W, closing, split, standingOfTab, tabOf } from './openTabs'
+import { alsoCount, FolderChoices, ProjectPanel } from './FolderButton'
+import { ADD_W, closing, fullWidth, OPEN_W, split, standingOfTab, TAB_W, tabOf } from './openTabs'
 import { usePanel } from './usePanel'
 
 /** How many of its chats the chat's name lists: the rest are on Chats. */
@@ -54,6 +63,32 @@ function useRowWidth() {
   return { row, width }
 }
 
+/** Another chat or project opened, from elsewhere too: the panel of the one before closes. */
+function useClosesWith(shown: string, setOpen: (open: boolean) => void) {
+  const [of, setOf] = useState(shown)
+  if (of === shown) return
+  setOf(shown)
+  setOpen(false)
+}
+
+/** Whether the "+N" list is shown: with none left in it (the last one closed, or room again) it closes, the focus on the open
+ *  tab. */
+function useListed(
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  count: number,
+  tab: RefObject<HTMLButtonElement | null>,
+) {
+  const listed = open && count > 0
+  if (open && !listed) setOpen(false)
+  const was = useRef(false)
+  useLayoutEffect(() => {
+    if (was.current && count === 0) tab.current?.focus()
+    was.current = listed
+  }, [listed, count, tab])
+  return listed
+}
+
 /** The open chat's name, beside its project's: the project's latest chats, and a new one. */
 function ChatName({
   title,
@@ -68,9 +103,12 @@ function ChatName({
   chats: ListedConversation[]
   board: Board | null
   onOpen: (id: string) => void
-  onNew: () => void
+  onNew: () => Promise<unknown>
 }) {
   const { open, setOpen, close, button, panel } = usePanel()
+  useClosesWith(`${chatId}`, setOpen)
+  const [refused, setRefused] = useState<string | null>(null)
+  if (refused && !open) setRefused(null)
   const said = (id: string) => {
     const standing = standingOf(board?.conversations.find(c => c.conversation_id === id))
     if (standing === 'waits') return WAITS
@@ -115,7 +153,8 @@ function ChatName({
                   <span className="folder-row-name">
                     <b>{chat.title}</b>
                     <span className="muted">
-                      {[chat.id === chatId && 'open now', said(chat.id)].filter(Boolean).join(', ') || 'no answer yet'}
+                      {[chat.id === chatId && 'open now', said(chat.id)].filter(Boolean).join(', ') ||
+                        (board ? 'no answer yet' : 'Reading…')}
                     </span>
                   </span>
                 </button>
@@ -126,14 +165,20 @@ function ChatName({
             <button
               type="button"
               className="btn btn-small btn-primary"
-              onClick={() => {
-                close()
-                onNew()
-              }}
+              onClick={() =>
+                void onNew().then(close, err => {
+                  setRefused(errorText(err))
+                })
+              }
             >
               New chat
             </button>
           </div>
+          {refused && (
+            <p role="alert" className="alert">
+              {refused}
+            </p>
+          )}
         </div>
       )}
     </>
@@ -213,8 +258,17 @@ function AddTab({
   )
 }
 
-/** A tab's cell, name, and what is to know of it in words: that a chat of it waits, or runs at Full access. */
-function TabLook({ about, selected = false }: { about: ReturnType<typeof aboutTab>; selected?: boolean }) {
+/** A tab's cell, name, and what is to know of it in words: that a chat of it waits, or runs at Full access; on the open one,
+ *  how many `also` folders its chat may use. */
+function TabLook({
+  about,
+  selected = false,
+  also = 0,
+}: {
+  about: ReturnType<typeof aboutTab>
+  selected?: boolean
+  also?: number
+}) {
   const { name, waits, works, full } = about
   return (
     <>
@@ -227,7 +281,12 @@ function TabLook({ about, selected = false }: { about: ReturnType<typeof aboutTa
       <span className="open-chat-title">{name}</span>
       {/* (The open one's is the strip's to say.) */}
       {waits && !selected && <span className="open-chat-word">waits</span>}
-      {full && <span className="tag level-full-access">Full access</span>}
+      {full && (
+        <span className="tag level-full-access">
+          Full<span className="open-chat-access"> access</span>
+        </span>
+      )}
+      {also > 0 && <span className="tag tag-accent open-chat-also">+{also}</span>}
     </>
   )
 }
@@ -237,7 +296,7 @@ function aboutTab(
   { conversations, projects, board }: Pick<Props, 'conversations' | 'projects' | 'board'>,
 ) {
   const name = tab === 'none' ? 'No folder' : (projects.find(p => p.id === tab)?.name ?? 'A folder')
-  const [said] = standingOfTab(tab, conversations, board)
+  const said = standingOfTab(tab, conversations, board)
   // (0.2.1: a chat of it at Full access - no judge, no card there - marked on its tab as on its row)
   const full = conversations.some(
     c => tabOf(c.project_id) === tab && !c.archived_at && c.permission_mode === 'full_access',
@@ -259,8 +318,15 @@ export function OpenChats(props: Props) {
   const { row, width } = useRowWidth()
   const project = usePanel()
   const { open, setOpen, close, button, panel } = usePanel()
-  const { shown, more } = split(tabs, openTab, width - ADD_W)
   const about = (tab: string) => aboutTab(tab, props)
+  const least = (tab: string) => (about(tab).full ? fullWidth(about(tab).waits) : undefined)
+  const also = alsoCount(own.conversation)
+  const roomOf = (tab: string) =>
+    tab === openTab ? OPEN_W + (about(tab).full ? 90 : 0) + (also > 0 ? 35 : 0) : (least(tab) ?? TAB_W)
+  const { shown, more } = split(tabs, openTab, width - ADD_W, roomOf)
+  const at = `${openTab} ${chatId}`
+  useClosesWith(at, project.setOpen)
+  const listed = useListed(open, setOpen, more.length, project.button)
   const waiting = more.filter(tab => about(tab).waits).length
 
   function closeTab(tab: string) {
@@ -287,13 +353,14 @@ export function OpenChats(props: Props) {
   const tabButton = (tab: string) => {
     const it = about(tab)
     const selected = tab === openTab
+    const folders = selected && also > 0 ? `, and ${also} more folder${also === 1 ? '' : 's'} in this chat` : ''
     return (
       <button
         ref={selected ? project.button : undefined}
         type="button"
         role="tab"
         aria-selected={selected}
-        aria-label={it.label}
+        aria-label={it.label + folders}
         aria-keyshortcuts="Delete"
         aria-haspopup={selected ? 'dialog' : undefined}
         aria-expanded={selected ? project.open : undefined}
@@ -307,7 +374,7 @@ export function OpenChats(props: Props) {
           else project.setOpen(true)
         }}
       >
-        <TabLook about={it} selected={selected} />
+        <TabLook about={it} selected={selected} also={selected ? also : 0} />
         {selected && <CaretDown size={11} aria-hidden />}
       </button>
     )
@@ -321,9 +388,23 @@ export function OpenChats(props: Props) {
           <div
             key={tab}
             role="presentation"
-            className={`open-chat${tab === openTab ? ' open-chat-open' : ''}${about(tab).waits ? ' open-chat-waits' : ''}`}
+            className={`open-chat${tab === openTab ? ' open-chat-open' : ''}`}
+            style={tab === openTab ? undefined : { minWidth: least(tab) }}
           >
             {tabButton(tab)}
+            {tab !== openTab && (
+              // (The mouse's: the keyboard has Delete on the tab.)
+              <button
+                type="button"
+                tabIndex={-1}
+                className="open-chat-close"
+                aria-label={`Close ${about(tab).name}`}
+                title="Close the tab, its chats stay"
+                onClick={() => closeTab(tab)}
+              >
+                <X size={11} aria-hidden />
+              </button>
+            )}
             {tab === openTab && (
               <ChatName
                 title={title}
@@ -331,7 +412,7 @@ export function OpenChats(props: Props) {
                 chats={conversations.filter(c => tabOf(c.project_id) === tab && !c.archived_at)}
                 board={board}
                 onOpen={onOpenChat}
-                onNew={() => void own.onNew(own.project?.id ?? null)}
+                onNew={() => own.onNew(own.project?.id ?? null)}
               />
             )}
           </div>
@@ -356,7 +437,7 @@ export function OpenChats(props: Props) {
         </button>
       )}
       <AddTab {...props} tabs={tabs} />
-      {open && more.length > 0 && (
+      {listed && (
         <div
           ref={panel}
           tabIndex={-1}
@@ -397,6 +478,7 @@ export function OpenChats(props: Props) {
         </div>
       )}
       <ProjectPanel
+        key={at}
         {...own}
         at={project}
         projects={projects}

@@ -94,7 +94,7 @@ const theTab = () => screen.getByRole('button', { name: 'tab' })
 const press = () => userEvent.click(theTab())
 const panel = () => screen.getByRole('dialog', { name: 'This project' })
 
-test('the project’s panel has its folder, New chat, its page and its branch; no other folder to move the chat to', async () => {
+test('the project’s panel has its folder, New chat, its page and its branch, and the folders to change to only when asked', async () => {
   const onProjectPage = vi.fn()
   const { onNew } = tab({ onProjectPage, branch: <button type="button">Branch: main</button> })
   await press()
@@ -104,7 +104,7 @@ test('the project’s panel has its folder, New chat, its page and its branch; n
     within(panel())
       .getAllByRole('button')
       .map(b => b.textContent),
-  ).toEqual(['New chat', 'Project page', 'Branch: main'])
+  ).toEqual(['New chat', 'Project page', 'Branch: main', 'Change main folder'])
   expect(panel()).not.toHaveTextContent('Full access')
   await userEvent.click(within(panel()).getByRole('button', { name: 'Project page' }))
   expect(onProjectPage).toHaveBeenCalledOnce()
@@ -223,6 +223,40 @@ test('a folder refused to a plain chat says why; one that is no 409 offers no ne
   expect(onMove).toHaveBeenCalledWith('n')
   expect(within(panel()).getByRole('alert')).toHaveTextContent('not a folder')
   expect(within(panel()).queryByRole('button', { name: /^Open a new chat/ })).toBeNull()
+})
+
+test('the main folder is changed: the others by last use and none; one the server refuses offers a new chat, with no folder too', async () => {
+  const onMove = vi
+    .fn()
+    .mockRejectedValueOnce(new ApiError(409, 'this chat changed files'))
+    .mockResolvedValue(undefined)
+  const { onNew } = tab({ onMove })
+  await press()
+  const change = () => within(panel()).getByRole('button', { name: 'Change main folder' })
+  await userEvent.click(change())
+  const folders = within(panel()).getByRole('region', { name: 'Change the main folder' })
+  expect(folders).toHaveTextContent('A chat with messages keeps its folder: a new chat opens in the one you pick.')
+  expect(
+    within(folders)
+      .getAllByRole('button')
+      .map(b => b.textContent),
+  ).toEqual([
+    expect.stringMatching(/^notes/),
+    expect.stringMatching(/^oyun-projesi/),
+    expect.stringMatching(/^Choose a folder/),
+    expect.stringMatching(/^Chat without a folder/),
+  ])
+  await userEvent.click(within(folders).getByRole('button', { name: /^Chat without a folder/ }))
+  expect(onMove).toHaveBeenCalledWith(null)
+  expect(within(panel()).getByRole('alert')).toHaveTextContent('this chat changed files')
+  await userEvent.click(within(panel()).getByRole('button', { name: 'Open a new chat with no folder' }))
+  expect(onNew).toHaveBeenCalledWith(null)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await press()
+  await userEvent.click(change())
+  await userEvent.click(within(panel()).getByRole('button', { name: /^oyun-projesi/ }))
+  expect(onMove).toHaveBeenLastCalledWith('g')
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('a folder is added from KOLONİ’s folder browser, to read at first; one refused says why in the browser', async () => {

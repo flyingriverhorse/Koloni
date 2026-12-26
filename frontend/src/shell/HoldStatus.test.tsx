@@ -1,14 +1,23 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Hold } from '../api/types'
+import type { Board, Hold } from '../api/types'
 import { RunStatus } from './RunStatus'
 
 afterEach(() => vi.unstubAllGlobals())
 
 /** The strip's state, Stop and Resume, with no chat open. */
 const bar = (onOpen: (id: string) => void = () => {}) => (
-  <RunStatus conv={null} connection="open" board={null} every={60_000} onOpen={onOpen} onWork={() => {}} />
+  <RunStatus
+    conv={null}
+    connection="open"
+    board={{ conversations: [] } as unknown as Board}
+    boardFailed={false}
+    every={60_000}
+    place={null}
+    onOpen={onOpen}
+    onWork={() => {}}
+  />
 )
 
 const calm: Hold = {
@@ -223,8 +232,8 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   )
   vi.stubGlobal('fetch', asked)
   render(bar())
-  await userEvent.click(screen.getByRole('button', { name: 'Nothing at work' }))
-  const panel = screen.getByRole('dialog', { name: 'This answer' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Nothing at work' }))
+  const panel = screen.getByRole('dialog', { name: 'What is going on' })
   await userEvent.click(await within(panel).findByRole('button', { name: 'Stop everything' }))
   expect(panel).toHaveTextContent('Nothing is running now. What starts by itself is held until you resume.')
   expect(asked.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true)

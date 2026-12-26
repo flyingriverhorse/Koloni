@@ -81,43 +81,54 @@ export function nowIn(conv: ConvState | null): Now | null {
   return said(ENDED[run.status] ?? 'off', upper(endedOf(run)))
 }
 
-/** What waits, else what works, in the other chats, as the Board last said it. */
+/** Its answer is queued, with nobody at work in it. */
+const queued = (c: Board['conversations'][number]) => c.turn?.status === 'queued' && c.agents.length === 0
+
+/** What waits, else what works, else what is queued, in the other chats, as the Board last said it. */
 function nowElsewhere(board: Board | null, openId: string | undefined): Now | null {
   const others = (board?.conversations ?? []).filter(c => c.conversation_id !== openId)
-  for (const [standing, look] of [
-    ['waits', 'wait'],
-    ['working', 'run'],
+  const going = others.filter(c => standingOf(c) === 'working')
+  for (const [found, look, several] of [
+    [others.filter(c => standingOf(c) === 'waits'), 'wait', 'wait for you'],
+    [going.filter(c => !queued(c)), 'run', 'at work'],
+    [going.filter(queued), 'off', 'queued'],
   ] as const) {
-    const found = others.filter(c => standingOf(c) === standing)
     if (found.length === 0) continue
     const elsewhere = found.map(c => ({ id: c.conversation_id, title: c.title }))
     const [only] = found
-    if (found.length > 1)
-      return {
-        look,
-        elsewhere,
-        words: look === 'wait' ? `${found.length} chats wait for you` : `${found.length} chats at work`,
-      }
-    const does =
-      look === 'wait'
-        ? whatWaits(only, undefined)
-        : `${only.agents.length ? many(only.agents.length, 'agent') : 'Agents'} at work`
+    if (found.length > 1) return { look, elsewhere, words: `${found.length} chats ${several}` }
+    const does = {
+      wait: () => whatWaits(only, undefined),
+      run: () => `${only.agents.length ? many(only.agents.length, 'agent') : 'Agents'} at work`,
+      off: () => 'Queued',
+    }[look]()
     return { look, elsewhere, words: `${does}, in “${only.title}”` }
   }
   return null
 }
 
+/** Whether the open chat itself waits, works or is queued: then the state is its own, whatever is read of the others. */
+export const goesOn = (own: Now | null) =>
+  !!own && (own.look === 'wait' || own.look === 'run' || own.words === 'Queued')
+
 /**
  * The state the top bar says: the open chat's while something of it waits or works, else what waits or works in another
  * chat - and only then how the open chat's last answer ended. Never "Done" while anything goes on: what the server counts as
- * running (`hold.running`, once read `fresh`) and no chat is known for yet is said as such.
+ * running (`hold.running`, once read `fresh`) and no chat is known for yet is said as such, and before the other chats and
+ * what is held were `read` once, that it is being read.
  */
-export function nowOf(conv: ConvState | null, board: Board | null, hold: Hold | null, fresh: boolean): Now {
+export function nowOf(
+  conv: ConvState | null,
+  board: Board | null,
+  hold: Hold | null,
+  { fresh, read }: { fresh: boolean; read: boolean },
+): Now {
   const own = nowIn(conv)
-  if (own && (own.look === 'wait' || own.look === 'run' || own.words === 'Queued')) return own
+  if (own && goesOn(own)) return own
   const other = nowElsewhere(board, conv?.conversation.id)
   if (other) return other
   if (fresh && hold && hold.running > 0) return { look: 'run', words: 'At work in another chat', elsewhere: [] }
   if (hold?.held && own?.words !== 'Stopped') return { look: 'off', words: 'Held', elsewhere: null }
+  if (!read || !board) return { look: 'off', words: 'Reading…', elsewhere: null }
   return own ?? { look: 'off', words: 'Nothing at work', elsewhere: null }
 }

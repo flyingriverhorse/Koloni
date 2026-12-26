@@ -105,7 +105,7 @@ test("a tab opens the chat opened last in its project, while it is there; else t
   expect(chatOf('p', conversations)).toBe('new')
 })
 
-test("a tab's dot sums its project's chats: orange where one waits, green where one works, else grey", () => {
+test("a tab says how its project's chats stand: one waits, else one works, else nothing", () => {
   const conversations = [listed('a', 'p'), listed('b', 'p'), listed('c', null), listed('d', 'q')]
   const asking = {
     status: 'waiting_approval',
@@ -121,12 +121,12 @@ test("a tab's dot sums its project's chats: orange where one waits, green where 
     ],
     backlog_waiting: 0,
   } as unknown as Board
-  expect(standingOfTab('p', conversations, board)).toEqual(['working', 'var(--ok)'])
-  expect(standingOfTab('none', conversations, board)).toEqual(['waits for you', 'var(--warn)'])
-  expect(standingOfTab('q', conversations, board)).toEqual(['waits for you', 'var(--warn)'])
-  // done, idle, or not read yet: grey, nothing said
-  expect(standingOfTab('p', [listed('a', 'p')], board)).toEqual([null, 'var(--muted)'])
-  expect(standingOfTab('p', conversations, null)).toEqual([null, 'var(--muted)'])
+  expect(standingOfTab('p', conversations, board)).toBe('working')
+  expect(standingOfTab('none', conversations, board)).toBe('waits for you')
+  expect(standingOfTab('q', conversations, board)).toBe('waits for you')
+  // done, idle, or not read yet: nothing said
+  expect(standingOfTab('p', [listed('a', 'p')], board)).toBeNull()
+  expect(standingOfTab('p', conversations, null)).toBeNull()
 })
 
 test('the tabs with no room go into "+N", and the open tab is always shown', () => {
@@ -140,6 +140,8 @@ test('the tabs with no room go into "+N", and the open tab is always shown', () 
   expect(split(tabs, 'e', OPEN_W + TAB_W + MORE_W)).toEqual({ shown: ['a', 'e'], more: ['b', 'c', 'd'] })
   // too narrow for any other: the open tab alone
   expect(split(tabs, 'd', 0)).toEqual({ shown: ['d'], more: ['a', 'b', 'c', 'e'] })
+  // one that needs more room - Full access and its words whole - is given it
+  expect(split(tabs, 'a', OPEN_W + 4 * TAB_W, tab => ({ a: OPEN_W, b: TAB_W + 1 })[tab] ?? TAB_W).more).toEqual(['e'])
   // not measured yet
   expect(split(tabs, 'a', Infinity).more).toEqual([])
 })

@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import type { Board, FolderBrowse, ListedConversation, Project } from '../api/types'
 import { boardTurn, convState } from '../test-fixtures'
 import { OpenChats } from './OpenChats'
@@ -44,6 +45,15 @@ const board = {
 } as unknown as Board
 
 type Props = Parameters<typeof OpenChats>[0]
+const own = () => ({
+  project: projects[0],
+  conversation: null,
+  onFolders: vi.fn(),
+  onDefault: vi.fn(),
+  onMove: vi.fn(),
+  onPart: vi.fn(),
+  onNew: vi.fn(async () => {}),
+})
 function tabs(over: Partial<Props> = {}) {
   const on = {
     onOpen: vi.fn(),
@@ -61,16 +71,8 @@ function tabs(over: Partial<Props> = {}) {
       more: false,
     })),
   }
-  const own = {
-    project: projects[0],
-    conversation: null,
-    onFolders: vi.fn(),
-    onDefault: vi.fn(),
-    onMove: vi.fn(),
-    onPart: vi.fn(),
-    onNew: vi.fn(async () => {}),
-  }
-  render(
+  const its = own()
+  const row = (more: Partial<Props>) => (
     <div className="app">
       <OpenChats
         tabs={['p', 'none', 'q']}
@@ -80,13 +82,15 @@ function tabs(over: Partial<Props> = {}) {
         openTab="p"
         chatId="a"
         title="Fix the greeting"
-        own={own}
+        own={its}
         {...on}
         {...over}
+        {...more}
       />
-    </div>,
+    </div>
   )
-  return { ...on, own }
+  const { rerender } = render(row({}))
+  return { ...on, own: its, again: (more: Partial<Props>) => rerender(row(more)) }
 }
 const tabList = () => screen.getByRole('tablist', { name: 'Open projects' })
 
@@ -101,8 +105,6 @@ test('each tab is a project: its folder\'s name, or "No folder", and how its cha
   expect(none).toHaveAccessibleName('No folder, waits for you')
   expect(none).toHaveTextContent(/^No folderwaits$/)
   expect(q).toHaveAccessibleName('docs, working')
-  expect(none.parentElement).toHaveClass('open-chat-waits')
-  expect(p.parentElement).not.toHaveClass('open-chat-waits')
 })
 
 test('a project with a chat at Full access says so on its tab and in its panel', async () => {
@@ -166,6 +168,52 @@ test('the only tab cannot be closed: its chat is on the canvas; one closed while
   expect(on.onClose).not.toHaveBeenCalled()
   await userEvent.click(only)
   expect(screen.getByRole('dialog', { name: 'This project' })).not.toHaveTextContent('Close this tab')
+})
+
+test('× closes a tab that is not open, no chat with it; the open one has none', async () => {
+  const on = tabs()
+  expect(within(tabList()).queryByRole('button', { name: 'Close greeter' })).toBeNull()
+  await userEvent.click(within(tabList()).getByRole('button', { name: 'Close docs' }))
+  expect(on.onClose).toHaveBeenCalledWith('q')
+  expect(on.onOpen).not.toHaveBeenCalled()
+})
+
+test('the chat’s other folders are counted on the open tab, and in its name', () => {
+  const lists = { also_in: ['D:\\docs'], read_in: ['C:\\api', 'D:\\docs'] }
+  tabs({ own: { ...own(), conversation: { ...convState().conversation, ...lists } } })
+  const open = screen.getByRole('tab', { selected: true })
+  expect(open).toHaveAccessibleName('greeter, and 2 more folders in this chat')
+  expect(open).toHaveTextContent('greeter+2')
+})
+
+test('another chat opened from elsewhere closes the project’s panel and the chat’s; what was refused there goes with it', async () => {
+  const onMove = vi.fn(async () => Promise.reject(new ApiError(409, 'this chat changed files')))
+  const { again } = tabs({ own: { ...own(), onMove } })
+  const project = () => screen.getByRole('tab', { selected: true })
+  await userEvent.click(project())
+  await userEvent.click(screen.getByRole('button', { name: 'Change main folder' }))
+  await userEvent.click(screen.getByRole('button', { name: /^docsC:/ }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('this chat changed files')
+  again({ chatId: 'x' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await userEvent.click(project())
+  expect(screen.queryByRole('alert')).toBeNull()
+  await userEvent.keyboard('{Escape}')
+  await userEvent.click(screen.getByRole('button', { name: /^Chat: / }))
+  again({ chatId: 'y' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('a new chat refused is said in the chat’s panel; a chat not read yet is not said to have no answer', async () => {
+  tabs({
+    board: null,
+    own: { ...own(), onNew: vi.fn(async () => Promise.reject(new ApiError(422, 'the folder is gone'))) },
+  })
+  await userEvent.click(screen.getByRole('button', { name: /^Chat: / }))
+  const panel = screen.getByRole('dialog', { name: 'Chats of this project' })
+  expect(panel).not.toHaveTextContent('no answer yet')
+  await userEvent.click(within(panel).getByRole('button', { name: 'New chat' }))
+  expect(await within(panel).findByRole('alert')).toHaveTextContent('the folder is gone')
 })
 
 test('the chat’s name opens the project’s latest chats, five at most, with how each stands, and New chat; Escape gives the focus back', async () => {
@@ -244,7 +292,8 @@ test('a folder chosen on the computer is made a project and gone to; the browser
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('the tabs with no room are in a "+N" list, which says how many of them wait; each opens and closes there', async () => {
+/** The row's width, as a test sets it. */
+function measured() {
   let resized: (width: number) => void = () => {}
   vi.stubGlobal(
     'ResizeObserver',
@@ -256,8 +305,29 @@ test('the tabs with no room are in a "+N" list, which says how many of them wait
       disconnect() {}
     },
   )
+  return (width: number) => act(() => resized(width))
+}
+
+test('the last of "+N" closed there closes its panel, the focus on the open tab: the next Escape is not swallowed', async () => {
+  const resize = measured()
+  const { again } = tabs({ tabs: ['p', 'q'] })
+  resize(OPEN_W + ADD_W + MORE_W)
+  await userEvent.click(screen.getByRole('button', { name: '1 more open project' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Close docs' }))
+  again({ tabs: ['p'] })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('tab')).toHaveFocus()
+  const onKey = vi.fn()
+  window.addEventListener('keydown', onKey)
+  await userEvent.keyboard('{Escape}')
+  window.removeEventListener('keydown', onKey)
+  expect(onKey).toHaveBeenCalled()
+})
+
+test('the tabs with no room are in a "+N" list, which says how many of them wait; each opens and closes there', async () => {
+  const resize = measured()
   const on = tabs({ openTab: 'q' })
-  act(() => resized(OPEN_W + ADD_W + MORE_W))
+  resize(OPEN_W + ADD_W + MORE_W)
   expect(screen.getAllByRole('tab')).toHaveLength(1)
   expect(screen.getByRole('tab')).toHaveAccessibleName('docs, working')
   const more = screen.getByRole('button', { name: '2 more open projects, 1 waiting' })
@@ -272,6 +342,6 @@ test('the tabs with no room are in a "+N" list, which says how many of them wait
   expect(on.onOpen).toHaveBeenCalledWith('none')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   // Room for one more: the other stays in the list, and says it waits only where it does.
-  act(() => resized(OPEN_W + ADD_W + MORE_W + TAB_W))
+  resize(OPEN_W + ADD_W + MORE_W + TAB_W)
   expect(screen.getByRole('button', { name: '1 more open project, 1 waiting' })).toBeInTheDocument()
 })

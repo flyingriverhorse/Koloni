@@ -233,7 +233,8 @@ describe('the Source Control bar', () => {
         .getAllByRole('listitem')
         .map(row => row.textContent),
     ).toEqual(['.envsecret · diff hiddenU', 'README.mdM', 'notes.mdU'])
-    expect(screen.getByText('feat/halve')).toBeInTheDocument()
+    // (beside Changes, and in the bar)
+    expect(screen.getAllByText('feat/halve')).toHaveLength(2)
     expect(screen.getByText('↑2 ↓0 · origin/feat/halve')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'In conflict' })).toBeNull()
     expect(screen.queryByRole('form', { name: 'Git identity' })).toBeNull()

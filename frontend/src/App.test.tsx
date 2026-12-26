@@ -715,7 +715,7 @@ test('the budget near its end, with the plans, opens Usage on All projects, wher
   render(<App />)
   const shownOf = () => within(screen.getByRole('group', { name: 'Projects' })).getByRole('button', { pressed: true })
   await userEvent.click(await screen.findByRole('button', { name: 'Left on your plans: Budget 16% left this month' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Open Usage' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open the budget' }))
   expect(shownOf()).toHaveTextContent('All projects')
   expect(screen.getByRole('button', { name: /^Monthly budget\. 2\.00 of 12 USD left/ })).toBeInTheDocument()
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })

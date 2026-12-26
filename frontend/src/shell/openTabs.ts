@@ -12,10 +12,13 @@ const LAST = 'koloni-tab-chats'
 
 /** The room a tab is given (theme/bar.css: it may shrink further), the open one with its chat's name, the "+N" button beside
  *  them, and the "+" that is always there. */
-export const TAB_W = 130
+export const TAB_W = 140
 export const OPEN_W = 300
 export const MORE_W = 96
 export const ADD_W = 40
+
+/** The least a tab needs for its words whole beside a few letters of its name, where a chat of it runs at Full access. */
+export const fullWidth = (waits: boolean) => (waits ? 250 : 200)
 
 /** A chat's tab: its folder's, or 'none'. */
 export const tabOf = (projectId: string | null) => projectId ?? 'none'
@@ -82,24 +85,27 @@ export function closing(tabs: string[], tab: string, openTab: string | null): { 
   return { tabs: left, next: tab === openTab ? (tabs[at + 1] ?? tabs[at - 1] ?? null) : null }
 }
 
-/** A tab's dot, with its word: orange while a chat of its project waits for you, green while one works (§5b: not the amber of work, beside orange), else grey (none said). */
-export function standingOfTab(
-  tab: string,
-  conversations: ListedConversation[],
-  board: Board | null,
-): readonly [label: string | null, color: string] {
+/** How a project's chats stand, in a word: one waits for you, else one works; null: neither, or not read yet. */
+export function standingOfTab(tab: string, conversations: ListedConversation[], board: Board | null): string | null {
   const ids = new Set(conversations.filter(c => tabOf(c.project_id) === tab).map(c => c.id))
   const standings = (board?.conversations ?? []).filter(c => ids.has(c.conversation_id)).map(standingOf)
-  if (standings.includes('waits')) return [WAITS, AGENT_STATUS.waiting_approval[1]]
-  if (standings.includes('working')) return [AGENT_STATUS.running[0], 'var(--ok)']
-  return [null, 'var(--muted)']
+  if (standings.includes('waits')) return WAITS
+  if (standings.includes('working')) return AGENT_STATUS.running[0]
+  return null
 }
 
-/** The tabs that fit in `width` px and those that go into the "+N" list; the open tab is always shown, in its place. */
-export function split(tabs: string[], openTab: string | null, width: number): { shown: string[]; more: string[] } {
+/** The tabs that fit in `width` px, each given `roomOf` it, and those that go into the "+N" list; the open tab is always shown, in its place. */
+export function split(
+  tabs: string[],
+  openTab: string | null,
+  width: number,
+  roomOf: (tab: string) => number = tab => (tab === openTab ? OPEN_W : TAB_W),
+): { shown: string[]; more: string[] } {
   const others = tabs.filter(tab => tab !== openTab)
-  const room = width - (others.length < tabs.length ? OPEN_W : 0)
-  const fits = others.length * TAB_W <= room ? others.length : Math.max(0, Math.floor((room - MORE_W) / TAB_W))
-  const more = others.slice(fits)
+  const room = width - (openTab !== null && others.length < tabs.length ? roomOf(openTab) : 0)
+  // How far each reaches, side by side.
+  const ends = others.map((_, at) => others.slice(0, at + 1).reduce((sum, tab) => sum + roomOf(tab), 0))
+  const all = (ends.at(-1) ?? 0) <= room
+  const more = all ? [] : others.filter((_, at) => ends[at] > room - MORE_W)
   return { shown: tabs.filter(tab => !more.includes(tab)), more }
 }

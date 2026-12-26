@@ -120,6 +120,10 @@
   font-size: var(--text-note);
 }
 
+.now-stop {
+  justify-content: flex-end;
+}
+
 /* What waits for you, and a lost connection: tinted, beside its words. */
 .now-wait {
   background: color-mix(in srgb, var(--warn) 13%, transparent);
@@ -186,7 +190,8 @@
 
 .topbar:is([data-fit='3'], [data-fit='4'], [data-fit='5']) .plan-use-name,
 .topbar:is([data-fit='4'], [data-fit='5']) :is(.plan-use-meter:not(.plan-use-least), .now-numbers),
-.topbar[data-fit='5'] .stop-word {
+.topbar[data-fit='5'] .stop-button:not(.hold-held) .stop-word,
+.topbar[data-fit='5'] .hold-held svg {
   display: none;
 }
 
@@ -262,6 +267,14 @@
   gap: 8px;
 }
 
+.folder-change {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .folder-part,
 .folder-close {
   padding-top: 10px;
@@ -318,7 +331,6 @@
 }
 
 .open-chat-open {
-  flex-shrink: 3;
   height: 38px;
   margin-bottom: -1px;
   padding: 0 4px;
@@ -389,6 +401,54 @@
   font-weight: var(--weight-title);
 }
 
+.open-chat :is(.open-chat-also, .level-full-access) {
+  flex: none;
+}
+
+/* A tab that is not open keeps the room of its ×, which shows on hover and while the tab has the focus. */
+.open-chats [role='tablist'] .open-chat:not(.open-chat-open) {
+  position: relative;
+}
+
+.open-chats [role='tablist'] .open-chat:not(.open-chat-open) .open-chat-tab {
+  padding-right: 26px;
+}
+
+.open-chat-close {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.open-chat:is(:hover, :focus-within) > .open-chat-close {
+  visibility: visible;
+}
+
+.open-chat-close:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+/* On a phone the open tab at Full access keeps that mark - "Full" - and its two names: the count of folders (in the project's
+   panel), the cell (the strip says the state) and the arrows go. */
+@media (max-width: 560px) {
+  .open-chats [role='tablist'] .open-chat-access,
+  .open-chat-open:has(.level-full-access) :is(.open-chat-also, .cell, svg) {
+    display: none;
+  }
+}
+
 .open-chat-word {
   flex: none;
   color: var(--warn);
@@ -457,6 +517,24 @@
   display: flex;
   align-items: center;
   height: 39px;
+}
+
+.canvas-branch {
+  max-width: 140px;
+  margin-right: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* (With no room it goes first: the project's panel has it.) */
+@media (max-width: 999px) {
+  .canvas-branch {
+    display: none;
+  }
 }
 
 .scm-button {

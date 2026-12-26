@@ -294,6 +294,8 @@ export interface AppStore extends CategoryActions, MemoryActions {
   board: Board | null
   /** Every chat's board, of every folder and of none (slice 86a): what waits for the user anywhere. Read with the board. */
   everywhere: Board | null
+  /** How many reads of it in a row had no answer. */
+  everywhereMisses: number
   loadBoard(source?: 'background'): Promise<void>
   /** What is known of what is left of a provider's plan; `afresh` has it read now: Codex is asked, which starts it, or Claude Code runs one short turn. Throws ApiError. */
   limits(providerId: string, afresh: boolean): Promise<Limits>
@@ -1180,6 +1182,7 @@ export const useApp = create<AppStore>()((set, get) => {
 
     board: null,
     everywhere: null,
+    everywhereMisses: 0,
 
     async loadBoard(source) {
       boardReadBegan()
@@ -1190,12 +1193,13 @@ export const useApp = create<AppStore>()((set, get) => {
       // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
       void api.get<Board>('/board').then(
         board => {
+          set({ everywhereMisses: 0 })
           if (asked < everywhereFloor) return
           everywhereFloor = asked
           if (JSON.stringify(board) !== JSON.stringify(get().everywhere)) set({ everywhere: board })
           void get().loadReadyChats()
         },
-        () => {}, // (the badge keeps its last reading)
+        () => set(s => ({ everywhereMisses: s.everywhereMisses + 1 })), // (the badge keeps its last reading)
       )
       const { projectId } = get()
       if (!projectId) return

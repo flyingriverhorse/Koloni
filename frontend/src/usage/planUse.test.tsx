@@ -50,7 +50,7 @@ test('each plan with a reading shows what is left of the window with the least l
   ).toEqual(['Claude Code7% left this weekread 4 h ago', 'Codex92% left of 5 hoursread just now'])
   expect(onOpen).not.toHaveBeenCalled()
   await userEvent.click(within(panel).getByRole('button', { name: 'Open Usage' }))
-  expect(onOpen).toHaveBeenCalledExactlyOnceWith(false)
+  expect(onOpen).toHaveBeenCalledOnce()
 })
 
 test('a plan with no reading, a stale window, one read longer ago than it lasts or a failed read shows nothing - never a made-up 0%', async () => {

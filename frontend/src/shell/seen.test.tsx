@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
@@ -49,7 +49,10 @@ const boardOf = (...conversations: BoardConversation[]): Board => ({
   conflicts: [],
 })
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 // --- what waits for you: one count, from the Board's own data -----------------------------------
 
@@ -358,18 +361,24 @@ test('what waits for you has one name and one colour: an agent, a sub-agent aske
   expect(within(screen.getByRole('complementary', { name: 'Inspector' })).getByText(WAITS)).toHaveClass('status')
 })
 
-test('a turn that ended well says "done" in the top bar, as its agents, its row in the turn list and the Conversations list do', () => {
+test('a turn that ended well says "done" in the top bar, as its agents, its row in the turn list and the Conversations list do', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ held: false, running: 0, stopped: [] }))),
+  )
   const { container } = render(
     <RunStatus
       conv={convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })}
       connection="open"
-      board={null}
+      board={{ conversations: [] } as unknown as Board}
       every={60_000}
       onOpen={() => {}}
       onWork={() => {}}
     />,
   )
-  expect(container.querySelector('.now-ok .now-words')).toHaveTextContent(
-    new RegExp(`^${AGENT_STATUS.completed[0]}$`, 'i'),
+  await waitFor(() =>
+    expect(container.querySelector('.now-ok .now-words')).toHaveTextContent(
+      new RegExp(`^${AGENT_STATUS.completed[0]}$`, 'i'),
+    ),
   )
 })

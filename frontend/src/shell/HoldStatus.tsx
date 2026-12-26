@@ -11,7 +11,7 @@ const shaped = (found: unknown) =>
     ? (found as Hold)
     : null
 /** What Stop everything holds. */
-const HELD_NOW = 'What starts by itself is held until you resume.'
+export const HELD_NOW = 'What starts by itself is held until you resume.'
 
 /** One line for each chat, however many of its turns stopped. */
 function chatsOf(stopped: Hold['stopped']) {
@@ -26,11 +26,13 @@ function chatsOf(stopped: Hold['stopped']) {
 
 /**
  * What is held and what runs, read as often as the Board, and again as a panel opens and as `stamp` moves (an answer of the
- * open chat began or ended): `fresh` once it was read for this one.
+ * open chat began or ended): `read` once it was read, `fresh` once for this one, `failed` after two reads in a row with no
+ * answer.
  */
 export function useHold(every: number, stamp: string, open: boolean) {
   const [hold, setHold] = useState<Hold | null>(null)
   const [readFor, setReadFor] = useState<string | null>(null)
+  const [misses, setMisses] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
@@ -41,8 +43,9 @@ export function useHold(every: number, stamp: string, open: boolean) {
           if (!live) return
           setHold(shaped(found))
           setReadFor(stamp)
+          setMisses(0)
         },
-        () => {},
+        () => live && setMisses(n => n + 1),
       )
     read()
     const timer = setInterval(() => document.hidden || read(), every)
@@ -67,7 +70,7 @@ export function useHold(every: number, stamp: string, open: boolean) {
     }
   }
 
-  return { hold, fresh: readFor === stamp, busy, error, ask }
+  return { hold, read: readFor !== null, fresh: readFor === stamp, failed: misses > 1, busy, error, ask }
 }
 
 interface PanelProps extends Pick<ReturnType<typeof useHold>, 'busy' | 'error' | 'ask'> {

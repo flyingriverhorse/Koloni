@@ -4,7 +4,7 @@ import type { GitStatus as Git } from '../api/types'
 import { BranchPicker } from '../git/BranchPicker'
 import { forget, movedKey, take, useGit, useScm } from '../git/scm'
 import { useApp } from '../state/store'
-import { gitLabel } from './gitMap'
+import { gitLabel, worktreesOf } from './gitMap'
 
 /** "Branch: main" in the project's panel, which opens the branch picker; nothing for a folder that is no repository. */
 export function BranchButton({ projectId }: { projectId: string }) {
@@ -18,6 +18,7 @@ export function BranchButton({ projectId }: { projectId: string }) {
       title={`${gitLabel(git)} - the project's branch: switch to another, or make one`}
     >
       Branch: {git.branch || 'none'}
+      {worktreesOf(git) && ` · ${worktreesOf(git)}`}
     </BranchPicker>
   )
 }

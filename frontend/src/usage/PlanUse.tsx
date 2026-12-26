@@ -15,8 +15,10 @@ interface Props {
   every: number
   /** This month's budget, as last read: it joins the plans from 80% of it used (tek-ev §3). */
   budget?: Budget | null
-  /** "Open Usage"; `all`: at All projects, where the budget - KOLONİ's, no project's - is read. */
-  onOpen: (all: boolean) => void
+  /** "Open Usage". */
+  onOpen: () => void
+  /** Usage at All projects, where the budget - KOLONİ's, no project's - is read. */
+  onBudget?: () => void
   /** The windows near their limit in what was read (the bell says each once): told after every reading. */
   onNear?: (near: Near[]) => void
 }
@@ -79,7 +81,7 @@ function budgetMeter(budget: Budget | null | undefined): Meter[] {
  * it is near. A plan with no reading shows nothing; with none at all, nothing is there. One button: its panel says each
  * with when it fills again and how old the reading is, and opens Usage.
  */
-export function PlanUse({ providers, onLimits, every, budget, onOpen, onNear }: Props) {
+export function PlanUse({ providers, onLimits, every, budget, onOpen, onBudget, onNear }: Props) {
   const { open, setOpen, close, button, panel } = usePanel()
   const clis = providers.filter(p => paidOf(p) === 'subscription')
   const ids = clis.map(p => p.id).join(' ')
@@ -188,11 +190,23 @@ export function PlanUse({ providers, onLimits, every, budget, onOpen, onNear }: 
               className="btn btn-small"
               onClick={() => {
                 close()
-                onOpen(!!budget?.warn)
+                onOpen()
               }}
             >
               Open Usage
             </button>
+            {budget?.warn && onBudget && (
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => {
+                  close()
+                  onBudget()
+                }}
+              >
+                Open the budget
+              </button>
+            )}
           </div>
         </div>
       )}

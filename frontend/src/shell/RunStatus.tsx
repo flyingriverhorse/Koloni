@@ -5,8 +5,8 @@ import { AT_WORK, titleOf } from '../agents/agentStatus'
 import type { Agent, Board, Hold, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { Cell, type CellFill, type CellTone } from './Cell'
-import { HoldPanel, useHold } from './HoldStatus'
-import { type Look, type Now, nowIn, nowOf, shownRun } from './now'
+import { HELD_NOW, HoldPanel, useHold } from './HoldStatus'
+import { goesOn, type Look, type Now, nowIn, nowOf, shownRun } from './now'
 import { contextFull, contextOf, partTokens, percentFull, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
 
@@ -100,7 +100,11 @@ interface Props {
   connection: 'open' | 'reconnecting'
   /** Every chat of every project, as last read: what goes on elsewhere. */
   board: Board | null
+  /** The last two reads of it had no answer: it is what was read before them. */
+  boardFailed?: boolean
   every: number
+  /** The open chat, with its project's name, on a page that shows neither. */
+  place?: string | null
   /** A chat, opened on the canvas. */
   onOpen: (conversationId: string) => void
   /** The Work page, where what waits in several chats is listed. */
@@ -113,19 +117,30 @@ function NowPanel({
   now,
   conv,
   lost,
+  held,
+  place,
   stop,
   onGo,
 }: {
   now: Now
   conv: ConvState | null
   lost: boolean
+  held: boolean
+  place?: string | null
   stop?: () => void
   onGo?: () => void
 }) {
   const run = conv && shownRun(conv)
   return (
     <>
+      {place && <p className="muted">The open chat: {place}</p>}
       <h3 className="folder-panel-title">{now.words}</h3>
+      {held && (
+        <p>
+          {now.words !== 'Held' && 'Held. '}
+          {HELD_NOW}
+        </p>
+      )}
       {lost && <p>KOLONİ does not answer. This is what it said last; the page tries again by itself.</p>}
       {now.look === 'wait' && <p className="muted">It asks in the chat, and on Work.</p>}
       {onGo && (
@@ -145,7 +160,8 @@ function NowPanel({
         </>
       )}
       {stop && (
-        <div className="change-actions">
+        // (At the right: the question that takes its place has the one that stops at the left, not under this press.)
+        <div className="change-actions now-stop">
           <button type="button" className="btn btn-small" onClick={stop}>
             Stop everything
           </button>
@@ -190,7 +206,10 @@ const stopsNow = (hold: Hold, now: Now, conv: ConvState | null) =>
   (now.look === 'wait' && !!conv?.runs.some(run => run.status === 'waiting_approval'))
 
 type Panel = ReturnType<typeof usePanel<HTMLDivElement>>
-type Holding = Omit<ReturnType<typeof useHold>, 'fresh'>
+type Holding = Omit<ReturnType<typeof useHold>, 'fresh' | 'read' | 'failed'>
+
+/** The name of Stop everything's panel. */
+const holdName = (hold: Hold) => (hold.held ? 'Everything is held' : 'Stop everything')
 
 /** The state in words, and its panel - where Stop everything asks, while the strip has no Stop. */
 function StateButton({
@@ -200,11 +219,12 @@ function StateButton({
   stops,
   holding,
   conv,
+  place,
   onOpen,
   onWork,
 }: { at: Panel; now: Now; lost: boolean; stops: boolean; holding: Holding } & Pick<
   Props,
-  'conv' | 'onOpen' | 'onWork'
+  'conv' | 'place' | 'onOpen' | 'onWork'
 >) {
   // Stop everything pressed in the panel: its question stands there in its place.
   const [asking, setAsking] = useState(false)
@@ -246,11 +266,25 @@ function StateButton({
         )}
       </button>
       {at.open && (
-        <div ref={at.panel} tabIndex={-1} className="allow-list-panel bar-panel" role="dialog" aria-label="This answer">
+        <div
+          ref={at.panel}
+          tabIndex={-1}
+          className="allow-list-panel bar-panel"
+          role="dialog"
+          aria-label={asks ? holdName(asks) : 'What is going on'}
+        >
           {asks ? (
             <HoldPanel {...holding} hold={asks} onOpen={onOpen} close={at.close} />
           ) : (
-            <NowPanel now={now} conv={conv} lost={lost} stop={hold && !stops ? ask : undefined} onGo={go && onGo} />
+            <NowPanel
+              now={now}
+              conv={conv}
+              lost={lost}
+              held={!!hold?.held}
+              place={place}
+              stop={hold && !stops ? ask : undefined}
+              onGo={go && onGo}
+            />
           )}
         </div>
       )}
@@ -288,13 +322,15 @@ function StopButton({ at, held, onFocused }: { at: Panel; held: boolean; onFocus
  * its panel; beside it one Stop for every answer of every chat while something runs - Resume while everything is held.
  * Stop asks first, saying what runs and what will be held.
  */
-export function RunStatus({ conv, connection, board, every, onOpen, onWork }: Props) {
+export function RunStatus({ conv, connection, board, boardFailed, every, place, onOpen, onWork }: Props) {
   const state = usePanel()
   const stop = usePanel()
   const stamp = conv ? conv.runs.map(run => run.status).join() : ''
-  const { fresh, ...holding } = useHold(every, stamp, state.open || stop.open)
+  const { fresh, read, failed, ...holding } = useHold(every, stamp, state.open || stop.open)
   const { hold } = holding
-  const now = nowOf(conv, board, hold, fresh)
+  const now = nowOf(conv, board, hold, { fresh, read })
+  // (What it says of the other chats rests on reads that have no answer now: as lost as the open chat's own events.)
+  const lost = connection === 'reconnecting' || ((failed || boardFailed) && !goesOn(nowIn(conv)))
   const stops = !!hold && (stop.open || stopsNow(hold, now, conv))
   // The Stop gone while the focus was on it (nothing runs any more): the focus on the state, which has it now.
   const focused = useRef(false)
@@ -309,10 +345,11 @@ export function RunStatus({ conv, connection, board, every, onOpen, onWork }: Pr
       <StateButton
         at={state}
         now={now}
-        lost={connection === 'reconnecting'}
+        lost={lost}
         stops={stops}
         holding={holding}
         conv={conv}
+        place={place}
         onOpen={onOpen}
         onWork={onWork}
       />
@@ -323,7 +360,7 @@ export function RunStatus({ conv, connection, board, every, onOpen, onWork }: Pr
           tabIndex={-1}
           className="allow-list-panel bar-panel hold-panel"
           role="dialog"
-          aria-label={hold.held ? 'Everything is held' : 'Stop everything'}
+          aria-label={holdName(hold)}
         >
           <HoldPanel {...holding} hold={hold} onOpen={onOpen} close={stop.close} />
         </div>
