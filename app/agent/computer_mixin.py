@@ -144,7 +144,7 @@ NO_PASTE = (
     "computer_type"
 )
 NO_PUSH = (
-    "not done: push with run_command or your own shell, where KOLONİ can look at what goes out"
+    "not done: KOLONİ cannot look at what goes out there. Push with run_command or your own shell"
 )
 MAC_LEAVES = ("space", "tab", "q", "esc")
 NOT_THERE = "not written: {why}"
