@@ -285,8 +285,8 @@ KOLONİ's own words, as they appear on screen.
   background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Where the work is**
-: Three folded sections of the [Source Control](../use/source-control.md#where-the-work-is) bar: the
-  agents' copies in this chat, the other branches, and what an agent said that git does not show.
+: **Branches** on [Source control](../use/source-control.md#where-the-work-is)'s full page: your branches, the
+  agents' copies in this chat, the remote's branches, and what an agent said that git does not show.
 
 **Work**
 : The page on the rail: what stops you, with its count; what was decided for you; who is at work; what finished. Its

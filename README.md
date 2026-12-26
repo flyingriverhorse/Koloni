@@ -47,7 +47,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 <table>
 <tr>
 <td width="50%"><img src="docs/images/agent-window.png" alt="The Reviewer's window: its task, its report and the steps it took"><br><sub>What one agent did, step by step</sub></td>
-<td width="50%"><img src="docs/images/source-control.png" alt="Source Control: a file's diff, staged changes, the commit button and the branch graph"><br><sub>Your git repository, beside the chat</sub></td>
+<td width="50%"><img src="docs/images/source-control.png" alt="Source control: the way of a change from your folder to the remote, the files of the next commit and one file's lines before and after"><br><sub>Your git repository, beside the chat</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/chats.png" alt="The Chats page: a comb of the chats that wait for you, work or just finished, and a list of the others"><br><sub>What is done and what waits for you</sub></td>

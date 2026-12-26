@@ -171,8 +171,8 @@ KOLONİ has no Undo button for an answer. Taking work back is git's:
   its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Each change has **Revert** on
   its row in **Changes**. It puts the file back unless it was edited since.
-- **Your own last commit**, not pushed yet: **Undo the last commit** in [Source Control](source-control.md) keeps its
-  changes staged.
+- **Your own last commit**, not pushed yet: **Undo this commit**, under **Take back** in [Source control](source-control.md#take-back), keeps its
+  changes, ticked.
 - **Several answers back**: ask for each commit to be reverted, newest first, or use git yourself.
 
 The Orchestrator's revert is refused if it could touch your own work: something is staged, a merge or a rebase is under
@@ -199,7 +199,7 @@ level. The open one also has its chat's name: click the name for the project's l
 - **+2** on the open tab counts the other folders its chat may use; the project's panel lists them.
 
 Under the tabs the canvas has a row of its own: **Recent**, the chat's latest messages, and at its right end **Changes**,
-which opens [Source Control](source-control.md). The branch's name stands beside it where there is room.
+which opens [Source control](source-control.md) in a small window. The branch's name stands beside it where there is room.
 
 ## The project's panel { #the-folder-button }
 
