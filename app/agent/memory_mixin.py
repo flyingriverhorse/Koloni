@@ -247,7 +247,7 @@ class MemoryMixin:
                 continue
             shown = re.search(
                 r"\[showing lines (\d+)-(\d+) of \d+\]\s*(?:\[the file: [^\]]*\]\s*)?"
-                r"(?:\[Counted by KOLONİ: [^\]]*\]\s*)?$",
+                r"(?:\[(?:Counted by )?KOLONİ: [^\]]*\]\s*)*$",
                 result or "",
             )
             if shown and path.casefold() == source.path.casefold():

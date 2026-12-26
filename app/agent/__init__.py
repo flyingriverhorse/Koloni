@@ -69,7 +69,7 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.browser_mixin import BrowserMixin
+from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import CandidatesMixin
@@ -305,6 +305,7 @@ from app.teams.roles import (
 from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
+from app.toolbox.arguments import unknown_arguments
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
     BACKLOG_TOOLS,
@@ -2987,8 +2988,10 @@ class AgentRunner(
             self._set_call(ctx.cid, call_id, arguments=read.arguments)  # (its row is read too)
         self._set_call(ctx.cid, call_id, status="running", started_at=now())
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
+        odd = ""
         try:
             args = self._refuse_call(ctx, call_id, request)
+            odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
             if request.name in READ_TOOLS:
                 output = _kept_framed(
@@ -3034,6 +3037,8 @@ class AgentRunner(
         if outside and self._orders(ctx, *outside, call_id=call_id):
             output = f"{injection.NOTE}\n{output}"
         output = self._counted(ctx, call_id, request, status, output)
+        if UNDER_STEP not in output:  # (the page reads its picture off the result's end)
+            output += odd
         # A secret given this turn is not read back another way either - out of a file a
         # command wrote it into. shortcut: hidden after a long line was cut
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.

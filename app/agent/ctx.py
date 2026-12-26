@@ -12,7 +12,7 @@ import contextlib
 import json
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -130,6 +130,8 @@ class Ctx:
     # The part of the project it works in, as the map has it ("core/"): its
     # commands run there unless they say, and it is told the part's AGENTS.md. None: the whole.
     part: str | None = None
+    # The arguments of the tools it was last offered, by the tool's name (`arguments_of`).
+    arguments: dict[str, list[str]] = field(default_factory=dict, compare=False)
 
     @property
     def own_check(self) -> bool:

@@ -72,6 +72,7 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
+from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
@@ -407,6 +408,7 @@ class NativeMixin:
         self._wish_read(ctx)
         offered = self._offered(ctx, given, always=True, show=show)
         offered += [] if ro or reads else self._servers_offered(ctx)
+        ctx.arguments.update(arguments_of(offered))
         off = self._off()
         withheld = tuple(
             what
