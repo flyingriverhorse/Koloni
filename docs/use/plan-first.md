@@ -42,8 +42,13 @@ design is on its card. To ask first, and to put it there, is what the Orchestrat
 3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox, and the plan's text above
    leaves them to the card until you decide. Uncheck one to leave it out. **Add something
    to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
-   checkboxes and is approved as a whole. On **Work** the card has the steps, and the rest under **Read the whole plan** over them; a long
-   plan scrolls inside the card, and its buttons stay in sight.
+   checkboxes and is approved as a whole. On **Work** the card has the steps, and over them
+   what else the plan says: open where it is short, else under **Read the whole plan**. A long plan scrolls inside the card, and its
+   buttons stay in sight.
+
+    Does the plan ask you something? A paragraph with a question in it always stands open, here and in the chat, also where the text
+    around it or **Details** is folded. Answer it in **Add something to do or to look at…** (a plan with checkboxes has it), in the text
+    with **Edit**, or with **Reject** and your words.
 4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
    Orchestrator gets the whole plan with its details, the steps it must not do, and your lines in your own words. **Edit** lets you change
    the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one. The chat's next
@@ -52,8 +57,8 @@ design is on its card. To ask first, and to put it there, is what the Orchestrat
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
-If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. Over the monthly
-budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. What you had typed on it
+is then in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
 
 Which changes the Orchestrator makes itself, and which go to a sub-agent, is set by its own
 [Tools tiles](../agents/roles.md#a-roles-panel).

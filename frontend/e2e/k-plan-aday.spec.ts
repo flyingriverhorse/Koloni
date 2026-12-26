@@ -32,14 +32,12 @@ test('/candidates 2 with Plan first on: two plans read, one plan to approve, its
   await expect(chat.getByText('2 of 2 plan candidates reported')).toBeVisible()
   await expect(chat.getByText("I take Coder 2's plan")).toBeVisible()
   expect(existsSync(FILE)).toBe(false)
-  // On Work the same card (0.2.4): its steps once, as boxes, the rest folded, its buttons in sight in a low window and on
+  // On Work the same card (0.2.4): its steps once, as boxes, what else it says over them, its buttons in sight in a low window and on
   // a phone; a line half typed on it is there after another page, and goes with Approve.
   await rail(page, 'Work').click()
   const there = await waitingCard(page, /^Plan: Orchestrator asks/)
   await expect(there.getByRole('checkbox')).toHaveCount(2)
   await expect(there.getByText('Read it back.')).toHaveCount(1)
-  await expect(there.getByText("I take Coder 2's plan")).toBeHidden()
-  await there.getByText('Read the whole plan').click()
   await expect(there.getByText("I take Coder 2's plan")).toBeVisible()
   const add = there.getByRole('textbox', { name: 'Add to the plan' })
   await add.fill('Say so when it is there')

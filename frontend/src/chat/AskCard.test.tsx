@@ -275,3 +275,18 @@ test('an answer half written is there after another page', async () => {
   expect(within(card()).getByLabelText('Your answer')).toHaveValue('strict, but')
   expect(radio('Answer in your own words')).toBeChecked()
 })
+
+test('a newer message over a plan: what was added to it moves to the message box; the why stays with its Reject', () => {
+  resetStoreForTests()
+  const plan = { text: '1. a\n2. b', status: 'proposed' as const, model_id: null, strongest: false }
+  const conv = convState({ runs: [run('p', 'completed', { plan_turn: true, plan })] })
+  const chat = conv.conversation.id
+  useApp.getState().setDraft(`card:${chat}:p:add`, 'the phone too', true)
+  useApp.getState().setDraft(`card:${chat}:p:why`, 'too long', true)
+  const { rerender } = draw(conv)
+  expect(useApp.getState().drafts[chat] ?? '').toBe('')
+  const newer = { ...conv, runs: [...conv.runs, run('r2', 'running')] }
+  rerender(<AskCard conv={newer} open tab="Chat" onAnswer={vi.fn(async () => {})} />)
+  expect(useApp.getState().drafts[chat]).toBe('the phone too')
+  expect(useApp.getState().drafts[`card:${chat}:p:why`]).toBe('too long')
+})

@@ -386,8 +386,14 @@
   background: linear-gradient(transparent, var(--shelf-far) 10px);
 }
 
-.wk-card .plan-long .card-more {
-  margin-bottom: 6px;
+.wk-card .plan-long {
+  text-align: left;
+}
+
+.wk-card .plan-long > :is(.markdown:not(:empty), .card-more) {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto 8px;
 }
 
 .wk-card .question-options > .btn {

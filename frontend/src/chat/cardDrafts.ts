@@ -47,17 +47,22 @@ export function overCards(state: ConvState): string[] {
 
 /** What is left on the cards of the open chat that are over goes to its message box. */
 export function keepOver(conv: ConvState | null) {
-  if (conv) for (const card of overCards(conv)) toBox(conv.conversation.id, card)
+  if (!conv) return
+  const chat = conv.conversation.id
+  for (const card of overCards(conv)) toBox(chat, card)
+  // (A plan a newer message left behind can only be rejected: its other boxes are gone from its card.)
+  for (const run of conv.runs.slice(0, -1))
+    if (run.plan?.status === 'proposed') for (const field of ['edit', 'add']) toBox(chat, run.id, false, field)
 }
 
 /**
  * A card is over: what was typed on it and not sent goes after what is in its chat's message box, what was pasted still
- * marked as pasted. Whether there was any. `refused`: the answer it was sent with was not taken.
+ * marked as pasted. Whether there was any. `refused`: the answer it was sent with was not taken. `field`: that box alone.
  */
-export function toBox(chat: string, card: string, refused = false): boolean {
+export function toBox(chat: string, card: string, refused = false, field = ''): boolean {
   const { drafts, setDraft } = useApp.getState()
   const left = Object.keys(drafts).filter(
-    key => key.startsWith(cardKey(chat, card)) && drafts[key].trim() && (refused || !onWay.has(key)),
+    key => key.startsWith(cardKey(chat, card, field)) && drafts[key].trim() && (refused || !onWay.has(key)),
   )
   for (const key of left) {
     append(chat, key)

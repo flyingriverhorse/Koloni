@@ -6,6 +6,7 @@ import type { OwnCommand, Provider, Role } from '../api/types'
 import { ModelPicker } from '../models/ModelPicker'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, convState, question, run } from '../test-fixtures'
+import { toBox } from './cardDrafts'
 import { Composer } from './Composer'
 
 // The drafts are kept in the store (slice 36): one test's is not the next one's.
@@ -273,6 +274,19 @@ test('what was written while a message was going is not cleared when it has gone
   await act(async () => done())
   expect(onSend).toHaveBeenCalledWith('first', false)
   expect(screen.getByLabelText('Message')).toHaveValue('first and more')
+})
+
+test('a card’s words that came under the message while it was going stay, and what was sent is cleared', async () => {
+  let gone = () => {}
+  const onSend = vi.fn(() => new Promise<undefined>(resolve => (gone = () => resolve(undefined))))
+  const { setDraft } = useApp.getState()
+  render(<Composer {...props} scope="c" onSend={onSend} />)
+  await userEvent.type(screen.getByLabelText('Message'), 'hello there{Enter}')
+  setDraft('card:c:q:', 'say push', false)
+  act(() => void toBox('c', 'q'))
+  await act(async () => gone())
+  expect(screen.getByLabelText('Message')).toHaveValue('say push')
+  expect(useApp.getState().pastes.c).toEqual([[0, 8]])
 })
 
 test('before there is a conversation, a draft is the project’s: another project has its own', async () => {

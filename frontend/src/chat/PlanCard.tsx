@@ -5,9 +5,9 @@ import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { cardKey, carry, useCardDraft } from './cardDrafts'
-import { PlanText } from './PlanWords'
+import { Asked, PlanText } from './PlanWords'
 import { PlanAdd, PlanSteps, usePlanSteps } from './PlanSteps'
-import { plannedBy, unlisted } from './planText'
+import { askedIn, isShort, planSteps, planParts, plannedBy, unlisted } from './planText'
 
 interface Props {
   /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
@@ -39,22 +39,30 @@ const folded = (name: ReactNode, text: string) => (
 )
 const whole = (plan: Plan) => folded(<>The {nameOf(plan)}</>, plan.text)
 
-/** Where the card stands alone: what its boxes do not say, folded - named, where it may be more to do -, else all of it. */
+/** Where the card stands alone: what its boxes do not say, open where it is short. A long one, or one with the steps in
+ *  it, is folded - named, where it may be more to do - under what it asks. No boxes: all of it. */
 function Alone({ plan, steps }: { plan: Plan; steps: Steps | null }) {
-  if (!steps?.has)
+  const rest = steps?.has ? unlisted(plan.text) : plan.text
+  if (!rest) return null
+  if (!steps?.has || (rest !== plan.text && isShort(rest)))
     return (
       <div className="markdown">
-        <PlanText>{plan.text}</PlanText>
+        <PlanText waits>{rest}</PlanText>
       </div>
     )
-  const rest = unlisted(plan.text)
-  if (!rest) return null
-  return folded(
+  return (
     <>
-      Read the whole {nameOf(plan)}
-      {!steps.covers && ': it says more than its steps'}
-    </>,
-    rest,
+      <div className="markdown">
+        <Asked>{askedIn(rest, planSteps(planParts(plan.text).plain) ?? [])}</Asked>
+      </div>
+      {folded(
+        <>
+          Read the whole {nameOf(plan)}
+          {!steps.covers && ': it says more than its steps'}
+        </>,
+        rest,
+      )}
+    </>
   )
 }
 
@@ -99,7 +107,7 @@ export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: 
     <>
       {own && !alone && above && (
         <div className="msg msg-assistant markdown">
-          <PlanText>{above}</PlanText>
+          <PlanText waits>{above}</PlanText>
         </div>
       )}
       <Proposed plan={plan} stale={stale} alone={alone} chat={chat} run={run.id} onDecide={onDecide} />

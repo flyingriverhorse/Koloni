@@ -1088,7 +1088,9 @@ export function MessageList({
     ) : run?.plan_turn && !planWords(message, run) ? null : (
       <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
         {run?.plan_turn ? (
-          <PlanText written={message.status === 'complete'}>{planWords(message, run)}</PlanText>
+          <PlanText written={message.status === 'complete'} waits={run.plan?.status === 'proposed'}>
+            {planWords(message, run)}
+          </PlanText>
         ) : (
           <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
         )}

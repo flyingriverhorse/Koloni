@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import { resetStoreForTests, useApp } from '../state/store'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
-import { planParts, planSteps, unlisted } from './planText'
+import { askedIn, planParts, planSteps, unlisted } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -258,14 +258,12 @@ test.each([
   ['a plan turn', true],
   ['asked for in words', false],
 ])(
-  '%s: without its answer (Work) the card holds the plan: its steps once, as boxes, the rest folded',
+  '%s: without its answer (Work) the card holds the plan: its steps once, as boxes, a short rest open',
   (_, plan_turn) => {
     const { rerender } = render(<PlanCard alone run={{ ...four, plan_turn }} onDecide={vi.fn()} />)
-    const plan = () => screen.getByText('Read the whole plan').closest('details')
-    expect(plan()).not.toHaveAttribute('open')
-    expect(plan()).toHaveTextContent('Risks: none.')
-    expect(plan()?.querySelector('li')).toBeNull()
-    expect(screen.getAllByText(/Risks: none/)).toHaveLength(1)
+    expect(screen.getByText(/Risks: none/)).toBeVisible()
+    expect(screen.queryByText(/^Read the whole plan/)).toBeNull()
+    expect(screen.getAllByText(/Add the dark colours/)).toHaveLength(1)
     rerender(
       <PlanCard
         alone
@@ -311,14 +309,14 @@ test.each([
   expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toEqual({ line: `1. ${words}`, title, detail })
 })
 
-test('where a heading may say more to do than the boxes, the fold says so (Work)', () => {
+test('what a heading says beside the boxes stands open; step headings, which stand in the text, are folded (Work)', () => {
   const card = (text: string) => (
     <PlanCard alone key={text} run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />
   )
   const { rerender } = render(card('## 1. Clean up\nDrop it.\n## 2. Work\n1. Read it\n2. Mend it'))
   expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-  const more = screen.getByText('Read the whole plan: it says more than its steps').closest('details')
-  expect(more).toHaveTextContent('Drop it.')
+  expect(screen.getByText('Drop it.')).toBeVisible()
+  expect(screen.queryByText(/^Read the whole plan/)).toBeNull()
   rerender(card('## Step 1: Read it\n## Step 2: Mend it'))
   expect(screen.getAllByRole('checkbox')).toHaveLength(2)
   expect(screen.getByText('Read the whole plan').closest('details')).not.toHaveAttribute('open')
@@ -345,12 +343,75 @@ test('what stands under the exact line ## Details is folded; its lists are no st
   expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(told)
 })
 
-test('on Work the short words are folded, the details folded in them', () => {
+test('on Work the short words stand open, the details folded under them', () => {
   render(<PlanCard alone run={{ ...four, plan: { ...four.plan!, text: parted } }} onDecide={vi.fn()} />)
-  const more = screen.getByText('Read the whole plan: it says more than its steps').closest('details')
-  expect(more).toHaveTextContent('You will have a dark page.')
-  expect(more).toHaveTextContent('theme.ts')
-  expect(screen.getByText('Details').closest('details')).not.toHaveAttribute('open')
+  expect(screen.getByText('You will have a dark page.')).toBeVisible()
+  const details = screen.getByText('Details').closest('details')
+  expect(details).not.toHaveAttribute('open')
+  expect(details).toHaveTextContent('theme.ts')
+})
+
+const LONG = 'It keeps what was typed when the page is left, and says so. '.repeat(12).trim()
+const ASK = 'Should a gift card cover the amount including tax? If you do not answer, I will say yes.'
+const atWork = (text: string) =>
+  render(<PlanCard alone run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />)
+
+test('a long rest with a question: the question stands open over its fold, no other part of it (Work)', () => {
+  atWork(`${LONG}\n\n1. Add it\n2. Test it\n\n${ASK}\n\n- one page\n- or all of them？`)
+  const fold = screen.getByText('Read the whole plan').closest('details')!
+  expect(fold).not.toHaveAttribute('open')
+  expect(fold).toHaveTextContent('It keeps what was typed')
+  const open = (text: RegExp) => screen.getAllByText(text).filter(one => !fold.contains(one))
+  expect(open(/gift card/)).toHaveLength(1)
+  expect(open(/or all of them/)).toHaveLength(1)
+  expect(open(/one page/)).toEqual([])
+  expect(open(/It keeps/)).toEqual([])
+  expect(open(/Add it/)).toHaveLength(1) // (its box)
+})
+
+test('a long rest with no question: folded, nothing of it open (Work)', () => {
+  atWork(`${LONG}\n\n1. Add it\n2. Test it`)
+  expect(screen.getAllByText(/It keeps/)).toHaveLength(1)
+  expect(screen.getByText('Read the whole plan').closest('details')).toHaveTextContent('It keeps')
+})
+
+test('no steps at all: the plan stands open, and what its details ask', () => {
+  atWork(`${LONG}\n\n## Details\n\ntheme.ts\n\n${ASK}`)
+  expect(screen.getByText(/It keeps/)).toBeVisible()
+  const details = screen.getByText('Details').closest('details')!
+  expect(screen.getAllByText(ASK).filter(one => !details.contains(one))).toHaveLength(1)
+  expect(screen.getAllByText('theme.ts').every(one => details.contains(one))).toBe(true)
+})
+
+test('in the chat the details’ question stands open too, while the plan waits', () => {
+  const run = (status: 'proposed' | 'approved') => ({
+    ...four,
+    plan_turn: false,
+    plan: { ...four.plan!, status, text: `${parted}\n\n${ASK}` },
+  })
+  const { rerender } = render(<PlanCard run={run('proposed')} onDecide={vi.fn()} />)
+  const details = screen.getByText('Details').closest('details')!
+  expect(screen.getAllByText(ASK).filter(one => !details.contains(one))).toHaveLength(1)
+  rerender(<PlanCard run={run('approved')} onDecide={vi.fn()} />)
+  expect(screen.getAllByText(ASK)).toHaveLength(1)
+})
+
+test.each([
+  ['a paragraph', 'Fine.\nOne page\nor all?\n\nRisk: none.', ['Fine.\nOne page\nor all?']],
+  ['a list line alone', '- a.py\n  3. which theme؟\n- b.py', ['3. which theme؟']],
+  ['a block of code', 'So:\n```ts\na ? b : c\n```\nDone.', []],
+  ['code in one line', 'It reads `a ? b : c` and ``x ` ?``.', []],
+  ['a line that starts with code', '```a``` it is\n\nWhich?', ['Which?']],
+  ['a link’s address', 'See [the page](https://a.b/c?d=(e)?f) and https://a.b/?q=1, <https://a.b/?q>.', []],
+  ['a link’s words', '[Which one?](https://a.b/c)', ['[Which one?](https://a.b/c)']],
+  ['after a bare address', 'Is it https://a.b/c?', ['Is it https://a.b/c?']],
+])('what a plan asks: %s', (_, text, asked) => {
+  expect(askedIn(text)).toEqual(asked)
+})
+
+test('what a plan asks under a step is said, the step itself is its box', () => {
+  const text = '1. Add it?\n   - in theme.ts, or in both?\n2. Test it'
+  expect(askedIn(text, planSteps(text)!)).toEqual(['- in theme.ts, or in both?'])
 })
 
 test.each([
