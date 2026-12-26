@@ -81,9 +81,13 @@ def test_a_commands_file_is_nobodys_only_while_another_chat_is_at_work(
     seen.touch()
     snap = wait_run(client, *one, timeout=LONG)
     end.touch()
-    assert landed(wait_run(client, *other, timeout=LONG)) == (
-        [f"{BESIDE_LANDED}: a.py and run1.log: +2 −0 in all."] if other_ends == "last" else []
-    )
+    # (both found by one look: in either order)
+    either = [
+        f"{BESIDE_LANDED}: {two}: +2 −0 in all."
+        for two in ("a.py and run1.log", "run1.log and a.py")
+    ]
+    theirs = landed(wait_run(client, *other, timeout=LONG))
+    assert theirs in ([[one] for one in either] if other_ends == "last" else [[]])
     assert landed(snap) == [
         f"In the project: a.py (+1 −0). {BESIDE_LANDED}: run1.log (+1 −0)."
         if other_ends == "last"
