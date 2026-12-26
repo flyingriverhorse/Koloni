@@ -1438,6 +1438,7 @@ class LoopMixin:
         created = self._record_calls(ctx, message_id, requests)
         calls = [(made[0], request) for made, request in zip(created, requests, strict=True)]
         calls.sort(key=lambda one: one[1].name != "agree_first")
+        self._just_read[ctx.agent_id] = set()  # (a write beside a read was composed before it)
         at = 0
         while at < len(calls):
             group = [calls[at]]

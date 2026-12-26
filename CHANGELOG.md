@@ -165,6 +165,9 @@ How to write an entry (every release looks the same):
 - **CLIs**: agy at Full auto on Windows no longer says that Python is not installed where only its sandbox hides the `py` launcher. It is told to use the project's `.venv` or a `python.exe` by its full path.
 - **CLIs**: a commit agy makes itself, run **Native**, carries your name and e-mail also where only your own `~/.gitconfig` has them.
 - **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
+- **Agents**: an agent no longer writes a whole file over what others added to it. Seen live: an Orchestrator read a file in one answer, two other chats added to it, and its next answer wrote the file from memory; their functions and tests were gone and nothing said so. Now `write_file` over a file the agent has not read to its end in this answer is refused, with the word to read it first, or to change it with `edit_file`, which is as before. A new or empty file is written at once. So to replace a file whole, one with secrets such as `.env` too, its model reads it first. A CLI's own write tools (**Native**) are not changed by this.
+- **Chat**: **Reject** on a plan or a design reaches the Orchestrator. The chat's next answer is told that you turned it down, and your reason in your own words, on every model and CLI. Before, the reason was only kept on the card: "show it again with that fixed" brought the same plan. A key in the reason is hidden.
+- **Agents**: the findings of an agent whose role you named "Orchestrator" can be handed to another agent by that name. Before, the name was read as the chat's own Orchestrator there.
 
 ### Security
 
