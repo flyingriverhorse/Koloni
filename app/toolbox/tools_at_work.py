@@ -517,6 +517,7 @@ NOTE_MODEL_SCHEMA = _fn(
     ["model", "note", "quote"],
 )
 MODEL_NOTED = "Kept as the note on that model. The chat says so, and the user can undo it."
+MODEL_NOTED_ALREADY = "That is the note on that model already, word for word: nothing to do."
 MODEL_NOTED_OVER = (
     " It replaced {was}. If any of that still holds, call again with both in one note."
 )

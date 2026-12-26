@@ -5,7 +5,13 @@ import pytest
 
 from app.llm.model_notes import IN_PLACE_OF, NOTED
 from app.llm.providers import MAX_MODEL_NOTE
-from app.toolbox.tools_at_work import MODEL_NOTED_OVER, NOT_THEIRS, NOTE_MODEL_SCHEMA, OWN_SENTENCE
+from app.toolbox.tools_at_work import (
+    MODEL_NOTED_ALREADY,
+    MODEL_NOTED_OVER,
+    NOT_THEIRS,
+    NOTE_MODEL_SCHEMA,
+    OWN_SENTENCE,
+)
 from tests.test_chat_flow import not_the_users, text
 from tests.test_claim_scenarios import ORIGIN
 from tests.test_spawn import begin, call, step
@@ -82,8 +88,10 @@ def test_the_note_is_on_every_provider_that_lists_the_model_and_undo_gives_back_
 def test_a_second_wish_joined_to_the_first_and_undone_step_by_step(team, wait_run, project_dir):  # noqa: F811
     first, second = "never for tests", "always for the README"
     both = f"{first}; {second}"
-    # (The second wish takes the first's place; told so, the Orchestrator writes both.)
-    script = [ask(note=first), text("ok"), ask(note=second), ask(note=both), text("ok")]
+    # (The second wish takes the first's place; told so, the Orchestrator writes both - and once
+    # more, seen live: no second line, no Undo of nothing.)
+    again = [ask(note=second), ask(note=both), ask(note=both), text("ok")]
+    script = [ask(note=first), text("ok"), *again]
     client, _default, _fast = team(script)
     client.headers["Origin"] = ORIGIN
     cid, run_id = begin(client, project_dir, content=SAID)
@@ -93,7 +101,8 @@ def test_a_second_wish_joined_to_the_first_and_undone_step_by_step(team, wait_ru
     lines = [m for m in snap["messages"] if m["role"] == "koloni"]
     told_it = [c["result"] for c in snap["tool_calls"] if c["name"] == "note_model"]
     assert [", in place of " in m["content"] for m in lines] == [False, True, True]
-    assert ["It replaced" in result for result in told_it] == [False, True, True]
+    assert ["It replaced" in result for result in told_it] == [False, True, True, False]
+    assert told_it[3] == MODEL_NOTED_ALREADY
     assert told_it[1].endswith(MODEL_NOTED_OVER.format(was=f'"{first}"'))
     assert notes(client) == {"Fast": both}
     undone = [f"/api/tiers/notes/{m['id']}/undo" for m in lines]

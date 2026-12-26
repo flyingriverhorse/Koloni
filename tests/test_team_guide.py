@@ -293,7 +293,7 @@ def test_the_limits_themselves_are_allowed(client):
         client,
         note="x" * 300,
         only_listed=True,
-        models=[{"name": "n" * 200, "note": "y" * 120}, *({"name": f"m{i}"} for i in range(29))],
+        models=[{"name": "n" * 200, "note": "y" * 240}, *({"name": f"m{i}"} for i in range(29))],
     )
     assert made.status_code == 201, made.text
     assert len(made.json()["models"]) == 30 and made.json()["only_listed"] is True

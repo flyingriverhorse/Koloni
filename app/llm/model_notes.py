@@ -21,17 +21,20 @@ class Changed(ValueError):
 def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, dict, str]:
     """`note`, from the user's `sentence`, as the note of `model` on every provider that lists it.
     Returns KOLONİ's line for the chat, what its Undo needs (`Message.blocks`) and the other notes
-    it took the place of, each once ("": none). ValueError says why not. Not committed."""
+    it took the place of, each once ("": none) - all empty where it stands already, word for word.
+    ValueError says why not. Not committed."""
     kept = _line(preference_words.kept_line(note), MAX_MODEL_NOTE, "a model's note")
     if kept is None:
         raise ValueError("the note is empty")
     before, where, gone = {}, [], {}
     providers = list_providers(session)
+    stands = True
     for one in providers:
         for row in one.models or []:
             if row["name"] == model:
                 # (Said again, the same note: Undo takes it away, it does not put it back.)
                 before[one.id] = None if row.get("note") == kept else row.get("note")
+                stands = stands and row.get("note") == kept
                 where.append(shown_name(one.name))
                 if before[one.id]:
                     gone.setdefault(quoted(before[one.id]), []).append(where[-1])
@@ -42,6 +45,8 @@ def write(session: Session, model: str, note: str, sentence: str) -> tuple[str, 
             f"no provider lists a model named {quoted(model)}. Listed for agents: {listed}. One "
             "that is not there is added first, by the user, on the Models page"
         )
+    if stands:  # (said again, everywhere the same: nothing to write, or to undo)
+        return "", {}, ""
     _put(session, model, dict.fromkeys(before, kept))
     line = NOTED.format(
         model=model,

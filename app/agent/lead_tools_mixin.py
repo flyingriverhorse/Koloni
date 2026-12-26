@@ -57,6 +57,7 @@ from app.toolbox.tools_at_work import (
     KEPT_HERE_TOLD,
     LINE_MOST,
     MODEL_NOTED,
+    MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
@@ -636,6 +637,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
                 line, before, was = model_notes.write(session, model.strip(), note, sentence)
             except ValueError as exc:
                 raise ToolError(str(exc)) from None
+            if not line:
+                return MODEL_NOTED_ALREADY
             told = Message(
                 conversation_id=ctx.cid,
                 run_id=ctx.run_id,
