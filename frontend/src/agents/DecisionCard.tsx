@@ -62,7 +62,7 @@ export function DecisionCard({
           <button
             type="button"
             className="btn btn-small btn-primary"
-            disabled={busy || off}
+            disabled={busy || off || confirm.asking}
             onClick={() => decide('approve')}
           >
             <Check size={13} />
@@ -75,7 +75,7 @@ export function DecisionCard({
             type="button"
             className="btn btn-small"
             title={other.title}
-            disabled={busy || off}
+            disabled={busy || off || confirm.asking}
             onClick={() => decide(other.onDecide)}
           >
             {other.label}
@@ -86,14 +86,14 @@ export function DecisionCard({
           className="btn btn-small"
           disabled={busy || off}
           onClick={() =>
-            sure ? confirm.ask(sure, `${reject} it`, () => void decide('reject'), 'Keep it') : decide('reject')
+            sure ? confirm.ask(sure, `${reject} it`, () => void decide('reject'), 'Keep it', true) : decide('reject')
           }
         >
           <X size={13} />
           {reject}
         </button>
       </div>
-      {confirm.shown()}
+      {confirm.shown(undefined, busy || off)}
       {more && <CardMore>{more}</CardMore>}
       {error && (
         <div role="alert" className="alert">
