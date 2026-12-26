@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
@@ -393,6 +393,60 @@ test.each([
   await settle()
   expect(server.messages().map(body => body.content)).toEqual(goes ? ['Run it.'] : ['Run it.', 'Then push.'])
   expect(useApp.getState().drafts).toEqual(goes ? { c: 'Then push.' } : {})
+})
+
+// (Another page in the chat's place, as Chats or Work is: the panel goes, and with it what tells it of another chat.)
+test.each([
+  ['Work, and stays with this chat: it goes there', false, false],
+  ['Chats, and opens another chat: it waits in the box of its own', true, false],
+  ['Chats, Talk pressed again before, and opens another chat: it waits in the box of its own', true, true],
+])('what End left to send, where the user goes to %s', async (_, goes, again) => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages') && !server.messages().length) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  if (again) {
+    await userEvent.click(button())
+    await settle()
+  }
+  cleanup()
+  if (goes) show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  const sent = server.requests.filter(one => one.path.endsWith('/messages')).map(one => one.path)
+  expect(sent).toEqual(Array(goes ? 1 : 2).fill('/conversations/c/messages'))
+  // Back in the chat, its box holds what was not sent.
+  show(opened)
+  render(<ChatPanel />)
+  await settle()
+  expect(screen.getByLabelText('Message')).toHaveValue(goes ? 'Then push.' : '')
+})
+
+test('left before its first message made the chat, what End left to send goes into no other', async () => {
+  let answer = () => {}
+  const send = vi.fn(async () => {
+    await new Promise<void>(resolve => (answer = resolve))
+    return null
+  })
+  useApp.setState({ conv: null, projectId: 'p', send })
+  render(<ChatPanel />)
+  await userEvent.click(button())
+  await settle()
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  cleanup()
+  show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(useApp.getState().drafts).toEqual({ 'new in p': 'Then push.' })
 })
 
 test('an answer does not begin to be read over the user, who goes on: the next one covers both, and is read alone', async () => {

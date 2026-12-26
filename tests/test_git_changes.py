@@ -272,6 +272,51 @@ def test_a_file_in_a_folders_place_brings_none_of_the_folders_lines(client, repo
         assert "folder of the same name" in answer.json()["detail"], ref
 
 
+def test_a_small_change_in_a_large_file_is_shown_by_its_parts(client, repo, monkeypatch):
+    lines = [f"line {n} of a file over the limit\n" for n in range(12_000)]
+    (repo / "big.txt").write_text("".join(lines))
+    run(repo, "add", "big.txt")
+    run(repo, "commit", "-q", "-m", "big")
+    run(repo, "switch", "-q", "-c", "other")
+    lines[100], lines[9_000] = "first change\n", "second change\n"
+    (repo / "big.txt").write_text("".join(lines))
+    base = f"/api/projects/{_project(client, repo)}/changes/diff"
+    asked = []
+    said = git._said
+    monkeypatch.setattr(git, "_said", lambda *a, **k: asked.append(a) or said(*a, **k))
+
+    def shown(**at):
+        answer = client.get(base, params={"path": "big.txt", **at})
+        assert answer.status_code == 200, (at, answer.text)
+        heads = [one for one in answer.json()["diff"].splitlines() if one.startswith("@@")]
+        assert [one.split(" @@")[0] for one in heads] == ["@@ -98,7 +98,7", "@@ -8998,7 +8998,7"]
+        assert "+second change" in answer.json()["diff"]
+
+    shown()
+    shown(side="worktree")
+    run(repo, "add", "big.txt")
+    shown(side="staged")
+    run(repo, "commit", "-q", "-m", "small change")
+    sha = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "main")
+    shown(ref=sha)
+    shown(ref="refs/heads/other")
+    # Under the limit: whole, and asked for once.
+    (repo / "hello.py").write_text("print('bye')\n")
+    asked.clear()
+    assert client.get(base, params={"path": "hello.py"}).status_code == 200
+    assert len([a for a in asked if "diff" in a]) == 1
+    # All of it changed: too large by its parts too. So is a new one git does not have.
+    (repo / "big.txt").write_text("".join(f"other {one}" for one in lines))
+    (repo / "new.txt").write_text("".join(lines))
+    for path in ("big.txt", "new.txt"):
+        answer = client.get(base, params={"path": path})
+        assert (answer.status_code, answer.json()["detail"]) == (
+            413,
+            "too large to show: over 256 KB",
+        )
+
+
 def test_a_name_that_is_no_plain_text_is_refused_in_words_not_an_empty_diff(client, repo):
     blob = run(repo, "rev-parse", "HEAD:hello.py").strip()
     stream = (

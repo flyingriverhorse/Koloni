@@ -455,6 +455,6 @@ A program that runs as administrator is not used, nor is a locked screen.
 
 - The canvas is drawn from the record each time: positions you moved are not saved.
 - Desktop notifications on macOS and Linux were tried with stand-ins only.
-- The agents' browser starts Chrome or Edge from a Mac's Applications folders. Nobody has tried it on a Mac yet.
+- The agents' browser starts Chrome or Edge from a Mac's Applications folders. It runs in the tests on GitHub's Macs with Chrome; Edge there is not tried.
 - macOS, Linux and the Docker image are tested less than Windows. See
   [Install](../getting-started/install.md#how-well-each-system-is-tested).
