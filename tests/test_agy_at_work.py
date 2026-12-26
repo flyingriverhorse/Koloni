@@ -17,7 +17,7 @@ from app.llm.agy_words import Words
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_agy import AgyClient
 from tests.conftest import scaled
-from tests.test_agy_agent import agy_app, start  # noqa: F401  (a fixture)
+from tests.test_agy_agent import FAKE, agy_app, start  # noqa: F401  (a fixture)
 from tests.test_agy_session import koloni
 from tests.test_long_command import notes, slow  # noqa: F401  (a fixture)
 from tests.test_outlive_scenarios import until_true
@@ -127,7 +127,8 @@ def test_an_agents_report_is_read_in_the_same_answer_too(agy_app, project_dir, t
     script = [opens, *held(go, {"say": "read it"}, {"say": "done"})]
     client, cid, run_id, gates = with_agents(agy_app, project_dir, script, mode="native")
     runner = client.app.state.runner
-    until(client, cid, lambda _s: agy_app.record().get("hooks"))
+    # (At its command: at spawn_agent already, the report could be read before anyone looks.)
+    until(client, cid, lambda _s: "ping" in json.dumps(agy_app.record().get("hooks")))
     gates["Coder"].release()
     until_true(lambda: any(runner._on_way.values()), 30)
     go.write_text("", encoding="utf-8")
@@ -245,6 +246,7 @@ def test_agy_is_started_with_that_name_in_the_project(
 
 def test_a_model_it_lists_once_a_level_is_offered_once_and_takes_the_level_chosen(
     agy_app,  # noqa: F811
+    tmp_path,
 ):
     levels = ("low", "medium", "high")
     names = [f"gemini-4-hydrogen-{level}" for level in levels]
@@ -257,7 +259,8 @@ def test_a_model_it_lists_once_a_level_is_offered_once_and_takes_the_level_chose
     # (one saved with its level stays; one listed at a single level is taken as it is named)
     alone = ["gemini-3.1-pro-high", "claude-sonnet-4.6", "gemini-3.8-flash-medium"]
     assert sorted(offered) == sorted([names[2], "gemini-4-hydrogen", *alone])
-    cli = AgyClient(None, "gemini-4-hydrogen", reads=False)
+    fake = {"launcher": FAKE, "env": {"FAKE_AGY_PLAN": str(tmp_path / "plan.json")}}
+    cli = AgyClient(None, "gemini-4-hydrogen", reads=False, **fake)
     assert asyncio.run(cli.info()).efforts == (*levels, "xhigh")
     line = cli._leveled(cli._agy_arguments(), "high")
     assert line[line.index("--effort") + 1] == "high"
