@@ -327,8 +327,8 @@ offered these tools.
 - **A program copied into the project** counts as the chat's own. A browser copied there and started with your profile is
   used unasked, but for its pages of passwords.
 - **A password manager not on KOLONİ's list** of names is not refused. Their browser extensions are known by the page's
-  title only. Of their web pages, those of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass
-  and Keeper are known where the passwords are; of 1Password's public pages the best known ones can be used. One that
+  title only. Of their web pages, those of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass,
+  NordPass, Zoho Vault, RoboForm and Keeper are known where the passwords are; of 1Password's public pages the best known ones can be used. One that
   runs at an address of your own is not refused.
 - **A program that is not in the Start menu** (a portable browser), or on a Mac outside the Applications folders and not
   macOS' own, counts as the chat's when a command starts it. So may one whose Start menu entry starts it through a file

@@ -85,6 +85,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent's message that only looks like KOLONİ's record of a discussion now carries the note that it may hold an instruction, as any other message does.
 - **CLIs**: Codex, started only to search the web or read a page, is no longer given your computer's secret environment variables, only those of its own sign-in.
 - **CLIs**: a **Native** Claude Code sub-agent is let into the project's own package folders alone. A `.venv` or `node_modules` that is a link to another folder no longer opens that folder to it.
+- **Tools**: the web pages of NordPass, Zoho Vault and RoboForm are known as password managers: no agent looks at one or uses it ([docs](reference/known-limits.md#your-computer)).
 
 ### Removed
 
