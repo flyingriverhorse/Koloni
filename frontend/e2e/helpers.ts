@@ -701,3 +701,13 @@ export async function voiceModels(page: Page, { here = true, sound = 100 } = {})
   })
   return voice
 }
+
+/** A browser that draws by the processor says it has a graphics card: the Memory page shows its hive only with one. */
+export async function asACard(page: Page) {
+  await page.addInitScript(() => {
+    const told = WebGL2RenderingContext.prototype.getParameter
+    WebGL2RenderingContext.prototype.getParameter = function (what) {
+      return what === 0x9246 ? 'A graphics card' : told.call(this, what)
+    }
+  })
+}

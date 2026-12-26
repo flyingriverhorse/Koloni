@@ -6,9 +6,9 @@ kept, who may write it, and how you put it right.
 
 ## The page
 
-![The Memory page: a search and Add a sentence on top, the tabs Learned, Your rules and Sources, a comb with a cell for each sentence, its subject written in it, and under it the same sentences as a list; one is open and says what it rests on and what it is connected to, and the comb shows only those two cells bright](images/memory.png)
+![The Memory page: a hive before a light ground, its open cells full of honey with a folder's name and its number of sentences on each, lights in them; the chosen cell stands out in blue, with blue lines to the sentences it goes with; at the right one sentence is read, with what it rests on, Goes with, and Correct and Remove](images/memory.png)
 
-*Each cell is a sentence. The list under the comb says the same in words.*
+*The hive: a cell is a folder, a light in it a sentence. At the right you read one thing at a time.*
 
 | Tab | What is there |
 |---|---|
@@ -19,29 +19,52 @@ kept, who may write it, and how you put it right.
 **More**, at the right of the tabs, has what you seldom need: **History**, **Look at the sources again**, **Export** and
 **Linked projects…**.
 
-### The comb { #the-cells }
+### The hive { #the-cells }
 
-| Cell | Meaning |
+An open cell is a folder of the project: the one that holds the file a sentence rests on. A sentence with no file is in
+**Whole project**. The more was learned about a folder, the higher the honey in its cell stands. An open cell with no honey has no
+sentences now. The closed cells mean nothing. The hive has room for 15 places; the folders with the fewest sentences
+then share the cell **Other folders**.
+
+| Light | Meaning |
 |---|---|
-| Bright honey | Learned lately. It darkens over a month |
-| Honey with a pale rim | You wrote it |
-| Empty, with a dashed orange wall | The file it rests on changed. Agents are not given it at the start until you look |
-| Empty, with a plain wall | It rests on an agent's work that is not in the project yet. Nothing for you to do |
+| Honey | An agent learned it: bright when new, darker over a month |
+| White | You wrote it |
+| Red ring | The file it rests on changed. Agents are not given it at the start until you look |
+| Grey | It rests on an agent's work that is not in the project yet. Nothing for you to do |
 
-A cell never says that its sentence is right.
+A cell shows 42 lights at most, and says "42 of 72" where it holds more. The list beside it has them all. A light never
+says that its sentence is right.
 
-Press a cell, and its row opens. Point at a row, and its cell lights up. With the keyboard, the arrows move in the comb and Enter opens the
-row. The comb shows the newest sentences, a hundred at most and fewer on a phone; the list has all.
+| What you want | What to do |
+|---|---|
+| Turn the hive | Drag it, press **‹** or **›**, or use the left and right arrow keys |
+| Look closer | Turn the mouse wheel, or press **+** and **−**. The hive comes round until a folder is in sight. When close, drag up or down to look there |
+| Read a folder | Press its cell |
+| Read a sentence | Press its light, or its row at the right |
 
-### An open row
+A drag never opens anything. With the keyboard, Tab goes from cell to cell and Enter opens one. Everything in the hive is
+also in the list at the right, in words.
 
-Press a sentence to see what stands behind it: what was tried, the last test run and the files changed, the lines it
-rests on, and the chat it was learned in.
+??? note "A flat comb instead of the hive"
+    The hive needs a graphics card. Where the browser has none to offer, the same cells are a flat comb. It does the
+    same, but does not turn and cannot be looked at closer.
 
-**Connected to** names other sentences that share something with it: they rest on the same file, were learned in the same
+    ![The same page without a graphics card: the folders are flat cells side by side, each with its name, its number of sentences and its lights](images/memory-flat.png)
+
+### The right side
+
+It shows the whole project first: how many sentences there are, those that ask **Is this still true?**, and what was
+learned last. Press a folder, and its sentences are there; press one, and you read it. **‹** goes back. On a wide window
+only this side scrolls.
+
+An open sentence says what stands behind it: what was tried, the last test run and the files changed, the lines it
+rests on, and the chat it was learned in, with **Open its chat**. **Correct** and **Remove** stay at the bottom.
+
+**Goes with** names other sentences that share something with it: they rest on the same file, were learned in the same
 chat, or were checked with the same test command, in this order. A command that more than eight sentences share says
-nothing about any of them, so it connects none. While the row is open, only those cells stay bright. Press one to open
-it. KOLONİ reads this from its records; no model guesses it. At most eight are named.
+nothing about any of them, so it connects none. Blue lines lead to them over the hive. Press one to read it. KOLONİ reads
+this from its records; no model guesses it. At most eight are named.
 
 ## The kinds of memory
 
@@ -62,8 +85,8 @@ the Project notes 4,000.
 | What you want | What to press |
 |---|---|
 | Take back what an agent just learned | **Undo** beside **Learned: …** in the chat. What it had replaced comes back |
-| Correct a sentence | **Correct**. It is yours from then on: no agent replaces it. What was tried stays behind it, marked as the agent's words |
-| Take one out | **Remove**. **Undo** appears at the bottom of the page |
+| Correct a sentence | Open it and press **Correct**. It is yours from then on: no agent replaces it. What was tried stays behind it, marked as the agent's words |
+| Take one out | Open it and press **Remove**. **Undo** appears at the bottom of the page |
 | Say that one is right though its file changed or is gone | **Still true**. **Undo** appears at the bottom of the page |
 | Add one yourself | **Add a sentence**. It replaces your sentence on the same subject |
 | Check every source now | **More** › **Look at the sources again** |
@@ -106,8 +129,8 @@ KOLONİ keeps a fingerprint of a source's lines and compares it each time the me
 | **no source** | It points to no file |
 | **not checked here: the file is in another project** | It came from a linked project |
 
-A sentence whose source moved or changed stands first in the list. It is given to no agent at its start until you look.
-**Recall** still finds it, and says that its source changed. Open the row to see the lines as they are now. Then press
+A sentence whose source moved or changed has a red ring, and the right side asks **Is this still true?** It is given to no agent at its start until you look.
+**Recall** still finds it, and says that its source changed. Open it to see the lines as they are now. Then press
 **Still true**, **Correct** or **Remove**.
 
 **Still true** gives it to agents again. Where the page shows you the same lines in a new place, it rests on them from then
@@ -133,14 +156,14 @@ only today, is not kept. No card asks you. The chat says **Learned: …**, with 
   beside it.
 - When a new sentence is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's
   words, never your own. It keeps it only if you asked for it again or it says something else.
-- A sentence about a file names its lines. Its row says whether the agent read them, changed them, or whether KOLONİ did not
+- A sentence about a file names its lines. Opened, it says whether the agent read them, changed them, or whether KOLONİ did not
   see it look. An agent on a branch can name lines it wrote there: the sentence is given to the next chats once that work is
   in the project. Until then only **Recall** finds it, marked.
-- A sentence that reads like orders to an agent is kept, and its row says so. Agents get all of them in quotes, as data:
+- A sentence that reads like orders to an agent is kept, and says so when you open it. Agents get all of them in quotes, as data:
   never as orders, and never as your permission. No judge reads them.
 
 **You write sentences too.** Press **Add a sentence**, or **Correct** on an agent's. What you are typing in **Correct** is
-kept while a search hides the row. If an agent replaces the sentence meanwhile, the form says so and keeps your words.
+kept while you read something else; **Go on** at the top of the right side takes you back to it. If an agent replaces the sentence meanwhile, the form says so and keeps your words.
 
 **You alone write the project's rules.** A line goes in when you type it, click **This project** on a card, or press **Keep as mine** on a wish kept for this project. KOLONİ also
 writes them to `.koloni/rules.md` in the folder, so they go into git. When that file says something else, for example after
@@ -197,8 +220,8 @@ project**, **Every project** and **Not now**.
 
 The box on top searches what KOLONİ knows here.
 
-- **Typing** keeps the sentences that match and dims the other cells. Every word must match; what was tried counts too.
-  Under the comb a link says where else the words stand: in **Your rules** or in **History**.
+- **Typing** lists the sentences that match at the right and dims the other lights. Every word must match; what was tried counts too.
+  Above them a link says where else the words stand: in **Your rules** or in **History**.
 - **Search deeper**, or Enter, also looks in earlier messages and in linked projects' memory, as an agent's **Recall**
   does. Tool output is not searched.
 
@@ -258,7 +281,7 @@ Your data ([Settings](settings.md)).
 
 ## Questions
 
-**Why didn't an agent use a sentence of mine?** Its source must be unchanged: look at its cell. A sub-agent is given it
+**Why didn't an agent use a sentence of mine?** Its source must be unchanged: look at its light. A sub-agent is given it
 only when its task names every word of the subject. And a model can overlook what it was given.
 
 **Why did an agent write nothing down?** Most answers teach nothing that lasts, and a model may miss one that does. Say

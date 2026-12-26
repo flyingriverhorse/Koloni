@@ -386,7 +386,7 @@
 
 .comb-dim,
 .hive-over > .hive-name-dim {
-  filter: opacity(0.4);
+  filter: opacity(0.65);
 }
 
 #comb-glow stop {
@@ -527,6 +527,11 @@
 
 .reading h3:focus {
   outline: none;
+}
+
+/* (After what the search found.) */
+.reading > .visually-hidden + .muted {
+  margin-top: 14px;
 }
 
 .reading .sentence-title {

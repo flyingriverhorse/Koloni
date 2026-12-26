@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
-import { contrasts, openFreshConversation, OWN, rail, shot } from './helpers'
+import { asACard, contrasts, openFreshConversation, OWN, rail, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // Slice 60c: the Tools and Memory pages read at a glance - in both themes, every text at a
@@ -206,8 +206,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// Where the browser has no WebGL at all this is skipped; one that draws by the processor is told to be a card, as the
-// page would not draw with it.
+// Where the browser has no WebGL at all this is skipped.
 test('the hive in three dimensions: turned by hand and looked at closer, chosen from, and nothing of it left behind', async ({
   page,
   request,
@@ -215,12 +214,7 @@ test('the hive in three dimensions: turned by hand and looked at closer, chosen 
   test.setTimeout(120_000)
   const wrong: string[] = []
   page.on('pageerror', error => wrong.push(String(error)))
-  await page.addInitScript(() => {
-    const told = WebGL2RenderingContext.prototype.getParameter
-    WebGL2RenderingContext.prototype.getParameter = function (what) {
-      return what === 0x9246 ? 'A graphics card' : told.call(this, what)
-    }
-  })
+  await asACard(page)
   await clearMemory(request)
   await openFreshConversation(page)
   const webgl = () => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
