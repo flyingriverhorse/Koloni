@@ -170,7 +170,7 @@ Under an answer that changed files, KOLONİ says where the work is. The line com
 | "In the project: server.py (+1 −1)." | It is in your project |
 | "Not in the project yet: server.py waits on its card on Work - Merge puts it in." | It waits for you, or for the Orchestrator |
 | "Outside the project: C:\work\notes.md (+3 −0)." | A file elsewhere on your computer was written |
-| "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save, or a file a command wrote: this answer's own, or one of another chat at work in the same folder. What another chat is on record for is left out: its own line has it |
+| "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save, or a file a command wrote: this answer's own, or one of another chat at work in the same folder. What another chat is on record for is mostly left out, as its own line has it. A file can still be named here if this answer saw it before the other chat's CLI reported it. And a save of yours that the other chat has on record is told as that chat's |
 | "Nothing reached the project." | No change came in |
 
 The line is written again when kept work is taken in or discarded later.

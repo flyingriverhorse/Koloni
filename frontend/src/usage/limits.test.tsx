@@ -394,6 +394,9 @@ test('what a plan’s credits do is said: beside it, unlimited, or in use since 
   expect(using).toContain('It runs on credits: 15,476.37 left. A limit is used up, and what runs now spends them.')
   const [none] = await at(100, { balance: '0', has_credits: false, unlimited: false })
   expect(none).not.toMatch(/credits/i)
+  // said to have some, with none left: nothing goes on with them
+  const [spent] = await at(100, { balance: '0', has_credits: true, unlimited: false })
+  expect(spent).not.toMatch(/on credits/i)
 })
 
 test('how long ago a reading was made is said in minutes, hours, days, then its date', () => {

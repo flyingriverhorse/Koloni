@@ -45,7 +45,9 @@ def test_an_argument_a_tool_does_not_have_is_named_in_its_result(
     "name, args",
     [
         ("run_command", {"command": "ls"}),
-        ("spawn_agent", {"role": "Coder", "folder": "core"}),  # (taken where not offered)
+        # (taken where not offered)
+        ("spawn_agent", {"role": "Coder", "folder": "core", "tier": "fast", "why": "small"}),
+        ("spawn_agent", {"role": "Coder", "provider": "p", "model": "m"}),
         ("github__search", {"query": "x"}),  # (an MCP server's: it answers for itself)
         ("start_server", {"command": "ls", "wait": 1}),  # (never offered: not known what it has)
     ],
@@ -53,6 +55,11 @@ def test_an_argument_a_tool_does_not_have_is_named_in_its_result(
 def test_nothing_is_said_where_nothing_is_odd_or_known(name, args):
     known = {"run_command": ["command"], "spawn_agent": ["role", "task"]}
     assert unknown_arguments(name, args, known) == ""
+
+
+def test_a_tool_with_none_says_none_and_a_name_keeps_the_line_whole():
+    said = unknown_arguments("agents_at_work", {"a]b": 1}, {"agents_at_work": []})
+    assert said == '\n[KOLONİ: agents_at_work has no argument "ab"; it has: none]'
 
 
 def test_a_long_name_is_cut_and_a_few_are_said():

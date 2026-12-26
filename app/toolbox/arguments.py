@@ -2,6 +2,9 @@
 
 import json
 
+# What spawn_agent takes where it is not offered too (`_spawn_where`, `_spawn_args`).
+TAKEN_UNOFFERED = {"spawn_agent": ["folder", "provider", "model", "tier", "why"]}
+
 
 def arguments_of(schemas: list[dict]) -> dict[str, list[str]]:
     """The names of the arguments each of KOLONİ's tools among these has (`Ctx.arguments`)."""
@@ -15,11 +18,15 @@ def unknown_arguments(name: str, args: dict, offered: dict[str, list[str]]) -> s
     answers for itself)."""
     if name not in offered:
         return ""
-    # (spawn_agent's folder is taken where it is not offered too: `_spawn_where`)
-    has = [*offered[name], *(["folder"] if name == "spawn_agent" else [])]
-    odd = [json.dumps(one[:40], ensure_ascii=False) for one in args if one not in has]
+    has = [*offered[name], *TAKEN_UNOFFERED.get(name, [])]
+    # (no "]" in a name: the line is read to its first one, `_has_read`)
+    odd = [
+        json.dumps(one.replace("]", "")[:40], ensure_ascii=False) for one in args if one not in has
+    ]
     if not odd:
         return ""
     more = f" and {len(odd) - 5} more" if len(odd) > 5 else ""
     said = f"{', '.join(odd[:5])}{more}"
-    return f"\n[KOLONİ: {name} has no argument {said}; it has: {', '.join(offered[name])}]"
+    return (
+        f"\n[KOLONİ: {name} has no argument {said}; it has: {', '.join(offered[name]) or 'none'}]"
+    )

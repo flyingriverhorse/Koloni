@@ -112,6 +112,7 @@ export function balance(written: string): string {
 export function onCredits({ windows, credits }: Limits): string | null {
   const full = windows.some(w => !w.stale && w.used_percent !== null && w.used_percent >= 100)
   if (!full || !(credits?.has_credits === true || credits?.unlimited === true)) return null
+  if (!credits.unlimited && credits.balance && Number(credits.balance) === 0) return null // (said to have some: 0 left)
   const left = credits.unlimited ? 'unlimited' : credits.balance ? `${balance(credits.balance)} left` : null
   return left ? `on credits: ${left}` : 'on credits'
 }

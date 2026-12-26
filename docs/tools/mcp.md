@@ -31,7 +31,7 @@ meadow and starts nothing. One that needs a key asks for it first and says where
 | **Sentry** | Shows the errors your live app throws | A Sentry User Auth Token. It has 86 tools: turn off the ones you do not need |
 | **Mobile MCP** | Tries your app on a phone; it also installs and removes apps on it | Android tools, or a Mac with Xcode |
 | **shadcn/ui** | Finds ready-made screen parts | – |
-| **REA** | Looks inside a finished program | Node 24.22.1 or newer (22.23.4+ and 26.12.1+ do too). A large download, and almost 300 tools: turn off the ones you do not need |
+| **REA** | Looks inside a finished program | Node 22.23.4+, 24.22.1+ or 26.12.1+. A large download, and almost 300 tools: turn off the ones you do not need |
 
 Each has a fixed version. Figma's and Mobile MCP's usage reports are switched off. The search at the top finds one by
 what it does. A server that asks for an address or a key can be added again, for a second database or account.
@@ -58,8 +58,11 @@ A server reached by a web address is not accepted. A project's own `.mcp.json` i
 ## Reading its tools
 
 A new server offers nothing until its tools are read. That starts the server. If its command may download a program, KOLONİ
-shows the command and asks first; for a ready one it also shows its licence and source. Such a first start has 5 minutes, and
-the page says that it may be downloading; any other start has one minute.
+shows the command and asks first; for a ready one it also shows its licence and source.
+
+Reading an `npx`, `uvx` or Docker server has 5 minutes each time, and the page says that it may be downloading. Any other
+start has one minute. A server is read once at a time: pressed again meanwhile, the page says that it is being read already.
+KOLONİ offers at most the first 200 tools of a server; the page says so where a server may have more.
 
 - **What does it do?** looks into an `npx` or `uvx` package first. It downloads the package and reads it as text, without
   running it: what it may reach, which addresses it names, what runs when it is installed. Its dependencies are not read.

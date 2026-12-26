@@ -44,6 +44,10 @@ const secretRef = (value: string) => (field: HTMLInputElement | null) => {
   if (field && field.value !== value) field.value = value
 }
 
+/** How many tools KOLONİ keeps of a server.
+ * shortcut: mcp_client.MAX_TOOLS written again, and how many more there are is not said; send the count if that is asked for. */
+const MOST_TOOLS = 200
+
 /** Takes the focus as it is drawn. */
 const focused = (box: HTMLElement | null) => box?.focus()
 
@@ -677,6 +681,11 @@ export function ServerEditor({
       <p className="server-who">
         {has.length > 0 ? `${has.map(role => titleOf(role.name)).join(', ')} may use it.` : 'No agent may use it yet.'}
       </p>
+      {server.tools.length >= MOST_TOOLS && (
+        <p className="muted provider-note">
+          KOLONİ offers the first {MOST_TOOLS} tools of a server: this one may have more.
+        </p>
+      )}
       {bar(server)}
       {shown === 'agents' && agents(server)}
       {shown === 'tools' && server.tools.length > 0 && tools(server)}

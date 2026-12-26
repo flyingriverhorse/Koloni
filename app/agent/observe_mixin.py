@@ -14,7 +14,7 @@ from collections.abc import AsyncGenerator, Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 
 from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
@@ -476,22 +476,23 @@ class ObserveMixin:
     ) -> set[str]:
         """Which of these files hold just what an answer of another chat, at work in the project
         during this one, wrote there last by its own record: that chat's work, on record once - as
-        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`).
+        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`). None this answer has
+        a later record of: put back since, by whom is not known.
         shortcut: one this look finds before the other's CLI has told of it is still not known
         whose; hold the look if that is seen often."""
         if not (beside := self._runs_beside(ctx.run_id)):
             return set()
         with self._factory() as session:
             wrote = session.execute(
-                select(FileChange.path, FileChange.after_sha)
+                select(FileChange.path, FileChange.after_sha, FileChange.run_id)
                 .where(
-                    FileChange.run_id.in_(beside),
+                    FileChange.run_id.in_([*beside, ctx.run_id]),
                     FileChange.status == "applied",
-                    told_changes.on_record(),
+                    or_(FileChange.run_id == ctx.run_id, told_changes.on_record()),
                 )
                 .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
             )
-            last = {path: sha for path, sha in wrote}
+            last = {path: None if run == ctx.run_id else sha for path, sha, run in wrote}
         return {
             path
             for path, _before, after in found

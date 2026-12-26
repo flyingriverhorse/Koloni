@@ -518,6 +518,15 @@ test('a refused "set all" says why, and a server none of whose tools can be offe
   expect(screen.getByRole('button', { name: 'Set all to Off' })).toBeDisabled()
 })
 
+test('a server whose tools fill what KOLONİ keeps of one says on its card that it may have more', async () => {
+  const many = Array.from({ length: 200 }, (_, n) => tool(`tool_${n + 1}`))
+  const said = 'KOLONİ offers the first 200 tools of a server: this one may have more.'
+  const { rerender } = render(<ToolsPage servers={[server({ tools: many })]} roles={[]} picked="s1" {...handlers()} />)
+  expect(await screen.findByText(said)).toBeInTheDocument()
+  rerender(<ToolsPage servers={[server({ tools: many.slice(1) })]} roles={[]} picked="s1" {...handlers()} />)
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+})
+
 test('a server with 170 tools: the first 8 and "+ 162 more", none of their inputs open; a search lists every one it finds', async () => {
   const many = Array.from({ length: 170 }, (_, n) =>
     tool(`tool_${n + 1}`, { description: n % 10 === 0 ? 'Reads a listing.' : 'Writes a contract.' }),

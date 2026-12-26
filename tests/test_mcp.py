@@ -766,6 +766,28 @@ def test_a_server_changed_while_it_is_read_keeps_nothing_of_that_reading(
     assert offered_by(client) == []
 
 
+def test_a_second_reading_while_the_first_runs_starts_nothing(make_client, tmp_path, monkeypatch):
+    client, _ = make_client([text("x")])
+    made, _, _ = server(client, tmp_path)
+    reading, second = mcp_client.read_tools, []
+
+    async def pressed_again(command, env, home):
+        if not second:  # (once: not from the second's own start, where there is one)
+            second.append(None)
+            path = f"/api/mcp-servers/{made['id']}/read"
+            second[0] = await asyncio.to_thread(client.post, path)
+        return await reading(command, env, home)
+
+    monkeypatch.setattr(mcp_client, "read_tools", pressed_again)
+    first = client.post(f"/api/mcp-servers/{made['id']}/read")
+    assert first.status_code == 200 and first.json()["server"]["read_error"] is None
+    (again,) = second  # (one start, not two)
+    assert again.status_code == 409 and "being read already" in again.json()["detail"]
+    # once it is over, a reading starts it again
+    monkeypatch.setattr(mcp_client, "read_tools", reading)
+    assert client.post(f"/api/mcp-servers/{made['id']}/read").status_code == 200
+
+
 def test_an_agents_server_started_before_the_server_was_changed_is_started_again(
     make_client, wait_run, project_dir, tmp_path
 ):

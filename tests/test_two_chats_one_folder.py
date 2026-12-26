@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.agent.merge import BESIDE_LANDED
 from app.db.models import FileChange
 from app.llm.codex_own import NO_REVIEW
-from app.llm.told_changes import TOLD
+from app.llm.told_changes import BESIDE, TOLD
 from tests.conftest import scaled
 from tests.test_beside_readers import at_work
 from tests.test_chat_flow import text
@@ -64,6 +64,38 @@ def test_what_the_other_chats_answer_wrote_is_not_this_ones(
     snap = wait_run(client, *one, timeout=LONG)
     assert landed(snap) == ([f"{BESIDE_LANDED}: b.py (+2 −0)."] if saved else []), changes(snap)
     assert bool(snap["file_changes"]) == saved
+
+
+def test_an_edit_of_this_chat_undone_to_the_other_chats_text_is_said(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """The other chat's text is on its record, but this chat's edit came after it: that it is gone
+    is not the other's doing."""
+    go, seen, end = (project_dir.parent / name for name in ("go", "seen", "end"))
+    edit = {"write": "b.py", "content": "b = 2\n"}
+    client, one, other = two(
+        native_app,
+        project_dir,
+        waits(go, edit, {"wait_for": str(seen)}),
+        [{"write": "b.py", "content": "b = 1\n"}, *waits(end)],
+    )
+    until(client, other[0], lambda s: changes(s), timeout=LONG)
+    go.touch()
+    until(client, one[0], lambda s: changes(s), timeout=LONG)
+    (project_dir / "b.py").write_bytes(b"b = 1\n")  # (the user puts it back)
+    seen.touch()
+    wait_run(client, *one, timeout=LONG)
+    end.touch()
+    wait_run(client, *other, timeout=LONG)
+    with client.app.state.session_factory() as session:
+        mine = select(FileChange).where(FileChange.run_id == one[1])
+        rows = session.scalars(mine.order_by(FileChange.created_at)).all()
+        assert [(row.origin == BESIDE, row.after_content) for row in rows] == [
+            (False, "b = 2\n"),
+            (True, "b = 1\n"),
+        ]
 
 
 @pytest.mark.parametrize("other_ends", ["first", "last"])
