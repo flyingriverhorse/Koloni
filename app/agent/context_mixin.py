@@ -218,10 +218,10 @@ HAND_ON_PROMPT = (
 )
 # How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 BRIEF_PROMPT = (
-    "A question or a lookup you answer yourself, and work that would end in about three tool "
-    "calls you do yourself. But where the user says an agent is to do it, open one, however small "
-    "the job: that comes before what your role says of small jobs. A comparison, or a review from "
-    "different angles, takes two to four sub-agents."
+    'Where the user says an agent is to do it ("have an agent write a test"), call spawn_agent, '
+    "however small it is: never do it yourself then, whatever your role says of small jobs. "
+    "Otherwise a question, a lookup and work of about three tool calls are yours. A comparison, or "
+    "a review from different angles, takes two to four sub-agents."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
