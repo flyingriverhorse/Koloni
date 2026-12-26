@@ -503,6 +503,10 @@ button.folder-row:hover,
   font-weight: var(--weight-title);
 }
 
+.conv-folder-row .conv-folder-page {
+  margin-left: auto;
+}
+
 .conv-folder-page {
   font-size: var(--text-note);
 }

@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import type { Board } from '../api/types'
+import type { ReadyItem } from '../ready/ready'
 import { boardTurn } from '../test-fixtures'
-import { chatStands, nowSaid, standingFor } from './chatStands'
+import { chatStands, standingFor } from './chatStands'
 
 type BoardConversation = Board['conversations'][number]
 type BoardAgent = BoardConversation['agents'][number]
@@ -37,20 +38,20 @@ const ended = (status: 'completed' | 'failed' | 'interrupted' | 'cancelled') =>
 test('a chat stands as its cell says: at work with who and on which branch; stuck, done or stopped as its last turn ended', () => {
   expect(
     chatStands(onBoard({ agents: [agent('Lead', 'running'), agent('Coder', 'blocked', 'koloni/login')] }), []),
-  ).toEqual(['running', 'Orchestrator working, Coder waiting for a file', 'branch koloni/login'])
-  expect(chatStands(ended('completed'), [])).toEqual(['done', 'Done', '1 agent · qwen3 · 900 tokens'])
+  ).toEqual(['running', 'Orchestrator working, Coder waiting for a file', 'branch koloni/login', 'Orchestrator, Coder'])
+  expect(chatStands(ended('completed'), [])).toEqual(['done', 'Done', '1 agent · qwen3 · 900 tokens', 'Done'])
   expect(chatStands(ended('failed'), [])?.slice(0, 2)).toEqual(['stuck', 'Stuck: its last answer failed'])
   expect(chatStands(ended('interrupted'), [])?.slice(0, 2)).toEqual(['stuck', 'Stuck: its last answer was interrupted'])
   // Stopped by you: nothing is wrong, nothing goes on - the empty cell.
   expect(chatStands(ended('cancelled'), [])?.slice(0, 2)).toEqual(['queued', 'Stopped'])
-  expect(chatStands(onBoard(), [])).toEqual(['queued', 'No answer yet', ''])
+  expect(chatStands(onBoard(), [])).toEqual(['queued', 'No answer yet', '', 'No answer yet'])
   // Its To-do task blocked: stuck, though its turn ended well.
   expect(chatStands(ended('completed'), [], { id: 't', status: 'blocked', waiting: false })?.slice(0, 2)).toEqual([
     'stuck',
     'Stuck: its To-do task is blocked',
   ])
   // What waits for your word, as the Board says it before the chat is read.
-  expect(chatStands(onBoard({ merges_pending: 1 }), [])).toEqual(['yours', 'Waits for your word', ''])
+  expect(chatStands(onBoard({ merges_pending: 1 }), [])).toEqual(['yours', 'Waits for your word', '', 'Waits for you'])
   // Its cards read, and none waits in it (the Board read before your answer): it does not wait - it goes on
   // as its turn says, at work while its agents are, or as its turn ended.
   const answered = { ...ended('completed'), merges_pending: 1 }
@@ -61,7 +62,12 @@ test('a chat stands as its cell says: at work with who and on which branch; stuc
   )
   const asksAndWorks = [agent('Lead', 'waiting_approval'), agent('Spawned', 'proposed'), agent('Coder', 'running')]
   expect(chatStands({ ...answered, agents: asksAndWorks }, [], null, true)?.[1]).toBe('Coder working')
-  expect(chatStands(onBoard({ merges_pending: 1 }), [], null, true)).toEqual(['queued', 'No answer yet', ''])
+  expect(chatStands(onBoard({ merges_pending: 1 }), [], null, true)).toEqual([
+    'queued',
+    'No answer yet',
+    '',
+    'No answer yet',
+  ])
   // The Show filter goes by the same: the Board's standing, what waits left out of a chat that was read.
   expect(standingFor(answered, false)).toBe('waits')
   expect(standingFor(answered, true)).toBe('completed')
@@ -70,11 +76,19 @@ test('a chat stands as its cell says: at work with who and on which branch; stuc
   expect(chatStands(undefined, [])).toBeNull()
 })
 
-test('Now’s sentence: at work, what waits for your word, and today’s; before the Board is read only what waits', () => {
-  expect(nowSaid(2, 2, 1, 0, true)).toBe('2 chats at work; 2 things wait for your word. Today 1 stuck.')
-  expect(nowSaid(0, 1, 0, 3, true)).toBe('Nothing at work; 1 thing waits for your word. Today 3 done.')
-  expect(nowSaid(0, 0, 0, 0, true)).toBe('Nothing at work; nothing waits for your word.')
-  expect(nowSaid(0, 3, 0, 0, false)).toBe('How the chats stand is not read yet; 3 things wait for your word.')
+test('a cell has room for a few words: how its answer ended, what waits, who is at work', () => {
+  const word = (...args: Parameters<typeof chatStands>) => chatStands(...args)?.[3]
+  expect(word(ended('failed'), [])).toBe('Last answer failed')
+  expect(word(ended('interrupted'), [])).toBe('Last answer interrupted')
+  expect(word(ended('completed'), [], { id: 't', status: 'blocked', waiting: false })).toBe('To-do task blocked')
+  expect(word({ ...ended('completed'), unseen: true }, [])).toBe('Done, not seen')
+  // What waits, by its cards; an agent's work to take in is finished work, whatever the Work page calls it.
+  const waits = (what: string, kind: string) => ({ row: { what, kind } }) as unknown as ReadyItem
+  expect(word(onBoard(), [waits('question', 'question')])).toBe('Question')
+  expect(word(onBoard(), [waits('merge', 'ready'), waits('merge', 'decision')])).toBe('Finished work')
+  expect(word(onBoard(), [waits('question', 'question'), waits('merge', 'ready')])).toBe('Question, Finished work')
+  // At work with no agent to name yet.
+  expect(word(onBoard({ turn: boardTurn('r', 'queued', null) }), [])).toBe('At work')
 })
 
 test('a chat whose last turn ended where you have not looked since says so after how it ended (herdr’s "done, not seen")', () => {
@@ -82,7 +96,4 @@ test('a chat whose last turn ended where you have not looked since says so after
   expect(chatStands(unseen('completed'), [])?.slice(0, 2)).toEqual(['done', 'Done · not seen'])
   expect(chatStands(unseen('failed'), [])?.slice(0, 2)).toEqual(['stuck', 'Stuck: its last answer failed · not seen'])
   expect(chatStands(unseen('cancelled'), [])?.slice(0, 2)).toEqual(['queued', 'Stopped · not seen'])
-  expect(nowSaid(1, 0, 0, 0, true, 2)).toBe(
-    '1 chat at work; nothing waits for your word. 2 chats ended where you have not looked since.',
-  )
 })

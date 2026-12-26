@@ -1,0 +1,164 @@
+import { expect, test } from 'vitest'
+import type { Board, ListedConversation } from '../api/types'
+import { boardTurn, convState } from '../test-fixtures'
+import type { ChatStands } from './chatStands'
+import { type OnBoard, type SaidOf, chatsOfNow, combPlaces, dayOf, nowSaid, placesOf } from './chatsNow'
+
+type BoardConversation = Board['conversations'][number]
+type Status = NonNullable<BoardConversation['turn']>['status']
+const NOW = new Date(2026, 11, 26, 15, 0)
+const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString()
+
+interface Made {
+  c: ListedConversation
+  stands: ChatStands | null
+  row?: BoardConversation
+}
+/** A chat that stands so, its last answer over `hours` ago. */
+function made(
+  id: string,
+  stands: ChatStands | null,
+  hours: number,
+  { unseen = false, away = false, status = 'completed' as Status } = {},
+): Made {
+  const c = {
+    ...convState().conversation,
+    id,
+    title: id,
+    created_at: hoursAgo(hours),
+    updated_at: hoursAgo(hours),
+    archived_at: away ? hoursAgo(0) : null,
+    kept: false,
+    reports: 0,
+    backlog_task: null,
+    wrote: true,
+  } as ListedConversation
+  if (!stands) return { c, stands }
+  const over = stands === 'running' ? null : hoursAgo(hours)
+  const turn = { ...boardTurn(`r-${id}`, status, over), started_at: hoursAgo(hours) }
+  return {
+    c,
+    stands,
+    row: { conversation_id: id, title: id, agents: [], merges_pending: 0, unseen, turn },
+  }
+}
+const page = (all: Made[]) => ({
+  chats: all.map(one => one.c),
+  said: new Map(all.map(one => [one.c.id, one.stands && [one.stands, '', '', '']])) as SaidOf,
+  on: new Map(all.flatMap(one => (one.row ? [[one.c.id, one.row] as const] : []))) as OnBoard,
+})
+const ids = (chats: ListedConversation[]) => chats.map(c => c.id)
+
+test('a day is today from local midnight, this week for the six days before it, and older before that', () => {
+  const now = new Date(2026, 9, 21, 10, 0)
+  expect(dayOf(new Date(2026, 9, 21, 0, 0).getTime(), now)).toBe('Today')
+  expect(dayOf(new Date(2026, 9, 20, 23, 59).getTime(), now)).toBe('Last 7 days')
+  expect(dayOf(new Date(2026, 9, 15, 0, 0).getTime(), now)).toBe('Last 7 days')
+  expect(dayOf(new Date(2026, 9, 14, 23, 59).getTime(), now)).toBe('Older')
+})
+
+test('the comb has what matters now, what waits for you first: at work, stuck today or unseen, done unseen - the newest first in each', () => {
+  const { chats, said, on } = page([
+    made('done unseen', 'done', 3, { unseen: true }),
+    made('done seen', 'done', 1),
+    made('stuck today', 'stuck', 2),
+    made('stuck long ago', 'stuck', 60),
+    made('stuck long ago, unseen', 'stuck', 60, { unseen: true }),
+    made('works, begun first', 'running', 5),
+    made('works, begun last', 'running', 1),
+    made('stopped, unseen', 'queued', 1, { unseen: true }),
+    made('waits', 'yours', 90),
+    made('not read', null, 1),
+  ])
+  expect(ids(chatsOfNow(chats, said, on, NOW))).toEqual([
+    'waits',
+    'works, begun last',
+    'works, begun first',
+    'stuck today',
+    'stuck long ago, unseen',
+    'done unseen',
+  ])
+})
+
+test('an archived chat is in the comb only while it waits for you or is at work', () => {
+  const away = { away: true, unseen: true }
+  const all = page([
+    made('waits', 'yours', 1, away),
+    made('works', 'running', 1, away),
+    made('stuck', 'stuck', 1, away),
+    made('done', 'done', 1, away),
+  ])
+  expect(ids(chatsOfNow(all.chats, all.said, all.on, NOW))).toEqual(['waits', 'works'])
+  expect(ids(placesOf(all.chats, all.said, all.on, 1200).archived)).toEqual(['stuck', 'done'])
+})
+
+test('a chat that works on keeps its cell when its last change is a newer one', () => {
+  const all = [made('a', 'running', 2), made('b', 'running', 1)]
+  const order = () => {
+    const { chats, said, on } = page(all)
+    return ids(chatsOfNow(chats, said, on, NOW))
+  }
+  expect(order()).toEqual(['b', 'a'])
+  all[0].c.updated_at = hoursAgo(0)
+  expect(order()).toEqual(['b', 'a'])
+})
+
+const KINDS = [
+  (id: string) => made(id, 'yours', 1),
+  (id: string) => made(id, 'running', 1),
+  (id: string) => made(id, 'stuck', 1),
+  (id: string) => made(id, 'done', 1, { unseen: true }),
+  (id: string) => made(id, 'done', 40),
+  (id: string) => made(id, 'queued', 40),
+  (id: string) => made(id, null, 40),
+  (id: string) => made(id, 'done', 40, { away: true }),
+  (id: string) => made(id, 'yours', 40, { away: true }),
+]
+for (const many of [0, 1, 2, 12, 300])
+  for (const width of [120, 260, 700, 1240, 1900])
+    test(`${many} chats, ${width} px: each stands in one place only - in the comb, or in the list`, () => {
+      const { chats, said, on } = page(Array.from({ length: many }, (_, at) => KINDS[at % KINDS.length](`c${at}`)))
+      const { now, cells, comb, kept, archived } = placesOf(chats, said, on, width)
+      expect([...cells, ...kept, ...archived].map(c => c.id).sort()).toEqual(ids(chats).sort())
+      // Its cells, "N more" where some have none, and "New chat" have places; four rows at most.
+      const more = now.length > cells.length ? 1 : 0
+      expect(cells.length + more + 1).toBeLessThanOrEqual(comb.per * comb.rows)
+      expect(comb.rows).toBeLessThanOrEqual(4)
+      // A filter takes from the list what does not match - it moves nothing between the two.
+      const waits = placesOf(chats, said, on, width, c => said.get(c.id)?.[0] === 'yours')
+      expect(ids(waits.cells)).toEqual(ids(cells))
+      expect(ids(waits.kept)).toEqual(ids(kept.filter(c => said.get(c.id)?.[0] === 'yours')))
+    })
+
+test('two cells stand side by side on a phone, in smaller cells; none reaches past the edge', () => {
+  for (const width of [262, 300, 340, 1240]) {
+    const comb = combPlaces(30, width)
+    expect(comb.per).toBeGreaterThan(1)
+    const half = (comb.r * Math.sqrt(3)) / 2
+    expect(comb.at(0, 0).x - half).toBeGreaterThanOrEqual(0)
+    expect(comb.at(1, comb.per - 1).x + half).toBeLessThanOrEqual(width)
+  }
+  expect(combPlaces(30, 300).r).toBeLessThan(combPlaces(30, 1240).r)
+})
+
+test('one sentence counts the comb; not read, it does not say that all is quiet', () => {
+  const say = (all: Made[], read = true) => {
+    const { chats, said, on } = page(all)
+    return nowSaid(chatsOfNow(chats, said, on, NOW), said, read)
+  }
+  const two = [made('a', 'yours', 1), made('b', 'yours', 1)]
+  expect(
+    say([
+      ...two,
+      made('c', 'running', 1),
+      made('d', 'running', 1),
+      made('e', 'stuck', 1),
+      made('f', 'done', 1, { unseen: true }),
+    ]),
+  ).toBe('2 chats wait for you. 2 are at work. 1 is stuck. 1 finished while you were away.')
+  expect(say([made('e', 'stuck', 1)])).toBe('1 chat is stuck.')
+  expect(say([made('c', 'running', 1)])).toBe('1 chat is at work.')
+  expect(say([made('g', 'done', 1)])).toBe('All quiet. Nothing is at work, and nothing waits for you.')
+  expect(say([made('g', null, 1)], false)).toBe('How the chats stand is not read yet.')
+  expect(say(two, false)).toBe('How the chats stand is not read yet. 2 chats wait for you.')
+})
