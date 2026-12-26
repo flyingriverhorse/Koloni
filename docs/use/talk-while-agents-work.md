@@ -238,7 +238,7 @@ An agy agent that only reads cannot hear messages while it works. Its box says s
 ## When an agent ends and nobody is looking
 
 KOLONİ can show a desktop notice: "Reviewer finished: 2 findings", "Coder stopped", "Coder asks you a question". Switch it
-on in Settings › Notifications, **Show a desktop notification**. It holds the agent's name and how it ended, never its
+on in Settings › When you're asked, **Show a desktop notification**. It holds the agent's name and how it ended, never its
 words.
 
 It comes only while nobody looks at that chat: its tab is hidden, another window is in front, or another page of KOLONİ's is
@@ -278,11 +278,11 @@ data, with secrets masked.
 | **watch_ci** | Watches GitHub's checks after a push. When they end, the result wakes an answer. The line "Watching GitHub's checks of #12 · 8 of 49 done" has a **Stop** ([more](../tools/built-in.md#waiting-for-githubs-checks)) |
 
 ??? note "The advisor"
-    - It is your **Advisor model** (Settings › How agents work, under More). With none chosen, it is a model on another provider
+    - It is your **Advisor model** (Settings › How agents work, under Rarely needed). With none chosen, it is a model on another provider
       than the Orchestrator's, the strongest first.
     - It is sent the Orchestrator's question and summary, its last 12 steps and who is at work, masked, and no tools. Its
       answer is data.
-    - Where it is paid per token it is asked at most 3 times in one answer, or as many as **Advisor asks in one answer,
-      where it is paid per token** says. On a subscription its asks are not counted, also not where the plan's limit is
+    - Where it is paid per token it is asked at most 3 times in one answer, or as many as **Advisor asks in one
+      answer** says. On a subscription its asks are not counted, also not where the plan's limit is
       reached and it runs on your credits.
     - Its requests count in the answer's cost and on [Usage](../money/usage.md).

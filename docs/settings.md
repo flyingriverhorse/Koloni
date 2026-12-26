@@ -16,44 +16,50 @@ To open it, press **Settings** (the gear) at the bottom of the left rail, or pre
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | The language agents answer in, and what a new chat starts with |
-| **When you're asked** | Full auto's judge, and what happens when you are away |
+| **How agents work** | What a new chat starts with, and the language agents answer in |
+| **When you're asked** | The judge of commands, what happens when you do not answer, and desktop notifications |
 | **Limits and money** | The monthly budget, and how much work one message may start |
 | **Memory and web** | Where a web search asks |
-| **Notifications** | Desktop notifications |
 | **Voice** | Reading aloud, dictation and talk |
 | **Your data** | Export, restore, what KOLONİ's data takes, and the link to KOLONİ |
 
-Settings that few people change are under a section's **More**, closed until you open it. Its button says how many there
-are and which are yours.
+The sections are the cells on the left, and each says in a few words how it stands. The last cell, with your project's
+name, opens its [Project page](use/project-page.md).
+
+Settings that few people change are under **Rarely needed** at the foot of a section, closed until you open it. Its
+button says how many there are and which are yours.
 
 ### How a section reads { #how-a-section-reads }
 
-Each section starts with a sentence that says what happens now. It changes as you change a setting, before you save. The
-small honeycomb cell beside a setting says where its value comes from:
+- **Each row** has a name, a line that says what it does as it stands, and its control. **ⓘ** says more, with a link to
+  this guide.
+- **Back to …** beside a name shows when the setting is not as KOLONİ comes. It puts it back.
+- **The picture on the right** shows what your settings do, for example what happens when you write in a new chat. It
+  changes with them. Click a cell to go to its setting. What KOLONİ does not know, it says it does not know.
 
-| Cell | Means |
-|---|---|
-| Full honey | **yours**: you set it |
-| An empty rim | **the default** |
-| Light honey | **changed, not saved** |
+### Find a setting { #find-a-setting }
+
+- **Find a setting**, at the top, searches all of them, by their old names too. You can change what it finds right there.
+  If what you look for is on another page, such as a provider's limits or a role's model, it says where.
+- **What I changed** lists only the settings that are not as KOLONİ comes.
 
 ### Saving
 
-Change what you want in a section, then press **Save** in the bar at its foot. The bar shows only while something is
-changed, and names what is not saved. A section with changes you have not saved is tagged **not saved** in the list; you
-can look at other sections and come back.
+There is no Save button. A switch or a choice is saved as you make it. What you type is saved when you press Enter or
+leave the field.
 
-- **Save** is off while a value cannot be saved.
-- If one value is refused, the bar says why and names what is left. What was saved before it stays saved.
-- These save as you change them, with no **Save**: **Advisor model**, **New preferences from your words**, **Judge
-  model** and your slash commands.
+- **"Saved."** at the foot of the page says what was saved. **Undo** takes back that one setting, as long as it was not
+  changed again since.
+- **"Not saved."** under a name means the value cannot be used, and says the rule. What you typed stays there for you to
+  correct.
+- If KOLONİ could not save it, the row shows the old value again, says why and what you chose, and has **Try again**.
+- **Full access** asks first, each time you turn it on.
 
 ## How agents work
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Answer in** | The language agents write in. Pick one or type another. **Auto** is the language you write in; if a cheap model still answers in another one, pick yours here. KOLONİ's own screens stay in English. | Auto |
+| **Answer in** | The language agents write in, in every chat, the ones made before too. Pick one or type another. Empty is the language you write in; if a cheap model still answers in another one, pick yours here. KOLONİ's own screens stay in English. | The language you write in |
 
 Whether the Orchestrator changes files itself is not set here: its role's Tools tiles say it. With **Run commands** still
 ticked, a command of its own can change files ([Roles](agents/roles.md#a-roles-panel)).
@@ -64,21 +70,21 @@ What each chat you start from now on begins with. Chats you already have keep th
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Permission level** | **Full auto**: commands run, and a judge looks at the risky ones. **Full access**: no judge, no card and no push question; it asks you once to confirm, and is not offered while KOLONİ runs as administrator or root. See [Permissions](use/permissions.md#full-access). | Full auto |
-| **Before the work starts** | **Plan first** gives you a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan** asks you what is open, then gives you a [design](use/plan-first.md#spec-and-plan) to approve. | Off |
+| **Permission level** | **Full auto**: commands run, and a judge looks at the risky ones. **Full access**: no judge, no card and no push question; it asks you to confirm, and is not offered while KOLONİ runs as administrator or root. See [Permissions](use/permissions.md#full-access). | Full auto |
+| **Before the work starts** | **Plan first** gives you a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan** asks you what is open, then gives you a [design](use/plan-first.md#spec-and-plan) to approve. | Nothing |
 | **Model** | The provider and model a new chat runs on. | The first provider on the Models page |
 
 - A Native provider's own **New chats start at** (Models page) goes before **Permission level**.
 - A chat KOLONİ opens itself, or that a request from outside its page asks for, always starts at Full auto.
 - If the chosen model cannot be used, the row says so, and a new chat starts on the Models page's first.
 
-### More { #how-agents-work-more }
+### Rarely needed { #how-agents-work-more }
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Summarise a long context at (%)** | When a chat fills this much of the model's window, KOLONİ summarises the older part. 50 to 95. | 75 |
+| **Summarise a long context at** | When a chat fills this much of the model's window, KOLONİ summarises the older part. 50 to 95%. | 75% |
 | **Advisor model** | A model the Orchestrator may ask for [advice](use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work). Each ask is one request of that model. | One on another provider than the Orchestrator's, strongest tier first |
-| **Advisor asks in one answer, where it is paid per token** | How many times in one answer the Orchestrator may ask an advisor on an API key. Empty: no limit. | 3 |
+| **Advisor asks in one answer** | How many times in one answer the Orchestrator may ask an advisor on an API key. Empty: no limit. | 3 |
 | **New preferences from your words** | What happens when you say in a chat how you want work done from now on. **Add them, tell me** or **Ask me first**. | Add them, tell me |
 
 ??? note "Summarise a long context: where it does not apply"
@@ -110,7 +116,7 @@ What each chat you start from now on begins with. Chats you already have keep th
 
 #### Slash commands
 
-Your own commands for the message box, under **More** where the open chat has a folder. Press **Add command** and give a
+Your own commands for the message box, under **Rarely needed** where the open chat has a folder. Press **Add command** and give a
 **Name**, **What it does** and the **Text it puts in the box**. You can also **Hand it to a role**, and tick **In every
 project**.
 
@@ -118,14 +124,14 @@ project**.
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own permission level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes) and Planted test key (canary)](images/settings-project.png)
+![Settings at When you're asked: at the top Find a setting and What I changed; on the left the sections as cells, each with how it stands, the project's last; in the middle Commands, at Full auto (A judge looks at commands, on, and the Judge model) and Questions (When you do not answer: The Orchestrator decides, It goes on after 5 min, and Show a desktop notification), then Rarely needed (2); on the right a picture of what happens to a command at Full auto and to a question to you](images/settings-project.png)
 
 *Settings at **When you're asked**.*
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Full auto's judge** | At Full auto a small model looks at each command that is no read and no ordinary work. One it finds risky does not run: its row says why, and you can [ask again](use/permissions.md#not-done-this-turn) in your own words. The same switch is in the chat's level menu. | On |
-| **Judge model** | The model that KOLONİ's judges ask. It also reads your words before a [push](use/permissions.md#two-keys-for-a-push). | The first of your Fast tier that can answer |
+| **A judge looks at commands** | [Full auto's judge](use/permissions.md#full-autos-judge). At Full auto a small model looks at each command that is no read and no ordinary work. One it finds risky does not run: its row says why, and you can [ask again](use/permissions.md#not-done-this-turn) in your own words. The same switch is in the chat's level menu. | On |
+| **Judge model** | The model that KOLONİ's judges ask. It also reads whether your words ask for a [push](use/permissions.md#two-keys-for-a-push). | The first of your Fast tier that can answer |
 
 - **Off, commands run with no judge.** One that harms, or that KOLONİ found a fact about, says "not judged: Full auto's
   judge is off" on its row.
@@ -139,25 +145,32 @@ project**.
 
 What the judge is told, and all it looks at, is in [Full auto's judge](use/permissions.md#full-autos-judge).
 
-### While you're away
+### Questions { #while-youre-away }
+
+<a id="notifications"></a>
 
 | Setting | What it does | At first |
 |---|---|---|
-| **When you're away** | What happens when you do not answer the Orchestrator's own question. **The Orchestrator decides what can be undone**, after 0 to 1440 minutes; or **Its question waits for you**, as long as it takes. | It decides, after 5 minutes |
+| **When you do not answer** | What happens when you do not answer the Orchestrator's own question. **The Orchestrator decides** what can be undone; or **It waits** for you, as long as it takes. | The Orchestrator decides |
+| **It goes on after** | The minutes before it decides. 0 to 1440; 0 is at once. | 5 |
+| **Show a desktop notification** | KOLONİ tells you on the desktop when a chat waits for you, the budget is near or a sub-agent is done. Agents get a tool to notify you, at most 6 times a minute for one chat. | Off |
 
 When it decides without you, it records each choice under **Decided for you**. It leaves for you what goes out or cannot
 be undone: a push, a send, a delete, spending. KOLONİ's own cards, such as a secret an agent asks for or finished work,
 wait for you at either choice. See
 [Answering for you](automation/answering-for-you.md#when-you-are-not-at-the-screen).
 
-### More { #commands-and-secrets }
+Desktop notifications work on Windows, on macOS, and on a Linux desktop with `notify-send`. Where none of these is
+there, the setting is greyed out.
+
+### Rarely needed { #commands-and-secrets }
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Longest command (minutes)** | Stops a command of an agent's that runs longer. 1 to 1440. Empty: no limit. | No limit |
+| **Longest command** | Stops a command of an agent's that runs longer. 1 to 1440 minutes. Empty: no limit. | No limit |
 | **Planted test key (canary)** | Gives commands a made-up key that no agent is told of. Whatever would send it out is refused, and the work stops: something the agent read may have told it to. | On |
 
-- With no limit, a command that hangs runs until you stop it, or until **A background agent runs at most (hours)** ends
+- With no limit, a command that hangs runs until you stop it, or until **A background agent runs at most** ends
   it ([Known limits](reference/known-limits.md#a-command-that-hangs)).
 - An agent may give its own command a shorter limit, never a longer one.
 - A command that keeps running, such as a dev server, has no limit.
@@ -171,30 +184,35 @@ The secret variables that commands may see are on the [Project page](use/project
 | Setting | What it does | At first |
 |---|---|---|
 | **Monthly budget** | How much all of KOLONİ may spend this calendar month, in the currency of your prices. At 80% you are told; at 100% a new message asks first. Work on a model with no price is not counted. | None |
-| **Stop the work on a message over this many tokens** | A limit for all the agents that work on one message, and the answers their reports wake. Over it, the work stops as failed and says so. A message that goes on with it starts from zero. | None |
+| **Tokens one message's work may take** | A limit for all the agents that work on one message, and the answers their reports wake. Over it, the work stops as failed and says so. A message that goes on with it starts from zero. | None |
 
 Only what a model reports is counted. See [Usage and budgets](money/usage.md#a-jobs-budget). A provider's own limits are on
 its [Limits](models/limits.md) tab.
 
-### More limits
+### The team
 
 | Setting | What it does | At first |
 |---|---|---|
-| **At most this many agents at work** | In all of KOLONİ's chats together. A new agent waits for a free place. | No limit |
 | **Agents at the same time** | In one answer. 1 to 32. Above 8, the page warns that it may strain this machine and your subscription. | 2 |
-| **Sub-agent levels** | How deep sub-agents may open their own. 1 to 4. | 2 |
 | **Sub-agents per request** | How many sub-agents one answer may open in all. 1 to 20. | 6 |
-| **A discussion's tokens, at most** | A limit for each [discussion](agents/discussions.md#when-it-ends). It counts toward the message's limit too. | No limit |
+| **Sub-agent levels** | How deep sub-agents may open their own. 1 to 4. | 2 |
+
+### Rarely needed { #more-limits }
+
+| Setting | What it does | At first |
+|---|---|---|
+| **Agents at work, all chats together** | In all of KOLONİ's chats. A new agent waits for a free place. | No limit |
+| **Tokens of one discussion** | A limit for each [discussion](agents/discussions.md#when-it-ends). It counts toward the message's limit too. | No limit |
 | **Candidates at most** | How many [Candidates](use/candidates.md) the Orchestrator may open. Each is an agent run. 2 to 5. | 3 |
 | **Evolve rounds** | How many rounds an [Evolve](use/candidates.md#evolve) runs, the first one too. 2 to 6. | 4 |
-| **Stuck after this many minutes with no progress** | A background agent that moves nothing for this long is told once, then stopped. Its work is kept. 5 to 1,440. | 30 |
-| **A background agent runs at most (hours)** | A last resort: a background agent is stopped after this long however it goes. Its work is kept. 1 to 72. Empty: no limit. | 8 |
+| **Stuck after** | A background agent that moves nothing for this long is told once, then stopped. Its work is kept. 5 to 1,440 minutes. | 30 |
+| **A background agent runs at most** | A last resort: a background agent is stopped after this long however it goes. Its work is kept. 1 to 72 hours. Empty: no limit. | 8 |
 
 - Messages you send with **Send now** count in **Agents at the same time** and **Sub-agents per request**. Each provider
   has its own limit on agents too.
 - A background agent is one that works on after the Orchestrator's answer, such as work you
   [leave running](automation/overnight.md).
-- **Stuck after…** does not run out while a card waits for you, or a command or model step is under way. It does not hold
+- **Stuck after** does not run out while a card waits for you, or a command or model step is under way. It does not hold
   an agent on a CLI: for that one, the hours are the only clock.
 - The hours do not run out while a card of the agent waits for you.
 - An agent below an answer still at work is only told, after 10 minutes, and so is its opener
@@ -205,8 +223,8 @@ its [Limits](models/limits.md) tab.
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Search address (SearXNG)** | Your own SearXNG server, for example `http://localhost:8888`. A web search asks it first; if it does not answer, the search goes on as below and says so. Turn on its JSON format. | Empty |
-| **Otherwise search with** | **A CLI first, then the built-in search**, or **The built-in search first, then a CLI**. The built-in search goes through DuckDuckGo. | A CLI first |
+| **Your own search (SearXNG)** | The address of your own SearXNG server, for example `http://localhost:8888`. A web search asks it first; if it does not answer, the search goes on as below and says so. Turn on its JSON format. | Empty |
+| **Otherwise search with** | **A CLI first** or **The built-in first**; the other is asked if it fails. The built-in search goes through DuckDuckGo. | A CLI first |
 | **Let agy search too** | Lets agy search the web. **While it searches, agy may read files on this machine or open pages unasked.** Shown where you have an agy provider. | Off |
 
 **A search or a page read through a CLI is a model run on your plan.** It counts toward no token limit or budget of
@@ -214,22 +232,14 @@ KOLONİ's. Claude Code and Codex search; they and Copilot also read pages, and f
 request. The run uses the provider's first **Fast** model, else its default one. If a page is not read, the next CLI
 tries, which is one more run ([Read pages](tools/built-in.md#reading-a-page)).
 
-Under **More**:
+### Rarely needed { #memory-and-web-more }
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Knowledge reads at most (files)** | [Knowledge](knowledge.md#a-repository) from a repository or a folder stops before it reads more files. 100 to 1,000,000. | 50,000 |
-| **Knowledge reads at most (MB)** | The same, in MB. 1 to 10,240. | 300 |
+| **Knowledge reads at most, files** | [Knowledge](knowledge.md#a-repository) from a repository or a folder stops before it reads more files. 100 to 1,000,000. | 50,000 |
+| **Knowledge reads at most, size** | The same, in MB. 1 to 10,240. | 300 |
 
 A learning that has started keeps the limits it started with.
-
-## Notifications
-
-| Setting | What it does | At first |
-|---|---|---|
-| **Show a desktop notification** | KOLONİ tells you on the desktop when a chat waits for you, the budget is near or a sub-agent is done. Agents get a tool to notify you, at most 6 times a minute for one chat. | Off |
-
-It works on Windows, on macOS, and on a Linux desktop with `notify-send`. It is greyed out where none of these is there.
 
 ## Voice
 
@@ -247,14 +257,14 @@ For this browser only:
 - **Voice** (one of twenty-two) and **Rate**. **Listen** reads a sample.
 - **Microphone**, with **Try the microphone**.
 - **Let me interrupt while it reads**.
-- **How long it waits when you pause**: 0.8, 1.5 or 2.5 seconds; four in the middle of a sentence.
-- **How the Orchestrator speaks**: your words on its tone.
+- **When you pause, it waits**: 0.8, 1.5 or 2.5 seconds; four in the middle of a sentence.
+- **How the Orchestrator speaks**: your words on its tone. Under **Rarely needed**, as **Written down by** is.
 
 ## Your data
 
 ### Export
 
-**Export everything** puts your KOLONİ data in one `.zip`: chats, agents, providers, memory, skills and attachments.
+**Export everything** (press **Export**) puts your KOLONİ data in one `.zip`: chats, agents, providers, memory, skills and attachments.
 
 - **Not in it**: your project folders with their `.koloni/` knowledge, working copies, logs, previews, the CLIs' own
   folders, and the database's own backups.
@@ -270,7 +280,7 @@ For this browser only:
 
 "Restore only a file you exported yourself: it decides which programs KOLONİ may start."
 
-1. Press **Restore from a file…** and choose a `.zip` you exported.
+1. At **Restore from a file** press **Choose a file**, and choose a `.zip` you exported.
 2. Close KOLONİ and start it again. The restore replaces your data then. Until then you can **Cancel** it.
 3. Press **Resume** when you want what starts by itself to start again.
 4. If the file had no keys, give them again to the providers the page lists.
@@ -283,16 +293,18 @@ Each browser needs KOLONİ's link once. After that the plain address and a bookm
 
 - **Copy the link** puts it on the clipboard, to paste in another browser on this computer. Whoever has the link can use
   KOLONİ on this computer. Where the browser refuses the clipboard, the link is shown selected, for you to copy.
-- **Make a new link** is for when someone else may have it. The old one stops working at once, and your other browsers ask
+- **Make a new link** is for when someone else may have it. It asks first. The old one stops working at once, and your other browsers ask
   for the new one. This browser goes on, its other tabs too. The new link is also in KOLONİ's window.
 
 ### What it takes, and what stays closed
 
-- The page shows how much space the database, backups, working copies and logs take.
-- **Working copies kept for your word** are listed with their chat, agent and date. **Discard** asks first, then deletes
+- The picture on the right shows how much space the database, backups, working copies and logs take, and what goes in an
+  export.
+- **Work kept for your word** lists the working copies that wait for you, with their chat, agent and date. **Open chat**
+  goes to the chat. **Discard** asks first, then deletes
   that copy. Where the copy's folder is a link, only the link goes. KOLONİ never deletes one by itself, and warns you
   above 1 GB.
-- **Always blocked** lists the places KOLONİ's own file tools never open at Full auto. You cannot change it here. A file
+- **Places KOLONİ's own file tools never open**, closed until you open it, lists what is always blocked at Full auto. You cannot change it here. A file
   step in the system's folders on the list goes to Full auto's judge. At Full access only KOLONİ's own places stay closed,
   and a CLI run Native goes by its own check, not by this list
   ([which places](security/model.md#places-agents-never-open)).
@@ -310,12 +322,14 @@ Each browser needs KOLONİ's link once. After that the plain address and a bookm
 
 <a id="one-set-for-every-project-0111"></a><a id="when-the-work-is-done"></a><a id="test-runs"></a><a id="settings-kept-in-the-folder"></a><a id="new-chats-start-with"></a><a id="delete-project"></a>
 
-Ctrl+K finds a section by its old name too. Since 0.1.11 there is one set of settings for every project; how the upgrade
+Ctrl+K and **Find a setting** know old names too. Since 0.1.11 there is one set of settings for every project; how the upgrade
 made it from your projects is in the [upgrade notes](reference/upgrade-notes.md#0111).
 
 | Before | Now |
 |---|---|
 | Agents, Slash commands | How agents work |
+| Notifications | When you're asked, under Questions |
+| More, More limits | Rarely needed, at the foot of its section. Agents at the same time, Sub-agents per request and Sub-agent levels: Limits and money, under The team |
 | Asking and away, Commands and secrets | When you're asked. The secret variables commands see: the [Project page](use/project-page.md#commands) |
 | New chats start with: folders | The Project page, [New chats here start with](use/project-page.md#new-chats-here-start-with) |
 | Runs without asking, This folder, Delete project | The Project page: [Runs without asking](use/project-page.md#runs-without-asking), [rules](use/project-page.md#this-folders-rules), [Delete project](use/project-page.md#delete-project) |

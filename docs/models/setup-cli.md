@@ -278,7 +278,7 @@ sent only what is new. This holds run **Native** or as **One session per agent**
 - **A new session starts** with **New topic**, or when the model, folder, permission level, role setup or **How it runs**
   changes. If the CLI cannot go on in the old one, it starts a new one, is sent the whole chat, and the record says so.
 - **The CLI compacts its session itself** when its window is nearly full. After that it knows the earlier messages only
-  from its own summary, and details can be lost. **Summarise a long context at (%)** does not apply to it. For agy this
+  from its own summary, and details can be lost. **Summarise a long context at** does not apply to it. For agy this
   was not measured.
 - **Put a rule that must last** in the project's `AGENTS.md`.
 - **Press New topic for other work.** It starts fresh, and costs less.
@@ -286,8 +286,8 @@ sent only what is new. This holds run **Native** or as **One session per agent**
   ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
 
 Claude Code run **One run per model step**, and Claude Code or Codex on a model server of your own start each answer anew
-and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past **Summarise a long context at
-(%)** of the window set on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so
+and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past
+**Summarise a long context at** of the window set on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so
 set one on its role. One run per model step is never summarised: each step is sent a trimmed history.
 
 **When the context fills during an answer**, and the Orchestrator was working alone, KOLONİ summarises its earlier work

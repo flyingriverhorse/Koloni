@@ -74,7 +74,7 @@ An agent on a branch keeps its work there, on its card ([when an agent stops](wo
 The bell in the top bar collects what happens out of sight: something begins to wait in another chat, an answer ends, a
 queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. It holds
 the last 50, and is empty again after a reload. Nothing is said of the chat you have on screen. Desktop notices are
-switched on in Settings › Notifications.
+switched on in Settings › When you're asked.
 
 ### What the chat shows
 

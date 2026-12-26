@@ -8,7 +8,7 @@ There is no mode to switch on.
 
 ## Before you go
 
-1. **Set a token limit.** Settings › Limits and money › **Stop the work on a message over this many tokens**. It counts
+1. **Set a token limit.** Settings › Limits and money › **Tokens one message's work may take**. It counts
    your message and every answer that follows from it. With none set, only the hours below, a monthly budget and your
    provider's own limit stop the work.
 2. **Leave Full auto's judge on** (Settings › When you're asked). With it off, every command runs but a push and [what
@@ -48,10 +48,10 @@ More: [Known limits](../reference/known-limits.md#work-while-youre-away).
 
 | What | What it holds |
 |---|---|
-| **Stop the work on a message over this many tokens** | The whole work: the answer, its agents and the answers they wake |
+| **Tokens one message's work may take** | The whole work: the answer, its agents and the answers they wake |
 | Your **Monthly budget**, and your provider's own limit | A new answer is not woken past it |
-| **Stuck after this many minutes with no progress** (30 at first) | An agent that works on after the answer. It is told once, then stopped |
-| **A background agent runs at most (hours)** (8 at first; empty: no limit) | The same agents, however it goes |
+| **Stuck after** (30 at first) | An agent that works on after the answer. It is told once, then stopped |
+| **A background agent runs at most** (8 at first; empty: no limit) | The same agents, however it goes |
 | **Stop everything** in the top bar, and each agent's **Stop** | What you press it for |
 
 !!! warning "For a CLI run Native, the hours are the only clock"

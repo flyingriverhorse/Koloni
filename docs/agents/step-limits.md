@@ -11,10 +11,10 @@ see: what it spent counts only when it ends.
 
 | Where you set it | What it does |
 |---|---|
-| Settings › Limits and money › **Stop the work on a message over this many tokens** | Stops every agent of the work on one message: the answer, its agents, and the answers their reports wake. The work is kept |
+| Settings › Limits and money › **Tokens one message's work may take** | Stops every agent of the work on one message: the answer, its agents, and the answers their reports wake. The work is kept |
 | Settings › Limits and money › **Monthly budget** | Past it a new message asks you first ([Usage](../money/usage.md#the-monthly-budget)) |
-| Settings › Limits and money › **Stuck after this many minutes with no progress** | An agent that works on after the answer: told once, then stopped (30 minutes at first) |
-| Settings › Limits and money › **A background agent runs at most (hours)** | The same agents: 8 hours at first ([Leaving work running](../automation/overnight.md#what-stops-it)) |
+| Settings › Limits and money › **Stuck after** | An agent that works on after the answer: told once, then stopped (30 minutes at first) |
+| Settings › Limits and money › **A background agent runs at most** | The same agents: 8 hours at first ([Leaving work running](../automation/overnight.md#what-stops-it)) |
 | Agents › a role › **Safety stops for one agent** › **At most this many tokens** | One agent of that role. It is told to finish at 90 %, and stopped past the limit |
 
 !!! warning "Without a token limit, only you stop a long answer"

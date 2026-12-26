@@ -5,7 +5,7 @@ Two To-do tasks, done while you are away, each by an agent on a git branch of it
 ## Before you go
 
 1. Open a chat in the project's folder. It is at **Full auto**, so no command waits for you on a card.
-2. Look at Settings › When you're asked › **When you're away**. It says whether a question of the Orchestrator's waits for
+2. Look at Settings › When you're asked › **When you do not answer**. It says whether a question of the Orchestrator's waits for
    you, or it decides what can be undone after some minutes.
 3. Write what to do, and say you are going:
 

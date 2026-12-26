@@ -46,7 +46,7 @@ They are whole copies of the database, in `runtime/data/backups/`:
 
 ## Export everything
 
-Settings › **Your data** › **Export everything** downloads one `.zip`: chats, agents, providers, memory, skills and
+Settings › **Your data** › **Export everything** (press **Export**) downloads one `.zip`: chats, agents, providers, memory, skills and
 attachments.
 
 Not in it: your project folders (with their `.koloni/` folders and Knowledge), working copies, logs, previews, the speech
@@ -61,7 +61,7 @@ way.**
 
 "Restore only a file you exported yourself: it decides which programs KOLONİ may start."
 
-1. Settings › **Your data** › **Restore from a file…**, and choose the `.zip`. Nothing changes yet, and you can still
+1. Settings › **Your data** › **Restore from a file**: press **Choose a file**, and choose the `.zip`. Nothing changes yet, and you can still
    **Cancel** it.
 2. Close KOLONİ and start it again. The restore happens now. Your data as it was is set aside in
    `runtime/before-restore/`, not deleted.

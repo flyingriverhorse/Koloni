@@ -9,7 +9,7 @@ It finds:
 - **Conversations**, by title.
 - **Roles**, **Models** and **Tool servers**.
 - **Settings**: each section, and parts inside one (**How agents work › Slash commands**, **When you're asked › Commands
-  and secrets**, **Limits and money › More limits**). Some are also found by an old name.
+  and secrets**). Some are also found by an old name.
 - **Project**: the [Project page](project-page.md) and its parts (**Project › Runs without asking**), while a chat with a
   folder is open.
 - **Help**: **Show the first steps**.

@@ -130,14 +130,14 @@ With prices in more than one currency, the budget is held for each currency on i
 
 ## A job's budget
 
-Set Settings › Limits and money › **Stop the work on a message over this many tokens**. A job is all the work on one
+Set Settings › Limits and money › **Tokens one message's work may take**. A job is all the work on one
 message, by all its agents. KOLONİ checks before each model step and stops the job once it is over: "the work on this
 message used N tokens, over the limit of M". A job tried again, or a message that goes on with it, starts from zero.
 
 It counts tokens, not money, so it holds a CLI on a plan too, where the CLI reports them. **A CLI run Native reports them
 only as its answer ends**, so its own tokens stop it only before an answer begins.
 
-The other limits are under [More limits](../settings.md#more-limits). Each provider can also have
+The other limits are in [Limits and money](../settings.md#limits-and-money) too. Each provider can also have
 [limits of its own](../models/limits.md).
 
 ## What each CLI says { #what-each-cli-says }

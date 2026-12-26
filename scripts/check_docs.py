@@ -34,12 +34,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "runtime" / "site"
 ROOT_DOCS = ("README.md", "SECURITY.md", "CHANGELOG.md")
 GUIDE_SETTINGS = ("docs/settings.md", "docs/reference/all-settings.md", "docs/use/project-page.md")
-# The Settings page and the section files it shows (one list since 0.1.11: Voice the voice
-# controls', the six with a Save AppSections'; a plain chat's own runs window), and the
-# Project page (0.1.11), which opens in a window of its own.
+# The Settings page: its table of settings (list.ts) and what it shows beside them; a plain
+# chat's own runs window; and the Project page (0.1.11), which opens in a window of its own.
 APP_SETTINGS = (
-    "frontend/src/shell/Settings.tsx",
-    "frontend/src/shell/AppSections.tsx",
+    "frontend/src/shell/sectionNames.ts",
+    "frontend/src/shell/settings/list.ts",
+    "frontend/src/shell/settings/Body.tsx",
     "frontend/src/shell/ProjectSettings.tsx",
     "frontend/src/shell/ProjectPage.tsx",
     *sorted(
@@ -47,7 +47,6 @@ APP_SETTINGS = (
         for p in (ROOT / "frontend/src/shell/sections").glob("*.tsx")
     ),
     "frontend/src/chat/ChatRuns.tsx",
-    "frontend/src/voice/VoiceSettings.tsx",
     "frontend/src/shell/Backup.tsx",
     "frontend/src/shell/DeleteProject.tsx",
     "frontend/src/shell/Folders.tsx",
@@ -249,8 +248,8 @@ _APP_LABELS = (
     re.compile(r"type=\"(?:checkbox|radio)\".*?/>\s*(?:\{' '\}\s*)?(?:<span>\s*)?([^<{]+)", re.S),
     re.compile(r"<(?:h2|h3|h4|legend|label)\b[^>]*>([^<{]+)<"),
     re.compile(r"^\s*\['[\w-]+', '([^']+)'\],?$", re.M),
-    # (a row described by a table of its own: AppRows' whole numbers, 0.1.11)
-    re.compile(r"^\s*label: '([^']+)',$", re.M),
+    # (a setting in the page's table of them)
+    re.compile(r"^\s*name: '([^']+)',$", re.M),
 )
 
 

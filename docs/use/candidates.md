@@ -30,8 +30,8 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 
 | Limit | Default | Where to change it |
 |---|---|---|
-| **Candidates at most** | 3 (2 to 5) | Settings › Limits and money › **More limits** |
-| **Evolve rounds** | 4 | Settings › Limits and money › **More limits** |
+| **Candidates at most** | 3 (2 to 5) | Settings › Limits and money › **Rarely needed** |
+| **Evolve rounds** | 4 | Settings › Limits and money › **Rarely needed** |
 
 Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models.
 

@@ -258,8 +258,8 @@ A line in the chat shows where the topic changes. Rename a topic with the pencil
   another topic.
 - **Claude Code, Codex, Copilot and agy**, run **Native** or as **One session per agent**, go on in their own session and are
   sent only what is new. Another model, folder, permission level or setup starts a new session.
-- **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past **Summarise a
-  long context at (%)** of the window, 75 by default. This holds for a CLI run **One run per model step**, and
+- **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past
+  **Summarise a long context at** of the window, 75 by default. This holds for a CLI run **One run per model step**, and
   for Claude Code or Codex on a model server of your own.
 
 !!! warning "A long session loses details"

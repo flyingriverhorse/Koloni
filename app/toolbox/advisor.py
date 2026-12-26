@@ -15,7 +15,7 @@ from app.shell.commands import OutputMask
 from app.teams.team import Entry, Would, judge_choices, quoted
 
 # A turn's asks of an advisor paid per token (`providers.per_token`), at most: the user's setting
-# (Settings › How agents work › More), a Flag row - none: ASKS_MOST; "": no limit. An advisor on a
+# (Settings › How agents work), a Flag row - none: ASKS_MOST; "": no limit. An advisor on a
 # subscription, a plan or this machine is never counted (the owner, 18 Dec 2026).
 ASKS_FLAG, ASKS_RANGE, ASKS_MOST = "advisor_asks", (1, 100), 3
 SUMMARY_MOST, QUESTION_MOST, ANSWER_MOST = 4000, 1000, 2000  # characters
@@ -39,7 +39,7 @@ NOT_NOW_PLAIN = "no advisor can be asked now"
 NOT_ASKED_SAID = "The advisor could not be asked this turn: {why}."
 NO_MODEL = (
     "no model answers with its tools off - choose an Advisor model in Settings › How agents "
-    "work › More, or give a model a tier"
+    "work, or give a model a tier"
 )
 TOO_MANY = (
     "the user's setting allows {most} ask(s) of ask_advisor in a turn on a model paid per "

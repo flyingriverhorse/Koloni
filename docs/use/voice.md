@@ -91,25 +91,25 @@ or opening another chat stops it too.
 - **Read aloud**, under an answer, reads all of it. **Stop reading** stops. Code is not read out: it is said to be there.
 - **Auto-read**, in the message box's row, reads each answer as it comes.
 - **What is read**, in Settings › **Voice**, says how much Auto-read and Talk read:
-    - **Summary**: what the Orchestrator adds to be said, when the work ends. It stands under the answer. If it added
+    - **A summary**: what the Orchestrator adds to be said, when the work ends. It stands under the answer. If it added
       nothing, the first two sentences are read.
-    - **Whole answer**: sentence by sentence, as it is written. What a plan holds under **Details** is not read.
+    - **The whole answer**: sentence by sentence, as it is written. What a plan holds under **Details** is not read.
 
 Typing, sending a message and **Stop** end the reading.
 
 ## Settings
 
 In Settings › **Voice**. The models and **Written down by** are for every browser. The rest is this browser's, for every
-chat.
+chat. **Written down by** and **How the Orchestrator speaks** are under **Rarely needed**.
 
 | Setting | What it does |
 |---|---|
 | **Written down by** | **Automatic**, **Graphics card** or **Processor** ([below](#on-the-graphics-card)) |
-| **What is read** | **Summary** or **Whole answer** |
+| **What is read** | **A summary** or **The whole answer** |
 | **Microphone** | Which one listens. **Try the microphone** tests it: nothing is sent or kept. It ends a talk that is on, and stops by itself after 15 seconds without a word |
 | **Voice** and **Rate** | Twenty-two voices: the model's own ten, and twelve that are each half and half of two of them (**Voice 11 (1 and 2)**). A sample is read when you choose one; **Listen** reads it again |
 | **Let me interrupt while it reads** | On: any words of yours cut in. Off: only the words to stop do, and nothing else you say over the reading is heard. Turn it off if you use loudspeakers |
-| **How long it waits when you pause** | **Short (0.8 s)**, **Normal (1.5 s)** or **Long (2.5 s)**, then your words are sent. In the middle of a sentence it is always 4 seconds. Words to stop act sooner. It is for Talk only |
+| **When you pause, it waits** | **Short, 0.8 s**, **Normal, 1.5 s** or **Long, 2.5 s**, then your words are sent. In the middle of a sentence it is always 4 seconds. Words to stop act sooner. It is for Talk only |
 | **How the Orchestrator speaks** | Up to 300 characters, such as "short and friendly". Sent with your message when a summary is to be read |
 
 ## On the graphics card

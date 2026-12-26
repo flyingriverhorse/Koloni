@@ -155,8 +155,8 @@ agent's window.
 
 ### How much it reads
 
-The model's context window, and where KOLONİ found it. Past **Summarise a long context at (%)** (Settings › How agents
-work, under More) KOLONİ summarizes the older part, unless the CLI does so in a session of its own ([Going on from the last
+The model's context window, and where KOLONİ found it. Past **Summarise a long context at** (Settings › How agents
+work, under Rarely needed) KOLONİ summarizes the older part, unless the CLI does so in a session of its own ([Going on from the last
 answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown, nothing is summarized early: use **Set by
 hand**.
 

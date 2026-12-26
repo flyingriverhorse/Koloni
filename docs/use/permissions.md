@@ -287,8 +287,8 @@ session per agent, with KOLONİ's tools** and save ([the ways side by side](../m
 - **Nothing asks before a sub-agent opens.** The Orchestrator chooses the role and one of the models the role allows.
   Its window says under **Details** who picked the model and whether it is paid per token.
 
-You set the limits in Settings › Limits and money: **Sub-agents per request** (6 at first), **Sub-agent levels**, **Stop
-the work on a message over this many tokens** (none at first), and a provider's day or month limit. With no budget and
+You set the limits in Settings › Limits and money: **Sub-agents per request** (6 at first), **Sub-agent levels**,
+**Tokens one message's work may take** (none at first), and a provider's day or month limit. With no budget and
 no token limit, only the number of agents per request and each agent's time limits hold a chain of answers
 ([how each one counts](permissions-reference.md#what-limits-sub-agents)).
 

@@ -243,7 +243,7 @@ export function CompactNow({
   const [said, setSaid] = useState<string | null>(null)
   if (agent.provider_mode || agent.compacts_itself || agent.depth > 0) return null
   const why = AT_WORK.has(agent.status)
-    ? 'It is at work: it is compacted at its next step past the threshold in Settings › How agents work (“Summarise a long context at (%)”, under More). Compact it once its work is over.'
+    ? 'It is at work: it is compacted at its next step past the threshold in Settings › How agents work (“Summarise a long context at”). Compact it once its work is over.'
     : goesOn
       ? 'A later agent goes on from this one: compact that one.'
       : null
