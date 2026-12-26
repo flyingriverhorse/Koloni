@@ -75,7 +75,7 @@ test('each model says whether agents may use it, and a switch is saved at once',
   // (there is no tick for the whole provider: it follows its models)
   expect(screen.queryByLabelText('Agents may use this provider')).not.toBeInTheDocument()
   await userEvent.click(tick)
-  expect(h.onSave).toHaveBeenLastCalledWith('p2', { models: [{ name: 'haiku', note: null, tier: null, agents: true }] })
+  expect(h.onSave).toHaveBeenLastCalledWith('p2', { models: [{ name: 'haiku', tier: null, agents: true }] })
   expect(await screen.findByText('Agents may use haiku now.')).toBeInTheDocument()
 })
 
@@ -115,7 +115,8 @@ test('models are added with a short note and removed again, each saved at once',
   expect(h.onSave).toHaveBeenLastCalledWith('p2', {
     // (a model has no tier until one is given)
     models: [
-      { name: 'haiku', note: 'quick', tier: null, agents: false },
+      // (a note not changed here is not sent)
+      { name: 'haiku', tier: null, agents: false },
       { name: 'opus', note: null, tier: null, agents: false },
     ],
   })
@@ -150,15 +151,15 @@ test('a model is given a tier at once, and it is kept when something else of the
 
   await userEvent.selectOptions(screen.getByLabelText('Tier of opus'), 'strongest')
   expect(h.onSave.mock.lastCall![1].models).toEqual([
-    { name: 'haiku', note: 'quick', tier: 'fast', agents: false },
-    { name: 'opus', note: null, tier: 'strongest', agents: false },
+    { name: 'haiku', tier: 'fast', agents: false },
+    { name: 'opus', tier: 'strongest', agents: false },
   ])
   await userEvent.click(screen.getByRole('button', { name: 'What is known of haiku' }))
   await userEvent.type(screen.getByLabelText('Note of haiku'), ', cheap')
   await userEvent.tab()
   expect(h.onSave.mock.lastCall![1].models).toEqual([
     { name: 'haiku', note: 'quick, cheap', tier: 'fast', agents: false },
-    { name: 'opus', note: null, tier: 'strongest', agents: false },
+    { name: 'opus', tier: 'strongest', agents: false },
   ])
   await userEvent.selectOptions(screen.getByLabelText('Tier of haiku'), '')
   expect(h.onSave.mock.lastCall![1].models[0]).toEqual({

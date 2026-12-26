@@ -164,6 +164,13 @@ RAN = (
     'test or command under "ran:" in your report; say "not run" of anything else.'
 )
 
+# What create_role says of a role's instructions: what the text is for.
+INSTRUCTIONS_FOR = (
+    "How an agent in this role should work. Say what it must do that a good model would not do by "
+    "itself: what to hand back, what it must not touch, how it knows it is done. Two or three "
+    "sentences are enough."
+)
+
 
 @dataclass(frozen=True)
 class RoleSpec:
@@ -218,8 +225,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     ),
     "Planner": RoleSpec(
         "Breaks a job into steps and says who should do each one.",
-        "Read enough of the project to plan well. Produce a short, ordered plan; do not "
-        "make the changes yourself.",
+        "Read enough of the project to plan well. Produce a short, ordered plan that says "
+        "which role should do each step; do not make the changes yourself.",
         (
             *READ,
             "spawn_agent",
@@ -274,8 +281,9 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "check",
     ),
     "Researcher": RoleSpec(
-        "Finds things out in the codebase.",
-        "Answer the question from what the files actually say, and name the files you relied on.",
+        "Finds things out in the codebase and on the web, with a browser of its own.",
+        "Answer the question from what the files and web pages actually say, and name the files "
+        "and the web addresses you relied on.",
         (*READ, *WEB, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "plan",
     ),
@@ -318,8 +326,9 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     "Docs writer": RoleSpec(
         "Writes and updates documentation.",
         "Write what the code actually does, for the person who will read it: short, with "
-        "a working example where one helps. Change only documentation files; if the code "
-        "looks wrong, say so in your report and leave it.",
+        "a working example where one helps; say in your report which examples were not tried. "
+        "Change only documentation files; if the code looks wrong, say so in your report and "
+        "leave it.",
         (*READ, *WRITE, *DIAGRAM, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "write",
     ),
@@ -356,7 +365,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "not from a guess, and show the chart or table you made; name what the data cannot "
         "tell.",
         (*READ, *WRITE, "show", "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "check",
+        "data",
     ),
     "DevOps": RoleSpec(
         "Looks after CI, Docker, build and deployment scripts.",
@@ -392,7 +401,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Measure before you change anything and say how. Find the bottleneck from the "
         "numbers, keep the fix small, and measure again: report both numbers.",
         (*READ, *WRITE, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
-        "check",
+        "build",
     ),
     "Database engineer": RoleSpec(
         "Works on the schema, migrations and queries without harming the data.",
@@ -411,6 +420,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *WRITE,
             "run_command",
             "web_search",
+            "read_page",
             "ask_user",
             "message_agent",
             *NOTEBOOK,
@@ -589,7 +599,9 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "headings in order; reduced motion; form errors that say what is wrong and where. Report "
         'each problem with file and line, the criterion it fails (or "best practice" where none '
         "applies) and the smallest fix. Say plainly when you find none. Do not change files. "
-        f"{RAN}",
+        # (RAN without its list of commands: this role runs none)
+        'Say "verified" or "works" only of what you ran yourself in this turn; say "not run" of '
+        "anything else.",
         (*READ, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),

@@ -990,7 +990,8 @@ async def read_page(url: str, question: str, may: Callable[[str], bool] | None =
         return (
             f"Page {shown} read by {name} for {json.dumps(question, ensure_ascii=False)}: what "
             "its model made of the page for that question, not the page's own text - if it says "
-            "it could not open the page, call http_request for it.\n" + framed(said[:MAX_CHARS])
+            "it could not open the page, try http_request, if you have it.\n"
+            + framed(said[:MAX_CHARS])
         )
     why = "its address holds what looks like a secret" if shown != url else "no CLI read it"
     told = await request("GET", url, None, None, may)

@@ -12,8 +12,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Agent, Compare, FileChange, Merge, Message, ToolCall
+from app.llm.providers import list_providers
 from app.llm.told_changes import on_record
 from app.teams.roles import title_of
+from app.teams.team import guide
 
 DAYS = 30
 # The lead is given only the rows of at least this many agents: a smaller one misleads.
@@ -100,12 +102,34 @@ def _skills_read(session: Session, ids) -> set[tuple[str, str]]:
     return found
 
 
+def _to_choose(session: Session):
+    """A function that gives the name an agent's model is chosen by (`listed_as`: "haiku", where
+    its CLI said "claude-haiku-5-5") - the name on its row where the list holds none that is it."""
+    from app.agent.model_gate import listed_as  # (the agents': imported where it is used)
+
+    providers = list_providers(session)
+    names = {one.id: one.name for one in providers}
+    listed = {names[entry.provider_id]: entry for entry in guide(providers)}
+
+    def name(agent: Agent) -> str | None:
+        entry = listed.get(agent.provider_name or "")
+        chosen = listed_as(entry, agent.model_id, agent.model_from) if entry else None
+        return chosen or agent.model_id
+
+    return name
+
+
 def rows(
-    session: Session, since: datetime, until: datetime | None = None, by_skill: bool = False
+    session: Session,
+    since: datetime,
+    until: datetime | None = None,
+    by_skill: bool = False,
+    to_choose: bool = False,
 ) -> list[dict]:
     """The rows for the agents that started and ended from `since` (to `until`), in all projects.
     There is a row for each role, provider and model. With `by_skill`, a row is also kept for each
-    skill given to its agents, with how many of them read it (`used`)."""
+    skill given to its agents, with how many of them read it (`used`). `to_choose`: each model by
+    the name an agent picks it by (`_to_choose`), not the one that answered."""
     ended = [
         Agent.started_at.is_not(None),
         Agent.ended_at >= _utc(since),
@@ -153,10 +177,11 @@ def rows(
     }
     read = _skills_read(session, ids) if by_skill else set()
     grouped: dict[tuple, list[Agent]] = {}
+    name = _to_choose(session) if to_choose else lambda agent: agent.model_id
     for agent in agents:
         for skill in (agent.skills or {}).get("given", []) if by_skill else [None]:
             grouped.setdefault(
-                (skill, agent.role_name, agent.provider_name, agent.model_id), []
+                (skill, agent.role_name, agent.provider_name, name(agent)), []
             ).append(agent)
     found = []
     for (skill, role, provider, model), them in grouped.items():
@@ -322,5 +347,6 @@ def as_it_began(session: Session, began: datetime) -> str:
     """What the lead of a turn that began at `began` is given: the same at every step."""
     since = began - timedelta(days=DAYS)
     return for_lead(
-        rows(session, since, until=began), rows(session, since, until=began, by_skill=True)
+        rows(session, since, until=began, to_choose=True),
+        rows(session, since, until=began, by_skill=True, to_choose=True),
     )

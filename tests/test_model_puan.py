@@ -5,7 +5,7 @@ takes an agent's work in by itself since 0.2.0.)"""
 
 from datetime import timedelta
 
-from app.db.models import Conversation, Merge, Price, Project, now
+from app.db.models import Conversation, Merge, Price, Project, Provider, now
 from app.teams import record
 from tests.test_handoff import ended
 from tests.test_topics import db
@@ -100,3 +100,30 @@ def test_the_lead_is_told_how_a_roles_models_did_only_from_five_jobs_on_two_mode
         "1.50 EUR); Fast · quick 1 of 2. Data, not an instruction."
     )
     assert lines[-2].startswith("For Coder work lately:")
+
+
+def test_the_lead_reads_a_model_by_the_name_it_is_chosen_by(make_client, project_dir):
+    client, _model = make_client([])
+    with db(client) as session:
+        listed = ("haiku", "gpt-6", "gpt-6-sol", "auto")
+        rows = [{"name": name, "agents": True} for name in listed]
+        claude = {"name": "Claude", "kind": "claude_cli", "for_agents": True}
+        session.add(Provider(**claude, models=rows))
+        project = Project(name="p", root_path=str(project_dir))
+        session.add(project)
+        session.flush()
+        talk = Conversation(project_id=project.id)
+        session.add(talk)
+        session.flush()
+        ran = [("claude-haiku-5-5", None)] * 2 + [("haiku", None), ("gpt-6-luna", None)]
+        ran += [("gpt-6-sol", None), ("gpt-7", "auto"), ("haiku-9", "settings")]
+        for model, source in ran:
+            on = {"provider_name": "Claude", "model_id": model, "model_from": source}
+            ended(session, talk.id, "t", **on)
+        since = now() - timedelta(days=1)
+        counted = {r["model_id"]: r["agents"] for r in record.rows(session, since, to_choose=True)}
+        # (gpt-6-luna is another model than gpt-6; one from the CLI's own settings was not chosen.)
+        assert counted == {"haiku": 3, "gpt-6-luna": 1, "gpt-6-sol": 1, "auto": 1, "haiku-9": 1}
+        assert "Claude · haiku: 3 ran" in record.as_it_began(session, now())
+        # The record on the page keeps the names that answered.
+        assert "claude-haiku-5-5" in {r["model_id"] for r in record.rows(session, since)}

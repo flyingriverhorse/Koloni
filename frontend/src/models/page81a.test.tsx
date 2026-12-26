@@ -720,13 +720,13 @@ test('the Models tab is read first: a tier or agents switched is saved at once a
   await userEvent.selectOptions(within(dialog).getByLabelText('Tier of old'), 'fast')
   expect(h.onSave).toHaveBeenLastCalledWith('p1', {
     models: [
-      { name: 'big', note: 'mine', tier: 'strongest', agents: true },
-      { name: 'old', note: null, tier: 'fast', agents: false },
+      { name: 'big', tier: 'strongest', agents: true },
+      { name: 'old', tier: 'fast', agents: false },
     ],
   })
   expect(await within(dialog).findByText('old: fast.')).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('switch', { name: 'Agents may use big' }))
-  expect(h.onSave.mock.lastCall![1].models[0]).toEqual({ name: 'big', note: 'mine', tier: 'strongest', agents: false })
+  expect(h.onSave.mock.lastCall![1].models[0]).toEqual({ name: 'big', tier: 'strongest', agents: false })
   expect(await within(dialog).findByText('Agents may not use big now.')).toBeInTheDocument()
   // Added by name, inline: Enter adds and saves; a name already there is refused, nothing saved.
   await userEvent.click(within(dialog).getByRole('button', { name: 'Add a model' }))

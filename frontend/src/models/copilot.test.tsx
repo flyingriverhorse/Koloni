@@ -358,7 +358,7 @@ test('a Copilot model on your GitHub account takes a context tier, saved at once
   expect(tier).toHaveAttribute('title', expect.stringMatching(/Long costs more/))
   await userEvent.selectOptions(tier, 'long_context')
   expect(onSave).toHaveBeenLastCalledWith('gh', {
-    models: [{ name: 'gpt-x', note: null, tier: 'strongest', agents: true, context: 'long_context' }],
+    models: [{ name: 'gpt-x', tier: 'strongest', agents: true, context: 'long_context' }],
   })
   expect(await within(dialog).findByText('gpt-x: long context.')).toBeInTheDocument()
   unmount()

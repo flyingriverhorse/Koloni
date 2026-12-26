@@ -85,7 +85,7 @@ The **Models** tab lists the models that you and agents can pick, at most 30. Ea
 | **On** | Off: the model is not used at all. |
 
 The mark beside a name says whether the model can be used now: **●** yes, **!** no (and why), **?** not known. **Check**
-asks the CLI or server for its list again; no model is run. Open a row for **Its note for agents** (up to 120
+asks the CLI or server for its list again; no model is run. Open a row for **Its note for agents** (up to 240
 characters) and **Used in 30 days**.
 
 To put models on the list:
@@ -105,10 +105,11 @@ Codex and Claude Code tell KOLONİ which models they have, with no model request
 - **●** means the CLI lists the model, **!** "not offered by the provider now" that it does not. A listed model may still
   not run on your account: only a request to it shows that. When Codex refuses one so, KOLONİ switches it off
   ("Not on your plan"), the agent goes to the next model of its list or tier, and no other agent begins with it.
+  Where none of them is left, the Orchestrator is told and chooses another.
   A plan under **Plan first** goes to the next strongest model too, and to the chat's own where none is left.
   After a day it may be tried again, or as soon as you press **Check**, on every provider of that account.
-  Two things stay yours: an agent opened on a provider or a model you or the Orchestrator named goes only to that
-  provider's other models of the tier, and the model you picked for a chat is asked each time.
+  What you named stays: an agent on a model your last message named goes to no other, one on a provider you named only to
+  that provider's other models of the tier, and the model you picked for a chat is asked each time.
 - An alias shows the model it runs today: `opus → claude-opus-5-5`.
 - A row with no note of yours takes the CLI's own description, and says so ("Codex's own list, read 10 Dec").
 - **Thinking** shows the levels the CLI gives. A run sends the nearest level the model takes.
@@ -140,11 +141,13 @@ model.
 
 An agent's model is the first of these that can be used:
 
-1. the models its role lists under **Try first**, unless the agent that opened it gave the job a tier;
-2. the role's own model (**One model**);
-3. the first model of the job's tier, or of the role's;
-4. the chat's model;
-5. the default provider.
+1. the model the Orchestrator named for the job (for a role whose model or **Try first** list you chose it names none,
+   unless you name one in the chat);
+2. the models its role lists under **Try first**, unless the job was given a tier;
+3. the role's own model (**One model**);
+4. the first model of the job's tier, or of the role's;
+5. the chat's model;
+6. the default provider.
 
 A model that is switched off, down, past its limit or not open to agents is passed over. You set roles and their models
 on the [Agents page](../agents/roles.md).

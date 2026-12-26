@@ -429,7 +429,7 @@ export function RolePanel({
         ) : tab === 'Instructions' ? (
           <>
             <p className="role-read role-read-long">
-              {role.instructions || <span className="muted">No instructions.</span>}
+              {role.instructions || <span className="muted">No instructions: it is told What it does.</span>}
             </p>
             <button type="button" className="btn btn-small" onClick={() => setEditing('what')}>
               Edit

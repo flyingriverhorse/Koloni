@@ -45,9 +45,13 @@ test('a message written and not sent is there again after another page and a hid
 
   await page.getByRole('button', { name: 'Hide chat' }).click()
   // (closed, the chat is a small box: the draft is in its one line - slice 38e)
-  await expect(page.getByRole('tab', { name: 'Chat' })).toBeHidden()
+  await expect(page.getByRole('tab', { name: 'Chat', exact: true })).toBeHidden()
   await expect(page.getByLabel('Message', { exact: true })).toHaveValue('a thought not sent yet')
-  await page.getByRole('button', { name: /^Chat\b/ }).click() // its closed line
+  // (its closed line)
+  await page
+    .getByRole('region', { name: 'Chat' })
+    .getByRole('button', { name: /^Chat\b/ })
+    .click()
   await expect(page.getByLabel('Message', { exact: true })).toHaveValue('a thought not sent yet')
 })
 

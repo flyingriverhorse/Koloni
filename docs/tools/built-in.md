@@ -224,6 +224,7 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
+| **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 
 **Agents in the background.** An agent the Orchestrator opens in a chat you write to works on while the answer ends. Its
 report wakes the next answer. A command can run in the background too, and the Orchestrator can ask to be told when it
