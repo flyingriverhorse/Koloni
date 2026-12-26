@@ -64,6 +64,9 @@ A browser of the agents' own, not yours.
 | **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
 | **Read the page**, **Console** | Its text, and what it logged |
 
+Of files, it opens those of the project, but not a secret file, nor a hard link: its other name may be a secret's. pnpm
+fills `node_modules` with hard links, so a page that needs them opens through a local preview.
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on

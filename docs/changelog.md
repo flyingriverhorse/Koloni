@@ -79,6 +79,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Permissions**: in a line of several commands the judge is now shown the program each part runs, where an agent wrote it. Before, `npm test; node tools/pack.cjs` was judged with none ([docs](use/permissions-judge.md)).
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
 
+### Security
+
+- **Tools**: the agents' browser no longer opens a file of the project that is another name of a file elsewhere (a hard link): it may be a key. KOLONİ's own file pages refused it already. A page opened as a file does not load such files either. pnpm fills `node_modules` with them: open such a page through a local preview ([docs](tools/built-in.md#browser)).
+
 ### Removed
 
 - **Memory**: the filters by topic and by writer; the search finds both. The findings an earlier version offered for the Project notes, which you had not answered, are under **History** with **Take back** (migration 0250).
