@@ -20,7 +20,7 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   page,
 }) => {
   // (the Coder stays at work a while after each of its two writes)
-  test.setTimeout(60_000)
+  test.setTimeout(90_000)
   const LINES = path.join(root, 'lines.txt')
   const cid = await openFreshConversation(page, { root })
   const chat = page.getByRole('region', { name: 'Chat' })
@@ -38,20 +38,23 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   const branch = await branchOf(page, cid, 'Coder')
   await expect(chat.getByText(`Merge ${branch} into main? · 2 files`)).toBeVisible({ timeout: 30_000 })
   // Merge: your change is in the way - nothing is merged, and the card says why and what to do.
+  // (the card may say so before the click: its refusal is waited for, or the commit below is there first)
+  const refused = page.waitForResponse(answer => answer.url().endsWith('/approve') && answer.status() === 409)
   await chat.getByRole('button', { name: 'Merge', exact: true }).click()
-  await expect(chat.getByText(/^Your uncommitted changes are in the way .*: lines\.txt$/).first()).toBeVisible({
+  await refused
+  await expect(chat.getByText('Your folder has changes that are not committed: lines.txt')).toBeVisible({
     timeout: 15_000,
   })
   expect(readFileSync(LINES, 'utf8')).toBe(text(NUMBERS.map(line => (line === 'six' ? 'SIX-user' : line))))
   await shot(page, '30-in-the-way')
 
-  // Committed by the user: Merge brings the branch in beside it, line by line.
+  // Committed by the user: back at the window the card knows (K60), and Merge brings the branch in beside it.
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
   git('commit', '-q', '-am', 'mine')
   const merge = chat.getByRole('button', { name: 'Merge', exact: true })
-  // shortcut: the card's Merge stays off after its refusal until the page reads the chat again (seen 13 Dec 2026);
-  // drop the reload once the card looks again by itself.
-  await page.reload()
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  // (at most one look in 10 s a card: this one comes by itself as they are over)
+  await expect(chat.getByRole('note', { name: 'Not merged yet' })).toHaveCount(0, { timeout: 30_000 })
   await merge.click()
   await expect(chat.getByText(`Merge ${branch} into main?`)).toHaveCount(0, { timeout: 15_000 })
   await expect

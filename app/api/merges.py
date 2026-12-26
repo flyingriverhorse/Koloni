@@ -139,6 +139,14 @@ async def undo(merge_id: str, request: Request, session: Session = Depends(get_s
     return merge_out(merge)
 
 
+@router.post("/{merge_id}/look", status_code=204)
+async def look(merge_id: str, request: Request, session: Session = Depends(get_session)):
+    """Look again at what is in a waiting card's way; the card, changed, comes as its event."""
+    if session.get(Merge, merge_id) is None:
+        raise HTTPException(404, "merge not found")
+    await request.app.state.runner.look_again(merge_id)
+
+
 @router.post("/{merge_id}/reject", response_model=MergeOut)
 async def reject(merge_id: str, request: Request, session: Session = Depends(get_session)):
     """Throw the card's changes away."""

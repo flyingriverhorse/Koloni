@@ -96,6 +96,25 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
     return False
 
 
+def own_links(copy: copies.Copy) -> tuple[str, ...]:
+    """The project's folders linked into the copy, by where they really are, for a CLI to be let
+    into: one that stands in the project itself, or a link there to a folder that is what its name
+    says. A `.venv` that is a link - an agent can make one - to `src`, say, would open that."""
+    project = copy.project.resolve()
+    return tuple(
+        str(real)
+        for at, real in copy.links.items()
+        if real == project / at or _as_named(at.rpartition("/")[2].casefold(), real)
+    )
+
+
+def _as_named(name: str, real: Path) -> bool:
+    """Whether the folder a link leads to is the packages the link's name says."""
+    if name == "node_modules":
+        return real.name.casefold() == name
+    return name in copies.LINKED and (real / "pyvenv.cfg").is_file()
+
+
 def _in_open_koloni(copy: copies.Copy, target: Path) -> bool:
     """Whether a path a CLI names in its working copy leads into the project's own `.koloni/`, but
     KOLONİ's own in it (`CLOSED`) or a secret: read there, never written - the plan its agent was

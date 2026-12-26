@@ -743,3 +743,19 @@ def test_a_woken_answer_is_given_the_requests_steps_to_bring_up_to_date(
     settled(client, cid, 30)
     wait_run(client, cid, say(client, cid, "hello"), 30)
     assert "Your own list of steps" not in str(model.calls_of["Lead"][-1])
+
+
+def test_a_woken_answer_is_not_given_a_list_a_newer_one_of_one_step_replaced(
+    make_client, wait_run, project_dir
+):
+    """K66: the newest plan is the request's; the older one was still told, and on the page."""
+    lead = [
+        step(call("update_plan", listed("inProgress", "pending"), "p1"), bg("Coder", "do A", "s1")),
+        step(call("update_plan", listed("inProgress"), "p2")),
+        text("Coder is at work on it"),
+        text("A is in."),
+    ]
+    client, model, cid, _first, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    woken_one(client, cid, 30)
+    assert "Your own list of steps" not in str(model.calls_of["Lead"][-1])

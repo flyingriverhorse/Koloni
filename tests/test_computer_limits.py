@@ -51,6 +51,9 @@ def test_every_quoted_path_of_a_file_dialog_is_read(tmp_path, spelt):
                 *("keepersecurity.eu/vault", "keepersecurity.com.au/vault/#"),
                 *("keepersecurity.ca/vault", "keepersecurity.jp/vault"),
                 "govcloud.keepersecurity.us/vault",
+                *("app.nordpass.com", "app.nordpass.com/passwords", "online.roboform.com/logins"),
+                *("vault.zoho.com", "vault.zoho.eu/app#/unlock", "vault.zoho.com.au/online/main"),
+                *("vault.zohocloud.ca", "Vault.Zoho.in:443/"),
             )
         ],
         *[
@@ -63,6 +66,9 @@ def test_every_quoted_path_of_a_file_dialog_is_read(tmp_path, spelt):
                 *("www.dashlane.com", "proton.me/pass", "keepersecurity.com/vault-security.html"),
                 *("google.com/search?q=passwords.google.com", "vault.bitwarden.com.example.org"),
                 "my-vault.example/https://my.1password.com",
+                *("nordpass.com", "support.nordpass.com", "www.roboform.com/download"),
+                *("www.zoho.com/vault/", "mail.zoho.com", "help.zoho.com/portal/en/kb/vault"),
+                *("vault.zoho.com.example.org", "vault.zoho.example"),
             )
         ],
     ],

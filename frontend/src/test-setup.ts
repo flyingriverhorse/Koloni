@@ -28,3 +28,9 @@ if (typeof window !== 'undefined')
   window.DOMMatrixReadOnly ??= class {
     m22 = 1
   } as unknown as typeof DOMMatrixReadOnly
+// (jsdom has none either: nothing ever comes into view.)
+if (typeof window !== 'undefined')
+  window.IntersectionObserver ??= class {
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver

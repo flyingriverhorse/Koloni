@@ -2,6 +2,7 @@ import { Check, X } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 import { errorText } from '../api/client'
 import { CardMore } from '../shell/CardMore'
+import { useConfirm } from '../shell/Confirm'
 
 /** A card's yes or no. (This file held the card on opening a sub-agent until 0.2.1.) */
 export type CardDecision = 'approve' | 'reject'
@@ -12,8 +13,12 @@ interface CardProps {
   approve?: string
   /** What saying no is called here, when it is not "Reject" (Discard: it deletes the copy - another act). */
   reject?: string
+  /** Asked once more before the no, where it cannot be taken back: what is lost. */
+  sure?: string
   /** Neither answer can be given right now: the card itself says what it waits for. */
   off?: boolean
+  /** What the card says it waits for now: why an answer failed is shown only until this changes. */
+  waits?: string
   onDecide: (decision: CardDecision) => Promise<void>
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
@@ -27,14 +32,17 @@ export function DecisionCard({
   kicker,
   approve,
   reject = 'Reject',
+  sure,
   off = false,
+  waits,
   onDecide,
   children,
   more,
   others = [],
 }: CardProps) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ why: string; waits?: string } | null>(null)
+  const confirm = useConfirm()
 
   async function decide(decision: CardDecision | (() => Promise<void>)) {
     setBusy(true)
@@ -42,7 +50,7 @@ export function DecisionCard({
     try {
       await (typeof decision === 'function' ? decision() : onDecide(decision))
     } catch (err) {
-      setError(errorText(err))
+      setError({ why: errorText(err), waits }) // (`waits` as it was at the click)
     } finally {
       setBusy(false)
     }
@@ -57,7 +65,7 @@ export function DecisionCard({
           <button
             type="button"
             className="btn btn-small btn-primary"
-            disabled={busy || off}
+            disabled={busy || off || confirm.asking}
             onClick={() => decide('approve')}
           >
             <Check size={13} />
@@ -70,21 +78,29 @@ export function DecisionCard({
             type="button"
             className="btn btn-small"
             title={other.title}
-            disabled={busy || off}
+            disabled={busy || off || confirm.asking}
             onClick={() => decide(other.onDecide)}
           >
             {other.label}
           </button>
         ))}
-        <button type="button" className="btn btn-small" disabled={busy || off} onClick={() => decide('reject')}>
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={busy || off}
+          onClick={() =>
+            sure ? confirm.ask(sure, `${reject} it`, () => void decide('reject'), 'Keep it', true) : decide('reject')
+          }
+        >
           <X size={13} />
           {reject}
         </button>
       </div>
+      {confirm.shown(undefined, busy || off)}
       {more && <CardMore>{more}</CardMore>}
-      {error && (
+      {error && error.waits === waits && (
         <div role="alert" className="alert">
-          {error}
+          {error.why}
         </div>
       )}
     </div>

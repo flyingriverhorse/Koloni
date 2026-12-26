@@ -377,7 +377,8 @@ def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
     package.json), its full path - the first that is a file in `root` -, and whether it is all
     of what the line runs (`_Files.exact`). (None, False): none found - and, never looked up, where
     `cwd` or the name is a share's or a device's (`far_or_device`: a share would be dialled)."""
-    words = [word.strip("'\"") for word in _words(command)]
+    # (`node x.js; npm test`: the `;` touches the name)
+    words = [word.rstrip(";").strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     names, exact = _files(words) if words else _NONE
     if any(map(far_or_device, [cwd, *names])):

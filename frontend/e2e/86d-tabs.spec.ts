@@ -214,3 +214,42 @@ for (const theme of ['light', 'dark'] as const)
     await listed.click()
     await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true')
   })
+
+test('K67: a chat chosen is written to at once: while it loads the message box is its own, and nothing goes to the chat before', async ({
+  page,
+}) => {
+  const before = await openFreshConversation(page)
+  const chosen = await namedChat(page, `slow to open ${Date.now()}`, null)
+  await page.reload()
+  const box = page.getByLabel('Message', { exact: true })
+  await box.fill('for the chat before')
+  let letGo = () => {}
+  const held = new Promise<void>(resolve => (letGo = resolve))
+  await page.route(`**/api/conversations/${chosen}?turns=*`, async route => {
+    await held
+    await route.continue()
+  })
+  await rail(page, 'Chats').click()
+  const list = page.locator('.conv-page')
+  await list.getByLabel('Projects', { exact: true }).selectOption({ label: 'All projects' })
+  const row = list.getByRole('button', { name: /^slow to open/ })
+  if (!(await row.isVisible())) await list.getByRole('button', { name: 'No folder', exact: true }).click()
+  await row.click()
+  await expect(page.getByText('Opening the chat…')).toBeVisible()
+  await expect(box).toHaveValue('')
+  await box.fill('for the chosen one')
+  await box.press('Enter')
+  await shot(page, '86d-opening')
+  await expect(box).toHaveValue('for the chosen one')
+  letGo()
+  await expect(title(page)).toHaveText(/^slow to open/)
+  await expect(page.getByText('Opening the chat…')).toHaveCount(0)
+  await expect(box).toHaveValue('for the chosen one')
+  await box.press('Enter')
+  const said = async (id: string) =>
+    ((await (await page.request.get(`/api/conversations/${id}`)).json()).messages as { content: string }[]).map(
+      one => one.content,
+    )
+  await expect.poll(() => said(chosen)).toContain('for the chosen one')
+  expect(await said(before)).toEqual([])
+})
