@@ -140,9 +140,12 @@ NEEDS_COMMANDS = (
 )
 NO_PASTE = (
     "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is dropped or "
-    "chosen in a menu there. Write the command itself, with run_command or computer_type"
+    "chosen in a menu there. Write the command itself, with run_command, your own shell or "
+    "computer_type"
 )
-NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
+NO_PUSH = (
+    "not done: push with run_command or your own shell, where KOLONİ can look at what goes out"
+)
 MAC_LEAVES = ("space", "tab", "q", "esc")
 NOT_THERE = "not written: {why}"
 

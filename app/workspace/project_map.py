@@ -41,7 +41,7 @@ MOST_BRIEF = 800
 # The folders whose documents a Lead is told of beside the root's, and how many.
 DOCS = ("docs", "doc")
 MOST_DOCS, MOST_HEADING, HEAD_READ = 30, 80, 4096
-DOCS_HEAD = "Documents in the project — read one with read_file when the task needs it:"
+DOCS_HEAD = "Documents in the project — read one when the task needs it:"
 ROOT = "./"
 # The root as a part where no marker makes it one: the user set its test (`edited`).
 ROOT_PART = {

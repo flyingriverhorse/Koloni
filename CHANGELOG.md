@@ -75,6 +75,8 @@ How to write an entry (every release looks the same):
 - **Tools**: the **Skills** tab is a shelf of honey jars. Each jar is a skill, with a bee and a name for each role that can use it; an empty one is turned off. Press a jar for one panel: what it is for, how often it was read, its text, who knows it, and whether its scripts run without asking ([docs](docs/tools/skills.md#the-shelf)).
 - **Tools**: five ready skills, named by what they do ("Writes the test first, then the code"). **Add** reads one from GitHub and shows its text, its licence and its scripts, and names its other files; then **Teach it to the Coder** adds it and gives it to that role in one press ([docs](docs/tools/skills.md#the-ready-skills)).
 - **Tools**: the **KOLONİ's tools** tab shows what agents can do in six pictures: Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Each says how many tools it has; press one and they are listed under it, those you can take from every agent with their switch. A picture whose tools are all switched off is grey and says so, and on a Mac the computer's says when a permission is missing. The search opens the picture that has a tool and marks it ([docs](docs/tools/built-in.md#the-kolonis-tools-tab)).
+- **Agents**: the **Researcher** says that it finds things on the web too, and names the addresses it relied on; the **Planner** says which role should do each step; the **Docs writer** says which examples were not tried; the **Dependency keeper** can read the page it found. The **Data analyst** is now under **Data** and the **Performance engineer** under **Build**, so neither ends its report with a list of findings any more. A role you changed stays as you made it (migration 0253, [docs](docs/agents/roles.md#the-roles)).
+- **Agents**: an agent that makes a role is told what its instructions are for: what to hand back, what not to touch, and how the role knows it is done.
 
 ### Fixed
 
@@ -150,6 +152,9 @@ How to write an entry (every release looks the same):
 - **Workspace**: a small change in a large file is shown: where the whole file is over 256 KB, the diff holds the parts that changed, with how many lines are left out between them. Before, it said "too large to show" ([docs](docs/use/source-control.md)).
 - **Workspace**: a diff no longer ends with an empty line that is not in the file.
 - **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
+- **CLIs**: an agent on a CLI run **Native** is told to run tests in its own shell. It was told to use KOLONİ's `run_command`, which it does not have; seen live, Codex twice answered that it had no such tool and ran nothing.
+- **Agents**: a role that changes no file, such as the Reviewer, is no longer also told to make the changes you ask for, and the **Accessibility reviewer**, which runs no commands, is no longer asked to list those it ran.
+- **Agents**: a role with empty **Instructions** is told what stands under **What it does**. Before, its agent knew only its name ([docs](docs/agents/roles.md#a-roles-panel)).
 
 ### Security
 

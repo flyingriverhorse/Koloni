@@ -27,8 +27,8 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | Role | What it is for |
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
-| **Planner** | Breaks a job into steps and says who does each |
-| **Researcher** | Finds things out in the code, and with its browser |
+| **Planner** | Breaks a job into steps and says which role does each |
+| **Researcher** | Finds things out in the code and on the web, with its own browser |
 | **Architect** | Designs how something should be built and weighs the options |
 | **Spec writer** ✎ | Makes a request precise: requirements and test scenarios |
 | **Hive keeper** | Turns a goal into To-do tasks, each with what makes it done, in order |
@@ -46,6 +46,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | **DevOps** ✎ ▶ | Looks after CI, Docker, build and deployment scripts |
 | **Dependency keeper** ✎ ▶ | Updates dependencies, checks licences and security notices |
 | **Database engineer** ✎ ▶ | The schema, migrations and queries |
+| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
 
 **Check**
 
@@ -55,7 +56,6 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems |
 | **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
-| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
 
 **Write**
 
@@ -82,7 +82,8 @@ A role of your own that already had the name of a new built-in one keeps it; the
 after its name.
 
 On the page the roles are cards in categories: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
-category to move it. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
+category to move it. A role in **Check** ends its report with findings for the other roles; the others report in their own
+words. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
 
 ## A role's panel
 
@@ -91,7 +92,7 @@ Click a card to open the role's panel.
 | Tab | What it shows |
 |---|---|
 | **Overview** | Its category, what it may do, and its **Model** |
-| **Instructions** | What the role is told |
+| **Instructions** | What the role is told. Left empty, it is told what stands under **What it does** |
 | **Tools** | The tools it may use. Under them, its MCP servers and skills, which you change on the **Tools** page |
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 

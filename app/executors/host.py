@@ -67,7 +67,7 @@ _PS_PROLOGUE = (
 # in 5.1 alone (`shell_writes`).
 SHELL_WRITES = (
     " In this shell Set-Content, Out-File and > write UTF-8 with a BOM: write JSON, "
-    "TOML and scripts with write_file instead."
+    "TOML and scripts with write_file or your own file tool instead."
     if sys.platform == "win32"
     else ""
 )

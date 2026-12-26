@@ -365,7 +365,7 @@ WHO_STOPS = ("the user", "the Orchestrator")
 CHECK_BESIDE = (
     "KOLONİ: {names} - still at work, each in a place of its own: that work is not in the project "
     "files you read. A finished agent's work that waits on its card is in its branch's worktree: "
-    "read its files with read_file under .koloni/worktrees/ - or in the project once taken in."
+    "read its files under .koloni/worktrees/ - or in the project once taken in."
 )
 
 
@@ -1149,7 +1149,7 @@ class SpawnMixin:
             task,
             ctx.depth + 1,
             status="queued",
-            instructions=role.instructions,
+            instructions=role.instructions or role.description,
             parent_role=ctx.role,
             call_id=call_id,
             provider_name=provider.name,

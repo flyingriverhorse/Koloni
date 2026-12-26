@@ -4,10 +4,12 @@ Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), 
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
+from collections.abc import Collection
+
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
-from app.toolbox.tools import READ_TOOLS
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
@@ -272,6 +274,25 @@ NAMED_FOLDERS = (
     "The user named these folders outside the project in a message: {folders}. You may read there; "
     "change something there only where the user asks for it. Give a path there in full (absolute)."
 )
+
+# Left out of SYSTEM_PROMPT for an agent with no writing tool: its role says to change no file.
+MAKES_CHANGES = ", and to make the\nchanges the user asks for"
+# What a CLI at work with its own tools is told of instead: it has no run_command. (26 Dec 2026,
+# live: in 2 of 33 runs gpt-6-luna said it had no such tool and ran nothing.)
+KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
+
+
+def true_for(said: str, model: object, tools: Collection[str]) -> str:
+    """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
+    whether it changes files, and whose shell it has."""
+    if not WRITE_TOOLS & set(tools):
+        said = said.replace(MAKES_CHANGES, "")
+    # (agy reading only runs no command at all: `HOW_READS` says so.)
+    own = getattr(model, "native", False) and not getattr(model, "reads", False)
+    # shortcut: an agent whose role runs no commands is still told of run_command, as before;
+    # leave the paragraph out for it if one is seen to look for the tool.
+    return said.replace(KOLONIS_SHELL, OWN_SHELL) if own and "run_command" in tools else said
+
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec

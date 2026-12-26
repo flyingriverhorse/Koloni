@@ -46,6 +46,7 @@ from app.agent.words import (
     TALK_PROMPT,
     TESTS_YOURS,
     UNFINISHED,
+    true_for,
 )
 from app.checked import ledger
 from app.checked.proof import PROOF_CALL
@@ -1286,7 +1287,7 @@ class ContextMixin:
         system = (
             PLAIN_PROMPT.format(reads=reads)
             if root is None
-            else SYSTEM_PROMPT.format(root=here, where=where)
+            else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(root=here, where=where)
         )
         system += f"\n{DONE_PROMPT}" if ctx.depth else ""
         system = self._history_folders(session, ctx, project, system)

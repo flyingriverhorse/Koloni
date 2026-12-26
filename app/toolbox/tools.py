@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import title_of
+from app.teams.roles import INSTRUCTIONS_FOR, title_of
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
@@ -272,7 +272,7 @@ CREATE_ROLE_SCHEMA = _fn(
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},
-        "instructions": {"type": "string", "description": "How an agent in this role should work."},
+        "instructions": {"type": "string", "description": INSTRUCTIONS_FOR},
         "tools": {
             "type": "array",
             "items": {"type": "string"},

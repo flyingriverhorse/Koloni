@@ -134,7 +134,7 @@ COMPUTER_SCHEMAS = [
         "it is typed letter by letter while the user waits for their keyboard. Write longer text "
         "by number, or into a file the program opens. A form's fields go in one call: "
         "computer_press with steps. What you write into a terminal is a command, and is held to "
-        "what run_command is; run_command itself is better for one.",
+        "what run_command is; run_command or your own shell is better for one.",
         {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}, "then": _THEN},
         ["window", "text"],
     ),
