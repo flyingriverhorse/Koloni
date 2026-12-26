@@ -36,9 +36,14 @@ It has three tabs:
   elsewhere in this project, which opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
-- **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, `/candidates` and `/evolve`, a role's
-  name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+- **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
+  `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
+
+**How it talks with you.** The Orchestrator is told to speak in plain sentences, first what it means for you, to ask one thing at a
+time with what it recommends, and to leave out file names, code and technical words you did not use yourself. When a job is
+done it says what you have now and how to try it, then what still fails or was not checked: ask it for the rest. Want it otherwise? Say
+so, or write it under **Your preferences** on the Memory page: your words go first.
 
 A chat's own settings stand where they are used ([a chat's own settings](../settings.md#this-chat)).
 
@@ -81,6 +86,7 @@ switched on in Settings › Notifications.
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
   its output comes, or when it failed.
+- **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
@@ -94,7 +100,7 @@ switched on in Settings › Notifications.
   branch into yours as one commit; **Discard** deletes the branch. If the Orchestrator took the work in itself, the card
   says **Taken in by the Orchestrator**
   ([A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card)).
-- **While agents work**, one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD"
+- **While agents work**, one line over the chat says so: "3 agents at work · 1 waits for you · ≈ 0.40 USD"
   ([The line over the chat](talk-while-agents-work.md#the-line-over-the-chat)).
 - **A link to a file of the project** opens the [Workspace](workspace.md#show-in-folder) on it. A path outside the project
   is plain text. A web address opens in a new tab.
@@ -106,6 +112,21 @@ switched on in Settings › Notifications.
     One line over the messages names the story and the task's place: **Story · Login · 2 / 3**. **📓 notes** opens the
     story's [notebook](../automation/todo.md#the-storys-notebook). Nothing of To-do starts in a chat by itself: tell the
     Orchestrator which tasks to work on ([To-do](../automation/todo.md#working-through-to-do)).
+
+#### The steps of a job { #the-steps-of-a-job }
+
+For a job of three steps or more, the Orchestrator is told to show its steps first, whichever model or CLI runs it. While
+the work goes on they are one line right above the message box, in view however far you scroll: "2 of 4 done", the step at
+work, and who is at work and since when. Click the line for the whole list. Click again, or press Escape, to close it.
+
+- **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
+- **Who is at work** comes from KOLONİ's record. The record does not say which step an agent is at, so no name stands beside
+  a step in the list. While nobody is at work, as when a question waits for you, the ring stands still.
+- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date.
+- **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
+  done". A step the Orchestrator left open reads "not ticked", and the line "4 of 5 steps ticked": it may have
+  been done all the same. KOLONİ never ticks one itself. "Stopped" stands before it if the answer failed or you stopped it.
+- **Two requests at work**: the line above the message box is the newest one's.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
 
@@ -176,8 +197,10 @@ does now, for how long, and its tokens where they are known.
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
 report started, under that agent - or under all of those that started it. The work goes down: your message on top, the
 agents of one answer side by side, as many as can still be read on the canvas, at most five. The rest go in rows under
-them. Where the answer is over and its agents still work, the Orchestrator's box says "Answered · 2 agents at work", and
-so does the top bar. An answer that a report starts does not move the canvas away from what you look at.
+them, their lines at their sides, down the gap between them: a dashed one from whoever opened them, moving while that
+agent works, and a solid one from each whose report started the next answer. Where the answer is over and its agents
+still work, the Orchestrator's box says "Answered · 2 agents at work", and so does the top bar. An answer that a report
+starts does not move the canvas away from what you look at.
 
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its
   **Report**, and its **Changes** with **View diff**.
@@ -206,7 +229,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where
       the work is drawn to the right, one step before it.
     - What an agent noted, shared or remembered stands on a card right beside its box - where the work is drawn to the
-      right, at the end of its row -, joined by a short line. No line of the work runs behind it.
+      right, at the end of its row -, joined by a short line. On a narrow canvas it stands under the box, so that more agents
+      fit side by side, and shows what was noted when you point at it. No line of the work runs behind it.
     - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.
     - "reads only" marks a CLI agent started without leave to write or run; "works with its own tools" marks one run Native.

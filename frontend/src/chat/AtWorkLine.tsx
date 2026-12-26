@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
-import { STEP_MARK } from '../agents/livePlan'
 import { StopAndMessage } from '../canvas/agentStop'
 import type { Agent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { openWork } from '../ready/ready'
-import { agentsAtWork, atWorkLine, leadPlan, runningTurn, sinceOf, waitsFor, type Spent } from './atWork'
+import { agentsAtWork, atWorkLine, runningTurn, sinceOf, waitsFor, type Spent } from './atWork'
 
 /** How often, at most, what the turn cost is read again as its agents' tokens change. */
 export const SPENT_EVERY_MS = 5000
@@ -38,9 +37,9 @@ function useSpent(runId: string | null, tokens: number): Spent | null {
 }
 
 /**
- * Task 6 (0.1.11): the line over the chat, under its tabs, while its turn runs with agents at work, a plan or something
- * waiting for you - "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". It opens "At work in this turn":
- * each agent with Stop and Message, the Orchestrator's plan, and the Work page.
+ * Task 6 (0.1.11): the line over the chat, under its tabs, while its turn runs with agents at work or something
+ * waiting for you - "3 agents at work · 1 waits for you · ≈ 0.40 USD". It opens "At work in this turn": each agent with
+ * Stop and Message, and the Work page. The Orchestrator's steps are the line over the message box (`StepsLine`).
  */
 export function AtWorkLine({ conv }: { conv: ConvState | null }) {
   const id = useId()
@@ -76,7 +75,6 @@ const spentKey = (conv: ConvState, runId: string) =>
 function AtWorkPanel({ id, conv }: { id: string; conv: ConvState }) {
   const run = runningTurn(conv)
   const agents = agentsAtWork(conv, run)
-  const plan = run && leadPlan(conv, run)
   const where = run ? 'At work on this message' : 'At work in this chat'
   // (explain_wait: said only where the records say it)
   const waits = (one: Agent) => {
@@ -102,21 +100,6 @@ function AtWorkPanel({ id, conv }: { id: string; conv: ConvState }) {
           })}
         </ul>
       )}
-      {plan?.length ? (
-        <>
-          {/* (said as the agent window says it: its words, not KOLONİ's) */}
-          <span id={`${id}-plan`} className="kicker">
-            Plan (its own words)
-          </span>
-          <ol className="agent-plan" aria-labelledby={`${id}-plan`}>
-            {plan.map((step, index) => (
-              <li key={index} className={`agent-plan-${step.status}`}>
-                {STEP_MARK[step.status]} {step.step}
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
       <button type="button" className="btn btn-small" onClick={() => openWork()}>
         Open Work
       </button>

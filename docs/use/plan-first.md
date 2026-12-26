@@ -13,16 +13,29 @@ choices:
 agents work › [A new chat starts with](../settings.md#a-new-chat-starts-with) › **Before the work starts**. A chat with no folder
 keeps the choice, but goes by it only once it is moved into a folder.
 
+**Or say it in the chat**, with the choice on Off, in any language. See [Say it in words](#in-words).
+
+To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-and-explain).
+
 **The difference:** KOLONİ itself holds Plan first, so nothing can change before your click. Spec and plan is a way of working that the
 Orchestrator is told to follow.
 
 ## Plan first { #plan-first }
 
-1. **Send your message.** The Orchestrator writes a plan and says which role does which part. At any permission level it can
+1. **Send your message.** The Orchestrator writes a plan for you to decide on, not for a programmer: one sentence on what you
+   will have, then at most five short steps, and a question only where your choice changes the result. At any permission level it can
    only list, read and search files, look at pictures, read notes and memory, and ask you questions.
-2. **Read the plan** on the card **Approve this plan?**
-3. **Decide.** **Approve** starts the work at once. **Edit** lets you change the plan, then **Approve edited plan**. **Reject**, then
-   **Reject plan**, takes a reason if you want to give one.
+2. **Read the plan** on the card **Approve this plan?** What the one who does the work needs (files, roles, checks, risks) is folded
+   under **Details**. You need not open it.
+3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox, and the plan's text above
+   leaves them to the card until you decide. Uncheck one to leave it out. **Add something
+   to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
+   checkboxes and is approved as a whole.
+4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
+   Orchestrator gets the whole plan with its details, the steps it must not do, and your lines in your own words. **Edit** lets you change
+   the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one.
+
+KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
 If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. Over the monthly
 budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
@@ -32,7 +45,8 @@ Which changes the Orchestrator makes itself, and which go to a sub-agent, is set
 
 ### After you approve { #after-you-approve }
 
-The work runs as it does for any message:
+Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4 steps", with the plan folded in it. The work
+runs as it does for any message:
 
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
@@ -40,7 +54,7 @@ The work runs as it does for any message:
 - No test runs by itself at the end. Say "run the tests" if you want to be sure of it.
 
 **A push needs your own words.** "Add a CSV export and push it to origin" lets the push go. The plan's text does not count, even
-once you approve it, and neither does what you add with **Edit**. The same goes for a pull request, a role the plan names and a line
+once you approve it, and neither does what you add with **Edit** or as a line under its steps. The same goes for a pull request, a role the plan names and a line
 to keep as a preference. A push nobody typed for is refused, also in an answer that an agent's report started. Say it in the chat
 instead ([one key for a push](permissions.md#two-keys-for-a-push)).
 
@@ -54,6 +68,65 @@ does the work has one beside the Orchestrator. Click it to read the plan in the 
 With Plan first on, `/candidates` has several agents write a plan each. See
 [Candidates](candidates.md#with-plan-first-on-the-candidates-write-plans).
 
+## Say it in words { #in-words }
+
+You do not need the menu. The Orchestrator reads what you ask for, and decides; KOLONİ looks for no fixed words.
+
+| You write, for example | What happens |
+|---|---|
+| "Add a dark mode, but show me a plan first" | Its plan waits on the card **Approve this plan?**, as with [Plan first](#plan-first). For this one job: the menu stays as it was |
+| "Let's design this together first" | [Spec and plan](#spec-and-plan) turns on in this chat. The level's button shows it, and you turn it off there |
+| "Just do it, don't ask", a question, a bug to mend, a small clear job | Neither. The work starts |
+
+For a big job whose result is not clear, the Orchestrator is told to ask you once whether to talk it over first. It is told
+never to put a plan or a document in your way unasked.
+
+**Once a plan waits on its card**, the answer that wrote it can only read: KOLONİ refuses its own tools that write, run or open an
+agent. The card's buttons come when the answer ends.
+
+**While a plan waits, no answer starts by itself**, with Plan first too. An agent's report, the end of GitHub's checks or of a long
+command is kept, and the chat says "Reports wait: a plan waits for your word."
+
+- **Approve** the plan, and they go into its work.
+- **Reject** it, and an answer reads them at once.
+- **Write a new message instead**, and they go into its answer. With Plan first on, that answer is a plan again, and they wait for
+  your word on that one.
+
+An `/evolve` round that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
+opened before the plan work on; one that asks the Orchestrator something meanwhile is told to go on without an answer.
+
+**What KOLONİ cannot hold here:**
+
+- A model may misread you: start at once, or plan where you wanted none. Say so in the chat. Before the plan is on its
+  card, nothing stops it from changing a file. To be sure that nothing changes, use **Plan first** in the menu.
+- **Codex run Native at Full auto asks KOLONİ nothing before it writes or runs a command.** After it put its plan on the card,
+  only its instructions hold it. KOLONİ does refuse such a step of the other CLIs.
+- **"Just do it" does not lift Plan first.** With Plan first on in the menu, you get a plan whatever you write. Spec and plan does
+  go by it.
+
+Only an answer to a message of yours does this. An answer an agent's report started, a sub-agent and a To-do task's work do
+not turn planning on.
+
+## Talk it over: /grill and /explain { #grill-and-explain }
+
+Two commands for a talk with the Orchestrator. Each puts its name in the message box; write what it is about after it and send. Or ask
+for the same in your own words: "question me about this before we start", "explain what you did here".
+
+**`/grill a dark mode for the shop`, before the work.** The Orchestrator questions you until nothing that matters is open:
+
+- A few numbered questions at a time, each with the answer it recommends and why. Reply in one message: "1 yes, 2 the other one, 3 you
+  decide".
+- What your project already answers it looks up, and does not ask.
+- At the end: a short list of what was decided, and whether to start, make a plan or write a spec.
+- Enough? Say "that will do, start" at any time.
+
+**`/explain`, after the work.** It tells you in plain words what was done in this chat: what changed, why so, where to look and what
+could go wrong. It is told to read the real changes and files for it. Name a thing to hear about that alone: `/explain the login
+change`. Then it offers a few questions, one at a time, to check that you followed. You need not take them.
+
+The Orchestrator is told to change no file in either; KOLONİ does not enforce that. With **Plan first** on, every message gets
+a plan, so both are off until you switch it off.
+
 ## Spec and plan { #spec-and-plan }
 
 The Orchestrator is told to work like this:
@@ -61,7 +134,8 @@ The Orchestrator is told to work like this:
 1. It reads the project, then asks you only what would change the result, one question at a time.
 2. It writes the **design** to `.koloni/specs/YYYY-MM-DD-<name>.md`: what is wanted and why, what is left out, the ways it weighed, the
    decisions, and **Done when**, a numbered list of what can be shown at the end.
-3. It tells you the design in a few sentences and asks whether to go ahead. You answer in the chat, in your own words.
+3. It tells you in a sentence or two what you will have, says where the document is, and asks whether to go ahead. You answer in the
+   chat, in your own words. The document itself begins with the same plain words; the rest of it is for whoever does the work.
 4. It writes the **plan** to `.koloni/plans/`, under the same file name: the steps, the files, and who does each step. It does
    not ask about the plan again, and marks each step as it is done.
 5. At the end it goes through **Done when** line by line: done and how that was shown, not done and why, or for you to look at.

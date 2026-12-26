@@ -12,10 +12,11 @@ from types import SimpleNamespace
 import pytest
 
 import app.llm.limits
-from app.agent.tiers_mixin import REFUSED_OFF, TiersMixin
+from app.agent.tiers_mixin import TiersMixin
 from app.api.providers import ADD_FIRST, NONE_LISTED
 from app.config import load_settings
 from app.db.models import Provider
+from app.llm import not_on_plan
 from app.llm.copilot_offers import (
     LISTED_REFUSED,
     NO_PREMIUM,
@@ -371,7 +372,9 @@ def test_a_model_refused_while_it_is_listed_stays_off_after_the_read_it_starts(c
     client.portal.call(read)  # (asked again at once, though it was asked just now)
     assert len(asked) == 2
     (row,) = offers_of_api(client, made["id"])["models"]
-    assert row["enabled"] is False and row["off_why"].startswith("Copilot refused it")
+    assert row["enabled"] is False and row["off_why"].startswith(
+        "Not on your plan: Copilot refused it"
+    )
     assert LISTED_REFUSED in row["off_why"]  # (its list is not its word on it: it stays off)
 
 
@@ -561,18 +564,14 @@ def test_fusion_koloni_switched_off_comes_back_on_and_no_other_off_one_does():
     refused = {
         "name": "fusion",
         "enabled": False,
-        "off_why": REFUSED_OFF.format(provider="Copilot"),
+        "off_why": not_on_plan.REFUSED_OFF.format(provider="Copilot"),
     }
     listed_refused = {**refused, "off_why": refused["off_why"] + LISTED_REFUSED}
-    # A provider named so that its refusal starts as the list's words do: not taken for them.
-    forged = {**refused, "off_why": REFUSED_OFF.format(provider="Copilot says:")}
-    assert forged["off_why"].startswith("Copilot says: ")
-    assert switched([old, mine, refused, listed_refused, forged], OFFERS, False, before=OFFERS) == [
+    assert switched([old, mine, refused, listed_refused], OFFERS, False, before=OFFERS) == [
         {"name": "fusion", "routing": "high"},
         mine,
         refused,
         listed_refused,
-        forged,
     ]
     # Read through the plan meter's look, as `Limits._offered` switches them.
     assert reads([old], OFFERS) == [{"name": "fusion", "routing": "high"}]
@@ -799,6 +798,7 @@ async def test_a_refused_model_or_routing_has_the_account_asked_again_at_once(mo
     asked = stand_in(monkeypatch, [measured(), measured(), measured()])
     limits = Limits()
     provider = Provider(id="g", name="Copilot", kind="copilot_cli", models=[{"name": "gpt-x"}])
+    monkeypatch.setattr("app.llm.not_on_plan.list_providers", lambda _session: [provider])
 
     class Session:
         def __enter__(self):

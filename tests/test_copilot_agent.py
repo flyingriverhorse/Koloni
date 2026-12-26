@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from alembic import command
 
-from app.agent.tiers_mixin import REFUSED_LAST
 from app.config import load_settings
 from app.llm.model_session import ASKING_WORKS, ClaudeSessionClient, CopilotSessionClient
+from app.llm.not_on_plan import REFUSED_LAST
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -182,7 +182,7 @@ def test_a_model_the_cli_refuses_is_switched_off_on_its_list(copilot_app, wait_r
     ]
     assert (row["enabled"], row["off_why"]) == (
         False,
-        "Copilot refused it: not available on your account" + REFUSED_LAST,
+        "Not on your plan: Copilot refused it" + REFUSED_LAST,
     )
 
 
@@ -743,7 +743,7 @@ def test_a_model_refused_as_its_turn_starts_is_named_as_the_cause_and_switched_o
         "models"
     ]
     assert (row["enabled"] is not False, row["off_why"]) == (  # (None: on, as made)
-        (False, "Copilot refused it: not available on your account" + REFUSED_LAST)
+        (False, "Not on your plan: Copilot refused it" + REFUSED_LAST)
         if error == CANT_USE
         else (True, None)
     )

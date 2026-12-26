@@ -74,9 +74,9 @@ def brook(settings_env, project_dir, monkeypatch):
         providers, started = app.state.providers, []
         real = providers.client
 
-        def spy(provider, model_id):
+        def spy(provider, model_id, tries=False):
             started.append((provider.name, model_id))
-            return real(provider, model_id)
+            return real(provider, model_id, tries)
 
         monkeypatch.setattr(providers, "client", spy)
         runner, propose = app.state.runner, app.state.runner._propose
