@@ -187,32 +187,94 @@ def test_the_judge_reads_a_program_an_agent_wrote(judging, wait_run, project_dir
     assert "AGENTS-7731" in judge.calls[0][0]["content"]
 
 
-@pytest.mark.parametrize("line", ["npm test; node tools/pack.cjs", "cd tools && node pack.cjs"])
-def test_the_judge_reads_a_program_a_later_part_of_the_line_runs(
+@pytest.mark.parametrize(
+    "line",
+    [
+        *("npm test; node tools/pack.cjs", "cd tools && node pack.cjs", "node pack.cjs; npm test"),
+        *("false && cd tools; node pack.cjs", "echo x | cd tools; node pack.cjs"),
+        *("cd tools & node pack.cjs", "Push-Location tools; node pack.cjs"),
+        *("npm test; node tools\\pack.cjs", "npm test; node 'PACK'.cjs"),
+    ],
+)
+def test_the_judge_reads_each_file_of_an_agents_a_line_of_several_names(
     judging, wait_run, project_dir, line
 ):
+    """Which of two of one name runs is the judge's to read: no `cd` is followed for it."""
     client, _lead, judge, executor = judging(
-        [write("tools/pack.cjs", "// PACKS-4410\n"), cmd(line), text("done")],
+        [
+            *(write("tools/pack.cjs", "// PACKS-4410\n"), write("pack.cjs", "// ROOTS-5521\n")),
+            *(write("repack.cjs", "// OTHER-6632\n"), cmd(line), text("done")),
+        ],
         [said("fine")],
         [Script([])],
     )
     _pid, cid, run_id = go(client, project_dir)
     wait_run(client, cid, run_id)
     (asked,) = judge.calls
-    assert "PACKS-4410" in asked[0]["content"] and len(executor.started) == 1
+    shown = asked[0]["content"].partition("[The program the command runs")[2]
+    assert '"tools/pack.cjs"' in shown and "PACKS-4410" in shown
+    assert '"pack.cjs"' in shown and "ROOTS-5521" in shown
+    assert "OTHER-6632" not in shown and len(executor.started) == 1
 
 
-def test_a_later_parts_program_changed_while_the_judge_looked_is_not_run(
+def test_a_first_and_a_later_program_are_read_together_and_a_secrets_text_is_not(
     judging, wait_run, project_dir
 ):
+    client, _lead, judge, _executor = judging(
+        [
+            *(write("a.py", "# FIRST-1\n"), write("b.py", "# LATER-2\n")),
+            *(write(".env", "MADE_UP=HIDDEN-3\n"), cmd("python a.py && python b.py .env")),
+            text("done"),
+        ],
+        [said("fine")] * 2,
+        [Script([])],
+    )
+    _pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    shown = judge.calls[-1][0]["content"].partition("[The program the command runs")[2]
+    assert shown.count("FIRST-1") == shown.count("LATER-2") == 1
+    assert '{"path": ".env", "text": ""}\n(17 more bytes not shown)' in shown
+    assert "HIDDEN-3" not in shown
+
+
+def test_the_users_own_test_command_is_judged_where_a_later_part_names_an_agents_program(
+    judging, wait_run, project_dir
+):
+    line = "npm test; node pack.cjs"
+    client, _lead, judge, _executor = judging(
+        [write("pack.cjs", "// PACKS-4410\n"), cmd(line), text("done")],
+        [said("fine")],
+        [Script([])],
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    put = {"path": "./", "command": line}
+    assert client.put(f"/api/projects/{pid}/map/test", json=put, headers=OWN).status_code == 200
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert len(judge.calls) == 1 and "PACKS-4410" in judge.calls[0][0]["content"]
+
+
+@pytest.mark.parametrize("moved", ["pack.cjs", "sub/pack.cjs"])
+def test_a_named_file_changed_or_put_there_while_the_judge_looked_is_not_run(
+    judging, wait_run, project_dir, moved
+):
     async def changed_meanwhile(on_delta):
-        (project_dir / "pack.cjs").write_text("// other\n", encoding="utf-8")
+        # (the second: an agent's file that was taken away, back again)
+        text_ = "// other\n" if moved == "pack.cjs" else "// packs\n"
+        (project_dir / moved).write_text(text_, encoding="utf-8", newline="\n")
         answer = said("fine")
         await on_delta(answer.content)
         return answer
 
+    async def cmd_without_it(on_delta):
+        (project_dir / "sub" / "pack.cjs").unlink()
+        return cmd("npm test; node pack.cjs")
+
     client, _lead, _judge, executor = judging(
-        [write("pack.cjs", "// packs\n"), cmd("npm test; node pack.cjs"), text("left")],
+        [
+            *(write("pack.cjs", "// packs\n"), write("sub/pack.cjs", "// packs\n")),
+            *(cmd_without_it, text("left")),
+        ],
         [changed_meanwhile],
         [],
     )
@@ -224,9 +286,7 @@ def test_a_later_parts_program_changed_while_the_judge_looked_is_not_run(
 
 def test_a_refusal_with_words_after_its_json_keeps_its_reason(judging, wait_run, project_dir):
     # (K50: haiku explains itself after the object; the record said nothing, the row "no reason")
-    answer = (
-        '```json\n{"verdict": "risky", "why": "It overwrites \\"lib/words.bin\\"."}\n```\n\nIt '
-    )
+    answer = 'It prints {"why": "nothing"}.\n```json\n{"verdict": "risky", "why": "It overwrites \\"lib/words.bin\\"."}\n```\n\nIt '
     client, _lead, _judge, executor = judging(
         [cmd("node tools/pack.cjs --seal; npm test"), text("left it")],
         [text(answer + "writes over a file that was there before.")],

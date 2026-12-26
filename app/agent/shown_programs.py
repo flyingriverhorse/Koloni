@@ -1,8 +1,9 @@
 """What Full auto's judge is shown of the files a command runs: whether an agent wrote one
-(`_agents`), its text and digest (`_program_read`), and those a line's later parts run (`later`)."""
+(`_agents`), its text and digest (`_program_read`), and those a line of several commands names
+(`named_in`)."""
 
 import hashlib
-from collections.abc import Callable
+import re
 from pathlib import Path
 from typing import NamedTuple
 
@@ -12,22 +13,22 @@ from app.checked import ledger, proof
 from app.db.models import Conversation, FileChange, Run
 from app.judge import risk_judge
 from app.shell import planted
+from app.shell.commands import _PARTS
+from app.workspace import is_secret
 
 
-class Later(NamedTuple):
-    """A program a later part of a line runs: where it is, as the judge is shown it, its digest."""
+class Named(NamedTuple):
+    """A file of an agent's a line names: where it is, as the judge is shown it, its digest."""
 
     path: Path
     shown: tuple[str, str, int]
     digest: str
 
 
-def _agents(factory, cid: str, root: Path, path: Path) -> bool:
-    """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
-    turn of the project's, still stands (`planted.still_written`: not only the newest - E
-    written, committed on a branch, E2 written on another and the first checked out again is E,
-    the agent's)."""
-    rel = path.relative_to(root.resolve()).as_posix()
+def _writes(factory, cid: str, rel: str | None = None) -> list[tuple[str, str]]:
+    """Every write on record of the project's agents (or of `rel` alone), of any answer: its path
+    from the root and the digest of what was written."""
+    of = [func.lower(FileChange.path) == rel.lower()] if rel is not None else []
     with factory() as session:
         found = session.execute(
             select(FileChange.path, FileChange.after_sha)
@@ -37,11 +38,20 @@ def _agents(factory, cid: str, root: Path, path: Path) -> bool:
                 Conversation.project_id
                 == select(Conversation.project_id).where(Conversation.id == cid).scalar_subquery(),
                 FileChange.status.in_((*ledger.KEPT, proof.MERGED)),
-                func.lower(FileChange.path) == rel.lower(),
+                *of,
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-        ).all()
-    return bool(planted.still_written(root, found))
+        )
+        return [(path, digest) for path, digest in found]
+
+
+def _agents(factory, cid: str, root: Path, path: Path) -> bool:
+    """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
+    turn of the project's, still stands (`planted.still_written`: not only the newest - E
+    written, committed on a branch, E2 written on another and the first checked out again is E,
+    the agent's)."""
+    rel = path.relative_to(root.resolve()).as_posix()
+    return bool(planted.still_written(root, _writes(factory, cid, rel)))
 
 
 def _digest(path: Path) -> str:
@@ -65,16 +75,29 @@ def _program_read(path: Path, root: Path) -> tuple[tuple[str, str, int], str]:
     return (rel, head.decode("utf-8", "replace"), left), _digest(path)
 
 
-def later(
-    factory, cid: str, root: Path, command: str, cwd: str, named: Callable
-) -> tuple[Later, ...]:
-    """The programs an agent wrote that the line runs after its first part (K50: in `npm test; node
-    tools/pack.cjs` the judge was shown none), each once; `named`: `_named_file`. Blocking."""
-    first = named(root, command, cwd)[0]
-    found: dict[Path, Later] = {}
-    for part, where in risk_judge.later_parts(command, cwd):
-        path = named(root, part, where)[0]
-        if path in (None, first, *found) or not _agents(factory, cid, root, path):
+def named_in(
+    factory, cid: str, root: Path, line: str, but: Path | None = None
+) -> tuple[Named, ...]:
+    """The files as an agent wrote them whose name stands in a line of several commands (`but` the
+    one known to be run), wherever a `cd` in it may lead: what a shell makes of the line is the
+    judge's to read, never worked out here. Of one named like a secret, only its size. Blocking.
+    shortcut: a name the line does not spell out (`node pack`, `python -m pack`, `*.cjs`) is not
+    found; look at those too if a line is seen to hide a program so."""
+    if not _PARTS.search(line):
+        return ()
+    said, home = re.sub("[\"'`^]", "", line).casefold(), root.resolve()
+    stands = [
+        (rel, digest)
+        for rel, digest in _writes(factory, cid)
+        if re.search(rf"(?<![\w.-]){re.escape(Path(rel).name.casefold())}(?![\w-]|\.\w)", said)
+    ]
+    found: dict[Path, Named] = {}
+    for rel in sorted(planted.still_written(root, stands)):
+        path = (root / rel).resolve()
+        if path == but or path in found or not path.is_relative_to(home):
             continue
-        found[path] = Later(path, *_program_read(path, root))
+        (shown, text, left), digest = _program_read(path, root)
+        hidden = is_secret(rel) or is_secret(shown)
+        size = left + len(text.encode("utf-8", "replace"))
+        found[path] = Named(path, (shown, "", size) if hidden else (shown, text, left), digest)
     return tuple(found.values())

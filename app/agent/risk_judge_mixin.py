@@ -13,7 +13,8 @@ import json
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -25,7 +26,7 @@ from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
 from app.agent.judge_mixin import unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
-from app.agent.shown_programs import Later, _agents, _digest, _program_read, later
+from app.agent.shown_programs import Named, _agents, _digest, _program_read, named_in
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     Command,
@@ -544,7 +545,8 @@ class _Seen(NamedTuple):
     earlier: list[str]
     leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
     links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
-    later: tuple[Later, ...] = ()  # (the agents' programs the line's later parts run)
+    named: tuple[Named, ...] = ()  # (the agents' files a line of several names: `named_in`)
+    anew: Callable[[], tuple[Named, ...]] | None = None  # (them, found again)
 
 
 def _pinned(digest: str, links: str) -> str:
@@ -1073,13 +1075,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
             *(ctx, read, cwd or ".", root, known, below, bool(links or led), unread, tool),
         )
         program = program or given
-        also: tuple[Later, ...] = ()
-        if known:
-            at = (self._factory, ctx.cid, root, read, cwd or ".", _named_file)
-            also = await asyncio.to_thread(_looked, "program", unread, (), later, *at)
+        anew = partial(named_in, self._factory, ctx.cid, root, read, path) if known else None
+        also: tuple[Named, ...] = (
+            await asyncio.to_thread(_looked, "program", unread, (), anew) if anew else ()
+        )
         must = must or bool(unread)
         own = own and not must
-        plain = plain and not must and not also
+        plain = plain and not must
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
         if plain and not (links or led) or own and program is None and not also:
@@ -1129,7 +1131,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if settled is not None:
             return settled
         seen = _Seen(
-            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links, also
+            *(root, (cwd or ".") if known else None, path, program, digest, earlier, led, links),
+            *(also, anew),
         )
         return await self._risk_asked(
             ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm
@@ -1346,11 +1349,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             facts = list(dict.fromkeys([*facts, *told]))
             record = {**record, **_facts_of(facts)}
         most = risk_judge.MOST_COMMAND_CHARS
-        programs = [
-            (raw.hidden(one[0]), raw.hidden(one[1]), one[2])
-            for one in (seen.program, *(one.shown for one in seen.later))
-            if one
-        ]
+        program = seen.program
+        more = [(raw.hidden(rel), raw.hidden(text), left) for _, (rel, text, left), _ in seen.named]
         asked = risk_judge.prompt(
             said,
             {
@@ -1362,8 +1362,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
             },
             seen.earlier,
-            programs[0] if programs else None,
-            more=programs[1:],
+            (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
+            more=more,
         )
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
         if got is None and len(refused) == len(judges):
@@ -1393,12 +1393,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
     def _risk_moved(command: str, seen: _Seen) -> bool:
         """Whether what the line runs changed while the judge looked: the file it runs, found anew
         (`_named_file`: a link or a junction set elsewhere meanwhile, one made or taken away), is
-        another, or its digest is - or that of one a later part runs. Not for a line whose folder
-        is no fact: nothing was found."""
+        another, or its digest is - or so are the files it names (`named_in`). Not for a line
+        whose folder is no fact: nothing was found."""
         if seen.cwd is None:
             return False
-        if any(_digest(one.path) != one.digest for one in seen.later):
-            return True
+        try:
+            if seen.anew and seen.anew() != seen.named:
+                return True
+        except (OSError, ValueError):
+            return True  # (one held or gone in between)
         path, _exact = _named_file(seen.root, command, seen.cwd)
         return path != seen.path or path is not None and _digest(path) != seen.digest
 
