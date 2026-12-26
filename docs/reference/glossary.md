@@ -151,8 +151,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Page key**
 : A secret that the KOLONİ page sends with every request, so that a program on your machine cannot
-  approve cards or change settings in your place. It changes each time KOLONİ starts. Open KOLONİ
-  from the link in its window.
+  approve cards or change settings in your place. It is in the link in KOLONİ's window, which each browser
+  needs once. It stays the same until you make a [new link](../settings.md#the-link).
 
 **Part**
 : In the project map, a folder with its own project file (such as `pyproject.toml` or

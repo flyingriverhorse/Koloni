@@ -7,8 +7,8 @@ says itself, as it did on its role; the Agents page shows it and can clear it
 (`app.llm.providers.window_said`). Then `roles.context_window` is emptied: the numbers of the other
 roles - on the chat's model, a tier or whichever the Orchestrator picks - belong to no one model.
 
-Revision ID: 0253
-Revises: 0252
+Revision ID: 0254
+Revises: 0253
 """
 
 import json
@@ -16,8 +16,8 @@ import json
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0253"
-down_revision = "0252"
+revision = "0254"
+down_revision = "0253"
 branch_labels = None
 depends_on = None
 

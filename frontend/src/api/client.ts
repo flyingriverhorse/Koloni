@@ -42,14 +42,38 @@ function fieldErrors(detail: unknown): string | null {
   return lines.every(line => line !== null) ? lines.join('; ') : null
 }
 
-const KEY = 'koloni-key'
+export const KEY = 'koloni-key'
 // Where the browser keeps nothing: the key this page was opened with, for as long as it is open.
 let held: string | null = null
+
+/** `given` is this page's key from now on: every request carries it, the browser's other tabs of KOLONİ too. */
+function keep(given: string): void {
+  held = given
+  try {
+    localStorage.setItem(KEY, given)
+  } catch {
+    // (kept in `held` only)
+  }
+}
+
+/** The address that opens KOLONİ in another browser of this computer: this page's own, with its key (`takeKey`). */
+export const pageLink = (): string => `${location.origin}/#key=${pageKey() ?? ''}`
+
+const NEW_LINK = '/open/new'
+// Settled once this page keeps the key of the link it asked for (`newLink`): what is refused meanwhile waits for it.
+let renewing: Promise<void> = Promise.resolve()
+
+/** A new link in place of the old one, whose key every other browser has: this one goes on with the new. */
+export async function newLink(): Promise<void> {
+  const made = api.post<{ key: string }>(NEW_LINK).then(({ key }) => keep(key))
+  renewing = made.catch(() => {})
+  await made
+}
 
 /**
  * The key the link in KOLONİ's window opened the page with (`#key=`, slice 94): kept, and taken out of the address.
  * shortcut: the key stops a plain or prompt-injected curl or script, not a deliberate agent running as the same OS user - that one can
- * read the console, Chrome's command line, its Local Storage on disk, process memory or koloni.db; upgrade by running agents under
+ * read the console, Chrome's command line, its Local Storage on disk, process memory, koloni.db or the key's own file; upgrade by running agents under
  * another OS user.
  * A page KOLONİ opened in the browser itself has `#open=` instead: a one-time code, exchanged here for the key (the browser's
  * command line keeps its address, where an agent's command can read it).
@@ -71,13 +95,7 @@ export async function takeKey(): Promise<void> {
     given = res?.ok ? ((await res.json()) as { key: string }).key : null
   }
   if (code || hash.has('key')) history.replaceState(null, '', location.pathname + location.search)
-  if (!given) return
-  held = given
-  try {
-    localStorage.setItem(KEY, given)
-  } catch {
-    // (kept in `held` only)
-  }
+  if (given) keep(given)
 }
 
 /**
@@ -157,6 +175,7 @@ export async function download(method: 'GET' | 'POST', path: string): Promise<vo
 async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   // A file goes as the body itself (an attachment, slice 85b): never as JSON.
   const file = body instanceof Blob
+  const key = pageKey()
   const res = await fetch(`/api${path}`, {
     method,
     headers: { ...keyHeader(), ...(body !== undefined && !file && { 'Content-Type': 'application/json' }) },
@@ -164,18 +183,26 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
     // (Only where one is given: a request that may be given up.)
     ...(signal && { signal }),
   })
-  if (!res.ok) {
-    const data = await res.json().catch(() => null)
-    const detail =
-      typeof data?.detail === 'string' ? data.detail : (fieldErrors(data?.detail) ?? `${res.status} ${res.statusText}`)
-    // (Only the key is asked with a 401: the server's other refusals are 403s.)
-    if (res.status === 401 && !refused) {
-      refused = true
-      told.forEach(listener => listener())
-    }
-    throw new ApiError(res.status, detail, data?.detail)
+  // (A new link was made since it was sent: sent again with its key - nothing was done of what was refused.)
+  if (res.status === 401 && path !== NEW_LINK) {
+    await renewing
+    if (pageKey() !== key) return send(method, path, body, signal)
   }
+  if (!res.ok) throw await refusal(res)
   return res
+}
+
+/** What the server answered instead of a yes, as the error to throw; for want of the key, the whole page is refused. */
+async function refusal(res: Response): Promise<ApiError> {
+  const data = await res.json().catch(() => null)
+  const detail =
+    typeof data?.detail === 'string' ? data.detail : (fieldErrors(data?.detail) ?? `${res.status} ${res.statusText}`)
+  // (Only the key is asked with a 401: the server's other refusals are 403s.)
+  if (res.status === 401 && !refused) {
+    refused = true
+    told.forEach(listener => listener())
+  }
+  return new ApiError(res.status, detail, data?.detail)
 }
 
 export const api = {

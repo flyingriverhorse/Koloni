@@ -28,7 +28,7 @@ from typing import Any
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
-from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -49,6 +49,7 @@ from app.llm.kept_sessions import (
 from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
     CLAUDE_EXIT,
+    HOMES,
     RESULT_TEXT,
     ClaudeCliClient,
     CliStepClient,
@@ -99,6 +100,7 @@ from app.llm.model_session import (
 from app.llm.raw import feed
 from app.shell.commands import only_looks
 from app.workspace import far_or_device
+from app.workspace.homes import given_to
 from app.workspace.views import DEVICES
 
 log = logging.getLogger(__name__)
@@ -843,6 +845,21 @@ class CodexNativeClient(CliStepClient):
     def _native_env(self, workdir: Path) -> dict[str, str]:
         return {}
 
+    def _asked_by(self, env: dict[str, str], call_tool: CallTool) -> CallTool:
+        """`call_tool` for one started with `env` (and its account's folder, which `_start` adds):
+        what it would do is looked at with the folders its own commands have (`given_to`).
+        shortcut: that a CLI hands these on to its shell is not measured, only taken so; a name one
+        keeps back could be left out."""
+
+        async def call(name: str, arguments: str) -> tuple[bool, str]:
+            if name != "approve":  # (KOLONİ's own tools run in KOLONİ's environment)
+                return await call_tool(name, arguments)
+            account = self._home if self.server else self.home
+            with given_to({**env, **({HOMES[self.command]: str(account)} if account else {})}):
+                return await call_tool(name, arguments)
+
+        return call
+
     def _settings_model(self) -> str | None:
         # Codex's settings say which model Codex uses, not the CLIs built on this class.
         return codex_model(self._env) if self.command == "codex" else None
@@ -1085,25 +1102,22 @@ class CodexNativeClient(CliStepClient):
             if claude and report_schema:
                 # (Compact, and with nothing a .cmd shim's interpreter acts on: `_fits`.)
                 arguments += ["--json-schema", json.dumps(report_schema, separators=(",", ":"))]
-            if inside and claude:  # (after the schema: `_fits` below measures the whole line)
-                agents = ["--agents", json.dumps(inside)]
-                try:
-                    # Before it, a tool of one is not known to name its role to the hook: it
-                    # would be held to its Lead's rights only.
-                    if not await self._from(INSIDE_FROM):  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
-                        raise OwnStop(
-                            f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}"
-                        )
-                    self._fits([*command, *self._leveled([*arguments, *agents], effort)], shim)
-                    arguments = [*arguments, *agents]
-                except OwnStop as exc:
-                    # shortcut: a line too long for Windows, or one its .cmd cannot take,
-                    # offers none of them (they are opened as KOLONİ's agents); pass them in
-                    # a file if Claude Code is measured to take one.
-                    await on_item(
-                        "completed",
-                        {"type": "inside_not_given", "names": list(inside), "why": str(exc)},
-                    )
+            web = not {"fetch", "agents"} & set(withheld)
+            if claude and (inside or web):  # (after the schema: `_fits` measures the whole line)
+                # Before it, a tool of one is not known to name its role to the hook: it
+                # would be held to its Lead's rights only.
+                known = await self._from(INSIDE_FROM)  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
+                arguments += await agents_line(
+                    inside or {},
+                    web,
+                    ""
+                    if known
+                    else f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}",
+                    lambda more: self._fits(
+                        [*command, *self._leveled([*arguments, *more], effort)], shim
+                    ),
+                    on_item,
+                )
             # (Codex's level goes in turn/start.)
             argv = [*command, *(arguments if codex else self._leveled(arguments, effort))]
             # (With the secret variables the user passes: `_start` gives it the rest.)
@@ -1164,6 +1178,7 @@ class CodexNativeClient(CliStepClient):
                     resumed: str | None = None,
                     kept: bool = False,
                 ) -> Awaitable[SessionResult]:
+                    its_env = {**env, "COPILOT_HOME": str(home)} if home else env
                     return self._converse(
                         argv,
                         shim,
@@ -1172,8 +1187,8 @@ class CodexNativeClient(CliStepClient):
                         server,
                         on_text,
                         on_item,
-                        {**env, "COPILOT_HOME": str(home)} if home else env,
-                        call_tool,
+                        its_env,
+                        self._asked_by(its_env, call_tool),
                         also,
                         effort,
                         bridge_config,
@@ -1245,7 +1260,7 @@ class CodexNativeClient(CliStepClient):
                                 on_text,
                                 on_item,
                                 env,
-                                call_tool,
+                                self._asked_by(env, call_tool),
                                 on_live,
                                 report_schema,
                             )
@@ -1283,7 +1298,7 @@ class CodexNativeClient(CliStepClient):
                         on_text,
                         on_item,
                         env,
-                        call_tool,
+                        self._asked_by(env, call_tool),
                         on_live,
                         report_schema,
                     )
@@ -1308,10 +1323,12 @@ class CodexNativeClient(CliStepClient):
         ready: Callable[[], Awaitable[str | None]] | None = None,
         translate: Callable[[dict], list[dict]] | None = None,
         goes_on: bool = False,
+        leaves: Callable[[asyncio.subprocess.Process], Awaitable[None]] | None = None,
     ) -> SessionResult:
         """Run the CLI for one turn and hand on its events. `ready`: awaited once it has started,
         before its prompt; it may stop the run, or give another prompt (agy). `translate`: its
-        stream's translator, if not a new one. `goes_on`: its stdin stays open for another turn."""
+        stream's translator, if not a new one. `goes_on`: its stdin stays open for another turn.
+        `leaves`: awaited once its turn is complete, before what is left of it is ended (agy)."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -1413,6 +1430,8 @@ class CodexNativeClient(CliStepClient):
                     talking.result()
                 except ValueError:
                     raise ModelUnavailable(f"{self.label} sent a line too long to read") from None
+            if leaves and usage is not None:
+                await leaves(process)
         finally:
             talking.cancel()
             with contextlib.suppress(BaseException):
@@ -2390,6 +2409,8 @@ HOOK = "koloni_pre_tool_use"
 # The tool that starts one of its own sub-agents: Agent (measured on 2026-10-06), Task in
 # the init `tools` of 2.1.310.
 CLAUDE_AGENTS = ("Agent", "Task")
+# How such a one gives its report back (live on 2.1.358): it changes nothing, for any role.
+HANDS_BACK = "SubagentHandback"
 # Its tools never given: they act later or elsewhere (a worktree, a schedule, a remote
 # trigger, a push), ask the user themselves (KOLONİ's ask_user does; leaving its plan mode), or run
 # a workflow of its own whose steps are not known (2.1.310's init `tools`); nor those that reach its
@@ -3337,6 +3358,8 @@ class ClaudeNativeClient(CodexNativeClient):
             if tool in ours and not kind.startswith(INSIDE):
                 return own_check.says("allow")
             asked.add(use_id)
+            if tool == HANDS_BACK:
+                return {}
             # (Its StructuredOutput only hands back the report; what KOLONİ gave it is only read.)
             if not kind.startswith(INSIDE) and (
                 report_schema

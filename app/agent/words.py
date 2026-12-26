@@ -4,10 +4,12 @@ Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), 
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
+from collections.abc import Collection
+
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
-from app.toolbox.tools import READ_TOOLS
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
@@ -214,7 +216,7 @@ TURN_ANSWERED = (
     "the turn is over: the Orchestrator gave its last answer, and no agent is opened after it"
 )
 
-# What cannot reach an agent at work in its CLI (Copilot's and agy's own sessions).
+# What cannot reach an agent at work in its CLI (an agy that only reads).
 CANT_UNDO = "can't be undone: "  # (a Change's: not said of a message)
 NOT_HEARD = CANT_UNDO + "{name} works on in its CLI, which hears nothing more"
 
@@ -272,6 +274,31 @@ NAMED_FOLDERS = (
     "The user named these folders outside the project in a message: {folders}. You may read there; "
     "change something there only where the user asks for it. Give a path there in full (absolute)."
 )
+
+# Left out of SYSTEM_PROMPT for an agent with no writing tool: its role says to change no file.
+MAKES_CHANGES = ", and to make the\nchanges the user asks for"
+# What a CLI at work with its own tools is told of instead: it has no run_command. (26 Dec 2026,
+# live: in 2 of 33 runs gpt-6-luna said it had no such tool and ran nothing.)
+KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
+
+
+def runs_commands(model: object, tools: Collection[str]) -> bool:
+    """Whether an agent on `model` whose role has `tools` can run a command (an agy that only
+    reads can run none, whatever its role)."""
+    return "run_command" in tools and not getattr(model, "reads", False)
+
+
+def true_for(said: str, model: object, tools: Collection[str]) -> str:
+    """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
+    whether it changes files, whether it runs commands, and whose shell it has."""
+    if getattr(model, "reads", False) or not WRITE_TOOLS & set(tools):
+        said = said.replace(MAKES_CHANGES, "")
+    if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
+        return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
+    if getattr(model, "native", False):  # ({where} is KOLONİ's shell)
+        said = said.replace(KOLONIS_SHELL, OWN_SHELL).replace("{where} ", "")
+    return said
+
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
@@ -489,8 +516,8 @@ STOP_ASKED = (
     "when that is over"
 )
 STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
-# Copilot's and agy's own sessions hear nothing while they work - the user's word about one
-# goes to the Orchestrator instead.
+# An agy that only reads hears nothing while it works - the user's word about one goes to the
+# Orchestrator instead.
 LEAD_TOLD_ABOUT = (
     "KOLONİ: the user's word to you about {name}, which can't hear messages while it works "
     "- their own word: {words}"

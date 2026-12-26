@@ -319,4 +319,4 @@ async def test_a_cli_s_reading_says_what_to_do_where_it_could_not_open_the_page(
     Readers(monkeypatch, said="I could not access the page.")
     Net(monkeypatch)
     head = (await app.toolbox.web.read_page(URL, "q")).split("\n")[0]
-    assert "if it says it could not open the page, call http_request for it" in head
+    assert "if it says it could not open the page, try http_request, if you have it" in head

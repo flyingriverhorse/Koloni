@@ -42,7 +42,8 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
 | CLI | When it reads Send now |
 |---|---|
 | Claude Code, Codex, Copilot run **Native** | At once, in its current answer (measured 27 November 2026) |
-| agy, and any CLI run **One session per agent** | With the next result of a KOLONİ tool it calls. If it calls none, when that run ends, in one more run of the same answer |
+| agy (from 1.6.2) run **Native** | In its current answer, the next time it asks its model: after the step it is at |
+| Any CLI run **One session per agent** | With the next result of a KOLONİ tool it calls. If it calls none, when that run ends, in one more run of the same answer |
 
 ### A question waits for you
 
@@ -75,7 +76,8 @@ A report, or an agent's message, may come while the Orchestrator is answering:
 |---|---|
 | an API model, or Claude Code step by step | at its next step |
 | Claude Code (from 2.1.332), Codex, Copilot run **Native** | at once |
-| agy run **Native**, an older Claude Code, and any CLI run **One session per agent** | with the next result of a KOLONİ tool it calls; else in the answer the report wakes |
+| agy (from 1.6.2) run **Native** | after the step it is at |
+| an older Claude Code or agy, and any CLI run **One session per agent** | with the next result of a KOLONİ tool it calls; else in the answer the report wakes |
 
 It is handed over as that agent's words, in quotes, never as yours. If the CLI did not take it, it stays unread and wakes the
 next answer.
@@ -120,7 +122,7 @@ plan you approved, and of the work **Change and redo** starts.
 ### What stops an agent in the background { #what-stops-a-background-agent }
 
 - **Stop** on the answer stops the answer only. The answer says so: *"Coder still works - its report will start a new answer;
-  Stop everything ends that."* A [long command](#commands-in-the-background) KOLONİ runs for Codex goes on too, and the
+  Stop everything ends that."* A [long command](#commands-in-the-background) KOLONİ runs for Codex or agy goes on too, and the
   same line names it.
 - **Stop starts nothing by itself.** A report, or the end of GitHub's checks, that came while the stopped answer worked wakes
   no answer. The chat says *"Reports wait: you stopped this answer. They come to the answer to your next message."* One that
@@ -163,7 +165,7 @@ just before KOLONİ closed.
 <a id="a-cli-as-the-orchestrator"></a>
 
 ??? note "A CLI as the Orchestrator"
-    With Claude Code, Codex or Copilot as the Orchestrator, in any mode, the answer
+    With Claude Code, Codex, Copilot or agy as the Orchestrator, in any mode, the answer
     ends too and a report wakes the next one.
 
     - Run **Native** or as **One session per agent**, the woken answer goes on in the same session of the CLI
@@ -200,9 +202,9 @@ What a **Native** Orchestrator does with a long command, by its CLI:
 |---|---|---|
 | Claude Code | Its own tool runs it in the background, and the answer stays open | Claude Code goes on in the same answer |
 | GitHub Copilot | Its own tool runs it in the background, and the answer stays open | Copilot goes on in the same answer |
-| Codex | It waits for it, or has KOLONİ run it (**start_command**) and ends its answer | A new answer brings the exit code and the end of the output |
+| Codex, agy | It waits for it, or has KOLONİ run it (**start_command**) and ends its answer | A new answer brings the exit code and the end of the output |
 
-A command Codex starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
+A command Codex or agy starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
 that may keep running in a chat, and is listed under **Previews** too, with **Stop**. If an answer is at work when the
 command ends, that answer reads the result, and no new one starts. A command that you, the Orchestrator, **Stop everything**
 or the end of KOLONİ stopped starts no answer. At its next start KOLONİ says in the chat which command its end cut off, and the next answer is told so too. If KOLONİ itself stops the answer (its token limit, say), it stops the
@@ -214,7 +216,7 @@ An Orchestrator on an API model says how a message to one of its agents goes:
 
 | How | The agent is not at work | The agent is at work |
 |---|---|---|
-| **reply** | It works on it while the Orchestrator waits | It gets it at its next step, or at once in Claude Code, Codex or Copilot |
+| **reply** | It works on it while the Orchestrator waits | It gets it at its next step, at once in Claude Code, Codex or Copilot, or after its present step in agy |
 | **leave** | It takes it up now; the Orchestrator goes on, and the reply comes as a note | It gets it at its next step, or takes it up as new work once it has finished |
 | **now** | As **leave** | Into its running work at once where its CLI takes it; else as **leave** |
 
@@ -231,7 +233,7 @@ An agent at work has **Stop** and **Message** on the canvas, in its window and i
   leaves there what it wrote. The Orchestrator is told not to open it again unless you ask.
 - **Message** opens its window at the box where you write to it.
 
-An agy agent run **Native** cannot hear messages while it works. Its box says so and sends your words to the Orchestrator.
+An agy agent that only reads cannot hear messages while it works. Its box says so and sends your words to the Orchestrator.
 
 ## When an agent ends and nobody is looking
 

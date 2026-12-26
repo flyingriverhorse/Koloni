@@ -16,7 +16,7 @@ if importlib.util.find_spec("app.api.board") is None:  # skipped until the code 
 
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
-from tests.test_claim_scenarios import agent, write  # noqa: E402
+from tests.test_claim_scenarios import agent, over, write  # noqa: E402
 from tests.test_dal_takim import repo  # noqa: E402, F401  (a fixture)
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import step  # noqa: E402
@@ -197,7 +197,7 @@ def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
     client, _model, cid, run_id = one(
         make_client,
         repo,
-        [step(write("a.txt", "A")), *looping("a"), text("never said")],
+        [*over("a.txt", "A"), *looping("a"), text("never said")],
         permission_mode="full_auto",
     )
     snap = wait_run(client, cid, run_id)

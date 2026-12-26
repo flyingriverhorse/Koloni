@@ -246,7 +246,7 @@ From the top: its report; **What it did**, told in a few plain steps you can unf
 **Every step as recorded**.
 
 While the agent works, the window has **Stop** and **Message**, and a box at its foot sends your word into its work. An
-agy agent run Native cannot hear messages while it works: its box sends your word to the Orchestrator.
+agy agent that only reads cannot hear messages while it works: its box sends your word to the Orchestrator.
 
 ![The Reviewer's agent window: who asked it what, its report and numbers, what it did in plain steps](../images/agent-window.png)
 

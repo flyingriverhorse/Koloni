@@ -22,23 +22,17 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
-from typing import Any
 
 from app.llm import mcp_bridge
 from app.llm.context_fill import list_cost
 from app.llm.kept_sessions import (
     CLAUDE_SESSIONS,
     RESUMED,
-    SESSION_ANEW,
-    SESSION_ID,
     Acted,
+    KeepsSessions,
     NotResumed,
     copilot_compacted,
-    drop_folder,
-    new_folder,
     resumable,
-    session_folder,
-    session_line,
 )
 from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
@@ -259,8 +253,8 @@ def copilot_counts(usage: dict | None) -> SessionResult:
     )
 
 
-# Tools whose calls do not wait for one another.
-TOGETHER = frozenset({"spawn_agent"})
+# Tools whose calls do not wait for one another ("words": agy's hook, `agy_words`).
+TOGETHER = frozenset({"spawn_agent", "words"})
 # What a turn does not wait for: a question, whose answer its CLI would never read once its turn
 # is over - it stays the user's, its agent started again with the answer (`app.agent.asks_open`).
 QUESTIONS = frozenset({"ask_user", "ask_secret"})
@@ -588,7 +582,7 @@ async def _unsaid(_phase: str, _item: dict) -> None:
     """No record to say it on."""
 
 
-class CliSessionClient(CliStepClient):
+class CliSessionClient(KeepsSessions, CliStepClient):
     """Runs a CLI for a whole agent session with KOLONİ's tools as its only tools."""
 
     session = True
@@ -638,16 +632,6 @@ class CliSessionClient(CliStepClient):
         Applied to the whole text, before it is cut short for an error message."""
         return text
 
-    def _kept_in(self) -> Path | None:
-        """The folder its kept sessions' own folders are in; None: none is kept."""
-        return None
-
-    @property
-    def resumes(self) -> bool:
-        """Whether its session is kept for the agent's next answer in the topic to go on in
-        (`run_session`'s `keep`), as natively."""
-        return self._kept_in() is not None
-
     def _setup(self) -> list:
         """What else a session of its is started under (`_under`): whose it is."""
         return [str(self.home)]
@@ -671,60 +655,6 @@ class CliSessionClient(CliStepClient):
         if self.NO_SESSION:
             return bool(self.NO_SESSION.search(str(failed)))
         return failed.failure in (None, RESULT_TEXT)
-
-    async def _kept_turn(
-        self,
-        conversed: Callable[[Any, Path, str | None], Awaitable[SessionResult]],
-        anew: Callable[[], Awaitable[None]] | None,
-        given: object,
-        told: object,
-        resume: str | None,
-        kept: dict | None,
-        under: str,
-        on_item: OnLine,
-    ) -> SessionResult:
-        """A turn whose session is kept, as a session (`run_session`) and natively (Copilot's,
-        `run_native`).
-        It goes on in, in the folder it is kept in, sent `told` (what came since its last answer) -
-        else, or where it cannot go on there (`NotResumed`: said once on the agent's record), a new
-        session in a new folder, sent the whole conversation (`given`). A folder it was not kept in
-        goes (`_keep`); one made for a turn that failed too. `anew`: awaited before a new one is
-        started after that."""
-        folders = self._kept_in()
-        assert folders is not None  # (`resumes`)
-        folder = session_folder(kept, folders.parent) if kept and resume and told else None
-        if kept and folder:
-            try:
-                if not folder.is_dir():  # (removed by hand, or not in a backup restored)
-                    raise NotResumed("its folder is gone")
-                result = await conversed(told, folder, resume)
-                return self._keep(result, under, folder, kept.get("spent") or {})
-            except NotResumed as exc:
-                said = SESSION_ANEW.format(label=self.label, why=str(exc).rstrip("."))
-                await on_item("completed", session_line("session", said, server=self.command))
-                if anew:
-                    await anew()
-        folder = new_folder(folders)
-        try:
-            return self._keep(await conversed(given, folder, None), under, folder, None)
-        except BaseException:
-            drop_folder(folder, folders.parent)
-            raise
-
-    def _keep(
-        self, result: SessionResult, under: str, folder: Path, spent: dict | None
-    ) -> SessionResult:
-        """A kept session's turn: its session, in `folder`, for the topic's next turn. One that
-        names no session leaves its folder to go. `spent`: Copilot's."""
-        number = str((result.session or {}).get("id"))
-        if not SESSION_ID.fullmatch(number):
-            folders = self._kept_in()
-            assert folders is not None  # (`_kept_turn`)
-            drop_folder(folder, folders.parent)
-            return replace(result, session=None)
-        home = {"home": str(self.home)} if self.home else {}
-        kept = {"id": number, "under": under, **home, "folder": str(folder)}
-        return replace(result, session=kept)
 
     async def run_session(
         self,

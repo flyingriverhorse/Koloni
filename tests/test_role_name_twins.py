@@ -6,6 +6,7 @@ by casefold, never coarser - the sites after the lookup compare casefolded."""
 import pytest
 from sqlalchemy import select
 
+from app.agent.summary import _of_name
 from app.db.models import Agent, Role
 from app.teams.roles import find_role, name_key
 from tests.test_candidates_chat import chat, sent, spawns
@@ -161,3 +162,11 @@ def test_a_cyrillic_look_alike_is_a_role_of_its_own(make_client, wait_run, proje
     assert plain_spawn["status"] == "succeeded", plain_spawn["result"]
     assert step_roles(client, run_id) == ["Сoder"]
     all_apart(client)
+
+
+def test_a_role_named_orchestrator_is_found_before_the_top_agent():
+    """The top agent is "Lead" on record, and called the Orchestrator."""
+    lead, theirs = Agent(name="Lead"), Agent(name="Orchestrator")
+    assert _of_name(iter([lead, theirs]), " orchestrator") is theirs
+    assert _of_name(iter([lead]), "Orchestrator") is lead
+    assert _of_name(iter([lead, theirs]), "Lead") is lead

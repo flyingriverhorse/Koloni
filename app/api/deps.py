@@ -25,8 +25,7 @@ def require_origin(request: Request) -> None:
 
 
 def carries_key(scope) -> bool:
-    """Whether a request carries the key this start made: in `X-KOLONI-Key`, or
-    `?key=`."""
+    """Whether a request carries the page key: in `X-KOLONI-Key`, or `?key=`."""
     key = scope["app"].state.page_key.encode()
     given = (
         Headers(scope=scope).get("x-koloni-key"),
@@ -36,11 +35,17 @@ def carries_key(scope) -> bool:
     return any(value and hmac.compare_digest(value.encode(), key) for value in given)
 
 
+def require_key(request: Request) -> None:
+    """401 without the page key."""
+    if not carries_key(request.scope):
+        raise HTTPException(401, "open KOLONİ from the link in its window")
+
+
 def keyed_if_read_by_the_app(request: Request, kind: str) -> None:
     """A document no frame loads (`views.KEYED`) is served on a keyless door
     only with the key all the same (401 without it)."""
-    if kind in views.KEYED and not carries_key(request.scope):
-        raise HTTPException(401, "open KOLONİ from the link in its window")
+    if kind in views.KEYED:
+        require_key(request)
 
 
 def is_own_page(request: Request) -> bool:

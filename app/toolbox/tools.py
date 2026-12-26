@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import title_of
+from app.teams.roles import INSTRUCTIONS_FOR, title_of
 from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
@@ -86,9 +86,10 @@ TOOL_SCHEMAS = [
     ),
     _fn(
         "write_file",
-        "Create a file or replace its whole content. A file it replaces keeps its line endings "
-        "(CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes "
-        "first. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: never write there.",
+        "Create a file or replace its whole content. A file that is there already: read all of "
+        "it with read_file in this answer first. It keeps its line endings (CRLF or LF) and its "
+        "BOM: write plain \\n. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: "
+        "never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
     ),
@@ -272,7 +273,7 @@ CREATE_ROLE_SCHEMA = _fn(
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},
-        "instructions": {"type": "string", "description": "How an agent in this role should work."},
+        "instructions": {"type": "string", "description": INSTRUCTIONS_FOR},
         "tools": {
             "type": "array",
             "items": {"type": "string"},

@@ -15,6 +15,12 @@
   max-width: var(--page-w);
 }
 
+/* (Without a folder the page is a line and one button.) */
+.memory-page > .btn {
+  align-self: flex-start;
+  width: auto;
+}
+
 .memory-section {
   display: flex;
   flex-direction: column;

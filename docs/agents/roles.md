@@ -27,8 +27,8 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | Role | What it is for |
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
-| **Planner** | Breaks a job into steps and says who does each |
-| **Researcher** | Finds things out in the code, and with its browser |
+| **Planner** | Breaks a job into steps and says which role does each |
+| **Researcher** | Finds things out in the code and on the web, with its own browser |
 | **Architect** | Designs how something should be built and weighs the options |
 | **Spec writer** ✎ | Makes a request precise: requirements and test scenarios |
 | **Hive keeper** | Turns a goal into To-do tasks, each with what makes it done, in order |
@@ -46,6 +46,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | **DevOps** ✎ ▶ | Looks after CI, Docker, build and deployment scripts |
 | **Dependency keeper** ✎ ▶ | Updates dependencies, checks licences and security notices |
 | **Database engineer** ✎ ▶ | The schema, migrations and queries |
+| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
 
 **Check**
 
@@ -55,7 +56,6 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems |
 | **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
-| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
 
 **Write**
 
@@ -86,8 +86,8 @@ after its name.
 ![The Agents page: each role a six-sided cell in its category's frame, and the Reviewer read beside them](../images/agents-page.png)
 
 The **Orchestrator** has the row on top, with how many agents are at work as you open the page. Under it each role is a
-six-sided cell, in the frame of its category: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. The
-sides of a cell say what the role can do:
+six-sided cell, in the frame of its category: **Plan**, **Build**, **Data**, **ML**, **Ops**, **Check** and **Write & keep up**, and your
+own. The sides of a cell say what the role can do:
 
 | Side | The tools it stands for |
 |---|---|
@@ -108,6 +108,7 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 - **Find a role** searches names and what they do. **Off** shows only the roles switched off, and **Who can** those that
   can change files, run commands, use the web, use a screen or open agents.
 - Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools.
+  A role in **Check** ends its report with findings for the other roles; the others report in their own words.
 - A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 
 ## A role's panel
@@ -119,7 +120,7 @@ change and no other. Only the role's words have a **Save**.
 | Tab | What it shows |
 |---|---|
 | **Overview** | What it can do, its model, its category; **Make a copy**, and **Reset to default** or **Delete role** |
-| **Instructions** | Its name, what it does ("The Orchestrator reads it to pick the role.") and what it is told, with **Save** |
+| **Instructions** | Its name, what it does ("The Orchestrator reads it to pick the role.") and what it is told, with **Save**. Left empty, it is told what stands under **What it does** (not the Orchestrator you talk to) |
 | **Tools** | The tools it may use, one by one. Under them, its MCP servers and skills, which you change on the **Tools** page |
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 | **Lately** | Its last jobs: the task, the model, how hard it thought, why that model, when, and how it ended. Click one to open its chat |
@@ -163,7 +164,7 @@ On **Overview** each question about the model is one line with its answer. Click
 | **Orchestrator** | It picks the model for each job, and says why ([how](../models/tiers.md#how-the-orchestrator-chooses)). Where it names none, the tier lists are tried between **From** and **to** |
 | **As the chat** | Whatever the chat's model picker says |
 | **One tier** | Always **Fast**, **Balanced** or **Strongest**, also when you name a model in the chat |
-| **One model** | Always this model of this provider |
+| **One model** | This model of this provider, unless you name another in the chat |
 
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**
 choice.
@@ -186,7 +187,8 @@ it: on **Auto** the chat's level, or the model's own, applies. The pick stands o
 **Details** in its window.
 
 ??? note "Special cases"
-    An agy model whose name ends in its level, such as `gemini-3.8-flash-low`, is sent none. A model whose levels are not
+    An agy model saved by a name that ends in its level, such as `gemini-3.8-flash-low`, is sent none: pick
+    `gemini-3.8-flash` to choose the level here. A model whose levels are not
     known is sent none. An older role may still say "The Orchestrator may also go up to High (set earlier)"; **Remove**
     takes that away.
 
@@ -200,8 +202,8 @@ not say its size, or where a CLI takes less than its model's catalogue says. You
 role and chat that runs on it, and is used before the one found. **Back to automatic** takes it away. **Esc** and
 **Close** save nothing.
 
-Past **Summarise a long context at (%)** (Settings › How agents work, under More) KOLONİ summarizes the older part, unless
-the CLI does so in a session of its own ([Going on from the last
+Past **Summarise a long context at** (Settings › How agents work) KOLONİ summarizes the older part, unless the CLI goes on
+in a session of its own ([Going on from the last
 answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the number is not known, nothing is summarized early.
 
 ### Who may move it

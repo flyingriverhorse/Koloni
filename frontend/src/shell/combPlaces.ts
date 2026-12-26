@@ -15,14 +15,16 @@ export interface CombPlaces {
 
 const PAD = 14
 const MOST_ROWS = 4
-/** A cell's radius: as large as lets two stand side by side (a phone), within these. */
+/** A cell's radius: as large as lets two stand side by side (a phone), within these; larger on a wall over WIDE. */
 const SMALLEST = 50
 const LARGEST = 75
+const WIDE = 1400
+const LARGEST_WIDE = 88
 const COS = Math.sqrt(3)
 
 /** A cell for each of `chats` and one for "New chat", in `width`. */
 export function combPlaces(chats: number, width: number): CombPlaces {
-  const r = Math.min(LARGEST, Math.max(SMALLEST, Math.floor(width / (2.5 * COS))))
+  const r = Math.min(width > WIDE ? LARGEST_WIDE : LARGEST, Math.max(SMALLEST, Math.floor(width / (2.5 * COS))))
   const wide = r * COS
   // (Every second row stands half a cell further.)
   const per = Math.max(1, Math.floor(width / wide - 0.5))

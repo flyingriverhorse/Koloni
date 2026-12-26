@@ -433,13 +433,17 @@ export function App() {
     return () => window.removeEventListener('popstate', back)
   }, [])
 
-  // Opened from a bookmark, or left open across a restart: without this start's key the page can do nothing.
+  // A browser KOLONİ was not opened in yet, or one that has the key of an old link: the page can do nothing.
   if (refused) {
     return (
       <div className="setup">
         <div className="setup-card" role="alert">
           <h1>Open KOLONİ from the link in its window</h1>
-          <p className="muted">Each start of KOLONİ makes a new link.</p>
+          <p className="muted">This browser was not let in yet, its site data was cleared, or a new link was made.</p>
+          <p>
+            The link is in the window KOLONİ runs in. If KOLONİ is open in another browser, copy it there: Settings ›
+            Your data › Copy the link.
+          </p>
         </div>
       </div>
     )

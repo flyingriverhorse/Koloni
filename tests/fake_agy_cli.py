@@ -26,7 +26,9 @@ working folder:
                                                settings.json allows mcp(koloni/<tool>);
                                                "wrapped": through its call_mcp_tool (B-318), as
                                                {"ServerName", "ToolName", "Arguments"} (a guess:
-                                               the shape was not measured)
+                                               the shape was not measured); "after": a file it
+                                               waits for in place of the call's answer
+    {"wait_for": "file"}                       it waits for this file
     {"other": true}                            an event and a step type nobody knows
     {"hang": true} / {"exit": 3, "stderr": ".."} / {"error": "message"}
                                                (a hang is on record first: "hung")
@@ -69,7 +71,7 @@ of that folder taken away first); the plan "hooks_loaded" (the number its log sa
 Plan options: "model", "usage", "silent" (no text deltas: the answer is only in the
 result), "replay" (a file of recorded events, printed line by line as they are - nothing
 else is printed). `agy models` prints the plan's "models" (id<TAB>display name), or
-"models_text" as it is, and reads nothing; `agy --version` the plan's "version" (1.4.9).
+"models_text" as it is, and reads nothing; `agy --version` the plan's "version" (1.6.2).
 
 In either way of running, a home whose .gemini/config/mcp_config.json names a "koloni" server
 has that server started once, before its prompt is read (as 1.4.9 was seen to, R103): its
@@ -82,6 +84,15 @@ presented once more, by a connection of its own (B-304), and it waits to be ende
 "ignore_allowed": its
 settings' rules are not taken; "no_bridge": the server is never started; "foreign_koloni":
 another server of that name answers each call (none reaches the bridge).
+
+Its conversation is kept in its home as 1.6.2 was measured to keep it (26 Dec 2026):
+.gemini/antigravity-cli/conversations/<id>.db, here whole only once it leaves by itself.
+`--conversation <id>` goes on there, its steps numbered on; an id that home does not have is
+refused, exit 1 (its words and when it says so are a guess). Plan "session_id": the id of a new
+one; "answers_in": the one it answers in, whatever it was asked; "lingers": seconds it stays after
+its answer. Before each call of its model it runs the PreInvocation hooks of hooks.json, as
+measured: what one gives as `injectSteps` is that call's (on record: "injected"), and one that
+fails, or gives anything else, is passed over. Each run of one is on record ("invoked").
 """
 
 import contextlib
@@ -118,7 +129,8 @@ def save() -> None:
 
 
 def emit(name: str, fields: dict) -> None:
-    print(json.dumps({"event": name, name: fields}), flush=True)
+    whose = {"conversation_id": MAIN} if name == "init" else {}
+    print(json.dumps({"event": name, **whose, name: fields}), flush=True)
 
 
 def die(code: int) -> None:
@@ -132,7 +144,7 @@ def die(code: int) -> None:
 
 
 if argv[:1] == ["--version"]:
-    print(plan.get("version", "1.4.9"))
+    print(plan.get("version", "1.6.2"))
     sys.exit(0)
 
 if argv[:1] == ["models"]:
@@ -193,9 +205,10 @@ if auto and plan.get("no_mode_flag"):
     sys.stderr.write("flags provided but not defined: -mode\n")
     sys.exit(2)
 groups: list[dict] = []  # its PreToolUse groups: {"matcher", "hooks"}
+before_calls: list[dict] = []  # its PreInvocation hooks
 home = Path(os.environ.get("USERPROFILE") or os.environ["HOME"])
-# Only a home of KOLONİ's (agy-*) is looked in: a try-out runs in the user's own.
-ours = home.name.startswith("agy-")
+# Only a home of KOLONİ's (agy-*, a kept one) is looked in: a try-out runs in the user's own.
+ours = home.name.startswith("agy-") or home.parent.name == "agy-sessions"
 config = home / ".gemini" / "config"
 record["config"] = (
     {
@@ -218,6 +231,12 @@ if free or ours and (config / "hooks.json").is_file():
         for one in named.values()
         if isinstance(one, dict) and one.get("enabled", True)
         for group in one.get("PreToolUse") or []
+    ]
+    before_calls = [
+        hook
+        for one in named.values()
+        if isinstance(one, dict) and one.get("enabled", True)
+        for hook in one.get("PreInvocation") or []
     ]
     loaded = plan.get("hooks_loaded", len(named))
     groups = groups if loaded else []
@@ -277,7 +296,7 @@ if spec and not plan.get("no_bridge"):
 next_id = 0
 
 
-def rpc(method: str, params: dict) -> dict:
+def rpc(method: str, params: dict, instead_of_its_answer: Path | None = None) -> dict:
     global next_id
     next_id += 1
     bridge.stdin.write(
@@ -286,6 +305,10 @@ def rpc(method: str, params: dict) -> dict:
         ).encode()
     )
     bridge.stdin.flush()
+    if instead_of_its_answer:
+        while not instead_of_its_answer.exists():
+            time.sleep(0.02)
+        return {}
     line = bridge.stdout.readline()
     if not line:
         raise SystemExit("the tool server closed the connection")
@@ -306,6 +329,17 @@ if bridge:
         time.sleep(20)  # (KOLONİ ends it)
 save()  # (one ended before it was given its prompt is on record too)
 
+MAIN = plan.get("session_id", "fake-conversation")
+index = 0
+talks = home / ".gemini" / "antigravity-cli" / "conversations"
+if "--conversation" in argv:
+    MAIN = argv[argv.index("--conversation") + 1]
+    if not (talks / f"{MAIN}.db").is_file():
+        sys.stderr.write(f"conversation {MAIN} not found\n")
+        sys.exit(1)
+    index = json.loads((talks / f"{MAIN}.db").read_text(encoding="utf-8"))["steps"]
+MAIN = plan.get("answers_in", MAIN)
+
 record["stdin"] = (sys.stdin.buffer.readline() if auto else sys.stdin.buffer.read()).decode("utf-8")
 save()
 if plan.get("mode_after_task"):
@@ -318,7 +352,7 @@ if plan.get("replay"):
     sys.exit(0)
 
 
-def hooked(name: str, given: dict, at: int, whose: str = "fake-conversation"):
+def hooked(name: str, given: dict, at: int, whose: str = MAIN):
     """Its PreToolUse hooks for one tool, run as agy runs them: None when all let it
     through, else ("deny", reason) or ("failed", what went wrong). `whose`: the conversation."""
     for group in groups:
@@ -330,7 +364,7 @@ def hooked(name: str, given: dict, at: int, whose: str = "fake-conversation"):
                 "toolCall": {"name": name, "args": given},
                 "stepIdx": at,
                 "conversationId": whose,
-                "rootConversationId": "fake-conversation",
+                "rootConversationId": MAIN,
                 "workspacePaths": [str(cwd)],
                 "transcriptPath": str(home / ".gemini" / "antigravity-cli" / "t.jsonl"),
             }
@@ -373,8 +407,7 @@ def hooked(name: str, given: dict, at: int, whose: str = "fake-conversation"):
 
 model = plan.get("model") or (argv[argv.index("--model") + 1] if "--model" in argv else "auto")
 USAGE = {"input_tokens": 900, "output_tokens": 12}
-index = 0
-MAIN = "fake-conversation"
+record["invoked"], record["injected"] = [], []
 talking = MAIN  # whose step is being told
 unseen = False  # its stream says nothing of this step
 
@@ -390,6 +423,38 @@ def step(kind: str, state: str, at: int | None = None, **fields) -> int:
             "step_update", {"step_index": at, "state": state, "step_type": kind, **whose, **fields}
         )
     return at
+
+
+def invoked() -> None:
+    """Its PreInvocation hooks, run before a call of its model."""
+    for hook in before_calls:
+        told = {"conversationId": talking, "initialNumSteps": index, "invocationNum": 0}
+        told["hookEventName"] = "PreInvocation"
+        shell = ["cmd", "/c"] if sys.platform == "win32" else ["sh", "-c"]
+        try:
+            done = subprocess.run(
+                [*shell, hook["command"]],
+                cwd=config,
+                input=json.dumps(told).encode("utf-8"),
+                capture_output=True,
+                timeout=hook.get("timeout", 30),
+            )
+            given = json.loads(done.stdout) if done.returncode == 0 else {}
+        except (subprocess.TimeoutExpired, ValueError):
+            given = {}
+        record["invoked"].append({"in": told, "out": given})
+        for one in given.get("injectSteps", []) if set(given) == {"injectSteps"} else []:
+            record["injected"].append(one["userMessage"])
+            step("user_input", "DONE")
+        save()
+
+
+def left() -> None:
+    """It leaves by itself: its conversation is whole on disk."""
+    time.sleep(plan.get("lingers", 0))
+    if ours:
+        talks.mkdir(parents=True, exist_ok=True)
+        (talks / f"{MAIN}.db").write_text(json.dumps({"steps": index}), encoding="utf-8")
 
 
 emit(
@@ -451,10 +516,15 @@ def output_of(action: dict) -> str:
 
 for action in plan.get("script", []):
     talking, unseen = MAIN, action.get("unseen", False)
+    if "say" in action or "tool" in action or "koloni" in action:
+        talking = action.get("sub", MAIN)
+        invoked()
+        talking = MAIN
     if "koloni" in action:  # (KOLONİ's tool, as a tool step of its own: `kolonis`)
         inner = action.get("args", {})
         action = {
             "mcp": action["koloni"],
+            "after": action.get("after"),
             "args": inner,
             **(
                 {
@@ -570,7 +640,8 @@ for action in plan.get("script", []):
                     },
                 )
                 continue
-            answer = rpc("tools/call", {"name": action["mcp"], "arguments": action["args"]})
+            asked = {"name": action["mcp"], "arguments": action["args"]}
+            answer = rpc("tools/call", asked, action["after"] and Path(action["after"]))
             record["results"].append(answer.get("result", answer))
             save()
             told = "".join(
@@ -636,6 +707,9 @@ for action in plan.get("script", []):
                 tool_name=name,
                 tool_info={"name": name, "parameters": given, "output": output_of(action)},
             )
+    elif "wait_for" in action:
+        while not Path(action["wait_for"]).exists():
+            time.sleep(0.05)
     elif action.get("other"):
         print(json.dumps({"event": "heartbeat", "heartbeat": {"n": 1}}), flush=True)
         step("planning", "ACTIVE", note="thinking")
@@ -664,3 +738,4 @@ for action in plan.get("script", []):
 result()
 while next_turn():  # (told to go on with nothing left to do: a turn that says nothing)
     result()
+left()

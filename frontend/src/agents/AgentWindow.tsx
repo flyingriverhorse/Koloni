@@ -274,9 +274,9 @@ export function AgentWindow({ state, agentId, onClose, ...rest }: Props) {
 }
 
 /**
- * 89d C: under its window, the user's own word to the agent while it works - into Claude Code's, Codex's or Copilot's
- * turn, a CLI session's next KOLONİ tool result, or KOLONİ's own agent's next step. Not where its CLI hears nothing
- * (agy's own, `hearsNothing`), nor once its work is over; what the server says where it could not hear it.
+ * 89d C: under its window, the user's own word to the agent while it works - into Claude Code's, Codex's, Copilot's or
+ * agy's turn, a CLI session's next KOLONİ tool result, or KOLONİ's own agent's next step. Not where its CLI hears nothing
+ * (an agy that only reads, `hearsNothing`), nor once its work is over; what the server says where it could not hear it.
  */
 export function TellAtWork({ agent }: { agent: Agent }) {
   const kind = useApp(s => s.providers.find(p => p.name === agent.provider_name)?.kind)

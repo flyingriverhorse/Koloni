@@ -448,8 +448,8 @@ def test_what_its_session_never_saw_of_its_turn_starts_the_next_anew(chat, fake,
 
 
 def test_codex_on_a_model_server_copilot_and_agy_go_on_in_no_session(tmp_path):
-    # (Codex's home there is made anew; agy's is never measured. Copilot goes on only where given
-    # a folder of KOLONİ's for its sessions: test_copilot_resume.)
+    # (Codex's home there is made anew. Copilot and agy go on only where given a folder of
+    # KOLONİ's for their sessions: test_copilot_resume, test_agy_resume.)
     server = CodexNativeClient(server="http://127.0.0.1:9/v1")
     for cli in (server, CopilotNativeClient(), AgyClient()):
         assert not cli.resumes

@@ -16,7 +16,7 @@ export interface WindowsProps {
   atWork?: ReadonlySet<string>
 }
 
-/** The app's "Summarise a long context at (%)" (Settings › How agents work). */
+/** The app's "Summarise a long context at" (Settings › How agents work). */
 function useCompactAt(): number {
   // shortcut: 75 (app/agent/summary.py COMPACT_AT) until it is read, or where it can't be; pass it down if that shows.
   const [at, setAt] = useState(75)
@@ -252,17 +252,17 @@ export function ReadsAnswer({
         </div>
       )}
       <span className="choice-note">
-        Past {at}% of it KOLONİ summarizes the older part, unless its CLI keeps its own session and does that itself.
-        Where it is not known, there is no fullness meter and KOLONİ doesn’t summarize early.
+        Past {at}% of it KOLONİ summarizes the older part, unless its CLI goes on in a session of its own: that is the
+        CLI’s. Where it is not known, there is no fullness meter and KOLONİ doesn’t summarize early.
       </span>
       <details className="more">
         <summary>Learn more</summary>
         <div className="role-learn">
-          <p>The % is in Settings › How agents work › More (“Summarise a long context at (%)”).</p>
+          <p>The % is in Settings › How agents work (“Summarise a long context at”).</p>
           <p>KOLONİ also keeps what it sends under a fixed size, dropping the oldest tool output first.</p>
           <p>
-            A model reached over an API that says it’s full gets its older part summarized then. A CLI that keeps its
-            own session summarizes itself.
+            A model reached over an API that says it’s full gets its older part summarized then. KOLONİ never summarizes
+            a CLI’s own session.
           </p>
         </div>
       </details>

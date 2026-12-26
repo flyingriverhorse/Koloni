@@ -204,7 +204,7 @@ function WhichModel({ role, runs, values, set, isLead, providers, onModels }: Ca
         </p>
         <p>
           If a provider fails before it says a word (down, or queued too long), the sub-agent moves once: to its next
-          preferred model, then the tier’s next model. One on a model or provider you named in the chat stays. No card
+          preferred model, then the tier’s next model. One on a model or provider your last message named stays. No card
           asks you: whoever opened it is told, and one now on a provider paid per token is marked so.
         </p>
       </LearnMore>
@@ -224,7 +224,7 @@ const USES_NOTE: Record<Uses, string> = {
   pick: 'It picks the model for each job, and says why. Where it names none: the first of a tier in this range.',
   conversation: 'Whatever the chat’s model picker says.',
   tier: 'Always this tier. The Orchestrator can’t change it.',
-  model: 'Always this model, whatever the job.',
+  model: 'This model, whatever the job, unless you name another in the chat.',
 }
 
 /** Who picks the model: four choices (the Lead, whom nobody opens, has no Orchestrator). */

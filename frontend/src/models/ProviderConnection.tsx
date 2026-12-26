@@ -366,7 +366,7 @@ function ToolsHint({ kind, runs }: Pick<CliProps, 'kind' | 'runs'>) {
         runs === 'session' &&
         " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Tried on short work so far."}
       {kind === 'agy_cli' &&
-        " agy's own tools cannot be taken off its list, so a hook of KOLONİ's refuses each one. Needs agy 1.4.9 or newer; tried on one short run so far."}
+        " agy's own tools cannot be taken off its list, so a hook of KOLONİ's refuses each one. Needs agy 1.4.9 or newer; tried on short runs so far."}
     </Hint>
   )
 }

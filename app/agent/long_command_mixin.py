@@ -1,10 +1,12 @@
-"""start_command: a long command of a Codex Native Orchestrator that goes on after its answer.
+"""start_command: a long command of a Codex or agy Native Orchestrator that goes on after its
+answer.
 
-KOLONİ runs it as start_server's (run_command with keep_running), since what Codex's own shell
-starts dies with its answer and Codex tells nobody of it (measured: 25 Dec 2026; Claude Code and
-Copilot say such an end themselves). Its end is a note of KOLONİ's for the Orchestrator that
-started it, left and woken for as a GitHub watch's is (`CiWatchMixin`). Who is to be told lives in
-memory alone: the command ends with KOLONİ, whose next start tells of it (`cut_off_said`)."""
+KOLONİ runs it as start_server's (run_command with keep_running), since what their own shell starts
+dies with their answer and nobody is told of it (Codex: measured, 25 Dec 2026; agy's process is
+ended with its answer, `_work`; Claude Code and Copilot say such an end themselves). Its end is a
+note of KOLONİ's for the Orchestrator that started it, left and woken for as a GitHub watch's is
+(`CiWatchMixin`). Who is to be told lives in memory alone: the command ends with KOLONİ, whose next
+start tells of it (`cut_off_said`)."""
 
 import asyncio
 import os
@@ -112,9 +114,10 @@ class LongCommandMixin:
         self._long_commands: dict[str, tuple[str, asyncio.Task]] = {}
 
     def _long_command_offered(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether start_command is offered beside start_server (`_servers_offered`): to Codex, in
-        a turn whose end a note may wake an answer after (`_users_chain`)."""
-        return getattr(ctx.model, "command", "") == "codex" and self._users_chain(ctx.run_id)
+        """Whether start_command is offered beside start_server (`_servers_offered`): to Codex
+        and agy, in a turn whose end a note may wake an answer after (`_users_chain`)."""
+        its_own_dies = getattr(ctx.model, "command", "") in ("codex", "agy")
+        return its_own_dies and self._users_chain(ctx.run_id)
 
     def _long_command_on(
         self: "AgentRunner",

@@ -6,10 +6,13 @@ export type Words = Pick<RoleValues, 'name' | 'description' | 'instructions'>
 export function RoleWords({
   words,
   fixedName = false,
+  isLead = false,
   onType,
 }: {
   words: Words
   fixedName?: boolean
+  /** The Orchestrator's: left empty, only one that another agent opens is told its line instead. */
+  isLead?: boolean
   onType: (change: Partial<Words>) => void
 }) {
   return (
@@ -54,6 +57,13 @@ export function RoleWords({
           Say what this role must do that a good model would not do by itself: what to hand back, what it must not
           touch, how it knows it is done. Two or three sentences are enough.
         </span>
+        {!words.instructions.trim() && (
+          <span className="choice-note" role="note">
+            {isLead
+              ? 'No instructions: the one you talk to is told none. One that another agent opens is told What it does.'
+              : 'No instructions: it is told What it does.'}
+          </span>
+        )}
         <span id="role-instructions-example" className="choice-note">
           For example: Before a release, compare CHANGELOG.md with the commits since the last tag. List what is missing.
           Change no file.

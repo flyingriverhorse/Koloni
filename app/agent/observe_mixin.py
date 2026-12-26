@@ -534,6 +534,9 @@ class ObserveMixin:
                 f"not offered inside Claude Code: {item.get('why')}",
             )
             return
+        if kind == "web_agent_given":  # (`agents_line`)
+            watch.web_agent = True
+            return
         if kind == "own_refusal":
             self._observe_refused(ctx, transcript, watch, item)
             return

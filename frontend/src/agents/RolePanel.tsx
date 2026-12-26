@@ -241,7 +241,12 @@ function WordsTab({ saves, typed, onType }: { saves: Saves } & Pick<Props, 'type
           )
       }}
     >
-      <RoleWords words={words} fixedName={role.builtin} onType={change => onType(now => ({ ...now, ...change }))} />
+      <RoleWords
+        words={words}
+        fixedName={role.builtin}
+        isLead={!canSwitch(role)}
+        onType={change => onType(now => ({ ...now, ...change }))}
+      />
       <div className="ag-buttons">
         <button type="submit" className="btn btn-primary" disabled={!changed.length || !words.name.trim()}>
           Save

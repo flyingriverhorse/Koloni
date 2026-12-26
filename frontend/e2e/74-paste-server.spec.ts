@@ -149,6 +149,8 @@ for (const theme of ['light', 'dark'] as const)
       await expect(page.getByText(/Its tools have not been read yet: no agent is offered any\./)).toBeVisible()
       await nowhere(page)
       // its panel open under the meadow, across the page; the heading where it was
+      // (back at the top: to press Cancel, at the window's lower edge, the test itself scrolls a little)
+      await page.locator('.tools-page').evaluate(box => box.scrollTo(0, 0))
       expect(await at()).toBe(first)
       await expect(page.getByRole('button', { name: /^github/ })).toHaveAttribute('aria-expanded', 'true')
       expect((await form.boundingBox())!.width).toBeGreaterThan(1000)

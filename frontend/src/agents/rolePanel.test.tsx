@@ -80,6 +80,19 @@ test('Esc in a field that is kept as it is left puts the old text back and saves
   expect(read).not.toContainElement(document.activeElement as HTMLElement)
 })
 
+test('left empty, what it is told instead is said, true for the Orchestrator too', async () => {
+  const lead = role({ id: 'l', name: 'Lead', instructions: '' })
+  show([lead, { ...documenter, instructions: '' }])
+  await userEvent.click(screen.getByRole('tab', { name: 'Instructions' }))
+  expect(screen.getByRole('note')).toHaveTextContent(
+    'No instructions: the one you talk to is told none. One that another agent opens is told What it does.',
+  )
+  await userEvent.click(cell('Documenter'))
+  expect(screen.getByRole('note')).toHaveTextContent('No instructions: it is told What it does.')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Instructions' }), 'Short.')
+  expect(screen.queryByRole('note')).toBeNull()
+})
+
 test('words the server refuses stay typed, with why', async () => {
   show([documenter], { onPatch: vi.fn().mockRejectedValue({ detail: 'a role is called that' }) })
   await open('Documenter', 'Instructions')
@@ -292,7 +305,7 @@ test('which model a role uses is one choice, and each choice clears what the oth
   expect(onPatch).toHaveBeenLastCalledWith('r3', { ...none, tier: 'fast' })
   await userEvent.click(seg('One model'))
   await waitFor(() => expect(onPatch).toHaveBeenLastCalledWith('r3', { ...none, provider_id: 'p1' }))
-  expect(screen.getByText('Always this model, whatever the job.')).toBeInTheDocument()
+  expect(screen.getByText('This model, whatever the job, unless you name another in the chat.')).toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('Provider'), 'p2')
   await waitFor(() => expect(onPatch).toHaveBeenLastCalledWith('r3', { provider_id: 'p2', model_id: null }))
   // a name typed is kept as the field is left, not at each letter

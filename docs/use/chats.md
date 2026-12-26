@@ -52,7 +52,8 @@ To find a chat:
 - **The filter** under the comb counts the chats by how they stand: "1 waits for you", "2 stuck", "12 done". Click one to see
   only those, and again, or **All**, to see every chat. The numbers go with the search. Archived chats are not counted, but
   the filter finds them too.
-- **Last activity** or **Name** sorts the list. By last activity it is under **Today**, **Last 7 days** and **Older**.
+- **Last activity** or **Name** sorts the list. By last activity it is under **Today**, **Last 7 days** and **Older**. In a
+  wide window the rows stand two side by side, the first at the left.
 
 **Project page** opens the [Project page](project-page.md) over the list. Under **All projects** it is at each folder's
 heading; for another folder it opens one of its chats first. A folder keeps its heading when all its chats are in the comb or
@@ -65,7 +66,7 @@ in what its cell says when you point at it.
 The page refreshes when you come back to it, and every 30 seconds while you look at it. **Refresh conversations** (the round
 arrow) does it at once.
 
-With the keyboard, Tab goes to the comb once and the arrow keys go from cell to cell; in the list, the up and down arrows go
+With the keyboard, Tab goes to the comb once and the arrow keys go from cell to cell; in the list, the arrow keys go
 from row to row. Enter opens the chat.
 
 ## How each chat stands

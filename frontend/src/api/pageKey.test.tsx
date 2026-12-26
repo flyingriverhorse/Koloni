@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
+import { NEW_NOTE, PageLink } from '../shell/PageLink'
 import { api, download, keyRefused, takeKey, withKey } from './client'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -103,7 +105,7 @@ test('denetim-010 #20: a new #key= replaces the kept key only once the server ta
   await takeKey()
   expect(localStorage.getItem('koloni-key')).toBe('old')
   expect(location.hash).toBe('')
-  // KOLONİ's own new link (a new start makes a new key): taken.
+  // KOLONİ's own new link (Settings › Your data › Make a new link): taken.
   history.replaceState(null, '', '/#key=new')
   vi.stubGlobal(
     'fetch',
@@ -121,6 +123,36 @@ test('denetim-010 #20: a new #key= replaces the kept key only once the server ta
   expect(location.hash).toBe('')
 })
 
+test('Make a new link: this page keeps the new key, and what it had asked with the old one is asked again, not refused', async () => {
+  localStorage.setItem('koloni-key', 'old')
+  let answer: (made: Response) => void = () => {}
+  const sent: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>((address, init) => {
+      const key = new Headers(init?.headers).get('X-KOLONI-Key')
+      sent.push(`${init?.method} ${String(address)} ${key}`)
+      if (address === '/api/open/new') return new Promise<Response>(resolve => (answer = resolve))
+      return Promise.resolve(key === 'new' ? new Response('[]') : new Response('{}', { status: 401 }))
+    }),
+  )
+  const user = userEvent.setup()
+  render(<PageLink />)
+  const part = () => screen.getByRole('region', { name: 'The link to KOLONİ' })
+  expect(within(part()).getByRole('button', { name: 'Make a new link' })).toHaveAccessibleDescription(NEW_NOTE)
+  await user.click(within(part()).getByRole('button', { name: 'Make a new link' }))
+  // The server has the new key before the page does: what the page asks in between is refused on the old one.
+  const between = api.get('/projects')
+  answer(new Response('{"key":"new"}'))
+  await expect(between).resolves.toEqual([])
+  expect(sent).toEqual(['POST /api/open/new old', 'GET /api/projects old', 'GET /api/projects new'])
+  expect(keyRefused.now()).toBe(false)
+  expect(withKey('/api/x')).toBe('/api/x?key=new')
+  expect(await within(part()).findByText(/^The new link is made\./)).toBeInTheDocument()
+  await user.click(within(part()).getByRole('button', { name: 'Copy the link' }))
+  expect(await navigator.clipboard.readText()).toBe(`${location.origin}/#key=new`)
+})
+
 // Last in this file: once refused, the page stays so.
 test('a page the server refuses for want of the key says to open KOLONİ from its window, and nothing else', async () => {
   // (Any 401, whatever it says: only the key is asked with one.)
@@ -130,6 +162,6 @@ test('a page the server refuses for want of the key says to open KOLONİ from it
   )
   render(<App />)
   expect(await screen.findByRole('alert')).toHaveTextContent('Open KOLONİ from the link in its window')
-  expect(screen.getByText('Each start of KOLONİ makes a new link.')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('Settings › Your data › Copy the link.')
   expect(screen.queryByRole('button')).toBeNull()
 })

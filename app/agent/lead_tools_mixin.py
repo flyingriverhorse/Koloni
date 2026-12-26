@@ -57,6 +57,8 @@ from app.toolbox.tools_at_work import (
     KEPT_HERE_TOLD,
     LINE_MOST,
     MODEL_NOTED,
+    MODEL_NOTED_ALREADY,
+    MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
     NOT_THEIRS,
@@ -88,6 +90,12 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
+
+
+BLANK_STEP = (
+    "steps: a step has no words. Send the whole plan again, each step as "
+    '{"step": "what is done in it", "status": "pending"} - status pending, inProgress or completed'
+)
 
 
 def shown_plan(steps: object) -> dict:
@@ -188,10 +196,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
         (`shown_plan`): the chat's steps are the request's last such call. Changes nothing
         else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
-        where `steps` holds no step."""
+        where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
         plan = shown_plan(args.get("steps"))
         if not plan["plan"]:
             raise ToolError("steps: the plan's steps, each {step, status}")
+        if any(not one["step"].strip() for one in plan["plan"]):
+            raise ToolError(BLANK_STEP)
         kept = json.dumps({"steps": plan["plan"]}, ensure_ascii=False)
         self._set_call(ctx.cid, call_id, arguments=kept)
         self._planned[ctx.run_id] = ctx
@@ -632,9 +642,11 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             ):
                 raise ToolError(f"quote: {OWN_SENTENCE} - typed by them, not pasted or quoted")
             try:
-                line, before = model_notes.write(session, model.strip(), note, sentence)
+                line, before, was = model_notes.write(session, model.strip(), note, sentence)
             except ValueError as exc:
                 raise ToolError(str(exc)) from None
+            if not line:
+                return MODEL_NOTED_ALREADY
             told = Message(
                 conversation_id=ctx.cid,
                 run_id=ctx.run_id,
@@ -646,7 +658,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             session.commit()
             shown = message_out(told)
         self.bus.emit(ctx.cid, ctx.run_id, "message.completed", shown)
-        return MODEL_NOTED
+        return MODEL_NOTED + (MODEL_NOTED_OVER.format(was=was) if was else "")
 
 
 def _heard(

@@ -165,7 +165,10 @@ FULL_AGAIN = (
     " Its context filled again after KOLONİ summarised its earlier work and started its answer "
     "again."
 )
-FULL_AGAIN_DO = " Start a New topic or set a smaller context window on its role."
+FULL_AGAIN_DO = (
+    " Start a New topic, or set a smaller number for its model on the Agents page under "
+    '"How much it reads".'
+)
 # Refused for its size with nothing a summary could stand for (the live refusal: a message of
 # the user's larger than its model takes) - no number of the CLI's is read into a claim: its
 # own line, before this, has them.
@@ -877,10 +880,9 @@ class LoopMixin:
     ) -> tuple[Ctx, ModelInfo]:
         """`_steps`: a CLI's version not measured, that did not answer its protocol's first
         request, runs the older way - the agent and its model's info as they now stand."""
-        if (
-            getattr(ctx.model, "native", False)
-            and (model := await cli_surface.checked(ctx.model)) is not ctx.model
-        ):
+        if (getattr(ctx.model, "native", False) or getattr(ctx.model, "command", "") == "agy") and (
+            model := await cli_surface.checked(ctx.model)
+        ) is not ctx.model:
             # A version not measured that did not answer its protocol's first
             # request runs the older way, as in a plain chat above.
             ctx = replace(ctx, model=model)
@@ -1434,6 +1436,7 @@ class LoopMixin:
         created = self._record_calls(ctx, message_id, requests)
         calls = [(made[0], request) for made, request in zip(created, requests, strict=True)]
         calls.sort(key=lambda one: one[1].name != "agree_first")
+        self._just_read[ctx.agent_id] = set()  # (a write beside a read was composed before it)
         at = 0
         while at < len(calls):
             group = [calls[at]]
