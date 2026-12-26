@@ -31,8 +31,10 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.judge import push_judge, risk_judge
 from app.llm import agy_own, copilot_own, own_check
+from app.llm.claude_skills import WEB_AGENT
 from app.llm.codex_own import IN_READ_ONLY
 from app.llm.model_native import (
+    CLAUDE_AGENTS,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -96,6 +98,13 @@ CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_pa
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
+)
+# ...its `web-fetch` (`agents_line`), asked for by a role that opens no pages, to work in a worktree
+# or the cloud, or in a run that was not given KOLONİ's.
+NO_PAGES = "the {role} role opens no web pages: tick Web requests or Read pages on it"
+NOT_APART = "web-fetch only reads pages here: start it without isolation"
+NO_WEB_AGENT = (
+    "no page is opened here: Web requests is off on the Tools page, or Claude Code is old"
 )
 
 # ...where another agent holds the file: a CLI asked in its hook does not wait.
@@ -547,6 +556,7 @@ class ApprovalsMixin:
                 root=root,
                 copy=copy,
                 inside=inside,
+                web_agent=watch.web_agent,
             )
         ) is not None:
             return refused
@@ -869,6 +879,7 @@ class ApprovalsMixin:
         root: Path,
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
+        web_agent: bool,
     ) -> dict | None:
         """`_approve`'s refusals of any other tool, a read's above all: None where none refuses it,
         and `_approve` goes on. Refused: a tool KOLONİ does not know (an MCP server of the user's, a
@@ -887,7 +898,21 @@ class ApprovalsMixin:
             if not has
         ]
         # (Its web reads write nothing: let through where the role holds that web tile.)
-        reach = any(tool == CLAUDE_WEB_OF.get(tile) for tile in ctx.tools if tile in CLAUDE_WEB_OF)
+        web = {CLAUDE_WEB_OF[tile] for tile in ctx.tools if tile in CLAUDE_WEB_OF}
+        reach, why = tool in web, f"the {title_of(ctx.role)} role has no {' nor '.join(lacks)}"
+        said = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=" nor ".join(lacks))
+        # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one.)
+        if lacks and tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT:
+            why = (
+                NO_PAGES.format(role=title_of(ctx.role))
+                if "WebFetch" not in web
+                else NOT_APART
+                if given.get("isolation")
+                else ""
+                if web_agent
+                else NO_WEB_AGENT
+            )
+            reach, said = not why, f"{why}. {CARRY_ON}"
         if tool not in CLAUDE_READS and not reach and lacks:
             # A tool KOLONİ does not know - an MCP server of the user's, a sub-agent - may
             # write or run anything. A role that may not do both gets none of them.
@@ -899,12 +924,10 @@ class ApprovalsMixin:
                 )[:64],
                 given,
                 "denied",
-                f"the {title_of(ctx.role)} role has no {' nor '.join(lacks)}",
+                why,
                 parent=under,
             )
-            return deny(
-                ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=" nor ".join(lacks))
-            )
+            return deny(said)
         named: list[str] = []
         globbed: list[str] = []
         if tool in CLAUDE_READS:

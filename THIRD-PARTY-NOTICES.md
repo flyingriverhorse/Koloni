@@ -2388,7 +2388,7 @@ zerovec-derive 0.10.3  Unicode-3.0
 zmij 1.0.6  MIT
 ```
 
-### pypdf 7.2.0
+### pypdf 7.4.2
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
@@ -6171,7 +6171,7 @@ See <http://creativecommons.org/publicdomain/zero/1.0/>.
 
 ### L52
 
-Used by 1 (declared: BSD-3-Clause): pypdf 7.2.0.
+Used by 1 (declared: BSD-3-Clause): pypdf 7.4.2.
 
 ```text
 All rights reserved.

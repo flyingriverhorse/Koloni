@@ -1023,6 +1023,8 @@ class LivingMixin:
         plans = [one.plan for one in session.scalars(select(Run).where(Run.id.in_(asked)))]
         refused = any(plan and plan["status"] == "rejected" for plan in plans)
         told = [WOKEN, PLAN_REFUSED if refused else "", self._steps_told(session, ctx)]
+        if "spawn_agent" in ctx.tools:  # (no message of the user's to say it after)
+            told.append(self._plans_told(session, ctx).strip())
         return "\n\n".join(filter(None, told))
 
     def _forget_turn(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
@@ -1114,6 +1116,7 @@ class LivingMixin:
             self._closed_not_opened(run_id, cid)
         self._slots.pop(run_id, None)
         self._measured.pop(run_id, None)
+        self._plans_left.pop(run_id, None)
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)

@@ -461,7 +461,9 @@ def test_a_role_that_runs_no_command_writes_none_into_a_terminal_and_opens_nothi
     async def without(self, ctx, *more):
         from dataclasses import replace
 
-        return await real(self, replace(ctx, tools=("computer_type", "computer_open")), *more)
+        return await real(
+            self, replace(ctx, tools=("computer_type", "computer_keys", "computer_open")), *more
+        )
 
     monkeypatch.setattr(AgentRunner, "_computer", without)
     _c, snap, _h = run(
@@ -471,11 +473,12 @@ def test_a_role_that_runs_no_command_writes_none_into_a_terminal_and_opens_nothi
         [
             call("computer_type", {"window": 3, "text": "dir\n"}, "a"),
             call("computer_open", {"program": "notepad"}, "b"),
+            call("computer_keys", {"window": 3, "keys": "ctrl+v"}, "c"),
         ],
         [said("fine")],
     )
-    assert all("your role runs none" in one[2] for one in calls(snap))
-    assert computer.did("type", "open") == []
+    assert all("your role runs none" in one[2] for one in calls(snap)), calls(snap)
+    assert computer.did("type", "open", "keys") == []
 
 
 def test_opening_a_program_is_a_command_and_what_it_opened_is_the_chats(

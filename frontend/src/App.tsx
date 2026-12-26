@@ -963,7 +963,7 @@ export function App() {
         onFocusCapture={event => frontOf(event.target)}
       >
         <span ref={setTurnsIn} className="canvas-row-left" />
-        <ChatPanel onSetup={id => go('models', `setup:${id}`)} />
+        <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
         {stepsCard()}
         <CanvasView
           key={conv?.conversation.id ?? 'none'}

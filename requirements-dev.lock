@@ -91,7 +91,7 @@ pyobjc-framework-quartz==13.1 ; sys_platform == 'darwin'
     #   koloni-agent (pyproject.toml)
     #   pyobjc-framework-applicationservices
     #   pyobjc-framework-coretext
-pypdf==7.2.0
+pypdf==7.4.2
     # via koloni-agent (pyproject.toml)
 pytest==9.1.1
     # via

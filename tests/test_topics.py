@@ -655,6 +655,9 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # (0.2.0: every writer is told OWN_TESTS, 89 characters longer than 0.1.13's NEAR_TESTS: the
         # chain then fit whole, so the filler grew a phrase and the budget with it - measured)
         + 291
+        # (0.2.3: the list of models, 155 characters here, stands in the instructions, no longer in
+        # spawn_agent's description, which is not counted: 200 to 420 pass)
+        + 2 * 155
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     filler = " lorem ipsum dolor sit amet" * 17

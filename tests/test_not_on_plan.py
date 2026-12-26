@@ -8,6 +8,7 @@ import time
 
 import pytest
 
+from app.agent.tiers_mixin import NONE_LEFT, USERS_WORD
 from app.api import providers as api
 from app.db.models import Provider
 from app.llm import not_on_plan, own_models
@@ -61,8 +62,8 @@ def rows(client, provider_id):
     return {m["name"]: (m["enabled"], m["off_why"]) for m in provider["models"]}
 
 
-def agents(client, wait_run, project_dir):
-    cid, run_id = begin(client, project_dir, mode="full_auto")
+def agents(client, wait_run, project_dir, **more):
+    cid, run_id = begin(client, project_dir, mode="full_auto", **more)
     snap = wait_run(client, cid, run_id, timeout=60)
     return snap["agents"][1:]
 
@@ -195,8 +196,16 @@ def test_an_agent_opened_beside_one_that_was_refused_goes_on_too_or_ends_at_once
         return
     assert {a["status"] for a in two} == {"failed"}
     assert all("not supported" in a["error"] or WHY in a["error"] for a in two), two
-    # (No model of another tier is taken: that is the Orchestrator's to decide.)
+    # (No model of another tier is taken: that is the Orchestrator's to decide, and it is told so.)
     assert set(asked) == set(NAMES)
+    (one,) = client.get("/api/conversations").json()
+    calls = client.get(f"/api/conversations/{one['id']}").json()["tool_calls"]
+    told = [call["result"] for call in calls if call["name"] == "spawn_agent"]
+    assert len(told) == 2 and all(
+        result.count(NONE_LEFT.format(of="its tier")) == 1 for result in told
+    ), told
+    # (...and nothing beside it says that no other provider is to be had.)
+    assert not any("known to have room" in result for result in told), told
 
 
 def test_a_refusal_is_over_after_a_day_and_one_try_settles_it(
@@ -291,9 +300,35 @@ def test_an_agent_told_which_provider_to_use_goes_to_no_other(codex, wait_run, p
     other = {"name": "Codex 2", "kind": "codex_cli", "mode": "native", "for_agents": True}
     other |= {"options": {"sign_in": "koloni"}, "models": [{"name": "gpt-7", "tier": "balanced"}]}
     assert client.post("/api/providers", json=other).status_code == 201
-    (agent,) = agents(client, wait_run, project_dir)
+    (agent,) = agents(client, wait_run, project_dir, content="Use Codex for this review.")
     assert (agent["status"], agent["provider_name"], agent["paid"]) == ("failed", "Codex", None)
     assert "not supported" in agent["error"] and set(asked) == set(NAMES)
+    assert NONE_LEFT.format(of="Codex") in heard(client)
+
+
+def heard(client):
+    """What the Orchestrator of the one chat was told of the agent it opened."""
+    (one,) = client.get("/api/conversations").json()
+    calls = client.get(f"/api/conversations/{one['id']}").json()["tool_calls"]
+    return next(call["result"] for call in calls if call["name"] == "spawn_agent")
+
+
+def test_the_orchestrators_own_pick_goes_on_to_another_provider(codex, wait_run, project_dir):
+    lead = [step(named(provider="Codex")), text("looked by local"), text("done")]
+    client, _codex_id, asked = codex(lead, off=NAMES)
+    local = client.get("/api/providers").json()[0]
+    body = {"for_agents": True, "models": [{"name": "big", "tier": "balanced"}]}
+    assert client.patch(f"/api/providers/{local['id']}", json=body).status_code == 200
+    (agent,) = agents(client, wait_run, project_dir)
+    assert asked == [OFF[0]]  # (then the first of its tier in the user's order)
+    assert (agent["provider_name"], agent["report"]) == (local["name"], "looked by local")
+
+
+def test_a_model_the_user_named_is_never_moved_off(codex, wait_run, project_dir):
+    client, _codex_id, asked = codex([step(named(model=OFF[0])), text("done")])
+    (agent,) = agents(client, wait_run, project_dir, content="Let 6.1 sol'a review this.")
+    assert (agent["status"], asked) == ("failed", [OFF[0]])
+    assert USERS_WORD.format(what="model") in heard(client)
 
 
 def test_a_refused_model_named_again_is_said_to_be_off_and_why(codex, wait_run, project_dir):

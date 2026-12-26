@@ -64,7 +64,11 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
     "the first model allowed for agents on Local: no model is named for it, and none of Local's models for agents has the balanced tier",
   )
   await editRole(page, 'Reviewer', 'tiers')
-  await expect(page.getByText('It picks a tier for each job, inside this range, and says why.')).toBeVisible()
+  await expect(
+    page.getByText(
+      'It picks the model for each job, and says why. Where it names none: the first of a tier in this range.',
+    ),
+  ).toBeVisible()
   await page.getByRole('radio', { name: 'One tier' }).check()
   await page.getByRole('radio', { name: 'Strongest' }).check()
   await page.getByRole('radiogroup', { name: 'Who picks it?' }).scrollIntoViewIfNeeded()
