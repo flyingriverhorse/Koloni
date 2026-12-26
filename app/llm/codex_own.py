@@ -121,7 +121,9 @@ def temp_env(temp: Path | None) -> dict[str, str]:
 
 def removed(temp: Path) -> None:
     """`temp` removed with a read-only file in it (git's objects, on Windows); a link in it is
-    taken away, never followed. What cannot be removed stays, as in a run's own folder."""
+    taken away, never followed. What cannot be removed stays, as in a run's own folder.
+    shortcut: on Windows a folder a test made with `mkdtemp` and left is its sandbox user's alone
+    (seen live, 26 Dec 2026): it stays; have its sandbox remove it if they grow."""
 
     def writable(remove, name, _exc):
         with contextlib.suppress(OSError):
