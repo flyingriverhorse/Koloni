@@ -49,6 +49,7 @@ from app.llm.kept_sessions import (
 from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
     CLAUDE_EXIT,
+    HOMES,
     RESULT_TEXT,
     ClaudeCliClient,
     CliStepClient,
@@ -99,6 +100,7 @@ from app.llm.model_session import (
 from app.llm.raw import feed
 from app.shell.commands import only_looks
 from app.workspace import far_or_device
+from app.workspace.homes import given_to
 from app.workspace.views import DEVICES
 
 log = logging.getLogger(__name__)
@@ -843,6 +845,21 @@ class CodexNativeClient(CliStepClient):
     def _native_env(self, workdir: Path) -> dict[str, str]:
         return {}
 
+    def _asked_by(self, env: dict[str, str], call_tool: CallTool) -> CallTool:
+        """`call_tool` for one started with `env` (and its account's folder, which `_start` adds):
+        what it would do is looked at with the folders its own commands have (`given_to`).
+        shortcut: that a CLI hands these on to its shell is not measured, only taken so; a name one
+        keeps back could be left out."""
+
+        async def call(name: str, arguments: str) -> tuple[bool, str]:
+            if name != "approve":  # (KOLONİ's own tools run in KOLONİ's environment)
+                return await call_tool(name, arguments)
+            account = self._home if self.server else self.home
+            with given_to({**env, **({HOMES[self.command]: str(account)} if account else {})}):
+                return await call_tool(name, arguments)
+
+        return call
+
     def _settings_model(self) -> str | None:
         # Codex's settings say which model Codex uses, not the CLIs built on this class.
         return codex_model(self._env) if self.command == "codex" else None
@@ -1164,6 +1181,7 @@ class CodexNativeClient(CliStepClient):
                     resumed: str | None = None,
                     kept: bool = False,
                 ) -> Awaitable[SessionResult]:
+                    its_env = {**env, "COPILOT_HOME": str(home)} if home else env
                     return self._converse(
                         argv,
                         shim,
@@ -1172,8 +1190,8 @@ class CodexNativeClient(CliStepClient):
                         server,
                         on_text,
                         on_item,
-                        {**env, "COPILOT_HOME": str(home)} if home else env,
-                        call_tool,
+                        its_env,
+                        self._asked_by(its_env, call_tool),
                         also,
                         effort,
                         bridge_config,
@@ -1245,7 +1263,7 @@ class CodexNativeClient(CliStepClient):
                                 on_text,
                                 on_item,
                                 env,
-                                call_tool,
+                                self._asked_by(env, call_tool),
                                 on_live,
                                 report_schema,
                             )
@@ -1283,7 +1301,7 @@ class CodexNativeClient(CliStepClient):
                         on_text,
                         on_item,
                         env,
-                        call_tool,
+                        self._asked_by(env, call_tool),
                         on_live,
                         report_schema,
                     )

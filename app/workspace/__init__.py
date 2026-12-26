@@ -20,9 +20,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 from app.workspace.browser_profile import BROWSER_OWN, browser_own
-from app.workspace.homes import CLI_HOME as CLI_HOME
 from app.workspace.homes import _home
-from app.workspace.homes import at_home as at_home
 from app.workspace.homes import home_of as home_of
 
 MAX_READ_BYTES = 256 * 1024

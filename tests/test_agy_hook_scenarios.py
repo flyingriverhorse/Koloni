@@ -18,7 +18,8 @@ from app.llm import agy_home
 from app.llm.kept_sessions import AGY_SESSIONS
 from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
-from app.workspace import CLI_HOME
+from app.shell.command_facts import KOLONI_DATA
+from app.workspace.homes import CLI_FOLDERS, _home, not_the_users
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
@@ -394,6 +395,8 @@ BY_ITS_HOME = [
     "cd ~ && ls ..",
     f'cat "$HOME/../{OTHERS}"',
     "cat ${HOME}/../../../data/koloni.db",
+    "ls ${HOME%/*}",
+    "ls ${HOME:0:20}",
     "Get-Content -Path:$HOME\\..\\x",
     "Get-Content $env:USERPROFILE\\..\\x",
     "Get-Content ${env:HOME}\\..\\x",
@@ -414,7 +417,28 @@ def test_its_home_is_kolonis_and_no_command_reaches_another_agents_by_it(
     assert said == {**dict.fromkeys(BY_ITS_HOME, "deny"), **dict.fromkeys(fine, "allow")}
     # On record as agy wrote them, its home not spelt out.
     assert [one["command"] for one in snap["commands"]] == [*BY_ITS_HOME, *fine]
-    assert CLI_HOME.get() is None
+    assert not CLI_FOLDERS.get()
+
+
+def test_a_line_held_for_its_home_alone_is_told_which_home_is_the_users(
+    hooked_app, wait_run, project_dir
+):
+    # Seen live (agy 1.6.4): it told the user that their home could not be listed.
+    data = hooked_app.homes.parent / "data" / "koloni.db"
+    lines = ["Get-ChildItem -Path $env:USERPROFILE -Directory", "ls ~", f'cat "{data}"']
+    client, provider = hooked_app([*map(run_command, lines), {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    seen = hooked_app.record()
+    answers = [json.loads(one["out"]) for one in seen["hooks"]]
+    assert [one["decision"] for one in answers] == ["deny"] * 3
+    assert all(KOLONI_DATA in one["reason"] for one in answers)
+    told = not_the_users()
+    assert str(_home()) in told and seen["env"]["HOME"] not in told
+    assert [told in one["reason"] for one in answers] == [True, True, False]
+    # ...and at its start, so that it seldom asks.
+    assert told in json.loads(seen["stdin"].splitlines()[0])["message"]["content"]
 
 
 def test_nor_does_a_file_tool_of_its(hooked_app, wait_run, project_dir):

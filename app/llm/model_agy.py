@@ -106,7 +106,8 @@ from app.llm.model_session import (
     only_new,
 )
 from app.teams.roles import BACKLOG
-from app.workspace import at_home, copies
+from app.workspace import copies
+from app.workspace.homes import given_to, not_the_users
 
 # The one tool its hook calls on its door (`agy_hook`): never one an agent is offered.
 DOOR_TOOL = {
@@ -445,7 +446,8 @@ class AgyClient(KeepsSessions, CodexNativeClient):
                 if own
                 else REACH_NONE
             )
-            rules = AGY_RULES.format(reach=reach, how=HOW_READS if self.reads else HOW_NATIVE)
+            how = HOW_READS if self.reads else f"{HOW_NATIVE} {not_the_users()}"
+            rules = AGY_RULES.format(reach=reach, how=how)
             if read_only:
                 rules += f"\n\n{READ_ONLY_RULES}"
             told = "\n\n".join((rules, *more, WHERE.format(root=root)))
@@ -588,6 +590,7 @@ class AgyClient(KeepsSessions, CodexNativeClient):
             env = {**await asyncio.to_thread(agy_home.git_identity, Path(root)), **env}
         if git_env:
             env = {**env, **git_env(env)}
+        env |= {"USERPROFILE": str(home), "HOME": str(home)}
         # (An older agy, `cli_surface.checked`, is handed none: as a session it could do nothing.)
         if self.session and tools and not self.collaborates:
             raise OwnStop(NO_SESSION)
@@ -635,7 +638,7 @@ class AgyClient(KeepsSessions, CodexNativeClient):
                 await on_item("announced", {"id": use_id})
                 asks = {"tool_name": kind, "input": given, "tool_use_id": use_id}
                 asks |= {"permission_mode": own_check.NO_CHECK} if free else {}  # (its row says)
-                with at_home(home):  # (its `~` and %USERPROFILE%, as its tools read them)
+                with given_to(env):  # (its `~` and %USERPROFILE%, as its tools read them)
                     said = _dict(json.loads((await call_tool("approve", json.dumps(asks)))[1]))
                 why = None
                 if said.get("behavior") != "allow":
@@ -868,7 +871,7 @@ class AgyClient(KeepsSessions, CodexNativeClient):
                 call_tool,
                 on_text,
                 on_item,
-                {**env, "USERPROFILE": str(home), "HOME": str(home)},
+                env,
                 effort,
                 server=door or bridge,
                 ready=ready,

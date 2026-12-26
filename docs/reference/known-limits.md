@@ -259,6 +259,7 @@ remote but by a push.
 Run **Native**:
 
 - **Its home folder is KOLONİ's, not yours.** A command that names it (`~`, `%USERPROFILE%`, `$HOME`) is refused.
+  agy is told so, and where your own home folder is: it can ask for that one by its full path.
 - **Its file tools are outside its sandbox**, and the sandbox is opened to your project's real `.venv` and `node_modules`.
   Whether a command can write there is not measured. If it can, `pip install` in a copy changes the real folder, and
   nobody reads that command first.

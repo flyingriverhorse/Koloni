@@ -54,8 +54,9 @@ from app.shell.commands import (
     only_searches,
     runs_another,
 )
-from app.workspace import CLI_HOME, CLOSED, _name, as_own, far_or_device, home_of
+from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
+from app.workspace.homes import CLI_FOLDERS, HOMES_OF_A_USER
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
 # and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
@@ -197,9 +198,22 @@ _WHOLE = re.compile(
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
-# ...and anywhere in a line, as a shell reads them (cmd's cut ones too, `%USERPROFILE:~0,-9%`).
-_HOME_NAMED = re.compile(
-    r"(?i)%(?:home|userprofile)(?::[^%\n]*)?%|\$\{?(?:env:)?(?:home|userprofile)\b\}?"
+# A variable as each shell reads it, anywhere in a line: cmd's (cut too: `%X:~0,-9%`), PowerShell's,
+# sh's (with what it does to it: `${X:-y}`, `${X%/*}`).
+_AS_VARIABLE = (
+    r"(?i)%(?P<cmd>{0})(?P<cut>:[^%\n]*)?%|!(?P<late>{0})(?P<late_cut>:[^!\n]*)?!"
+    r"|\$\{{(?:env:)?(?P<braced>{0})\b(?P<done>[^}}\n]*)\}}?|\$(?:env:)?(?P<plain>{0})\b"
+)
+# What a CLI's own work names in its account's folder: its skills (their scripts), its plugins, its
+# plans, its memory, the pictures it made - never its login nor its record of what was said.
+# shortcut: names from memory of each CLI's layout; look at one if it is refused its own.
+_ITS_OWN_USE = re.compile(
+    r"(?i)[\"']?[\\/]+(?:skills|plugins|plans|memories|generated_images"
+    r"|projects[\\/]+[\w.-]+[\\/]+memory)(?=[\\/\s\"');&|]|$)"
+)
+# ...in a line with nothing that leads from there to the folder above (`skills/..`, `skills/.?`).
+_CLIMBS = re.compile(
+    r"(?i)\.\.|[\\/]\.[*?\[]|\b(?:dirname|split-path|directoryname|parent|pwd|oldpwd)\b|%~"
 )
 # A change of folder with no folder: sh's and PowerShell's go home (cmd's stays - read as home).
 _CD_HOME = re.compile(r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|sl|set-location)\s*$")
@@ -391,6 +405,32 @@ def _places_of(
             heres = [home_of("~")]
 
 
+def _written_out(line: str) -> str:
+    """A line of a CLI's with the folders KOLONİ gave it (`CLI_FOLDERS`: agy's home among the other
+    agents', an account's folder) in place of their variables - but where it names the CLI's own
+    skills, plugins, plans or memory in its account's (`_ITS_OWN_USE`), and climbs nowhere
+    (`_CLIMBS`).
+    shortcut: a variable read another way (`printenv X`, code's `os.environ`) is not seen; read it
+    here if one is met."""
+    if not (given := CLI_FOLDERS.get()):
+        return line
+
+    def folder(found: re.Match) -> str:
+        said = found.groupdict()
+        name = str(said["cmd"] or said["late"] or said["braced"] or said["plain"]).upper()
+        # (cut or changed, but for sh's default, it is another folder's)
+        changed = said["cut"] or said["late_cut"] or (said["done"] or "").strip()
+        own = (
+            name not in HOMES_OF_A_USER
+            and (not changed or re.match(r":?[-=+?]", said["done"] or ""))
+            and not _CLIMBS.search(line)
+            and _ITS_OWN_USE.match(line, found.end())
+        )
+        return found[0] if own else given[name]
+
+    return re.sub(_AS_VARIABLE.format("|".join(map(re.escape, given))), folder, line)
+
+
 def reaches(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s: its folder's `cd` first) reaches KOLONİ's own data (`held`, of
     this app's `runtime`, else as KOLONI_RUNTIME_ROOT says; and the checkout's own): such a
@@ -398,11 +438,9 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     and joined to where its part works (`_places`), lands in one or is the root; a `cd` to one,
     where it really lands too; the database's name in a word that is no plain path (`_PLAIN`: a
     wildcard, a variable - a quoted text of words is one) or in code the line hands an
-    interpreter (`_unread_code`), and KOLONİ's variable's name there. The line of a CLI whose home
-    is one of KOLONİ's (`CLI_HOME`: agy's, among the other agents') names that home by `~` and the
-    home variables too: nothing of the user's is in it."""
-    if home := CLI_HOME.get():
-        line = _HOME_NAMED.sub(lambda _found: home, line)
+    interpreter (`_unread_code`), and KOLONİ's variable's name there. The folders KOLONİ gave the
+    CLI whose line it is (`CLI_FOLDERS`) are read where their variables stand (`_written_out`)."""
+    line = _written_out(line)
     configured = _configured(runtime)
     code = _unread_code(line)
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):
