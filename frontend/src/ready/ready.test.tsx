@@ -1,10 +1,11 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
-import type { DecisionLog, Merge, Work, WorkDone } from '../api/types'
+import type { Decision, DecisionLog, Merge, Work, WorkDone } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, conversation, convState, question, run, waitingChange } from '../test-fixtures'
+import { readDecisions } from './decisionLog'
 import { DECIDED, WORK_HEAD, readyItems } from './ready'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
@@ -61,6 +62,17 @@ const done = (id: string, over: Partial<WorkDone> = {}): WorkDone => ({
 })
 const NOTHING: Work = { at_work: [], watches: [], finished: [], more: false, waiting_more: 0, landed: null }
 const EMPTY: DecisionLog = { rows: [], judge_fine: 0, more: false }
+const TABS: Partial<Decision> = {
+  id: 'noted:n1',
+  at: '2026-10-05T10:06:00Z',
+  kind: 'noted',
+  who: 'orchestrator',
+  what: 'Used tabs',
+  conversation_id: 'z',
+  link: { kind: 'noted', id: 'n1' },
+  undo: 'change',
+  seen: false,
+}
 
 /** What agent `f` left, and each other one, at its end. */
 const reportAt = (url: string) => {
@@ -675,13 +687,21 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
     questions: [question('qz', 'rz', { question: 'Which branch?', created_at: '2026-10-05T10:06:00Z' })],
   })
   useApp.setState({ readyChats: { x: other, z: elsewhere } })
+  server({}, url =>
+    url.startsWith('/api/decisions?')
+      ? { rows: [TABS], judge_fine: 0 }
+      : url.includes('/decisions?')
+        ? EMPTY
+        : undefined,
+  )
   render(
     <>
       <Badge />
-      <Shown />
+      <Shown onDecisions={(since, unseen) => readDecisions(useApp.getState().projectId, since, unseen)} />
     </>,
   )
   await screen.findByText('Nothing is at work.')
+  expect(screen.queryByText(/Used tabs/)).toBeNull()
   const work = screen.getByRole('button', { name: 'Work' })
   expect(work).toHaveAccessibleDescription('2 waiting')
   expect(screen.getByRole('group', { name: 'File change: “Fix the login”' })).toBeInTheDocument()
@@ -695,5 +715,5 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
   expect(screen.getByText('Which branch?')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: /^Finished/ })).toBeNull()
   // What was decided in the chats with none is there (K35: such a row was on no page).
-  expect(await screen.findByRole('region', { name: 'Decided for you' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Decided for you' })).toHaveTextContent('Used tabs')
 })

@@ -316,6 +316,11 @@ async def test_failures_become_a_short_reason(cli, kind):
     with pytest.raises(ModelUnavailable) as warned:
         await step(make(kind, mode="reported_error", warns="agents.enabled is deprecated.\n"))
     assert str(warned.value) == str(failed.value)
+    # (an error with no words of its own: stderr says why, and "None" is nobody's reason)
+    with pytest.raises(ModelUnavailable, match="exited with code 1: .*no such account"):
+        await step(make(kind, mode="reported_error", message=None, warns="no such account\n"))
+    with pytest.raises(ModelUnavailable, match="ended without an answer"):
+        await step(make(kind, mode="reported_error", message=None))
     with pytest.raises(ModelUnavailable):
         await step(make(kind, mode="garbage"))
 

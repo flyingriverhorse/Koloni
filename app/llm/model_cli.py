@@ -1131,7 +1131,7 @@ class ClaudeCliClient(CliStepClient):
             # The message was cut off here: how much it had written is not known.
             return direct[0], _input_tokens(direct[1]), None
         result = next((e for e in reversed(_events(stdout)) if e.get("type") == "result"), None)
-        if result is None:
+        if result is None or (result.get("is_error") and not result.get("result")):
             raise NoAnswer(f"{self.label} ended without an answer")
         if result.get("is_error"):
             reason = _reason(str(result.get("result")))
@@ -1286,7 +1286,7 @@ class CodexCliClient(CliStepClient):
             item = _dict(event.get("item"))
             if kind in ("error", "turn.failed"):
                 error = _dict(event.get("error")) or event
-                failure = _reason(str(error.get("message")))
+                failure = _reason(str(error.get("message") or "")) or failure or ""  # ("": unsaid)
             # (An `error` item, as its startup's code-mode one, is no failure: `REFUSED`.)
             if kind == "item.completed" and item.get("type") == "agent_message":
                 answer = item.get("text")  # the last message is the answer
@@ -1294,7 +1294,7 @@ class CodexCliClient(CliStepClient):
                 usage = event["usage"]
         if failure:
             raise ModelUnavailable(f"{self.label} reported an error: {failure}")
-        if answer is None:
+        if answer is None or failure == "":
             raise NoAnswer(f"{self.label} ended without an answer")
         sent, made = usage.get("input_tokens"), usage.get("output_tokens")
         return (

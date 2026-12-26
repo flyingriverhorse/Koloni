@@ -318,9 +318,8 @@ else:
                     }
                 )
             )
-        print(
-            json.dumps({"type": "result", "is_error": True, "result": "Credit balance is too low"})
-        )
+        said = plan.get("message", "Credit balance is too low")
+        print(json.dumps({"type": "result", "is_error": True, "result": said}))
         sys.exit(1)
     if plan.get("searched"):
         # Its search is a tool call of its own, answered in the stream.
