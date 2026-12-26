@@ -5,10 +5,16 @@ import json
 
 import pytest
 
+from app.agent.spawn_mixin import SpawnMixin
+from app.db.models import Message, Run, ToolCall
+from app.db.models import now as at_now
 from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_OPEN_HERE
+from tests.conftest import Gate
+from tests.kept_helpers import spawn
 from tests.test_agents_page import OWN, _translator_off
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_send_now import now
 from tests.test_session_agent import (
     session_app,  # noqa: F401  (a fixture)
     start,
@@ -111,3 +117,114 @@ def test_an_ordinary_wish_is_kept_though_the_message_names_a_role_that_is_off(
     pid = snap["conversation"]["project_id"]
     read = client.get(f"/api/projects/{pid}/memory").json()["from_words"]
     assert [one["text"] for one in read] == [quote]
+
+
+def test_a_role_named_in_a_message_sent_into_a_running_answer_is_open_in_it(
+    make_client, wait_run, project_dir
+):
+    """K75: only an answer's first message counted. The order by time holds within one answer:
+    named, closed, named again."""
+    gates = [Gate(), Gate(), Gate()]
+    shut = call("close_role", {"role": "Translator"}, "x")
+    client, _model = make_client(
+        {
+            "Lead": [
+                gates[0].step(step(spawn("Translator", id="s1"))),
+                gates[1].step(step(shut)),
+                step(spawn("Translator", id="s2")),
+                gates[2].step(step(spawn("Translator", id="s3"))),
+                text("done"),
+            ],
+            "Translator": [text("bonjour")],
+            "Translator 2": [text("rebonjour")],
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content="make it French")
+    for gate, words in zip(
+        gates,
+        ("ask the Translator", "do not use the Translator any more", "the Translator after all"),
+        strict=True,
+    ):
+        gate.wait_partial()
+        assert now(client, cid, words, pasted=[]).json()["run"]["id"] == run_id
+        gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    ended = [(c["name"], c["status"]) for c in snap["tool_calls"]]
+    assert ended == [
+        ("spawn_agent", "succeeded"),
+        ("close_role", "succeeded"),
+        ("spawn_agent", "failed"),
+        ("spawn_agent", "succeeded"),
+    ], [(c["name"], (c["result"] or "")[:400]) for c in snap["tool_calls"]]
+
+
+SAID = "ask the Translator"
+
+
+@pytest.mark.parametrize(
+    "row, opens",
+    [
+        ({"typed": SAID, "pasted": []}, True),
+        ({"typed": SAID, "pasted": [[0, len(SAID)]]}, False),  # (a log they pasted)
+        ({"typed": "", "pasted": []}, False),  # (the page's words around theirs)
+        ({"typed": SAID}, False),  # (no marks: a decision's Change, an older page)
+        ({}, False),
+        ({"content": f"KOLONİ: {SAID}"}, False),
+        ({"role": "agent"}, False),  # (an agent's report)
+        ({"role": "trigger"}, False),
+        ({"role": "koloni"}, False),
+    ],
+)
+@pytest.mark.parametrize("woken", [False, True])
+def test_only_what_the_user_surely_typed_into_a_running_answer_opens_a_role(
+    make_client, wait_run, project_dir, row, opens, woken
+):
+    client, _model = make_client([text("one")])
+    _translator_off(client)
+    cid, first = begin(client, project_dir, content="hello")
+    wait_run(client, cid, first)
+    with client.app.state.session_factory() as session:
+        run = first
+        if woken:  # (an answer a report woke, made the user's by the word sent into it)
+            made = Run(
+                conversation_id=cid, status="completed", by_user=True, woken=True, woken_by=first
+            )
+            session.add(made)
+            session.flush()
+            run = made.id
+        session.add(
+            Message(
+                **{"conversation_id": cid, "run_id": run, "role": "user", "content": SAID} | row
+            )
+        )
+        session.commit()
+        assert SpawnMixin._named(session, first) == ({"translator"} if opens else set())
+
+
+@pytest.mark.parametrize("origin, closes", [("koloni", True), ("cli", False)])
+def test_a_clis_own_tool_named_close_role_closes_nothing(
+    make_client, wait_run, project_dir, origin, closes
+):
+    client, _model = make_client([text("one")])
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content=SAID)
+    snap = wait_run(client, cid, run_id)
+    with client.app.state.session_factory() as session:
+        session.add(
+            ToolCall(
+                run_id=run_id,
+                agent_id=snap["agents"][0]["id"],
+                message_id=snap["messages"][-1]["id"],
+                seq=50,
+                provider_call_id="x",
+                name="close_role",
+                arguments='{"role": "Translator"}',
+                status="succeeded",
+                origin=origin,
+                ended_at=at_now(),
+            )
+        )
+        session.commit()
+        assert SpawnMixin._named(session, run_id) == (set() if closes else {"translator"})

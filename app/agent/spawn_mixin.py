@@ -440,7 +440,6 @@ class SpawnMixin:
         if not said:
             return frozenset()
         shut = {
-            # (a CLI's own server may have a tool of that name: its arguments are its own)
             _role_said(arguments): (place, at)
             for arguments, place, at in session.execute(
                 select(ToolCall.arguments, RUN_PLACE, ToolCall.ended_at)
@@ -448,6 +447,7 @@ class SpawnMixin:
                 .where(
                     Run.conversation_id == session.get_one(Run, run_id).conversation_id,
                     ToolCall.name == "close_role",
+                    ToolCall.origin == "koloni",  # (a CLI's own tool of that name closes nothing)
                     ToolCall.status == "succeeded",
                     ToolCall.ended_at.is_not(None),
                 )
@@ -461,8 +461,9 @@ class SpawnMixin:
         """The roles that are off and the user's own words name in the chat of `run_id`, each with
         the place of the last answer they did, and when: in a message from the app's own page
         (`Run.by_user`), what they typed (`typed_said`), and in their answers to the Orchestrator's
-        own questions (G115); never an agent's words, nor one of theirs from before they switched
-        the role off (`Role.off_at`)."""
+        own questions (G115). A message sent into an answer at work (Send now) counts only where
+        the page marked what of it was pasted: else whose words it holds is not known. Never an
+        agent's words, nor one of theirs from before they switched the role off (`Role.off_at`)."""
         roles = session.execute(select(Role.name, Role.created_by_agent, Role.created_at)).all()
         off = {
             name.casefold(): at
@@ -473,29 +474,36 @@ class SpawnMixin:
         if not off:
             return {}
         here = Run.conversation_id == session.get_one(Run, run_id).conversation_id
-        words: dict[str, tuple] = {}  # (an answer's first message: what else came is steered in)
-        for run, place, at, said, typed, pasted in session.execute(
+        words: dict[str, list[tuple]] = {}
+        begun: set[str] = set()
+        for run, woken, place, at, said, typed, pasted in session.execute(
             select(
-                *(Run.id, RUN_PLACE, Message.created_at),
+                *(Run.id, Run.woken, RUN_PLACE, Message.created_at),
                 *(Message.content, Message.typed, Message.pasted),
             )
             .join(Message, Message.run_id == Run.id)
             .where(here, Run.by_user, Message.role == "user")
-            .order_by(RUN_PLACE, Message.created_at)
+            .order_by(RUN_PLACE, Message.created_at, literal_column("messages.rowid"))
         ):
+            # (no message of theirs began a woken answer: each in it was sent into it)
+            sent_in = woken or run in begun
+            begun.add(run)
             if typed is None and said.startswith(f"{KOLONIS}:"):
                 continue  # (its own, in an answer Send now made the user's: an agent's words)
-            told = said if typed is None or pasted is None else typed_said(typed, pasted)
-            words.setdefault(run, (place, at, told))
+            marked = typed is not None and pasted is not None
+            if sent_in and not marked:
+                continue
+            told = typed_said(typed, pasted) if marked else said
+            words.setdefault(run, []).append((place, at, told))
         answered = select(Question.run_id, RUN_PLACE).join(Run, Run.id == Question.run_id)
         answers = [
-            (place, words[head][1], at or words[head][1], told)
+            (place, words[head][0][1], at or words[head][0][1], told)
             for run, place in session.execute(answered.where(here).distinct())
             if (head := chain_of(session, run)[0]) in words
             for at, told in lead_questions.answers_at(session, [run])
         ]
         found: dict[str, tuple[int, datetime]] = {}
-        said_all = [(place, at, at, told) for place, at, told in words.values()]
+        said_all = [(place, at, at, told) for sent in words.values() for place, at, told in sent]
         for place, wrote, at, told in [*said_all, *answers]:
             # (Not one an agent made after they wrote; a tie: not named.)
             known = [name for name, by_agent, made in roles if not by_agent or made < wrote]
