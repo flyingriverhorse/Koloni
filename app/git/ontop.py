@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app import git as core
-from app.workspace import Workspace, WorkspaceError
+from app.workspace import HARD_LINK, Workspace, WorkspaceError, has_other_names
 
 # Why nothing goes in: {files} as KOLONİ names a few.
 NOT_AS_BEGUN = "{files} changed in the project's folder since the agent began"
@@ -218,7 +218,16 @@ def _write(ws: Workspace, path: str, data: bytes | None, new: bool) -> None:
 
 def _runs(place: Path, runs: bool) -> None:
     mode = stat.S_IMODE(place.stat().st_mode)
-    place.chmod(mode | (mode & 0o444) >> 2 if runs else mode & ~0o111)
+    core._set_mode(place, mode | (mode & 0o444) >> 2 if runs else mode & ~0o111)
+
+
+def _set_mode(place: Path, mode: int) -> None:
+    """Never of a file with another name (`HARD_LINK`): the other's would change too."""
+    if stat.S_IMODE(place.stat().st_mode) == mode:
+        return
+    if has_other_names(place):
+        raise WorkspaceError(f"{place.name}: {HARD_LINK}")
+    place.chmod(mode)
 
 
 def put_on_top(
@@ -323,7 +332,7 @@ def _mode(place: Path) -> int | None:
 
 def _mode_back(place: Path, mode: int | None) -> None:
     if mode is not None and os.name != "nt":
-        place.chmod(mode)
+        core._set_mode(place, mode)
 
 
 def _folders_gone(ws: Workspace, folders) -> None:

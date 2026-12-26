@@ -265,6 +265,17 @@ def test_a_hard_link_is_not_written_through(begun, repo, tmp_path):
     assert b"mine, not committed" in other.read_bytes()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps no executable bit")
+def test_nor_is_its_executable_bit(begun, repo, tmp_path):
+    other = tmp_path / "elsewhere.txt"
+    os.link(repo / "a.txt", other)
+    (begun.root / "a.txt").chmod(0o755)
+    look, was = committed(begun, tmp_path), other.stat().st_mode
+    with pytest.raises(git.Refused, match="hard link"):
+        put(begun, look, tmp_path)
+    assert other.stat().st_mode == was
+
+
 def test_a_branch_from_the_last_commit(repo, tmp_path):
     """Its base is where it parted from the user's branch."""
     copy = copies.make_branch(repo, tmp_path / "runtime", "agent1", "Work")
