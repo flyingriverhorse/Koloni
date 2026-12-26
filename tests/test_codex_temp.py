@@ -99,6 +99,24 @@ def test_its_next_turn_goes_on_in_its_thread_with_a_folder_of_its_own(codex, tmp
     assert seen["thread_method"] == "thread/start" and seen["thread"]["sandbox"] == "read-only"
 
 
+def test_its_folder_is_known_by_windows_long_spelling_too(tmp_path):
+    told = {
+        "approvalPolicy": "untrusted",
+        "approvalsReviewer": "user",
+        "activePermissionProfile": {"id": tmp_path.name, "extends": ":read-only"},
+        "sandbox": {
+            "type": "workspaceWrite",
+            "writableRoots": [f"\\\\?\\{tmp_path}" if os.name == "nt" else str(tmp_path)],
+            "networkAccess": False,
+            "excludeTmpdirEnvVar": True,
+            "excludeSlashTmp": True,
+        },
+    }
+    root, folder = tmp_path / "project", tmp_path.resolve()
+    assert codex_own.not_as_asked(told, root, (), codex_own.READS, folder) is None
+    assert codex_own.not_as_asked(told, root, (), codex_own.READS)  # (never without the folder)
+
+
 def test_the_folder_goes_with_a_read_only_file_and_never_through_a_link(tmp_path):
     folder, kept = codex_own.temp_folder(), tmp_path / "kept.txt"
     kept.write_text("x", encoding="utf-8")

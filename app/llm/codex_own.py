@@ -214,9 +214,11 @@ def _not_only(temp: Path, thread: dict, sandbox: dict) -> str | None:
         return f"its permission profile would be {json.dumps(profile or None)}, not KOLONİ's"
     if sandbox.get("type") != "workspaceWrite" or sandbox.get("networkAccess"):
         return f"its sandbox would be {json.dumps(sandbox)}"
-    roots = [Path(str(one)).resolve() for one in sandbox.get("writableRoots") or []]
+    roots = [_spelt(Path(str(one)).resolve()) for one in sandbox.get("writableRoots") or []]
     shut = (sandbox.get("excludeTmpdirEnvVar"), sandbox.get("excludeSlashTmp")) == (True, True)
-    return None if roots == [temp] and shut else "more than its temp folder would be writable"
+    return (
+        None if roots == [_spelt(temp)] and shut else "more than its temp folder would be writable"
+    )
 
 
 def not_as_asked(
