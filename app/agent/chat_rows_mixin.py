@@ -93,7 +93,8 @@ class ChatRowsMixin:
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
         the same checks (`chat_candidates.refused`), the same wish; said in the chat. The model is
-        told what the wish asks of it (`told`): a CLI's tools stay as they were at its start.
+        told what the wish asks of it (`told`): a CLI's tools stay as they were at its start. Where
+        a round is open - the user's own command started it, say - it is told the same again.
         ToolError, in words for the user, where it cannot start."""
         kind, count = args.get("kind"), args.get("count")
         if kind not in ("candidates", "evolve"):
@@ -101,13 +102,15 @@ class ChatRowsMixin:
         if count is not None and (type(count) is not int or count < 2):
             raise ToolError("count: a whole number, 2 or more")
 
-        def one_open() -> None:
-            """ToolError where a round is open in this answer, with what it waits for."""
-            if chat_candidates.of_run(self, ctx.run_id) is not None:
-                now = chat_candidates.told(self, ctx) or "wait for its report"
-                raise ToolError(f"a round is open in this answer already: {now}")
+        def one_open() -> str | None:
+            """That a round is open in this answer, with what it asks now; None: none is."""
+            if chat_candidates.of_run(self, ctx.run_id) is None:
+                return None
+            now = chat_candidates.told(self, ctx) or "wait for its report"
+            return f"The round is open in this answer already: {now}."
 
-        one_open()
+        if already := one_open():
+            return already
 
         def looked() -> tuple[str | None, bool]:
             """Why not, and whether the project has a measure command. Blocking: it reads git."""
@@ -122,7 +125,8 @@ class ChatRowsMixin:
         why, measured = await asyncio.to_thread(looked)
         if why:
             raise ToolError(why)
-        one_open()  # (one more call of the same step may have started it meanwhile)
+        if already := one_open():  # (one more call of the same step may have started it meanwhile)
+            return already
         chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
         with self._factory() as session:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)

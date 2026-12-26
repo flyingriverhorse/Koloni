@@ -217,10 +217,26 @@ def test_two_in_one_step_start_one_round(make_client, wait_run, project_dir):
     cid = in_git(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 30)
     done = said_by(snap, "try_ways")
-    assert sorted(status for status, _result in done) == ["failed", "succeeded"], done
-    refused = next(result for status, result in done if status == "failed")
-    assert "a round is open in this answer already: " in refused, refused
+    assert [status for status, _result in done] == ["succeeded"] * 2, done
+    again = next(result for _status, result in done if "started: " not in result)
+    assert again.startswith("The round is open in this answer already: "), again
+    assert "with spawn_agent" in again, again
     assert sum("started by the Orchestrator." in line for line in said(client, cid)) == 1
+
+
+@needs_git
+@pytest.mark.parametrize("kind", ["candidates", "evolve"])
+def test_called_after_the_users_own_command_it_is_a_quiet_yes(
+    make_client, wait_run, project_dir, kind
+):
+    # Live (26 Dec 2026): luna and fusion call it after /candidates, and the chat showed a failure.
+    client, _model = make_client([step(ways(kind, 2)), text("x")])
+    cid = in_git(client, project_dir)
+    snap = wait_run(client, cid, send(client, cid, kind, 2), 30)
+    ((status, result),) = said_by(snap, "try_ways")
+    assert status == "succeeded", result
+    assert "open 2 (the user's number) of it at once with spawn_agent" in result, result
+    assert not any("started by the Orchestrator" in line for line in said(client, cid))
 
 
 @WAYS
