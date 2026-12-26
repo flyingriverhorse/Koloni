@@ -143,22 +143,38 @@ class BrowserError(Exception):
     """The browser could not do it; the message goes back to the agent."""
 
 
-def find_browser() -> list[str] | None:
+# Chrome, then Edge, in a folder Windows or macOS installs programs in.
+INSTALLED = {
+    "win32": ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"),
+    "darwin": (
+        "Google Chrome.app/Contents/MacOS/Google Chrome",
+        "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ),
+}
+
+
+def _program_folders(platform: str) -> list[Path]:
+    """Where programs are installed: for everyone, and the user's own."""
+    if platform == "win32":
+        roots = [os.environ.get(v) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+        return [Path(root) for root in roots if root]
+    return [Path("/Applications"), Path(os.path.expanduser("~/Applications"))]
+
+
+def find_browser(
+    platform: str = sys.platform, folders: list[Path] | None = None
+) -> list[str] | None:
     """The command that starts a browser: the stand-in KOLONI_BROWSER_FAKE names (a Python
-    script, for tests), else Chrome, else Edge - where Windows installs them (Program Files,
-    its x86, the user's own), or on PATH elsewhere. None: nothing to drive."""
+    script, for tests), else Chrome, else Edge - where Windows or macOS installs them (`folders`),
+    or on PATH anywhere but on Windows. None: nothing to drive."""
     fake = os.environ.get("KOLONI_BROWSER_FAKE")
     if fake:
         return [sys.executable, fake]
-    if sys.platform == "win32":
-        roots = [os.environ.get(v) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
-        for tail in (
-            r"Google\Chrome\Application\chrome.exe",
-            r"Microsoft\Edge\Application\msedge.exe",
-        ):
-            for root in filter(None, roots):
-                if (exe := Path(root) / tail).is_file():
-                    return [str(exe)]
+    for tail in INSTALLED.get(platform, ()):
+        for folder in _program_folders(platform) if folders is None else folders:
+            if (exe := folder / tail).is_file():
+                return [str(exe)]
+    if platform == "win32":
         return None
     for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge"):
         if found := shutil.which(name):
@@ -693,6 +709,9 @@ class Browser:
             # browser-wide WebRTC switch held (measured: a dead HTTP or SOCKS proxy with
             # disable_non_proxied_udp, --enforce-webrtc-ip-permission-check, CSP webrtc 'block').
             "--disable-features=IsolateSandboxedIframes",
+            # shortcut: macOS may ask for the user's keychain, where Chrome keeps the key of its
+            # cookies: a stand-in. Not measured on a Mac; look at the first start there.
+            *(["--use-mock-keychain"] if sys.platform == "darwin" else []),
             BLANK,
         ]
         try:

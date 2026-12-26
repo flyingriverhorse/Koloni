@@ -106,6 +106,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent and the Orchestrator are told that your uncommitted work, which the agent's branch begins with, is yours and no leak, and the branch's first commit says it too. Before, an Orchestrator could have it removed there, and it then went from your folder too, or told you that putting the branch in commits it. ([docs](use/workspace.md#what-the-branch-starts-from)).
 - **Docs**: a guide built anew in KOLONİ is shown at once. Before, the browser went on showing the old page until you reloaded it by force.
 - **Install**: `KOLONI_HOST=::1` is refused at the start, in a plain sentence that names the two that work. The guide said it could be used, but the page never opened there ([docs](reference/environment.md#where-and-how-koloni-runs)).
+- **Tools**: on a Mac the agents' browser finds Chrome or Edge in the Applications folder, or in your own. Before, it said there was none unless one was on the PATH. Nobody has tried it on a Mac yet.
 
 ### Security
 
