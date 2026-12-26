@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark'] as const)
       await openFreshConversation(page)
       await rail(page, 'Tools').click()
       // One layout (slice 74b): the heading row stays where it is, whatever is open, and the page never splits.
-      const heading = page.getByRole('heading', { name: 'Tools' })
+      const heading = page.getByRole('heading', { name: 'Tools', exact: true })
       const at = async () => JSON.stringify(await heading.boundingBox())
       // (Once its fonts are in: drawn in the fallback font first, its width moved by 2px as the font came - 46.8 vs 48.7.)
       await heading.evaluate(async shown => {
@@ -60,12 +60,12 @@ for (const theme of ['light', 'dark'] as const)
       const first = await at()
       await expect(page.locator('.agents-page, .agents-list, .composer-warning')).toHaveCount(0)
       await expect(page.getByText('How this works')).toHaveCount(0)
-      // each way from the Add menu (0.1.0-ui)
+      // each way from the menu (0.1.0-ui)
       const way = async (name: RegExp) => {
-        await page.getByRole('button', { name: 'Add', exact: true }).click()
+        await page.getByRole('button', { name: 'Add your own' }).click()
         await page.getByRole('menuitem', { name }).click()
       }
-      for (const name of [/^A server, by hand/, /^A server, ready-made/, /^A server, from its page/]) {
+      for (const name of [/^A server, by hand/, /^A server, from its page/]) {
         await way(name)
         expect(await at()).toBe(first)
       }
@@ -139,18 +139,19 @@ for (const theme of ['light', 'dark'] as const)
       // Added: the server is shown, its variable by name only, its tools not read - nothing was started.
       await expect(page.getByRole('region', { name: /^A server/ })).toHaveCount(0)
       const form = page.locator('form.tools-editor')
-      await form.getByRole('button', { name: 'Edit', exact: true }).click()
+      // (its command may download what it runs: asked at once, before anything starts)
+      const ask = form.getByRole('region', { name: 'Read its tools?' })
+      await expect(ask).toContainText('It may download @modelcontextprotocol/server-github from the internet')
+      await ask.getByRole('button', { name: 'Cancel' }).click()
+      await form.getByRole('button', { name: 'Its setup' }).click()
       await expect(form.getByLabel('Name', { exact: true })).toHaveValue('github')
       await expect(form.getByLabel('New value of GITHUB_PERSONAL_ACCESS_TOKEN')).toHaveValue('')
       await expect(page.getByText(/Its tools have not been read yet: no agent is offered any\./)).toBeVisible()
       await nowhere(page)
-      // the server open under its row, across the page; the heading where it was, the tab's one line over the list
+      // its panel open under the meadow, across the page; the heading where it was
       expect(await at()).toBe(first)
       await expect(page.getByRole('button', { name: /^github/ })).toHaveAttribute('aria-expanded', 'true')
       expect((await form.boundingBox())!.width).toBeGreaterThan(1000)
-      await expect(page.locator('#tools-panel-servers .tools-lead')).toContainText(
-        'Programs that give agents more tools.',
-      )
       await shot(page, `74b-server-open-${theme}`)
       const serverAll = await page.locator('.tools-page').evaluate(contrasts)
       expect(serverAll.filter(piece => piece.ratio < 4.5)).toEqual([])

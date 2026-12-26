@@ -56,6 +56,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Usage**: the page is new and starts with what is **left**. Each plan is a jar of honey, its other limits small jars beside it, and with **All projects** the monthly budget is one too: full is unused, empty is used up. A limit that is not known now has no honey and says why, such as **Not read, so no level**. A plan past its limit that goes on with credits is said to spend them. Press a jar, a day or a row and its reading opens beside it, with **‹ Summary** back; a model's reading has its price, which was in a fold under the page. **Where it went** lists chats, models and who started it, the most first, by tokens or by money, and **As a table** has every number. Money has two decimals there and beside an agent's work, more only below a hundredth ([docs](money/usage.md#the-usage-page)).
 - **Usage**: the top bar says what is left too: "7% left" for a plan and "Budget 13% left" for the month, where it said how much was used. So does the desktop notice at 80% of the budget ([docs](money/usage.md#plan-meters)).
 - **Workspace**: the card of an agent's branch is shorter. One line says what happened and one what to do, then the files and the buttons. Where the branch is and what the buttons do with it is behind its ⓘ.
+- **Tools**: the **Servers** tab is a meadow. Each server is a flower with its state in words: on, turned off, not started, could not be read, changed since you trusted it. A bee is at the one an agent is using right now. Press a flower for one panel: what it is for, who last called it, how its tools run, and which agents and tools ([docs](tools/mcp.md#the-meadow)).
+- **Tools**: ready servers are named by what they do for you ("Ask your database") and found by a search. New: DBHub, Supabase (reads only), Figma (Framelink), Sentry (reads only), Mobile MCP and shadcn/ui, beside Context7 and REA. **Add** starts nothing: the panel then shows the command, its licence and source, and asks. One that needs a key asks for it in place ([docs](tools/mcp.md#adding-a-server)).
+- **Tools**: **Add** is now **Add your own**; **Edit** is **Its setup**; the roles are under **Choose which agents**; **Delete server** is **Remove**, and asks first.
+- **Tools**: the **Skills** tab is a shelf of honey jars. Each jar is a skill, with a bee and a name for each role that can use it; an empty one is turned off. Press a jar for one panel: what it is for, how often it was read, its text, who knows it, and whether its scripts run without asking ([docs](tools/skills.md#the-shelf)).
+- **Tools**: five ready skills, named by what they do ("Writes the test first, then the code"). **Add** reads one from GitHub and shows its text, its licence and its scripts, and names its other files; then **Teach it to the Coder** adds it and gives it to that role in one press ([docs](tools/skills.md#the-ready-skills)).
+- **Tools**: the **KOLONİ's tools** tab shows what agents can do in six pictures: Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Each says how many tools it has; press one and they are listed under it, those you can take from every agent with their switch. A picture whose tools are all switched off is grey and says so, and on a Mac the computer's says when a permission is missing. The search opens the picture that has a tool and marks it ([docs](tools/built-in.md#the-kolonis-tools-tab)).
 
 ### Fixed
 
@@ -134,6 +140,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: the steps of a job no longer stand there blank. A list of steps with no words, as agy sent three times, is given back to the model with the shape it needs.
 - **CLIs**: agy at Full auto on Windows no longer says that Python is not installed where only its sandbox hides the `py` launcher. It is told to use the project's `.venv` or a `python.exe` by its full path.
 - **CLIs**: a commit agy makes itself, run **Native**, carries your name and e-mail also where only your own `~/.gitconfig` has them.
+- **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
 
 ### Security
 
@@ -147,6 +154,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 - **Memory**: the filters by topic and by writer; the search finds both. The findings an earlier version offered for the Project notes, which you had not answered, are under **History** with **Take back** (migration 0250).
 - **Ready**: the **Ready for you** panel at the right, and the greeting and the filters of its page. What opened it - the line under the message box, a timeline's "waits for you", Ctrl+K - opens **Work**. The **Decided for you** box in a chat with no folder is gone too: it held only answers a version before 0.2.1 gave for you.
+- **Tools**: the ready servers Filesystem, Fetch, Git, Browser (Playwright), Chrome DevTools and GitHub: agents read and write files, open pages and use Git and GitHub with KOLONİ's own tools. One you added before keeps running as it did.
 
 ## [0.2.2] - 2026-12-25
 
