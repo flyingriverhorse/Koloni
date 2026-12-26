@@ -10,6 +10,7 @@ from app.agent.context_mixin import TEAM_PROMPT
 from app.agent.tiers_mixin import USERS_WORD
 from app.db.models import Provider
 from app.llm.model_client import ModelUnavailable
+from app.llm.plan_left import plans_left
 from app.teams import team as teams
 from app.teams.team import describe, guide, named_by_user
 from tests.kept_helpers import patch_role
@@ -234,3 +235,38 @@ def test_a_roles_own_model_named_again_by_the_orchestrator_stays_the_users(
     assert patch_role(client, "Coder", **own).status_code == 200
     snap, (status, _told) = opened(client, wait_run, project_dir)
     assert (status, snap["agents"][1]["provider_name"]) == ("failed", "Fast")
+
+
+CODEX_CREDITS = {"has_credits": True, "unlimited": False, "balance": "1781.00"}
+
+
+@pytest.mark.parametrize(
+    ("used", "credits", "said"),
+    [
+        (
+            100,
+            CODEX_CREDITS,
+            "0% of its week left, read just now; it goes on with credits, 1,781 left",
+        ),
+        (100, {**CODEX_CREDITS, "unlimited": True, "balance": None}, "; it goes on with credits"),
+        (40, CODEX_CREDITS, "60% of its week left, read just now; then credits, 1,781 left"),
+        (100, {**CODEX_CREDITS, "has_credits": False, "balance": "0"}, "read just now"),
+        (40, {**CODEX_CREDITS, "balance": "110.00 CNY"}, "read just now"),
+    ],
+)
+def test_a_plan_with_credits_says_what_it_goes_on_with(team, used, credits, said):  # noqa: F811
+    client, _default, _fast = team([])
+    codex = team.providers["Codex"]["id"]
+    reading(client, codex, used, windows=[(None, 10080, used)], credits=credits)
+    with client.app.state.session_factory() as session:
+        assert plans_left(session, [session.get_one(Provider, codex)]).endswith(f"{said}.")
+
+
+def test_a_used_up_plan_with_credits_is_still_opened_on(team, wait_run, project_dir):  # noqa: F811
+    client, _default, _fast = team([asked(tier="strongest"), text("done")])
+    codex = team.providers["Codex"]["id"]
+    rows = {"models": [{"name": "astra", "tier": "strongest"}]}
+    assert client.patch(f"/api/providers/{codex}", json=rows).status_code == 200
+    reading(client, codex, 100, credits=CODEX_CREDITS)
+    snap, _told = opened(client, wait_run, project_dir)
+    assert snap["agents"][1]["provider_name"] == "Codex"

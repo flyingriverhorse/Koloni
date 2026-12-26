@@ -18,6 +18,8 @@ from app.llm.limits import (
     _loaded,
     _on_server,
     account,
+    at_limit,
+    plan_holds,
 )
 from app.teams.roles import shown_name
 
@@ -29,9 +31,13 @@ STEP_DOWN = " (the user wants lower tiers from {at}% used)"
 PLANS_LEFT = "What is left of the plans your sub-agents' models run on: {plans}."
 
 
-def _known(session: Session, provider: Provider, now: datetime) -> list[dict]:
-    """The windows of the plan of `provider` whose use is known now, each with when it was read."""
-    reading = _as_of(_loaded(session.get(LimitReading, json.dumps(account(provider)))), now)
+def _reading(session: Session, provider: Provider, now: datetime) -> dict:
+    """What the account of `provider` last said of its plan, as it stands `now`; {} for nothing."""
+    return _as_of(_loaded(session.get(LimitReading, json.dumps(account(provider)))), now)
+
+
+def _known(reading: dict, now: datetime) -> list[dict]:
+    """The windows of a plan's `reading` whose use is known now, each with when it was read."""
     read_at = reading.get("read_at")
     if read_at is not None and read_at.tzinfo is None:
         read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
@@ -60,7 +66,8 @@ def plan_used(session: Session, provider: Provider) -> str | None:
     84% used". None below it, with none set, or with nothing known now."""
     if provider.step_down_at is None:
         return None
-    known = [w for w in _known(session, provider, datetime.now(UTC)) if _whole(w)]
+    now = datetime.now(UTC)
+    known = [w for w in _known(_reading(session, provider, now), now) if _whole(w)]
     if not known:
         return None
     narrowest = max(known, key=lambda w: w["used_percent"])
@@ -90,20 +97,34 @@ def _left(window: dict) -> str:
     return f"{share:.0f}% of its {' '.join(filter(None, of)) or 'plan'}"
 
 
+def _credits(reading: dict) -> str:
+    """What is said of the credits an account's work goes on with past its plan; "" for none.
+    At its limit it runs on them now (`plan_holds`)."""
+    try:
+        balance = float((reading.get("credits") or {}).get("balance") or 0)
+    except ValueError:  # (an API's, with its currency: no plan's credits)
+        balance = 0.0
+    left = f"{balance:,.2f}".rstrip("0").rstrip(".")
+    if at_limit(reading) and not plan_holds(reading):
+        return "; it goes on with credits" + (f", {left} left" if balance > 0 else "")
+    return f"; then credits, {left} left" if balance > 0 else ""
+
+
 def plans_left(session: Session, providers: Iterable[Provider]) -> str:
     """`PLANS_LEFT` of those of `providers` that are on a plan, each account once: "Codex: 93% of
-    its week left, read 5 min ago", or "not known". "" where none is on one."""
+    its week left, read 5 min ago" and its credits (`_credits`), or "not known". "" where none is
+    on one."""
     now, accounts = datetime.now(UTC), {}
     for one in providers:
         if one.plan or (one.kind.endswith("_cli") and not _on_server(one)):
             accounts.setdefault(account(one), []).append(one)
     told = []
     for ones in accounts.values():
-        known = _known(session, ones[0], now)
+        known = _known(reading := _reading(session, ones[0], now), now)
         said = "not known"
         if known:
             read = _ago(now - min(w["read_at"] for w in known))
-            said = f"{', '.join(map(_left, known))} left, read {read}"
+            said = f"{', '.join(map(_left, known))} left, read {read}{_credits(reading)}"
         if past := [one.step_down_at for one in ones if plan_used(session, one)]:
             said += STEP_DOWN.format(at=min(past))
         told.append(f"{' and '.join(shown_name(one.name) for one in ones)}: {said}")
