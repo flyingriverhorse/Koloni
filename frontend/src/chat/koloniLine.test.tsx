@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Message } from '../api/types'
+import type { Message, Provider } from '../api/types'
 import { useApp } from '../state/store'
 import { assistantMessage, convState, memoryRecord, projectMemory, run, userMessage } from '../test-fixtures'
 import { KoloniLine } from './KoloniLine'
@@ -155,3 +155,24 @@ test.each([
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   },
 )
+
+test('note_model: the line says what was noted on which model; See in Models opens a provider that lists it, Undo takes it back', async () => {
+  const asked = vi.fn(async () => new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', asked)
+  const loadProviders = vi.fn().mockResolvedValue(undefined)
+  const lists = (id: string, name: string) => ({ id, models: [{ name }] }) as Provider
+  useApp.setState({ loadProviders, providers: [lists('p1', 'haiku-4'), lists('p2', 'haiku')] })
+  const onModels = vi.fn()
+  const said = 'Noted on haiku (Claude Code): "never for a refactor"'
+  const { rerender } = render(<KoloniLine message={line(said)} onModels={onModels} />)
+  expect(screen.getByRole('note')).toHaveTextContent(`${said} · See in Models · Undo`)
+  await userEvent.click(screen.getByRole('button', { name: 'See in Models' }))
+  expect(onModels).toHaveBeenCalledWith('p2')
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith('/api/tiers/notes/m1/undo', expect.objectContaining({ method: 'POST' })),
+  )
+  expect(loadProviders).toHaveBeenCalled()
+  rerender(<KoloniLine message={line(`${said} · undone`)} onModels={onModels} />)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+})

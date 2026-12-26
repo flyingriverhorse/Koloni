@@ -957,7 +957,7 @@ export function App() {
         onPointerDownCapture={event => frontOf(event.target)}
         onFocusCapture={event => frontOf(event.target)}
       >
-        <ChatPanel onSetup={id => go('models', `setup:${id}`)} />
+        <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
         {stepsCard()}
         <CanvasView
           key={conv?.conversation.id ?? 'none'}

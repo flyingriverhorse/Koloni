@@ -65,9 +65,9 @@ test('Copilot’s fusion on your GitHub account takes a routing on its row, Fast
   await userEvent.selectOptions(fusion, 'fast')
   expect(onSave).toHaveBeenLastCalledWith('gh', {
     models: [
-      { name: 'auto', note: null, tier: 'fast', agents: true },
-      { name: 'fusion', note: null, tier: null, agents: true, routing: 'fast' },
-      { name: 'gpt-x', note: null, tier: 'strongest', agents: true },
+      { name: 'auto', tier: 'fast', agents: true },
+      { name: 'fusion', tier: null, agents: true, routing: 'fast' },
+      { name: 'gpt-x', tier: 'strongest', agents: true },
     ],
   })
   expect(await within(dialog).findByText('fusion: fast routing.')).toBeInTheDocument()

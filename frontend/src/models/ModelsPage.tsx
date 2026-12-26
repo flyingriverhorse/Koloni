@@ -75,7 +75,8 @@ export interface NewProvider {
 
 export interface ListedModel {
   name: string
-  note: string | null
+  /** Left out, what it had is kept: one written in the chat since the page was read, too. */
+  note?: string | null
   /** null: in no automatic choice - it is only ever picked by name. */
   tier: Tier | null
   /** Whether agents may pick it; the user still can, by hand. */

@@ -25,7 +25,7 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
       .map(words)
       .find(one => one.trim()) ?? ''
   const firstLine = agent.job ?? (line.startsWith('KOLONİ opened you') ? '' : line)
-  const on = ranOn(agent.provider_name, agent.model_id, agent.model_from)
+  const on = ranOn(agent.provider_name, agent.model_id, agent.model_from, agent.effort)
   return (
     <div className="tool-row">
       <button
@@ -50,11 +50,11 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
         )}
         <StatusLabel color={color}>{label}</StatusLabel>
       </button>
-      {/* Which model it was given, and why, in its opener's words. */}
+      {/* Which model it was given, how hard it thinks, and why, in its opener's words. */}
       {on && (
         <div className="tool-row-note muted">
           {on}
-          {agent.chosen_why && `: “${agent.chosen_why}”`}
+          {agent.chosen_why && `: ${agent.chosen_why}`}
         </div>
       )}
     </div>

@@ -12,9 +12,18 @@ const KEPT_HERE = 'Kept for this project: '
 const UNDONE = ' · undone'
 const NOT_KEPT = 'Not kept, for this task only: '
 const ON_A_CARD = ' · on a card'
+// ...and for a word of yours on a model, kept as its note (`app/llm/model_notes.py`: NOTED).
+const NOTED = 'Noted on '
+
+interface Props {
+  message: Message
+  onShowGit?: () => void
+  /** Open a provider's window on the Models page, by its id. */
+  onModels?: (providerId: string) => void
+}
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
-export function KoloniLine({ message, onShowGit }: { message: Message; onShowGit?: () => void }) {
+export function KoloniLine({ message, onShowGit, onModels }: Props) {
   if (message.role === 'git') {
     // What a turn did to the project's git (slice 70): a branch switched, a worktree opened.
     return (
@@ -42,7 +51,7 @@ export function KoloniLine({ message, onShowGit }: { message: Message; onShowGit
   }
   if (message.memory?.length) return <MemoryLine message={message} ids={message.memory} />
   const way = WAYS.find(one => message.content.startsWith(one.said))
-  if (way) return <WayBackLine message={message} way={way} />
+  if (way) return <WayBackLine message={message} way={way} onModels={way.said === NOTED ? onModels : undefined} />
   // A role a Lead's answer named but never opened this turn (K-lead-andigi-rol); at Take in, what stays in a copy (B-383).
   // Above the answer it follows (`answerLast`).
   return (
@@ -52,22 +61,35 @@ export function KoloniLine({ message, onShowGit }: { message: Message; onShowGit
   )
 }
 
-/** suggest_preference's own lines, each with its one way back, which goes once (its line then ends with `done`). */
+/** Its own lines on your words, each with its one way back, which goes once (its line then ends with `done`). */
 const WAYS = [
   // Kept at once (Add them, tell me), for every project or this one: Undo takes exactly that line out of where it is kept.
   { said: ADDED, done: UNDONE, label: 'Undo', path: 'undo' },
   { said: KEPT_HERE, done: UNDONE, label: 'Undo', path: 'undo' },
   // Not kept (the Orchestrator heard a wish for this task alone): Keep it anyway puts it on its card - never added by itself.
   { said: NOT_KEPT, done: ON_A_CARD, label: 'Keep it anyway', path: 'keep' },
+  // A model's note, written from the chat: Undo gives back the note before.
+  { said: NOTED, done: UNDONE, label: 'Undo', path: 'undo' },
 ]
 
-function WayBackLine({ message, way }: { message: Message; way: (typeof WAYS)[number] }) {
+function WayBackLine({ message, way, onModels }: Props & { way: (typeof WAYS)[number] }) {
   const { busy, error, ask } = useAsk()
+  const noted = way.said === NOTED
+  // The first provider that lists the model the line names: where See opens.
+  const at = useApp(s => s.providers).find(p => p.models.some(m => message.content.startsWith(`${NOTED}${m.name} (`)))
   const done = message.content.endsWith(way.done)
   return (
     <p className="msg msg-from muted" role="note">
       <span>
         {message.content}
+        {onModels && at && (
+          <>
+            {' · '}
+            <button type="button" className="usage-open" onClick={() => onModels(at.id)}>
+              See in Models
+            </button>
+          </>
+        )}
         {!done && (
           <>
             {' · '}
@@ -77,8 +99,8 @@ function WayBackLine({ message, way }: { message: Message; way: (typeof WAYS)[nu
               disabled={busy}
               onClick={() =>
                 void ask(async () => {
-                  await api.post(`/preference-lines/${message.id}/${way.path}`)
-                  await useApp.getState().loadMemory()
+                  await api.post(`${noted ? '/tiers/notes' : '/preference-lines'}/${message.id}/${way.path}`)
+                  await (noted ? useApp.getState().loadProviders() : useApp.getState().loadMemory())
                 })
               }
             >

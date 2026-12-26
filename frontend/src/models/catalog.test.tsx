@@ -74,7 +74,7 @@ test('Fill from the catalogue puts the proposal in the list unsaved, says what w
   await userEvent.click(screen.getByRole('button', { name: 'Save these models' }))
   // (a model added joins the provider's way: agents may use its others)
   expect(h.onSave.mock.calls[0][1].models).toEqual([
-    { name: 'my-model', note: 'mine', tier: 'fast', agents: true },
+    { name: 'my-model', tier: 'fast', agents: true },
     { name: 'gpt-6-astra', note: 'Most capable', tier: 'balanced', agents: true },
   ])
   expect(await screen.findByText('The proposed models are saved.')).toBeInTheDocument()
