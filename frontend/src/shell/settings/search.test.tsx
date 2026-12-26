@@ -81,7 +81,13 @@ test('the page: what is found best, the rest folded; what is elsewhere has its p
   await userEvent.click(screen.getByRole('button', { name: 'Go to Models: A model’s tier' }))
   expect(onPage).toHaveBeenCalledWith('models')
 
+  // (what is folded in Your data: open)
   await userEvent.clear(box)
+  await userEvent.type(box, 'always blocked')
+  await userEvent.click(screen.getByRole('button', { name: 'Go to Your data: Always blocked' }))
+  expect(screen.getByRole('heading', { name: 'Your data' })).toBeVisible()
+  expect(screen.getByRole('button', { name: /never open/ })).toHaveAttribute('aria-expanded', 'true')
+
   await userEvent.type(box, 'zebra')
   expect(screen.getByRole('heading', { name: 'Nothing is found for “zebra”' })).toBeVisible()
   await userEvent.click(

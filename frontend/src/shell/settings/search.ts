@@ -75,7 +75,7 @@ const PAGES: Elsewhere[] = [
   {
     name: 'A provider’s limits',
     on: 'Models',
-    says: 'Open a provider: Limits has the most it may spend in a day or a month, and its agents at once.',
+    says: 'Open a provider: Limits has its money for a day and a month, past which it asks first. Its agents at once are under Connection.',
     find: 'daily limit quota spend',
     to: { page: 'models' },
   },
