@@ -29,6 +29,7 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import begin, role_id, step
 from tests.test_take_in_scenarios import needs_git
+from tests.test_wake_scenarios import settled
 
 pytestmark = needs_git
 SAID = "a.py's length: three were tried; Coder 2's 30 characters came out first."
@@ -102,6 +103,27 @@ def test_a_cli_orchestrator_is_asked_too_and_its_sentence_has_the_facts(
     pid = client.get("/api/projects").json()[0]["id"]
     (note,) = memory(client, pid)["journal"]
     assert short(note["ways"]) == [(1, 1, "Coder 2", 30), (1, 2, "Coder", 5)]
+
+
+def test_a_cli_candidate_has_no_remember_either_and_is_told_so(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    args = {"text": SAID, "about": "length of a.py", "kind": "tried"}
+    client, provider, _default = native_app(
+        [{"koloni": "remember", "args": args}, {"say": "What I learned: none."}],
+        default_steps={"Lead": [opened(2), text("at work"), text("one back"), text("two back")]},
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid = chat(client, project_dir)
+    wait_run(client, cid, send(client, cid, most=2), 60)
+    settled(client, cid, 60)
+    stdin = native_app.record()["stdin"]
+    assert stdin.count("end your report with it") == 1
+    assert "call remember with it" not in stdin
+    pid = client.get("/api/projects").json()[0]["id"]
+    assert memory(client, pid)["journal"] == []
 
 
 def test_a_later_sentence_on_the_subject_does_not_take_the_facts_with_it(

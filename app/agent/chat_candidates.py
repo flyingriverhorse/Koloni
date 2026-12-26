@@ -387,7 +387,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     keep apart. With Plan first on, every agent it opens is one (they all only read). Where an
     `/evolve` waits for its word (`deciding`), the first opens the next round - the Orchestrator's
     decision, said in the chat with its `round_why` (`ROUND_OPENED`). Returns the agent as it goes
-    on: a candidate without `remember` (`LEARNED`)."""
+    on: a candidate without `remember` (`LEARNED`), where the Orchestrator has it."""
     wish = of_run(runner, ctx.run_id)
     if wish is None or ctx.depth:
         return child
@@ -405,7 +405,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         wish.keeps = "remember" in ctx.tools and "remember" not in tools_off(session)
     wish.opened.append(child.agent_id)
     wish.role = wish.role or child.role
-    if "remember" not in child.tools:
+    if wish.plans or not wish.keeps or "remember" not in child.tools:
         return child
     tools = tuple(tool for tool in child.tools if tool != "remember")
     child = runner._ctxs[child.agent_id] = replace(child, tools=tools)
