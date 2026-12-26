@@ -68,7 +68,7 @@ from app.executors.host import shell_name, shell_writes
 from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
-from app.memory import earlier, knowledge, knows, project_notes
+from app.memory import earlier, knowledge, knows, models_md, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
@@ -1358,7 +1358,9 @@ class ContextMixin:
             system += "\n\n" + REPORT_ONCE
         # (Read at every step, as the tool's own: what the user unticks is gone at once.)
         if team := guide(list_providers(session), models_dev.load(self.settings.runtime_root)):
-            system += f"\n\n{TEAM_PROMPT}\n\n{describe(team)}"
+            system += (
+                f"\n\n{TEAM_PROMPT}\n\n{describe(team, models_md.told(self.settings.runtime_root))}"
+            )
         if ctx.depth == 0 and turn is not None and turn.started_at is not None:
             # As it stood when the turn began, made once: the same at every step.
             measured = self._measured.get(ctx.run_id)

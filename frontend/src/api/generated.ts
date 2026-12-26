@@ -2300,6 +2300,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Web
+         * @description What the web says of each model as kept, and how a research stands.
+         */
+        get: operations["read_web_api_models_web_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read File
+         * @description The whole of `models.md`.
+         */
+        get: operations["read_file_api_models_web_file_get"];
+        /**
+         * Write File
+         * @description The user's own edit of `models.md`; 409 where it changed since the page opened it.
+         */
+        put: operations["write_file_api_models_web_file_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Look the models up, in the background: the page reads how it goes. What it asks a model is on
+         *     Usage as "KOLONİ itself".
+         */
+        post: operations["start_api_models_web_research_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description End the research at work: the file stays as it was.
+         */
+        post: operations["stop_api_models_web_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description The file as it was before the last research.
+         */
+        post: operations["undo_api_models_web_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open": {
         parameters: {
             query?: never;
@@ -9252,12 +9357,42 @@ export interface components {
             /** Unknown Agents */
             unknown_agents: number;
         };
+        /** ModelsFile */
+        ModelsFile: {
+            /** Text */
+            text: string;
+        };
+        /** ModelsFileIn */
+        ModelsFileIn: {
+            /** Text */
+            text: string;
+            /** Was */
+            was: string;
+        };
         /** ModelsKnown */
         ModelsKnown: {
             /** Models */
             models: components["schemas"]["ModelKnown"][];
             /** Stock Notes */
             stock_notes: string[];
+        };
+        /** ModelsWeb */
+        ModelsWeb: {
+            /** Error */
+            error: string | null;
+            /** Missed */
+            missed: number;
+            /** Models */
+            models: number;
+            /** Payer */
+            payer: string | null;
+            running: components["schemas"]["Researching"] | null;
+            /** Says */
+            says: components["schemas"]["WebSays"][];
+            /** Undo */
+            undo: boolean;
+            /** Why Not */
+            why_not: string | null;
         };
         /**
          * MoveIn
@@ -10206,6 +10341,17 @@ export interface components {
             taken_in: number;
             /** Turned Down */
             turned_down: number;
+        };
+        /** Researching */
+        Researching: {
+            /** At */
+            at: number;
+            /** Name */
+            name: string;
+            /** Of */
+            of: number;
+            /** Payer */
+            payer: string;
         };
         /**
          * RestoreOut
@@ -11632,6 +11778,21 @@ export interface components {
             target: string;
             /** Tool Call Id */
             tool_call_id: string;
+        };
+        /** WebSays */
+        WebSays: {
+            /** Day */
+            day: string;
+            /** Name */
+            name: string;
+            /** Sources */
+            sources: string[];
+            /** Text */
+            text: string | null;
+            /** Version */
+            version: string | null;
+            /** Yours */
+            yours: boolean;
         };
         /**
          * WorkAgent
@@ -15477,6 +15638,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelsKnown"];
+                };
+            };
+        };
+    };
+    read_web_api_models_web_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    read_file_api_models_web_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsFile"];
+                };
+            };
+        };
+    };
+    write_file_api_models_web_file_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelsFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_models_web_research_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    stop_api_models_web_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    undo_api_models_web_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
                 };
             };
         };

@@ -73,6 +73,7 @@ from app.api import (
     memory,
     merges,
     models_page,
+    models_web,
     own_commands,
     projects,
     providers,
@@ -565,6 +566,7 @@ def create_app(
         backup,
         knowledge_page,
         models_page,
+        models_web,
         judge,
     ):
         app.include_router(module.router)

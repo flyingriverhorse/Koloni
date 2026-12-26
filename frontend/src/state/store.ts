@@ -32,8 +32,6 @@ import type {
   KnowsMode,
   Limits,
   ModelFacts,
-  ModelLately,
-  ModelsKnown,
   Suggestion,
   PermissionMode,
   FileChange,
@@ -240,10 +238,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
   saveProvider(providerId: string, values: ProviderChange): Promise<void>
   /** One model of a provider's list changed, by what is given alone: every other row stays as it is kept now. */
   saveModel(providerId: string, model: ModelChange): Promise<void>
-  /** A model's last jobs, each with why it was picked. Throws ApiError. */
-  modelLately(providerId: string, model: string): Promise<ModelLately>
-  /** What every cell of the Models page shows with nobody asked. Throws ApiError. */
-  modelsKnown(): Promise<ModelsKnown>
   deleteProvider(providerId: string): Promise<void>
   makeDefaultProvider(providerId: string): Promise<void>
   testProvider(providerId: string, run?: boolean): Promise<ProviderTest>
@@ -1071,14 +1065,6 @@ export const useApp = create<AppStore>()((set, get) => {
     saveProvider: (providerId, values) => inProviderQueue(providerId, `/providers/${providerId}`, values),
 
     saveModel: (providerId, model) => inProviderQueue(providerId, `/providers/${providerId}/model`, model),
-
-    async modelLately(providerId, model) {
-      return api.get<ModelLately>(`/providers/${providerId}/lately?model=${encodeURIComponent(model)}`)
-    },
-
-    async modelsKnown() {
-      return api.get<ModelsKnown>('/models/known')
-    },
 
     async deleteProvider(providerId) {
       await api.delete(`/providers/${providerId}`)

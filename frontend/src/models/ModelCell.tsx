@@ -4,6 +4,7 @@ import { TIER_NAMES } from '../agents/liveLine'
 import { paidOf } from './cards'
 import { type LoadFacts, useModelFacts } from './levels'
 import type { ModelChange } from './ModelsPage'
+import type { WebSays } from './Research'
 import { goodFor, type Look, type Model, tokens, usableOf } from './modelText'
 
 const HEX = 'M50 2 93 26.5V75.5L50 100 7 75.5V26.5Z'
@@ -61,6 +62,9 @@ interface Props {
   model: Model
   avail: Availability | null | undefined
   known: ModelsKnown | null
+  /** What the web says of it; a research reads about it now. */
+  says?: WebSays
+  reading?: boolean
   /** Which cell of its frame it is, from 0. */
   at: number
   /** It is the one being read, beside. */
@@ -70,19 +74,27 @@ interface Props {
   onFacts?: LoadFacts
 }
 
+/** A cell drawn quieter: a model that cannot be used now, or that agents may not pick. */
+const isQuiet = (look: Look, provider: Provider, model: Model) =>
+  look === 'no' || look === 'off' || !(provider.for_agents && model.agents)
+
 /** One model of a provider: whether it can be used now, what it is good for, its tier, its context window and whether
  *  agents may use it - all without a click; its name opens it beside. */
-export function ModelCell({ provider, model, avail, known, at, shown, onOpen, onChange, onFacts }: Props) {
+export function ModelCell(props: Props) {
+  const { provider, model, avail, known, says, reading, at, shown, onOpen, onChange, onFacts } = props
   const id = useId()
   const [look, word] = usableOf(provider, model, avail)
-  const good = goodFor(provider, model, known, avail)
+  const good = goodFor(provider, model, known, avail, says)
   const said = known?.models.find(m => m.provider_id === provider.id && m.name === model.name)
   // (A server on this machine says its own window; nobody else is asked for a cell.)
   const facts = useModelFacts(paidOf(provider) === 'this machine' ? onFacts : undefined, provider.id, model.name)
   const size = facts?.context_window ?? said?.window ?? null
   const retired = said?.retired || avail?.models.find(m => m.name === model.name)?.retired
-  const quiet = look === 'no' || look === 'off' || !(provider.for_agents && model.agents)
-  const looks = [good.from === 'you' && 'mp-cell-yours', quiet && 'mp-cell-quiet', shown && 'mp-cell-shown']
+  const looks = [
+    good.from === 'you' && 'mp-cell-yours',
+    isQuiet(look, provider, model) && 'mp-cell-quiet',
+    shown && 'mp-cell-shown',
+  ]
   return (
     <li style={rowsOf(at)} className={['mp-cell', ...looks].filter(Boolean).join(' ')}>
       <div className="mp-cell-name">
@@ -102,7 +114,7 @@ export function ModelCell({ provider, model, avail, known, at, shown, onOpen, on
         </span>
       </div>
       <p id={`${id}-good`} className={`mp-good mp-good-${good.from}`}>
-        {good.text}
+        {reading ? 'Reading about it on the web…' : good.text}
       </p>
       <CellFoot provider={provider} model={model} size={size} onChange={onChange} />
     </li>

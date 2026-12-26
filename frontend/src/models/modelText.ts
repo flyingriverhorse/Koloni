@@ -49,7 +49,7 @@ export function useSaid(provider: Provider, model: Model, avail: Availability | 
 
 /** Whose words say what a model is good for: yours first, then its CLI's own list's, then the catalogue's. */
 export interface GoodFor {
-  from: 'you' | 'own' | 'catalogue' | 'ask' | 'none'
+  from: 'you' | 'web' | 'own' | 'catalogue' | 'ask' | 'none'
   text: string
 }
 
@@ -62,9 +62,11 @@ export function goodFor(
   model: Model,
   known: ModelsKnown | null,
   avail: Availability | null | undefined,
+  web?: { text: string | null },
 ): GoodFor {
   const word = wordOf(model, known)
   if (word) return { from: 'you', text: `You: ${word}` }
+  if (web?.text) return { from: 'web', text: `Web: ${web.text}` }
   const own = avail?.models.find(m => m.name === model.name)
   if (own?.note) return { from: 'own', text: `${own.source ?? 'Its own list'}: ${own.note}` }
   if (model.note) return { from: 'catalogue', text: `Catalogue: ${model.note}` }

@@ -34,6 +34,34 @@
   font-weight: var(--weight-title);
 }
 
+/* When the web was asked last, and asking it now. */
+.mp-research {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+  min-width: 0;
+  font-size: var(--text-note);
+}
+
+.mp-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mp-body .mp-file {
+  width: 100%;
+  min-height: 50vh;
+  margin: 8px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
 /* The hive, and beside it what is being read. */
 .mp-two {
   display: grid;

@@ -197,6 +197,8 @@ export type ModelFacts = Schemas['ModelFactsOut']
 export type ModelLately = Schemas['ModelLately']
 /** What the Models page tells the user's own words from: the notes a catalogue fill writes. */
 export type ModelsKnown = Schemas['ModelsKnown']
+/** What the web says of each model (`models.md`), and how a research of them goes. */
+export type ModelsWeb = Schemas['ModelsWeb']
 /** What a model may take besides text (slice 85b). */
 export type ModelInput = Schemas['ModelInputOut']['kind']
 export const INPUTS: ModelInput[] = ['image', 'video', 'audio', 'pdf']

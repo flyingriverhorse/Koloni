@@ -42,7 +42,7 @@ MANIFEST = "manifest.json"
 DB = "data/koloni.db"
 # What of the runtime folder is the user's: folders, then single files.
 FOLDERS = ("skills", "attachments")
-FILES = ("models_dev.json", "local-server.json")
+FILES = ("models_dev.json", "local-server.json", "data/models.md")
 # Where a restore waits for the next start, is while it is applied (`-<time>`), and where
 # the data it replaced is kept (`before-restore/<time>`).
 STAGED, PART, APPLYING = "restore", "restore.part", "restore.applying"

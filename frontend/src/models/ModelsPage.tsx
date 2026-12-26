@@ -37,6 +37,7 @@ import { dayOf, type LoadFacts } from './levels'
 import { ModelCell } from './ModelCell'
 import { ModelReading } from './ModelReading'
 import { jarOf, type Model } from './modelText'
+import type { ModelsWebCalls } from './modelsApi'
 import {
   bare,
   useAvailability,
@@ -52,6 +53,7 @@ import { ProviderEditor, type Tab } from './ProviderEditor'
 import { ProviderFrame } from './ProviderFrame'
 import { ProviderHead } from './ProviderHead'
 import { RetiredProvider } from './ProviderConnection'
+import { ModelsFile, ResearchLine, useWeb } from './Research'
 import { type Listed, ReserveOrder } from './ReserveOrder'
 import type { Routing } from './routing'
 
@@ -147,6 +149,8 @@ export interface Props {
   onKnown?: () => Promise<ModelsKnown>
   /** A model's last jobs, each with why it was picked. */
   onLately?: (providerId: string, model: string) => Promise<ModelLately>
+  /** What the web says of them, and Research my models. */
+  web?: ModelsWebCalls
   /** Opens the agent of one of them, in its chat. */
   onOpenJob?: (job: ModelLately['jobs'][number]) => void
   /** Opens the Usage page: a plan's jars, your prices. */
@@ -231,6 +235,7 @@ type Shown =
   | { at: 'provider'; provider: string; tab: Tab; setup?: boolean }
   | { at: 'new'; way?: Way }
   | { at: 'fill' }
+  | { at: 'web' }
 
 /** What an address asks for. A model's id may hold ":" itself: only the first two part it. */
 function fromAddress(picked: string | undefined): Shown | null {
@@ -268,7 +273,17 @@ function found(shown: Shown | null, providers: Provider[]): Shown | null {
  * foot, folded, who is next where a model cannot run.
  */
 export function ModelsPage(props: Props) {
-  const { picked, onFillAll, onSaveFillAll, onLimits, onUsage, onAvailability, prices = [], ...editing } = props
+  const {
+    picked,
+    onFillAll,
+    onSaveFillAll,
+    onLimits,
+    onUsage,
+    onAvailability,
+    web: calls,
+    prices = [],
+    ...editing
+  } = props
   const { onKnown, onLately, onOpenJob, onUsagePage, onFacts, onSave } = editing
   const unkept = limitUnkept(prices)
   const { shown: providers, failed, change } = useModelChanges(props.providers, props.onModel)
@@ -288,6 +303,7 @@ export function ModelsPage(props: Props) {
     onKnown,
     `${props.providers.map(p => `${p.id}:${p.updated_at}`).join(' ')} ${reads.reads} ${cat.catalogue?.updated_at}`,
   )
+  const web = useWeb(calls, props.providers, limits)
   const order = useTierOrder(props.providers, props, (one, tier) => change(one.provider_id, one.model, { tier }))
   const readingFor = (p: Provider) => ({
     limits: onLimits ? limits[p.id] : null,
@@ -357,6 +373,8 @@ export function ModelsPage(props: Props) {
           model={m}
           avail={availOf(p.id)}
           known={known}
+          says={web.saysOf(m.name)}
+          reading={web.readsOf(m.name)}
           at={at}
           shown={shown.at === 'model' && current?.id === p.id && shown.name === m.name}
           onOpen={() => openModel(p.id, m.name)}
@@ -470,6 +488,7 @@ export function ModelsPage(props: Props) {
       model={m}
       avail={availOf(p.id)}
       known={known}
+      says={calls && (web.saysOf(m.name) ?? null)}
       used={onUsage ? month : null}
       tiers={typeof tiers === 'string' ? null : tiers}
       onChange={what => changeModel(p.id, m.name, what)}
@@ -570,7 +589,9 @@ export function ModelsPage(props: Props) {
       />
     </>
   )
+  const readFile = () => calls && <ModelsFile calls={calls} onSaved={() => void web.read()} onDirty={setDirty} />
   const reading = () => {
+    if (shown.at === 'web') return readFile()
     if (current && model) return readModel(current, model)
     if (current) return readProvider(current)
     return shown.at === 'fill' ? readFill() : readNew(shown.at === 'new' ? shown.way : undefined)
@@ -583,6 +604,7 @@ export function ModelsPage(props: Props) {
       <div className="mp-body">
         <div className="mp-top">
           <h2>Models</h2>
+          <ResearchLine calls={calls} web={web} onFile={() => show({ at: 'web' })} />
           <button type="button" className="btn" onClick={() => show({ at: 'new' })}>
             <Plus size={14} /> Add a provider
           </button>

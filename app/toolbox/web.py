@@ -921,16 +921,18 @@ async def results(
     spent=None,
     agy: bool = False,
     paid: bool = True,
+    cli: Callable | None = None,
 ) -> tuple[str, list[dict], str]:
     """Search the web: which way answered, at most eight results, and what is said where the
     user's SearXNG did not answer. The user's own SearXNG first where there is one, then the
     built-in search and a CLI - the CLI first where the project says so, agy among them only
     where it says so too (`agy`) - and last the Anthropic API, which is paid for by the search
-    (`spent` is told the tokens it reports; not `paid`: never asked). A way that gives nothing
-    is followed by the next; when none gives anything the WebError says why, and no result is
-    made up."""
+    (`spent` is told the tokens it reports; not `paid`: never asked). `cli`: who is asked in place
+    of the user's CLIs in their order (Research my models: one plan pays). A way that gives
+    nothing is followed by the next; when none gives anything the WebError says why, and no
+    result is made up."""
     words = query_of(query)
-    cli = (lambda asked: cli_search(asked, agy=True)) if agy else cli_search
+    cli = cli or ((lambda asked: cli_search(asked, agy=True)) if agy else cli_search)
     ways: list[tuple[str, Callable]] = [("DuckDuckGo", _duckduckgo), ("a CLI", cli)]
     if order == "cli":
         ways.reverse()

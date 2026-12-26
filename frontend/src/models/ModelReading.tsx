@@ -18,6 +18,7 @@ import { dayOf, type LoadFacts, sourceOf, useModelFacts } from './levels'
 import { TierSelect } from './ModelCell'
 import { type ContextTier, isCli, type ModelChange } from './ModelsPage'
 import { endOf, jobsSaid, type Model, useSaid, whyOf, wordOf } from './modelText'
+import { FromTheWeb, type WebSays } from './Research'
 import {
   fusionHint,
   NOT_ON_PLAN,
@@ -340,6 +341,8 @@ export interface ReadingProps {
   model: Model
   avail: Availability | null | undefined
   known: ModelsKnown | null
+  /** What the web says of it; null: not looked up, undefined: nothing of the web is said here. */
+  says?: WebSays | null
   used?: Usage['by_model'] | null
   tiers: Tiers | null
   onChange: (what: Change) => void
@@ -485,6 +488,7 @@ export function ModelReading(props: ReadingProps) {
       {props.onLately && (
         <Lately provider={provider} name={name} onLately={props.onLately} onOpenJob={props.onOpenJob} />
       )}
+      {props.says !== undefined && <FromTheWeb says={props.says ?? undefined} />}
       {own?.note && (
         <section>
           <h3>{own.source} says</h3>

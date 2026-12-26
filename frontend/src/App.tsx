@@ -25,6 +25,7 @@ import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
 import { mayBeOld } from './knowledge/fresh'
 import { MemoryPage } from './memory/MemoryPage'
+import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
 import { ModelsPage } from './models/ModelsPage'
 import { FirstSteps } from './shell/FirstSteps'
 import { FolderButton } from './shell/FolderButton'
@@ -691,8 +692,9 @@ export function App() {
       onCreate={useApp.getState().createProvider}
       onSave={useApp.getState().saveProvider}
       onModel={useApp.getState().saveModel}
-      onKnown={useApp.getState().modelsKnown}
-      onLately={useApp.getState().modelLately}
+      onKnown={modelsKnown}
+      onLately={modelLately}
+      web={modelsWeb}
       onOpenJob={job => void openWorkOf(job.conversation_id, { runId: job.run_id, agentId: job.agent_id })}
       onUsagePage={() => go('usage', 'all')}
       onDelete={useApp.getState().deleteProvider}
