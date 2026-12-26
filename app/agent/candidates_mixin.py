@@ -12,11 +12,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app.agent.ctx import Ctx
+from app.agent.ctx import Ctx, _GateRefused
 from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
 from app.checked.ledger import MEASURE_CALL
 from app.db.models import Conversation, Message, Project, now
+from app.judge import risk_judge
 from app.llm.model_client import ToolCallRequest
+from app.shell.foreground import STOPPED
 from app.shell.web_reach import web_off_reason
 from app.teams import evolve
 from app.teams.candidates import Change, Evidence, evidence_of
@@ -51,6 +53,24 @@ def changes_of(
     return changes, measured
 
 
+def why_none(ended: str | None, said: str, refused: dict | None) -> str:
+    """Why a measure command gave no exit code (`evolve.SAID_WHY`): `refused`, the record it was
+    kept from running by (`_GateRefused`); else how its own record ended (None: it has none) and
+    what the run said of it."""
+    if refused is not None:
+        if refused.get("looked"):
+            return evolve.JUDGED
+        why = refused.get("why")
+        if why == risk_judge.CAPPED_WHY:
+            return evolve.CAPPED
+        return evolve.CHANGED if why == risk_judge.CHANGED_AFTER else evolve.LIMITED
+    if ended == "timed_out":
+        return evolve.TIMED_OUT
+    if ended in (None, "failed_to_start"):
+        return evolve.NOT_STARTED
+    return evolve.STOPPED_BY_USER if STOPPED in said else evolve.STOPPED
+
+
 class CandidatesMixin:
     """The part of the agent runner that measures a candidate and reads its evidence."""
 
@@ -81,10 +101,10 @@ class CandidatesMixin:
                 "score": None,
                 "line": None,
                 "exit_code": None,
-                "why": NO_MEASURE if not command else "it has no copy of its own",
+                "why": NO_MEASURE if not command else evolve.NO_COPY,
             }
-        if off := web_off_reason(command, self._off()):
-            return {"score": None, "line": None, "exit_code": None, "why": off}
+        if web_off_reason(command, self._off()):
+            return {"score": None, "line": None, "exit_code": None, "why": evolve.WEB_OFF}
         moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
         was, held = await asyncio.to_thread(copy.snapshot, moved)
         # (Under its own kind of call: KOLONİ's run, never one of the candidate's - `on_the_work`.)
@@ -95,12 +115,14 @@ class CandidatesMixin:
         )
         ((call_id, _payload),) = self._record_calls(child, message_id, [request])
         self._set_call(child.cid, call_id, status="running", started_at=now())
+        refused: dict | None = None
         try:
             code, output, said, ended = await self._run_in_copy(
                 child, copy.workspace(), command, call_id
             )
         except ToolError as exc:
             code, output, said, ended = None, "", f"error: {exc}", None
+            refused = exc.record if isinstance(exc, _GateRefused) else None
         touched = await asyncio.to_thread(copy.moved_since, was)
         if stuck := copy.put_back(touched, was, held):
             said += f"\n\n{CHECK_LEFT.format(files=', '.join(stuck[:MAX_PATHS_TOLD]))}"
@@ -110,7 +132,7 @@ class CandidatesMixin:
         self._set_call(
             child.cid,
             call_id,
-            status="denied" if ended == "rejected" else "failed" if code is None else "succeeded",
+            status="denied" if refused else "failed" if code is None else "succeeded",
             result=said,
             ended_at=now(),
         )
@@ -119,13 +141,11 @@ class CandidatesMixin:
         why = (
             None
             if score is not None
-            else "no number"
+            else evolve.NO_NUMBER
             if code == 0
             else f"the measure command failed (exit code {code})"
             if code is not None
-            else "the measure command was declined"
-            if ended == "rejected"
-            else said.partition("\n")[0].removeprefix("error: ")
+            else why_none(ended, said, refused)
         )
         # (Its last lines, for a next round's candidates - `MEASURED_SO_FAR`.)
         tail = "\n".join(output.rstrip().splitlines()[-MEASURE_TAIL:])[-MEASURE_TAIL * 150 :]

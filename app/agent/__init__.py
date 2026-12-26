@@ -2619,7 +2619,7 @@ class AgentRunner(
             ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
-            raise _GateRefused(refused_by_rule(judged, command))
+            raise _GateRefused(refused_by_rule(judged, command), judged)
         args = {"command": command, "cwd": "."}
         status, said = await self.commands.run(
             ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
@@ -2639,6 +2639,8 @@ class AgentRunner(
             )
             if ran is None:
                 return None, "", said, None
+            if ran.status == "refused":  # (what it names moved since it was looked at: K3)
+                raise _GateRefused(said, ran.judged or {})
             return (
                 ran.exit_code if ran.status == "exited" else None,
                 ran.output or "",

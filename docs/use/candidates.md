@@ -90,6 +90,8 @@ count, put them in your measure command.
     - After its last order, an agent the Orchestrator opens is an ordinary one again.
     - No sentence for Memory is asked for where only one was opened, after **Stop everything**, or for plans.
     - KOLONİ's line on each candidate stays with its card.
+    - Where a candidate has no score, the line says why: the command printed no number or failed, reached the time limit of a command,
+      could not be started, was stopped, needs the web while web access is off, or was refused by KOLONİ's judge as risky.
 
 ## KOLONİ's evidence { #kolonis-evidence }
 

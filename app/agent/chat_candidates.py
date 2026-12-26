@@ -120,13 +120,6 @@ NOT_MEASURED = "the measure did not run"
 # failed): what it changed is not known - said, so a bare score does not read as a clean change.
 NO_EVIDENCE = "KOLONİ has no evidence of its change"
 STOPPED = "{name} ended before its work was done: it is not measured."
-# The why of no score that is said as it is: KOLONİ's own words (any other: `NOT_MEASURED`).
-SAID_WHY = (
-    evolve.NO_MEASURE,
-    "no number",
-    "the measure command was declined",
-    "it has no copy of its own",
-)
 EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 
 # ... and its order, once a round's last has reported: a fact, never an instruction.
@@ -420,7 +413,8 @@ async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
     if copy is None:  # (None on record: it wrote in the project itself - not known)
         wrote = child.agent_id in runner._copies
         nothing = None if wrote else evidence_of([], nothing=True)
-        return {"score": None, "line": None, "exit_code": None, "why": None, "evidence": nothing}
+        why = evolve.NO_COPY if wrote else evolve.NOTHING
+        return {"score": None, "line": None, "exit_code": None, "why": why, "evidence": nothing}
     start = {copy.names.get(key, key): digest for key, digest in copy.base.items()}
     runner._seeded.setdefault(child.agent_id, (start, start))
     score = await runner._measure(child)
@@ -434,7 +428,7 @@ def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
 
 
 def _said(runner: "AgentRunner", agent: str) -> str:
-    """KOLONİ's words on a candidate's measure: its score, or why none - KOLONİ's own (`SAID_WHY`) -
+    """KOLONİ's words on a candidate's measure: its score, or why none - KOLONİ's own (`_unscored`) -
     and its evidence (`candidates.said`), or that there is none (`NO_EVIDENCE`): only a candidate
     that finished is said so."""
     scored = runner._scored.get(agent) or {}
@@ -448,9 +442,10 @@ def _said(runner: "AgentRunner", agent: str) -> str:
 
 
 def _unscored(scored: dict) -> str:
-    """Why a candidate that finished has no score, in KOLONİ's own words alone (`SAID_WHY`)."""
+    """Why a candidate that finished has no score, in KOLONİ's own words alone (`evolve.SAID_WHY`,
+    `EXIT`; any other: `NOT_MEASURED`)."""
     why = scored.get("why") or NOT_MEASURED
-    return why if why in SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED
+    return why if why in evolve.SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED
 
 
 def _change(scored: dict) -> str:

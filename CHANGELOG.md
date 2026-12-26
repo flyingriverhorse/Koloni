@@ -62,6 +62,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Chat**: a candidate with no score says why. The chat names the reason, such as the time limit, a command that could not start, or KOLONİ's judge refusing the measure command as risky. Before, all of these read "the measure did not run" ([docs](docs/use/candidates.md#what-happens)).
 - **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off for a day, or until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. An agent told which provider to use stays on it, and the model you picked for a chat is still asked each time. Before, an agent tried one other model and every next agent met the same refusal ([docs](docs/models/providers.md#codex-and-claude-codes-own-lists)).
 - **Chat**: opening an agent no longer fails, and is tried again, because the Orchestrator named a tier together with a provider or a model, or a model without its provider. The more exact word counts, a model on a plan is taken before the same one paid per token, and the Orchestrator is told which model was taken ([docs](docs/models/tiers.md#which-model-an-agent-gets)).
 - **Memory**: the page opens fast in a project that learned a lot. Five hundred sentences took from two to six seconds to read, longer the more files your agents had changed; now a third of a second.

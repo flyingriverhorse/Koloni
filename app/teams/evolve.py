@@ -22,7 +22,27 @@ def score_of(output: str) -> float | None:
     return score if score <= 100 else None
 
 
+# Why a candidate that finished has no score, in KOLONİ's own words: said in the chat as they are,
+# and no others are (`chat_candidates._unscored`) - never what the command printed, the judge's
+# sentence, nor a system's error.
 NO_MEASURE = "no measure command"
+NO_NUMBER = "no number"
+NO_COPY = "it has no copy of its own"
+NOTHING = "there was nothing to measure"
+WEB_OFF = "web access is off on the Tools page and the measure command needs it"
+JUDGED = "KOLONİ's judge refused the measure command as risky"
+CAPPED = (
+    "KOLONİ's judge had refused too many commands of this answer to look at the measure command"
+)
+CHANGED = "what the measure command names changed after KOLONİ's judge looked at it"
+LIMITED = "KOLONİ's own limits do not let the measure command run"
+TIMED_OUT = "the measure command reached the time limit for a command, set in Settings"
+STOPPED_BY_USER = "the user stopped the measure command"
+STOPPED = "the measure command was stopped before its end"
+NOT_STARTED = "the measure command could not be started"
+SAID_WHY = (NO_MEASURE, NO_NUMBER, NO_COPY, NOTHING, WEB_OFF, JUDGED, CAPPED, CHANGED, LIMITED) + (
+    *(TIMED_OUT, STOPPED_BY_USER, STOPPED, NOT_STARTED),
+)
 
 
 def number(score: float | None) -> str:
