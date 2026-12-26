@@ -307,7 +307,7 @@ function SceneTab({
   )
 }
 
-/** A tool: its name and line, and its switch where it can be taken from every agent (`on` is known). */
+/** A tool: its name and line, and its switch where it can be taken from every agent (`on` is known), else who gives it. */
 function ToolRow({
   item,
   on,
@@ -325,8 +325,12 @@ function ToolRow({
   const name = found ? <mark>{item.label}</mark> : item.label
   if (on === undefined)
     return (
-      <div>
-        <b>{name}</b> <span className="muted">{off ? 'switched off' : item.line}</span>
+      <div className="tool-switch">
+        <div>
+          <b>{name}</b> <span className="muted">{off ? 'switched off' : item.line}</span>
+        </div>
+        {/* (Show you a file is every agent's, whatever its role: app/teams/roles.py.) */}
+        <span className="muted tool-by">{item.name === 'show' ? 'every agent' : 'set by role'}</span>
       </div>
     )
   return (

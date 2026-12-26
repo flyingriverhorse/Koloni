@@ -632,8 +632,12 @@
   justify-content: space-between;
 }
 
-.tool-switch .switch {
+.tool-switch :is(.switch, .tool-by) {
   flex: none;
+}
+
+.tool-by {
+  font-size: var(--text-note);
 }
 
 .tool-switch label {

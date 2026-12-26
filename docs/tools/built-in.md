@@ -153,7 +153,7 @@ A tool this page has no picture for stands under the list, in **Other tools**.
 ### The switches
 
 Some tools have a switch at their row. Switched off, a tool is given to no agent, whatever its role says. A tool without a
-switch is given role by role.
+switch says **set by role**: you give it on the **Agents** page, role by role.
 
 | Switch | Picture | Off means |
 |---|---|---|
