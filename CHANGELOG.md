@@ -10,8 +10,8 @@ How to write an entry (every release looks the same):
 - Inside a version, only these sections, always in this order, and only the ones that have entries:
   ### Added · ### Changed · ### Fixed · ### Security · ### Removed · ### Deprecated
 - One line per entry: `- **Area**: what the user can now do or will notice, in plain words.`
-  Area is the page or part the user knows: Canvas, Chat, Ready, To-do, Agents, Models, Tools, Memory,
-  Knowledge, Usage, Settings, CLIs, Workspace, Install, Docs.
+  Area is the page or part the user knows: Canvas, Chat, Chats, Work, To-do, Agents, Models, Tools,
+  Memory, Knowledge, Usage, Settings, Permissions, CLIs, Workspace, API, Install, Docs.
 - Say what changed for the user, not how it was built. No commit hashes, no internal names
   (K-…, B-…, train-…). A breaking change starts with **Breaking:**.
 - A migration that changes saved data says so in the entry ("existing settings keep their value").
