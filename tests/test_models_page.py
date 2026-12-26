@@ -176,7 +176,12 @@ def test_each_model_s_window_is_said_with_nobody_asked_and_an_unknown_one_stays_
     assert [m["window"] for m in said if m["provider_id"] == codex["id"]] == [272_000]
 
 
-def test_a_model_saved_with_its_level_is_usable_where_agy_lists_its_model(agy_app):  # noqa: F811
+def test_a_model_saved_with_its_level_is_usable_where_agy_lists_its_model(
+    agy_app,  # noqa: F811
+    monkeypatch,
+):
+    # (Whether this machine has an agy is not the test's business: the stand-in answers.)
+    monkeypatch.setattr(api.catalog, "installed", lambda kind, executable: True)
     levels = [[f"gemini-a-{level}", f"Gemini A ({level})"] for level in ("low", "high")]
     saved = [{"name": "gemini-a-high"}, {"name": "gemini-b-high"}]
     client, provider, _ = agy_app([], models=levels, provider={"models": saved})
