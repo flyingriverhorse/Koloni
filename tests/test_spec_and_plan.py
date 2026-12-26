@@ -8,6 +8,7 @@ import pytest
 
 from app.agent.words import SPEC_AND_PLAN
 from app.llm.kept_sessions import RESUMED
+from tests.keyed import NO_ORIGIN
 from tests.test_chat_flow import text
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_session_resume import (
@@ -134,7 +135,7 @@ def test_leaving_plan_first_by_slash_spec_needs_the_apps_own_page(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert switch(client, cid, "plan").status_code == 200
     url, words = f"/api/conversations/{cid}/messages", {"content": "/spec add an export"}
-    assert client.post(url, json=words).status_code == 403
+    assert client.post(url, json=words, headers=NO_ORIGIN).status_code == 403
     assert client.get(f"/api/conversations/{cid}").json()["conversation"]["plan_first"] == "plan"
     run = client.post(url, json=words, headers=OWN).json()["run"]
     snap = wait_run(client, cid, run["id"])

@@ -1112,9 +1112,7 @@ def _users_turn(
         require_own_origin(request)
     content = body.content.strip()
     first = _asked_first(content)
-    if first == "spec" and conversation.plan_first != "spec":
-        if conversation.plan_first == "plan":  # (leaving it is the user's, as `_change_switches`)
-            require_own_origin(request)
+    if first == "spec":  # (their own page's, as leaving Plan first has to be: `post_message`)
         conversation.plan_first = "spec"
     into, why = (
         request.app.state.runner.takes_word(conversation.id, topic_id)

@@ -117,7 +117,7 @@ def test_a_plan_leaves_its_document_once_approved(make_client, wait_run, project
     snap = wait_run(client, cid, work)
     boxes = "- [ ] 1. Add the export\n- [ ] 2. Test it\n\n## Details\n\nexport.py\n"
     assert documents(project_dir) == {"plans/DAY-add-an-export.md": boxes}
-    (path,) = (project_dir / ".koloni" / "plans").iterdir()
+    (path,) = (project_dir.resolve() / ".koloni" / "plans").iterdir()
     (sent,) = [
         m["content"] for m in snap["messages"] if m["run_id"] == work and m["role"] == "user"
     ]
@@ -174,13 +174,16 @@ def test_asked_with_way_spec_where_it_is_on_a_plan_is_the_design(
     make_client, wait_run, project_dir
 ):
     """A model that says "spec" of its design, told already how it goes, is not told it again."""
-    ways = [step(call("agree_first", {**DESIGN, "way": "spec"}, one)) for one in ("a", "b")]
-    client, _model = make_client([*ways, text("On its card.")])
+    odd = {**DESIGN, "way": "spec", "name": 7}  # (no name: the document goes by their words)
+    ways = [step(call("agree_first", odd, one)) for one in ("a", "b")]
+    client, _model = make_client([*ways, text("On its card."), text("Done.")])
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (first, _), (second, _) = said_by(snap)
     assert (first, second) == ("succeeded", "succeeded")
     assert snap["runs"][0]["plan"]["design"] is True
+    wait_run(client, cid, approve(client, run_id))
+    assert list(documents(project_dir)) == ["specs/DAY-please-check-my-greeting.md"]
 
 
 def test_turned_down_or_refused_nothing_is_written(make_client, wait_run, project_dir):
