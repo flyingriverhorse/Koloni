@@ -12,6 +12,11 @@
   gap: 10px 16px;
 }
 
+/* (The page is as wide as the window; its running text no longer than reads well. These two have a line across on top.) */
+.tools-page :is(h3, p:not(.open-panel-part, .server-who), .skill-read) {
+  max-width: 115ch;
+}
+
 /* The meadow: sky over a far hill and the ground the flowers stand on. */
 .meadow {
   position: relative;
@@ -59,6 +64,7 @@
   --plant-wide: 112px;
   --plant-high: 178px;
   --bee-far: 0.45;
+  min-height: 0;
   max-height: 500px;
   background: linear-gradient(var(--meadow-sky) 120px, var(--meadow-ground) 120px) local;
   overflow-y: auto;
@@ -847,6 +853,7 @@
 .open-panel {
   flex: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 16px 20px;
   border-radius: var(--radius-lg);
@@ -896,6 +903,10 @@
   border: 0;
   border-top: 1px solid var(--border);
   font-size: var(--text-body);
+}
+
+.open-panel .tools-bar > .input {
+  max-width: 620px;
 }
 
 .open-panel h4 {
