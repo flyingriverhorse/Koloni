@@ -165,7 +165,7 @@ the project's branch. In an answer that writes a plan nothing is changed, so the
 |---|---|
 | **Merge** | Brings what the branch holds now into the branch the card names, as one commit by KOLONİ. Then the branch is deleted, unless you keep it. |
 | **Open pull request** | Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's `origin` is on GitHub. |
-| **Put in uncommitted** | Writes its changes into your folder beside your own uncommitted ones, with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
+| **Put in uncommitted** | Writes its changes into your folder with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
 | **Keep this branch after merging** | Keeps the branch after **Merge** or **Open pull request**. |
 | **Discard** | Deletes the worktree and the branch. |
 
@@ -193,17 +193,21 @@ Nothing is merged while any of these stands. The project is left as it was, and 
 ### Put in uncommitted { #put-in-uncommitted }
 
 You have changes you did not commit, and an agent's finished work waits because of them. **Put in uncommitted** writes the
-agent's changes into your folder beside yours. Nothing is staged or committed, and what you staged or stashed stays as it is.
+agent's changes into your folder. Nothing is staged or committed, and what you staged or stashed stays as it is.
 
 - **It is all or nothing.** It works only where every file the agent changed is still exactly as the agent began from. If you
   changed one of them since, nothing is written and the card names the file.
-- **Undo** on the same card takes exactly those changes out again, and the work waits on its card as before. If one of the
-  files changed since, nothing is taken out and the card names it.
+- **A file you had changed too** then holds what the agent made of your version. The card names it, and your version is kept.
+- **Undo** on the same card gives every file back as it was, and the work waits on its card as before. If one of the
+  files changed since, nothing is taken out: the card names it, and the folder where the earlier versions are kept.
 - **If you committed meanwhile**, Undo still works in your folder. Your commit keeps the changes, and the card says so.
 - **The branch stays** while the work is in like this, for Undo. Delete it with git when you no longer want that.
 - **The next agent** begins from your folder with that work in it. An agent that began earlier and changed the same file is
   refused, and its card says whose work is there.
-- **Links, submodules and a rename of upper and lower case alone** cannot go in this way; merge those. On Windows a file cannot be marked
+- **If KOLONİ is closed half way through**, the next start gives your files back. If you saved one of them meanwhile, all stay
+  as they are, and the card says so and where the earlier versions are.
+- **Some files only a merge brings in**: links, submodules, a rename of upper and lower case alone, a file that takes a folder's
+  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). On Windows a file cannot be marked
   as a program: the card says so.
 
 The Orchestrator can do it too, on its own judgement: its `take_in` is told of this way where a merge waits for uncommitted changes.

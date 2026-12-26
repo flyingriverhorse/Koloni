@@ -241,9 +241,11 @@ def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
 
 
 def stays_said(commit: dict) -> list[str]:
-    """Of a merged, or sent, card's notes, that its worktree is there still: for take_in."""
+    """Of a merged, or sent, card's notes, that its worktree is there still: for take_in. All of
+    one put in with no commit: which of the user's files hold the agent's text now, too."""
     says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
-    notes = [one for one in commit.get("notes") or [] if one.startswith(says)]
+    put = commit.get("state") == "put_in"
+    notes = [one for one in commit.get("notes") or [] if put or one.startswith(says)]
     return [f"{masking.masked(one)}." for one in notes]
 
 

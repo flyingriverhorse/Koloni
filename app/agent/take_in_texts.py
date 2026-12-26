@@ -16,9 +16,9 @@ TAKE_IN_SCHEMA = _fn(
     "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
     "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
     "into the project's branch here as one commit. way uncommitted writes its changes into the "
-    "project's folder with no commit, beside changes that are not committed there, which a merge "
-    "waits for: only where every file it changed is still exactly what its agent began from, else "
-    "nothing is written. way pull_request pushes its branch to origin "
+    "project's folder with no commit, where a merge waits for changes not committed there: only "
+    "where every file it changed is still exactly what its agent began from, else nothing is "
+    "written. way pull_request pushes its branch to origin "
     "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
     "merged here, the branch stays here unless its commits hold a secret KOLONİ knows, and the "
     "push goes only where the user's words in this chat ask for a pull request or a push of "
@@ -293,8 +293,8 @@ IN_THE_WAY = (
 # K48: beside why a merge waits for uncommitted changes, whether way uncommitted would put the work
 # in now (`on_top.told`), and what is left where it would not.
 TOP_MAY = (
-    ". It can go in beside them as they are: call take_in with way uncommitted - nothing is "
-    "committed, and Undo on its card takes it out again"
+    ". It can still go in: its agent began from those very changes. Call take_in with way "
+    "uncommitted - nothing is committed, and Undo on its card gives each file back as it is now"
 )
 TOP_CANNOT = (
     ". Nor can way uncommitted put it in: {why}. Either those changes are committed first and "
@@ -302,9 +302,8 @@ TOP_CANNOT = (
 )
 # ...and its answer.
 TOP_IN = (
-    "PUT IN, with no commit: {files} - the agent's changes are in the project's folder, beside "
-    "what was not committed there, which is as it was. Nothing was staged or committed; tell the "
-    "user so. Undo on its card takes them out again."
+    "PUT IN, with no commit: {files} - the agent's changes are in the project's folder. Nothing "
+    "was staged or committed; tell the user so. Undo on its card gives each file back as it was."
 )
 # G98 (live): its own edits of this chat, told as "the user's", and a model asked the user for leave
 # to commit its own change - said whose they are, by KOLONİ's record (`waiting.in_the_way`).

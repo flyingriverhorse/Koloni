@@ -789,7 +789,10 @@ from app.git.merge import (  # noqa: E402, F401
     undo_merge_in,
 )
 from app.git.ontop import (  # noqa: E402, F401
+    BY_MERGE,
+    HALF_IN,
     KEPT_GONE,
+    KEPT_IN,
     NO_FILE,
     NOT_AS_BEGUN,
     NOT_AS_PUT,
@@ -804,6 +807,7 @@ from app.git.ontop import (  # noqa: E402, F401
     _entries,
     _folders_gone,
     _held,
+    _in_its_stead,
     _keep,
     _mode_back,
     _named,
@@ -815,6 +819,8 @@ from app.git.ontop import (  # noqa: E402, F401
     _steps,
     _stored,
     _write,
+    drop,
+    half_back,
     held_by_head,
     on_top_why,
     put_on_top,

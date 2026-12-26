@@ -906,7 +906,11 @@ def prune_commit_sides(runtime_root: Path, session) -> None:
                 shutil.rmtree(folder, ignore_errors=True)
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "put-in").iterdir():
-            if session.get(Merge, folder.name) is None:
+            if folder.name.startswith("top-"):  # (a look's, maybe of a KOLONİ at work beside this)
+                gone = folder.stat().st_mtime < time.time() - 86400
+            else:
+                gone = session.get(Merge, folder.name) is None
+            if gone:
                 shutil.rmtree(folder, ignore_errors=True)
 
 

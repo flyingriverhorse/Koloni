@@ -2,13 +2,12 @@ import { readFileSync } from 'node:fs'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { ApiError } from '../api/client'
+import { ApiError, api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { cardMerges, hasCard } from './copies'
 import { MergeCard } from './MergeCard'
-import { useApp } from '../state/store'
 
 /** The card: a branch's Merge, a kept copy's Take in (a file changed since is copied by hand), a check, a commit said. */
 
@@ -459,7 +458,7 @@ test('K48: work a merge holds for your uncommitted changes can be put in beside 
     'Open pull request',
     'Discard',
   ])
-  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent('Nothing is staged or committed')
+  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent('Undo gives yours back')
   await userEvent.click(screen.getByRole('button', { name: 'Put in uncommitted' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {}, { way: 'uncommitted' })
 
@@ -470,8 +469,7 @@ test('K48: work a merge holds for your uncommitted changes can be put in beside 
   expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(why)
 
   // In: said with Undo, which says why where it cannot.
-  const undoPutIn = vi.fn().mockRejectedValue(new ApiError(409, 'lines.txt changed since it was put in'))
-  useApp.setState({ undoPutIn })
+  const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'lines.txt changed since it was put in'))
   const commit = { state: 'put_in' as const, message: '', sha: null, holds: null, asks: null, notes: ['Kept'] }
   const put = {
     ...waiting,
@@ -481,10 +479,11 @@ test('K48: work a merge holds for your uncommitted changes can be put in beside 
   }
   rerender(<MergeCard merge={{ ...put, commit }} name="Coder" onDecide={onDecide} />)
   expect(screen.getByRole('group', { name: "Coder's changes, put in uncommitted" })).toHaveTextContent(
-    "1 file of Coder's put into your folder with no commit, beside your own changes.Kept.",
+    "1 file of Coder's put into your folder with no commit.Kept.",
   )
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(undoPutIn).toHaveBeenCalledWith(waiting.id)
+  expect(post).toHaveBeenCalledWith(`/merges/${waiting.id}/undo`)
+  post.mockRestore()
   expect(await screen.findByRole('alert')).toHaveTextContent('lines.txt changed since it was put in')
 
   // Taken out again: the card says so.

@@ -54,10 +54,10 @@ const committed = (offer: Offer, name: string, taken: number) => (
   </div>
 )
 
-/** K48: put into the folder with no commit, beside what is not committed there. */
+/** K48: put into the folder with no commit. */
 const putIn = (offer: Offer, name: string, taken: number) => (
   <div className="muted cmd-approval-note" role="group" aria-label={`${name}'s changes, put in uncommitted`}>
-    {files(taken)} of {name}'s put into your folder with no commit, beside your own changes.
+    {files(taken)} of {name}'s put into your folder with no commit.
     {offer.notes?.map(note => (
       <div key={note}>{note}.</div>
     ))}

@@ -540,7 +540,7 @@ class TakeInMixin(TakeInWaysMixin):
             look = await self._branch_look(copy)
             if look["tip"] is None:  # (git could not look - a detached HEAD: the card stays as is)
                 raise git.Refused(look["note"] or NOT_ALONE)
-            look, lead, top = await self._looked_how(ctx.cid, copy, look, way, unasked)
+            look, lead, top = await self._looked_how(ctx, merge_id, copy, look, way, unasked)
             files = await asyncio.to_thread(_branch_files, copy, look, held)
             back = _held_back(files, kept)
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)

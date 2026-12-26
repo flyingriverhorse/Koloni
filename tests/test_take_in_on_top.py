@@ -2,9 +2,14 @@
 no commit - the card's button, take_in's way uncommitted, and Undo. The files themselves:
 `test_git_ontop`."""
 
+import os
+from types import SimpleNamespace
+
 import pytest
 
 from app import git as app_git
+from app.agent.merge import prune_commit_sides
+from app.agent.on_top import REPLACED
 from app.agent.take_in_texts import TOP_CANNOT, TOP_IN, TOP_MAY
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -148,6 +153,81 @@ def test_a_put_in_cut_off_before_its_card_said_so_is_taken_back_at_the_next_star
     assert (mine / "lines.txt").read_bytes() == held
 
 
+def restarted(make_client, client):
+    client.__exit__(None, None, None)
+    client, _model = make_client([text("x")])
+    client.headers["Origin"] = ORIGIN
+    return client
+
+
+def test_a_file_saved_after_a_put_in_was_cut_off_is_told_on_the_card(
+    make_client, wait_run, mine, monkeypatch
+):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    held, put = (mine / "lines.txt").read_bytes(), app_git.put_on_top
+
+    def dies(*args):
+        put(*args)
+        raise RuntimeError("cut off")
+
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="cut off"):
+        patch.setattr(app_git, "put_on_top", dies)
+        press(client, merge, body=UNCOMMITTED)
+    meanwhile(mine, "TWO-agent", "TWO-agent and the user")
+    client = restarted(make_client, client)
+    (card,) = merges(snap_of(client, cid))
+    said = card["branch"]["note"]
+    assert "broke off half way: lines.txt changed since" in said
+    kept = client.app.state.runner.settings.runtime_root / "put-in" / merge["id"]
+    assert said.endswith(f"is in {kept}") and (kept / "0-lines.txt").read_bytes() == held
+    refused = press(client, merge, body=UNCOMMITTED)
+    assert refused.status_code == 409 and "broke off half way" in refused.text
+    assert lines(mine)[1] == "TWO-agent and the user"
+    (card,) = merges(snap_of(client, cid))
+    assert "broke off half way" in card["branch"]["on_top"]  # (no button, and the true reason)
+
+
+@pytest.mark.parametrize("at", ["_kept_closed", "_undo_knows"])
+def test_a_put_in_cut_off_as_its_card_was_closed_has_a_way_back(
+    make_client, wait_run, mine, monkeypatch, at
+):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    held, runner = (mine / "lines.txt").read_bytes(), type(client.app.state.runner)
+
+    def dies(*_args):
+        raise RuntimeError("cut off")
+
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="cut off"):
+        patch.setattr(runner, at, dies)
+        press(client, merge, body=UNCOMMITTED)
+    client = restarted(make_client, client)
+    if at == "_undo_knows":  # (closed: Undo is there)
+        assert press(client, merge, "undo").status_code == 200
+    (card,) = merges(snap_of(client, cid))
+    assert card["status"] == "kept" and card["commit"] is None
+    assert (mine / "lines.txt").read_bytes() == held
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+
+
+def test_what_an_undo_left_behind_never_takes_a_merge_back(
+    make_client, wait_run, mine, monkeypatch
+):
+    """The kept folder would not go; the user commits theirs and merges; KOLONİ starts again."""
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    with monkeypatch.context() as patch:
+        patch.setattr(app_git, "drop", lambda _kept: None)
+        assert press(client, merge, "undo").status_code == 200
+    git(mine, "commit", "-qam", "mine")
+    assert press(client, merge).status_code == 200
+    client = restarted(make_client, client)
+    assert lines(mine)[1] == "TWO-agent" and "lines" not in git(mine, "status", "--porcelain")
+    assert merges(snap_of(client, cid))[0]["commit"]["state"] == "committed"
+
+
 def test_undo_ends_on_its_card_where_git_does_not_answer_then(
     make_client, wait_run, mine, monkeypatch
 ):
@@ -252,6 +332,10 @@ def test_take_in_is_told_of_the_way_and_takes_it(make_client, wait_run, mine):
     first = result_of(model_of(client), "t1")
     assert first.startswith("WAITS") and MAY in first and "commit them first" not in first
     assert result_of(model_of(client), "t2").startswith(TOP_IN.format(files="lines.txt"))
+    # (the user's own change was in that file: said, never "as it was")
+    replaced = REPLACED.format(files="lines.txt")
+    assert replaced in result_of(model_of(client), "t2") and "beside" not in TOP_IN
+    assert replaced in merges(snap)[0]["commit"]["notes"]
     assert result_of(model_of(client), "t3").startswith("ALREADY IN")
     assert lines(mine)[1] == "TWO-agent" and state(mine) == was
     (merge,) = merges(snap)
@@ -350,3 +434,13 @@ def test_a_secret_on_the_branch_is_not_put_in(make_client, wait_run, mine, monke
     refused = press(client, merge, body=UNCOMMITTED)
     assert refused.status_code == 409 and lines(mine)[1] == "two"
     assert set(seen) == {git(mine, "rev-parse", merge["branch"]["name"])}
+
+
+def test_a_start_leaves_what_another_koloni_is_looking_at(tmp_path):
+    """A second one started beside the first: its sweep runs before it finds the port taken."""
+    now, old, gone = (tmp_path / "put-in" / name for name in ("top-now", "top-old", "card"))
+    for folder in (now, old, gone):
+        folder.mkdir(parents=True)
+    os.utime(old, (0, 0))
+    prune_commit_sides(tmp_path, SimpleNamespace(get=lambda *_: None))
+    assert [one.name for one in (tmp_path / "put-in").iterdir()] == ["top-now"]

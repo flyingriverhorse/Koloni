@@ -274,3 +274,117 @@ def test_a_branch_from_the_last_commit(repo, tmp_path):
     git.put_on_top(repo, since, look["tip"], list(look["files"]), kept)
     assert (repo / "a.txt").read_bytes() == (copy.root / "a.txt").read_bytes()
     assert Workspace(repo).root == repo.resolve()
+
+
+def test_undo_refused_says_where_the_first_text_is(begun, repo, tmp_path):
+    (begun.root / "a.txt").write_bytes(b"the agent's\n")
+    look = committed(begun, tmp_path)
+    first = (repo / "a.txt").read_bytes()
+    _files, kept = put(begun, look, tmp_path)
+    (repo / "a.txt").write_bytes(b"the agent's\nand the user's\n")
+    with pytest.raises(git.Refused) as refused:
+        git.take_off(repo, kept)
+    assert str(refused.value).endswith(f"held before is in {kept}")
+    assert (kept / "0-a.txt").read_bytes() == first
+
+
+def test_a_put_that_broke_off_with_a_file_saved_since_says_so(begun, repo, tmp_path):
+    for name in ("a.txt", "bin.dat"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    look = committed(begun, tmp_path)
+    put(begun, look, tmp_path)  # (as if KOLONİ died before its card said so)
+    (repo / "bin.dat").write_bytes(b"saved by the user\n")
+    held = folder(repo)
+    with pytest.raises(git.Refused, match=r"^an earlier try .* half way: bin\.dat changed since"):
+        put(begun, look, tmp_path)
+    assert folder(repo) == held
+
+
+def test_a_file_made_between_the_look_and_the_write_is_not_written_over(
+    begun, repo, tmp_path, monkeypatch
+):
+    (begun.root / "made.txt").write_bytes(b"the agent's\n")
+    look, wrote = committed(begun, tmp_path), git._write
+
+    def write(ws, path, data, new):
+        (repo / path).write_bytes(b"the user's, just now\n")
+        wrote(ws, path, data, new)
+
+    monkeypatch.setattr(git, "_write", write)
+    with pytest.raises(git.Refused, match="is there already"):
+        put(begun, look, tmp_path)
+    assert (repo / "made.txt").read_bytes() == b"the user's, just now\n"
+
+
+def test_undo_looks_again_right_before_it_writes(begun, repo, tmp_path, monkeypatch):
+    for name in ("a.txt", "bin.dat"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    look, wrote = committed(begun, tmp_path), git._write
+    _files, kept = put(begun, look, tmp_path)
+
+    def write(ws, path, data, new):
+        wrote(ws, path, data, new)
+        (repo / "bin.dat").write_bytes(b"saved by the user\n")
+
+    monkeypatch.setattr(git, "_write", write)
+    with pytest.raises(git.Refused, match=r"bin\.dat changed as it was taken back"):
+        git.take_off(repo, kept)
+    assert (repo / "bin.dat").read_bytes() == b"saved by the user\n"
+
+
+def test_a_folder_of_the_users_where_the_agent_made_a_file(begun, repo, tmp_path):
+    (begun.root / "made").write_bytes(b"the agent's\n")
+    look = committed(begun, tmp_path)
+    (repo / "made").mkdir()
+    with pytest.raises(git.Refused, match="has made of its own"):
+        put(begun, look, tmp_path)
+
+
+def test_what_only_a_merge_brings_in_is_said_so(begun, repo, tmp_path):
+    """A file that becomes a folder, and a folder that becomes a file: nothing changed since."""
+    (begun.root / "gone.txt").unlink()
+    (begun.root / "gone.txt").mkdir()
+    (begun.root / "gone.txt" / "in.txt").write_bytes(b"new\n")
+    look, was = committed(begun, tmp_path), folder(repo)
+    with pytest.raises(git.Refused) as refused:
+        put(begun, look, tmp_path)
+    assert str(refused.value).startswith("gone.txt/in.txt: only a merge brings it in")
+    assert folder(repo) == was
+
+
+def test_a_file_under_a_linked_folder_is_a_merges(repo, tmp_path):
+    (repo / "sub").mkdir()
+    (repo / "sub" / "f.txt").write_bytes(b"f\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-q", "-m", "sub")
+    copy = copies.make_branch(repo, tmp_path / "runtime", "agent1", "Work")
+    (copy.root / "sub" / "f.txt").write_bytes(b"the agent's\n")
+    look = committed(copy, tmp_path)
+    since = git.merge_base(repo, "HEAD", look["tip"])
+    (repo / "sub").rename(tmp_path / "elsewhere")
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(tmp_path / "elsewhere"), str(repo / "sub"))
+    else:
+        (repo / "sub").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    why = git.on_top_why(repo, since, look["tip"], list(look["files"]), tmp_path / "s")
+    assert why.startswith("sub/f.txt: only a merge brings it in")
+    assert (tmp_path / "elsewhere" / "f.txt").read_bytes() == b"f\n"
+
+
+def test_a_file_a_filter_writes_is_a_merges(repo, tmp_path):
+    """As Git LFS: the folder holds other bytes than git keeps (no program is run by the look)."""
+    run(repo, "config", "filter.big.clean", "false")
+    run(repo, "config", "filter.big.smudge", "false")
+    (repo / ".gitattributes").write_bytes(b"*.big filter=big\n")
+    (repo / "f.big").write_bytes(b"kept by git\n")
+    run(repo, "-c", "filter.big.clean=", "add", "-A")
+    run(repo, "-c", "filter.big.clean=", "commit", "-q", "-m", "big")
+    since = run(repo, "rev-parse", "HEAD")
+    copy = copies.make_branch(repo, tmp_path / "runtime", "agent1", "Work")
+    (copy.root / "f.big").write_bytes(b"the agent's\n")
+    look = committed(copy, tmp_path)
+    (repo / "f.big").write_bytes(b"as the filter writes it\n")
+    why = git.on_top_why(repo, since, look["tip"], ["f.big"], tmp_path / "s")
+    assert why.startswith("f.big: only a merge brings it in")

@@ -4,8 +4,6 @@ the card is any branch card's, decided by the same step (`_merge_waiting`): its 
 with way uncommitted."""
 
 import asyncio
-import contextlib
-import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,7 +16,7 @@ from app.agent.merge import _as_branch
 from app.agent.take_in_texts import TOP_CANNOT, TOP_MAY, USERS_MERGE
 from app.db.models import Agent, Conversation, FileChange, Merge, Project, Run
 from app.shapes.serialize import file_change_out, merge_out
-from app.workspace import WorkspaceError, copies
+from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -30,6 +28,10 @@ NO_BIT = "{files}: made a program (its executable bit), which this folder cannot
 # Undo: what the card says then (the Orchestrator: `waiting.stopped`).
 TAKEN_OUT = "you took it back out (Undo)"
 IN_COMMITS = " - your commits still hold its changes to {files}"
+REPLACED = (
+    "{files} held changes that were not committed: what the agent made of them is there now, what "
+    "was there before is kept for Undo"
+)
 NOT_PUT_IN = "this work is not in your folder uncommitted: there is nothing to undo"
 BRANCH_GONE = "its branch {branch} is gone, so Undo would lose this work: nothing was taken back"
 
@@ -40,18 +42,22 @@ def folder_of(runtime: Path, merge_id: str) -> Path:
 
 
 def settle(runtime: Path, session) -> None:
-    """At the start: files KOLONİ was putting in as it died, their card not saying so, are again as
-    they were - where the user changed one since, all stay, and what they held stays kept."""
-    for record in (runtime / "put-in").glob(f"*/{git.RECORD}"):
+    """At the start: files KOLONİ was putting in as it died, their card still waiting, are again as
+    they were; where the user changed one since, all stay, and the card says so and where what they
+    held is. (Kept for a card decided since: left alone - it may be the only copy.)"""
+    for record in list((runtime / "put-in").glob(f"*/{git.RECORD}")):
         merge = session.get(Merge, record.parent.name)
-        if merge is None or (merge.commit or {}).get("state") == PUT_IN:
+        if merge is None or merge.status != "interrupted":
             continue
         run = session.get_one(Run, merge.run_id)
         conversation = session.get_one(Conversation, run.conversation_id)
         root = Path(session.get_one(Project, conversation.project_id).root_path)
-        with contextlib.suppress(git.Refused, WorkspaceError, OSError):
-            git.take_off(root, record.parent)
-            shutil.rmtree(record.parent, ignore_errors=True)
+        why = git.half_back(root, record.parent)
+        if (merge.commit or {}).get("state") == PUT_IN:  # (cut off before the card was closed)
+            merge.commit = None
+        if why:
+            merge.branch = {**(merge.branch or {}), "note": why}
+        session.commit()
 
 
 def looked(look: dict) -> dict:
@@ -80,9 +86,12 @@ class OnTopMixin:
             git.merge_base, copy.project, "HEAD", look["tip"]
         )
 
-    async def _top_look(self: "AgentRunner", copy: copies.Copy, look: dict) -> str | None:
+    async def _top_look(
+        self: "AgentRunner", copy: copies.Copy, look: dict, merge_id: str | None = None
+    ) -> str | None:
         """Whether a branch that waits for uncommitted changes could go in on top of them now:
-        "" it could, else why not; None where nothing uncommitted is in its merge's way."""
+        "" it could, else why not; None where nothing uncommitted is in its merge's way. A put of
+        its card's (`merge_id`) that broke off is taken back first."""
         if not look["dirty"] or not look["tip"]:
             return None
         try:
@@ -90,23 +99,33 @@ class OnTopMixin:
         except git.Refused as exc:
             return str(exc)
         scratch = self.settings.runtime_root / "put-in"
+        if merge_id and (
+            why := await asyncio.to_thread(git.half_back, copy.project, scratch / merge_id)
+        ):
+            return why
         return await asyncio.to_thread(
             git.on_top_why, copy.project, since, look["tip"], list(look["files"]), scratch
         )
 
     async def _looked_how(
-        self: "AgentRunner", cid: str, copy: copies.Copy, look: dict, way: str, unasked: bool
+        self: "AgentRunner",
+        ctx: Ctx,
+        merge_id: str,
+        copy: copies.Copy,
+        look: dict,
+        way: str,
+        unasked: bool,
     ) -> tuple[dict, str | None, str | None]:
         """`_merge_waiting`'s look by the way it goes: the look, what take_in is told of its own
         uncommitted edits under the branch (G108: they hold nothing for it), and `_top_look`."""
         if way == "pull_request" and not unasked:
             return look, None, None
-        top = await self._top_look(copy, look) if way != "pull_request" else None
+        top = await self._top_look(copy, look, merge_id) if way != "pull_request" else None
         if way == UNCOMMITTED:
             return looked(look), None, top
         if not unasked:
             return look, None, top
-        look, lead = await asyncio.to_thread(waiting.lead_look, self._factory, cid, copy, look)
+        look, lead = await asyncio.to_thread(waiting.lead_look, self._factory, ctx.cid, copy, look)
         return look, lead and told(lead, top), top
 
     async def _dirty_said(
@@ -163,6 +182,8 @@ class OnTopMixin:
         await self._seen_by_watchers(ctx, set(files))
         self._keep_branches.add(copy.branch or "")
         notes = [BRANCH_FOR_UNDO.format(branch=copy.branch)]
+        over = [path for path in files if path in look["dirty"]]
+        notes += [REPLACED.format(files=waiting.paths_said(over))] if over else []
         notes += [NO_BIT.format(files=waiting.paths_said(no_bit))] if no_bit else []
         with self._factory() as session:  # (the card as it waits now: what Undo makes of it again)
             merge = session.get_one(Merge, merge_id)
@@ -226,7 +247,7 @@ class OnTopMixin:
                 look = await self._branch_look(copy)
                 top = await self._top_look(copy, look)
                 note = look["note"] or self._branch_notes(copy, look, project_id)[0]
-            except git.Refused as exc:
+            except (git.Refused, OSError) as exc:
                 note = str(exc)
         in_commits = waiting.paths_said(held) if held else ""
         still = IN_COMMITS.format(files=in_commits) if held else ""
@@ -243,7 +264,7 @@ class OnTopMixin:
                 for one in merge.files
             ]
             changes = session.scalars(
-                select(FileChange).where(FileChange.id.in_(step["changes"]))
+                select(FileChange).where(FileChange.id.in_(step.get("changes") or ()))
             ).all()
             for change in changes:
                 change.status, change.decided_at = "in_copy", None
@@ -251,5 +272,5 @@ class OnTopMixin:
             payloads = [("merge.updated", merge_out(merge))] + [
                 ("file_change.updated", file_change_out(change)) for change in changes
             ]
-        await asyncio.to_thread(shutil.rmtree, kept, ignore_errors=True)
+        await asyncio.to_thread(git.drop, kept)  # (now that the card says so)
         self._kept_said(ctx, payloads)

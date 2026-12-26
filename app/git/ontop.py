@@ -19,12 +19,19 @@ from app.workspace import Workspace, WorkspaceError
 NOT_AS_BEGUN = "{files} changed in the project's folder since the agent began"
 STANDS_THERE = "the project's folder has {files} of its own, which the agent made new"
 NO_FILE = "{files}: a link or a submodule - only a merge brings one in"
+BY_MERGE = (
+    "{files}: only a merge brings it in (a link or a file is on its way, or a git filter, as Git "
+    "LFS's, writes it)"
+)
 NOT_READ = "{files} could not be read or written: {why}"
 NOTHING_DONE = "{why}: nothing was put in"
 # ...a file that moved between two writes, or the disk refused one: what was written goes back.
 STAYS = "{why}. {files} changed meanwhile too and stays as it is now; what it held is in {folder}"
 # Undo, where a file is no longer as it was put in.
 NOT_AS_PUT = "{files} changed since it was put in: nothing was taken back"
+KEPT_IN = "{why}. What the files held before is in {folder}"
+# ...and a put that broke off with KOLONİ, a file of it saved by the user since.
+HALF_IN = "an earlier try to put this in broke off half way: {why}"
 KEPT_GONE = "what the files held before is no longer kept: take it back by hand"
 UNDO_AGAIN = "{why}. Undo again goes on with the rest"
 RECORD = "record.json"  # (in the folder a card's `put_on_top` keeps, beside the files' own bytes)
@@ -60,6 +67,14 @@ def _place(ws: Workspace, path: str) -> Path | None:
         return None
     plain = not os.path.lexists(straight) or stat.S_ISREG(straight.lstat().st_mode)
     return straight if plain else None
+
+
+def _in_its_stead(ws: Workspace, path: str, had: list[str]) -> bool:
+    """Whether something of the user's stands at `path` itself, no plain file's place (`_place`):
+    nothing on the way there is a link, and it is no folder whose files (`had`) the work took."""
+    straight = ws.root.joinpath(*path.split("/"))
+    way = os.path.normcase(os.path.realpath(straight.parent)) == os.path.normcase(straight.parent)
+    return way and os.path.lexists(straight) and not any(o.startswith(f"{path}/") for o in had)
 
 
 def _held(place: Path) -> bytes | None:
@@ -140,6 +155,10 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
     if links := sorted(path for path, one in entries.items() if core.NOT_FILES & {*one[:2]}):
         raise core.Refused(core.NO_FILE.format(files=core._named(links)))
     ws, steps = Workspace(project), []
+    drivers = core._drivers(project, git, core.SHORT_SECONDS)
+    named = core._filtered(project, git, list(entries)) if drivers else None
+    filtered = {path for path, driver in (named or {}).items() if driver in drivers}
+    by_merge: list[str] = []
     changed: list[str] = []
     stands: list[str] = []
     scratch.mkdir(parents=True, exist_ok=True)
@@ -156,7 +175,9 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
                 out = (began / path).read_bytes() if path in had else None
                 stored = was is not None and was != out and core._stored(was, old)
                 if place is None or was != out and not stored:
-                    (changed if path in had else stands).append(path)
+                    off = not place and not core._in_its_stead(ws, path, had)
+                    kind = changed if path in had else stands
+                    (by_merge if off or path in filtered and path in had else kind).append(path)
                     continue
                 now = core._now(project, git, new, left / path, stored) if path in has else None
             except OSError as exc:
@@ -168,6 +189,7 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
             steps.append(core._Step(path, was, now, runs))
     said = [core.NOT_AS_BEGUN.format(files=core._named(changed))] if changed else []
     said += [core.STANDS_THERE.format(files=core._named(stands))] if stands else []
+    said += [core.BY_MERGE.format(files=core._named(by_merge))] if by_merge else []
     if said:
         raise core.Refused("; ".join(said))
     return steps
@@ -205,8 +227,8 @@ def put_on_top(
     executable bit Windows cannot hold. Refused with nothing changed: what was written goes back.
     shortcut: a save in the instant between that look and the write is written over; `kept` has
     neither - hold the file open across both if it is ever seen."""
-    if (kept / core.RECORD).exists():  # (KOLONİ died half way through an earlier one)
-        core.take_off(project, kept)
+    if why := core.half_back(project, kept):
+        raise core.Refused(why)
     steps = core._steps(project, since, tip, paths, kept.parent)
     shutil.rmtree(kept, ignore_errors=True)
     ws, done = Workspace(project), []
@@ -229,7 +251,7 @@ def put_on_top(
             raise core.Refused(
                 core.STAYS.format(why=why, files=core._named(stays), folder=kept)
             ) from None
-        shutil.rmtree(kept, ignore_errors=True)
+        core.drop(kept)
         raise core.Refused(why) from None
     no_bit: list[str] = [step.path for step in steps if step.runs is not None and os.name == "nt"]
     return [step.path for step in steps], no_bit
@@ -245,15 +267,15 @@ def _keep(ws: Workspace, steps: list[_Step], kept: Path) -> None:
     files, folders = [], set()
     for at, step in enumerate(steps):
         place = ws.root / step.path
-        mode = None
+        mode, name = None, f"{at}-{place.name[-60:]}"  # (the user may have to find it)
         if step.was is not None:
-            (kept / str(at)).write_bytes(step.was)
+            (kept / name).write_bytes(step.was)
             mode = stat.S_IMODE(place.stat().st_mode)
         folders |= {
             one.relative_to(ws.root).as_posix() for one in place.parents if not one.exists()
         }
         one = {"path": step.path, "was": core._digest(step.was), "now": core._digest(step.now)}
-        files.append({**one, "mode": mode})
+        files.append({**one, "mode": mode, "kept": name})
     record = {"project": str(ws.root), "files": files, "folders": sorted(folders, reverse=True)}
     (kept / "new").write_text(json.dumps(record), encoding="utf-8")
     (kept / "new").replace(kept / core.RECORD)  # (whole, or not there: nothing is written yet)
@@ -294,14 +316,14 @@ def _folders_gone(ws: Workspace, folders) -> None:
 def take_off(project: Path, kept: Path) -> list[str]:
     """`put_on_top` undone from what it kept: each file is again as it was, only where every one
     is still as it was put in - or is as it was already (an undo that broke off). Returns the
-    files; `kept` is the caller's to drop once that is on record. Refused, naming the files, with
+    files; `kept` is the caller's to `drop` once that is on record. Refused, naming the files, with
     nothing changed."""
     ws = Workspace(project)
     try:
         record = json.loads((kept / core.RECORD).read_text("utf-8"))
         was = [
-            None if one["was"] is None else (kept / str(at)).read_bytes()
-            for at, one in enumerate(record["files"])
+            None if one["was"] is None else (kept / one["kept"]).read_bytes()
+            for one in record["files"]
         ]
     except (OSError, ValueError):
         raise core.Refused(core.KEPT_GONE) from None
@@ -317,7 +339,8 @@ def take_off(project: Path, kept: Path) -> list[str]:
         if held[one["path"]] not in (one["now"], one["was"]):
             moved.append(one["path"])
     if moved:
-        raise core.Refused(core.NOT_AS_PUT.format(files=core._named(moved)))
+        why = core.NOT_AS_PUT.format(files=core._named(moved))
+        raise core.Refused(core.KEPT_IN.format(why=why, folder=kept))
     for one, data in zip(record["files"], was, strict=True):
         place = ws.root / one["path"]
         try:
@@ -332,6 +355,27 @@ def take_off(project: Path, kept: Path) -> list[str]:
             raise core.Refused(core.UNDO_AGAIN.format(why=exc)) from None
     core._folders_gone(ws, record["folders"])
     return [one["path"] for one in record["files"]]
+
+
+def drop(kept: Path) -> None:
+    """Take away what `put_on_top` kept - its record first: a folder that will not go is then no
+    put that broke off."""
+    with contextlib.suppress(OSError):
+        (kept / core.RECORD).unlink(missing_ok=True)
+    shutil.rmtree(kept, ignore_errors=True)
+
+
+def half_back(project: Path, kept: Path) -> str:
+    """A put that broke off (its record in `kept`, its card not saying it went in) taken back: ""
+    where it is, or there was none; else why not - nothing changed, `kept` as it is."""
+    if not (kept / core.RECORD).exists():
+        return ""
+    try:
+        core.take_off(project, kept)
+    except (core.Refused, WorkspaceError, OSError) as exc:
+        return core.HALF_IN.format(why=exc)
+    core.drop(kept)
+    return ""
 
 
 def held_by_head(project: Path, since: str, tip: str, paths: list[str]) -> list[str]:

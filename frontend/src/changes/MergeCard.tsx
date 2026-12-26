@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type CardDecision } from '../agents/DecisionCard'
-import { errorText } from '../api/client'
+import { api, errorText } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { Committed } from './Committed'
 import { decidedBy, isKept } from './copies'
@@ -169,7 +169,7 @@ function kickerOf(
 }
 
 const ON_TOP =
-  'its changes go into your folder beside yours, which stay as they are. Nothing is staged or committed, and Undo takes them out again.'
+  'its changes go into your folder with no commit. Files you had changed then hold what the agent made of your version; Undo gives yours back.'
 
 /** What a branch's merge waits for: conflicts (and who puts them together), your changes in the way, and git's note. */
 function notMergedYet(branch: Branch, name: string) {
@@ -342,7 +342,7 @@ function UndoPutIn({ id, name }: { id: string; name: string }) {
     setBusy(true)
     setError(null)
     try {
-      await useApp.getState().undoPutIn(id)
+      await api.post(`/merges/${id}/undo`) // (what comes of it arrives as events)
     } catch (err) {
       setError(errorText(err))
     } finally {

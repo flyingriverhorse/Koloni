@@ -255,7 +255,7 @@ the work is in, and takes it out again if they fail.
 The first holds a pull request and a discard too; the others do not. Nothing is merged while the agent is at work
 again, while uncommitted changes are in the way, or where the branch does not merge cleanly.
 
-**With no commit.** Where a merge waits for uncommitted changes, it may put the work into your folder beside them, with no
+**With no commit.** Where a merge waits for uncommitted changes, it may put the work into your folder with no
 commit: only where every file the agent changed is still as the agent began from. **Undo** on the card takes it out again
 ([Put in uncommitted](../use/workspace.md#put-in-uncommitted)).
 
@@ -291,7 +291,7 @@ as `node_modules`.
     code holds it to that.
 
 ??? note "Uncommitted changes in the way"
-    The answer says whose they are, and whether the work could go in beside them with no commit. The Orchestrator commits its own and tries again. In a file that holds both, it can
+    The answer says whose they are, and whether the work could go in with no commit. The Orchestrator commits its own and tries again. In a file that holds both, it can
     commit only its own lines ([how](../use/source-control.md#the-orchestrators-git-tool)). Yours are yours to commit
     first. Where KOLONİ cannot tell, it says so.
 
