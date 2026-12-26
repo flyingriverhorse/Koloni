@@ -184,7 +184,7 @@ function DraftedModels({
             className="input"
             aria-label={`Note of ${row.name}`}
             value={row.note}
-            maxLength={120}
+            maxLength={240}
             placeholder="Optional: what it is good for"
             onChange={e => change(at, { note: e.target.value })}
           />

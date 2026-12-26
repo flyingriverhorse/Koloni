@@ -22,7 +22,7 @@ To open it, press **Settings** (the gear) at the bottom of the left rail, or pre
 | **Memory and web** | Where a web search asks |
 | **Notifications** | Desktop notifications |
 | **Voice** | Reading aloud, dictation and talk |
-| **Your data** | Export, restore, and what KOLONİ's data takes |
+| **Your data** | Export, restore, what KOLONİ's data takes, and the link to KOLONİ |
 
 Settings that few people change are under a section's **More**, closed until you open it. Its button says how many there
 are and which are yours.
@@ -83,8 +83,8 @@ What each chat you start from now on begins with. Chats you already have keep th
 
 ??? note "Summarise a long context: where it does not apply"
 
-    Claude Code, Codex and Copilot, run **Native** or as **One session per agent**, compact their own session. A CLI run
-    step by step is not summarised either. Any other CLI, and Claude Code or Codex on a model server of your own, is
+    Claude Code, Codex, Copilot and agy, run **Native** or as **One session per agent**, go on in a session of their own,
+    which KOLONİ does not summarise. A CLI run step by step is not summarised either. An agy that only reads, and Claude Code or Codex on a model server of your own, is
     summarised against its role's window, or the catalogue's for its model. See
     [Set up a CLI](models/setup-cli.md#going-on-from-the-last-turn).
 
@@ -276,6 +276,15 @@ For this browser only:
 4. If the file had no keys, give them again to the providers the page lists.
 
 Your data as it was is set aside, not deleted.
+
+### The link to KOLONİ { #the-link }
+
+Each browser needs KOLONİ's link once. After that the plain address and a bookmark work in it, also after a restart.
+
+- **Copy the link** puts it on the clipboard, to paste in another browser on this computer. Whoever has the link can use
+  KOLONİ on this computer. Where the browser refuses the clipboard, the link is shown selected, for you to copy.
+- **Make a new link** is for when someone else may have it. The old one stops working at once, and your other browsers ask
+  for the new one. This browser goes on, its other tabs too. The new link is also in KOLONİ's window.
 
 ### What it takes, and what stays closed
 

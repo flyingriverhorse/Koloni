@@ -25,7 +25,7 @@ provider or one of its models, or press **Read now** or **Check**.
 
 Press a model's name to read it beside:
 
-- **Your word**: what it is good for, up to 120 characters. It is kept as you leave the box; if it cannot be saved, it
+- **Your word**: what it is good for, up to 240 characters. It is kept as you leave the box; if it cannot be saved, it
   stays there with the reason.
 - **Lately, and why it was picked**: its last jobs, each with the Orchestrator's reason and what became of it. Press one to
   open its agent.
@@ -151,7 +151,7 @@ Codex and Claude Code tell KOLONİ which models they have, with no model request
   Where none of them is left, the Orchestrator is told and chooses another.
   A plan under **Plan first** goes to the next strongest model too, and to the chat's own where none is left.
   After a day it may be tried again, or as soon as you press **Check**, on every provider of that account.
-  What you named stays: an agent on a model you named in the chat goes to no other, one on a provider you named only to
+  What you named stays: an agent on a model your last message named goes to no other, one on a provider you named only to
   that provider's other models of the tier, and the model you picked for a chat is asked each time.
 - An alias shows the model it runs today: "Today it is claude-opus-5-5".
 - A model with no word of yours and none from the web shows the CLI's own description, and says so ("Codex's own list:").

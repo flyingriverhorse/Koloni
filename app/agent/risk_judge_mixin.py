@@ -60,7 +60,7 @@ from app.shell.commands import (
 )
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
-from app.workspace import far_or_device, project_map
+from app.workspace import far_or_device, homes, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -630,7 +630,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 command_facts.takes_whole, command, cwd, root or Path(ctx.folder), runtime
             ):
                 why = command_facts.KOLONI_REACH
-        return not_run(why, NOT_RUN + command_facts.way_out(why, command)) if why else None
+        if not why:
+            return None
+        held = not_run(why, NOT_RUN + command_facts.way_out(why, command))
+        if homes.cli_home():  # (agy's: is it held only as its home is not the user's?)
+            with homes.users_home():
+                if await self._limited(ctx, command, cwd, urls, root) is None:
+                    held["told"] += f" {homes.not_the_users()}"
+        return held
 
     async def _risk_judged(
         self: "AgentRunner",

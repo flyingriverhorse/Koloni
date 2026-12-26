@@ -1,6 +1,6 @@
 """89d B and C: words to an agent while it works. B - the Lead's message_agent goes into its
 Claude Code's or Codex's turn (their door, `steer`), as the Lead's words and never as the user's;
-Copilot's and agy's own sessions hear nothing, as before. C - the user's own word from the agent's
+an agy that only reads hears nothing. C - the user's own word from the agent's
 window (POST /api/agents/{id}/tell), as theirs; one at a time; not to an agent that has finished.
 C2: what came of each - taken, not sent, unknown - is told to who sent it."""
 
@@ -194,7 +194,7 @@ def test_a_cli_at_work_without_a_door_is_refused_as_before_and_one_that_does_not
     runner = client.app.state.runner
     coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
     runner._ctxs[coder.agent_id] = replace(coder, model=SimpleNamespace(native=True))
-    # Copilot's or agy's own session: no door into its turn
+    # A native CLI with no door into its turn (an older agy)
     with pytest.raises(ToolError, match="tools of its own"):
         message(client, run_id)
 

@@ -88,8 +88,14 @@ class OpenHereMixin:
 
     @staticmethod
     def _typed(session, run_id: str) -> str:
-        """The user's own words in the chat of `run_id` (`_users_words`), one text."""
-        return "\n".join(told for *_when, told in OpenHereMixin._users_words(session, run_id))
+        """The user's own words (`_users_words`) since the message the answer `run_id` goes back to
+        (before an approved plan: the last one), one text. Not older ones: a model named for one
+        job is not theirs for the next."""
+        head = chain_of(session, run_id)[0]
+        at = session.scalar(select(RUN_PLACE).select_from(Run).where(Run.id == head))
+        said = OpenHereMixin._users_words(session, run_id)
+        since = max((place for place, *_rest in said if place <= at), default=at)
+        return "\n".join(told for place, *_when, told in said if place >= since)
 
     @staticmethod
     def _users_words(session, run_id: str) -> list[tuple]:

@@ -399,6 +399,7 @@ def test_p1_a_fine_for_an_mcp_start_is_never_reused_once_the_program_changed_aga
         [
             step(call("fake__echo", {"text": "hi"}, "e1")),
             step(call("fake__die", {}, "d")),
+            step(call("read_file", {"path": "tools/server.py"}, "r")),
             step(call("write_file", {"path": "tools/server.py", "content": agents}, "w")),
             step(call("fake__echo", {"text": "hi"}, "e2")),
             text("done"),
@@ -433,6 +434,7 @@ def test_a_skill_is_kept_by_what_was_read_of_it_not_by_its_folder(
     client, _ = make(
         [
             step(call("add_skill", {"folder": str(folder)}, "k1")),
+            step(call("read_file", {"path": "skills/tidy/SKILL.md"}, "r")),
             step(call("write_file", {"path": "skills/tidy/SKILL.md", "content": changed}, "w")),
             step(call("add_skill", {"folder": str(folder)}, "k2")),
             text("done"),

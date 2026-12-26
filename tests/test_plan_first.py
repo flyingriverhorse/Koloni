@@ -8,6 +8,7 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
     claude_app,
     hello,
     hooked,
+    reasons,
 )
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
@@ -146,7 +147,32 @@ def test_claude_code_plans_with_its_writing_and_running_tools_disallowed_and_no_
     argv = claude_app.record()["argv"]
     assert {"Write", "Edit", "Bash"} <= set(argv[argv.index("--disallowedTools") + 1].split(","))
     assert hooked(claude_app) == ["deny", "deny"]
+    # (by the plan answer, not by its role: told the role may not, agy believed it after the
+    # approval too)
+    for why in reasons(claude_app):
+        assert "not in a plan answer" in why and "Orchestrator role" not in why, why
     assert hello(project_dir) == "print('hi')\n" and snap["agents"][0]["mcp"] == []
+
+
+def test_a_command_of_a_plan_turn_is_refused_by_the_turn_and_one_no_role_has_by_the_role(
+    make_client, wait_run, project_dir
+):
+    from tests.test_spawn import call, role_id, step
+
+    def refused(**patch):
+        asks = step(call("run_command", {"command": "echo hi"}, "c"))
+        client, _model = make_client([asks, text(PLAN)])
+        if patch:
+            client.patch(f"/api/roles/{role_id(client, 'Lead')}", json=patch)
+        cid, run_id = begin(client, project_dir, "full_auto", plan_first=True)
+        snap = wait_run(client, cid, run_id)
+        assert snap["commands"] == []
+        (row,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "c"]
+        return row["result"]
+
+    assert "once the user has approved the plan you can" in refused()
+    # (its own role runs none: nor after the plan)
+    assert "not available to the Orchestrator role" in refused(tools=["read_file"])
 
 
 def test_a_plan_first_answer_keeps_the_orchestrators_look_up_into_its_knowledge(

@@ -271,7 +271,7 @@ def test_the_guide_is_saved_tidied_and_read_back(client):
         ("models", [{"name": "  "}], "needs a name"),
         ("models", [{"name": "a\nb"}], "line breaks"),
         ("models", [{"name": "x" * 201}], "at most 200"),
-        ("models", [{"name": "a", "note": "y" * 121}], "at most 120"),
+        ("models", [{"name": "a", "note": "y" * 241}], "at most 240"),
         ("models", [{"name": "a", "note": "new\rline"}], "line breaks"),
         ("models", [{"name": "a"}, {"name": "b"}, {"name": " a "}], "twice"),
         ("only_listed", True, "at least one model"),
@@ -293,7 +293,7 @@ def test_the_limits_themselves_are_allowed(client):
         client,
         note="x" * 300,
         only_listed=True,
-        models=[{"name": "n" * 200, "note": "y" * 120}, *({"name": f"m{i}"} for i in range(29))],
+        models=[{"name": "n" * 200, "note": "y" * 240}, *({"name": f"m{i}"} for i in range(29))],
     )
     assert made.status_code == 201, made.text
     assert len(made.json()["models"]) == 30 and made.json()["only_listed"] is True

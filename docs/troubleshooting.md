@@ -9,8 +9,10 @@ Something with your voice, or with an agent on your computer? See [Voice](use/vo
 ## Starting and opening
 
 **"Open KOLONİ from the link in its window"**
-: You opened an old tab or a bookmark. Each start of KOLONİ makes a new link. Copy the one in its window
-  (`KOLONİ is open at http://127.0.0.1:8790/#key=…`) and paste it there.
+: This browser has no key for KOLONİ, or an old one: KOLONİ was not opened in it yet (a private window counts, and so does
+  `localhost` in place of `127.0.0.1`), its site data was cleared, or a [new link](settings.md#the-link) was made. Copy the
+  link in KOLONİ's window (`KOLONİ is open at http://127.0.0.1:8790/#key=…`) and paste it there. If KOLONİ is open in
+  another browser, copy it there instead: Settings › **Your data** › **Copy the link**. A restart alone does not ask for it.
 
 **"KOLONİ cannot reach its server"**
 : Check that KOLONİ still runs in its window, then press **Try again**.

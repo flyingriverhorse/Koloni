@@ -39,7 +39,7 @@ jobs:
       # source or a setting the app no longer shows: a stale guide is not published.
       - name: Build and check the guide
         run: |
-          pip install "zensical==0.0.74"
+          pip install "zensical==0.1.7"
           python scripts/check_docs.py
       # The guide goes under manual/ (not site/, which GitHub Pages would hide). The guide's 404
       # page is also the site's: its links start with /manual/, so it works at the root.

@@ -6,7 +6,7 @@ const middle = (comb: ReturnType<typeof combPlaces>, index: number) =>
   comb.at(index % comb.rows, Math.floor(index / comb.rows))
 
 test('two cells stand side by side on a phone, in smaller cells; none reaches past the edge', () => {
-  for (const width of [220, 250, 278, 340, 1240]) {
+  for (const width of [220, 250, 278, 340, 1240, 1400, 1401, 1792, 2412]) {
     const comb = combPlaces(30, width)
     expect(comb.per, `${width}`).toBeGreaterThan(1)
     const half = (comb.r * Math.sqrt(3)) / 2
@@ -14,6 +14,8 @@ test('two cells stand side by side on a phone, in smaller cells; none reaches pa
     expect(comb.at(1, comb.per - 1).x + half).toBeLessThanOrEqual(width)
   }
   expect(combPlaces(30, 250).r).toBeLessThan(combPlaces(30, 1240).r)
+  // (A wide wall has larger cells.)
+  expect([1240, 1400, 1401, 2412].map(width => combPlaces(30, width).r)).toEqual([75, 75, 88, 88])
 })
 
 test('570 chats on a phone: three rows of chats at the least, then "N more" and "New chat"', () => {
@@ -26,7 +28,7 @@ test('570 chats on a phone: three rows of chats at the least, then "N more" and 
 })
 
 test('no cell lies over another', () => {
-  for (const width of [246, 1240]) {
+  for (const width of [246, 1240, 1792]) {
     const comb = combPlaces(30, width)
     const all = Array.from({ length: comb.per * comb.rows }, (_, index) => middle(comb, index))
     for (const [i, a] of all.entries())

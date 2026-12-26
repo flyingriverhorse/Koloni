@@ -12,6 +12,7 @@ import pytest
 
 import app.llm.model_native
 from app.llm import cli_surface
+from app.llm.agy_session import AgySessionClient
 from app.llm.model_agy import AgyClient
 from app.llm.model_cli import CodexCliClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
@@ -47,6 +48,26 @@ async def test_a_measured_version_is_asked_nothing_and_agy_only_its_version(tmp_
     assert await cli_surface.checked(agy) is agy and agy.collaborates
     assert cli_surface.note("codex_cli", None) is None
     assert cli_surface.note("agy_cli", None) is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("client", [AgyClient, AgySessionClient])
+@pytest.mark.parametrize(
+    ("version", "as_measured"),
+    [("1.5.18", False), ("1.6.1", False), ("1.6.2", True), ("1.6.4", True), ("1.6.10", True)],
+)
+async def test_agy_goes_on_and_hears_only_from_the_version_that_was_measured(
+    tmp_path, monkeypatch, client, version, as_measured
+):
+    more = {"reads": False} if client is AgyClient else {}
+    agy = client(launcher=["no-such-agy"], homes=tmp_path / "agy-home", **more)
+
+    async def said(_self):
+        return version
+
+    monkeypatch.setattr(client, "_version", said)
+    now = await cli_surface.checked(agy)
+    assert (now.hears, now.resumes, now.collaborates) == (as_measured, as_measured, True)
 
 
 @pytest.mark.anyio

@@ -23,8 +23,7 @@ class Settings:
     Frozen: none changes while the server runs. `allowed_origins` are the app's own addresses
     on `port` (`127.0.0.1` and `localhost`), and Vite's dev page on 5173 too where KOLONI_DEV=1.
     Among the fields with a default are the flags tests turn off (`detect_cli`,
-    `catalogue_refresh`) and the stand-ins tests give (`page_key`, `local_server`,
-    `nvidia_smi`)."""
+    `catalogue_refresh`) and the stand-ins tests give (`local_server`, `nvidia_smi`)."""
 
     port: int
     runtime_root: Path
@@ -50,7 +49,7 @@ class Settings:
     catalogue_refresh: bool = True
     # How long a search pattern may run before it is given up (app.workspace).
     search_seconds: float = 20.0
-    # The page's key for this start, given only by tests; None makes a new one.
+    # The page's key where KOLONI_PAGE_KEY gives one; None: the kept one (`app.page_key`).
     page_key: str | None = field(default=None, repr=False)
     # The model server the Models page starts, and what reads the graphics card;
     # tests give stand-ins.

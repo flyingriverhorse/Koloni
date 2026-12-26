@@ -274,6 +274,17 @@ function relayKb(messages) {
   return null
 }
 
+// write_file over a file it has not read in this answer (0.2.3): told so, it reads the file and writes it again.
+function readFirst(messages, last) {
+  if (last.role !== 'tool') return null
+  const id = String(last.tool_call_id)
+  const called = one => messages.flatMap(m => m.tool_calls ?? []).findLast(call => call.id === one)
+  if (String(last.content).startsWith('not written: '))
+    return toolCall(`${id}-read`, 'read_file', { path: JSON.parse(called(id).function.arguments).path })
+  if (!id.endsWith('-read')) return null
+  return toolCall(`${id}-first`, 'write_file', JSON.parse(called(id.slice(0, -5)).function.arguments))
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -382,6 +393,8 @@ function nextStep(all, tools = [], model = '') {
   )
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
   const last = messages.at(-1)
+  const reads = readFirst(messages, last)
+  if (reads) return reads
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
   // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY - unless,
   // as a judge reads the user's words, they asked for it again in a message of their own (0.2.1: no Not done).

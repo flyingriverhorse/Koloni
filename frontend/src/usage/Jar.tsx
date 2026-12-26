@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { heightOf, honeyOf, type JarShape, next, shapeOf, type Slosh } from './honey'
+import { heightOf, type Honey, honeyOf, type JarShape, next, pushed, shapeOf, still } from './honey'
 
 /** One jar as the shelf draws it. */
 export interface JarProps {
@@ -24,45 +24,49 @@ const BUBBLES = [
   [0.12, 0.12, 1.8],
 ]
 
-/** Draws the honey as it stands: its faces, its lit rim (the top's own line), and the bubbles under it. */
-function draw(honey: SVGGElement, jar: JarShape, { now, lean }: Slosh) {
-  honey.style.display = now > 0.4 ? '' : 'none'
-  const faces = honeyOf(jar, now, lean)
+/** Draws the honey as it stands: its faces, its lit rim (the top's own line), its film, and the bubbles under it. */
+function draw(honey: SVGGElement, jar: JarShape, is: Honey) {
+  honey.style.display = is.now > 0.4 ? '' : 'none'
+  const faces = honeyOf(jar, is)
   honey.querySelectorAll('path').forEach((path, at) => path.setAttribute('d', faces[at]))
-  const under = heightOf(jar, now) + jar.d + 4
+  const under = heightOf(jar, is.now) + jar.d + 4
   honey.querySelectorAll('circle').forEach(bubble => {
     bubble.style.opacity = Number(bubble.getAttribute('cy')) > under ? '1' : '0'
   })
 }
 
 /**
- * The honey's movement: it runs in to its level once, and sloshes as the pointer goes over its plan's jars; still, nothing
+ * The honey's movement: it runs in to its level once, and leans as the pointer goes over its plan's jars; still, nothing
  * is drawn. With reduced motion it stands at its level at once, and stays.
  */
 function useHoney(jar: JarShape, to: number) {
   const honey = useRef<SVGGElement>(null)
-  const is = useRef<Slosh>({ now: 0, lean: 0, speed: 0 })
+  const is = useRef(still(0))
   useEffect(() => {
     const g = honey.current!
     if (calm()) {
-      is.current = { now: to, lean: 0, speed: 0 }
+      is.current = still(to)
       draw(g, jar, is.current)
       return
     }
     let frame = 0
-    const step = () => {
-      const then = next(is.current, to)
-      is.current = then ?? { now: to, lean: 0, speed: 0 }
+    let last = 0
+    const step = (at: number) => {
+      // (A tab come back to goes on from where it was.)
+      const then = next(jar, is.current, to, last ? Math.min(0.05, (at - last) / 1000) : 0.016)
+      is.current = then ?? still(to)
       draw(g, jar, is.current)
+      last = then ? at : 0
       frame = then ? requestAnimationFrame(step) : 0
     }
     const stir = (event: PointerEvent) => {
-      is.current.speed += Math.max(-9, Math.min(9, event.movementX)) * 0.0011
+      is.current = pushed(is.current, event.movementX)
       frame ||= requestAnimationFrame(step)
     }
     const over = g.closest('button')
     over?.addEventListener('pointermove', stir)
-    step()
+    draw(g, jar, is.current)
+    frame = requestAnimationFrame(step)
     return () => {
       cancelAnimationFrame(frame)
       over?.removeEventListener('pointermove', stir)
@@ -81,11 +85,11 @@ function Glass({ jar, known }: { jar: JarShape; known: boolean }) {
   return (
     <>
       <path
-        className={known ? 'jar-glass' : 'jar-glass jar-unread'}
+        className={known ? 'jar-pane' : 'jar-pane jar-unread'}
         d={`M${cx - neck} ${top}C${cx - neck} ${top + 9} ${cx - s} ${top + 5} ${cx - s} ${shoulder + 3}V${floor}L${cx - s / 2} ${floor + d}H${cx + s / 2}L${cx + s} ${floor}V${shoulder + 3}C${cx + s} ${top + 5} ${cx + neck} ${top + 9} ${cx + neck} ${top}Z`}
       />
       <path
-        className="jar-edge"
+        className="jar-fold"
         d={`M${cx - s / 2} ${floor + d}V${shoulder + d}Q${cx - s / 2} ${top + 8} ${cx - neck / 2} ${top + 3}M${cx + s / 2} ${floor + d}V${shoulder + d}Q${cx + s / 2} ${top + 8} ${cx + neck / 2} ${top + 3}`}
       />
       {known && (
@@ -106,7 +110,7 @@ function Glass({ jar, known }: { jar: JarShape; known: boolean }) {
 function Mouth({ jar, large }: { jar: JarShape; large: boolean }) {
   const { cx, top, s } = jar
   const neck = s * 0.72
-  if (!large) return <ellipse className="jar-rim" cx={cx} cy={top} rx={neck} ry={4.4} />
+  if (!large) return <ellipse className="jar-mouth" cx={cx} cy={top} rx={neck} ry={4.4} />
   return (
     <>
       <path
@@ -128,7 +132,7 @@ function Label({ jar, large, big, word }: { jar: JarShape; large: boolean; big: 
   const size = !large ? 15 : big.length > 7 ? 12 : big.length > 4 ? 17 : 20
   return (
     <>
-      <rect className="jar-label" x={cx - width / 2} y={y} width={width} height={height} rx={4} />
+      <rect className="jar-tag" x={cx - width / 2} y={y} width={width} height={height} rx={4} />
       <text className="jar-big" x={cx} y={y + (large ? 20 : 15)} fontSize={size}>
         {big}
       </text>
@@ -153,6 +157,7 @@ export function Jar({ large, left, big, word, mark }: JarProps) {
         <path fill="url(#jar-front)" />
         <path fill="url(#jar-light)" />
         <path fill="url(#jar-top)" className="jar-surface" />
+        <path fill="url(#jar-front)" className="jar-film" />
         {large &&
           BUBBLES.map(([x, y, r]) => (
             <circle key={x} className="jar-bubble" cx={cx + x * s * 0.8} cy={heightOf(jar, y * 100)} r={r} />

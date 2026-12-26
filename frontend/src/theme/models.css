@@ -233,20 +233,6 @@
   width: 84px;
 }
 
-/* (The Tools page's jars are HTML and use these names too: its sizes are not this drawing's.) */
-.mp-jar .jar-glass {
-  fill: rgb(255 255 255 / 7%);
-}
-
-.mp-jar .jar-rim {
-  stroke: var(--glass);
-}
-
-.mp-jar .jar-label {
-  width: revert-layer;
-  height: revert-layer;
-}
-
 .mp-jar b {
   display: block;
   color: var(--text);

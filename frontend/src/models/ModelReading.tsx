@@ -121,7 +121,7 @@ function YourWord({
         aria-label={`Your word on ${name}`}
         aria-describedby={`${id}-note`}
         value={typed}
-        maxLength={120}
+        maxLength={240}
         placeholder="What is it good for, and what not?"
         onChange={e => {
           setTyped(e.target.value)
