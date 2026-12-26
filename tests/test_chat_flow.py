@@ -269,6 +269,7 @@ def test_a_short_failure_of_a_real_client_is_asked_again_through_the_agent(
                     "index": 0,
                     "delta": {"type": "text_delta", "text": "ok"},
                 },
+                {"type": "message_stop"},
             ),
         )
 

@@ -214,6 +214,25 @@ def brief(exc: httpx2.HTTPError) -> float | None:
     return 1.0 if isinstance(exc, httpx2.TransportError) else None
 
 
+def cut_off() -> ModelUnavailable:
+    """An answer whose connection closed before its end was said: as short as a dropped one."""
+    failed = ModelUnavailable(CUT_OFF)
+    failed.retry_in = 1.0
+    return failed
+
+
+async def event_in(data: str, lines) -> dict | None:
+    """A stream line's JSON; None where it is broken off as the last thing received (`lines` has no
+    more). ValueError for a garbled one with more after it."""
+    try:
+        return json.loads(data)
+    except ValueError:
+        with contextlib.suppress(TimeoutError):  # (a server that stalls after it: garbled)
+            if await asyncio.wait_for(anext(lines, None), 5) is None:
+                return None
+        raise
+
+
 def unavailable(text: str, exc: httpx2.HTTPError) -> ModelUnavailable:
     """A step's failure in words, as a ModelUnavailable that says how soon it may be asked again
     (`brief`)."""
@@ -570,7 +589,9 @@ class OpenAICompatClient:
                     if data == "[DONE]":
                         ended = True
                         break
-                    chunk = json.loads(data)
+                    if (chunk := await event_in(data, lines)) is None:
+                        says_ends = True  # (cut inside a line: no whole answer ends so)
+                        break
                     if chunk.get("error"):
                         # Servers report mid-stream failures (context overflow, a crashed
                         # slot) as a data chunk rather than an HTTP status.
@@ -623,11 +644,11 @@ class OpenAICompatClient:
         except ValueError as exc:
             raise ModelUnavailable(f"model server sent an unreadable stream: {exc}") from exc
         # shortcut: a stream with no finish_reason at all (some local servers) reads as whole even
-        # where it was cut; tell those by [DONE] once a server is seen to send that alone.
+        # where it was cut between two lines - also in a tool call after its name, which goes on
+        # with {} (a tool that takes nothing looks the same); tell those by [DONE] once a server
+        # is seen to send that alone.
         if says_ends and not ended:
-            broken = ModelUnavailable(CUT_OFF)
-            broken.retry_in = 1.0  # (a dropped connection, as `brief` has it)
-            raise broken
+            raise cut_off()
         # A server that keeps a cache by itself says what of the prompt it read from it.
         details = usage.get("prompt_tokens_details")
         cached = details.get("cached_tokens") if isinstance(details, dict) else None

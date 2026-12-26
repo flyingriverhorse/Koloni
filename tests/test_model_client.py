@@ -120,7 +120,7 @@ async def test_stream_cut_mid_chunk_is_model_unavailable():
     def handler(request):
         return httpx2.Response(200, content=b'data: {"choices": [{"delta": {"content": "Hel')
 
-    with pytest.raises(ModelUnavailable, match="unreadable"):
+    with pytest.raises(ModelUnavailable, match=CUT_OFF):
         await collect(client_for(handler))
 
 
@@ -371,10 +371,20 @@ async def test_a_stream_that_only_stops_is_an_answer_cut_off_where_its_server_sa
     with pytest.raises(ModelUnavailable) as cut:
         await collect(stream(half))
     assert str(cut.value) == CUT_OFF and cut.value.retry_in == 1.0
+    # broken off inside a line (seen live: "Unterminated string starting at: line 1 column 11"),
+    # also where its server never says an end
+    for came in (half, said("Half a")):
+        with pytest.raises(ModelUnavailable) as cut:
+            await collect(stream(came, 'data: {"choices": [{"del'))
+        assert str(cut.value) == CUT_OFF
+    # a garbled line in the middle is no end of the connection's
+    with pytest.raises(ModelUnavailable, match="unreadable stream"):
+        await collect(stream('data: {"choices": [{"del\n\n', half, "data: [DONE]\n\n"))
     usage = 'data: {"choices": [], "usage": {"prompt_tokens": 1}}\n\n'
     for whole in (
         [half, said(finish_reason="stop")],  # (a server that never says [DONE])
         [half, "data: [DONE]\n\n"],
+        [half, said(finish_reason="stop"), "data: [DO"],  # (nothing of the answer is missing)
         [half, usage],
         [said("Half a")],  # (a local one that says neither: nothing tells its end)
     ):
