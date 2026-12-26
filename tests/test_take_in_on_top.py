@@ -190,25 +190,30 @@ def test_a_file_saved_after_a_put_in_was_cut_off_is_told_on_the_card(
     assert "broke off half way" in card["branch"]["on_top"]  # (no button, and the true reason)
 
 
-@pytest.mark.parametrize("at", ["_kept_closed", "_undo_knows"])
+@pytest.mark.parametrize("closed", [False, True])
 def test_a_put_in_cut_off_as_its_card_was_closed_has_a_way_back(
-    make_client, wait_run, mine, monkeypatch, at
+    make_client, wait_run, mine, monkeypatch, closed
 ):
     client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
     (merge,) = merges(snap)
     held, runner = (mine / "lines.txt").read_bytes(), type(client.app.state.runner)
+    closes = runner._kept_closed
 
-    def dies(*_args):
+    def dies(*args):
+        if closed:  # (its records are closed, in one commit with what Undo has to know)
+            closes(*args)
         raise RuntimeError("cut off")
 
     with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="cut off"):
-        patch.setattr(runner, at, dies)
+        patch.setattr(runner, "_kept_closed", dies)
         press(client, merge, body=UNCOMMITTED)
     client = restarted(make_client, client)
-    if at == "_undo_knows":  # (closed: Undo is there)
+    if closed:  # (Undo is there)
         assert press(client, merge, "undo").status_code == 200
-    (card,) = merges(snap_of(client, cid))
+    snap = snap_of(client, cid)
+    (card,) = merges(snap)
     assert card["status"] == "kept" and card["commit"] is None
+    assert [one["status"] for one in snap["file_changes"]] == ["in_copy"]
     assert (mine / "lines.txt").read_bytes() == held
     assert press(client, merge, body=UNCOMMITTED).status_code == 200
 

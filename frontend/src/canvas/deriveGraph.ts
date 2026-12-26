@@ -97,6 +97,8 @@ export interface AgentData extends GroupData {
   signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
   findings: { line: string; detail: string } | null
+  /** The short name its opener gave its job; none: not named. */
+  job?: string | null
   /** What it spent, where its provider counts so: "0.45 AI credits", "2 premium requests"; none: not counted. */
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
@@ -629,6 +631,7 @@ function agentNodes(
     signStopped: agent.status === 'failed' && !!agent.sign && !!agent.error?.includes(agent.sign.text),
     findings: findingsLine(agent.findings),
     inside: 0,
+    job: agent.job,
     summary: summaryOf(shown.length, commands.length, changes.length, subs.length),
     attention: asks(agent, state),
     finished: status in ENDED,

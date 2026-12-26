@@ -5092,6 +5092,8 @@ export interface components {
             id: string;
             /** Input Tokens */
             input_tokens: number | null;
+            /** Job */
+            job?: string | null;
             /** Last Event At */
             last_event_at: string | null;
             /** List Cost */
@@ -8572,6 +8574,11 @@ export interface components {
             tier: "note" | "fact" | "preference";
             /** Unattended */
             unattended: boolean;
+            /**
+             * Ways
+             * @default []
+             */
+            ways: components["schemas"]["MemoryWay"][];
         };
         /** MemoryPatch */
         MemoryPatch: {
@@ -8582,7 +8589,7 @@ export interface components {
         };
         /**
          * MemoryProof
-         * @description What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`).
+         * @description What KOLONİ has on record of the answer a sentence was learned in (`around.Around.proof`).
          */
         MemoryProof: {
             /** Exit Code */
@@ -8616,6 +8623,29 @@ export interface components {
             path: string;
             /** Start */
             start: number | null;
+        };
+        /**
+         * MemoryWay
+         * @description One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
+         *     sentence the Orchestrator kept of them, and none of it in the model's words.
+         */
+        MemoryWay: {
+            /** Branch */
+            branch: string | null;
+            /** Change */
+            change: string | null;
+            /** Name */
+            name: string;
+            /** Place */
+            place: number | null;
+            /** Round */
+            round: number;
+            /** Score */
+            score: number | null;
+            /** Tied */
+            tied: boolean;
+            /** Why */
+            why: string | null;
         };
         /**
          * MergeBranchOut
@@ -11454,8 +11484,9 @@ export interface components {
         };
         /**
          * WorkAgent
-         * @description An agent at work in one of the project's chats. `task` and `chat` are masked, on one line
-         *     and cut, as a decision's words are (`decisions.said`).
+         * @description An agent at work in one of the project's chats. `task` (its job's name, else its task's first
+         *     line; an Orchestrator's: the user's message's) and `chat` are masked, on one line and cut, as a
+         *     decision's words are (`decisions.said`).
          */
         WorkAgent: {
             /** Chat */

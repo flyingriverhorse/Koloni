@@ -462,6 +462,13 @@ test('an Orchestrator’s own work: its answer’s last words, and its chat - it
   expect(within(row).queryByRole('button', { name: 'Open its window' })).toBeNull()
 })
 
+test('an Orchestrator’s own work says what you asked, and its chat under it', async () => {
+  server({ finished: [done('le', { name: 'Lead', depth: 0, task: 'Add titleCase' })] })
+  render(<Shown />)
+  const row = await screen.findByRole('listitem', { name: 'Orchestrator: Add titleCase' })
+  expect(row).toHaveTextContent('“Fix the login” ·')
+})
+
 test('only To-do looked at is no look at the agents’ work', () => {
   useApp.setState({ readyTab: 'todo' })
   render(<Shown />).unmount()

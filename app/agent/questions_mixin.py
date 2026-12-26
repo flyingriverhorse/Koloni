@@ -49,9 +49,10 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
-from app.teams.roles import title_of
+from app.teams.roles import list_roles, title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, plan_question
+from app.toolbox.tools_at_work import ROLE_JUST_OPENED
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -372,11 +373,25 @@ class QuestionsMixin:
         waits = (one for one in pending if (wait := self._answers.get(one)) and not wait.done())
         return next(waits, None)
 
-    def _how_said(self: "AgentRunner", message_id: str) -> str:
-        """What goes after a word of the user's into a CLI's turn: `_said_how`, `_to_say`."""
+    def _how_said(self: "AgentRunner", ctx: Ctx, message_id: str) -> str:
+        """What goes after a word of the user's into a CLI's turn: `_said_how`, `_opened_by`,
+        `_to_say`."""
         with self._factory() as session:
             word = session.get_one(Message, message_id)
-            return self._said_how(word, True) + self._to_say(session, session.get(Run, word.run_id))
+            said = self._said_how(word, True) + self._opened_by(session, ctx, word)
+            return said + self._to_say(session, session.get(Run, word.run_id))
+
+    def _opened_by(self: "AgentRunner", session: Session, ctx: Ctx, word: Message) -> str:
+        """What goes after a word of the user's sent into the answer at work: the roles that were
+        closed in this chat until it named them (`ROLE_JUST_OPENED`); "" for none, and for an agent
+        that opens none. Never on record: the message stays theirs."""
+        if ctx.depth or "spawn_agent" not in set(ctx.tools) - self._off():
+            return ""
+        at = word.created_at
+        before = self._named(session, word.run_id, at - timedelta(microseconds=1))
+        opened = self._named(session, word.run_id, at) - before
+        names = [one.name for one in list_roles(session) if one.name.casefold() in opened]
+        return "".join(f"\n\n{ROLE_JUST_OPENED.format(role=title_of(one))}" for one in names)
 
     @staticmethod
     def _said_how(word: Message, into: bool) -> str:

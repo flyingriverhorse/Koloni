@@ -458,6 +458,8 @@ def before():
     was["spawn_agent"]["function"]["parameters"]["properties"]["findings_from"] = later[
         "findings_from"
     ]
+    # And the job's name for the user (K29, 0.2.3), guide or not.
+    was["spawn_agent"]["function"]["parameters"]["properties"]["job"] = later["job"]
     return was
 
 
@@ -582,6 +584,7 @@ def test_with_a_guide_spawn_agent_lists_it_and_takes_a_provider_and_a_model():
         "tier",
         "effort",
         "findings_from",
+        "job",
     ]
     assert now["parameters"]["properties"]["tier"]["enum"] == ["fast", "balanced", "strongest"]
     assert now["parameters"]["required"] == ["role", "task"]
@@ -618,6 +621,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         "why",
         "effort",
         "findings_from",
+        "job",
         "background",
     ]
     assert "Local" not in spawn["description"] and "Free" not in str(model.tool_args[1])

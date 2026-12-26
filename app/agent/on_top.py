@@ -204,18 +204,6 @@ class OnTopMixin:
             was = {"was_in": merge.kept_in, "taken": merge.taken}
         return {"state": PUT_IN, "message": "", "since": since, "notes": notes, **was}
 
-    def _undo_knows(self: "AgentRunner", merge_id: str, payloads: list[tuple[str, dict]]) -> None:
-        """The change records the put closed (`_kept_closed`'s events), for its Undo to open."""
-        closed = [
-            one["id"]
-            for kind, one in payloads
-            if kind == "file_change.updated" and one["status"] == "merged"
-        ]
-        with self._factory() as session:
-            merge = session.get_one(Merge, merge_id)
-            merge.commit = {**(merge.commit or {}), "changes": closed}
-            session.commit()
-
     async def look_again(self: "AgentRunner", merge_id: str) -> None:
         """`_card_look`, at most once in LOOK_EVERY a card: asked for sooner, it comes by itself as
         that is over (a commit made in between is seen), once however often it was asked for."""

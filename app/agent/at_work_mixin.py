@@ -168,7 +168,7 @@ class AtWorkMixin:
         Orchestrator at its own work that may open agents (`_at_work_open`) - a CLI's too, over
         MCP; and, for the same agent as `background`, run_command's `background` and
         `quiet_minutes` where command_output and stop_command are its (`_serving_not`); and in a
-        turn whose message asked for candidates, what spawn_agent says of it (`_wish_open`)."""
+        turn whose message asked for candidates, spawn_agent's `round_why` (`_wish_open`)."""
         if self._background_offered(ctx):
             goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
@@ -796,7 +796,7 @@ class AtWorkMixin:
         unheard."""
         while lead.agent_id in self._changing:  # (an agent's note going in: right after it)
             await asyncio.sleep(0.05)
-        told = USER_TOLD.format(words=quoted(words)) + self._how_said(message_id)
+        told = USER_TOLD.format(words=quoted(words)) + self._how_said(lead, message_id)
         sent = await self._steer_sent(lead, told, kept=True)
         if isinstance(sent, Delivery):
             sent.then(lambda outcome: self._word_went(lead, message_id, words, outcome))
@@ -1305,7 +1305,7 @@ class AtWorkMixin:
         return name, said, note
 
     def _nudge(self: "AgentRunner", ctx: Ctx, words: str) -> None:
-        """`words` follow the agent's last message in what it sees from its next step on."""
+        """`words` follow the agent's last message (or its task) in what its next steps see."""
         with self._factory() as session:
             last = session.scalar(
                 select(Message.id)

@@ -50,18 +50,30 @@ class ChatRowsMixin:
         """`_forget_turn`: the turn's picks let go, and its candidates' wish where it opened none
         (`chat_candidates.ends`) - unless a later turn of the chat has begun meanwhile."""
         chat_candidates.ends(self, run_id)
-        if cid is not None and self._wish_turns.get(cid) == run_id:
-            del self._wish_turns[cid]
+        if cid is not None:
+            chat_candidates.read(self, cid, run_id)
+            if self._wish_turns.get(cid) == run_id:
+                del self._wish_turns[cid]
 
     def _wish_turn(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent's turn is one whose message asked for candidates."""
         return self._wish_turns.get(ctx.cid) == ctx.run_id
 
     def _wish_open(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether spawn_agent's `ways` is this agent's: the Orchestrator at its own work, in a turn
-        whose message asked for candidates (`_wish_turn`) - never a sub-agent, an answer, a
-        discussion, nor another turn."""
+        """Whether the wish is this agent's: the Orchestrator at its own work, in a turn whose
+        message asked for candidates (`_wish_turn`) - never a sub-agent, an answer, a discussion,
+        nor another turn."""
         return self._wish_turn(ctx) and self._at_work_open(ctx)
+
+    def _wish_told(self: "AgentRunner", ctx: Ctx, has: set[str]) -> str:
+        """What the wish asks of this answer now, in its own words (`chat_candidates.told`): after
+        the user's words of the turn, where a CLI's session takes notice (`_to_say`), or - nobody
+        wrote, a report woke it - at the end of its instructions. "" for any other agent. Read
+        anew at each step: it changes as they are opened and as a round ends."""
+        if "spawn_agent" not in has or not self._wish_open(ctx):
+            return ""
+        said = chat_candidates.told(self, ctx)
+        return f"\n\n{chat_candidates.THIS_ANSWER.format(said=said)}" if said else ""
 
     def _wish_read(self: "AgentRunner", ctx: Ctx) -> None:
         """Before an answer's tools are made: where it is about to read the round of an `/evolve`
@@ -88,7 +100,8 @@ class ChatRowsMixin:
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
         the same checks (`chat_candidates.refused`), the same wish; said in the chat. The model is
-        told what the wish asks of it (`told`): a CLI's tools stay as they were at its start.
+        told what the wish asks of it (`told`): a CLI's tools stay as they were at its start. Where
+        a round is open - the user's own command started it, say - it is told the same again.
         ToolError, in words for the user, where it cannot start."""
         kind, count = args.get("kind"), args.get("count")
         if kind not in ("candidates", "evolve"):
@@ -96,13 +109,15 @@ class ChatRowsMixin:
         if count is not None and (type(count) is not int or count < 2):
             raise ToolError("count: a whole number, 2 or more")
 
-        def one_open() -> None:
-            """ToolError where a round is open in this answer, with what it waits for."""
-            if chat_candidates.of_run(self, ctx.run_id) is not None:
-                now = chat_candidates.told(self, ctx) or "wait for its report"
-                raise ToolError(f"a round is open in this answer already: {now}")
+        def one_open() -> str | None:
+            """That a round is open in this answer, with what it asks now; None: none is."""
+            if chat_candidates.of_run(self, ctx.run_id) is None:
+                return None
+            now = chat_candidates.told(self, ctx) or "wait for its report"
+            return f"The round is open in this answer already: {now}."
 
-        one_open()
+        if already := one_open():
+            return already
 
         def looked() -> str | None:
             """Why not. Blocking: it reads git."""
@@ -114,7 +129,8 @@ class ChatRowsMixin:
 
         if why := await asyncio.to_thread(looked):
             raise ToolError(why)
-        one_open()  # (one more call of the same step may have started it meanwhile)
+        if already := one_open():  # (one more call of the same step may have started it meanwhile)
+            return already
         chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
         with self._factory() as session:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)

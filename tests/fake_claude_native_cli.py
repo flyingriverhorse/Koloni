@@ -128,6 +128,7 @@ record = {
     "init": None,
     "interrupted": False,
     "env_tool_wait": os.environ.get("MCP_TOOL_TIMEOUT"),
+    "env_descriptions": os.environ.get("CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH"),
     "git_ceiling": os.environ.get("GIT_CEILING_DIRECTORIES"),
     "git_config": os.environ.get("GIT_CONFIG_PARAMETERS"),
     "canary": os.environ.get("KOLONI_CANARY_KEY"),  # (101's planted test key)

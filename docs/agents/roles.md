@@ -10,8 +10,8 @@ work is a separate job for that role, or when a big job splits into independent 
 steer it in three ways:
 
 - **Name a role in your message**: "have the Reviewer look at it".
-- **Switch a role off** on its card. The Orchestrator then opens it only in a chat where you name it, in a message or in your
-  answer to its question. Named once, it stays open in that chat, and in no other. Say "do not use it any more" and the
+- **Switch a role off** on its card. The Orchestrator then opens it only in a chat where you name it, in a message (one you
+  send into a running answer too) or in your answer to its question. Named once, it stays open in that chat, and in no other. Say "do not use it any more" and the
   Orchestrator closes it there again, until you next name it.
   To say it for every chat of the project, say so: "in this project never use the Translator". Switching it off after you
   named it closes it there too. A name in text you pasted does not count.

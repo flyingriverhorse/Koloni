@@ -102,6 +102,7 @@ from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
     ASKED_OUTSIDE,
+    GIT_BEGAN,
     GIT_JUDGED,
     GIT_ON_BRANCH,
     GIT_UNREAD,
@@ -1573,7 +1574,7 @@ class AgentRunner(
                 else set()
             )
             # (Where it is told it is not on it: after where it stopped - one opened from an
-            # earlier turn has no message of its own yet, and `_nudge` would put it last.)
+            # earlier turn has no message of its own yet for `_nudge` to put it after.)
             at = session.scalar(
                 select(Message.id)
                 .where(Message.agent_id == earlier, Message.role == "assistant")
@@ -1814,7 +1815,8 @@ class AgentRunner(
         said_of_git = NO_GIT
         if copy and copy.branch:
             looks = GIT_UNREAD if ctx.own_check else GIT_JUDGED
-            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks
+            began = GIT_BEGAN if copy.snapshot_sha else ""
+            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks + began
         return (
             "\n\n"
             + IN_A_COPY.format(
@@ -2115,6 +2117,9 @@ class AgentRunner(
                     if merged is not None and change.path not in merged:
                         change.status = "discarded"  # (P2: not in what git took)
                     change.decided_at = now()
+                if (merge.commit or {}).get("state") == on_top.PUT_IN:  # (what its Undo opens)
+                    closed_ids = [one.id for one in changes if one.status == "merged"]
+                    merge.commit = {**(merge.commit or {}), "changes": closed_ids}
             session.commit()
             applied = merge.status == "applied"
             payloads = [("merge.updated", merge_out(merge))] + [
@@ -2592,7 +2597,7 @@ class AgentRunner(
             ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
-            raise _GateRefused(refused_by_rule(judged, command))
+            raise _GateRefused(refused_by_rule(judged, command), judged)
         args = {"command": command, "cwd": "."}
         status, said = await self.commands.run(
             ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
@@ -2612,6 +2617,8 @@ class AgentRunner(
             )
             if ran is None:
                 return None, "", said, None
+            if ran.status == "refused":  # (what it names moved since it was looked at: K3)
+                raise _GateRefused(said, ran.judged or {})
             return (
                 ran.exit_code if ran.status == "exited" else None,
                 ran.output or "",
@@ -3304,7 +3311,7 @@ class AgentRunner(
                 "it again, in smaller parts if it was long"
             )
         args = parse_arguments(request.arguments)
-        self._review_refuses(ctx, request.name)  # (a plan's candidate only reads)
+        self._review_refuses(ctx, request.name, args)  # (a plan's candidate only reads)
         # The turn's canary, looked for before anything is asked or run. (Its output is not
         # looked at: reading the environment is no sending out, and the key is hidden there as any
         # secret is.)

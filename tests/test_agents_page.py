@@ -454,7 +454,10 @@ def test_kolonis_own_message_names_no_role_nor_does_an_odd_close_role_stop_the_c
         session.commit()
         assert SpawnMixin._said_in_chat(session, first) == {}
         said = "KOLONİ is fine, use the Translator"
-        session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=said))
+        theirs = Run(conversation_id=cid, status="completed", by_user=True)
+        session.add(theirs)
+        session.flush()
+        session.add(Message(conversation_id=cid, run_id=theirs.id, role="user", content=said))
         call = {"run_id": first, "agent_id": snap["agents"][0]["id"], "provider_call_id": "x"}
         call["message_id"] = snap["messages"][-1]["id"]
         call |= {"name": "close_role", "status": "succeeded", "ended_at": now()}

@@ -264,6 +264,20 @@ def test_child_runs_with_a_clean_context_and_its_report_returns(make_client, wai
     assert snap["messages"][-1]["content"] == "The reviewer is happy."
 
 
+def test_the_name_given_a_job_is_kept_for_the_user(make_client, wait_run, project_dir):
+    """K29: optional - nothing is refused for it, a long one is cut."""
+    names = ["Add titleCase\nwith a test", " ", 7, "x" * 80]
+    asked = [
+        call("spawn_agent", {"role": "Scout", "task": "look", "job": name}, f"s{n}")
+        for n, name in enumerate(names)
+    ]
+    client, _model = make_client({"Lead": [step(*asked), text("ok")], "Scout": [text("seen")] * 4})
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    jobs = {agent["job"] for agent in snap["agents"] if agent["depth"]}
+    assert jobs == {"Add titleCase with a test", None, "x" * 57 + "..."}
+
+
 def test_child_tools_are_the_intersection(make_client, wait_run, project_dir):
     client, model = make_client(
         [
