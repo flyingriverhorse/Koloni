@@ -7,8 +7,9 @@ run_command tile, asked about as the place's rules say; what one writes in anoth
 import logging
 from typing import TYPE_CHECKING
 
-from app.agent import asks_open, candidates_plans
+from app.agent import candidates_plans
 from app.agent.ctx import Ctx
+from app.agent.planning_mixin import GIT_READS, PLAN_READS
 from app.teams.roles import DIAGRAM, WRITE, builtin_name
 from app.toolbox.tools import ToolError
 
@@ -35,13 +36,12 @@ class ReviewMixin:
             and not any(tool in role.tools for tool in (*WRITE, *DIAGRAM))
         )
 
-    def _review_refuses(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
+    def _review_refuses(self: "AgentRunner", ctx: Ctx, tool: str, args: dict) -> None:
         """A plan's candidate calls only what it may (`candidates_plans.refuses`): any other tool
         is refused by raising ToolError. Calls of any other agent pass - but in an answer whose
         plan waits for the user's word (`PlanningMixin._plan_holds`): it only reads."""
         if refused := candidates_plans.refuses(self, ctx, tool):  # (a plan's candidate)
             raise ToolError(refused)
-        if held := self._plan_holds(
-            ctx, tool, asks_open.WHILE_ASKED | {"agree_first", "update_plan"}
-        ):
+        reads_git = tool == "git" and args.get("action") in GIT_READS
+        if not reads_git and (held := self._plan_holds(ctx, tool, PLAN_READS)):
             raise ToolError(held)

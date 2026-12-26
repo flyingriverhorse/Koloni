@@ -6,6 +6,7 @@ plan goes on (`Conversation.plan_first`). It turns nothing off: that is the user
 from datetime import date
 from typing import TYPE_CHECKING
 
+from app.agent import asks_open, candidates_plans
 from app.agent.ctx import Ctx
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Conversation, Run
@@ -26,6 +27,16 @@ HELD = (
     "refused: your plan waits for the user's word on its card, and nothing changes or starts "
     "before it. End your answer now."
 )
+# What such an answer may still call: KOLONİ's tools that only read - with git, its actions that do
+# -, each with its own cards and rules as ever, and the plan's own two. A list of what it may use:
+# a tool added later is not in it unasked.
+PLAN_READS = asks_open.WHILE_ASKED | {
+    *candidates_plans.OWN_READS,
+    *candidates_plans.WEB_READS,
+    *("command_output", "view_image", "browser_read", "browser_console", "browser_screenshot"),
+    *("agree_first", "update_plan"),
+}
+GIT_READS = frozenset({"status", "log", "pr_comments"})
 # agree_first or try_ways in an answer that is none to a message of the user's.
 NOT_ASKED = (
     "{tool} is not for this answer: it is for the user's own message, and they wrote none now. Go "
@@ -119,5 +130,8 @@ class PlanningMixin:
         return SPEC_ON + SPEC_AND_PLAN.format(today=date.today().isoformat())
 
     def _plan_holds(self: "AgentRunner", ctx: Ctx, tool: str, reads: frozenset[str]) -> str | None:
-        """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card."""
+        """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.
+        shortcut: a CLI's call sent before agree_first in the same step is made - each reaches
+        KOLONİ alone and is run as it comes (`ToolServer._call`), so none is known to be the
+        plan's; hold a CLI's changing calls back a moment if that is seen to matter."""
         return HELD if ctx.run_id in self._plan_waits and tool not in reads else None
