@@ -7,6 +7,7 @@ import { isReadyCard } from '../agents/teamRun'
 import type { Message, Question } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { drawn } from './checked'
+import { shortWords } from './planText'
 import { questionLine } from './questionNote'
 import { waitingOf } from './waiting'
 
@@ -72,7 +73,7 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
     const { who, said } = questionLine(conv, last)
     return `${who}: ${said}`
   }
-  return firstLine(last?.content ?? '')
+  return firstLine(shortWords(last?.content ?? ''))
 }
 
 // KOLONİ's line, in an old chat (from before Checked was removed), on a whole suite that failed after the answer (the

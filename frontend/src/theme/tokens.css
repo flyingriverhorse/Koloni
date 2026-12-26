@@ -61,14 +61,23 @@
   --file-vid: #2b5867;
   --file-link: #385c49;
   --file-other: var(--muted);
-  /* The memory's comb: honey from new to old, what is written on it, and the wax round it (contrast.test.ts). */
-  --honey-new: #f7be54;
-  --honey-old: #be7e28;
-  --honey-ink: #1d1304;
-  --honey-lid: #fffdf6;
-  --comb-ground: #fbf3e1;
-  --comb-wall: #c9b68f;
-  --comb-wax: #e6dcc8;
+  /* The memory's hive (contrast.test.ts): the ground it hangs before, what is written on it with its shadow, its
+     buttons' ground, the lights - learned, yours, look again - with their edge, and the line to one it goes
+     with; and flat, the comb's ground, its cells, their walls and the empty wax. (The lights: solid.ts too.) */
+  --hive-ground: #ecdfc4;
+  --hive-ink: #1f1303;
+  --hive-ink-none: #241704;
+  --hive-shade: #fff3d8;
+  --hive-tool: rgba(255, 248, 234, 0.8);
+  --light-new: #ffce52;
+  --light-yours: #fff3da;
+  --light-look: #ff4a1c;
+  --light-edge: #8a6a30;
+  --light-tie: #1f74d8;
+  --comb-ground: #efe7d6;
+  --comb-cell: #fffdf7;
+  --comb-wall: #8a6a30;
+  --comb-wax: #d9cdb4;
   --canvas-dot: #dcd1bd;
   /* Coloured code (slice 42a): from the palette's earth, honey and green, each read at 4.5 on a
      plain, an added and a removed line (contrast.test.ts). */
@@ -78,6 +87,12 @@
   --code-comment: #6e604a;
   --code-title: #275d8b;
   --code-attr: #7a4f0b;
+  /* The Chats page's comb: its ground, the empty wax, and the honey of a chat at work with what is written on it. */
+  --chats-ground: #fbf3e1;
+  --chats-wax: #e6dcc8;
+  --chats-honey: #f7be54;
+  --chats-honey-deep: #be7e28;
+  --chats-ink: #1d1304;
   --radius: 8px;
   --radius-lg: 14px;
   --shadow-sm: 0 0 0 1px var(--border);
@@ -149,9 +164,19 @@
   --file-doc: #e3907f;
   --file-vid: #7fb8cc;
   --file-link: #7fae92;
-  --honey-lid: #fbe9c0;
-  --comb-ground: #161a21;
-  --comb-wall: #6b5228;
+  --hive-ground: #070b16;
+  --hive-ink: #fff6df;
+  --hive-ink-none: #98a0ae;
+  --hive-shade: rgba(0, 0, 0, 0.73);
+  --hive-tool: rgba(10, 14, 26, 0.69);
+  --light-new: #ffb52e;
+  --light-yours: #fff3da;
+  --light-look: #ff4a1c;
+  --light-edge: #8a6a30;
+  --light-tie: #4aa3ff;
+  --comb-ground: #0e1116;
+  --comb-cell: #161a21;
+  --comb-wall: #8a6a30;
   --comb-wax: #232833;
   --canvas-dot: #262c36;
   --code-keyword: #d79ac0;
@@ -160,6 +185,8 @@
   --code-comment: #a89a83;
   --code-title: #8fbce6;
   --code-attr: #e3b25a;
+  --chats-ground: #161a21;
+  --chats-wax: #232833;
   --shadow-md: 0 0 0 1px var(--border), 0 10px 30px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 0 0 1px var(--border-strong), 0 24px 50px rgba(0, 0, 0, 0.5);
   color-scheme: dark;

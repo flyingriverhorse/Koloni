@@ -1,0 +1,863 @@
+/* The Memory page: its head, the hive of what the project learned, what is read beside it, and your rules. */
+.memory-page > * {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+/* On a wide window the page stands still: what is longer than it scrolls by itself, one thing at a time. */
+@media (min-width: 861px) {
+  .memory-page:has(> [role='tabpanel']) {
+    overflow: hidden;
+  }
+
+  .memory-page > * {
+    flex: none;
+  }
+
+  .memory-page > .memory-learned,
+  .memory-page > .memory-scroll {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .memory-scroll {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+.memory-learned {
+  display: flex;
+  flex-direction: column;
+}
+
+.memory-learned > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.memory-learned[hidden] {
+  display: none;
+}
+
+.memory-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.memory-top h2 {
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+}
+
+.memory-search {
+  flex: 1 1 260px;
+  max-width: 420px;
+  margin-left: auto;
+}
+
+.memory-search .input {
+  width: 100%;
+}
+
+.memory-add {
+  border-color: transparent;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-weight: var(--weight-title);
+}
+
+.memory-add:hover:not(:disabled) {
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* The tabs' line, More at its end. */
+.memory-bar {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.memory-bar .tabs {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.memory-bar .tab[aria-selected='true'] {
+  font-weight: var(--weight-title);
+}
+
+/* (How many it holds, not something that waits.) */
+.memory-bar .tab:first-child .memory-badge {
+  color: inherit;
+  font-size: inherit;
+}
+
+.memory-more {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+.memory-more {
+  color: var(--muted);
+}
+
+.memory-more:hover {
+  background: var(--hover);
+}
+
+.memory-found-none {
+  display: contents;
+}
+
+.memory-found-line > [role='status'] {
+  flex: 1 0 100%;
+  color: var(--text);
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+}
+
+.memory-found-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: var(--text-body);
+}
+
+.memory-older {
+  align-self: center;
+}
+
+.memory-subject {
+  flex: 0 1 260px;
+}
+
+.memory-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 760px;
+}
+
+/* (The heading over a box says what it is: its label is for a screen reader.) */
+.memory-rules .memory-form {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.memory-rules .memory-form > .field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The hive, and beside it what is read. */
+.learned {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 28px;
+}
+
+/* (It holds what is said for a moment at the window's foot.) */
+.learned > [role='status'] {
+  position: absolute;
+}
+
+.learned-hive {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* (`clip`: a cell that takes the focus out of sight must not scroll the hive away; it turns there.) */
+.hive {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  border-radius: var(--radius-lg);
+}
+
+.hive-solid {
+  background: var(--hive-ground);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.hive-held,
+.hive-held * {
+  cursor: grabbing;
+}
+
+.hive-flat {
+  background: var(--comb-ground);
+}
+
+.hive-canvas,
+.hive-flat > svg,
+.hive-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hive-canvas {
+  pointer-events: none;
+}
+
+/* (Not seen until it is known where it stands.) */
+.hive-over > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+.hive-cell {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.hive-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
+}
+
+.hive-name,
+.hive-count {
+  overflow: hidden;
+  color: var(--hive-ink);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  text-shadow:
+    0 0 2px var(--hive-shade),
+    0 0 3px var(--hive-shade),
+    0 1px 4px var(--hive-shade);
+  white-space: nowrap;
+}
+
+/* (`!important` over where it is drawn: a press on a name is one on its cell.) */
+.hive-name,
+.hive-count {
+  pointer-events: none !important;
+}
+
+/* (Too long, a path keeps its end: that is what tells two folders apart.) */
+.hive-name-path {
+  direction: rtl;
+}
+
+.hive-name-none {
+  color: var(--hive-ink-none);
+  font-weight: var(--weight-body);
+}
+
+.hive-flat .hive-name,
+.hive-flat .hive-count {
+  color: var(--text);
+  text-shadow: none;
+}
+
+.hive-flat .hive-name-none {
+  color: var(--muted);
+}
+
+.hive-light {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.hive-light-lit {
+  box-shadow: 0 0 0 2.5px var(--text);
+}
+
+.hive-over > .hive-tip {
+  z-index: 1;
+  max-width: 270px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-note);
+  line-height: 1.4;
+  opacity: 1;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 14px));
+}
+
+.hive-over > .hive-tip-low {
+  transform: translate(-50%, 16px);
+}
+
+.hive-tools {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 18px;
+  background: var(--hive-tool);
+  color: var(--hive-ink);
+  font-size: var(--text-note);
+  cursor: default;
+}
+
+.hive-turn {
+  bottom: 10px;
+  left: 50%;
+  padding: 0 4px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.hive-zoom {
+  right: 12px;
+  bottom: 12px;
+  flex-direction: column;
+  gap: 0;
+  border-radius: 9px;
+}
+
+.hive-tools button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-title);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hive-tools button:hover:enabled {
+  background: var(--hover);
+}
+
+.hive-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Flat: the comb. */
+.comb-wax {
+  fill: none;
+  stroke: var(--comb-wax);
+}
+
+.comb-wall {
+  fill: var(--comb-cell);
+  stroke: var(--comb-wall);
+  stroke-width: 2.2;
+}
+
+.comb-none .comb-wall {
+  fill: none;
+  stroke: var(--comb-wax);
+}
+
+.comb-on .comb-wall,
+.comb-over .comb-wall {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.comb-dim,
+.hive-over > .hive-name-dim {
+  filter: opacity(0.65);
+}
+
+#comb-glow stop {
+  stop-color: var(--light-new);
+}
+
+.comb-light {
+  fill: var(--light-new);
+  stroke: var(--light-edge);
+  stroke-width: 1.2;
+}
+
+.comb-yours {
+  fill: var(--light-yours);
+}
+
+.comb-look {
+  fill: var(--comb-cell);
+  stroke: var(--light-look);
+  stroke-width: 2.6;
+}
+
+.comb-away {
+  fill: var(--border-strong);
+}
+
+.comb-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.2;
+}
+
+.comb-thread,
+.comb-thread-case {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.comb-thread-case {
+  stroke: var(--comb-ground);
+  stroke-width: 6;
+  opacity: 0.8;
+}
+
+.comb-thread {
+  stroke: var(--light-tie);
+  stroke-width: 2.4;
+  stroke-dasharray: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .comb-thread {
+    animation: comb-thread 0.5s ease-out backwards;
+  }
+}
+
+@keyframes comb-thread {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.hive-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin: 10px 2px 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.hive-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A sentence’s light beside its words. (Not `.light`: React Flow puts that on the canvas.) */
+.bead {
+  flex: none;
+  width: 11px;
+  height: 12px;
+  background: var(--light-edge);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+.bead-learned::before {
+  display: block;
+  height: 10px;
+  margin: 1px;
+  background: var(--light-new);
+  clip-path: inherit;
+  content: '';
+}
+
+/* (A diamond: what is yours differs by its shape too.) */
+.bead-yours {
+  width: 9px;
+  height: 9px;
+  margin: 0 1px;
+  border: 1px solid var(--light-edge);
+  background: var(--light-yours);
+  clip-path: none;
+  transform: rotate(45deg);
+}
+
+.bead-look {
+  height: 11px;
+  border: 3px solid var(--light-look);
+  border-radius: 50%;
+  background: none;
+  clip-path: none;
+}
+
+.bead-away {
+  background: var(--border-strong);
+}
+
+.bead-tie {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--light-tie);
+  clip-path: none;
+}
+
+/* What is read: one thing at a time, the one part of the page that scrolls. */
+.reading {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 22px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+/* (A flex column would squeeze its parts before it scrolls.) */
+.reading > * {
+  flex: none;
+}
+
+.reading h3 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.reading h3:focus {
+  outline: none;
+}
+
+/* (After what the search found.) */
+.reading > .visually-hidden + .muted {
+  margin-top: 14px;
+}
+
+.reading .sentence-title {
+  font-weight: var(--weight-strong);
+  text-wrap: pretty;
+}
+
+.reading h4 {
+  margin: 20px 0 6px;
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.reading > .memory-form,
+.reading > .sentence-edit {
+  margin-bottom: 18px;
+}
+
+.reading-back {
+  align-self: flex-start;
+  margin: -4px 0 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-note);
+  cursor: pointer;
+}
+
+.reading-back:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.reading > .reading-one {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.reading-foot {
+  position: sticky;
+  bottom: -22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: auto -24px -22px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.sentence-used {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.sentence-rows {
+  margin: 14px -10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sentence-rows:empty {
+  display: none;
+}
+
+h4 + .sentence-rows {
+  margin-top: 0;
+}
+
+.sentence-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 0 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sentence-row:hover {
+  background: var(--accent-soft);
+}
+
+.sentence-row > .bead {
+  justify-self: center;
+  align-self: center;
+}
+
+.sentence-row > .sentence-facts {
+  grid-column: 2;
+}
+
+.sentence-say {
+  font-size: var(--text-body);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sentence-facts {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+  overflow-wrap: anywhere;
+}
+
+.sentence-facts.sentence-look,
+.sentence-edit .sentence-look {
+  color: var(--warn);
+}
+
+/* One to look at again, before anything else. */
+.sentence-ask {
+  margin: 0 10px 12px;
+  padding: 13px 16px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.sentence-ask > b {
+  display: block;
+  color: var(--warn);
+  font-size: var(--text-note);
+  font-weight: var(--weight-title);
+}
+
+.sentence-ask > .sentence-say {
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-heading);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sentence-ask > .sentence-do {
+  margin-top: 10px;
+}
+
+.sentence-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reading .alert {
+  margin-top: 8px;
+}
+
+.sentence-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.sentence-tried {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-body);
+}
+
+.sentence-tried > li {
+  position: relative;
+  padding: 3px 0 3px 26px;
+  overflow-wrap: anywhere;
+}
+
+.sentence-tried > li::before {
+  position: absolute;
+  left: 4px;
+  content: '•';
+  color: var(--muted);
+}
+
+.sentence-tried > .tried-bad {
+  color: var(--muted);
+}
+
+.sentence-tried > .tried-bad::before {
+  content: '✕';
+  color: var(--warn);
+}
+
+.sentence-tried > .tried-ok::before {
+  content: '✓';
+  color: var(--ok);
+}
+
+.sentence-more {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  font-size: var(--text-body);
+}
+
+.sentence-more > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0 12px;
+}
+
+.sentence-more dt {
+  color: var(--muted);
+}
+
+.sentence-more dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sentence-more p {
+  margin: 4px 0 0;
+}
+
+.sentence-connected {
+  margin-bottom: 18px;
+}
+
+.keeps-lines {
+  white-space: pre-line;
+}
+
+.memory-toast {
+  position: fixed;
+  bottom: 26px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  gap: 16px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 9px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-body);
+  transform: translateX(-50%);
+}
+
+.memory-toast button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-title);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .memory-page {
+    padding: 18px 14px;
+  }
+
+  .memory-search {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .memory-add {
+    margin-left: auto;
+  }
+
+  .memory-bar .tabs {
+    gap: 4px 14px;
+  }
+
+  .memory-more {
+    padding-inline: 4px 0;
+  }
+}
+
+/* A narrow window: the page scrolls as any other, the hive on top. */
+@media (max-width: 860px) {
+  .learned {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: 16px;
+  }
+
+  .hive {
+    flex: none;
+    height: 330px;
+  }
+
+  .reading {
+    overflow: visible;
+  }
+
+  .memory-learned > * {
+    flex: none;
+  }
+}

@@ -521,7 +521,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
-            if preference_words.held(session, project, said):
+            if preference_words.held(session, project, said, scope):
                 return ALREADY_KEPT.format(line=quoted(said))
             noted_by = {
                 "provider_name": ctx.provider,

@@ -167,3 +167,6 @@ export function approvedPlan(message: string): { said: string; plan: string } | 
   const all = (planSteps(plain)?.length ?? 0) + under(ADDED) // (as its button counted them)
   return { said: out ? `Approved the plan: ${all - out} of ${all} steps` : 'Approved the plan', plan }
 }
+
+/** A message's words where only the first of them are shown (the canvas's You box, Recent, a change's heading). */
+export const shortWords = (message: string) => approvedPlan(message)?.said ?? message

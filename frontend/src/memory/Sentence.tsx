@@ -2,116 +2,85 @@ import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import type { MemoryRecord } from '../api/types'
 import { useApp } from '../state/store'
-import { daysOld, kindOf } from './combLayout'
-import { CellMark } from './Comb'
 import {
+  alsoSaid,
   checkedHow,
   connectedBy,
   day,
+  learnedBy,
   nameOf,
+  notGiven,
   ordersSaid,
+  placeSaid,
   proofFiles,
   proofTest,
   rowId,
-  saidOf,
+  rowSaid,
   sayId,
   summariser,
+  triedLines,
   triedSays,
 } from './memoryText'
+import { type connectedOf, glow, daysOld, kindOf } from './places'
 import { Evidence } from './RecordCard'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 import type { Draft } from './useDrafts'
 
-interface Props {
-  record: MemoryRecord
-  /** Of the open one: the sentences connected to it, the nearest first. */
-  connected?: MemoryRecord[]
-  open: boolean
-  /** Your correction of it, while its form is open. */
-  draft?: Draft
-  now: number
-  onOpen: (id: string) => void
-  /** The row is pointed at, or left (null): its cell in the comb lights up. */
-  onLit: (id: string | null) => void
-  /** Each throws ApiError with the server's reason. */
+/** What can be done with a sentence; each that asks the server throws ApiError with its reason. */
+export interface Doing {
   onCorrect: (id: string, changes: { text: string; about: string | null }) => Promise<void>
   /** Opens the form, or closes it. */
-  onEdit: () => void
-  onDraft: (to: Partial<Draft>) => void
+  onEdit: (record: MemoryRecord) => void
+  onDraft: (id: string, to: Partial<Draft>) => void
   onRemove: (id: string) => Promise<void>
   onStillTrue: (id: string) => Promise<void>
-  onOpenChat?: (id: string) => void
-  /** Opens the row of a connected sentence. */
-  onGo: (id: string) => void
 }
 
-/** One line of what stands behind a sentence; none where there is nothing to say. */
-function Said({ name, children }: { name: string; children: ReactNode }) {
-  if (!children) return null
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd>{children}</dd>
-    </div>
-  )
-}
-
-/** The lines a sentence rests on, how the agent looked at them, and who changed the file last. */
-function Lines({ record }: { record: MemoryRecord }) {
-  const change = record.last_change
+/** Still true (of one to look at), Correct and Remove, and why one of them was refused. */
+function Actions({ record, editing, on }: { record: MemoryRecord; editing: boolean; on: Doing }) {
+  const { busy, error, ask } = useAsk()
+  // (A list of buttons read aloud says of which sentence each is.)
+  const of = (does: string) => `${does}: ${nameOf(record)}`
   return (
     <>
-      <Evidence record={record} />
-      {record.checked_how && <p className="muted">{checkedHow(record.checked_how)}</p>}
-      {change && (
-        <p className="muted">
-          last changed by {titleOf(change.agent_name)}, {day(change.at)}
-        </p>
+      <div className="sentence-do" role="group" aria-label="What to do with it">
+        {kindOf(record) === 'look' && (
+          <button
+            type="button"
+            className="btn btn-small btn-primary"
+            aria-label={of('Still true')}
+            disabled={busy}
+            onClick={() => void ask(() => on.onStillTrue(record.id))}
+          >
+            Still true
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn-small"
+          aria-label={of('Correct')}
+          aria-expanded={editing}
+          disabled={busy}
+          onClick={() => on.onEdit(record)}
+        >
+          Correct
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          aria-label={of('Remove')}
+          disabled={busy}
+          onClick={() => void ask(() => on.onRemove(record.id))}
+        >
+          Remove
+        </button>
+      </div>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
       )}
     </>
-  )
-}
-
-/** What stands behind a sentence: what was tried, KOLONİ's own record of that answer, its lines, its chat. */
-function Behind({
-  record,
-  connected = [],
-  onOpenChat,
-  onGo,
-}: Pick<Props, 'record' | 'connected' | 'onOpenChat' | 'onGo'>) {
-  const chat = useApp(s => s.conversations.find(one => one.id === record.conversation_id))
-  return (
-    <dl className="sentence-more">
-      <Said name={triedSays(record)}>{record.detail && <span className="keeps-lines">{record.detail}</span>}</Said>
-      <Said name="Checked with">{record.proof && proofTest(record.proof)}</Said>
-      <Said name="Changed then">{record.proof && proofFiles(record.proof)}</Said>
-      <Said name="Subject">{record.about ?? 'none: another agent only finds it by looking it up'}</Said>
-      <Said name="Rests on">{record.source && <Lines record={record} />}</Said>
-      <Said name="Written by">{record.origin === 'auto' && summariser(record)}</Said>
-      <Said name="From">
-        {chat && onOpenChat ? (
-          <button type="button" className="link-btn" onClick={() => onOpenChat(chat.id)}>
-            {chat.title}
-          </button>
-        ) : (
-          chat?.title
-        )}
-      </Said>
-      <Said name="Connected to">
-        {connected.length > 0 && (
-          <ul className="sentence-connected">
-            {connected.map(other => (
-              <li key={other.id}>
-                <button type="button" className="link-btn" title={other.text} onClick={() => onGo(other.id)}>
-                  {nameOf(other)}
-                </button>
-                , {connectedBy(record, record.connected.find(one => one.id === other.id)!.why)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Said>
-    </dl>
   )
 }
 
@@ -131,14 +100,14 @@ export function CorrectForm({
 }: {
   record?: MemoryRecord
   draft: Draft
-  onDraft: Props['onDraft']
-  onSave?: Props['onCorrect']
+  onDraft: (to: Partial<Draft>) => void
+  onSave?: Doing['onCorrect']
   onCancel: () => void
 }) {
   const { busy, error, ask } = useAsk()
   const id = useId()
   const box = useRef<HTMLTextAreaElement>(null)
-  // It takes the focus as it opens - not from another box, as when a search that hid its row is emptied.
+  // It takes the focus as it opens - not from another box.
   useEffect(() => {
     if (document.activeElement?.matches('input, textarea')) return
     box.current?.focus()
@@ -196,7 +165,7 @@ export function CorrectForm({
         <button type="button" className="btn btn-small" disabled={busy} onClick={onCancel}>
           {record ? 'Cancel' : 'Close'}
         </button>
-        {record && <span className="muted memory-hint">Saved, it is yours: no agent replaces it.</span>}
+        {record && <span className="muted memory-hint">Once saved, it is yours: no agent replaces it.</span>}
       </div>
       {error && (
         <div role="alert" className="alert">
@@ -207,69 +176,235 @@ export function CorrectForm({
   )
 }
 
-/** One sentence of the list: what it says, a plain line on it, and what can be done about it in one click. */
-export function Sentence({ record, connected, open, draft, now, onOpen, onLit, ...on }: Props) {
-  const { busy, error, ask } = useAsk()
+/** One sentence in a list: what it says, its place, and whose it is. */
+export function Row({
+  record,
+  place,
+  now,
+  onOpen,
+  onLit,
+}: {
+  record: MemoryRecord
+  /** Said where the list is of more places than one. */
+  place: string | null
+  now: number
+  onOpen: (id: string) => void
+  /** The row is pointed at, or left (null): its light is marked in the hive. */
+  onLit: (id: string | null) => void
+}) {
   const kind = kindOf(record)
-  const leaves = () => onLit(null)
-  const editing = draft !== undefined
-  // (A list of buttons read aloud says of which sentence each is.)
-  const of = (does: string) => `${does}: ${nameOf(record)}`
+  const not = { look: 'its file changed: look again', away: 'not in the project yet', learned: null, yours: null }[kind]
+  return (
+    <li id={rowId(record.id)} onMouseEnter={() => onLit(record.id)} onMouseLeave={() => onLit(null)}>
+      <button id={sayId(record.id)} type="button" className="sentence-row" onClick={() => onOpen(record.id)}>
+        <i
+          className={`bead bead-${kind}`}
+          style={kind === 'learned' ? { opacity: glow(daysOld(record.observed_at, now)) } : undefined}
+        />
+        <span className="sentence-say">{record.text}</span>
+        <span className="sentence-facts">{[place, rowSaid(record, now), not].filter(Boolean).join(' · ')}</span>
+        {!!record.injection?.length && <span className="sentence-facts">{ordersSaid(record.injection)}</span>}
+      </button>
+    </li>
+  )
+}
+
+/** One whose file changed or is gone, asked about before anything else. */
+export function LookAgain({
+  record,
+  onOpen,
+  onLit,
+  on,
+}: {
+  record: MemoryRecord
+  onOpen: (id: string) => void
+  onLit: (id: string | null) => void
+  on: Doing
+}) {
   return (
     <li
       id={rowId(record.id)}
-      className={open ? 'sentence sentence-on' : 'sentence'}
+      className="sentence-ask"
       onMouseEnter={() => onLit(record.id)}
-      onMouseLeave={leaves}
+      onMouseLeave={() => onLit(null)}
     >
-      <CellMark kind={kind} days={daysOld(record.observed_at, now)} />
-      <div className="sentence-words">
-        <button
-          id={sayId(record.id)}
-          type="button"
-          className="sentence-say"
-          aria-expanded={open}
-          onClick={() => onOpen(record.id)}
-        >
-          {record.text}
-        </button>
-        <p className={kind === 'look' ? 'sentence-facts sentence-look' : 'sentence-facts'}>{saidOf(record, now)}</p>
-        {/* (kept, not refused: `memory.orders`) */}
-        {!!record.injection?.length && <p className="sentence-facts">{ordersSaid(record.injection)}</p>}
-      </div>
-      <div className="sentence-do" role="group" aria-label="What to do with it">
-        {kind === 'look' && (
-          <button
-            type="button"
-            className="sentence-look"
-            aria-label={of('Still true')}
-            disabled={busy}
-            onClick={() => void ask(() => on.onStillTrue(record.id))}
-          >
-            Still true
-          </button>
-        )}
-        <button type="button" aria-label={of('Correct')} disabled={busy} onClick={on.onEdit} aria-expanded={editing}>
-          Correct
-        </button>
-        <button
-          type="button"
-          aria-label={of('Remove')}
-          disabled={busy}
-          onClick={() => void ask(() => on.onRemove(record.id))}
-        >
-          Remove
-        </button>
-      </div>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-      {draft && (
-        <CorrectForm record={record} draft={draft} onDraft={on.onDraft} onSave={on.onCorrect} onCancel={on.onEdit} />
-      )}
-      {open && !editing && <Behind record={record} connected={connected} onOpenChat={on.onOpenChat} onGo={on.onGo} />}
+      <b>Is this still true?</b>
+      <button id={sayId(record.id)} type="button" className="sentence-say" onClick={() => onOpen(record.id)}>
+        {record.text}
+      </button>
+      <p className="sentence-facts">{notGiven(record)}</p>
+      <Actions record={record} editing={false} on={on} />
     </li>
+  )
+}
+
+/** One line of what stands behind a sentence; none where there is nothing to say. */
+function Said({ name, children }: { name: string; children: ReactNode }) {
+  if (!children) return null
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+/** The lines a sentence rests on, how the agent looked at them, and who changed the file last. */
+function Lines({ record }: { record: MemoryRecord }) {
+  const change = record.last_change
+  return (
+    <>
+      <Evidence record={record} />
+      {record.checked_how && <p className="muted">{checkedHow(record.checked_how)}</p>}
+      {change && (
+        <p className="muted">
+          last changed by {titleOf(change.agent_name)}, {day(change.at)}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** What was tried, a step a line, each with how it ended where its own words say so. */
+function Tried({ record }: { record: MemoryRecord }) {
+  if (!record.detail) return null
+  return (
+    <>
+      <h4>{triedSays(record)}</h4>
+      <ol className="sentence-tried">
+        {triedLines(record.detail).map(({ text, ended }, at) => (
+          <li key={at} className={ended ? `tried-${ended}` : undefined}>
+            {text}
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
+/** What stands behind a sentence: what was tried, KOLONİ's own record of that answer, its lines. */
+function Behind({ record }: { record: MemoryRecord }) {
+  const test = record.proof && proofTest(record.proof)
+  return (
+    <>
+      <Tried record={record} />
+      <dl className="sentence-more">
+        <Said name="Checked with">{test && <code>{test}</code>}</Said>
+        <Said name="Changed then">{record.proof && proofFiles(record.proof)}</Said>
+        <Said name="Rests on">{record.source && <Lines record={record} />}</Said>
+        <Said name="Subject">{record.about ?? 'none: another agent only finds it by looking it up'}</Said>
+        <Said name="Written by">{record.origin === 'auto' && summariser(record)}</Said>
+      </dl>
+    </>
+  )
+}
+
+type Connected = ReturnType<typeof connectedOf>
+
+/** The sentences it goes with, and why. */
+function GoesWith({
+  record,
+  connected,
+  onOpen,
+  onLit,
+}: {
+  record: MemoryRecord
+  connected: Connected
+  onOpen: (id: string) => void
+  onLit: (id: string | null) => void
+}) {
+  if (connected.length === 0) return null
+  return (
+    <>
+      <h4>Goes with</h4>
+      <ul className="sentence-rows sentence-connected" aria-label="Goes with">
+        {connected.map(({ record: other, why }) => (
+          <li key={other.id} onMouseEnter={() => onLit(other.id)} onMouseLeave={() => onLit(null)}>
+            <button type="button" className="sentence-row" onClick={() => onOpen(other.id)}>
+              <i className="bead bead-tie" />
+              <span className="sentence-say">{other.text}</span>
+              <span className="sentence-facts">{connectedBy(record, why)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+/** How often agents looked it up, and the way to the chat it was learned in. */
+function Used({ record, onOpenChat }: { record: MemoryRecord; onOpenChat?: (id: string) => void }) {
+  const chat = useApp(s => s.conversations.find(one => one.id === record.conversation_id))
+  const opened = record.opened ?? 0
+  return (
+    <span className="sentence-used">
+      {opened > 0 && `Agents opened it ${opened} ${opened === 1 ? 'time' : 'times'}. `}
+      {chat && onOpenChat && (
+        <button type="button" className="link-btn" title={chat.title} onClick={() => onOpenChat(chat.id)}>
+          Open its chat
+        </button>
+      )}
+    </span>
+  )
+}
+
+/** One sentence, whole: what it says, whose it is, what stands behind it, and what can be done with it. */
+export function Sentence({
+  record,
+  place,
+  connected,
+  draft,
+  now,
+  on,
+  onOpen,
+  onPlace,
+  onLit,
+  onOpenChat,
+  title,
+}: {
+  record: MemoryRecord
+  place: string
+  connected: Connected
+  /** Your correction of it, while its form is open. */
+  draft?: Draft
+  now: number
+  on: Doing
+  onOpen: (id: string) => void
+  onPlace: () => void
+  onLit: (id: string | null) => void
+  onOpenChat?: (id: string) => void
+  title: ReactNode
+}) {
+  const not = notGiven(record)
+  return (
+    <>
+      {title}
+      <p className="sentence-facts">
+        {learnedBy(record, now)}, in{' '}
+        <button type="button" className="link-btn" onClick={onPlace}>
+          {placeSaid(place)}
+        </button>
+        {!not && alsoSaid(record, now).map(said => `, ${said}`)}
+      </p>
+      {not && <p className="sentence-facts sentence-look">{not}</p>}
+      {/* (kept, not refused: `memory.orders`) */}
+      {!!record.injection?.length && <p className="sentence-facts">{ordersSaid(record.injection)}</p>}
+      {draft ? (
+        <CorrectForm
+          record={record}
+          draft={draft}
+          onDraft={to => on.onDraft(record.id, to)}
+          onSave={on.onCorrect}
+          onCancel={() => on.onEdit(record)}
+        />
+      ) : (
+        <Behind record={record} />
+      )}
+      <GoesWith record={record} connected={connected} onOpen={onOpen} onLit={onLit} />
+      <div className="reading-foot">
+        <Actions record={record} editing={draft !== undefined} on={on} />
+        <Used record={record} onOpenChat={onOpenChat} />
+      </div>
+    </>
   )
 }

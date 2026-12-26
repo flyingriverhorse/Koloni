@@ -906,7 +906,7 @@ export function App() {
       onDelete={useApp.getState().deleteConversations}
       currentId={conv?.conversation.id ?? null}
       onRefresh={useApp.getState().loadConversations}
-      // (What waits for your word: each chat's on its row, all of them counted in Now.)
+      // (What waits for your word: each chat's own is said in its cell.)
       waiting={waiting.items}
       readChats={[...(conv ? [conv.conversation.id] : []), ...Object.keys(readyChats)]}
       onReady={() => openWork()}

@@ -2576,10 +2576,10 @@ Licence file `frontend/public/drawio/LICENSE`: text [L2](#l2).
 
 _No copyright line in the licence file._
 
-### three.js (the website's part of it) 0.186.1
+### three.js (a part of it) 0.186.1
 
 - Licence: `MIT` (pages/assets/three/LICENSE)
-- `pages/assets/three/three.js` is the part of three.js (github.com/mrdoob/three.js) that draws the website's scene, bundled by `scripts/brand/three.mjs`; the app does not use it.
+- `pages/assets/three/three.js` is the part of three.js (github.com/mrdoob/three.js) that draws the website's scene and the hive on the app's Memory page, bundled by `scripts/brand/three.mjs`.
 
 Licence file `pages/assets/three/LICENSE`: text [L34](#l34).
 
@@ -4280,7 +4280,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### L34
 
-Used by 2 (declared: MIT): httptools 0.8.0, three.js (the website's part of it) 0.186.1.
+Used by 2 (declared: MIT): httptools 0.8.0, three.js (a part of it) 0.186.1.
 
 ```text
 The MIT License

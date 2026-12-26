@@ -13,6 +13,7 @@ on:
       - '.github/**'  # (in '**' too; explicit, as workflow edits must run actionlint)
       - '!docs/**'
       - '!pages/**'
+      - 'pages/assets/three/**'  # the Memory page is built with it
       - 'docs/settings.md'  # tests/test_koloni_guide_knowledge.py reads the real one
       - '!README.md'
       - '!SECURITY.md'
@@ -31,6 +32,7 @@ on:
       - '.github/**'  # (in '**' too; explicit, as workflow edits must run actionlint)
       - '!docs/**'
       - '!pages/**'
+      - 'pages/assets/three/**'  # the Memory page is built with it
       - 'docs/settings.md'  # tests/test_koloni_guide_knowledge.py reads the real one
       - '!README.md'
       - '!SECURITY.md'

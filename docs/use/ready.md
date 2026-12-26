@@ -57,7 +57,7 @@ A card with a honey edge asks you something. A card with a grey edge only tells 
 
 | Card | Buttons | When |
 |---|---|---|
-| **Merge koloni/… into main?** | **Merge**, **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
+| **Merge koloni/… into main?** | **Merge**, **Put in uncommitted** (your uncommitted changes hold the merge up), **Open pull request** (origin on GitHub), **Discard** | An agent's work waits on its git branch. The Orchestrator may take it in too ([Branches](workspace.md#a-finished-branch-waits-on-its-card)) |
 | **Take in …'s work?** and other kept cards | **Take in**, **Discard** | Work with no branch: a plain copy, or work from an earlier version ([Kept cards](workspace.md#taking-work-in)) |
 | **Orchestrator asks** | its own options, or your own words | The Orchestrator has a question ([A question waits](talk-while-agents-work.md#a-question-waits-for-you)) |
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** is on ([Plan first](plan-first.md)) |
@@ -128,7 +128,7 @@ its cards show only under **All projects**, or in such a chat.
 | Beside **Chat · Talk · Notes** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
 | The top bar's **bell** | What began to wait in a chat you were not looking at, with **Open** |
 | A project's tab over the canvas | An orange dot, while one of its chats waits |
-| Chats, under **All projects** | "Waits for your word" on the chat's row |
+| Chats, under **All projects** | The chat's cell in the [comb](chats.md#now), and what it asks |
 | Ctrl+K | **Work › Agents’ work** and **Work › To-do** |
 
 What waits on To-do is in the number on its tab. What waits on Memory has a number of its own, on **Memory** on the left rail.
@@ -143,8 +143,8 @@ beside the colour.
 | Green, full | Done |
 | Honey, full | At work. On To-do also a task you marked as doing |
 | Honey rim, lightly filled | Waits for your word |
-| Red-orange, full | Blocked: it could not be done. A chat's cell says stuck |
-| Empty | Not started, or stopped. A chat's cell says idle |
+| Red-orange, full | Blocked: it could not be done. A chat is stuck |
+| Empty | Not started, or stopped. A chat is idle |
 | A thin rim | Proposed |
 
 ## When an answer ends, stops, or KOLONİ restarts { #when-a-turn-ends-stops-or-koloni-restarts }

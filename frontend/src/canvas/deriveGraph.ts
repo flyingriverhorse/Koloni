@@ -8,7 +8,7 @@ import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { asksSecret, kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
-import { plannedBy } from '../chat/planText'
+import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
 import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
@@ -491,7 +491,7 @@ function requestNodes(
       runId: run.id,
       refId: words.id,
       data: {
-        text: words.content.slice(0, 140),
+        text: shortWords(words.content).slice(0, 140),
         time: words.created_at,
         queued: run.status === 'queued',
         trigger: words.role === 'trigger' ? (run.trigger_name ?? '') : null,
