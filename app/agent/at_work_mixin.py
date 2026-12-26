@@ -1305,7 +1305,7 @@ class AtWorkMixin:
         return name, said, note
 
     def _nudge(self: "AgentRunner", ctx: Ctx, words: str) -> None:
-        """`words` follow the agent's last message in what it sees from its next step on."""
+        """`words` follow the agent's last message (or its task) in what its next steps see."""
         with self._factory() as session:
             last = session.scalar(
                 select(Message.id)
