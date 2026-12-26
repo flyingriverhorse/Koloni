@@ -150,8 +150,8 @@ async function walk(page: Page, theme: 'light' | 'dark') {
 
   // 6: the Tools page with a server of 170 tools (and 3 again: the notes of its form).
   await rail(page, 'Tools').click()
-  // (the only server: open under its row already)
-  await expect(page.getByRole('button', { name: /^many/ })).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: /^many/ }).click()
+  await page.getByRole('button', { name: 'Choose which tools' }).click()
   await expect(page.getByRole('table', { name: 'Tools of many' })).toBeVisible()
   await snap('3-tools')
   await page.getByRole('table', { name: 'Tools of many' }).scrollIntoViewIfNeeded()
@@ -386,8 +386,11 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
 
     // 6. A server of 170 tools: the table scrolls in a box of its own, with none of the tools' inputs open.
     await rail(page, 'Tools').click()
-    // (the only server: open under its row already)
-    await expect(page.getByRole('button', { name: /^many/ })).toHaveAttribute('aria-expanded', 'true')
+    await page.getByRole('button', { name: /^many/ }).click()
+    // the roles that may use it are in reach without reading 170 rows
+    await page.getByRole('button', { name: 'Choose which agents' }).click()
+    await expect(page.getByRole('group', { name: 'Who may use it' })).toBeVisible()
+    await page.getByRole('button', { name: 'Choose which tools' }).click()
     const table = page.getByRole('table', { name: 'Tools of many' })
     // the first 8, and the rest a click away (0.1.0-ui)
     await expect(table.getByRole('row')).toHaveCount(9)
@@ -401,8 +404,6 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     const above = page.getByText(/^170 of 170 tools on · about [\d,]+ characters added to every model step$/)
     await expect(above).toBeVisible()
     expect((await above.boundingBox())!.y).toBeLessThan(box.y)
-    // the roles that may use it are in reach without reading 170 rows
-    await expect(page.getByRole('group', { name: 'Roles that may use it' })).toBeVisible()
     // a search by name or by description, as it is typed
     const find = page.getByRole('searchbox', { name: 'Find a tool' })
     await find.pressSequentially('contract')
@@ -611,8 +612,8 @@ for (const theme of ['light', 'dark'] as const)
       expect(await page.locator('.agents-page').evaluate(sideways)).toBe(false)
       await page.setViewportSize({ width: 1440, height: 900 })
       await rail(page, 'Tools').click()
-      // (the only server: open under its row already)
-      await expect(page.getByRole('button', { name: /^many/ })).toHaveAttribute('aria-expanded', 'true')
+      await page.getByRole('button', { name: /^many/ }).click()
+      await page.getByRole('button', { name: 'Choose which tools' }).click()
       await page.getByRole('searchbox', { name: 'Find a tool' }).fill('contract')
       await expect(page.getByRole('table', { name: 'Tools of many' }).getByRole('row')).toHaveCount(19)
       await check(page.locator('.tools-page'), 60)

@@ -1,22 +1,13 @@
 import { expect, test } from 'vitest'
-import type { McpRead, McpServer, McpTool } from '../api/types'
-import { builtinRuns, mergedRead, serverRuns, takenBack, toolRuns } from './cells'
+import type { McpRead, McpServer } from '../api/types'
+import { mergedRead, takenBack } from './cells'
 
-const tool = (mark: McpTool['mark'], over: Partial<McpTool> = {}): McpTool => ({
-  name: mark,
-  description: '',
-  input_schema: {},
-  mark,
-  unusable: null,
-  chars: 10,
-  ...over,
-})
 const server = (over: Partial<McpServer> = {}): McpServer => ({
   id: 's1',
   name: 'rea',
   command: ['rea'],
   env_names: [],
-  tools: [tool('ask'), tool('off')],
+  tools: [],
   read_at: '2026-11-26T10:00:00Z',
   read_error: null,
   trusted: true,
@@ -24,33 +15,7 @@ const server = (over: Partial<McpServer> = {}): McpServer => ({
   ...over,
 })
 
-test('a tool is green only on a server that is on and trusted, usable and marked to run without asking', () => {
-  expect(toolRuns(server(), tool('free'))[0]).toBe('free')
-  // a server not trusted yet asks at every level, whatever the mark (outside_mixin: not trusted or mark != free)
-  expect(toolRuns(server({ trusted: false }), tool('free'))).toEqual([
-    'ask',
-    "Full auto's judge looks first: the server is not trusted yet",
-  ])
-  expect(toolRuns(server(), tool('ask'))[0]).toBe('ask')
-  expect(toolRuns(server(), tool('off'))[0]).toBe('off')
-  expect(toolRuns(server(), tool('free', { unusable: 'stale' }))[0]).toBe('off')
-  expect(toolRuns(server({ enabled: false }), tool('free'))[0]).toBe('off')
-})
-
-test('a server by the most its tools may do without you; a reading that took its trust back is red-orange', () => {
-  expect(serverRuns(server(), false)).toEqual([
-    'ask',
-    "trusted: Full auto's judge looks at each of its tools' calls first",
-  ])
-  expect(serverRuns(server({ tools: [tool('free')] }), false)[0]).toBe('free')
-  expect(serverRuns(server({ tools: [tool('free')], trusted: false }), false)).toEqual([
-    'ask',
-    "watching: Full auto's judge looks at every call",
-  ])
-  expect(serverRuns(server({ tools: [tool('off')] }), false)[0]).toBe('off')
-  expect(serverRuns(server({ read_at: null, tools: [] }), false)[1]).toBe('not read yet: no agent is offered any')
-  expect(serverRuns(server({ enabled: false }), false)[1]).toBe('off: given to no agent')
-  expect(serverRuns(server({ trusted: false }), true)[0]).toBe('taken')
+test('a reading that took a server’s trust back is said until it is trusted or changed again', () => {
   const read = (over: Partial<McpRead> = {}): McpRead => ({ server: server(), new: [], changed: [], gone: [], ...over })
   expect(takenBack(server({ trusted: false }), read({ changed: ['scan'] }))).toBe(true)
   // trusted again since, or never read here: not taken back - an untrusted server alone is only watched
@@ -64,9 +29,4 @@ test('a server by the most its tools may do without you; a reading that took its
   expect([merged.new, merged.changed, merged.gone]).toEqual([['a', 'c'], ['b'], ['d']])
   expect(mergedRead(merged, read()).new).toEqual(['a', 'c'])
   expect(mergedRead(undefined, read({ new: ['z'] })).new).toEqual(['z'])
-})
-
-test('one of KOLONİ’s own tools: off where switched off, else as its role tile says', () => {
-  expect(builtinRuns(true)[0]).toBe('free')
-  expect(builtinRuns(false)[0]).toBe('off')
 })

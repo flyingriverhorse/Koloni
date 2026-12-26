@@ -1,6 +1,6 @@
 # MCP servers and trust
 
-An MCP server is a program that gives agents more tools: a browser, GitHub, a database. This page shows how to add one
+An MCP server is a program that gives agents more tools: the docs of a library, your database, a phone. This page shows how to add one
 and how to keep it in check.
 
 !!! warning "A server runs with your rights on this machine"
@@ -9,19 +9,37 @@ and how to keep it in check.
 
 ## In short
 
-1. **Tools** › **Servers** › **Add**, and fill in the server.
-2. Look before you run it: **What does it do?**
-3. **Read its tools**.
-4. Tick the **Roles that may use it**, as few as you need.
-5. Leave it **watching** for a while. Press **Trust this server** only when you are sure.
+1. **Tools** › **Servers**: press **Add** beside what your agents should be able to do.
+2. Its panel shows what would be started, and asks. Look before you run it: **What does it do?**
+3. **Download and read** starts it once and reads its tools.
+4. **Choose which agents** may use it, as few as you need.
+5. Leave it watched for a while. Press **Trust this server** only when you are sure.
 
 A worked example: [Adding an MCP server safely](../examples/mcp-safely.md).
 
 ## Adding a server
 
+**What else should your agents be able to do?** lists the servers KOLONİ knows how to start. **Add** puts one in the
+meadow and starts nothing. One that needs a key asks for it first and says where to get it.
+
+| Server | What it does | It needs |
+|---|---|---|
+| **Context7** | Looks up the current docs of a library | – |
+| **DBHub** | Asks your database: Postgres, MySQL or SQLite | The database's address. It can change and delete data: give it a user that can only read |
+| **Supabase** | Looks into your Supabase project, reading only | A Supabase access token |
+| **Figma (Framelink)** | Turns a Figma design into code | A Figma key. Free Figma plans allow only a few file reads a month |
+| **Sentry** | Shows the errors your live app throws | A Sentry User Auth Token |
+| **Mobile MCP** | Tries your app on a phone; it also installs and removes apps on it | Android tools, or a Mac with Xcode |
+| **shadcn/ui** | Finds ready-made screen parts | – |
+| **REA** | Looks inside a finished program | A large download, and about 170 tools: turn off the ones you do not need |
+
+Each has a fixed version. Figma's and Mobile MCP's usage reports are switched off. The search at the top finds one by
+what it does. A server that asks for an address or a key can be added again, for a second database or account.
+
+For any other server, **Add your own**:
+
 | Choice | What it is |
 |---|---|
-| **A server, ready-made** | From KOLONİ's list: Filesystem, GitHub, Browser (Playwright), Fetch, REA, Context7, Chrome DevTools, Git. It only fills in the form |
 | **A server, from its page** | Paste the setup text of the server's page: an `mcpServers` block, a single server, VS Code's `servers` or a `claude mcp add` line. KOLONİ shows what it read |
 | **A server, by hand** | A **Name** (it cannot be changed later), the **Command** with one argument a line, and its variables |
 
@@ -39,7 +57,8 @@ A server reached by a web address is not accepted. A project's own `.mcp.json` i
 
 ## Reading its tools
 
-A new server offers nothing until you press **Read its tools** on its card. That starts the server.
+A new server offers nothing until its tools are read. That starts the server. If its command may download a program, KOLONİ
+shows the command and asks first; for a ready one it also shows its licence and source.
 
 - **What does it do?** looks into an `npx` or `uvx` package first. It downloads the package and reads it as text, without
   running it: what it may reach, which addresses it names, what runs when it is installed. Its dependencies are not read.
@@ -51,9 +70,9 @@ A new server offers nothing until you press **Read its tools** on its card. That
 
 | State | What happens to an agent's call |
 |---|---|
-| **watching** (a new server) | Full auto's judge looks at every call, whatever the tool's mark |
+| **watched** (a new server) | Full auto's judge looks at every call, whatever the tool's mark |
 | **trusted** | The mark of each tool decides ([below](#when-a-tool-runs)) |
-| **trust taken back** | As watching |
+| **Changed: look again** (trust taken back) | As watched |
 
 The judge is told that you have not trusted the server. It is not shown the server's own words about a tool. Its yes lets one call run and trusts nothing. In a [Full
 access](../use/permissions.md#full-access) chat no judge looks, and every call runs
@@ -68,7 +87,7 @@ again** trusts them.
 
 ## When a tool runs
 
-Open a server's card. Under **When an agent calls it** each tool has three marks:
+Press a flower, then **Choose which tools**. Under **When an agent calls it** each tool has three marks:
 
 | Mark | What it does |
 |---|---|
@@ -83,7 +102,7 @@ Off** change all of them.
 
 ## Giving a server to roles
 
-Tick the roles under **Roles that may use it**. An agent gets a server only where the agent that opened it has it too.
+Press **Choose which agents** and tick the roles. A server you add is given to none. An agent gets a server only where the agent that opened it has it too.
 
 Every tool's description is sent to the model at each step, so a server with many tools makes each step bigger. The page
 says by about how much. Switch tools you do not need to **Off**.
@@ -95,15 +114,26 @@ says by about how much. Switch tools you do not need to **Off**.
 
     An agent that works only to answer another agent's message is offered no server's tools.
 
-## The server's card
+## The meadow { #the-meadow }
 
-![The Servers tab: one server whose trust a reading took back, one watched, one trusted, each a card with its cell](../images/tools-servers.png)
+Each server you added is a flower, with its state in words under it. Press one to open its panel.
 
-| Cell | The server |
-|---|---|
-| Green | Trusted, and at least one tool runs without asking |
-| Honey rim | Watched, or trusted with every tool on **Ask** |
-| Empty | Off, not read yet, or no tool on |
-| Red-orange | A reading on this page took its trust back |
+![The Servers tab: five servers as flowers - one changed since it was trusted, with its panel open, two on, one turned off, one not started yet](../images/tools-servers.png)
 
-The switch on the card gives the server to no agent. **Delete server** removes it from every role.
+| Flower | Its words | The server |
+|---|---|---|
+| Open | **3 tools**, or **3 tools, watched** | On. Watched: you have not trusted it yet |
+| Open, with a bee | **Coder is using it**, watched or not | An agent has a call of it open right now |
+| Open | **No agent has it yet**, watched or not | Choose which agents may use it |
+| Closed bud | **Not started yet**, **Read its tools again** | Not read yet, or its command changed since |
+| Hollow, grey | **Turned off**, **No tool is on** (watched or not) | Given to no agent |
+| Hollow, orange, hanging | **Could not be read** | Its panel says why |
+| Every other petal hollow | **Changed: look again** | A reading on this page took its trust back |
+
+The panel says what the server is for, who last called it and how its tools run. **Turn off** gives it to no agent and
+keeps all you chose. **Its setup** has its command, its variables and **What does it do?**
+
+**Remove** asks first. It takes the server from every role and deletes what you typed for its variables. It cannot be
+undone.
+
+A server you added in an earlier version stays as it is, also one KOLONİ no longer offers.

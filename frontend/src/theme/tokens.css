@@ -91,6 +91,39 @@
   --glass: #8c7a5c;
   --honey-glow: rgb(255 176 60 / 55%);
   --canvas-dot: #dcd1bd;
+  /* The Tools page's meadow, and a flower's petals by what its server is for: beside its name and state, never the
+     only thing that says anything. The words on the ground read at 4.5 (contrast.test.ts). */
+  --meadow-sky: #fbf3e1;
+  --meadow-hill: #e9e3c6;
+  --meadow-ground: #dcdab4;
+  --meadow-stem: #6d8a4a;
+  --petal-data: #5f86b5;
+  --petal-design: #b5608f;
+  --petal-docs: #8473bd;
+  --petal-errors: #c2574a;
+  --petal-phone: #3f93a5;
+  --petal-parts: #6f9a4c;
+  --petal-program: #a88a34;
+  --petal-off: #9c9077;
+  /* Its shelf of skills: the wall, the board and its edge, a jar, and its honey by the skill's name - one of eight,
+     in both themes, telling two jars apart and nothing more. */
+  --shelf-wall: #f1e6d2;
+  --shelf-board: #c9a877;
+  --shelf-edge: #7a5c34;
+  --shelf-text: #fff6e2;
+  --jar-glass: #ffffff88;
+  --jar-rim: #b79f76;
+  --jar-lid: #8a6a3c;
+  --jar-paper: #fffaf0;
+  --jar-ink: #2a2218;
+  --honey-1: #e9b44c;
+  --honey-2: #c9762b;
+  --honey-3: #e7cf7a;
+  --honey-4: #a5532a;
+  --honey-5: #dba03a;
+  --honey-6: #b8652b;
+  --honey-7: #ecc46a;
+  --honey-8: #cf8a2f;
   /* Coloured code (slice 42a): from the palette's earth, honey and green, each read at 4.5 on a
      plain, an added and a removed line (contrast.test.ts). */
   --code-keyword: #8f3f71;
@@ -200,6 +233,26 @@
   --glass: #9fb0c8;
   --honey-glow: rgb(255 150 30 / 42%);
   --canvas-dot: #262c36;
+  --meadow-sky: #161a21;
+  --meadow-hill: #1c2620;
+  --meadow-ground: #223026;
+  --meadow-stem: #5f8550;
+  --petal-data: #7fa8dc;
+  --petal-design: #d983b1;
+  --petal-docs: #a795e2;
+  --petal-errors: #e07a6b;
+  --petal-phone: #63b9cc;
+  --petal-parts: #93c26c;
+  --petal-program: #cfb257;
+  --petal-off: #6d7583;
+  --shelf-wall: #171b22;
+  --shelf-board: #4b3a26;
+  --shelf-edge: #33281b;
+  --jar-glass: #ffffff14;
+  --jar-rim: #5a6270;
+  --jar-lid: #7d6238;
+  --jar-paper: #efe3cb;
+  --jar-ink: #241b0f;
   --code-keyword: #d79ac0;
   --code-string: #9cc77f;
   --code-number: #f0a070;
