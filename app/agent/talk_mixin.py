@@ -799,7 +799,7 @@ class TalkMixin:
         # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
         earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
         # One from an agent that is not of this turn: of another conversation.
-        far = {
+        far: dict[str, str | None] = {
             m.from_agent_id: title_of(
                 session.scalar(select(Agent.name).where(Agent.id == m.from_agent_id)) or ""
             )
