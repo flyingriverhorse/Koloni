@@ -105,6 +105,23 @@ for (const [name, theme, layer] of [
       expect(ratio(theme[fg], own['--ag-cell']), `${fg} in a cell`).toBeGreaterThanOrEqual(4.5)
     for (const bg of ['--ag-wood', '--ag-wood-lit'])
       expect(ratio(own['--ag-plank'], own[bg]), `the words on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    // A role with no icon shows its letter on its category's colour; one with an icon has that colour on the cell - the
+    // pointer over it too -, on its room where it is off, and on the panel (a mark: 3 or more).
+    const pct = agents.match(/background: color-mix\(in srgb, var\(--c\) (\d+)%, var\(--text\)\)/)
+    const lit = agents.match(
+      /\.ag-cell:hover \.ag-wall \{\s*fill: color-mix\(in srgb, var\(--ag-cell\) (\d+)%, var\(--accent-fill\)/,
+    )
+    const hovered = over(rgb(own['--ag-cell']), Number(lit![1]) / 100, theme['--accent-fill'])
+    const marks = ['violet', 'amber', 'green', 'blue', 'rose', 'teal', 'brown', 'olive'].map(one => `--cat-${one}`)
+    for (const c of [...marks, '--muted']) {
+      const letter = over(rgb(theme[c]), Number(pct![1]) / 100, theme['--text'])
+      expect(ratio(own['--ag-cell'], letter), `a letter on ${c}`).toBeGreaterThanOrEqual(4.5)
+      for (const bg of [own['--ag-cell'], hovered, own['--ag-room'], own['--ag-room-lit'], theme['--surface']])
+        expect(ratio(theme[c], bg), `an icon in ${c} on ${bg}`).toBeGreaterThanOrEqual(3)
+    }
+    // At work: the ink on each step of the honey, and the letter's honey on the ink.
+    for (const honey of ['#ffc44d', '#f3a127', '#dd8212'])
+      expect(ratio(theme['--honey-ink'], honey), `the ink on ${honey}`).toBeGreaterThanOrEqual(4.5)
     // (An empty frame says so on its room.)
     for (const fg of ['--text', '--muted'])
       for (const bg of ['--ag-room', '--ag-room-lit'])

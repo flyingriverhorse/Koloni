@@ -117,6 +117,14 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `81b-kind-1440-${theme}`)
     expect(await lowContrast(page)).toEqual([])
 
+    // At work a cell is full of honey, whose ink is dark in both themes: also under the pointer, and where the role is off.
+    const cell = check.locator('.ag-cell').filter({ has: page.getByRole('button', { name: /^Reviewer, on\./ }) })
+    await cell.evaluate(one => one.classList.add('ag-cell-now', 'ag-cell-off'))
+    await expect(cell.locator('.ag-wall')).toHaveCSS('fill', /ag-honey/)
+    await reviewer.hover()
+    await expect(cell.locator('.ag-wall')).toHaveCSS('fill', /ag-honey/)
+    await cell.evaluate(one => one.classList.remove('ag-cell-now', 'ag-cell-off'))
+
     // A role read beside the cells: what it can do as six sides, each change kept at once and taken back.
     await reviewer.click()
     const panel = page.getByRole('complementary', { name: 'Role Reviewer' })

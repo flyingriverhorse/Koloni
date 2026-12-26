@@ -133,7 +133,8 @@
   width: var(--size);
   height: var(--size);
   border-radius: 7px;
-  background: var(--c);
+  /* (Toward the text colour: amber, teal and blue alone are under 4.5:1 in the light theme.) */
+  background: color-mix(in srgb, var(--c) 75%, var(--text));
   color: var(--ag-cell);
   font-size: calc(var(--size) * 0.56);
   font-weight: var(--weight-title);
@@ -500,8 +501,8 @@
   pointer-events: auto;
 }
 
-/* At work: full of honey. */
-.ag-cell-now .ag-wall,
+/* At work: full of honey - also under the pointer, and where the role is off: the ink on it is dark in both themes. */
+.ag-cell.ag-cell-now .ag-wall,
 .ag-six-now .ag-big .ag-wall {
   fill: url(#ag-honey);
 }
