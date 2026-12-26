@@ -6,6 +6,8 @@ the user's Stop opens no next round, a candidate declined on its card or an agen
 leaves the order whole, the measure asks as any command below Full auto, and the role is held to
 its switch on the work path too. The texts asserted are written out, not imported."""
 
+import pytest
+
 from app.agent import chat_candidates
 from app.db.models import Role
 from tests.conftest import Gate, set_settings
@@ -285,3 +287,16 @@ def test_a_wish_turns_candidates_are_held_to_the_roles_switch_on_the_work_path(
     names = sorted(a["name"] for a in snap["agents"] if a["run_id"] == run_id and a["depth"])
     assert names == ["Docs writer", "Docs writer 2"], names
     until_true(lambda: ORDER_OF_2 in lines(client, cid), 60)
+
+
+@pytest.mark.parametrize(
+    "said, shown",
+    [
+        ("It is long enough.", " - It is long enough"),
+        ("word " * 60, " - " + "word " * 38 + "word…"),
+        ("足" * 300, " - " + "足" * 199 + "…"),  # (no space to cut at)
+        (None, ""),
+    ],
+)
+def test_a_long_why_is_cut_between_two_words(said, shown):
+    assert chat_candidates._why(said) == shown

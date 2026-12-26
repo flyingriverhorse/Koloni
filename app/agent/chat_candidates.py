@@ -426,13 +426,14 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
 
 
 def _why(said: object) -> str:
-    """The Orchestrator's why as KOLONİ's line says it: " - " and its words on one line, masked,
-    cut (`waiting.cleaned`); "" for none."""
+    """The Orchestrator's why as KOLONİ's line says it: " - " and its words on one line, masked
+    (`waiting.cleaned`), a long one cut between two words; "" for none."""
     from app.agent.waiting import cleaned  # (it imports the agent's modules)
 
-    words = (
-        cleaned(said, WHY_MOST).rstrip(" .") if isinstance(said, str) else ""
-    )  # (the line's own ".")
+    words = cleaned(said, WHY_MOST) if isinstance(said, str) else ""
+    if len(words) == WHY_MOST and words.endswith("…"):
+        words = words[: words.rfind(" ")].rstrip(" ,;:.") + "…" if " " in words else words
+    words = words.rstrip(" .")  # (the line's own ".")
     return f" - {words}" if words else ""
 
 
