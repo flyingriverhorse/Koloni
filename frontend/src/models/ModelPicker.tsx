@@ -9,9 +9,9 @@ import { useApp } from '../state/store'
 import { type LoadFacts, LevelOptions, levelsDisabled, levelsKnown, namedLevel, takesOf, useModelFacts } from './levels'
 import { type LoadModels, ModelNameInput, ProviderOptions } from './ModelNameInput'
 import { RoutingOptions } from './ModelReading'
-import type { ListedModel } from './ModelsPage'
+import type { ModelChange } from './ModelsPage'
 import { RoleModelsLine } from './RoleModelsLine'
-import { fusionHint, type Routing, routingChoices, routingOf, withRouting } from './routing'
+import { fusionHint, type Routing, routingChoices, routingOf } from './routing'
 
 export interface ModelChoice {
   provider_id: string | null
@@ -35,8 +35,8 @@ interface Props {
   lead?: { provider_id: string | null; model_id: string | null } | null
   /** The chat has had a turn: a model picked now starts with no cache of it. */
   hasHistory?: boolean
-  /** Copilot's auto's or fusion's routing changed: its provider's list to save, at once. */
-  onRouting?: (providerId: string, models: ListedModel[]) => Promise<void>
+  /** Copilot's fusion's routing changed: saved at once, on that model's row alone. */
+  onRouting?: (providerId: string, model: ModelChange) => Promise<void>
   /** The providers read again as kept, as the panel opens on Copilot on your GitHub account: what its account offered
    *  when last asked (the plan meter asks it). Opening the panel asks no account (F417). */
   onProviders?: () => Promise<void>
@@ -194,7 +194,7 @@ function RoutingField({
   const row = provider?.models.find(m => m.name === model)
   if (!provider || !routed || !row || !onRouting) return null
   const save = (routing: Routing | null) =>
-    onRouting(provider.id, withRouting(provider, model, routing)).then(
+    onRouting(provider.id, { name: model, routing }).then(
       () => setError(null),
       err => setError(errorText(err)),
     )

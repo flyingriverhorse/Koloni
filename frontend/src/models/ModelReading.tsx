@@ -18,6 +18,7 @@ import { dayOf, type LoadFacts, sourceOf, useModelFacts } from './levels'
 import { TierSelect } from './ModelCell'
 import { type ContextTier, isCli, type ModelChange } from './ModelsPage'
 import { endOf, jobsSaid, type Model, useSaid, whyOf, wordOf } from './modelText'
+import type { Unkept } from './pageState'
 import { FromTheWeb, type WebSays } from './Research'
 import {
   fusionHint,
@@ -87,14 +88,25 @@ export function RoutingOptions({ choices }: { choices: RoutingChoice[] }) {
   ))
 }
 
-/** Your word on a model: kept as you leave the box - also where a click elsewhere takes you from this model. */
-function YourWord({ name, word, onSave }: { name: string; word: string; onSave: (note: string | null) => void }) {
+/** Your word on a model: kept as you leave the box - also where a click elsewhere takes you from this model. One that
+ *  could not be kept (`unkept`) stays in the box, and is sent again as you leave it. */
+function YourWord({
+  name,
+  word,
+  unkept,
+  onSave,
+}: {
+  name: string
+  word: string
+  unkept?: Unkept
+  onSave: (note: string | null) => Promise<boolean>
+}) {
   const id = useId()
-  const [typed, setTyped] = useState(word)
+  const [typed, setTyped] = useState(unkept?.note ?? word)
   // (Written in a chat meanwhile: shown, unless this box holds something of its own.)
   const [was, setWas] = useState(word)
   if (word !== was) {
-    if (typed === was) setTyped(word)
+    if (typed === was && !unkept) setTyped(word)
     setWas(word)
   }
   const [saved, setSaved] = useState(false)
@@ -116,15 +128,20 @@ function YourWord({ name, word, onSave }: { name: string; word: string; onSave: 
           setSaved(false)
         }}
         onBlur={() => {
-          if (typed.trim() === word) return
-          onSave(typed.trim() || null)
-          setSaved(true)
+          const said = typed.trim().replace(/\s+/g, ' ') // (agents read it on one line)
+          setTyped(said)
+          if (said !== word || unkept) void onSave(said || null).then(setSaved)
         }}
       />
       <p id={`${id}-note`} className="muted">
         Counts before everything below.
-        <span role="status">{saved && typed.trim() === word ? ' Saved.' : ''}</span>
+        <span role="status">{saved && typed === word ? ' Saved.' : ''}</span>
       </p>
+      {unkept && (
+        <p role="alert" className="alert">
+          Not saved: {unkept.why}
+        </p>
+      )}
     </section>
   )
 }
@@ -321,17 +338,19 @@ function Place({
   const list = (model.tier && tiers?.[model.tier]) || []
   const at = list.findIndex(one => one.provider_id === provider.id && one.model === model.name)
   if (at < 0) return null
+  // (Not `disabled` at an end: the keyboard would lose its place on the step that got there.)
+  const step = (label: string, by: number, end: boolean) => (
+    <button type="button" className="btn btn-small" aria-disabled={end || undefined} onClick={() => !end && onMove(by)}>
+      {label}
+    </button>
+  )
   return (
     <div className="mp-line">
       <span>
         Place {at + 1} of {list.length}
       </span>
-      <button type="button" className="btn btn-small" disabled={at === 0} onClick={() => onMove(-1)}>
-        Earlier
-      </button>
-      <button type="button" className="btn btn-small" disabled={at === list.length - 1} onClick={() => onMove(1)}>
-        Later
-      </button>
+      {step('Earlier', -1, at === 0)}
+      {step('Later', 1, at === list.length - 1)}
     </div>
   )
 }
@@ -345,7 +364,10 @@ export interface ReadingProps {
   says?: WebSays | null
   used?: Usage['by_model'] | null
   tiers: Tiers | null
-  onChange: (what: Change) => void
+  /** A word on it that could not be saved. */
+  unkept?: Unkept
+  /** Whether it was kept. */
+  onChange: (what: Change) => Promise<boolean>
   onMove: (by: number) => void
   onRemove: () => void
   onProvider: () => void
@@ -484,7 +506,7 @@ export function ModelReading(props: ReadingProps) {
           Being retired: models.dev says so. It still runs, and is no longer offered for new picks.
         </p>
       )}
-      <YourWord name={name} word={wordOf(model, known)} onSave={note => onChange({ note })} />
+      <YourWord name={name} word={wordOf(model, known)} unkept={props.unkept} onSave={note => onChange({ note })} />
       {props.onLately && (
         <Lately provider={provider} name={name} onLately={props.onLately} onOpenJob={props.onOpenJob} />
       )}

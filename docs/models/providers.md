@@ -25,7 +25,8 @@ provider or one of its models, or press **Read now** or **Check**.
 
 Press a model's name to read it beside:
 
-- **Your word**: what it is good for, up to 120 characters. It is kept as you leave the box.
+- **Your word**: what it is good for, up to 120 characters. It is kept as you leave the box; if it cannot be saved, it
+  stays there with the reason.
 - **Lately, and why it was picked**: its last jobs, each with the Orchestrator's reason and what became of it. Press one to
   open its agent.
 - **From the web**: what a [research](#research) found, with its pages.

@@ -503,7 +503,7 @@ async function onSlowServer() {
     const one = body as Provider['models'][number]
     const models = path.endsWith('/model')
       ? server.held.models.map(m => (m.name === one.name ? { ...m, ...one } : m))
-      : (body as Pick<Provider, 'models'>).models
+      : [...server.held.models, ...(body as { changed: Provider['models'] }).changed]
     server.held = { ...server.held, models, updated_at: `t${server.sent.length}` }
     return server.held as never
   })
@@ -537,9 +537,7 @@ test('a model added and one of the others changed at once: the second save waits
   await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
   await userEvent.type(screen.getByLabelText('New model’s name'), 'fresh{Enter}')
   await userEvent.selectOptions(screen.getByLabelText('Tier of old'), 'fast')
-  expect(server.sent).toEqual([
-    ['/providers/p1', { models: [expect.anything(), expect.objectContaining({ name: 'fresh' })] }],
-  ])
+  expect(server.sent).toEqual([['/providers/p1', { changed: [{ name: 'fresh' }] }]])
   // (shown as chosen while it waits)
   expect(screen.getByLabelText('Tier of old')).toHaveValue('fast')
   server.answers[0]()

@@ -7,7 +7,7 @@ import { agent, convState, run } from '../test-fixtures'
 import { namedOf } from './levels'
 import { ModelPicker } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
-import { fusionHint, routingChoices, withRouting } from './routing'
+import { fusionHint, routingChoices } from './routing'
 
 const github = (over: Partial<Provider> = {}): Provider => ({
   id: 'gh',
@@ -98,11 +98,8 @@ test('the chat’s model panel shows Copilot’s routing and saves it on its Mod
     screen.getByText('Saved on its Models row: every chat and agent on Copilot · fusion uses it.'),
   ).toBeInTheDocument()
   await userEvent.selectOptions(routing, 'standard')
-  expect(onRouting).toHaveBeenLastCalledWith('gh', [
-    { name: 'auto', tier: 'fast', agents: true },
-    { name: 'fusion', tier: null, agents: true, routing: 'standard' },
-    { name: 'gpt-x', tier: 'strongest', agents: true },
-  ])
+  // (Of its own row alone: another window may have changed the others.)
+  expect(onRouting).toHaveBeenLastCalledWith('gh', { name: 'fusion', routing: 'standard' })
   unmount()
   // (another model, and an auto typed by hand: none)
   for (const modelId of ['gpt-x', 'auto']) {
@@ -232,16 +229,6 @@ test('fusion picks its own level, as auto does', () => {
   expect(namedOf(true, 'fusion')).toBe('auto')
   expect(namedOf(true, 'auto')).toBe('auto')
   expect(namedOf(true, 'gemini-3-high')).toBe('name')
-})
-
-test('a routing saved from the chat sends each row’s agents as the Models tab does', () => {
-  // (A provider agents may not choose: its rows say no, as the Models tab's own save says it.)
-  const off = github({ for_agents: false })
-  expect(withRouting(off, 'auto', 'balance').map(row => [row.name, row.agents, row.routing])).toEqual([
-    ['auto', false, 'balance'],
-    ['fusion', false, undefined],
-    ['gpt-x', false, undefined],
-  ])
 })
 
 test('the chat’s model button says the model fusion picked for the chat’s latest turn, and Copilot’s reason in its tooltip', () => {

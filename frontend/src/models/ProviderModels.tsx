@@ -21,15 +21,19 @@ export interface GuideRow {
   /** On a provider not added yet, until the user says it of this model: `agents` is what the provider's kind and address
    *  give (`agentsFromStart`). */
   follows?: boolean
-  /** False: switched off. Left out (a new row, a catalogue's), what it has on the server is kept. */
-  enabled?: boolean
-  /** B-396: why KOLONİ switched it off (a CLI refused it); never sent back. */
-  off_why?: string | null
   inputs?: ModelInput[] | null
   context?: ContextTier | null
   /** Copilot's auto or fusion on your GitHub account: its routing; left out, what it had is kept. */
   routing?: Routing | null
 }
+
+/** What a row says that its saved one (`was`) does not; of one added, what a new one would not say of itself. */
+export const changeOf = (provider: Provider, row: GuideRow, was?: Provider['models'][number]): ModelChange => ({
+  name: row.name,
+  ...(row.note.trim() !== (was?.note ?? '') && { note: row.note.trim() || null }),
+  ...(row.tier !== (was?.tier ?? null) && { tier: row.tier }),
+  ...(row.agents !== (provider.for_agents && (was?.agents ?? true)) && { agents: row.agents }),
+})
 
 interface Props extends Pick<PageProps, 'onSave'> {
   provider: Provider | null
@@ -223,6 +227,8 @@ export function ProviderModels({
 }: Props) {
   // Why a fill proposed no more than it did (a Copilot account that lists no models, or one not added yet).
   const [fillNote, setFillNote] = useState<string | null>(null)
+  // The saved models a proposal was made over: what it changes and takes off is said against these.
+  const [over, setOver] = useState<Provider['models']>([])
   /** While a proposal is in the list unsaved: that it is, what was left out, and - for a saved provider - its Save and Cancel. */
   const proposed = () =>
     leftOut !== null && (
@@ -239,7 +245,14 @@ export function ProviderModels({
                 void run(async () => {
                   setModelsError(null)
                   try {
-                    await onSave(provider.id, { models: listed })
+                    await onSave(provider.id, {
+                      changed: rows.flatMap(row => {
+                        const was = over.find(m => m.name === row.name)
+                        const change = changeOf(provider, row, was)
+                        return was && Object.keys(change).length === 1 ? [] : [change]
+                      }),
+                      removed: over.filter(m => !rows.some(row => row.name === m.name)).map(m => m.name),
+                    })
                     setToast('The proposed models are saved.')
                     setLeftOut(null)
                     setRows(null)
@@ -333,13 +346,15 @@ export function ProviderModels({
                 const none = !provider && offer.models.length === listed.length && offer.left_out === 0
                 setNoCatalogue(none ? draft : null)
                 // A model already listed keeps whether agents may use it; one more joins the provider's way.
+                setOver(provider?.models ?? [])
                 const had = new Map(rows.map(row => [row.name, { agents: row.agents, follows: row.follows }]))
                 setRows(
                   offer.models.map(m => ({
                     name: m.name,
                     note: m.note ?? '',
                     tier: m.tier ?? null,
-                    ...(had.get(m.name) ?? joins),
+                    // (One added in another window and closed to agents there stays so.)
+                    ...(had.get(m.name) ?? { ...joins, agents: joins.agents && m.agents !== false }),
                     ...(m.context && { context: m.context }),
                     ...(m.routing && { routing: m.routing }),
                   })),

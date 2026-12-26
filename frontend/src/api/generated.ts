@@ -9949,6 +9949,55 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ProviderChange */
+        ProviderChange: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Changed
+             * @default []
+             */
+            changed: components["schemas"]["ProviderModel"][];
+            /** Day Limit */
+            day_limit?: number | null;
+            /** Default Model */
+            default_model?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Executable */
+            executable?: string | null;
+            /** For Agents */
+            for_agents?: boolean | null;
+            /** Max Running */
+            max_running?: number | null;
+            /** Mode */
+            mode?: string | null;
+            /** Models */
+            models?: components["schemas"]["ProviderModel"][] | null;
+            /** Month Limit */
+            month_limit?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Only Listed */
+            only_listed?: boolean | null;
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            /** Plan */
+            plan?: boolean | null;
+            /**
+             * Removed
+             * @default []
+             */
+            removed: string[];
+            /** Step Down At */
+            step_down_at?: number | null;
+        };
         /**
          * ProviderIn
          * @description A provider to add. `api_key` is kept only for an HTTP or Copilot one, and never sent back.
@@ -10099,45 +10148,6 @@ export interface components {
             updated_at: string;
             /** Version Note */
             version_note?: string | null;
-        };
-        /** ProviderPatch */
-        ProviderPatch: {
-            /** Api Key */
-            api_key?: string | null;
-            /** Base Url */
-            base_url?: string | null;
-            /** Day Limit */
-            day_limit?: number | null;
-            /** Default Model */
-            default_model?: string | null;
-            /** Enabled */
-            enabled?: boolean | null;
-            /** Executable */
-            executable?: string | null;
-            /** For Agents */
-            for_agents?: boolean | null;
-            /** Max Running */
-            max_running?: number | null;
-            /** Mode */
-            mode?: string | null;
-            /** Models */
-            models?: components["schemas"]["ProviderModel"][] | null;
-            /** Month Limit */
-            month_limit?: number | null;
-            /** Name */
-            name?: string | null;
-            /** Note */
-            note?: string | null;
-            /** Only Listed */
-            only_listed?: boolean | null;
-            /** Options */
-            options?: {
-                [key: string]: unknown;
-            } | null;
-            /** Plan */
-            plan?: boolean | null;
-            /** Step Down At */
-            step_down_at?: number | null;
         };
         /** ProviderTestOut */
         ProviderTestOut: {
@@ -18752,7 +18762,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProviderPatch"];
+                "application/json": components["schemas"]["ProviderChange"];
             };
         };
         responses: {

@@ -56,7 +56,7 @@ const draw = (
     known={null}
     used={null}
     tiers={null}
-    onChange={noop}
+    onChange={async () => true}
     onMove={noop}
     onRemove={noop}
     onProvider={noop}

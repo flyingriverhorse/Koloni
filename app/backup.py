@@ -177,11 +177,12 @@ def export(runtime_root: Path, db_path: Path, out: Path, secrets: bool) -> dict:
                 if not (runtime_root / name).is_file():
                     continue
                 # (As they are: the user may have saved one of them in another encoding.)
-                kept_as: str | bytes = (runtime_root / name).read_bytes()
+                data = (runtime_root / name).read_bytes()
                 if name == "local-server.json" and not secrets:
-                    kept_as, masked = _server_without_key(kept_as.decode("utf-8"))
+                    text, masked = _server_without_key(data.decode("utf-8"))
+                    data = text.encode("utf-8")
                     need += ["the local model server's key"] if masked else []
-                archive.writestr(name, kept_as)
+                archive.writestr(name, data)
                 parts.append(name)
             manifest = {
                 "koloni": version(),

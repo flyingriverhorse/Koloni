@@ -13,16 +13,18 @@ import {
 } from '../api/types'
 import { since } from '../usage/period'
 import { paidOf } from './cards'
-import type { ListedModel, ModelChange, Props } from './ModelsPage'
+import type { ModelChange, Props } from './ModelsPage'
 import type { Model } from './modelText'
 import { type Listed, sameModel } from './ReserveOrder'
 
 type Change = Omit<ModelChange, 'name'>
 const keyOf = (providerId: string, name: string) => `${providerId} ${name}`
 
-/** A provider's list with nothing said but what every row needs: what is left out, the server keeps as it is. */
-export const bare = (provider: Provider): ListedModel[] =>
-  provider.models.map(m => ({ name: m.name, tier: m.tier ?? null, agents: provider.for_agents && m.agents }))
+/** A word on a model that could not be saved, and why: it stays in its box, there again when the model is opened again. */
+export interface Unkept {
+  note: string
+  why: string
+}
 
 /**
  * One model changed by itself: shown at once, on its cell alone, and what was asked is let go once the list read back has
@@ -31,6 +33,7 @@ export const bare = (provider: Provider): ListedModel[] =>
 export function useModelChanges(providers: Provider[], onModel: Props['onModel']) {
   const [asked, setAsked] = useState<Record<string, Change>>({})
   const [failed, setFailed] = useState<{ provider: string; name: string; text: string } | null>(null)
+  const [unkept, setUnkept] = useState<Record<string, Unkept>>({})
   const going = useRef<Record<string, number>>({})
   const shown = useMemo(
     () =>
@@ -53,8 +56,11 @@ export function useModelChanges(providers: Provider[], onModel: Props['onModel']
       going.current[key] = (going.current[key] ?? 0) + 1
       try {
         await onModel(provider, { name, ...what })
+        if ('note' in what) setUnkept(({ [key]: _kept, ...rest }) => rest)
       } catch (err) {
-        setFailed({ provider, name, text: errorText(err) })
+        const why = errorText(err)
+        setFailed({ provider, name, text: why })
+        if ('note' in what) setUnkept(was => ({ ...was, [key]: { note: what.note ?? '', why } }))
         throw err
       } finally {
         going.current[key] -= 1
@@ -63,7 +69,8 @@ export function useModelChanges(providers: Provider[], onModel: Props['onModel']
     },
     [onModel],
   )
-  return { shown, failed, change }
+  const unkeptOf = (provider: string, name: string): Unkept | undefined => unkept[keyOf(provider, name)]
+  return { shown, failed, change, unkeptOf }
 }
 
 /** What a provider's reading is of: how it is reached, and the models asked about. A tier or a note is not in it. */

@@ -39,7 +39,6 @@ import { ModelReading } from './ModelReading'
 import { jarOf, type Model } from './modelText'
 import type { ModelsWebCalls } from './modelsApi'
 import {
-  bare,
   useAvailability,
   useBusy,
   useCatalogue,
@@ -104,8 +103,6 @@ export interface ListedModel {
   agents: boolean
   /** False: switched off - nobody uses it, you neither; left out, what it had is kept. */
   enabled?: boolean
-  /** Off as KOLONİ switched it, as the page saw it: never taken as why, only as whose off it was. */
-  off_why?: string | null
   /** What the user marked it to take besides text (slice 85b); left out, what it had is kept. */
   inputs?: ModelInput[] | null
   /** Copilot on your GitHub account: its context window tier; left out, what it had is kept. */
@@ -115,7 +112,7 @@ export interface ListedModel {
 }
 
 /** One model changed by itself: only what is given; every other row, and what is left out of this one, stays as kept. */
-export type ModelChange = Pick<ListedModel, 'name'> & Partial<Omit<ListedModel, 'off_why'>>
+export type ModelChange = Pick<ListedModel, 'name'> & Partial<ListedModel>
 
 export type ContextTier = NonNullable<Provider['models'][number]['context']>
 
@@ -132,8 +129,10 @@ export interface AnthropicOptions {
   workspace_id: string | null
 }
 
-/** What is sent when one is changed: only the fields that apply to its kind. */
-export type ProviderChange = Partial<Omit<NewProvider, 'kind'>> & LimitsChange
+/** What is sent when one is changed: only the fields that apply to its kind. Of its models never the whole list, which
+ *  may have changed in another window: those changed or added, each by what is new of it, and the names taken off. */
+export type ProviderChange = Partial<Omit<NewProvider, 'kind' | 'models'>> &
+  LimitsChange & { changed?: ModelChange[]; removed?: string[] }
 
 export interface Props {
   providers: Provider[]
@@ -286,7 +285,7 @@ export function ModelsPage(props: Props) {
   } = props
   const { onKnown, onLately, onOpenJob, onUsagePage, onFacts, onSave } = editing
   const unkept = limitUnkept(prices)
-  const { shown: providers, failed, change } = useModelChanges(props.providers, props.onModel)
+  const { shown: providers, failed, change, unkeptOf } = useModelChanges(props.providers, props.onModel)
   const [chosen, setChosen] = useState<Shown | null>(() => fromAddress(picked))
   const shown = found(chosen, providers) ?? firstOf(providers, chosen)
   const current = 'provider' in shown ? (providers.find(p => p.id === shown.provider) ?? null) : null
@@ -354,12 +353,14 @@ export function ModelsPage(props: Props) {
       return false
     }
   }
-  /** The switch of one model, its tier or its word: what failed is said on its frame. */
+  /** The switch of one model, its tier or its word: what failed is said on its frame. Whether it was kept. */
   const changeModel = (provider: string, name: string, what: Omit<ModelChange, 'name'>) =>
-    void change(provider, name, what).catch(() => {})
+    change(provider, name, what).then(
+      () => true,
+      () => false,
+    )
   async function remove(provider: Provider, name: string) {
-    const models = bare(provider).filter(m => m.name !== name)
-    if (!(await saveOn(provider.id, { models }, 'The model could not be removed'))) return
+    if (!(await saveOn(provider.id, { removed: [name] }, 'The model could not be removed'))) return
     setChosen({ at: 'provider', provider: provider.id, tab: 'models' })
     setMoved(n => n + 1)
   }
@@ -378,7 +379,7 @@ export function ModelsPage(props: Props) {
           at={at}
           shown={shown.at === 'model' && current?.id === p.id && shown.name === m.name}
           onOpen={() => openModel(p.id, m.name)}
-          onChange={what => changeModel(p.id, m.name, what)}
+          onChange={what => void changeModel(p.id, m.name, what)}
           onFacts={onFacts}
         />
       ))}
@@ -491,6 +492,7 @@ export function ModelsPage(props: Props) {
       says={calls && (web.saysOf(m.name) ?? null)}
       used={onUsage ? month : null}
       tiers={typeof tiers === 'string' ? null : tiers}
+      unkept={unkeptOf(p.id, m.name)}
       onChange={what => changeModel(p.id, m.name, what)}
       onMove={by => {
         const list = (m.tier && typeof tiers !== 'string' && tiers?.[m.tier]) || []
@@ -524,7 +526,7 @@ export function ModelsPage(props: Props) {
       stale={!!p && reads.staleOf(p)}
       known={known}
       onCheck={!p || !onAvailability ? undefined : checkIn(p)}
-      onChange={(name, what) => p && changeModel(p.id, name, what)}
+      onChange={(name, what) => p && void changeModel(p.id, name, what)}
       onOpenModel={name => p && openModel(p.id, name)}
       tab={shown.at === 'provider' ? shown.tab : 'models'}
       onTab={tab => p && setChosen({ at: 'provider', provider: p.id, tab })}

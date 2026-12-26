@@ -75,12 +75,44 @@ test('Fill from the catalogue puts the proposal in the list unsaved, says what w
   expect(h.onSave).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Save these models' }))
   // (a model added joins the provider's way: agents may use its others)
-  expect(h.onSave.mock.calls[0][1].models).toEqual([
-    { name: 'my-model', tier: 'fast', agents: true },
-    { name: 'gpt-6-astra', note: 'Most capable', tier: 'balanced', agents: true },
-  ])
+  expect(h.onSave).toHaveBeenCalledWith('c1', {
+    changed: [{ name: 'gpt-6-astra', note: 'Most capable', tier: 'balanced' }],
+    removed: [],
+  })
   expect(await screen.findByText('The proposed models are saved.')).toBeInTheDocument()
   expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument()
+})
+
+test('a proposal’s Save says only what is new in it: a blank filled, a model taken off, one closed to agents elsewhere', async () => {
+  const listed = {
+    ...codex,
+    models: [
+      { name: 'my-model', note: 'mine', tier: null, agents: true },
+      { name: 'old', note: null, tier: 'fast' as const, agents: false },
+      { name: 'same', note: null, tier: 'fast' as const, agents: true },
+    ],
+  }
+  const fill = vi.fn().mockResolvedValue({
+    models: [
+      { name: 'my-model', note: 'mine', tier: 'fast', agents: true },
+      { name: 'old', note: null, tier: 'fast', agents: false },
+      { name: 'same', note: null, tier: 'fast', agents: true },
+      // (added in another window since this one was read, and closed to agents there)
+      { name: 'elsewhere', note: null, tier: 'balanced', agents: false },
+    ],
+    left_out: 0,
+  })
+  const h = open(told(), fill, listed)
+  await userEvent.click(screen.getByRole('button', { name: 'Fill from the catalogue' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove old' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save these models' }))
+  expect(h.onSave).toHaveBeenCalledWith('c1', {
+    changed: [
+      { name: 'my-model', tier: 'fast' },
+      { name: 'elsewhere', tier: 'balanced', agents: false },
+    ],
+    removed: ['old'],
+  })
 })
 
 /** A model's cell in its provider's frame. */

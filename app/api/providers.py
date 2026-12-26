@@ -10,6 +10,7 @@ import re
 import secrets
 import shlex
 import sys
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from ipaddress import ip_address, ip_network
 from pathlib import Path
@@ -68,6 +69,7 @@ from app.shapes.schemas import (
     LimitsOut,
     ModelFactsOut,
     ProviderIn,
+    ProviderModel,
     ProviderModelsOut,
     ProviderOut,
     ProviderPatch,
@@ -334,6 +336,36 @@ def _agents_follow(provider: Provider, body: ProviderIn | ProviderPatch) -> None
         provider.for_agents = any(m["agents"] for m in provider.models)
 
 
+class ProviderChange(ProviderPatch):
+    # Single models, beside a list that stays as it is kept now: each changed (or added) by what is
+    # sent of it, and names taken off. The page sends these; `models` is the whole list.
+    changed: list[ProviderModel] = []
+    removed: list[str] = []
+
+
+def change_models(
+    provider: Provider, changed: list[ProviderModel], removed: Sequence[str] = ()
+) -> None:
+    """Change, add or take off single models of the provider's list, each by what is sent of it:
+    every other row stays as it is kept now - a page open for a while writes nothing old over it."""
+    if not (changed or removed):
+        return
+    rows = {
+        # (A provider closed to agents says so of each row, as the page shows them.)
+        row["name"]: {**row, "agents": provider.for_agents and row.get("agents", True)}
+        for row in provider.models or []
+        if row["name"] not in removed
+    }
+    for one in changed:
+        sent = one.model_dump(exclude_unset=True, exclude={"off_why"})
+        rows[one.name] = {**rows.get(one.name, {}), **sent}
+    _guide(provider, provider.note, list(rows.values()), old=True)
+    if removed or any("agents" in one.model_fields_set for one in changed):
+        # (With no list left, it keeps the flag it had: `_agents_follow`.)
+        left = provider.models or [{"agents": provider.for_agents}]
+        provider.for_agents = any(row["agents"] for row in left)
+
+
 def _listed(provider: Provider) -> None:
     """ "Only these models" means something only while there is a list."""
     if provider.only_listed and not provider.models:
@@ -576,7 +608,7 @@ def _stays_off(provider: Provider, body: ProviderPatch) -> None:
 )
 async def patch_provider(
     provider_id: str,
-    body: ProviderPatch,
+    body: ProviderChange,
     request: Request,
     session: Session = Depends(get_session),
 ):
@@ -612,6 +644,7 @@ async def patch_provider(
             old="models" not in sent,
         )
     _agents_follow(provider, body)
+    change_models(provider, body.changed, body.removed)
     if body.only_listed is not None:
         provider.only_listed = body.only_listed
     if body.enabled is not None:

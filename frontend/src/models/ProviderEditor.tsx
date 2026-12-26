@@ -29,7 +29,7 @@ import {
   ServiceFields,
   TestResult,
 } from './ProviderConnection'
-import { type GuideRow, MAX_MODELS, ProviderModels } from './ProviderModels'
+import { changeOf, type GuideRow, MAX_MODELS, ProviderModels } from './ProviderModels'
 import { KeepFresh } from './RunIt'
 import { NextSetup } from './Setup'
 
@@ -287,7 +287,6 @@ export function ProviderEditor({
     note: m.note ?? '',
     tier: m.tier ?? null,
     agents: provider!.for_agents && m.agents,
-    ...(m.enabled === false && { enabled: false, off_why: m.off_why }),
     inputs: m.inputs ?? null,
     ...(m.context && { context: m.context }),
     ...(m.routing && { routing: m.routing }),
@@ -302,23 +301,15 @@ export function ProviderEditor({
   const [onlyListed, setOnlyListed] = useState(start.onlyListed)
   // How many a catalogue fill left out, while what it proposed is not saved yet (null: no such proposal).
   const [leftOut, setLeftOut] = useState<number | null>(null)
-  // (A note is sent only where it was changed here: the chat may have written one since, `note_model`.)
-  const sameNote = (row: GuideRow) =>
-    provider?.models.some(m => m.name === row.name && (m.note ?? '') === row.note.trim())
-  const listedOf = (list: GuideRow[]): ListedModel[] =>
-    list.map(row => ({
-      name: row.name,
-      ...(!sameNote(row) && { note: row.note.trim() || null }),
-      tier: row.tier,
-      agents: row.agents,
-      ...(row.enabled !== undefined && { enabled: row.enabled }),
-      // (Off as KOLONİ switched it, as this page saw it: one KOLONİ switched on since is not made the user's off.)
-      ...(row.enabled === false && row.off_why && { off_why: row.off_why }),
-      ...(row.inputs != null && { inputs: row.inputs }),
-      ...(row.context !== undefined && { context: row.context }),
-      ...(row.routing !== undefined && { routing: row.routing }),
-    }))
-  const listed = listedOf(rows)
+  // A new provider's whole list. (A saved one's is never sent whole: `changeOf`.)
+  const listed = rows.map((row): ListedModel => ({
+    name: row.name,
+    note: row.note.trim() || null,
+    tier: row.tier,
+    agents: row.agents,
+    ...(row.context !== undefined && { context: row.context }),
+    ...(row.routing !== undefined && { routing: row.routing }),
+  }))
   // A model added to a saved provider is saved at once; only a catalogue's proposal waits for its own Save. Nothing of
   // the Connection tab is sent with it.
   const [modelsError, setModelsError] = useState<string | null>(null)
@@ -334,7 +325,7 @@ export function ProviderEditor({
     setModelsError(null)
     setToast(`Adding ${added}…`)
     try {
-      await onSave(provider.id, { models: [...listed, ...listedOf([row])] })
+      await onSave(provider.id, { changed: [changeOf(provider, row)] })
       setToast(`${added} added.`)
     } catch (err) {
       setToast(null)

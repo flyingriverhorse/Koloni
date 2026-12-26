@@ -10,7 +10,7 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
-from app.api.providers import _cli_says, _copy, _guide, _listed, _provider, _stays_off
+from app.api.providers import _cli_says, _copy, _listed, _provider, _stays_off, change_models
 from app.api.roles import NEVER_RAN
 from app.db.models import Agent, Merge, Provider, Run, now
 from app.llm import catalog, own_models
@@ -99,20 +99,9 @@ async def patch_model(
     now - a page open for a while writes nothing old over them. 404 for one not on the list."""
     provider = _provider(session, provider_id)
     _stays_off(provider, ProviderPatch(enabled=True))
-    rows = provider.models or []
-    if not any(row["name"] == body.name for row in rows):
+    if not any(row["name"] == body.name for row in provider.models or []):
         raise HTTPException(404, "that model is not on the provider's list")
-    sent = body.model_dump(exclude_unset=True, exclude={"off_why"})
-    # (A provider closed to agents says so of each row, as the page shows them.)
-    told = [{**row, "agents": provider.for_agents and row.get("agents", True)} for row in rows]
-    _guide(
-        provider,
-        provider.note,
-        [{**row, **sent} if row["name"] == body.name else row for row in told],
-        old=True,
-    )
-    if "agents" in sent:
-        provider.for_agents = any(row["agents"] for row in provider.models or [])
+    change_models(provider, [body])
     _listed(provider)
     provider.updated_at = now()
     session.commit()

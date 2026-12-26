@@ -106,14 +106,8 @@ test('models are added by name, given a word and removed again, each saved at on
   expect(h.onSave).not.toHaveBeenCalled()
   await userEvent.type(within(list).getByLabelText('New model’s name'), 'opus{Enter}')
   // (a model added is not for agents while none of the others is: Claude Code is not ticked)
-  expect(h.onSave).toHaveBeenLastCalledWith('p2', {
-    // (a model has no tier until one is given)
-    models: [
-      // (a note not changed here is not sent)
-      { name: 'haiku', tier: null, agents: false },
-      { name: 'opus', note: null, tier: null, agents: false },
-    ],
-  })
+  // Nothing is said of the others: another window may have changed them since.
+  expect(h.onSave).toHaveBeenLastCalledWith('p2', { changed: [{ name: 'opus' }] })
   // its word is beside, on the model itself
   await userEvent.click(within(list).getByRole('button', { name: 'haiku' }))
   const word = screen.getByLabelText('Your word on haiku')
@@ -123,7 +117,7 @@ test('models are added by name, given a word and removed again, each saved at on
   expect(h.onModel).toHaveBeenLastCalledWith('p2', { name: 'haiku', note: 'quick, cheap' })
   await userEvent.click(screen.getByText(/^More: sizes/))
   await userEvent.click(screen.getByRole('button', { name: 'Remove haiku' }))
-  expect(h.onSave).toHaveBeenLastCalledWith('p2', { models: [] })
+  expect(h.onSave).toHaveBeenLastCalledWith('p2', { removed: ['haiku'] })
   expect(screen.getByRole('complementary')).toHaveAccessibleName('Claude Code')
 })
 
@@ -281,7 +275,7 @@ test('the model a real run reported can be put on the list with one click', asyn
   expect(await screen.findByText(/It answered "ok" · model claude-haiku-4-5-20251001/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Add it to the list' }))
   expect(h.onSave).toHaveBeenLastCalledWith('p2', {
-    models: [{ name: 'claude-haiku-4-5-20251001', note: null, tier: null, agents: false }],
+    changed: [{ name: 'claude-haiku-4-5-20251001' }],
   })
 })
 

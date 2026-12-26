@@ -41,6 +41,32 @@ def test_one_model_s_change_leaves_every_other_row_as_it_is_kept_now(team):  # n
     assert fast_of(client)["models"][0]["note"] is None
 
 
+def test_a_model_added_or_taken_off_in_an_old_window_leaves_the_others_as_they_are_now(team):  # noqa: F811
+    client, _default, _fast = team([])
+    fast = fast_of(client)
+
+    def send(**what):
+        said = client.patch(f"/api/providers/{fast['id']}", json=what, headers={"Origin": ORIGIN})
+        assert said.is_success, said.text
+        return {m["name"]: m for m in said.json()["models"]}
+
+    # Another window since this one was read: a tier, an Agents switch, and a model of its own.
+    send(changed=[{"name": "deep", "tier": "strongest", "agents": False}, {"name": "theirs"}])
+    rows = send(changed=[{"name": "mine"}], removed=["quick"])
+    assert list(rows) == ["deep", "theirs", "mine"]
+    assert (rows["deep"]["tier"], rows["deep"]["agents"]) == ("strongest", False)
+    # (One added says of agents what its provider does; one added twice keeps what it has.)
+    assert rows["mine"]["agents"] is True
+    assert send(changed=[{"name": "deep"}])["deep"]["tier"] == "strongest"
+    # Its last model for agents taken off, the provider is closed to them.
+    send(removed=["theirs", "mine", "gone"])
+    assert fast_of(client)["for_agents"] is False
+    # "Only these models" still needs one.
+    client.patch(f"/api/providers/{fast['id']}", json={"only_listed": True})
+    refused = client.patch(f"/api/providers/{fast['id']}", json={"removed": ["deep"]})
+    assert refused.status_code == 422 and fast_of(client)["models"][0]["name"] == "deep"
+
+
 def test_one_model_s_change_is_the_user_s_own_page_s_and_of_a_model_on_the_list(team):  # noqa: F811
     client, _default, _fast = team([])
     fast = fast_of(client)

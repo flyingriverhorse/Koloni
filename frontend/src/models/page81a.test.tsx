@@ -466,9 +466,14 @@ test('a model moves a step at a time beside too: Earlier and Later in its tier',
   render(orderPage({ providers: [provider({}), cli, deepseek], picked: 'model:cc:opus', onSaveTiers }))
   await userEvent.click(screen.getByText(/^More: sizes/))
   expect(await screen.findByText('Place 2 of 3')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Later' }))
+  const later = screen.getByRole('button', { name: 'Later' })
+  await userEvent.click(later)
   expect(await screen.findByText('Place 3 of 3')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Later' })).toBeDisabled()
+  // At the end it does nothing more, and the keyboard is still on it.
+  expect(later).toHaveAttribute('aria-disabled', 'true')
+  expect(later).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  expect(onSaveTiers).toHaveBeenCalledTimes(1)
   expect(onSaveTiers.mock.lastCall![0].strongest.map(one => one.model)).toEqual(['big', 'deep', 'opus'])
 })
 
@@ -748,9 +753,8 @@ test('a tier or agents switched in a cell is saved at once, alone, the model not
   await userEvent.clear(within(beside).getByLabelText('New model’s name'))
   await userEvent.type(within(beside).getByLabelText('New model’s name'), 'fresh{Enter}')
   expect(h.onSave).toHaveBeenCalledTimes(1)
-  // (big's word is not sent: the chat may have written another since)
-  expect(h.onSave.mock.lastCall![1].models[0]).not.toHaveProperty('note')
-  expect(h.onSave.mock.lastCall![1].models.at(-1)).toEqual({ name: 'fresh', note: null, tier: null, agents: true })
+  // (nothing of big is sent: the chat, or another window, may have changed it since)
+  expect(h.onSave).toHaveBeenLastCalledWith('p1', { changed: [{ name: 'fresh' }] })
   expect(within(beside).queryByLabelText('New model’s name')).not.toBeInTheDocument()
   // The provider's own settings are on Connection, saved there without the models.
   expect(within(beside).getByLabelText('Never run a model that is not on this list')).not.toBeVisible()
@@ -782,6 +786,36 @@ test('a word typed and then a click on another cell: the word is kept, and that 
   expect(screen.getByRole('button', { name: 'small' })).toBe(other)
   expect(screen.getByText('You: for hard jobs')).toBeInTheDocument()
   done()
+})
+
+test('a word that could not be saved stays in its box with why, also after a look at another model, and goes on one line', async () => {
+  const listed = provider({
+    models: [
+      { name: 'big', note: 'old word', tier: 'strongest', agents: true },
+      { name: 'small', note: null, tier: 'fast', agents: true },
+    ],
+  })
+  const onModel = vi.fn().mockRejectedValueOnce(new Error('the note is refused')).mockResolvedValue(undefined)
+  render(<ModelsPage providers={[listed]} {...handlers()} onModel={onModel} />)
+  const box = () => screen.getByLabelText('Your word on big')
+  await userEvent.clear(box())
+  await userEvent.type(box(), ' hard jobs,{Enter}  slow ')
+  await userEvent.tab()
+  // (a line break is no part of it: agents read it on one line)
+  expect(onModel).toHaveBeenLastCalledWith('p1', { name: 'big', note: 'hard jobs, slow' })
+  const beside = within(screen.getByRole('complementary'))
+  expect(await beside.findByRole('alert')).toHaveTextContent('Not saved: the note is refused')
+  expect(box()).toHaveValue('hard jobs, slow')
+  expect(beside.queryByText('Saved.')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'small' }))
+  await userEvent.click(screen.getByRole('button', { name: 'big' }))
+  expect(box()).toHaveValue('hard jobs, slow')
+  expect(beside.getByRole('alert')).toHaveTextContent('Not saved')
+  // Left again, it is sent again.
+  await userEvent.click(box())
+  await userEvent.tab()
+  expect(onModel).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(beside.queryByRole('alert')).not.toBeInTheDocument())
 })
 
 test('a model agents may not use keeps its place in its list, and is said so', async () => {
