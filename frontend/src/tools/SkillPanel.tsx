@@ -18,6 +18,8 @@ interface Props {
   serversOff?: string[]
   /** The record's rows; null while not read, a text where it could not be. */
   rows: SkillRecordRow[] | string | null
+  /** The role it was to be taught as it was added, and why it was not. */
+  untaught: { role: string; why: string } | null
   onSwitch: () => void
   onRemove: () => void
   onLeave: (on: boolean) => void
@@ -26,10 +28,9 @@ interface Props {
 }
 
 /** The panel under the shelf for the jar that is open: what it is for, its text, who knows it, its scripts, how it did. */
-export function SkillPanel({ skill, roles, off, serversOff, rows, onPatchRole, ...on }: Props) {
+export function SkillPanel({ skill, roles, off, serversOff, rows, untaught, onPatchRole, ...on }: Props) {
   const confirm = useConfirm()
   const [reading, setReading] = useState(false)
-  const [record, setRecord] = useState(false)
   const own = Array.isArray(rows) ? rows.filter(row => row.skill === skill.name) : rows
   return (
     <section id={`tools-skill-box-${skill.id}`} className="open-panel" aria-labelledby={`tools-skill-name-${skill.id}`}>
@@ -64,6 +65,11 @@ export function SkillPanel({ skill, roles, off, serversOff, rows, onPatchRole, .
         </div>
       </div>
       {confirm.shown()}
+      {untaught && (
+        <div role="alert" className="alert">
+          It is on the shelf, but the {untaught.role} was not taught it: {untaught.why}
+        </div>
+      )}
       {!skill.enabled && (
         <p className="muted provider-note">It is turned off: no agent is given it. Who knows it stays as it is.</p>
       )}
@@ -78,23 +84,26 @@ export function SkillPanel({ skill, roles, off, serversOff, rows, onPatchRole, .
       <WhoKnows skill={skill} roles={roles} off={off} serversOff={serversOff} onPatchRole={onPatchRole} />
       <Asks skill={skill} />
       <Scripts skill={skill} onLeave={on.onLeave} />
-      <div>
-        <button
-          type="button"
-          className="link-btn server-fold"
-          aria-expanded={record}
-          onClick={() => setRecord(!record)}
-        >
-          How it did <CaretDown size={12} aria-hidden />
-        </button>
-        {record &&
-          (typeof own === 'string' ? (
-            <p className="muted provider-note">The record could not be read: {own}</p>
-          ) : (
-            own && <SkillBars rows={own} />
-          ))}
-      </div>
+      <HowItDid own={own} />
     </section>
+  )
+}
+
+/** How the agents that had it did: its rows of the record, a text where that could not be read. */
+function HowItDid({ own }: { own: Props['rows'] }) {
+  const [record, setRecord] = useState(false)
+  return (
+    <div>
+      <button type="button" className="link-btn server-fold" aria-expanded={record} onClick={() => setRecord(!record)}>
+        How it did <CaretDown size={12} aria-hidden />
+      </button>
+      {record &&
+        (typeof own === 'string' ? (
+          <p className="muted provider-note">The record could not be read: {own}</p>
+        ) : (
+          own && <SkillBars rows={own} />
+        ))}
+    </div>
   )
 }
 

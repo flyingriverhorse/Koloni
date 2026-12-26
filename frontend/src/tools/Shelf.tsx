@@ -40,13 +40,15 @@ interface Props {
   fresh: string | null
   /** The role's id, given the open one a moment ago: its bee comes. */
   guest: string | null
+  /** The one added a moment ago that its role could not be taught. */
+  untaught: { id: string; role: string } | null
   /** Poured, or landed: not again each time the tab is shown. */
   onSettled: () => void
   onOpen: (name: string) => void
 }
 
 /** The shelf: each skill a jar, a button that opens its panel; a bee on it for each role that can use it. */
-export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, onSettled, onOpen }: Props) {
+export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, untaught, onSettled, onOpen }: Props) {
   if (skills.length === 0)
     return (
       <div className="shelf">
@@ -104,7 +106,11 @@ export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, onSe
               </span>{' '}
               <span className="jar-edge">
                 <span>
-                  {kept.length > 0 ? (
+                  {untaught?.id === skill.id ? (
+                    <>
+                      <Warning size={12} weight="fill" aria-hidden /> Not taught to the {untaught.role}
+                    </>
+                  ) : kept.length > 0 ? (
                     <>
                       <Warning size={12} weight="fill" aria-hidden /> {namesOf(kept)} can’t use it yet
                     </>

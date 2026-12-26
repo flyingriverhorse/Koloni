@@ -42,6 +42,17 @@ for (const theme of ['light', 'dark'] as const)
       expect((await group.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     }
 
+    // With less motion asked for, a scene opened shows itself at once: nothing on the page moves.
+    const moves = () => page.evaluate(() => document.getAnimations().filter(one => one instanceof CSSAnimation).length)
+    await group.getByRole('tab', { name: /^Files/ }).click()
+    expect(await moves()).toBeGreaterThan(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const name of [/^Files/, /^Run/, /^Look at/, /^Look things/, /^Work/]) {
+      await group.getByRole('tab', { name }).click()
+      expect(await moves()).toBe(0)
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+
     // The role editor: the Lead's role still lists it, and its tile says it is off on the Tools page.
     await group.getByRole('button', { name: 'on the Agents page' }).click()
     await roleRow(page, 'Lead').click()

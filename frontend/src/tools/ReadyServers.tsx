@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { errorText } from '../api/client'
 import type { McpServer, NewMcpServer } from '../api/types'
 import { FlowerHead } from './Flower'
@@ -75,7 +76,8 @@ function AskFor({
 }
 
 /**
- * The ready servers not connected yet, each by what it does for you. Adding one starts nothing: its flower opens on
+ * The ready servers not connected yet, each by what it does for you; one that asks for something stays, for a second
+ * one of another database or account. Adding one starts nothing: its flower opens on
  * what is to be started, and asks.
  */
 export function ReadyServers({
@@ -140,8 +142,11 @@ export function ReadyServers({
           busy={busy}
           onAdd={value => void add(ready, value)}
           onCancel={() => {
-            setAsked(null)
-            setFailed(null)
+            flushSync(() => {
+              setAsked(null)
+              setFailed(null)
+            })
+            document.getElementById(`ready-add-${ready.name}`)?.focus()
           }}
         />
       )}
@@ -157,22 +162,8 @@ export function ReadyServers({
       id="ready-servers"
       title="What else should your agents be able to do?"
       lead={lead}
-      offers={found
-        .filter(ready => !connected(ready))
-        .map(ready => ({
-          key: ready.name,
-          mark: (
-            <svg viewBox="-46 -46 92 92" aria-hidden="true">
-              <FlowerHead kind={ready} look="bud" />
-            </svg>
-          ),
-          want: ready.want,
-          line: `${ready.title}. ${ready.line}`,
-          action: asked === ready.name ? null : addButton(ready),
-          under: asked === ready.name || failed?.name === ready.name ? under(ready) : undefined,
-        }))}
-      none={
-        have.length > 0 ? (
+      have={
+        have.length > 0 && (
           <>
             <b>You have it already</b>
             {have.map(server => (
@@ -181,14 +172,29 @@ export function ReadyServers({
               </button>
             ))}
           </>
-        ) : (
-          <>
-            <b>{wanted ? 'None of these does that' : 'You have added them all'}</b>
-            <span className="muted">
-              Add your own with the button at the top: paste the setup text from the server’s page.
-            </span>
-          </>
         )
+      }
+      offers={found
+        .filter(ready => ready.ask || !connected(ready))
+        .map(ready => ({
+          key: ready.name,
+          mark: (
+            <svg viewBox="-46 -46 92 92" aria-hidden="true">
+              <FlowerHead kind={ready} look="bud" />
+            </svg>
+          ),
+          want: ready.want,
+          line: `${ready.title}. ${connected(ready) ? 'You have one: this adds another. ' : ''}${ready.line}`,
+          action: asked === ready.name ? null : addButton(ready),
+          under: asked === ready.name || failed?.name === ready.name ? under(ready) : undefined,
+        }))}
+      none={
+        <>
+          <b>{wanted ? 'None of these does that' : 'You have added them all'}</b>
+          <span className="muted">
+            Add your own with the button at the top: paste the setup text from the server’s page.
+          </span>
+        </>
       }
     />
   )

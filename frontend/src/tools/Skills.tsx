@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Role, Skill, SkillPreview, SkillRecordRow, SkillSource } from '../api/types'
+import { titleOf } from '../agents/agentStatus'
 import type { RoleChange } from '../agents/RolePanel'
+import { cannotRun } from '../agents/SkillWindow'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { openInView } from './inView'
@@ -68,6 +70,8 @@ export function SkillsSection({
   const [error, setError] = useState<string | null>(null)
   const [fresh, setFresh] = useState<string | null>(null)
   const [guest, setGuest] = useState<string | null>(null)
+  // The skill added a moment ago that its role could not be taught, by its id, and why.
+  const [untaught, setUntaught] = useState<{ id: string; role: string; why: string } | null>(null)
   const { onSkillRecord } = actions
   useEffect(() => {
     let latest = true
@@ -94,6 +98,7 @@ export function SkillsSection({
     setGuest(null)
   }
   const patch = (role: Role, change: RoleChange) => {
+    setUntaught(null)
     if (change.skills && change.skills.length > role.skills.length) setGuest(role.id)
     void act(onPatchRole!(role.id, change))
   }
@@ -102,7 +107,17 @@ export function SkillsSection({
     onAdding(false)
     show(made.name)
     setFresh(made.id)
-    if (role && onPatchRole && !replace) patch(role, { skills: [...role.skills, made.name] })
+    setUntaught(null)
+    if (!role || !onPatchRole || replace) return
+    // (As the panel's own switch of a role: one that cannot run it is not given it.)
+    const not = cannotRun(made, role, off, serversOff)
+    const why = not ? `it has ${not}` : await taught(role, made)
+    if (why) setUntaught({ id: made.id, role: titleOf(role.name), why })
+  }
+  /** Gives a skill just added to its role; what kept it from that, if anything did. */
+  async function taught(role: Role, made: Skill) {
+    setGuest(role.id)
+    return onPatchRole!(role.id, { skills: [...role.skills, made.name] }).then(() => null, errorText)
   }
   async function remove(skill: Skill) {
     setError(null)
@@ -130,6 +145,7 @@ export function SkillsSection({
         open={open}
         fresh={fresh}
         guest={guest}
+        untaught={untaught}
         onSettled={() => {
           setFresh(null)
           setGuest(null)
@@ -144,6 +160,7 @@ export function SkillsSection({
           off={off}
           serversOff={serversOff}
           rows={rows}
+          untaught={untaught?.id === shown.id ? untaught : null}
           onSwitch={() => void act(actions.onSkillOn(shown.id, !shown.enabled))}
           onRemove={() => void remove(shown)}
           onLeave={on => void act(actions.onSkillLeave(shown.id, on))}

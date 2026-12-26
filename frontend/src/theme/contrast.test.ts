@@ -5,6 +5,7 @@ import { expect, test } from 'vitest'
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8')
 const base = readFileSync(new URL('./base.css', import.meta.url), 'utf8')
+const tools = readFileSync(new URL('./tools.css', import.meta.url), 'utf8')
 // Every text colour of the theme, on every ground it is drawn on, by the WCAG 2 ratio: 4.5 or more.
 const block = (selector: string) => css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)))
 const colours = (text: string) =>
@@ -73,6 +74,18 @@ for (const [name, theme, layer] of [
       expect(ratio(theme[fg], theme['--meadow-ground']), fg).toBeGreaterThanOrEqual(4.5)
     expect(ratio(theme['--shelf-text'], theme['--shelf-edge']), 'the shelf').toBeGreaterThanOrEqual(4.5)
     expect(ratio(theme['--jar-ink'], theme['--jar-paper']), 'a jar').toBeGreaterThanOrEqual(4.5)
+  })
+
+  test(`the words on the open scene of KOLONİ's tools and its list read in the ${name} theme`, () => {
+    // Its ground is its own colour over the surface, as tools.css mixes it.
+    const pct = tools.match(
+      /\.scenes-over > \.open-panel \{\s*background: color-mix\(in srgb, var\(--lead\) (\d+)%, var\(--surface\)\)/,
+    )
+    for (const petal of ['parts', 'program', 'data', 'phone', 'docs', 'design']) {
+      const ground = over(rgb(theme[`--petal-${petal}`]), Number(pct![1]) / 100, theme['--surface'])
+      for (const fg of ['--text', '--text-soft', '--muted', '--accent', '--warn'])
+        expect(ratio(theme[fg], ground), `${fg} on --petal-${petal}`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   test(`a role's tool groups read on every ground, and the ground on them, in the ${name} theme`, () => {

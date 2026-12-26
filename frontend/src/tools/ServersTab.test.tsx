@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { McpServer, McpTool, Role } from '../api/types'
-import { READY } from './ready'
+import { READY, readyOf } from './ready'
 import { ToolsPage } from './ToolsPage'
 
 const tool = (name: string, over: Partial<McpTool> = {}): McpTool => ({
@@ -213,18 +213,42 @@ test('the ready servers: the eight, each pinned to a version and a name the serv
   }
 })
 
+test('a server is a ready one by the package it starts, not by a word of its command', () => {
+  const is = (...command: string[]) => readyOf({ command })?.title
+  expect(is('npx', '-y', 'other-pkg', 'shadcn')).toBeUndefined()
+  expect(is('npx', '-y', 'shadcn-extra@1.0.0')).toBeUndefined()
+  expect(is('npx', 'shadcn')).toBe('shadcn/ui')
+  expect(is('cmd', '/c', 'npx', '-y', '@bytebase/dbhub@latest', '--readonly')).toBe('DBHub')
+  for (const ready of READY) expect(is(...ready.command)).toBe(ready.title)
+})
+
+test('a search shows what there is over what can be added; Cancel of a key’s form goes back to its Add', async () => {
+  const own = server({ id: 's9', name: 'phone-farm' })
+  render(<ToolsPage servers={[own]} roles={[]} {...handlers()} />)
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Search what your agents could do' }), 'phone')
+  const show = screen.getByRole('button', { name: 'Show phone-farm' })
+  const offer = screen.getByRole('button', { name: 'Add Mobile MCP' })
+  expect(show.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  await userEvent.clear(screen.getByRole('searchbox'))
+  await userEvent.click(screen.getByRole('button', { name: 'Add Supabase' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Add Supabase' })).toHaveFocus()
+})
+
 test('the search is by what a server does; one that is there already is shown, one not there says how to add it', async () => {
   const dbhub = server({ id: 'db', name: 'dbhub', command: ['npx', '-y', '@bytebase/dbhub@2.0.0'] })
   render(<ToolsPage servers={[dbhub, server({ name: 'our-tickets' })]} roles={[]} {...handlers()} />)
   const find = screen.getByRole('searchbox', { name: 'Search what your agents could do' })
   const offered = () =>
     screen.queryAllByRole('button', { name: /^Add (?!your own)/ }).map(b => b.getAttribute('aria-label'))
-  expect(offered()).toHaveLength(7)
+  expect(offered()).toHaveLength(8)
   await userEvent.type(find, 'PHONE')
   expect(offered()).toEqual(['Add Mobile MCP'])
   await userEvent.clear(find)
   await userEvent.type(find, 'postgres')
-  expect(offered()).toEqual([])
+  // one that asks for something is offered again, under the one there is: another database
+  expect(offered()).toEqual(['Add DBHub'])
+  expect(screen.getByText(/^DBHub\. You have one: this adds another\./)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Show DBHub' }))
   expect(plant('DBHub')).toHaveAttribute('aria-expanded', 'true')
   await userEvent.clear(find)

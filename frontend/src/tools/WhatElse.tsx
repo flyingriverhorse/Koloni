@@ -18,22 +18,26 @@ export function WhatElse({
   id,
   title,
   lead,
+  have,
   offers,
   none,
 }: {
   id: string
   title: string
   lead?: ReactNode
+  /** What is there already of what is searched for, over the offers. */
+  have?: ReactNode
   offers: Offer[]
-  /** Said where there is none to show. */
+  /** Said where there is none to show, there or to add. */
   none: ReactNode
 }) {
   return (
     <section className="what-else" aria-labelledby={id}>
       <h3 id={id}>{title}</h3>
       {lead}
+      {have && <div className="what-else-none">{have}</div>}
       {offers.length === 0 ? (
-        <div className="what-else-none">{none}</div>
+        !have && <div className="what-else-none">{none}</div>
       ) : (
         <ul>
           {offers.map(({ key, mark, want, line, action, under }) => (

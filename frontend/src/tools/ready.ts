@@ -1,4 +1,5 @@
 import type { McpServer } from '../api/types'
+import { packageOf } from './paste'
 
 /** What a flower is, by what its server is for: how many petals, and their colour (`--petal-…`, theme/tokens.css). */
 export interface Kind {
@@ -185,7 +186,7 @@ export const READY: Ready[] = [
 
 /** The ready server a connected one is, by the package it starts, at whatever version. */
 export const readyOf = (server: Pick<McpServer, 'command'>) =>
-  READY.find(ready => server.command.some(part => part === ready.package || part.startsWith(`${ready.package}@`)))
+  READY.find(ready => ready.package === packageOf(server.command)?.replace(/(.)@.*$/, '$1'))
 
 /** What a connected server is called on the page: a ready one's title, while it has the name it is added under. */
 export const titleOfServer = (server: McpServer) => {

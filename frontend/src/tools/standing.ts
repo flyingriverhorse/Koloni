@@ -21,12 +21,13 @@ export function standing(server: McpServer, taken: boolean, given: boolean, agen
   if (server.read_error) return ['bad', 'Could not be read']
   if (server.read_at === null) return ['bud', 'Not started yet']
   const on = toolsOn(server).length
+  const watched = server.trusted ? '' : ', watched'
   // (Its command or variables changed since: nothing of it is offered until it is read again.)
   if (on === 0 && server.tools.some(tool => tool.unusable && tool.mark !== 'off'))
     return ['bud', 'Read its tools again']
-  if (on === 0) return ['off', 'No tool is on']
-  if (agents.length > 0) return ['open', usingOf(agents)]
-  return ['open', (given ? count(on, 'tool') : 'No agent has it yet') + (server.trusted ? '' : ', watched')]
+  if (on === 0) return ['off', `No tool is on${watched}`]
+  if (agents.length > 0) return ['open', usingOf(agents) + watched]
+  return ['open', (given ? count(on, 'tool') : 'No agent has it yet') + watched]
 }
 
 /** How its tools run, as a call of one goes (app/agent/outside_mixin.py): watched, by each one's mark, or unknown. */

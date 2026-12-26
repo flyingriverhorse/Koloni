@@ -306,7 +306,7 @@ test('a role that cannot run a skill it has not got cannot be taught it until it
   expect(screen.getByRole('button', { name: 'Give Coder shell' })).toBeEnabled()
 })
 
-test('a ready skill is read from GitHub and shown whole, then added and taught to its role', async () => {
+test('a ready skill is read from GitHub and shown, then added and taught to its role', async () => {
   const onPatchRole = vi.fn().mockResolvedValue(undefined)
   const a = actions()
   a.onPreviewSkill.mockResolvedValue(shown({ name: 'test-driven-development', source: 'https://github.com/o/s@abc' }))
@@ -345,11 +345,35 @@ test('a ready skill that cannot be read says why and adds nothing; without its r
   await userEvent.click(add())
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
   expect(a.onAddSkill).not.toHaveBeenCalled()
+  expect(add()).toHaveFocus()
   // (this KOLONİ has no Debugger)
   await userEvent.click(add())
   await userEvent.click(await screen.findByRole('button', { name: 'Add skill' }))
   expect(a.onAddSkill).toHaveBeenCalled()
   expect(onPatchRole).not.toHaveBeenCalled()
+})
+
+test('a ready skill its role cannot run, or that it could not be taught, says so at the jar', async () => {
+  const add = async (over: Partial<Skill>, onPatchRole: () => Promise<void>) => {
+    const made = skill({ id: 's2', name: 'test-driven-development', ...over })
+    const a = actions()
+    a.onPreviewSkill.mockResolvedValue(shown({ name: made.name }))
+    a.onAddSkill.mockResolvedValue(made)
+    const props = { roles: [role], off: ['run_command'], adding: false, onAdding: vi.fn(), ...a, onPatchRole }
+    const { rerender, unmount } = render(<SkillsSection skills={[]} {...props} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Add Test driven development' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Teach it to the Coder' }))
+    rerender(<SkillsSection skills={[made]} {...props} />)
+    expect(await within(panel()).findByRole('alert')).toHaveTextContent(/^It is on the shelf, but the Coder was not/)
+    expect(jar('Test driven development')).toHaveTextContent('Not taught to the Coder')
+    const said = within(panel()).getByRole('alert').textContent
+    unmount()
+    return said
+  }
+  const onPatchRole = vi.fn().mockRejectedValue(new Error('down'))
+  expect(await add({ needs: NEEDS_SHELL }, onPatchRole)).toContain('was not taught it: it has no shell')
+  expect(onPatchRole).not.toHaveBeenCalled()
+  expect(await add({}, onPatchRole)).toContain('was not taught it: down')
 })
 
 test('the search finds the ready skills and those on the shelf, and says when there is none', async () => {

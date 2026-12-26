@@ -34,7 +34,7 @@ meadow and starts nothing. One that needs a key asks for it first and says where
 | **REA** | Looks inside a finished program | A large download, and about 170 tools: turn off the ones you do not need |
 
 Each has a fixed version. Figma's and Mobile MCP's usage reports are switched off. The search at the top finds one by
-what it does.
+what it does. A server that asks for an address or a key can be added again, for a second database or account.
 
 For any other server, **Add your own**:
 
@@ -123,10 +123,10 @@ Each server you added is a flower, with its state in words under it. Press one t
 | Flower | Its words | The server |
 |---|---|---|
 | Open | **3 tools**, or **3 tools, watched** | On. Watched: you have not trusted it yet |
-| Open, with a bee | **Coder is using it** | An agent has a call of it open right now |
+| Open, with a bee | **Coder is using it**, watched or not | An agent has a call of it open right now |
 | Open | **No agent has it yet**, watched or not | Choose which agents may use it |
 | Closed bud | **Not started yet**, **Read its tools again** | Not read yet, or its command changed since |
-| Hollow, grey | **Turned off**, **No tool is on** | Given to no agent |
+| Hollow, grey | **Turned off**, **No tool is on** (watched or not) | Given to no agent |
 | Hollow, orange, hanging | **Could not be read** | Its panel says why |
 | Every other petal hollow | **Changed: look again** | A reading on this page took its trust back |
 

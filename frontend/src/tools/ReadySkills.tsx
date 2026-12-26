@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { titleOf } from '../agents/agentStatus'
 import { errorText } from '../api/client'
 import type { Role, Skill, SkillPreview, SkillSource } from '../api/types'
@@ -11,8 +12,8 @@ const saysWord = (ready: ReadySkill, wanted: string) =>
   `${ready.want}\n${readable(ready.name)}\n${ready.name}\n${titleOf(ready.role)}`.toLowerCase().includes(wanted)
 
 /**
- * The ready skills not on the shelf yet, each by what it does for you. One is read from GitHub and shown whole, as any
- * skill is, before it is added and taught to its role.
+ * The ready skills not on the shelf yet, each by what it does for you. One is read from GitHub and shown, as any skill
+ * is - its text, licence and scripts, the other files by name -, before it is added and taught to its role.
  */
 export function ReadySkills({
   skills,
@@ -75,7 +76,10 @@ export function ReadySkills({
                 setLooked(null)
               })
             }
-            onCancel={() => setLooked(null)}
+            onCancel={() => {
+              flushSync(() => setLooked(null))
+              document.getElementById(`ready-add-${ready.name}`)?.focus()
+            }}
           />
         )}
         {failed?.name === ready.name && (
@@ -91,6 +95,18 @@ export function ReadySkills({
       id="ready-skills"
       title="What else should they know how to do?"
       lead={lead}
+      have={
+        have.length > 0 && (
+          <>
+            <b>They know it already</b>
+            {have.map(skill => (
+              <button key={skill.id} type="button" className="btn" onClick={() => onShow(skill.name)}>
+                Show {readable(skill.name)}
+              </button>
+            ))}
+          </>
+        )
+      }
       offers={found
         .filter(ready => !keptNamed(skills, ready.name))
         .map(ready => ({
@@ -101,6 +117,7 @@ export function ReadySkills({
           action:
             looked?.name === ready.name ? null : (
               <button
+                id={`ready-add-${ready.name}`}
                 type="button"
                 className="btn"
                 aria-label={busy === ready.name ? undefined : `Add ${readable(ready.name)}`}
@@ -117,23 +134,10 @@ export function ReadySkills({
           under: looked?.name === ready.name || failed?.name === ready.name ? under(ready) : undefined,
         }))}
       none={
-        have.length > 0 ? (
-          <>
-            <b>They know it already</b>
-            {have.map(skill => (
-              <button key={skill.id} type="button" className="btn" onClick={() => onShow(skill.name)}>
-                Show {readable(skill.name)}
-              </button>
-            ))}
-          </>
-        ) : (
-          <>
-            <b>{wanted ? 'None of these does that' : 'You have taken them all'}</b>
-            <span className="muted">
-              Add your own with the button at the top: a GitHub address, a folder or a .zip.
-            </span>
-          </>
-        )
+        <>
+          <b>{wanted ? 'None of these does that' : 'You have taken them all'}</b>
+          <span className="muted">Add your own with the button at the top: a GitHub address, a folder or a .zip.</span>
+        </>
       }
     />
   )
