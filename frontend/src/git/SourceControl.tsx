@@ -1,7 +1,9 @@
 import { GitBranch } from '@phosphor-icons/react'
+import { useEffect, useRef } from 'react'
 import { useConfirm } from '../shell/Confirm'
 import { useDraft } from './commit'
 import { FullPage } from './FullPage'
+import { guardPresses } from './guard'
 import { changesOf, useActions, useGitState, useRemotes, useStashes, type Repo } from './repo'
 import { leavePage, showPage, useGit, useScm } from './scm'
 import { SmallWindow } from './SmallWindow'
@@ -16,9 +18,11 @@ import { SmallWindow } from './SmallWindow'
  */
 export function SourceControl({ projectId, hidden = false }: { projectId: string; hidden?: boolean }) {
   const open = useScm(s => s.open || s.page !== null)
+  const place = useRef<HTMLDivElement>(null)
+  useEffect(() => (place.current ? guardPresses(place.current) : undefined), [open])
   if (!open) return null
   return (
-    <div className="scm-place" hidden={hidden}>
+    <div ref={place} className="scm-place" hidden={hidden}>
       <Places key={projectId} projectId={projectId} />
     </div>
   )

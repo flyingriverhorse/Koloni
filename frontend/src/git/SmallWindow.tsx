@@ -6,12 +6,13 @@ import { fileName } from '../views/views'
 import { useApp } from '../state/store'
 import { Act } from './Act'
 import { BranchPicker } from './BranchPicker'
+import { lookWhy } from './commands'
 import { CommitBox } from './CommitBox'
 import { FileRow, TickAll } from './Files'
 import type { Read, Repo } from './repo'
 import { askOrchestrator, makeWay, requests, showPage, useGit, useScm, type Area } from './scm'
 import { useGitStart } from './start'
-import { filesOf, many, standing } from './words'
+import { filesOf, home, many, standing } from './words'
 
 const LINKS: [Area, string][] = [
   ['history', 'History'],
@@ -100,7 +101,19 @@ function Usual({ repo, asking }: { repo: Repo; asking: ReactNode }) {
   return (
     <>
       <BranchButton repo={repo} />
-      <p className="scm-state">{standing(git)}</p>
+      <p className="scm-state">
+        {standing(git)}
+        {!lookWhy(git) && (
+          <Act
+            className="scm-link"
+            working={repo.actions.working}
+            title={`git fetch: reads what is new on ${home(git)}; none of your files move`}
+            onClick={() => repo.actions.sync('fetch')}
+          >
+            Look again
+          </Act>
+        )}
+      </p>
       <Busy repo={repo} />
       <Conflict repo={repo} settle />
       <CommitBox repo={repo} />

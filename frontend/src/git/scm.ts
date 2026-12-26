@@ -33,16 +33,24 @@ interface Scm {
   /** New branch or Switch branch asked for from elsewhere: the page's branch picker opens (on New branch where `naming`), once each. */
   pickAsked: { n: number; naming: boolean } | null
   /** The commit being written, by its project - kept while KOLONİ is open: the same words in both places. */
-  drafts: Record<string, DraftWords>
+  drafts: Record<string, DraftKept>
 }
 
-/** The message, and how the commit is made: the last one changed instead, signed off, without the repository's hooks. */
-export interface DraftWords {
+/** The message, and how the commit is made: signed off, without the repository's hooks - `amend`: the commit to be changed instead (its id). */
+export interface DraftKept {
   message: string
-  amend: boolean
+  amend: string | null
   signoff: boolean
   noHooks: boolean
 }
+
+/** "Change the last commit" taken off: that commit is made, sent, or not the last one any more. */
+export const untick = (projectId: string) =>
+  useScm.setState(({ drafts }) =>
+    drafts[projectId]?.amend == null
+      ? {}
+      : { drafts: { ...drafts, [projectId]: { ...drafts[projectId], amend: null } } },
+  )
 
 /** Source control's own store, of both its places: the app's is at its size. */
 export const useScm = create<Scm>()(set => ({
@@ -151,6 +159,7 @@ export function take(projectId: string, seen: GitStatus | null) {
   const branch = seen?.branch ?? null
   const switched = branch !== null && known?.projectId === projectId && branch !== known.branch
   if (branch !== null) known = { projectId, branch }
+  if (switched) untick(projectId)
   useApp.setState(s => ({ gitBranch: branch, gitSwitches: s.gitSwitches + Number(switched) }))
   useScm.setState({ git: seen, gitOf: seen ? projectId : null })
 }

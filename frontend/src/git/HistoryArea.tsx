@@ -9,7 +9,7 @@ import { CommitFiles } from './Diff'
 import { lanesOf, refKind, type Lanes } from './lanes'
 import type { Repo } from './repo'
 import { showPage, useScm } from './scm'
-import { busyWhy, home, many, notSent } from './words'
+import { busyWhy, from, many, notSent } from './words'
 
 /** How many commits are read. */
 const HISTORY = 30
@@ -107,7 +107,7 @@ export function HistoryArea({ repo }: { repo: Repo }) {
       <section className="scm-card" aria-label="The last commits">
         {!!git.behind && (
           <p className="scm-told">
-            {many(git.behind, 'commit')} on {home(git)} {git.behind === 1 ? 'is' : 'are'} not here yet.
+            {many(git.behind, 'commit')} on {from(git)} {git.behind === 1 ? 'is' : 'are'} not here yet.
           </p>
         )}
         <Commits commits={read} repo={repo} chosen={chosen.sha} />
@@ -195,7 +195,7 @@ function CommitCard({ repo, one, last }: { repo: Repo; one: GitCommitRow; last: 
             working={actions.working}
             title="git commit --amend"
             onClick={() => {
-              draft.put({ amend: true })
+              draft.changeLast(true)
               showPage('changes')
               focusSoon('.scm-message textarea')
             }}

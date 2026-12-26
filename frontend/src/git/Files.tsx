@@ -70,18 +70,22 @@ export function FileRow({
   )
 }
 
-/** Tick all - secrets left out, said -, or once nothing is left to tick, Untick all. Away where there is neither. */
-export function TickAll({ repo }: { repo: Repo }) {
+/** Tick all - secrets left out, said -, or once nothing is left to tick, Untick all. `some`: of the files shown alone (`shownOf`). */
+export function TickAll({ repo, some = false }: { repo: Repo; some?: boolean }) {
   const { git, changes, actions } = repo
   const ticks = changes.toStage.length > 0
   if (!ticks && git.staged.length === 0) return null
   return (
     <Act
-      title={ticks ? 'Every changed file in the next commit; secrets are left out' : 'The next commit holds nothing'}
+      title={
+        ticks
+          ? 'They go in the next commit; secrets are left out'
+          : 'They come out of the next commit; your files stay as they are'
+      }
       working={actions.working}
       onClick={ticks ? changes.stageAll : changes.unstageAll}
     >
-      {ticks ? 'Tick all' : 'Untick all'}
+      {ticks ? 'Tick' : 'Untick'} {some ? 'the shown' : 'all'}
     </Act>
   )
 }

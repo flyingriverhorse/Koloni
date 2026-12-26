@@ -202,14 +202,15 @@ function PlainRow({ row }: { row: Row }) {
 
 /** The branch you are on: where it stands, and what puts it on the remote or has it follow one there. */
 function YourBranch({ repo: { git, actions } }: { repo: Repo }) {
-  const on = git.branch !== null && git.born && !git.upstream
+  const onNone = !git.upstream || git.upstream_here
+  const on = git.branch !== null && git.born && onNone
   return (
     <section className="scm-card" aria-label="The chosen branch">
       <h2>{git.branch ?? 'No branch'}</h2>
       <p className="scm-note">
         {git.branch ? 'You are on it. ' : ''}
         {standing(git)}
-        {git.upstream && ` It follows ${git.upstream}.`}
+        {!onNone && ` It follows ${git.upstream}.`}
       </p>
       {on && git.remotes && (
         <div className="scm-buttons">

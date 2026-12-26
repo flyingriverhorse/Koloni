@@ -4,7 +4,7 @@ import type { GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynce
 import type { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
 import type { Draft } from './commit'
-import { movedKey, names, unstaged, useGit, useScm } from './scm'
+import { movedKey, names, unstaged, untick, useGit, useScm } from './scm'
 
 export type Read = { git: GitState | null } | { failed: string } | null
 
@@ -68,7 +68,8 @@ type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: bo
  * What the buttons do. Each is one request from the page (a list past `MOST_PATHS` files: a few, in a row);
  * git is read again after it, whatever it answered.
  * What the server will not do unasked comes back as an answer, not an error - a secret left out of a stage, a file a
- * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes.
+ * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes. A question
+ * about what goes out or cannot be taken back starts on its no.
  */
 export function useActions(projectId: string, reload: () => void, ask: Ask) {
   // (how many requests are on their way: a push sent after a commit or a pull is sent before the first one's end)
@@ -113,6 +114,7 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
           'Put it in anyway',
           () => stage(left, true),
           'Leave it out',
+          true,
         )
       },
     )
@@ -131,6 +133,7 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
             'Throw away for good',
             () => discard(rest, true),
             'Keep',
+            true,
           )
       },
     )
@@ -143,6 +146,7 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
           'Commit anyway',
           () => commit({ ...body, anyway: true }, done),
           'Wait',
+          true,
         )
     })
   // A push asks once more for a branch that leaves the machine for the first time, and for main.
@@ -167,6 +171,7 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
           'Publish',
           yes('publish'),
           'Not now',
+          true,
         )
       else if (answer.ask === 'elsewhere')
         ask(
@@ -174,18 +179,28 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
           'Push there',
           yes('elsewhere'),
           'Not now',
+          true,
         )
       else if (answer.ask === 'protected')
-        ask(`Push straight to ${answer.to} on ${answer.remote}?`, `Push to ${answer.to}`, yes('protected'), 'Not now')
+        ask(
+          `Push straight to ${answer.to} on ${answer.remote}?`,
+          `Push to ${answer.to}`,
+          yes('protected'),
+          'Not now',
+          true,
+        )
       // (a look: what is new shows by itself, in the counts)
-      else setNote(path === 'fetch' ? 'Read again, as it is there now.' : answer.said || 'Done.')
+      else if (path === 'fetch') setNote('Read again, as it is there now.')
+      else {
+        untick(projectId)
+        setNote(answer.said || 'Done.')
+      }
     })
   return {
     working: working > 0,
     said,
     note,
     sync,
-    setSaid,
     stage,
     discard,
     commit,
@@ -225,8 +240,11 @@ export function staged(entries: GitEntry[]): string[] {
   return entries.flatMap(one => (one.was ? [one.path, one.was] : [one.path]))
 }
 
-/** What is done to the list as one: tick all but the secrets, untick all, throw all away (asked first). */
-export function changesOf(git: GitState, actions: Actions, ask: Ask) {
+/**
+ * What is done to the list as one: tick all but the secrets, untick all, throw all away (asked first).
+ * `some`: `git` has not all of it (`shownOf`).
+ */
+export function changesOf(git: GitState, actions: Actions, ask: Ask, some = false) {
   const rest = unstaged(git)
   const toStage = rest.filter(one => !one.secret).map(one => one.path)
   const secrets = rest.filter(one => one.secret).map(one => one.path)
@@ -238,21 +256,31 @@ export function changesOf(git: GitState, actions: Actions, ask: Ask) {
     unstageAll: () => actions.unstage(staged(git.staged)),
     discardAll: () =>
       ask(
-        `Throw away all ${rest.length} changes that are not ticked? KOLONİ keeps what it can, to bring back.`,
-        'Throw all away',
+        `Throw away ${some ? 'the' : 'all'} ${rest.length} changes ${some ? 'shown ' : ''}that are not ticked? KOLONİ keeps what it can, to bring back.`,
+        some ? 'Throw away the shown' : 'Throw all away',
         () => actions.discard(rest.map(one => one.path)),
         'Keep',
+        true,
       ),
   }
 }
 
 export type Changes = ReturnType<typeof changesOf>
 
+/** The repository as the list shows it while a file is looked for: what is done to all is done to these alone. */
+export function shownOf(repo: Repo, paths: Set<string>): Repo {
+  const only = (entries: GitEntry[]) => entries.filter(one => paths.has(one.path))
+  const { staged, changed, untracked } = repo.git
+  const git = { ...repo.git, staged: only(staged), changed: only(changed), untracked: only(untracked) }
+  return { ...repo, git, changes: changesOf(git, repo.actions, repo.ask, true) }
+}
+
 /** The remotes the top bar's read of git names (`origin` too): what tells a remote's branch from a local one. */
 export function useRemotes(projectId: string, git: GitState | null | undefined) {
   const top = useGit(projectId)
   const named = (top?.branches ?? []).filter(one => one.remote).map(one => one.name.split('/')[0])
-  return [...new Set(['origin', ...named, ...(git?.upstream ? [git.upstream.split('/')[0]] : [])])]
+  const followed = git?.upstream && !git.upstream_here ? [git.upstream.split('/')[0]] : []
+  return [...new Set(['origin', ...named, ...followed])]
 }
 
 /** What both places are drawn from: git's state, what can be done with it, and the commit being written. */

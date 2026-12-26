@@ -79,15 +79,22 @@ it('says why one is off', () => {
     Push: 'You are on no branch.',
   })
   expect(off(state(), '').Commit).toBe('Write what the commit is about first.')
+  const none = off(state({ ...nowhere, remote: null, remotes: false }))
+  expect([none['Look at a remote again'], none.Push]).toEqual(Array(2).fill('This repository has no remote.'))
 })
 
 it('is found by every word typed, yours or git’s', () => {
   const all = commandsOf(repo(state()), top())
   expect(found(all, 'soft HEAD').map(one => one.name)).toEqual(['Undo the last commit'])
+  // (the one with every word in its name before the one that has them in its sentence)
   expect(found(all, 'aside NEW').map(one => one.name)).toEqual([
-    'Set my changes aside',
     'Set my changes aside, new files too',
+    'Set my changes aside',
   ])
+  // (the one so named first, then the names with it, then the sentences)
+  const commit = found(all, 'commit').map(one => one.name)
+  expect(commit.slice(0, 3)).toEqual(['Commit', 'Commit and push', 'Change the last commit'])
+  expect(commit.indexOf('Push')).toBeGreaterThan(commit.indexOf('Split into small commits'))
   expect(found(all, 'nothing-like-it')).toEqual([])
   expect(found(all, '  ')).toHaveLength(all.length)
 })

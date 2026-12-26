@@ -29,10 +29,11 @@ export function CommandsDialog({ repo }: { repo: Repo }) {
 
 function Dialog({ commands, working, onClose }: { commands: Command[]; working: boolean; onClose: () => void }) {
   const [words, setWords] = useState('')
-  const [at, setAt] = useState(0)
+  // (kept by its name: git read again meanwhile may put others before it - gone, nothing is chosen for you)
+  const [at, setAt] = useState(commands[0]?.name)
   const list = useId()
   const shown = found(commands, words)
-  const active = Math.min(at, shown.length - 1)
+  const active = shown.findIndex(one => one.name === at)
   // (Esc is its own while it is open, before what stands under it hears it: as `Palette`)
   const closing = useRef(onClose)
   useEffect(() => {
@@ -54,12 +55,12 @@ function Dialog({ commands, working, onClose }: { commands: Command[]; working: 
     one.act()
   }
   const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowUp: shown.length - 1 }[event.key]
+    const step = { ArrowDown: 1, ArrowUp: active < 0 ? 0 : shown.length - 1 }[event.key]
     if (event.key === 'Tab') event.preventDefault() // the box and its list are all there is to it
     if (shown.length === 0) return
     if (step !== undefined) {
       event.preventDefault()
-      setAt((active + step) % shown.length)
+      setAt(shown[(active + step + shown.length) % shown.length].name)
     } else if (event.key === 'Enter') {
       event.preventDefault()
       run(shown[active])
@@ -81,20 +82,21 @@ function Dialog({ commands, working, onClose }: { commands: Command[]; working: 
           aria-expanded="true"
           aria-controls={list}
           aria-autocomplete="list"
-          aria-activedescendant={shown.length > 0 ? `${list}-${active}` : undefined}
+          aria-activedescendant={active >= 0 ? `${list}-${active}` : undefined}
           placeholder="Say it in your words, or as git does"
           autoFocus
           value={words}
           onChange={event => {
             setWords(event.target.value)
-            setAt(0)
+            setAt(found(commands, event.target.value)[0]?.name)
           }}
           onKeyDown={onKeyDown}
         />
         <ul id={list} role="listbox" aria-label="Commands" className="palette-list">
           {shown.map((one, index) => (
             <Fragment key={`${one.group}:${one.name}`}>
-              {one.group !== shown[index - 1]?.group && (
+              {/* (found by a word, they stand by how well they fit, not by group) */}
+              {!words.trim() && one.group !== shown[index - 1]?.group && (
                 <li role="presentation" className="scm-commands-group">
                   {one.group}
                 </li>

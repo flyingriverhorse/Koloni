@@ -18,9 +18,12 @@ To see what changed in a file, click its name: the full page opens on its lines.
 
 *The full page.*
 
+A press counts once, and only for what the button said as you pressed it. After **Commit 3 files** the same button says **Push
+1 commit**: a double click, or **Enter** held down, does not send it. Press again a moment later and it is sent.
+
 Both places are on the Canvas page, and only one of them is open at a time. The message, the ticks and the file you chose are the
-same in both, and they stay while you are on another page. Only **Pull**, **Push**, **Publish** and **Look at origin again** reach a
-remote, and only when you press them.
+same in both, and they stay while you are on another page. Only **Pull**, **Push**, **Publish**, **Look again** and **Look at origin
+again** reach a remote, and only when you press them.
 
 ## A folder with no git { #a-folder-with-no-git }
 
@@ -44,7 +47,8 @@ While a folder has no git, **Changes** still opens: it lists what KOLONİ itself
 From top to bottom:
 
 - **The branch.** Click it to [switch or make one](#branches). Under it one sentence says how it stands to its remote, as git
-  knows here: "2 commits not sent yet.", "1 new commit on GitHub.", "Only on this computer.".
+  knows here: "2 commits not sent yet.", "1 new commit on GitHub.", "Only on this computer.". **Look again** beside it asks the
+  remote what is new there. None of your files move.
 - **The message** and one big button for whatever is next ([below](#commit)). A sentence under the button says what it will do, or why it cannot be pressed
   now.
 - **Push** beside the big button, while commits wait to be sent.
@@ -62,7 +66,7 @@ In a narrow window it lies over the canvas.
 **In your folder** → **In the next commit** → **Committed, not sent** → **On GitHub**
 
 The next step is under it in one sentence, with its button, and **Push** is always there while commits wait. The last place has the name of your remote, such
-as **On origin**, unless its address is on github.com.
+as **On origin**, unless your pushes go to github.com.
 
 - **Changes**: the message, the files, and the chosen file's lines.
 - **History**: [the last commits](#the-graph).
@@ -94,13 +98,14 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
 ## Commit { #commit }
 
 - A tick puts a file in the next commit, and unticking takes it out again. **Tick all** does all but secrets; **Untick all** all of them.
-  On the full page, **Tick these** does one chat's files.
+  On the full page, **Tick these** does one chat's files; while you look for a file, **Tick the shown** does those you see.
 - The commit is yours: your name and e-mail, your repository's hooks.
 - **Options**, on the full page, has more ways to commit:
     - **Commit and push** commits, then pushes with **Push**'s questions. If you answer "Not now", the commit stays and nothing
       is sent.
     - **Change the last commit instead**: your message takes the place of its own, and what is ticked goes into it. Only while it is on no
-      remote.
+      remote. The big button then says **Change the last commit**, and no other button does it. It is off again after a commit, a push or a branch
+      change; **Make a new commit instead**, in the small window, takes it off too.
     - **Sign off (Signed-off-by)** and **Skip the repository's commit hooks** stay on while you stay in the project, and the button's
       sentence says so.
 - Where git does not know who you are, KOLONİ asks for a name and an e-mail, and saves them for this repository alone. As whom
@@ -131,7 +136,7 @@ They do what you would type in a terminal, with your remote, your credentials an
 
 Pull waits while an agent works in the project. No pull sets anything aside: over files you have not committed, git refuses.
 
-**Three pushes ask once more:**
+**Three pushes ask once more.** The question starts on **Not now**:
 
 - the first push of a branch: "feat/halve is not on origin yet. Publish it there? It leaves this machine.";
 - a push to `main`, `master` or the remote's default branch: "Push straight to main on origin?";
@@ -141,6 +146,9 @@ Pull waits while an agent works in the project. No pull sets anything aside: ove
 What git said is shown where you pressed, with a name and password in an address taken out. A missing credential fails instead
 of waiting for a prompt, after at most two minutes. A remote that would run a program (`ext::`) or use plain `http` is not reached. A
 remote you added by hand may not have told git its default branch: then only `main` and `master` are asked about.
+
+A branch can also follow another one of your own computer (`git switch --track main`). Then nothing is counted as sent or not sent: KOLONİ says "It follows
+main, a branch on this computer", **Pull** brings what is new on that one, and **Publish this branch** puts yours on a remote.
 
 If the branch you follow is gone from the remote, KOLONİ says so. **Push**, in **All commands**, puts it there again.
 
@@ -206,7 +214,7 @@ It keeps the newest 200 of a project, 64 MB together. It asks "Throw away for go
 - a secret by its name, or a file that had one before it was renamed;
 - in one press, what is past 200 files or 64 MB together.
 
-The bin over the list throws away all that is not ticked, and always asks first. Throwing away does not run your repository's hooks. Its filters do run, so a file comes back as
+The bin over the list throws away all that is not ticked, and always asks first. While you look for a file, it is of those shown alone. Throwing away does not run your repository's hooks. Its filters do run, so a file comes back as
 a checkout would write it. If KOLONİ was stopped in the middle of it, **Bring back** still works.
 
 ### Set aside
@@ -227,7 +235,7 @@ waits: untick it first. A stash made outside KOLONİ that holds anything of `.ko
 ## All commands { #all-commands }
 
 **All commands**, on the full page, lists everything that can be done here: a plain name, what it does in a sentence, and git's own form of it, such as
-`git pull --ff-only`. Type a word to find one; the arrow keys and **Enter** pick it, **Esc** closes the list. A command that cannot run
+`git pull --ff-only`. Type a word to find one: those with it in their name come first. The arrow keys and **Enter** pick it, **Esc** closes the list. A command that cannot run
 now stays in the list and says why.
 
 ## Secrets

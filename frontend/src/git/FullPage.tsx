@@ -4,13 +4,14 @@ import { Act } from './Act'
 import { BranchesArea } from './BranchesArea'
 import { ChangesArea } from './ChangesArea'
 import { CommandsDialog } from './CommandsDialog'
+import { lookWhy } from './commands'
 import { mainFor, press } from './commit'
 import { HistoryArea } from './HistoryArea'
 import type { Read, Repo } from './repo'
 import { useGit, type Area } from './scm'
 import { BranchButton, Busy, NotRead, Said } from './SmallWindow'
 import { TakeBackArea } from './TakeBackArea'
-import { filesOf, home, many, nextStep, pushBeside, stations, type Station } from './words'
+import { filesOf, home, isCommit, many, nextStep, pushBeside, stations, type Station } from './words'
 
 const AREAS: Area[] = ['changes', 'history', 'branches', 'back']
 const NAMES: Record<Area, string> = { changes: 'Changes', history: 'History', branches: 'Branches', back: 'Take back' }
@@ -131,7 +132,7 @@ const TO: Record<Station['key'], Area> = { folder: 'changes', next: 'changes', c
 function Strip({ repo, onArea }: { repo: Repo; onArea: (area: Area) => void }) {
   const { git, actions, draft } = repo
   const main = mainFor(git, draft)
-  const sends = main.act !== 'commit' && main.act !== 'finish'
+  const sends = !isCommit(main)
   const beside = pushBeside(git, main)
   return (
     <section className="scm-way" aria-label="Where your work stands">
@@ -145,7 +146,11 @@ function Strip({ repo, onArea }: { repo: Repo; onArea: (area: Area) => void }) {
           <Cell n={one.n} />
           <span>
             <b>{one.title}</b>
-            <small>{one.said}</small>
+            <small>
+              {/* (the cell's number is a picture's: said here, where the words need it) */}
+              {!!one.n && one.key !== 'folder' && <span className="visually-hidden">{one.n} </span>}
+              {one.said}
+            </small>
           </span>
         </button>
       ))}
@@ -173,7 +178,7 @@ function Strip({ repo, onArea }: { repo: Repo; onArea: (area: Area) => void }) {
             Push {many(beside.n, 'commit')}
           </Act>
         )}
-        {git.remotes && (
+        {!lookWhy(git) && (
           <Act
             className="btn btn-small scm-look"
             working={actions.working}

@@ -10,7 +10,7 @@ import { Act } from './Act'
 import { CommitBox, WriteForMe } from './CommitBox'
 import { FileDiff } from './Diff'
 import { FileRow, TickAll } from './Files'
-import { staged, type Repo } from './repo'
+import { shownOf, staged, type Repo } from './repo'
 import { askOrchestrator, makeWay, quotedNames, useScm } from './scm'
 import { Conflict, NothingChanged } from './SmallWindow'
 import { busyWhy, byChat, filesOf, many, type ChangedFile } from './words'
@@ -69,7 +69,7 @@ export function ChangesArea({ repo }: { repo: Repo }) {
       </div>
       <div ref={card}>
         {chosen ? (
-          <FileCard key={chosen.path} repo={repo} one={chosen} order={shown} onChoose={choose} />
+          <FileCard repo={repo} one={chosen} order={shown} onChoose={choose} />
         ) : (
           <section className="scm-card scm-empty">
             <b>Nothing to look at</b>
@@ -99,19 +99,23 @@ function ChangedFiles({
   onWords: (words: string) => void
   onChoose: (path: string) => void
 }) {
-  const { git, changes, actions } = repo
+  const { git, actions } = repo
   const nameOf = useChatName()
+  // (a file looked for: what is done to all is done to those shown, and says so)
+  const some = words.trim() !== '' && count > FEW
+  const shown = some ? shownOf(repo, new Set(groups.flatMap(one => one.files.map(file => file.path)))) : repo
+  const { changes } = shown
   return (
     <section className="scm-card" aria-label="Changed files">
       <Conflict repo={repo} />
       <div className="scm-card-head">
         <h2>{count ? many(count, 'changed file') : 'Changed files'}</h2>
-        <TickAll repo={repo} />
+        <TickAll repo={shown} some={some} />
         {changes.rest.length > 0 && (
           <Act
             className="icon-btn"
-            label="Throw all away"
-            title="Throw all away that is not ticked"
+            label={some ? 'Throw away the shown' : 'Throw all away'}
+            title={`Throw away ${some ? 'what is shown and' : 'all that is'} not ticked`}
             why={busyWhy(git)}
             working={actions.working}
             onClick={changes.discardAll}
@@ -246,7 +250,7 @@ function FileCard({
         </div>
       )}
       {conflict && <Settle repo={repo} path={one.path} />}
-      {lines && <Sides repo={repo} one={one} split={split && sides} />}
+      {lines && <Sides key={one.path} repo={repo} one={one} split={split && sides} />}
     </section>
   )
 }
@@ -314,6 +318,7 @@ function Explain({ path }: { path: string }) {
 function ThrowAway({ repo: { git, actions }, one }: { repo: Repo; one: ChangedFile }) {
   return (
     <Act
+      label={`Throw away ${one.path}`}
       why={one.tick === 'true' ? 'It is in the next commit: untick it first.' : busyWhy(git)}
       title={
         one.tick === 'mixed'
@@ -377,7 +382,13 @@ function Settle({ repo, path }: { repo: Repo; path: string }) {
         &gt;&gt;&gt;&gt;&gt;&gt;&gt;. Keep what is right in your editor and take those lines out, or let the
         Orchestrator do it. Then say that it is settled.
       </p>
-      <Act className="btn" working={repo.actions.working} title="git add" onClick={() => repo.actions.stage([path])}>
+      <Act
+        className="btn"
+        label={`It is settled: ${path}`}
+        working={repo.actions.working}
+        title="git add"
+        onClick={() => repo.actions.stage([path])}
+      >
         It is settled
       </Act>
     </div>

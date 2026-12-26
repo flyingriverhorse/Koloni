@@ -1,10 +1,10 @@
-import type { GitStatus } from '../api/types'
+import type { GitState, GitStatus } from '../api/types'
 import { fold } from '../shell/fold'
 import { useApp } from '../state/store'
-import { commitWhy, dropStash, mainFor, onTopWhy, pullWhy, sentWhy } from './commit'
+import { amendWhy, commitWhy, dropStash, mainFor, onTopWhy, pullWhy, sentWhy } from './commit'
 import type { Repo } from './repo'
 import { askOrchestrator, makeWay, requests, showPage, useScm } from './scm'
-import { busyWhy, home } from './words'
+import { busyWhy, from, home, isCommit } from './words'
 
 /** One thing that can be done here: its name, what it does in a plain sentence, git's own form of it, and why it is off. */
 export interface Command {
@@ -18,6 +18,14 @@ export interface Command {
 
 type Row = Omit<Command, 'group'>
 
+const NO_REMOTE = 'This repository has no remote.'
+
+/** Why there is nothing to look at again: no remote, or a branch that follows another one here. */
+export function lookWhy(git: GitState): string | undefined {
+  if (!git.remotes) return NO_REMOTE
+  return git.upstream_here ? `It follows ${git.upstream}, a branch on this computer.` : undefined
+}
+
 /** Fetch, Pull, Push as you would type them, with your credentials and hooks - each with its own questions. */
 function remoteRows({ git, actions }: Repo): Row[] {
   const there = home(git)
@@ -26,11 +34,12 @@ function remoteRows({ git, actions }: Repo): Row[] {
       name: `Look at ${there} again`,
       say: 'Reads what is new there. None of your files move.',
       form: 'git fetch',
+      why: lookWhy(git),
       act: () => actions.sync('fetch'),
     },
     {
       name: 'Pull',
-      say: `Brings what is new on ${there} into your folder, as a plain step forward.`,
+      say: `Brings what is new on ${from(git)} into your folder, as a plain step forward.`,
       form: 'git pull --ff-only',
       why: pullWhy(git),
       act: () => actions.sync('pull'),
@@ -46,7 +55,7 @@ function remoteRows({ git, actions }: Repo): Row[] {
       name: 'Push',
       say: `Sends your commits to ${there}. Nothing is forced; a branch that is not there yet, and main, are asked about first.`,
       form: 'git push',
-      why: git.branch ? undefined : 'You are on no branch.',
+      why: git.branch ? (git.remotes ? undefined : NO_REMOTE) : 'You are on no branch.',
       act: () => actions.sync('push'),
     },
     ...(git.branch && !git.upstream && git.there
@@ -65,13 +74,12 @@ function remoteRows({ git, actions }: Repo): Row[] {
 /** Why who commits is not asked now: git knows it already, and says whom - or no commit is next. */
 function whoWhy({ git, draft }: Repo): string | undefined {
   if (git.identity) return `Git commits here as ${git.identity.name} <${git.identity.email}>.`
-  return ['commit', 'finish'].includes(mainFor(git, draft).act) ? undefined : 'It is asked once a commit is next.'
+  return isCommit(mainFor(git, draft)) ? undefined : 'It is asked once a commit is next.'
 }
 
 function commitRows(repo: Repo): Row[] {
   const { git, actions, draft } = repo
   const why = commitWhy(git, draft)
-  const top = sentWhy(git)
   return [
     {
       name: mainFor(git, draft).act === 'finish' ? 'Finish the merge' : 'Commit',
@@ -85,15 +93,15 @@ function commitRows(repo: Repo): Row[] {
       say: `Saves it, then sends it to ${home(git)}.`,
       form: 'git commit, git push',
       why,
-      act: () => draft.commit(true),
+      act: () => draft.commit({ push: true }),
     },
     {
       name: 'Change the last commit',
       say: 'Its message, and what is ticked goes into it. Only while it is on no remote.',
       form: 'git commit --amend',
-      why: top,
+      why: amendWhy(git),
       act: () => {
-        draft.put({ amend: true })
+        draft.changeLast(true)
         showPage('changes')
         focusSoon('.scm-message textarea')
       },
@@ -102,7 +110,7 @@ function commitRows(repo: Repo): Row[] {
       name: 'Undo the last commit',
       say: 'Its changes stay in your folder, ticked. Only while it is on no remote.',
       form: 'git reset --soft HEAD~1',
-      why: top ?? busyWhy(git),
+      why: sentWhy(git) ?? busyWhy(git),
       act: actions.undoCommit,
     },
     {
@@ -257,7 +265,7 @@ const placeRows = ({ git, reload, projectId }: Repo): Row[] => {
 /** Everything that works here now, in groups - each row calls what its button calls, with the same questions. */
 export function commandsOf(repo: Repo, top: GitStatus | null): Command[] {
   const groups: [string, Row[]][] = [
-    [home(repo.git) === 'a remote' ? 'Pull and push' : home(repo.git), remoteRows(repo)],
+    [repo.git.remote ?? 'Pull and push', remoteRows(repo)],
     ['Commit', commitRows(repo)],
     ['Changes', changesRows(repo)],
     ['Set aside', stashRows(repo)],
@@ -268,13 +276,13 @@ export function commandsOf(repo: Repo, top: GitStatus | null): Command[] {
   return groups.flatMap(([group, rows]) => rows.map(row => ({ ...row, group })))
 }
 
-/** Those that hold every word typed: in their name, their sentence or git's form. */
+/** Those that hold every word typed: the one so named first, then those with it in their name, in their sentence or git's form. */
 export function found(commands: Command[], words: string): Command[] {
-  const wanted = fold(words.trim()).split(/\s+/)
-  return commands.filter(one => {
-    const all = fold([one.name, one.say, one.form ?? ''].join(' '))
-    return wanted.every(word => all.includes(word))
-  })
+  const typed = fold(words.trim())
+  const wanted = typed.split(/\s+/)
+  const holds = (text: string) => wanted.every(word => fold(text).includes(word))
+  const rank = (one: Command) => (fold(one.name) === typed ? 0 : holds(one.name) ? 1 : 2)
+  return commands.filter(one => holds([one.name, one.say, one.form ?? ''].join(' '))).sort((a, b) => rank(a) - rank(b))
 }
 
 /** The page's branch picker opened - on New branch, with `naming`. */

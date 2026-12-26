@@ -48,16 +48,33 @@ export function filesOf(git: GitState): ChangedFile[] {
 /** What the page calls where the branch goes: "GitHub", or the remote's own name. */
 export const home = (git: GitState) => git.remote ?? 'a remote'
 
+/** Where a pull brings from: the remote - or the branch here that this one follows. */
+export const from = (git: GitState) => (git.upstream_here && git.upstream) || home(git)
+
 /** The branch's upstream is set, and the remote has it no more (as last read). */
 export const isGone = (git: GitState) => !!git.upstream && git.born && (git.ahead === null || git.behind === null)
 
+/** A branch that follows another one of this computer: how the two stand. It says nothing of a remote. */
+function besideHere(git: GitState): string {
+  if (isGone(git)) return `It follows ${git.upstream}, a branch that is not on this computer any more.`
+  const apart = [git.behind && `${git.behind} new there`, git.ahead && `${git.ahead} of yours not in it`]
+  const said = apart.filter(Boolean).join(', ')
+  return `It follows ${git.upstream}, a branch on this computer${said && `: ${said}`}.`
+}
+
 /** Where the branch stands to its remote, in one sentence - as git knows it here: nothing is fetched to say it. */
 export function standing(git: GitState): string {
-  const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
   if (!git.branch) return 'You are on no branch: you are looking at one commit.'
   if (!git.born) return 'No commit yet.'
   if (!git.upstream)
     return git.there ? `It does not follow ${git.there}, though that is there.` : 'Only on this computer.'
+  if (git.upstream_here) return besideHere(git)
+  return besideRemote(git)
+}
+
+/** A branch that follows one of a remote: what each has that the other has not, as last read. */
+function besideRemote(git: GitState): string {
+  const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
   if (isGone(git)) return `${git.upstream} is not on ${home(git)} any more.`
   if (ahead && behind) return `${behind} new on ${home(git)}, ${ahead} of yours not sent.`
   if (behind) return `${many(behind, 'new commit')} on ${home(git)}.`
@@ -67,12 +84,15 @@ export function standing(git: GitState): string {
 
 /** The one big button: what is next. `why`: why it cannot be done now; `say`: what it will do; `form`: git's own words for it. */
 export interface Main {
-  act: 'commit' | 'finish' | 'rebase' | 'pull' | 'publish' | 'track' | 'push'
+  act: 'commit' | 'amend' | 'finish' | 'rebase' | 'pull' | 'publish' | 'track' | 'push'
   label: string
   why?: string
   say?: string
   form?: string
 }
+
+/** Whether the big button makes a commit - a new one, the last one again, a merge's -, not a pull or a push. */
+export const isCommit = ({ act }: Main) => act === 'commit' || act === 'amend' || act === 'finish'
 
 /** git puts commits on top of others only over a folder with nothing uncommitted (new files may stay). */
 export const TIDY_FIRST = 'Commit or set aside your changed files first: git does this only in a tidy folder.'
@@ -92,7 +112,7 @@ function apart(git: GitState): Main | undefined {
     return {
       act: 'rebase',
       label: `Pull ${behind}, then put yours on top`,
-      say: `You and ${home(git)} both have new commits. Yours are put after theirs. If they do not fit, everything goes back as it was.`,
+      say: `You and ${from(git)} both have new commits. Yours are put after theirs. If they do not fit, everything goes back as it was.`,
       form: 'git pull --rebase',
       why: rebaseWhy(git),
     }
@@ -100,11 +120,12 @@ function apart(git: GitState): Main | undefined {
     return {
       act: 'pull',
       label: `Pull ${many(behind, 'commit')}`,
-      say: `Brings what is new on ${home(git)}. If one of your changed files is in its way, git stops and nothing moves.`,
+      say: `Brings what is new on ${from(git)}. If one of your changed files is in its way, git stops and nothing moves.`,
       form: 'git pull --ff-only',
       why: busyWhy(git),
     }
-  if (ahead)
+  // (a branch here is pushed to by nothing)
+  if (ahead && !git.upstream_here)
     return {
       act: 'push',
       label: `Push ${many(ahead, 'commit')}`,
@@ -117,7 +138,8 @@ function apart(git: GitState): Main | undefined {
 /** What is next where nothing is ticked: what the branch and its remote have apart, or that it has none; undefined: nothing. */
 function sending(git: GitState): Main | undefined {
   if (!git.branch || !git.born) return undefined
-  if (git.upstream) return apart(git)
+  const next = git.upstream ? apart(git) : undefined
+  if (next || (git.upstream && !git.upstream_here)) return next
   if (git.there)
     return {
       act: 'track',
@@ -129,7 +151,9 @@ function sending(git: GitState): Main | undefined {
     return {
       act: 'publish',
       label: 'Publish this branch',
-      say: `It is only on this computer. Publishing puts it on ${home(git)}.`,
+      say: git.upstream_here
+        ? `It follows ${git.upstream}, a branch on this computer. Publishing puts it on a remote.`
+        : `It is only on this computer. Publishing puts it on ${home(git)}.`,
       form: 'git push -u',
     }
   return undefined
@@ -151,7 +175,7 @@ export function mainOf(git: GitState, amend = false): Main {
     }
   if (amend)
     return {
-      act: 'commit',
+      act: 'amend',
       label: ticked ? `Change the last commit, with ${many(ticked, 'file')}` : 'Change the last commit',
       form: 'git commit --amend',
     }
@@ -170,7 +194,7 @@ export function mainOf(git: GitState, amend = false): Main {
 
 /** Push beside the big button, while commits wait to be sent and it is not the big one itself: how many, and why it waits. */
 export function pushBeside(git: GitState, main: Main): { n: number; why?: string } | null {
-  if (!git.ahead || main.act === 'push') return null
+  if (!git.ahead || git.upstream_here || main.act === 'push') return null
   return { n: git.ahead, why: git.behind ? PULL_FIRST : undefined }
 }
 
@@ -180,7 +204,9 @@ export function nextStep(git: GitState, main: Main, message: string): string {
   if (git.under_way && git.under_way !== 'a merge') return underWay(git.under_way)
   if (n > 0) return `Next: settle ${many(n, 'file')} in conflict.`
   if (main.act === 'finish') return 'Everything is settled. Next: finish the merge.'
-  if (main.act !== 'commit') return main.say ?? ''
+  if (!isCommit(main)) return main.say ?? ''
+  if (main.act === 'amend')
+    return message.trim() ? 'Next: change the last commit.' : 'Next: say what the last commit is about.'
   if (git.staged.length > 0)
     return message.trim() ? 'Next: commit what is ticked.' : 'Next: say what the commit is about.'
   if (git.changed.length + git.untracked.length > 0) return 'Next: tick what goes in the commit.'
@@ -190,6 +216,7 @@ export function nextStep(git: GitState, main: Main, message: string): string {
 /** Nothing is left to do here: what is so. */
 function settled(git: GitState): string {
   if (!git.born) return 'Nothing is here to commit yet.'
+  if (git.upstream_here) return 'Everything is committed.'
   if (isGone(git))
     return `${git.upstream} is not on ${home(git)} any more. Push, under All commands, would put it there again.`
   return git.upstream ? `Everything is committed, and ${home(git)} has it.` : 'Everything is committed.'
@@ -208,12 +235,13 @@ export interface Station {
 function noWhere(git: GitState): string {
   if (!git.branch) return 'you are on no branch'
   if (!git.remotes) return 'there is nowhere to send to'
+  if (git.upstream_here) return 'the branch follows no remote'
   return git.upstream ? 'its branch there is gone' : 'the branch follows none there yet'
 }
 
 /** What is on its way to the remote: how many commits wait there - null where the branch follows none, so it is not known. */
 function committed(git: GitState): Station {
-  const follows = !!git.upstream && !isGone(git)
+  const follows = !!git.upstream && !git.upstream_here && !isGone(git)
   const n = follows ? (git.ahead ?? 0) : null
   return {
     key: 'committed',
@@ -226,14 +254,28 @@ function committed(git: GitState): Station {
 
 /** The remote's end of the way: what is new there, or what the branch follows. */
 function sent(git: GitState): Station {
-  const base = { key: 'sent' as const, n: git.behind || null, full: false }
+  if (git.upstream_here)
+    return {
+      key: 'sent',
+      n: null,
+      full: false,
+      title: 'On no remote',
+      said: `it follows ${git.upstream}, a branch on this computer`,
+    }
   if (git.upstream && !isGone(git))
     return {
-      ...base,
+      key: 'sent',
+      n: git.behind || null,
       title: `On ${home(git)}`,
       said: git.behind ? `${many(git.behind, 'new commit')} there` : git.upstream,
       full: !git.behind && !git.ahead,
     }
+  return sentNowhere(git)
+}
+
+/** ... where the branch follows none that is there. */
+function sentNowhere(git: GitState): Station {
+  const base = { key: 'sent' as const, n: null, full: false }
   const title = git.remote ? `Not on ${git.remote}` : 'Not sent anywhere'
   if (git.upstream) return { ...base, title, said: `${git.upstream} is gone there` }
   if (git.there) return { ...base, title: `On ${home(git)}`, said: `${git.there}, not followed yet` }
@@ -264,7 +306,9 @@ export function byChat(files: ChangedFile[]): { chat: string | null; agents: str
   const groups = new Map<string | null, ChangedFile[]>()
   for (const one of files) {
     const chat = one.by?.conversation_id ?? null
-    groups.set(chat, [...(groups.get(chat) ?? []), one])
+    const group = groups.get(chat)
+    if (group) group.push(one)
+    else groups.set(chat, [one])
   }
   return [...groups]
     .sort(([a], [b]) => Number(a === null) - Number(b === null))
@@ -277,9 +321,10 @@ export function byChat(files: ChangedFile[]): { chat: string | null; agents: str
 
 /**
  * The commits of the list that are not sent: the first `ahead` ones that the upstream's tip does not reach - told only
- * where that tip is in the list; else nothing is marked (null).
+ * where that tip is in the list, and a remote's; else nothing is marked (null).
  */
 export function notSent(commits: GitCommitRow[], git: GitState): Set<string> | null {
+  if (git.upstream_here) return null
   if (!git.ahead) return git.ahead === 0 ? new Set() : null
   const tip = commits.find(one => one.refs.includes(git.upstream ?? ''))
   if (!tip) return null

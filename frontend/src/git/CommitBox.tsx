@@ -2,11 +2,11 @@ import { ArrowUp, CaretDown, PencilSimple } from '@phosphor-icons/react'
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { api, errorText } from '../api/client'
 import { Act } from './Act'
-import { commitWhy, mainFor, press, sentWhy, tickedWords } from './commit'
+import { amendWhy, commitWhy, mainFor, press, tickedWords } from './commit'
 import type { Repo } from './repo'
-import { NO_MESSAGE, askOrchestrator, requests } from './scm'
+import { NO_MESSAGE, askOrchestrator, requests, useGit } from './scm'
 import { MenuButton } from './ScmMenu'
-import { pushBeside, type Main } from './words'
+import { isCommit, pushBeside, type Main } from './words'
 
 /**
  * The message and the one big button, whatever is next: Commit, Pull, Pull yours on top, Publish, Follow or Push - with
@@ -22,14 +22,12 @@ export function CommitBox({ repo, full = false }: { repo: Repo; full?: boolean }
   return <Box repo={repo} main={main} full={full} />
 }
 
-const isCommit = (main: Main) => main.act === 'commit' || main.act === 'finish'
-
 /** Whether the big button can be pressed, and what that does: without a message, the message is asked for first. */
 function usePress(repo: Repo, main: Main) {
   const { git, actions, draft } = repo
   const [missing, setMissing] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
-  const why = main.why ?? (isCommit(main) ? commitWhy(git, draft) : undefined)
+  const why = main.why ?? (isCommit(main) ? commitWhy(git, draft, main.act === 'amend') : undefined)
   // (a message is asked for as the button is pressed, not before: the box is right over it)
   const off = why === NO_MESSAGE ? undefined : why
   const go = () => {
@@ -50,6 +48,7 @@ function Box({ repo, main, full }: { repo: Repo; main: Main; full: boolean }) {
   const said = [off ?? main.say, commits && tickedWords(draft.words)].filter(Boolean).join(' ')
   return (
     <div className="scm-commit">
+      {!full && <ChangesLast repo={repo} />}
       {(some || (commits && !off)) && (
         <Message
           field={field}
@@ -81,6 +80,20 @@ function Box({ repo, main, full }: { repo: Repo; main: Main; full: boolean }) {
         </p>
       )}
       {!full && some && <WriteForMe repo={repo} />}
+    </div>
+  )
+}
+
+/** In the small window, which has no Options: where the last commit is to be changed, that it is, and the way back to a new one. */
+function ChangesLast({ repo: { projectId, draft } }: { repo: Repo }) {
+  const subject = useGit(projectId)?.current?.subject
+  if (!draft.words.amend) return null
+  return (
+    <div className="scm-told">
+      <p>This changes the last commit{subject && `, “${subject}”`}.</p>
+      <div className="scm-buttons">
+        <Act onClick={() => draft.changeLast(false)}>Make a new commit instead</Act>
+      </div>
     </div>
   )
 }
@@ -174,15 +187,15 @@ function Options({ repo }: { repo: Repo }) {
       className="btn"
       working={actions.working}
       groups={[
-        { entries: [{ name: 'Commit and push', why: commitWhy(git, draft), act: () => draft.commit(true) }] },
+        { entries: [{ name: 'Commit and push', why: commitWhy(git, draft), act: () => draft.commit({ push: true }) }] },
         {
           entries: [
             {
               name: 'Change the last commit instead',
               checked: amend,
-              why: sentWhy(git),
+              why: amendWhy(git),
               rule: 'Your message takes the place of its own.',
-              act: () => draft.put({ amend: !amend }),
+              act: () => draft.changeLast(!amend),
             },
             { name: 'Sign off (Signed-off-by)', checked: signoff, act: () => draft.put({ signoff: !signoff }) },
             {

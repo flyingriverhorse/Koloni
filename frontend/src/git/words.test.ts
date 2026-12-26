@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { GitCommitRow } from '../api/types'
+import type { GitCommitRow, GitState } from '../api/types'
 import { gitEntry as entry, gitState as state } from '../test-fixtures'
 import { names, pickRows, requests, whyNot } from './scm'
 import { byChat, filesOf, mainOf, nextStep, notSent, pushBeside, standing, stations } from './words'
@@ -232,4 +232,33 @@ it('the branch picker has the branch you are on first, then the local ones - a r
     { name: 'main', here: true, note: '2 changed', why: null },
     { name: 'feature', here: false, note: '1 ahead · a1b2c3d', why: 'Coder is at work' },
   ])
+})
+
+describe('a branch that follows another one of this computer', () => {
+  const here = (over: Partial<GitState> = {}) =>
+    state({ upstream: 'main', upstream_here: true, remote: null, staged: [], ahead: 0, behind: 0, ...over })
+
+  it('says which, and nothing of a remote', () => {
+    expect(standing(here())).toBe('It follows main, a branch on this computer.')
+    expect(standing(here({ ahead: 2, behind: 1 }))).toBe(
+      'It follows main, a branch on this computer: 1 new there, 2 of yours not in it.',
+    )
+    expect(standing(here({ ahead: null, behind: null }))).toMatch(/not on this computer any more/)
+    const [, , committed, sent] = stations(here({ ahead: 2, behind: 1 }))
+    expect([committed.n, committed.said, sent.n, sent.title]).toEqual([
+      null,
+      'the branch follows no remote',
+      null,
+      'On no remote',
+    ])
+    expect(notSent([], here())).toBeNull()
+  })
+
+  it('is pulled from that one, and published - not pushed - where there is a remote', () => {
+    expect(mainOf(here({ behind: 1 }))).toMatchObject({ act: 'pull', say: expect.stringContaining('new on main') })
+    expect(mainOf(here({ ahead: 2 })).act).toBe('publish')
+    expect(mainOf(here({ ahead: 2, remotes: false })).act).toBe('commit')
+    const ticked = here({ ahead: 2, staged: [entry('a.py')] })
+    expect(pushBeside(ticked, mainOf(ticked))).toBeNull()
+  })
 })

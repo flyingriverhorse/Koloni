@@ -6,7 +6,7 @@ import type { GitState } from '../api/types'
 import { useApp } from '../state/store'
 import { agent, convState, gitEntry as entry, gitState as state, gitTop as top } from '../test-fixtures'
 import { ScmButton, SourceControl } from './SourceControl'
-import { OPEN_CANVAS, useScm, type Area } from './scm'
+import { OPEN_CANVAS, take, useScm, type Area } from './scm'
 
 const Scm = ({ projectId, hidden }: { projectId: string; hidden?: boolean }) => (
   <>
@@ -45,6 +45,11 @@ async function command(name: string) {
   await press('All commands')
   await userEvent.type(screen.getByRole('combobox', { name: 'Find a command' }), name)
   return screen.getAllByRole('option').find(one => one.querySelector('b')?.textContent === name)!
+}
+/** A button that says something new takes a press only a moment later (`guard.ts`): that moment is over. */
+function later() {
+  const now = performance.now() + 1000
+  vi.spyOn(performance, 'now').mockReturnValue(now)
 }
 const COMMIT = { message: 'Add halve(x)', amend: false, signoff: false, hooks: true }
 
@@ -204,7 +209,7 @@ describe('throwing changes away', () => {
     const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ discarded: [], stayed: [], not_kept: ['.env'] })
     await box()
     await press('.env')
-    await press('Throw away')
+    await press('Throw away .env')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', { paths: ['.env'], for_good: false })
     expect(await question()).toHaveTextContent('KOLONİ cannot bring .env back once thrown away')
     post.mockResolvedValueOnce({ discarded: [], stayed: ['.env'], not_kept: [] })
@@ -212,8 +217,8 @@ describe('throwing changes away', () => {
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', { paths: ['.env'], for_good: true })
     expect(await screen.findByRole('alert')).toHaveTextContent('.env stayed as it is')
     await press('calc.py')
-    expect(screen.getByRole('button', { name: 'Throw away' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Throw away' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Throw away calc.py' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Throw away calc.py' })).toHaveAttribute(
       'title',
       'It is in the next commit: untick it first.',
     )
@@ -233,6 +238,21 @@ describe('throwing changes away', () => {
     })
   })
 
+  it('is of the files shown while one is looked for, as ticking is - and says so', async () => {
+    const files = ['a.md', 'b.md', 'c.py', 'd.py', 'e.py'].map(path => entry(path))
+    shown(state({ staged: [], changed: files, untracked: [] }), 'changes')
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [], discarded: [], stayed: [], not_kept: [] })
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Find a file' }), '.md')
+    expect(screen.queryByRole('button', { name: 'Tick all' })).toBeNull()
+    later()
+    await press('Tick the shown')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['a.md', 'b.md'], secrets_too: false })
+    await press('Throw away the shown')
+    expect(await question()).toHaveTextContent('Throw away the 2 changes shown that are not ticked?')
+    await answer('Throw away the shown')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/discard', { paths: ['a.md', 'b.md'], for_good: false })
+  })
+
   it('waits while an agent works - ticking and committing do not - and says what the server refused', async () => {
     shown(
       state({
@@ -244,7 +264,7 @@ describe('throwing changes away', () => {
     expect(await screen.findByText(/^Coder is at work\. You can look, tick and commit/)).toBeInTheDocument()
     const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(422, 'not a file the repository lists there'))
     await press('README.md')
-    await press('Throw away')
+    await press('Throw away README.md')
     await press('Throw all away')
     await userEvent.click(screen.getByRole('tab', { name: /^Take back/ }))
     for (const name of ['Undo this commit', 'Set my changes aside', 'With new files too', 'Bring back x'])
@@ -402,6 +422,7 @@ describe('a commit', () => {
     expect(screen.getByRole('button', { name: 'Change the last commit, with 1 file' })).toHaveAccessibleDescription(
       'Signed off, no hooks.',
     )
+    later()
     await press('Change the last commit, with 1 file')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', {
       message: 'Add halve(x)',
@@ -542,7 +563,7 @@ describe('files both sides changed', () => {
     expect(screen.getByRole('button', { name: 'Finish the merge' })).toHaveAttribute('aria-disabled', 'true')
     await press('Settle it')
     expect(get.mock.calls.filter(([path]) => String(path).includes('/changes/diff'))).toEqual([])
-    await press('It is settled')
+    await press('It is settled: calc.py')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['calc.py'], secrets_too: false })
     await press('Ask the Orchestrator to settle it')
     expect(useApp.getState().drafts['new in p1']).toMatch(/"calc\.py" is in conflict/)
@@ -663,7 +684,203 @@ describe('Branches', () => {
   )
 })
 
+describe('a press', () => {
+  it('counts for what the button said, not for what it has come to say since', async () => {
+    const { answers } = shown()
+    const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+      answers.git = state({ staged: [] })
+      return { commit: 'abc123', busy: null } as never
+    })
+    const sent = () => post.mock.calls.map(([path]) => String(path).split('/').pop())
+    await userEvent.type(await box(), 'Add halve(x)')
+    const button = screen.getByRole('button', { name: 'Commit 1 file' })
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(button).toHaveTextContent('Push 2 commits'))
+    // The same button, still with the focus: Enter again, Enter held down, a click - meant for the commit.
+    expect(button).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(button)
+    later()
+    fireEvent.keyDown(button, { key: 'Enter', repeat: true })
+    expect(sent()).toEqual(['commit'])
+    // A moment later it is what it says.
+    await userEvent.keyboard('{Enter}')
+    expect(sent()).toEqual(['commit', 'push'])
+  })
+
+  it('begun before the button changed, and let go after, does nothing', async () => {
+    const { answers } = shown(state({ staged: [], ahead: 0, behind: 1 }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ said: '', ask: null })
+    const button = await screen.findByRole('button', { name: 'Pull 1 commit' })
+    fireEvent.pointerDown(button)
+    answers.git = state({ staged: [] })
+    act(() => useApp.setState(s => ({ gitSwitches: s.gitSwitches + 1 })))
+    await waitFor(() => expect(button).toHaveTextContent('Push 2 commits'))
+    later()
+    fireEvent.click(button)
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('on what the last one put the focus on is not taken at once: a question is answered by a new one', async () => {
+    shown(state({ staged: [] }))
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ ask: 'publish', branch: 'x', remote: 'origin', to: 'x' })
+    ;(await screen.findByRole('button', { name: 'Push 2 commits' })).focus()
+    await userEvent.keyboard('{Enter}')
+    await question()
+    await userEvent.keyboard('{Enter}')
+    expect(await question()).toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a question about what goes out or cannot be taken back', () => {
+  const asked = { branch: 'x', remote: 'origin', to: 'main', there: null }
+  it.each([
+    ['publish', 'Not now'],
+    ['protected', 'Not now'],
+    ['elsewhere', 'Not now'],
+  ])('starts on its no: %s', async (ask, no) => {
+    shown(state({ staged: [] }))
+    vi.spyOn(api, 'post').mockResolvedValue({ ...asked, ask })
+    await userEvent.click(await screen.findByRole('button', { name: 'Push 2 commits' }))
+    expect(within(await question()).getByRole('button', { name: no })).toHaveFocus()
+  })
+
+  it('starts on its no: a secret, a commit under an agent’s work, throwing away, for good, deleting what was set aside', async () => {
+    const stash = { index: 0, sha: 'a'.repeat(40), at: null, message: 'for later' }
+    const { answers } = shown(state({ stashes: 1 }), 'changes', { '/stashes': [stash] })
+    const post = vi.spyOn(api, 'post')
+    const no = async (name: string) => {
+      expect(within(await question()).getByRole('button', { name })).toHaveFocus()
+      await answer(name)
+    }
+    await userEvent.type(await box(), 'Words')
+    post.mockResolvedValueOnce({ left_out: ['.env'] })
+    await userEvent.click(tick('.env'))
+    await no('Leave it out')
+    post.mockResolvedValueOnce({ commit: null, busy: 'Coder is at work' })
+    await press('Commit 1 file')
+    await no('Wait')
+    await press('Throw all away')
+    await no('Keep')
+    post.mockResolvedValueOnce({ discarded: [], stayed: [], not_kept: ['.env'] })
+    await press('.env')
+    await press('Throw away .env')
+    await no('Keep')
+    expect(answers.git?.stashes).toBe(1)
+    await userEvent.click(screen.getByRole('tab', { name: /^Take back/ }))
+    await press('Delete “for later”')
+    await no('Keep it')
+    expect(post).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('“Change the last commit”', () => {
+  const last = (sha: string) => top({ current: { sha, subject: 'Before', last_at: null } as never })
+  /** Ticked, as History's button does it, with the full page left again. */
+  async function ticked() {
+    const all = shown(state(), 'changes')
+    act(() => useScm.setState({ git: last('aaa') }))
+    await userEvent.type(await box(), 'Better words')
+    await press('Options')
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Change the last commit instead' }))
+    await userEvent.keyboard('{Escape}')
+    later()
+    return all
+  }
+  const isOn = () => screen.queryByRole('button', { name: /^Change the last commit, with/ }) !== null
+
+  it('is said in the small window, and taken off there', async () => {
+    await ticked()
+    await press('Back to the chat')
+    expect(small()).toHaveTextContent('This changes the last commit, “Before”.')
+    expect(isOn()).toBe(true)
+    await press('Make a new commit instead')
+    expect(isOn()).toBe(false)
+    expect(small()).not.toHaveTextContent('This changes the last commit')
+  })
+
+  it('is done by no command that does not say so', async () => {
+    await ticked()
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: null, busy: 'Coder is at work' })
+    const body = { ...COMMIT, message: 'Better words' }
+    await press('Options')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Commit and push' }))
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', body)
+    await answer('Wait')
+    for (const name of ['Commit', 'Commit and push']) {
+      later()
+      await userEvent.click(await command(name))
+      expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', body)
+      await answer('Wait')
+    }
+    expect(post).toHaveBeenCalledTimes(3)
+  })
+
+  it.each<[string, () => void]>([
+    ['another commit is the last one', () => useScm.setState({ git: last('bbb') })],
+    [
+      'the project went onto another branch',
+      () => {
+        take('p1', last('aaa'))
+        take('p1', { ...last('aaa'), branch: 'other' })
+      },
+    ],
+  ])('is gone once %s, and does not come back', async (_, happens) => {
+    await ticked()
+    act(happens)
+    await waitFor(() => expect(isOn()).toBe(false))
+    act(() => useScm.setState({ git: last('aaa') }))
+    expect(isOn()).toBe(false)
+    expect(useScm.getState().drafts.p1).toMatchObject({ amend: null, message: 'Better words' })
+  })
+
+  it('is gone once it was pushed, though more is committed after', async () => {
+    const { answers } = await ticked()
+    vi.spyOn(api, 'post').mockResolvedValue({ said: 'sent', ask: null })
+    answers.git = state({ ahead: 0 })
+    await userEvent.click(await command('Push'))
+    await waitFor(() => expect(useScm.getState().drafts.p1.amend).toBeNull())
+  })
+})
+
+describe('a branch that follows another one of this computer', () => {
+  it('is said so - and its last commit can be undone, whatever it has over that one', async () => {
+    shown(state({ upstream: 'main', upstream_here: true, remote: null, ahead: 0, behind: 0 }), 'back')
+    expect(await screen.findByRole('button', { name: 'Undo this commit' })).not.toHaveAttribute('aria-disabled')
+    expect(full()).not.toHaveTextContent(/GitHub|a remote again/)
+    await press('Back to the chat')
+    expect(small()).toHaveTextContent('It follows main, a branch on this computer.')
+    expect(screen.queryByRole('button', { name: 'Look again' })).toBeNull()
+  })
+})
+
 describe('All commands', () => {
+  it('keep the chosen one by its name as git is read again, and choose none for you once it is gone', async () => {
+    const { answers } = shown(state(), 'changes')
+    const post = vi.spyOn(api, 'post')
+    await box()
+    await press('All commands')
+    const chosen = () => screen.getAllByRole('option').find(one => one.ariaSelected === 'true')
+    const find = screen.getByRole('combobox', { name: 'Find a command' })
+    await userEvent.type(find, 'commit')
+    expect(chosen()).toHaveTextContent(/^Commit/)
+    const read = async (git: GitState) => {
+      answers.git = git
+      act(() => useApp.setState(s => ({ gitSwitches: s.gitSwitches + 1 })))
+      await act(async () => {})
+    }
+    // (a merge meanwhile: "Commit" is "Finish the merge" now)
+    await read(state({ under_way: 'a merge' }))
+    await waitFor(() => expect(screen.getByRole('option', { name: /^Finish the merge/ })).toBeInTheDocument())
+    expect(chosen()).toBeUndefined()
+    await userEvent.keyboard('{Enter}')
+    expect(post).not.toHaveBeenCalled()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(chosen()).toBe(screen.getAllByRole('option')[0])
+  })
+
   it('are found by your words or git’s, done by Enter, and say why where they are off; Esc closes them', async () => {
     shown(state({ ahead: 0, stashes: 0 }), 'changes')
     const post = vi.spyOn(api, 'post').mockResolvedValue({ said: 'Saved', ask: null })

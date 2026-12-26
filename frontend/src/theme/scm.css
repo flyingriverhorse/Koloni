@@ -762,6 +762,10 @@
   cursor: pointer;
 }
 
+.scm-state .scm-link {
+  margin-left: 6px;
+}
+
 .scm-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;

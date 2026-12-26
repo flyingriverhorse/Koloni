@@ -68,10 +68,10 @@ function withOrigin(folder: string) {
 }
 
 /** Somebody else sends a commit to the remote. */
-function fromElsewhere(origin: string, file: string, text: string) {
+function fromElsewhere(origin: string, file: string, text: string, branch = 'main') {
   const other = `${origin}-other`
   rmSync(other, { recursive: true, force: true })
-  execFileSync('git', ['clone', '-q', origin, other], { env: ENV, stdio: 'pipe' })
+  execFileSync('git', ['clone', '-q', '-b', branch, origin, other], { env: ENV, stdio: 'pipe' })
   const git = gitIn(other)
   git('config', 'user.name', 'someone')
   git('config', 'user.email', 'someone@example.com')
@@ -79,7 +79,7 @@ function fromElsewhere(origin: string, file: string, text: string) {
   put(other, { [file]: text })
   git('add', '-A')
   git('commit', '-q', '-m', 'From elsewhere')
-  git('push', '-q', 'origin', 'main')
+  git('push', '-q', 'origin', branch)
   rmSync(other, { recursive: true, force: true })
 }
 
@@ -138,6 +138,9 @@ async function fits(page: Page, query: string, at: string) {
   )
   expect(wide, at).toEqual([])
 }
+
+/** A button that has just come to say something else takes a press only a moment later (`git/guard.ts`). */
+const turned = (page: Page) => page.waitForTimeout(800)
 
 test('the usual, in the small window: tick, a secret asked about, say, commit, push, and pull what is new there', async ({
   page,
@@ -206,7 +209,9 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
 
   // One waits to be sent: Push, and before main it is asked once more - not now, and nothing is sent.
   const push = small.getByRole('button', { name: 'Push 1 commit' })
-  await push.click(READ)
+  await expect(push).toBeVisible(READ)
+  await turned(page)
+  await push.click()
   const toMain = small.getByRole('alertdialog')
   await expect(toMain).toContainText('main on origin')
   await toMain.getByRole('button', { name: 'Not now' }).click()
@@ -216,21 +221,20 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await expect(small.getByRole('button', { name: 'Commit 1 file' })).toBeVisible()
   await expect(small.getByRole('button', { name: 'Push 1', exact: true })).toBeVisible()
   await tick('notes.md').click()
-  await push.click(READ)
+  await expect(push).toBeVisible(READ)
+  await turned(page)
+  await push.click()
   await small.getByRole('alertdialog').getByRole('button', { name: 'Push to main' }).click()
   await expect(push).toHaveCount(0, READ)
   expect(gitIn(origin)('rev-parse', 'main')).toBe(git('rev-parse', 'HEAD'))
 
-  // Somebody else sends one: looked at again (from All commands, on the full page), it is Pull, a plain step forward.
+  // Somebody else sends one: looked at again, right there, it is Pull - a plain step forward.
   fromElsewhere(origin, 'later.md', 'from elsewhere\n')
-  await small.getByRole('button', { name: 'Full page' }).click()
-  const { full } = places(page)
-  await full.getByRole('button', { name: 'Look at origin again' }).click()
-  const way = full.getByRole('region', { name: 'Where your work stands' })
-  await expect(way.getByRole('button', { name: 'Pull 1 commit' })).toBeVisible(READ)
-  await full.getByRole('button', { name: 'Back to the chat' }).click()
-  await expect(small).toContainText('1 new commit on origin')
+  await expect(small).toContainText('origin has everything you committed.')
+  await small.getByRole('button', { name: 'Look again' }).click()
+  await expect(small).toContainText('1 new commit on origin', READ)
   await readable(page, '.scm', 'small-behind')
+  await turned(page)
   await small.getByRole('button', { name: 'Pull 1 commit' }).click()
   await expect(small.getByRole('button', { name: 'Pull 1 commit' })).toHaveCount(0, READ)
   expect(git('log', '-1', '--format=%s')).toBe('From elsewhere')
@@ -244,6 +248,119 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await expect(opener).toBeFocused()
   await expect(opener).toHaveAttribute('aria-pressed', 'false')
 })
+
+/** Where the pointer goes, and the quick second press in each way a hand makes one: at once, or as the button says its next thing. */
+type Presses = (page: Page, at: [number, number], changed: () => Promise<unknown>) => Promise<void>
+const PRESSES: [string, Presses][] = [
+  ['a double click', (page, at) => page.mouse.dblclick(...at)],
+  [
+    'a second click as the words change',
+    async (page, at, changed) => {
+      await page.mouse.click(...at)
+      await changed()
+      // (where it is now: what stood over it may have gone)
+      const box = (await page.locator('.scm-go .scm-main').boundingBox())!
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    },
+  ],
+  [
+    'Enter twice',
+    async page => {
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+    },
+  ],
+  [
+    'Enter again as the words change',
+    async (page, _, changed) => {
+      await page.keyboard.press('Enter')
+      await changed()
+      await page.keyboard.press('Enter')
+    },
+  ],
+  [
+    'Enter held down',
+    async (page, _, changed) => {
+      await page.keyboard.down('Enter')
+      await changed()
+      // (held on well after it, as a key repeats)
+      for (let n = 0; n < 40; n++) {
+        await page.keyboard.down('Enter')
+        await page.waitForTimeout(30)
+      }
+      await page.keyboard.up('Enter')
+    },
+  ],
+]
+
+for (const place of ['small window', 'full page'])
+  test(`a press meant for one thing sends nothing: ${place}`, async ({ page }) => {
+    test.setTimeout(180_000)
+    // (a folder for each: git may still read the other one's as this one starts)
+    const TWICE = `${REPO}-twice-${place.split(' ')[0]}`
+    const git = repository(TWICE, { 'a.txt': 'one\n' })
+    const origin = withOrigin(TWICE)
+    // (a branch no question is asked about: main would hide a push behind one)
+    git('switch', '-q', '-c', 'feat')
+    git('push', '-q', '-u', 'origin', 'feat')
+    await openProject(page, TWICE)
+    const small = await openSmall(page)
+    if (place === 'full page') await small.getByRole('button', { name: 'Full page' }).click()
+    const big = page.locator('.scm-go .scm-main')
+    const there = () => gitIn(origin)('rev-parse', 'feat')
+    const says = (words: string) =>
+      page.waitForFunction(want => document.querySelector('.scm-go .scm-main')?.textContent?.startsWith(want), words, {
+        polling: 'raf',
+        timeout: 15_000,
+      })
+    /** Git moved outside KOLONİ: read again as the user comes back to the page (at most every 2 s), till the button says so. */
+    const readAgain = (words: string) =>
+      expect(async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+        await expect(big).toHaveText(new RegExp(`^${words}`), { timeout: 1000 })
+      }).toPass(READ)
+    /** The big button pressed twice: once its thing is done it says Push - and the remote has what it had. */
+    const twice = async (name: string, presses: Presses) => {
+      const first = await big.textContent()
+      // (it has just come to say that: a press counts a moment later)
+      await page.waitForTimeout(900)
+      const had = there()
+      const box = (await big.boundingBox())!
+      // (come to by the keyboard, as somebody does: not still holding the last Enter)
+      await big.focus()
+      await page.keyboard.press('Shift')
+      await presses(page, [box.x + box.width / 2, box.y + box.height / 2], () => says('Push'))
+      await says('Push')
+      // (time for a push to reach a folder on this machine)
+      await page.waitForTimeout(1500)
+      expect(there(), `${place}: ${first}, ${name}`).toBe(had)
+      await expect(big).toContainText('Push')
+      expect(Number(git('rev-list', '--count', 'origin/feat..feat'))).toBeGreaterThan(0)
+    }
+    let n = 0
+    for (const [name, presses] of PRESSES) {
+      put(TWICE, { 'a.txt': `${++n}\n` })
+      git('add', '-A')
+      await readAgain('Commit 1 file')
+      await page.getByRole('textbox', { name: 'Commit message' }).fill(name)
+      await twice(name, presses)
+      expect(git('log', '-1', '--format=%s')).toBe(name)
+    }
+    expect(there()).toBe(git('rev-parse', 'main'))
+    // Follow, and Pull with yours put on top: each is Push once it is done, too.
+    for (const [name, presses] of [PRESSES[1], PRESSES[3], PRESSES[4]]) {
+      git('branch', '--unset-upstream')
+      await readAgain('Follow')
+      await twice(name, presses)
+      fromElsewhere(origin, `${++n}.md`, 'x\n', 'feat')
+      git('fetch', '-q')
+      await readAgain('Pull')
+      await twice(name, presses)
+    }
+    // One press, a moment later, is what it says: it is sent.
+    await big.click()
+    await expect.poll(there, READ).toBe(git('rev-parse', 'feat'))
+  })
 
 // A repository with a merged branch, a tag, a stash and files ticked, changed and new, one commit ahead of its remote.
 const LOOK = `${REPO}-look`
@@ -299,8 +416,8 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   const way = full.getByRole('region', { name: 'Where your work stands' })
   await expect(way.locator('.scm-station')).toHaveText([
     '5In your folder5 files changed',
-    '2In the next commitof 5 files',
-    '1Committed, not sentonly on this computer',
+    '2In the next commit2 of 5 files',
+    '1Committed, not sent1 only on this computer',
     /^On originorigin\/main$/,
   ])
   await expect(way).toContainText('Next: commit what is ticked.')
@@ -312,6 +429,7 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   await file('calc.py').getByRole('button', { name: 'One column' }).click()
   await expect(file('calc.py').getByRole('button', { name: 'Side by side' })).toBeVisible()
   await page.screenshot({ path: path.join(SHOTS, 'page-changes-one-column.png') })
+  await turned(page)
   await file('calc.py').getByRole('button', { name: 'Side by side' }).click()
   // A secret's lines are never shown, nor asked for.
   const reads: string[] = []
@@ -322,13 +440,15 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   expect(reads.filter(url => url.includes('.env'))).toEqual([])
 
   // Thrown away: asked first where it cannot be brought back; else kept, and brought back under Take back.
-  await file('.env').getByRole('button', { name: 'Throw away' }).click()
+  await turned(page)
+  await file('.env').getByRole('button', { name: 'Throw away .env' }).click()
   const asked = full.getByRole('alertdialog')
   await expect(asked).toContainText('.env')
   await asked.getByRole('button', { name: 'Keep' }).click()
   expect(existsSync(path.join(LOOK, '.env'))).toBe(true)
   await full.getByRole('button', { name: 'notes.md', exact: true }).click()
-  await file('notes.md').getByRole('button', { name: 'Throw away' }).click()
+  await turned(page)
+  await file('notes.md').getByRole('button', { name: 'Throw away notes.md' }).click()
   await expect(full.getByRole('button', { name: 'notes.md', exact: true })).toHaveCount(0, READ)
   expect(existsSync(path.join(LOOK, 'notes.md'))).toBe(false)
   const tab = (name: string) => full.getByRole('tab', { name })
@@ -468,7 +588,7 @@ test('both sides changed a file, and a folder with no git: each in words, with w
   await expect(full).toContainText('Next: settle 1 file in conflict.')
   await readable(page, '.scm-page', 'page-conflict')
   put(CLASH, { 'hello.py': "print('hey, hello')\n" })
-  await full.getByRole('button', { name: 'It is settled' }).click()
+  await full.getByRole('button', { name: /^It is settled/ }).click()
   await full.getByRole('textbox', { name: 'Commit message' }).fill('Say both')
   await full.getByRole('button', { name: 'Finish the merge' }).click(READ)
   await expect(full).toContainText('Nothing changed', READ)
