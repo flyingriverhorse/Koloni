@@ -22,7 +22,7 @@ shell before you start it.
 | `KOLONI_PORT` | `8790` | The port KOLONİ listens on. |
 | `KOLONI_RUNTIME_ROOT` | `runtime/` in KOLONİ's folder | Where the database, working copies, backups and logs are kept. Two KOLONİs must not share one. |
 | `KOLONI_HOST` | `127.0.0.1` | The address KOLONİ listens on. Anything other than `127.0.0.1` or `localhost` is refused at the start, `::1` too, except inside the Docker image. |
-| `KOLONI_PAGE_KEY` | a new one each start | A fixed page key. KOLONİ takes it out of its own environment once read, so its commands and agents do not get it. |
+| `KOLONI_PAGE_KEY` | the one KOLONİ made and keeps | A page key of your own. It is not written down, and **Make a new link** is refused while it is set. KOLONİ takes it out of its own environment once read, so its commands and agents do not get it. |
 | `KOLONI_OPEN_BROWSER` | `1` | `0`: do not open the page in the browser at the start. |
 | `KOLONI_DEV` | not set | `1`: also accept the live-reload page on port 5173 (for development). |
 

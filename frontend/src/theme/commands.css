@@ -4951,11 +4951,17 @@ fieldset.choice > label .choice-note {
 }
 
 /* Settings › Your data: its parts one under another, each button as wide as its words. */
-.settings-app .backup {
+.backup,
+.page-link {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+  margin-top: 12px;
+}
+
+.page-link input {
+  width: 100%;
 }
 
 /* Settings › Project: the settings over a small strip at the bottom where the project is deleted. */
