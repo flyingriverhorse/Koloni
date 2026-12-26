@@ -17,7 +17,7 @@ from app.main import create_app
 from app.workspace import copies
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, calls, git_project, write
+from tests.test_claim_scenarios import agent, calls, git_project, over, write
 from tests.test_copy_later_scenarios import again
 from tests.test_copy_runner import ORIGIN, a_change, an_agent, at_work, card_of, on_record
 from tests.test_copy_scenarios import files, one
@@ -286,7 +286,7 @@ def test_an_agent_changes_a_file_named_build_in_its_copy_and_the_project_gets_it
         make_client,
         project_dir,
         [
-            step(write("build", "new\n")),
+            *over("build", "new\n"),
             step(write("dist./out.js", "x", "w2")),
             step(write("sub/Build/out.js", "x", "w3")),
             text("A done"),

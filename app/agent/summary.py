@@ -420,8 +420,13 @@ def _reported_as(session, ctx: Ctx, runs: list[str], name: str) -> Agent | None:
 
 
 def _of_name(agents: Iterable[Agent], name: str) -> Agent | None:
-    said = on_record_as(" ".join(name.split())).casefold()
-    return next((agent for agent in agents if agent.name.casefold() == said), None)
+    """The first of `agents` of that very name, else the one on record as it (`on_record_as`): a
+    role of the user's may be named Orchestrator."""
+    named: dict[str, Agent] = {}
+    for agent in agents:
+        named.setdefault(agent.name.casefold(), agent)
+    said = " ".join(name.split())
+    return named.get(said.casefold()) or named.get(on_record_as(said).casefold())
 
 
 def _role_named(said: str, roles: list[str], agents: dict[str, str]) -> str | None:

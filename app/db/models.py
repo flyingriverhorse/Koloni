@@ -241,7 +241,8 @@ class Run(Base):
     outlived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A plan turn: set from the conversation's plan_first ("plan") as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}.
+    # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}, and
+    # `decided_at` once turned down.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
     # One side of a comparison (the same message on a model the user chose, in its own copy).
     compare_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)

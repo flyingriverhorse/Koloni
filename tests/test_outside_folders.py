@@ -110,6 +110,7 @@ def test_a_change_outside_the_project_is_reverted_where_it_is(
 ):
     client, _model = make_client(
         [
+            step(call("read_file", {"path": str(other / "notes.md")}, "r")),
             step(call("write_file", {"path": str(other / "notes.md"), "content": "new\n"}, "w")),
             text("done"),
         ]
