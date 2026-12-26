@@ -15,7 +15,7 @@ see: what it spent counts only when it ends.
 | Settings › Limits and money › **Monthly budget** | Past it a new message asks you first ([Usage](../money/usage.md#the-monthly-budget)) |
 | Settings › Limits and money › **Stuck after this many minutes with no progress** | An agent that works on after the answer: told once, then stopped (30 minutes at first) |
 | Settings › Limits and money › **A background agent runs at most (hours)** | The same agents: 8 hours at first ([Leaving work running](../automation/overnight.md#what-stops-it)) |
-| Agents › a role › **Safety stops for one agent** › **At most this many tokens** | One agent of that role. It is told to finish at 90 %, and stopped past the limit |
+| Agents › a role › **Safety stop** › **At most this many tokens** | One agent of that role. It is told to finish at 90 %, and stopped past the limit |
 
 !!! warning "Without a token limit, only you stop a long answer"
     An answer of the Orchestrator's has no clock, and no card asks whether it should go on. The monthly budget is looked at

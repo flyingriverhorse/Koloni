@@ -10,7 +10,7 @@ work is a separate job for that role, or when a big job splits into independent 
 steer it in three ways:
 
 - **Name a role in your message**: "have the Reviewer look at it".
-- **Switch a role off** on its card. The Orchestrator then opens it only in a chat where you name it, in a message (one you
+- **Switch a role off** on its cell. The Orchestrator then opens it only in a chat where you name it, in a message (one you
   send into a running answer too) or in your answer to its question. Named once, it stays open in that chat, and in no other. Say "do not use it any more" and the
   Orchestrator closes it there again, until you next name it.
   To say it for every chat of the project, say so: "in this project never use the Translator". Switching it off after you
@@ -81,42 +81,71 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
 after its name.
 
-On the page the roles are cards in categories: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
-category to move it. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
+## The page
+
+![The Agents page: each role a six-sided cell in its category's frame, and the Reviewer read beside them](../images/agents-page.png)
+
+The **Orchestrator** has the row on top, with how many agents are at work as you open the page. Under it each role is a
+six-sided cell, in the frame of its category: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. The
+sides of a cell say what the role can do:
+
+| Side | The tools it stands for |
+|---|---|
+| **Read files** | List folders, Read files, Search, Look at images |
+| **Change files** | Write files, Edit files |
+| **Run commands** | Run commands |
+| **Use the web** | The group Web |
+| **Use a screen** | The groups Browser and Computer |
+| **Open agents** | Open sub-agents |
+
+A lit side: it can. A dotted one: with a part of those tools. An empty one: it cannot. The same is said in words when you
+open the role, and to a screen reader on each cell. A tool switched off on the [Tools page](../tools/built-in.md) lights
+no side: no role can use it, and the side says **off on the Tools page**.
+
+In the cell stand the role's name, the first words of what it does, and the model it last ran on, or the rule you set
+for it, such as **Always strongest**. Its switch turns the role on and off and opens nothing.
+
+- **Find a role** searches names and what they do. **Off** shows only the roles switched off, and **Who can** those that
+  can change files, run commands, use the web, use a screen or open agents.
+- Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools.
+- A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 
 ## A role's panel
 
-Click a card to open the role's panel.
+Click a cell to read the role beside the others. On a narrow window it stands under them, with **Back to the roles**.
+Every change is saved at once, and the line over the tab says what was saved, with **Undo**. Undo takes back that
+change and no other. Only the role's words have a **Save**.
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | Its category, what it may do, and its **Model** |
-| **Instructions** | What the role is told |
-| **Tools** | The tools it may use. Under them, its MCP servers and skills, which you change on the **Tools** page |
+| **Overview** | What it can do, its model, its category; **Make a copy**, and **Reset to default** or **Delete role** |
+| **Instructions** | Its name, what it does ("The Orchestrator reads it to pick the role.") and what it is told, with **Save** |
+| **Tools** | The tools it may use, one by one. Under them, its MCP servers and skills, which you change on the **Tools** page |
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
+| **Lately** | Its last jobs: the task, the model, how hard it thought, why that model, when, and how it ended. Click one to open its chat |
 
 ### What a role may do
 
-On **Tools**, click a tile to switch it on or off. It is saved at once. The groups are Files, Commands, Web, Browser,
-Computer (on Windows and a Mac), Team, To-do and Memory ([every tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one.
-**Reset to default** gives a built-in role its own tiles back.
+On **Overview**, press a side of the big cell to give the role all the tools of that side, or to take them away. Point at
+it first: the line under the cell names each tool that will move. On **Tools** a tile moves one tool. The groups there
+are Files, Commands, Web, Browser, Computer (on Windows and a Mac), Team, To-do and Memory ([every
+tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so the last one cannot be turned off.
+**Reset to default** gives a built-in role its own words, tools and category back.
 
-- **A role can do what its tiles say.** But **Run commands** is a wide one: a command can change files even where **Write
-  files** is off. Only Codex starts such a role in its read-only sandbox.
-- **No tile waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
+- **A role can do what its tools say.** But **Run commands** is a wide one: a command can change files even where
+  **Change files** is off. Only Codex starts such a role in its read-only sandbox.
+- **No tool waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
   levels](../use/permissions.md)).
 - **Writing means a branch.** A role that can write files works on a branch of its own. One that cannot looks at the work
   where it is.
-- **The Orchestrator** comes with every tile. To have it hand every change on, untick **Write files**, **Edit files**
-  and **Diagram pictures**. It is then told not to make the change through a command.
-- **A sub-agent has its own role's tiles**, also those its opener lacks. MCP servers differ: an agent has none its
+- **The Orchestrator** comes with every tool. To have it hand every change on, untick **Write files**, **Edit files**
+  and **Diagram pictures** on its **Tools** tab. It is then told not to make the change through a command.
+- **A sub-agent has its own role's tools**, also those its opener lacks. MCP servers differ: an agent has none its
   opener lacks ([MCP servers](../tools/mcp.md)).
 
 ## Editing a role
 
-**Edit** opens the form: **Name**, **What it does** ("The Orchestrator reads it to pick the role."), **Category**,
-**Instructions**, the **Model** cards, and **It may** for its tools. **This role will** sums it up. Press **Save**. **Reset
-to default** brings a built-in role back; your own has **Delete role**.
+On **Overview** each question about the model is one line with its answer. Click it to change the answer.
 
 ### Which model
 
@@ -154,35 +183,48 @@ it: on **Auto** the chat's level, or the model's own, applies. The pick stands o
 
 ### How much it reads
 
-The model's context window, and where KOLONİ found it. Past **Summarise a long context at (%)** (Settings › How agents
-work, under More) KOLONİ summarizes the older part, unless the CLI does so in a session of its own ([Going on from the last
-answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown, nothing is summarized early: use **Set by
-hand**.
+Each agent reads as much as the model it runs on, so a role has no number of its own. The list shows every model the role
+may run on, with the number the model says itself. Where a model says none, press **not known, set it** and type how many
+tokens it reads: your number is kept on the model, for every role and chat that runs on it, and is used only while the
+model says none. Empty it to take it away.
+
+Past **Summarise a long context at (%)** (Settings › How agents work, under More) KOLONİ summarizes the older part, unless
+the CLI does so in a session of its own ([Going on from the last
+answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the number is not known, nothing is summarized early.
 
 ### Who may move it
 
 Whether an agent may open this role on another provider: **Any provider in the team guide**, **Only these**, or **No
 one**.
 
-### Run inside the CLI
+### Runs as
 
-Lets Claude Code or GitHub Copilot, run **Native**, open the role as a sub-agent of its own. It is cheaper. In return it
-gets none of KOLONİ's tools, has no place of its own on the canvas, does not count toward the limits on sub-agents, and
-stops with its opener. In Copilot it runs on the opener's model. Not for the Orchestrator.
+**Its own agent**, or, with **Run inside the CLI of the agent that opens it** ticked, a helper inside the CLI: Claude Code
+or GitHub Copilot, run **Native**, may then open the role as a sub-agent of its own. It is cheaper. In return it gets none of KOLONİ's tools, has no place of its own on the
+canvas, does not count toward the limits on sub-agents, and stops with its opener. In Copilot it runs on the opener's
+model. Not for the Orchestrator.
+
+### Safety stop
+
+The most tokens one agent of the role may use ([What stops an agent](step-limits.md#what-holds-an-agent)). Empty: no limit.
 
 ## A new role
 
-1. On the **Roles** tab, press **New role**.
+1. On the **Roles** tab, press **New role**, or the one in a category's frame.
 2. Start from **Blank**, **An expert** (it carries a [knowledge](../knowledge.md#experts) and can be asked) or **A
-   copy** of a role, with its servers, skills and knowledge.
-3. Under **It may**, choose **Read and search**, **Write code**, **Run commands** and **Use the web**, or **Pick tools
-   one by one**. The browser and the computer tools are only in the last.
-4. Press **Create role**.
+   copy** of a role, with its tools, model, servers, skills and knowledge.
+3. Give it a name, and under **It may** press the sides it needs, or **Pick tools one by one**. A new role has only the
+   tools you give it here.
+4. **This role will** sums it up. Press **Create role**: nothing is kept before that.
 
 An agent can make a role too, at once and without asking you. The role gets no tool its maker lacks; an expert gets **Ask
 questions**, **Look up** and **Learn** all the same. A name that reads like another role's is refused.
 
 ## History
 
-What the roles did in the **Last 30 days** or **Last 7 days**: when, the role, the chat, the model and how it ended.
-Filter by role, or tick **Failed only**. Click a chat to open it.
+What the roles did in the **Last 30 days** or **Last 7 days**: a bar for each role, then the jobs, each with when, the
+role, the chat, the model and how it ended. Tick **Failed only** for those that failed, and click a chat to open it.
+
+Press a role's bar to see its jobs alone and, beside them, its record of the last 30 days model by model: how many ran and
+how they ended, and under **Steps, tokens and cost** what they took. Where not every agent reported a number, the line says
+so and shows none.
