@@ -85,6 +85,8 @@ How to write an entry (every release looks the same):
 - **Chat**: a question, a plan or a step whose letters and signs came as `\u0131` shows them as they are meant. Code in backticks and paths stay as written.
 - **Work**: a plan that waits for you there can be read whole on its card, under **The plan**. The card asked for your word without showing it.
 - **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the plan's work once you approve it, and an answer reads it at once if you reject it - never one of an agent or answer you stopped ([docs](docs/use/plan-first.md#in-words)).
+- **Work**: two chats at work in one project no longer count each other's files as their own. Where a CLI run **Native** says it wrote a file, the file is its chat's; any other that changed while another chat was at work there is said as "Changed in the project meanwhile, by whom is not known" ([docs](docs/use/ready.md#where-the-work-is)).
+- **Chat**: the line on git under an answer no longer says that your CLI opened the worktree, switched the branch or made the commit of another chat's answer.
 
 ### Removed
 

@@ -301,6 +301,9 @@ class _Watch:
         # For an agent in a copy, the project as KOLONİ last saw it: what its CLI changes
         # there all the same, by a path outside its copy, is seen with what was before.
         self.project: ProjectView | None = None
+        # Another chat's agent that can write here was at work in the project beside it since its
+        # last look (`_beside_others`): what its CLI did not say it wrote may be that one's.
+        self.shared = False
         self.unasked: set[str] = set()  # its commands that ran unasked, by their row's id
         self.straight: set[str] = set()  # the project's files it was found to have changed
         # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).
