@@ -124,7 +124,7 @@ to default** brings a built-in role back; your own has **Delete role**.
 |---|---|
 | **Orchestrator** | It picks the model for each job, and says why ([how](../models/tiers.md#how-the-orchestrator-chooses)). Where it names none, the tier lists are tried between **From** and **to** |
 | **As the chat** | Whatever the chat's model picker says |
-| **One tier** | Always **Fast**, **Balanced** or **Strongest** |
+| **One tier** | Always **Fast**, **Balanced** or **Strongest**, also when you name a model in the chat |
 | **One model** | Always this model of this provider |
 
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**

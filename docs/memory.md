@@ -195,7 +195,8 @@ same words, it is not kept twice and no card asks you.
 
 To be asked first, set **New preferences from your words** to **Ask me first** (Settings › How agents
 work, under More). Then a card shows the line, with **This
-project**, **Every project** and **Not now**.
+project**, **Every project** and **Not now**. What you say of a model is not a preference: it goes into that
+[model's note](models/tiers.md#how-the-orchestrator-chooses) at once, with **Undo**.
 
 !!! warning "A wish kept by itself does not count for a judge"
     Agents follow it like your preferences. Words you only pasted or quoted reach them marked as not confirmed by you. Where a wish could let a command run or speak for you,

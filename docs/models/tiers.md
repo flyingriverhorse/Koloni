@@ -59,9 +59,12 @@ the plan, then speed. Where two are equally good, a plan comes before a model pa
   **Its note for agents** (a model) count before what KOLONİ measured.
 - **Say it once, and it stays.** "Never give this to haiku again" or "use Astra for the big coding jobs": the
   Orchestrator writes it into that model's note, on every provider that lists the model. The chat shows **Noted on …**
-  with what was written, **See in Models**, and **Undo**, which brings back the note before.
-- **A role whose model you chose** (**One model**, **One tier** or a **Try first** list) keeps it, unless you name
-  another in the chat.
+  what was written and the sentence it is from, with **See in Models** and **Undo**, which brings back the note before. It
+  is written at once: **Ask me first** (Settings) is for your preferences only.
+- **A role whose model you chose** (**One model** or a **Try first** list) keeps it, unless you name another in the chat.
+  A role on **One tier** keeps to that tier, also when you name a model of another: change the role for that.
+- **A model that cannot run** (its server is down or busy, or a limit is reached) gives way once to the next one of its tier,
+  and the agent's line says so. One you named in the chat does not: the Orchestrator tells you instead.
 - **Bad work** goes back to the same agent once. If that does not mend it, a stronger model gets the job, and you read why.
 - **You see the choice.** The agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra ·
   High: a hard bug, and Codex has 93% of its week left". "No reason given" stands where the Orchestrator named a model
