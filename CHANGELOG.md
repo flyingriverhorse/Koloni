@@ -89,6 +89,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra · High: a hard bug, and Codex has 93% of its week left" ([docs](docs/models/tiers.md#how-the-orchestrator-chooses)).
 - **Agents**: what is left of each plan reaches the Orchestrator with each message, with the share from which you want lower tiers, so it can spare a plan that runs low. It is also told of the credits an account goes on with once its plan is used up. Its list of models says which are on a plan, paid per token or on this computer ([docs](docs/models/tiers.md#how-the-orchestrator-chooses)).
 - **API**: a model row sent to `PATCH /api/providers/{id}` without `note` keeps the note it has; `null` clears it. Before, leaving it out cleared it.
+- **Chat**: **New chat** is under the message box, beside **New topic**. It opens a new chat in this chat's folder; what you have half written stays in the old one's box. **More** is gone from there: start **Candidates** and **Evolve** with `/candidates` and `/evolve`, or in your own words ([docs](docs/use/chat-and-canvas.md#writing-a-message)).
 
 ### Fixed
 

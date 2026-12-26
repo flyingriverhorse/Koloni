@@ -5,12 +5,12 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, messageBox, more, openFreshConversation, repoProject, shot } from './helpers'
+import { OWN, contrasts, messageBox, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`in the ${theme} theme: /candidates 2 opens two Coders on branches, KOLONİ's order, one taken in; More's Evolve fills the box`, async ({
+  test(`in the ${theme} theme: /candidates 2 opens two Coders on branches, KOLONİ's order, one taken in; Evolve, from the menu, fills the box`, async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -46,10 +46,9 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByText('Took in Coder 2.')).toBeVisible({ timeout: 40_000 })
     await expect.poll(() => existsSync(path.join(root, 'c1e.py')), { timeout: 20_000 }).toBe(true)
 
-    // More: Candidates and Evolve where Compare… was; Evolve puts its command in the box.
-    await more(page)
-    await expect(chat.getByRole('button', { name: 'Compare…' })).toHaveCount(0)
-    await chat.getByRole('button', { name: 'Evolve', exact: true }).click()
+    // Evolve, picked in the `/` menu, puts its command in the box.
+    await messageBox(page).fill('/evolve')
+    await messageBox(page).press('Enter')
     await expect(messageBox(page)).toHaveValue('/evolve ')
     await messageBox(page).fill('')
   })

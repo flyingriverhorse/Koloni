@@ -367,15 +367,6 @@ export async function saveSettings(page: Page, form: Section) {
   await expect(settings).toHaveCount(0)
 }
 
-/**
- * Opens More under the message box, where it is not open (slice 38b): the
- * sub-agents and what runs without asking are in it.
- */
-export async function more(page: Page) {
-  const button = page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'More', exact: true })
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
-}
-
 /** What runs without asking in the open chat with a folder: on its Project page (0.1.11), the rules shown. */
 export async function projectRules(page: Page) {
   const form = await projectPage(page)
