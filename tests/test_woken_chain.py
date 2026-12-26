@@ -275,6 +275,9 @@ def test_named_role_opens_from_the_chains_message(client):
         )
         lone_chat = _chat(session)
         (lone,) = _turns(session, lone_chat, ["woken"])
+        session.query(Role).filter(
+            Role.name == "Tester"
+        ).one().enabled = False  # (asked of those off)
         session.flush()
         assert "tester" in AgentRunner._named(session, a)
         assert "tester" in AgentRunner._named(session, w1)
