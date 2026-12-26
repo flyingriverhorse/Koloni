@@ -73,7 +73,7 @@ A new chat's permission level, model and **Before the work starts** are in Setti
 
 ## Memory { #memory }
 
-**Also look in the memory of**: tick other projects. An agent's recall and your deep search then find their notes, facts and earlier
+**Also look in the memory of**: tick other projects. An agent's recall and your deep search then find their learned sentences and earlier
 messages too, each with its project's name. Agents are given nothing of theirs at the start, and nothing is written there. See
 [Memory](../memory.md).
 

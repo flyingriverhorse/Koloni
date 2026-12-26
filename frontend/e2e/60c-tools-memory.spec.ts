@@ -24,9 +24,7 @@ async function readable(page: Page, root: Locator, least = 15) {
 async function clearMemory(request: APIRequestContext) {
   for (const project of (await (await request.get('/api/projects')).json()) as { id: string }[]) {
     const memory = await (await request.get(`/api/projects/${project.id}/memory`)).json()
-    const ids = new Set<string>(
-      [...memory.proposals, ...memory.core, ...memory.journal].map((r: { id: string }) => r.id),
-    )
+    const ids = new Set<string>([...memory.core, ...memory.journal].map((r: { id: string }) => r.id))
     for (const id of ids) await request.post(`/api/memory/${id}/reject`, { headers: OWN })
     await request.put(`/api/projects/${project.id}/rules`, { headers: OWN, data: { rules: '' } })
   }
@@ -70,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
     await readable(page, page.locator('.tools-page'))
   })
 
-  test(`the Memory page as cells: the search and the three ways on top, the two parts' tabs, the core and the journal beside your words (${theme})`, async ({
+  test(`the Memory page: a comb over one list, a cell and its row one thing, one click to remove and to undo (${theme})`, async ({
     page,
     request,
   }) => {
@@ -98,50 +96,80 @@ for (const theme of ['light', 'dark'] as const) {
       })
 
       await rail(page, 'Memory').click()
-      // The first part is open, History holds what the specs before put away too.
-      const memory = await (await request.get(`/api/projects/${project.id}/memory`)).json()
-      expect(memory.past.length).toBeGreaterThan(0)
       const tabs = page.getByRole('tablist', { name: 'Memory’s parts' }).getByRole('tab')
-      await expect(tabs.first()).toHaveText('What the project knows')
+      await expect(tabs.first()).toHaveText('Learned 3')
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
-      await expect(page.locator('.memory-history > summary')).toHaveText(
-        `History ${memory.decisions.length + memory.past.length}`,
-      )
-      await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toHaveCount(2)
-      // The search over everything first, then the three ways, the tabs; the core at the left of your words, the
-      // journal under it.
-      const box = (name: string) => page.getByRole('region', { name, exact: true }).boundingBox()
-      const search = (await box('Search'))!
-      const ways = (await page.getByRole('list', { name: 'How memory reaches an agent' }).boundingBox())!
-      const tablist = (await page.getByRole('tablist', { name: 'Memory’s parts' }).boundingBox())!
-      const facts = (await box('Facts'))!
-      const notes = (await box('Notes'))!
-      const words = (await box('Your words'))!
-      expect(search.y).toBeLessThan(ways.y)
-      expect(ways.y).toBeLessThan(tablist.y)
-      expect(tablist.y).toBeLessThan(facts.y)
-      expect(facts.y).toBeLessThan(notes.y)
-      expect(facts.x + facts.width).toBeLessThanOrEqual(words.x)
-      // (the user's fact on the port stands; what the agent learned of it is beside, not in its place)
-      await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toHaveCount(1)
+      const comb = page.getByRole('group', { name: /^The comb/ })
+      const rows = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
+      const cell = (name: string) => comb.getByRole('button', { name })
+      const say = (name: string) => rows.getByRole('button', { name })
+      await expect(comb.getByRole('button')).toHaveCount(3)
+      await expect(rows).toHaveCount(3)
+      // (the comb leaves the list in sight)
+      expect((await rows.last().boundingBox())!.y).toBeLessThan(900)
       await shot(page, `60c-memory-${theme}`)
-      await page.getByRole('button', { name: '＋ Add a fact' }).click()
-      await page.getByRole('region', { name: 'Add a fact' }).getByText('Subject, file and lines').click()
+
+      // By keyboard: one stop in the comb, an arrow to the next cell, Enter to its row.
+      await cell('Commits are signed off.').focus()
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Enter')
+      const open = rows.locator('[aria-expanded="true"].sentence-say')
+      await expect(open).toHaveCount(1)
+      await expect(open).toBeFocused()
+      // Two rest on the same file: opened, one names the other and why, and the rest of the comb dims.
+      await say('The service listens on port 8123.').click()
+      const near = rows.locator('.sentence-connected')
+      await expect(near).toHaveText('port, both about settings.txt')
+      await expect(comb.locator('.comb-off')).toHaveCount(1)
+      await near.getByRole('button', { name: 'port' }).click()
+      await expect(say('The service listens on port 8000.')).toBeFocused()
+      await expect(say('The service listens on port 8000.')).toHaveAttribute('aria-expanded', 'true')
+      await cell('Commits are signed off.').click()
+      await expect(say('Commits are signed off.')).toHaveAttribute('aria-expanded', 'true')
+      await expect(open).toHaveCount(1)
+
+      // Removed, its cell goes too; undone, both are back.
+      const commits = rows.filter({ hasText: 'Commits are signed off.' })
+      await commits.getByRole('button', { name: 'Remove' }).click()
+      await expect(rows).toHaveCount(2)
+      await expect(comb.getByRole('button')).toHaveCount(2)
+      await page.getByRole('button', { name: 'Undo', exact: true }).click()
+      await expect(rows).toHaveCount(3)
+      await expect(cell('Commits are signed off.')).toBeVisible()
+
+      // The file changes: the sentences on it are looked at first, and Still true is one click.
+      writeFileSync(path.join(PROJECT_DIR, 'settings.txt'), '# settings, moved\nThe service listens on port 9000.\n')
+      await page.getByRole('button', { name: 'More', exact: true }).click()
+      await page.getByRole('menuitem', { name: 'Look at the sources again' }).click()
+      await expect(rows.last()).toContainText('Commits are signed off.')
+      await readable(page, page.locator('.memory-page'), 12)
+      const port = rows.filter({ hasText: 'The service listens on port 8000.' })
+      await port.getByRole('button', { name: 'Still true' }).click()
+      await expect(port).toContainText('still true, you said today')
+      await expect(port.getByRole('button', { name: 'Still true' })).toHaveCount(0)
+
+      // The search sifts the list and says where else the word stands.
+      const box = page.getByLabel('Search what KOLONİ knows here')
+      await box.fill('sign')
+      await expect(rows).toHaveCount(1)
+      await page.getByRole('button', { name: '1 in Your rules' }).click()
       const rules = page.getByRole('region', { name: 'This project’s rules' }).getByLabel('Rules')
-      await expect(rules).toHaveValue('Sign every commit.')
-      await readable(page, page.locator('.memory-page'))
-      // History unfolded, and the sources part, read as well, in both widths.
-      await page.locator('.memory-history > summary').click()
-      await readable(page, page.locator('.memory-page'))
-      // (a draft typed in one part is there when you come back from the other: the page is not made anew)
+      await expect(rules).toBeFocused()
+      await readable(page, page.locator('.memory-page'), 12)
+      // (a draft typed in one tab is there when you come back from the other)
       await rules.fill('Sign every commit. Not saved yet.')
       await tabs.last().click()
       await expect(page.locator('.knowledge-page')).toBeVisible()
-      // (this project's sources may be only the two offered: fewer pieces of text)
       await readable(page, page.locator('.memory-page'), 8)
-      await tabs.first().click()
+      await tabs.nth(1).click()
       await expect(rules).toHaveValue('Sign every commit. Not saved yet.')
-      await expect(page.locator('.memory-history')).toHaveAttribute('open', '')
+
+      // On a phone nothing scrolls sideways, in any tab.
+      await page.setViewportSize({ width: 390, height: 844 })
+      for (const tab of await tabs.all()) {
+        await tab.click()
+        expect(await page.locator('.memory-page').evaluate(sideways)).toBe(false)
+      }
     } finally {
       await clearMemory(request)
     }

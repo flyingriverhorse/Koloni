@@ -218,7 +218,7 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   }
   // 0.1.10: Knowledge is the Memory page's sources
   await pick('knowledge')
-  expect(await screen.findByRole('tab', { name: /^Sources to look things up in/, selected: true })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: /^Sources/, selected: true })).toBeInTheDocument()
   // the Chats page by the rail's word for it
   await pick('chats')
   expect(await screen.findByRole('heading', { name: 'Chats' })).toBeInTheDocument()
@@ -406,7 +406,7 @@ test('“Search in messages” opens the memory’s search with the words, and s
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'port 8123')
   await userEvent.click(within(palette()!).getByRole('option', { name: /Search in messages/ }))
-  const search = await screen.findByLabelText('Search everything this project remembers')
+  const search = await screen.findByLabelText('Search what KOLONİ knows here')
   expect(search).toHaveValue('port 8123')
   expect(search).toHaveFocus()
   await waitFor(() => expect(asked).toContain('/api/projects/p/memory/search?q=port%208123'))
@@ -598,6 +598,6 @@ test('gone to another page by Enter, the focus is on that page, not lost', async
   await userEvent.click(box)
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'knowledge{Enter}')
-  await screen.findByRole('tab', { name: /^Sources to look things up in/, selected: true })
+  await screen.findByRole('tab', { name: /^Sources/, selected: true })
   await waitFor(() => expect(document.querySelector('.main')).toHaveFocus())
 })

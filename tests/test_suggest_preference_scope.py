@@ -148,7 +148,7 @@ def test_a_model_cannot_write_a_project_rule_by_itself(make_client, wait_run, pr
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert tool_result(model.calls_of["Lead"][2], "p2").startswith("error: this is on record")
+    assert tool_result(model.calls_of["Lead"][2], "p2").startswith("Already kept: ")
     assert tool_result(model.calls_of["Lead"][2], "p4").startswith("error:")
     read = memory(client, pid)
     assert (read["rules_saved"], rules_file(project_dir), read["preferences"]) == (None,) * 3

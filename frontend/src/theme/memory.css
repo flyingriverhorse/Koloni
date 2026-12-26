@@ -76,18 +76,6 @@
   color: var(--warn);
 }
 
-/* What a record says, and beside it the lines it says it on. */
-.memory-claim {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-}
-
-.memory-side .memory-claim {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.memory-said,
 .memory-evidence {
   display: flex;
   flex-direction: column;
@@ -104,6 +92,7 @@
 
 .memory-lines figcaption {
   font-size: var(--text-meta);
+  overflow-wrap: anywhere;
 }
 
 .memory-lines pre {
@@ -118,12 +107,6 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 720px) {
-  .memory-claim {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .memory-actions {
@@ -149,12 +132,6 @@ a.btn {
   gap: 8px;
 }
 
-.memory-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
 .memory-side {
   display: flex;
   flex-direction: column;
@@ -163,11 +140,6 @@ a.btn {
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-}
-
-/* The small heading of each side: on a card it takes the muted colour, as on the other cards. */
-.memory-side .kicker {
-  color: var(--muted);
 }
 
 .memory-row {
@@ -229,90 +201,11 @@ a.btn {
   overflow-wrap: anywhere;
 }
 
-/* The one search on top: the box, Search deeper, and what it found by tab. */
-.memory-find {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.memory-find-form {
-  flex: 1;
-  display: flex;
-  gap: 8px;
-}
-
-.memory-find-form .input {
-  flex: 1;
-}
-
-.memory-hit {
-  width: 100%;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-body);
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.memory-hit:hover,
-.memory-hit:focus-visible {
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
 /* A row gone to from a search hit says where it is. */
 .memory-record:focus,
 .memory-decision:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-/* 0.1.10, as cells: the page's head - its title and line, the search, the three ways - then its two parts' tabs. */
-.memory-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-}
-
-.memory-top h2 {
-  font-size: var(--text-title);
-  font-weight: var(--weight-title);
-}
-
-/* How memory reaches an agent: one quiet strip, read left to right. */
-.memory-ways {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.memory-ways li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  font-size: var(--text-note);
-}
-
-.memory-ways li + li {
-  border-left: 1px solid var(--border);
-}
-
-.memory-ways b {
-  font-size: var(--text-body);
-  font-weight: var(--weight-title);
 }
 
 /* A part's tab says what waits in it, in words. */
@@ -331,44 +224,9 @@ a.btn {
   display: none;
 }
 
-/* What waits for your word: the page's one honey box, only while something waits. */
-.memory-waits {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px;
-  border: 1px solid var(--accent);
-  border-left-width: 4px;
-  border-radius: 0 var(--radius) var(--radius) 0;
-  background: var(--accent-soft);
-}
-
-.memory-waits h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.memory-area-head h3 {
   font-size: var(--text-heading);
   font-weight: var(--weight-title);
-}
-
-/* What the project knows: the core and the journal at the left, your own words at the right. */
-.memory-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-}
-
-.memory-col,
-.memory-area {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.memory-col {
-  gap: 22px;
 }
 
 .memory-area-head {
@@ -377,168 +235,6 @@ a.btn {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px 12px;
-}
-
-.memory-area h3,
-.memory-area-head h3 {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-/* The core's room: ten cells, filled as its facts take room. */
-.memory-room {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.memory-room .cell {
-  width: 11px;
-  height: 12px;
-}
-
-.memory-room .memory-count {
-  margin-left: 6px;
-}
-
-/* An area's records: rows in one box, a line between them. */
-.memory-rows {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.memory-rows > * + * {
-  border-top: 1px solid var(--border);
-}
-
-.memory-rows > .memory-record {
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.memory-rows > p {
-  margin: 0;
-  padding: 12px;
-}
-
-.memory-row-line > .cell {
-  margin-top: 3px;
-}
-
-.memory-addrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
-}
-
-.memory-rows > .memory-addrow {
-  border-top-style: dashed;
-}
-
-/* History, folded under the journal. */
-.memory-history > summary {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-  cursor: pointer;
-}
-
-.memory-history > .memory-panel {
-  margin-top: 10px;
-}
-
-/* Your own words: a paper look, apart from what agents wrote. */
-.memory-words {
-  gap: 14px;
-}
-
-.memory-paper {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.memory-paper h4 {
-  margin: 0;
-  font-size: var(--text-body);
-  font-weight: var(--weight-title);
-}
-
-.memory-why {
-  margin: 0;
-  font-size: var(--text-note);
-}
-
-/* (Its box is the paper, and its label the paper's heading: kept for a screen reader, not shown twice.) */
-.memory-paper .memory-form {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.memory-paper .memory-form > .field > label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.memory-paper textarea {
-  font-family: var(--mono);
-}
-
-@media (max-width: 940px) {
-  .memory-grid,
-  .memory-ways {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .memory-ways li + li {
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-}
-
-/* The tabs, each a tab's one line and its own filters and buttons at the right. */
-.memory-tabs {
-  padding: 0;
-}
-
-.memory-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.memory-panel[hidden] {
-  display: none;
-}
-
-.memory-tab-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.memory-tab-head > :first-child {
-  flex: 1;
-  min-width: 220px;
-}
-
-.memory-filter {
-  width: auto;
 }
 
 /* One record, one row: what it says, and its buttons at the row's end. */
@@ -554,12 +250,6 @@ a.btn {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.memory-look {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .memory-found-head {
@@ -753,10 +443,6 @@ a.btn {
 .memory-section > h3 {
   font-size: var(--text-heading);
   font-weight: var(--weight-title);
-}
-
-.memory-add {
-  align-items: flex-end;
 }
 
 .memory-form .more .memory-row {

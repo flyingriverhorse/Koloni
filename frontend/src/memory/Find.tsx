@@ -1,162 +1,108 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { errorText } from '../api/client'
-import type { MemorySearch, ProjectMemory } from '../api/types'
+import { type FormEvent, useEffect, useRef } from 'react'
+import type { MemorySearch } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import { decisionId, decisionOf, hasWords, linesOf, matches, rowId, saidWhere, type Area, AREAS } from './memoryText'
+import { saidWhere } from './memoryText'
 import { RecordCard } from './RecordCard'
+import type { Deeper, Elsewhere } from './search'
 
 /** What a record of a linked project says of itself (22c): the server's words for an agent, in short. */
 const NOT_CHECKED_HERE = 'its files are not in this project: it could not be checked here'
 
-interface Hit {
-  id: string
-  text: string
-}
-
-/** What on this page has every word typed, by the area it is in; the id is the row (or the box) it is on. */
-function pageHits(memory: ProjectMemory, query: string): Record<Area, Hit[]> {
-  const rows = (records: ProjectMemory['core']) =>
-    records.filter(record => matches(record, query)).map(record => ({ id: rowId(record.id), text: record.text }))
-  const lines = (text: string | null | undefined, id: string) =>
-    linesOf(text)
-      .filter(line => hasWords(line, query))
-      .map(line => ({ id, text: line.trim() }))
-  return {
-    told: [
-      ...lines(memory.preferences, 'memory-preferences'),
-      ...rows(memory.suggestions ?? []),
-      ...lines(memory.rules, 'memory-rules'),
-    ],
-    facts: rows(memory.core),
-    notes: rows(memory.journal),
-    history: [
-      ...memory.decisions
-        .filter(decision => hasWords(`${decisionOf(decision)} ${decision.text ?? ''}`, query))
-        .map(decision => ({
-          id: decisionId(decision),
-          text: [decisionOf(decision), decision.text].filter(Boolean).join(' · '),
-        })),
-      ...rows(memory.past),
-    ],
-  }
-}
-
-interface Props {
-  memory: ProjectMemory
-  /** Goes to a row of an area: a hit was clicked. */
-  onOpen: (place: Area, id: string) => void
-  /** What an agent's `recall` would find; left out, there is no search deeper. */
-  onSearch?: (query: string) => Promise<MemorySearch>
-  /** Come from Ctrl+K: these words, searched deeper at once. */
-  searchFor?: string
+/** The page's one search. `asked`: how often it was come to from Ctrl+K; each time the box takes the focus. */
+export function SearchBox({
+  query,
+  asked,
+  onQuery,
+  onDeeper,
+}: {
+  query: string
+  asked: number | undefined
+  onQuery: (query: string) => void
+  onDeeper: () => void
+}) {
+  const box = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (asked !== undefined) box.current?.focus()
+  }, [asked])
+  return (
+    <form
+      role="search"
+      className="memory-search"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault()
+        onDeeper()
+      }}
+    >
+      <input
+        ref={box}
+        type="search"
+        className="input"
+        aria-label="Search what KOLONİ knows here"
+        placeholder="Search what KOLONİ knows here"
+        maxLength={300}
+        value={query}
+        onChange={e => onQuery(e.target.value)}
+      />
+    </form>
+  )
 }
 
 /**
- * One search over the whole page, two layers deep. As you type, what is on the page is sifted, by
- * area; Enter searches deeper, as an agent's `recall` does: the memory, what was said in the
- * project's earlier messages, and the linked projects - each as it was said, with whose words.
+ * Under the comb while something is typed: how many sentences have it, where else on the page it stands, and the search
+ * deeper - the memory, the project's earlier messages and the linked projects, as an agent's `recall` looks.
  */
-export function Find({ memory, onOpen, onSearch, searchFor }: Props) {
-  const [query, setQuery] = useState(searchFor ?? '')
-  const [deeper, setFound] = useState<{ query: string; result: MemorySearch } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // Only the latest search counts: an older one's answer that comes later is not shown.
-  const searches = useRef(0)
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (searchFor === undefined) return
-    // Come from Ctrl+K: the box and what it finds are in sight (no smooth scroll).
-    form.current?.scrollIntoView?.({ block: 'start' })
-    if (searchFor.trim()) form.current?.requestSubmit()
-  }, [searchFor])
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    const asked = query.trim()
-    if (!asked || !onSearch) return
-    const mine = ++searches.current
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await onSearch(asked)
-      if (mine === searches.current) setFound({ query: asked, result })
-    } catch (err) {
-      if (mine === searches.current) setError(errorText(err))
-    } finally {
-      if (mine === searches.current) setBusy(false)
-    }
-  }
-
-  const typed = query.trim()
-  const hits = typed ? pageHits(memory, typed) : null
-  // An emptied box clears what was found deeper too.
-  const found = typed ? deeper : null
-  /** How many on this page have the words typed, and that Enter searches deeper; empty while nothing is typed. */
-  const status = () => {
-    const count = hits ? Object.values(hits).reduce((n, list) => n + list.length, 0) : 0
-    return (
-      <div role="status" className="muted memory-hint">
-        {hits &&
-          (count === 0
-            ? `Nothing on this page has “${typed}”.`
-            : `${count} on this page ${count === 1 ? 'has' : 'have'} “${typed}”.`)}
-        {hits && onSearch && ' Enter searches deeper.'}
-      </div>
+export function Found({
+  query,
+  count,
+  other,
+  deeper,
+  canSearch,
+  onGo,
+}: {
+  query: string
+  /** How many learned sentences have the words. */
+  count: number
+  other: Elsewhere
+  deeper: Deeper
+  canSearch: boolean
+  onGo: (place: keyof Elsewhere, id: string) => void
+}) {
+  const place = (where: keyof Elsewhere, words: string) =>
+    other[where].length > 0 && (
+      <button type="button" className="link-btn" onClick={() => onGo(where, other[where][0])}>
+        {other[where].length} in {words}
+      </button>
     )
-  }
+  // An emptied box clears what was found deeper too.
+  const found = query ? deeper.found : null
   return (
-    <section className="memory-find-box" aria-label="Search">
-      <div className="memory-find">
-        <form ref={form} role="search" className="memory-find-form" onSubmit={submit}>
-          <input
-            autoFocus={searchFor !== undefined}
-            className="input"
-            aria-label="Search everything this project remembers"
-            placeholder="Search everything this project remembers"
-            maxLength={300}
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
-          {onSearch && (
-            <button type="submit" className="btn btn-small" disabled={busy || !typed}>
-              Search deeper
-            </button>
-          )}
-        </form>
-        <Hint doc={GUIDE.memorySearch}>
-          As you type, what is on this page is sifted. Search deeper (Enter) is the same search an agent’s recall makes:
-          it looks in the memory, in what was said in this project’s earlier messages - yours, the Orchestrator’s
-          answers and agents’ reports, never what a tool returned - and in the linked projects.
-        </Hint>
+    <section className={query ? undefined : 'memory-found-none'} aria-label="Search">
+      <div className="memory-found-line">
+        {/* (On the page from the start, so the first count is announced too.) */}
+        <span role="status">{query && `${count} ${count === 1 ? 'sentence has' : 'sentences have'} “${query}”`}</span>
+        {query && (
+          <>
+            {place('rules', 'Your rules')}
+            {place('history', 'History')}
+            {canSearch && (
+              <button type="button" className="link-btn" disabled={deeper.busy} onClick={() => deeper.ask(query)}>
+                Search deeper
+              </button>
+            )}
+            {canSearch && (
+              <Hint doc={GUIDE.memorySearch}>
+                Search deeper (Enter) is the same search an agent’s recall makes: it looks in the memory, in what was
+                said in this project’s earlier messages - yours, the Orchestrator’s answers and agents’ reports, never
+                what a tool returned - and in the linked projects.
+              </Hint>
+            )}
+          </>
+        )}
       </div>
-      {error && (
+      {query && deeper.error && (
         <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-      {/* (On the page from the start, so the first count is announced too.) */}
-      {status()}
-      {hits && (
-        <div className="memory-hits">
-          {AREAS.map(
-            ([tab, label]) =>
-              hits[tab].length > 0 && (
-                <div key={tab} role="group" aria-label={`In ${label}`}>
-                  <h4 className="memory-found-head">In {label}</h4>
-                  <ul className="memory-list">
-                    {hits[tab].map((hit, i) => (
-                      <li key={`${hit.id}:${i}`}>
-                        <button type="button" className="memory-hit" onClick={() => onOpen(tab, hit.id)}>
-                          {hit.text}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ),
-          )}
+          {deeper.error}
         </div>
       )}
       <div aria-live="polite">{found && deeperFound(found)}</div>
@@ -200,7 +146,7 @@ function deeperFound(found: { query: string; result: MemorySearch }) {
           <ul className="memory-list" aria-label="In linked projects">
             {linked.map(record => (
               <li key={record.id}>
-                <div className="memory-meta mono">
+                <div className="memory-meta">
                   <span className="tag">from project {record.from_project}</span>
                   <span className="muted">{NOT_CHECKED_HERE}</span>
                 </div>
@@ -221,7 +167,7 @@ function Said({ said }: { said: MemorySearch['turns'][number] }) {
   return (
     <li className="memory-record">
       <div className="memory-said-text">“{said.excerpt}”</div>
-      <div className="memory-meta mono muted">
+      <div className="memory-meta muted">
         {saidWhere(said)}
         {said.project && <span className="tag">from project {said.project}</span>}
       </div>

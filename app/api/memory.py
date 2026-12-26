@@ -5,7 +5,7 @@ that changes something takes only a request that says it comes from the app's ow
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -58,8 +58,13 @@ def _done(request: Request, session: Session, project: Project, change) -> dict:
 
 
 @router.get("/projects/{project_id}/memory", response_model=ProjectMemoryOut)
-async def read_memory(project_id: str, session: Session = Depends(get_session)):
-    """The project's memory as the page shows it, with the lines kept from suggestions."""
+async def read_memory(
+    project_id: str,
+    past: int = Query(kept.MAX_PAST, ge=0),
+    session: Session = Depends(get_session),
+):
+    """The project's memory as the page shows it, with the lines kept from suggestions. `past`: how
+    many of what is no longer in effect, the newest first."""
     project = _project(session, project_id)
     found = [
         kept.out(session, project.root_path, one)
@@ -67,7 +72,7 @@ async def read_memory(project_id: str, session: Session = Depends(get_session)):
     ]
     marked = preference_words.unconfirmed(session)
     return {
-        **kept.overview(session, project),
+        **kept.overview(session, project, past),
         "from_words": found,
         "unconfirmed": marked,
         "unconfirmed_heard": preference_words.heard_as(session, marked),
@@ -106,6 +111,16 @@ def export_memory(project_id: str, session: Session = Depends(get_session)):
     )
 
 
+@router.get("/projects/{project_id}/memory/{memory_id}", response_model=MemoryOut)
+def one_memory(project_id: str, memory_id: str, session: Session = Depends(get_session)):
+    """One record, wherever it stands, for a line in a chat of the project: also one the page has
+    not loaded, or another project's, by that project's name (its file is not looked at here)."""
+    here = _project(session, project_id)
+    record, project = _record(session, memory_id)
+    elsewhere = None if project.id == here.id else project.name
+    return kept.out(session, here.root_path, record, elsewhere)
+
+
 @router.post(
     "/projects/{project_id}/memory",
     response_model=MemoryOut,
@@ -115,7 +130,7 @@ def export_memory(project_id: str, session: Session = Depends(get_session)):
 async def write_fact(
     project_id: str, body: MemoryIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user writes a fact into the core, in the place of the one on the same subject.
+    """The user writes a sentence, in the place of the one on the same subject.
     It may rest on lines of a project file, which are read here and now."""
     project = _project(session, project_id)
 
@@ -302,8 +317,9 @@ async def restore(memory_id: str, request: Request, session: Session = Depends(g
     dependencies=[Depends(require_own_origin)],
 )
 async def confirm(memory_id: str, request: Request, session: Session = Depends(get_session)):
-    """Say of a block that moved: these are the same lines. The record is pinned to
-    where they stand now. Anything but a source that moved is a 409."""
+    """Say of a record whose source changed or moved: still true. A new record takes its place, on
+    the lines where they stand now or, where they are not found, on the user's word (the source
+    state "confirmed"). Anything but such a source is a 409."""
     record, project = _record(session, memory_id)
     return _done(
         request, session, project, lambda: kept.confirm(session, project.root_path, record)
@@ -321,7 +337,7 @@ async def correct(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """Correct a fact of the core: a new record in its place, the old one superseded."""
+    """Correct a sentence, yours or an agent's: a new record of yours takes its place."""
     record, project = _record(session, memory_id)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("text") is None:

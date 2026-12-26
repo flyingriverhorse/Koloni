@@ -93,14 +93,11 @@ test('0.1.10: the rail has no Knowledge - its sources are Memory’s second part
   expect(screen.getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'true')
   cleanup()
   const onPart = vi.fn()
-  render(<MemoryParts sources onPart={onPart} old={1} />)
+  render(<MemoryParts part="sources" onPart={onPart} badges={{ sources: '1 may be old' }} />)
   const parts = screen.getByRole('tablist', { name: 'Memory’s parts' })
-  expect(within(parts).getByRole('tab', { name: 'Sources to look things up in 1 may be old' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-  await userEvent.click(within(parts).getByRole('tab', { name: 'What the project knows' }))
-  expect(onPart).toHaveBeenCalledWith(false)
+  expect(within(parts).getByRole('tab', { name: 'Sources 1 may be old' })).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(within(parts).getByRole('tab', { name: 'Learned' }))
+  expect(onPart).toHaveBeenCalledWith('learned')
 })
 
 const card = (topic: string) => screen.getByRole('article', { name: topic })

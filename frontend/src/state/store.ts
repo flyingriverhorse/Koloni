@@ -499,6 +499,8 @@ let conversationsAsked = 0
 let latestStartup = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let memoryReads = 0
+/** How many hundreds of what is no longer in effect are read with it (Show older, on the Memory page). */
+let memoryPast = 1
 let backlogReads = 0
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
@@ -574,6 +576,7 @@ export const useApp = create<AppStore>()((set, get) => {
     if (projectId === get().projectId) return
     // (A reading of the folder left that answers late is not this one's.)
     memoryReads += 1
+    memoryPast = 1
     backlogReads += 1
     set({
       projectId,
@@ -811,11 +814,18 @@ export const useApp = create<AppStore>()((set, get) => {
       // Only the latest reading counts: an earlier one may be older than a change since.
       const mine = ++memoryReads
       try {
-        const memory = await api.get<ProjectMemory>('/projects/' + projectId + '/memory')
+        const memory = await api.get<ProjectMemory>(
+          '/projects/' + projectId + '/memory' + (memoryPast > 1 ? `?past=${memoryPast * 100}` : ''),
+        )
         if (mine === memoryReads) set({ memory, memoryError: null })
       } catch (err) {
         if (mine === memoryReads) set({ memoryError: errorText(err) })
       }
+    },
+
+    async showOlderMemory() {
+      memoryPast += 1
+      await get().loadMemory()
     },
 
     backlog: null,
@@ -892,11 +902,6 @@ export const useApp = create<AppStore>()((set, get) => {
         text,
         conversation_id: openChatId(get()),
       }),
-
-    async approveMemory(memoryId, text) {
-      await api.post('/memory/' + memoryId + '/approve', text === undefined ? {} : { text })
-      await get().loadMemory()
-    },
 
     async rejectMemory(memoryId) {
       await api.post('/memory/' + memoryId + '/reject')
