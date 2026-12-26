@@ -88,6 +88,7 @@ How to write an entry (every release looks the same):
 - **Work**: two chats at work in one project no longer count each other's files as their own. Where a CLI run **Native** says it wrote a file, the file is its chat's; any other that changed while another chat was at work there is said as "Changed in the project meanwhile, by whom is not known" ([docs](docs/use/ready.md#where-the-work-is)).
 - **Chat**: the line on git under an answer no longer says that your CLI opened the worktree, switched the branch or made the commit of another chat's answer.
 - **CLIs**: when Codex or Claude Code fails while it writes a plan or speaks in a discussion, KOLONİ shows the reason it gave, such as "The model is not supported when using Codex with a ChatGPT account". A warning about its settings that came with it was shown instead.
+- **Chat**: **Plan first** no longer fails because your account does not have the strongest model. The next strongest one writes the plan, or the chat's own model where none is left ([docs](docs/models/providers.md)).
 
 ### Removed
 

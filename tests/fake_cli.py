@@ -155,7 +155,8 @@ if copilot:
     emit({"type": "result", "exitCode": 0, "usage": {"premiumRequests": 1}})
 elif codex:
     if mode == "reported_error":
-        print(json.dumps({"type": "error", "message": "usage limit reached, try again later"}))
+        said = plan.get("message", "usage limit reached, try again later")
+        print(json.dumps({"type": "error", "message": said}))
         sys.exit(1)
     print(json.dumps({"type": "thread.started", "thread_id": "t"}))
     # Measured 4 Nov 2026 (R182): every step run writes this as it starts, tried or not; and
