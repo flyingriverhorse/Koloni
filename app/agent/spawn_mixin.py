@@ -650,7 +650,8 @@ class SpawnMixin(OpenHereMixin):
                 # A model named is held to the role's tier rule as a tier is.
                 shut = shut or outside_rule(role, provider, model_name)
             took = None
-            whose = named_model and (users or "own")
+            # (The user's word holds also where the role runs on what they named already.)
+            whose = users or (named_model and "own")
             if chosen and whose == "own" and not shut and role is not None:
                 tools = effective_tools(role.tools, self._caps(ctx))
                 if went := _past_limit(session, role, conversation, tools, provider, model_name):

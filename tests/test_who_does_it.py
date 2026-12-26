@@ -117,6 +117,26 @@ def test_a_model_that_cannot_run_is_left_for_the_next_unless_the_user_named_it(
     assert agent["chosen_why"].startswith(f"{WHY} {moved}") and moved in told
 
 
+@pytest.mark.parametrize("what", ["model", "provider"])
+def test_the_users_word_holds_where_the_role_runs_on_what_they_named_already(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    what,
+):
+    # ("Use Fast.", and the opener names no model: the role is on it.)
+    client, _default, _fast = team([asked(user_named=what), text("done")], [BUSY])
+    local, fast_id = two_balanced(team, client)
+    own = [
+        {"provider_id": fast_id, "model_id": "deep"},
+        {"provider_id": local, "model_id": "big-model"},
+    ]
+    assert patch_role(client, "Coder", models=own).status_code == 200
+    snap, (status, told) = opened(client, wait_run, project_dir)
+    assert (status, snap["agents"][1]["provider_name"]) == ("failed", "Fast")
+    assert USERS_WORD.format(what=what) in told
+
+
 def test_whose_word_a_pick_is_has_two_values(team, wait_run, project_dir):  # noqa: F811
     client, _default, _fast = team([asked(**DEEP, user_named="me"), text("done")])
     _snap, (status, told) = opened(client, wait_run, project_dir)

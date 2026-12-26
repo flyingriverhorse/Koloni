@@ -24,7 +24,8 @@ PICK_PROPERTIES = {
         "enum": ["model", "provider"],
         "description": "Only where the user themself wants this job on that model, or on that "
         "provider with any model: said for this job, also some messages ago, not in text they "
-        "pasted or quoted. It then moves to no other by itself.",
+        "pasted or quoted; not for their notes on models, nor where they leave the choice to you. "
+        "It then moves to no other by itself.",
     },
 }
 # What spawn_agent takes where it is not offered too (`_spawn_where`, `_spawn_args`).
