@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FocusEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { MemoryRecord } from '../api/types'
-import { ago, nameOf, sayId } from './memoryText'
+import { ago, nameOf, rowId, sayId } from './memoryText'
 import { type connectedOf, folderOf, kindOf, type Place } from './places'
 import { CorrectForm, type Doing, LookAgain, Row, Sentence } from './Sentence'
 import type { Draft } from './useDrafts'
@@ -33,30 +33,59 @@ interface Props {
   found: ReactNode
 }
 
+/** The list's order: first those to look at again. */
+const inOrder = (records: MemoryRecord[]) => [
+  ...records.filter(record => kindOf(record) === 'look'),
+  ...records.filter(record => kindOf(record) !== 'look'),
+]
+
+/** The row of a sentence; of one that is gone, the row that now stands where it stood. */
+function rowAt(id: string | null, ids: string[], before: string[]) {
+  if (!id) return null
+  const at = before.indexOf(id)
+  const next = ids.includes(id) ? [id] : [...before.slice(at + 1), ...before.slice(0, Math.max(0, at)).reverse()]
+  return next.map(one => document.getElementById(sayId(one))).find(Boolean)
+}
+
 /**
- * Once what is read changes, the panel begins at its top. Where what had the focus went with it, the title has it: the
- * list one came back to gives it to the row that was left.
+ * A sentence is read from its top; a list one comes back to is as it was left. Where what had the focus went, the row
+ * that was left has it, else the title. `ids`: the list's sentences; `changed`: what else may take the focus away.
  */
-function useFocusKept(spot: string, chosen: string | null, changed: unknown) {
+function useKept(spot: string, chosen: string | null, ids: string[], changed: unknown) {
   const panel = useRef<HTMLElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
-  const had = useRef(false)
-  const was = useRef({ spot, chosen })
+  const had = useRef<{ row: string | null } | null>(null)
+  const was = useRef({ spot, chosen, ids })
+  const lists = useRef(new Map<string, { top?: number; left?: string }>())
+  const keep = (list: string, to: { top?: number; left?: string }) =>
+    lists.current.set(list, { ...lists.current.get(list), ...to })
+  const list = () => (chosen ? undefined : lists.current.get(spot))
+  const arrive = (from: { spot: string; chosen: string | null }) => {
+    if (chosen && !from.chosen) keep(from.spot, { left: chosen })
+    panel.current!.scrollTop = list()?.top ?? 0
+  }
   useEffect(() => {
-    const left = was.current
-    was.current = { spot, chosen }
-    if (left.spot !== spot) panel.current?.scrollTo?.(0, 0)
+    const from = was.current
+    const moved = from.spot !== spot
+    was.current = { spot, chosen, ids }
+    if (moved) arrive(from)
     if (!had.current || document.activeElement !== document.body) return
-    const row = left.chosen && document.getElementById(sayId(left.chosen))
-    ;(row || title.current)?.focus()
+    const left = moved ? (list()?.left ?? from.chosen) : had.current.row
+    const row = rowAt(chosen ? null : left, ids, from.ids)
+    ;(row ?? title.current)?.focus()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- (`ids` and these functions are made anew each time)
   }, [spot, chosen, changed])
   const watch = {
-    onFocusCapture: () => {
-      had.current = true
+    onFocusCapture: (event: FocusEvent) => {
+      const row = event.target.closest('.sentence-rows > li')
+      had.current = { row: ids.find(id => rowId(id) === row?.id) ?? null }
     },
     // (Not told when what has the focus is taken off the page.)
     onBlurCapture: () => {
-      had.current = false
+      had.current = null
+    },
+    onScroll: () => {
+      if (!chosen) keep(spot, { top: panel.current!.scrollTop })
     },
   }
   return { panel, title, watch }
@@ -93,16 +122,22 @@ function Nothing({ query }: { query: string }) {
   )
 }
 
-/** The sentences themselves: first those to look at again. */
-function Rows({ records, place, now, on, onOpen, onLit }: Props) {
-  const [all, setAll] = useState(false)
-  const look = records.filter(record => kindOf(record) === 'look')
-  const rest = [...look.slice(MOST_ASKED), ...records.filter(record => kindOf(record) !== 'look')]
-  const shown = all ? rest : rest.slice(0, MOST_ROWS)
+interface Listed extends Props {
+  /** Whether its older ones are shown too. */
+  full: boolean
+  onFull: () => void
+}
+
+/** The sentences themselves. */
+function Rows({ records, place, now, on, onOpen, onLit, full, onFull }: Listed) {
+  const asked = Math.min(MOST_ASKED, records.filter(record => kindOf(record) === 'look').length)
+  const rows = inOrder(records)
+  const rest = rows.slice(asked)
+  const shown = full ? rest : rest.slice(0, MOST_ROWS)
   return (
     <>
       <ul className="sentence-rows" aria-label="What the project learned">
-        {look.slice(0, MOST_ASKED).map(record => (
+        {rows.slice(0, asked).map(record => (
           <LookAgain key={record.id} record={record} onOpen={onOpen} onLit={onLit} on={on} />
         ))}
         {shown.map(record => (
@@ -117,7 +152,7 @@ function Rows({ records, place, now, on, onOpen, onLit }: Props) {
         ))}
       </ul>
       {shown.length < rest.length && (
-        <button type="button" className="btn btn-small memory-older" onClick={() => setAll(true)}>
+        <button type="button" className="btn btn-small memory-older" onClick={onFull}>
           Show {rest.length - shown.length} older
         </button>
       )}
@@ -126,7 +161,7 @@ function Rows({ records, place, now, on, onOpen, onLit }: Props) {
 }
 
 /** The list of all, of a place, or of what was found. */
-function List({ title, ...props }: Props & { title: (words: string, className?: string) => ReactNode }) {
+function List({ title, ...props }: Listed & { title: (words: string, className?: string) => ReactNode }) {
   const { records, query, place, onPlace } = props
   const [name, said] = headOf(props)
   const none = records.length === 0 && !place
@@ -170,7 +205,9 @@ function Drafts({ drafts, chosen, records, onOpen, on, onCloseDraft }: Props & {
 export function Reading(props: Props & { all: MemoryRecord[] }) {
   const { chosen, connected, place, query, now, drafts, on, all, writing, found } = props
   const spot = chosen ? `sentence ${chosen.id}` : `${place ? `place ${place.name}` : 'all'} ${query}`
-  const { panel, title, watch } = useFocusKept(spot, chosen?.id ?? null, all)
+  const ids = inOrder(props.records).map(record => record.id)
+  const { panel, title, watch } = useKept(spot, chosen?.id ?? null, ids, all)
+  const [full, setFull] = useState<string[]>([])
   const heading = (words: string, className?: string) => (
     <h3 ref={title} tabIndex={-1} className={className}>
       {words}
@@ -200,7 +237,13 @@ export function Reading(props: Props & { all: MemoryRecord[] }) {
           />
         </div>
       ) : (
-        <List key={spot} {...props} title={heading} />
+        <List
+          key={spot}
+          {...props}
+          full={full.includes(spot)}
+          onFull={() => setFull([...full, spot])}
+          title={heading}
+        />
       )}
     </section>
   )

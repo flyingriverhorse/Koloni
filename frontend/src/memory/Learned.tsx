@@ -137,8 +137,9 @@ export function Learned({ records, past, query, found, writing, onOpenChat, ...a
       setDone({ id, what: 'confirmed' })
     },
     onEdit: (record: MemoryRecord) => {
-      if (!drafts[record.id]) setOpen(record)
-      draft.toggle(record)
+      setOpen(record)
+      // (A draft that is not in sight is gone on with, not closed.)
+      if (record.id === chosen?.id || !drafts[record.id]) draft.toggle(record)
     },
     onDraft: draft.change,
   }

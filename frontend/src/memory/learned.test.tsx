@@ -47,9 +47,16 @@ const reading = () => screen.getByRole('region', { name: 'Read' })
 const title = () => within(reading()).getByRole('heading', { level: 3 })
 const row = (record: MemoryRecord) => document.getElementById(`mem-${record.id}`)!
 const say = (record: MemoryRecord) => document.getElementById(`say-${record.id}`)!
-const light = (record: MemoryRecord) => document.querySelector(`[data-sentence="${record.id}"]`)!
+const light = (record: MemoryRecord) => document.querySelector<HTMLElement>(`[data-sentence="${record.id}"]`)!
 const press = (name: string | RegExp) => userEvent.click(within(reading()).getByRole('button', { name }))
 const back = () => press(/^‹ /)
+
+/** The pointer on the middle of a sentence's light. */
+const spotOf = (record: MemoryRecord) => {
+  const [, x, y] = /translate\((.+?)px, ?(.+?)px\)/.exec(light(record).style.transform)!
+  return { clientX: Number(x), clientY: Number(y) }
+}
+const pressLight = (record: MemoryRecord) => fireEvent.click(light(record), spotOf(record))
 
 beforeEach(() => {
   useApp.setState({ conversations: [{ id: 'c1', title: 'Fix the import' }] as never })
@@ -63,6 +70,8 @@ test('each folder is a button with its name and how much is known there; pressed
     'docs: no sentences',
     'shop: 1 sentence',
   ])
+  // (a long name is cut in its cell)
+  expect(cells[2]).toHaveAttribute('title', 'shop')
   expect(title()).toHaveTextContent('3 sentences')
   expect(reading()).toHaveTextContent('in 2 places')
   await userEvent.click(cells[2])
@@ -124,13 +133,13 @@ test('a light and its row are one: pressed, its sentence is read, and again, all
   expect(light(yours)).toHaveClass('hive-light-lit')
   await userEvent.unhover(row(yours))
   expect(light(yours)).not.toHaveClass('hive-light-lit')
-  fireEvent.mouseEnter(light(csv))
+  fireEvent.mouseMove(light(csv), spotOf(csv))
   expect(document.querySelector('.hive-tip')).toHaveTextContent(csv.text)
   fireEvent.mouseLeave(light(csv))
   expect(document.querySelector('.hive-tip')).toBeNull()
-  await userEvent.click(light(csv))
+  pressLight(csv)
   expect(title()).toHaveTextContent(csv.text)
-  await userEvent.click(light(csv))
+  pressLight(csv)
   expect(title()).toHaveTextContent('3 sentences')
 })
 
@@ -145,7 +154,7 @@ test('a sentence says what it goes with and why, with a line to each; the rest d
   }
   render(page([csv, other, linked, yours]))
   const spot = (id: string) => document.querySelectorAll(`.comb-light`)[['port', 'other', 'yours', 'csv'].indexOf(id)]
-  await userEvent.click(light(linked))
+  pressLight(linked)
   const near = within(screen.getByRole('list', { name: 'Goes with' })).getAllByRole('listitem')
   expect(near.map(one => one.textContent)).toEqual([
     `${csv.text}both about settings.txt`,
@@ -189,7 +198,8 @@ test('Remove is one click, with Undo; the place it was in is read next, and its 
   expect(h.onReject).toHaveBeenCalledWith('csv')
   const said = await screen.findByText('Removed. Agents are not given it any more.')
   expect(title()).toHaveTextContent('2 sentences')
-  await waitFor(() => expect(title()).toHaveFocus())
+  // (where it stood in the list the next one is now)
+  await waitFor(() => expect(say(yours)).toHaveFocus())
   expect(hive().getByRole('button', { name: 'shop: no sentences' })).toBeInTheDocument()
   await userEvent.click(within(said.parentElement!).getByRole('button', { name: 'Undo' }))
   expect(h.onRestore).toHaveBeenCalledWith('csv')
@@ -381,4 +391,64 @@ test('nothing learned: the page says how it begins', () => {
 test('the search reads İ, I and ı as i, as the server does', () => {
   expect(hasWords('İstanbul sunucusu', 'istanbul')).toBe(true)
   expect(hasWords('VERGİ ORANI yazılır', 'vergi oranı')).toBe(true)
+})
+
+const crowd = Array.from({ length: 120 }, (_, n) =>
+  memoryRecord(`n${n}`, {
+    text: `Sentence ${n}.`,
+    about: null,
+    source: { path: `${'abcd'[n % 4]}/x.py`, start: 1, end: 1 },
+  }),
+)
+
+test('in a full cell the light nearest to the pointer is meant, whichever place to press lies on top', () => {
+  render(page(crowd))
+  const lights = crowd.map(record => ({ record, at: spotOf(record) }))
+  for (const { record, at } of lights) {
+    // the last drawn of those that lie over this light's middle takes the press
+    const top = lights.filter(one => Math.hypot(one.at.clientX - at.clientX, one.at.clientY - at.clientY) < 8.5).at(-1)!
+    fireEvent.mouseMove(light(top.record), at)
+    expect(document.querySelector('.hive-tip')).toHaveTextContent(record.text)
+    fireEvent.click(light(top.record), at)
+    expect(title()).toHaveTextContent(record.text)
+    pressLight(record)
+  }
+})
+
+test('a list is as it was left: what was unfolded, how far it was scrolled, and the row; after Remove, the next row', async () => {
+  const h = on()
+  const { rerender } = render(page(crowd, h))
+  await press('Show 108 older')
+  reading().scrollTop = 900
+  fireEvent.scroll(reading())
+  await userEvent.click(say(crowd[90]))
+  expect(reading().scrollTop).toBe(0)
+  await press('‹ All folders')
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(120)
+  expect(reading().scrollTop).toBe(900)
+  expect(say(crowd[90])).toHaveFocus()
+  // a folder's list is another one
+  await userEvent.click(hive().getByRole('button', { name: /^a: / }))
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(12)
+  expect(reading().scrollTop).toBe(0)
+  await press('‹ All folders')
+  expect(reading().scrollTop).toBe(900)
+  await userEvent.click(say(crowd[90]))
+  const left = crowd.filter(record => record !== crowd[90])
+  h.onReject.mockImplementation(async () => rerender(page(left, h)))
+  await press(/^Remove: /)
+  await waitFor(() => expect(say(crowd[91])).toHaveFocus())
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(119)
+  expect(reading().scrollTop).toBe(900)
+})
+
+test('Correct on a card goes on with the correction begun there before; only the open form is closed by it', async () => {
+  render(page(three))
+  await edit(port, ' DRAFT')
+  await press('‹ All folders')
+  await userEvent.click(within(row(port)).getByRole('button', { name: /^Correct: / }))
+  expect(title()).toHaveTextContent(port.text)
+  expect(screen.getByDisplayValue(`${port.text} DRAFT`)).toBeInTheDocument()
+  await press(/^Correct: /)
+  expect(screen.queryByRole('form')).toBeNull()
 })
