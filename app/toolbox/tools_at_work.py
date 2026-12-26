@@ -212,7 +212,8 @@ CLOSE_ROLE_SCHEMA = _fn(
     "close_role",
     "Close a role again in this chat. One the user switched off is open here once they name it. "
     "Call this when they say, in any language, that it is not to be used here any more - also "
-    "where they name it for the first time to say so. It opens again when they next name it.",
+    "where they name it for the first time to say so. It opens again when they next name it. Do "
+    "not keep the same words with suggest_preference: this is enough, for this chat alone.",
     {"role": {"type": "string", "description": "The role's name."}},
     ["role"],
 )
@@ -220,6 +221,12 @@ CLOSE_ROLE_SCHEMA = _fn(
 ROLE_OPEN_HERE = (
     "The role {role} is switched off, and open in this chat because the user named it: when they "
     "no longer want it here, call close_role."
+)
+# ...and what suggest_preference answers once in an answer to such words (`_refuse_of_a_role`).
+OF_A_ROLE = (
+    "not kept: this is about a role that is switched off, and close_role closes it in this chat, "
+    "which is enough. Only if the user plainly spoke of the whole project or of every chat, or of "
+    "something else, call suggest_preference again as you did."
 )
 CLOSED_AGAIN = "{role} is closed in this chat again, until the user names it in a later message."
 

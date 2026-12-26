@@ -393,11 +393,14 @@ def test_a_role_switched_off_after_the_user_named_it_is_closed_in_that_chat_too(
     cid, run_id = begin(client, project_dir, content="ask the Translator")
     wait_run(client, cid, run_id)
     _translator_off(client)
+    asked = [run_id]
     for words in ("go on", "the Translator again"):
         said = {"content": words}
         sent = client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN)
-        snap = wait_run(client, cid, sent.json()["run"]["id"])
-    opened = [c["status"] for c in snap["tool_calls"]]
+        asked.append(sent.json()["run"]["id"])
+        snap = wait_run(client, cid, asked[-1])
+    ended = {c["run_id"]: c["status"] for c in snap["tool_calls"]}
+    opened = [ended[run] for run in asked]
     assert opened == ["succeeded", "failed", "succeeded"], snap["tool_calls"]
 
 
