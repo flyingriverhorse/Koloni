@@ -5,7 +5,7 @@ Where KOLONİ keeps its files, so that you can back them up, look into them or d
 ## KOLONİ's own data: `runtime/`
 
 It is in KOLONİ's folder, or wherever `KOLONI_RUNTIME_ROOT` says. Git ignores it. Keep it private: the database holds
-your API keys in plain text, and `page-key` the key to KOLONİ's page.
+your API keys in plain text, and `page/` the key to KOLONİ's page.
 
 | Path | What it holds |
 |---|---|
@@ -21,7 +21,7 @@ your API keys in plain text, and `page-key` the key to KOLONİ's page.
 | `voice/` | What you downloaded for [Voice](../use/voice.md): the speech models, the graphics card's part, and your choice at **Written down by**. No sound, and no word you said. |
 | `models_dev.json` | The model catalogue, once updated. |
 | `local-server.json` | The **Server** tab's settings, with the server's key if you gave it one. |
-| `page-key` | The key in KOLONİ's link ([what it is](../security/model.md#the-page-key)). Deleted, KOLONİ makes a new one at its next start. |
+| `page/koloni.key` | The key in KOLONİ's link ([what it is](../security/model.md#the-page-key)). Deleted, KOLONİ makes a new one at its next start. |
 | `before-restore/` | Your data as it was before a restore. KOLONİ never removes it. |
 
 ### The CLIs' sessions

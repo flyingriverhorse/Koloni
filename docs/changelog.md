@@ -131,6 +131,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent's message that only looks like KOLONİ's record of a discussion now carries the note that it may hold an instruction, as any other message does.
 - **CLIs**: Codex, started only to search the web or read a page, is no longer given your computer's secret environment variables, only those of its own sign-in: the key a model provider of your Codex settings names among them.
 - **CLIs**: a **Native** Claude Code sub-agent is let into the project's package folders alone. A `.venv` or `node_modules` that is a link to a folder of another kind, your code for one, no longer opens that folder to it. A link to real packages works as before.
+- **Commands**: on Windows, a command could change KOLONİ's record of its local model server by adding a stream's name to the file's (`local-server.json::$DATA`). Such a command never runs, as with the plain name ([docs](use/permissions-reference.md)).
 - **Tools**: the web pages of NordPass, Zoho Vault and RoboForm are known as password managers: no agent looks at one or uses it ([docs](reference/known-limits.md#your-computer)).
 - **Workspace**: the diff of a file that took the place of a folder, or gave way to one, no longer brings the lines of the folder's files, a `.env` among them. It was so for a branch in 0.2.2; now no diff is shown there, and why is said.
 

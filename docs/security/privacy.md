@@ -55,7 +55,7 @@ Most of what KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME
 
 !!! warning "Keep `runtime/` private"
     API keys are kept in **plain text** in the database, its backups and `before-restore/`, and in `local-server.json` if
-    you gave the **Server** tab one. The key to KOLONİ's page is in `page-key`. KOLONİ never sends them back to the browser, and hides them in logs and in command
+    you gave the **Server** tab one. The key to KOLONİ's page is in `page/koloni.key`. KOLONİ never sends them back to the browser, and hides them in logs and in command
     output. An export leaves them out unless you tick them in, but **a key that was ever written in a chat, an attached
     file, an agent's output or a command is in the export either way**.
 

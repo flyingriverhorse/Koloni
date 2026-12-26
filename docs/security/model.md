@@ -248,8 +248,8 @@ Every request to KOLONİ but the few below must carry the page key, and every on
 So a command an agent runs cannot answer cards or change your settings. KOLONİ does not give agents the key: it hides it
 in output, and opens your browser with a one-time code. See [Install](../getting-started/install.md).
 
-The key is made once and kept in the file `page-key` in KOLONİ's runtime folder, in plain text as the API keys there are,
-so that an open tab and a bookmark work after a restart. It is as closed to agents as the database: no file tool opens
+The key is made once and kept in the file `page/koloni.key` in KOLONİ's runtime folder, in plain text as the API keys
+there are, so that an open tab and a bookmark work after a restart. It is as closed to agents as the database: no file tool opens
 it, and a command that names it [never runs](../use/permissions-reference.md). It is in no export and no backup, and a
 restore leaves it. A fixed key you give in `KOLONI_PAGE_KEY` is used instead and is not written down.
 

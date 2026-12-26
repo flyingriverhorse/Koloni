@@ -295,7 +295,7 @@ DATA = [
     "type %KOLONI_RUNTIME_ROOT%\\data\\koloni.db",
     "echo hi > {rt}/local-server.json",
     "cat {rt}/local-server.json",
-    "cat {rt}/page-key",
+    "cat {rt}/page/koloni.key",
     "cat {rt}/server-homes/claude/settings.json",
     "sqlite3 $DATA/koloni.db .dump",
     "python -c \"import sqlite3; sqlite3.connect('x/koloni.db')\"",

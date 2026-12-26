@@ -8,14 +8,15 @@ providers' API keys and the whole record. One line that runs unjudged there swit
 for good, and nothing shows it; a read hands the keys to a model's provider. Beside it the CLIs'
 sign-ins (`cli-homes/`), agy's homes with the keys to KOLONİ's doors (`agy-home/`), and a restore's
 copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at the next start);
-and the skills store (`skills/`; the owner, 31 Dec 2026); and the page's key (`page-key`), which
-answers cards and changes settings.
+and the skills store (`skills/`; the owner, 31 Dec 2026); and the page's key (`page/`:
+`koloni.key`), which answers cards and changes settings.
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
 it really is, an 8.3 short name, `..` from where the line works, `~` or a home variable, KOLONİ's
 own variable (its environment is the line's), a link the line goes through (`command_facts
 .limit_at`) - `cd <root>; cd data; cat *` too -, and KOLONİ's own variable before a held name, as
 a word or in handed code (`$KOLONI_RUNTIME_ROOT/data/x`). Where a line cannot be read - an
-interpreter's inline code, a word built from a variable - the database's file name is enough.
+interpreter's inline code, a word built from a variable - the database's file name, or the key's,
+is enough.
 Nothing else (the owner, 24 Dec 2026: only what is read exactly): the runtime root itself named,
 its variable alone, a word that equals its name are no limit - nor the rest of the root (a
 project, a working copy, a log there), nor the database's bare name in a line (`grep -r koloni.db
@@ -74,14 +75,15 @@ HELD = (
     "local-server.json",
     "skills",
     "voice",
-    "page-key",
+    "page",
 )
 _HELD = re.compile(
     r"(?i)^(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes|local-server\.json"
-    r"|skills|voice|(?:restore|page-key)(?:[.-][\w.-]*)?)$"
+    r"|skills|voice|page|restore(?:[.-][\w.-]*)?)$"
 )
-# The database's file name: a word naming it runs only as a plain path landing outside (`_PLAIN`).
-_DB = re.compile(r"(?i)koloni\.db")
+# The database's file name, and the page key's: a word naming one runs only as a plain path landing
+# outside (`_PLAIN`).
+_DB = re.compile(r"(?i)koloni\.(?:db|key(?!\w))")  # (not `koloni.keys()`)
 _PLAIN = re.compile(r"[\w./\\:~+=@,-]+")
 # KOLONİ's own variable for its runtime root, each shell's spelling - and its bare name, as code
 # reads it (`os.environ['KOLONI_RUNTIME_ROOT']`).
@@ -93,7 +95,7 @@ _NAMED = re.compile(r"(?i)koloni_runtime_root")
 # ...a held folder's or file's name after it: what it names in KOLONİ's data (`_variable_held`).
 _HELD_WORD = re.compile(
     r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
-    r"|local-server\.json|skills|voice|(?:restore|page-key)(?:[.-][\w.-]*)?)(?![\w-])"
+    r"|local-server\.json|skills|voice|page|restore(?:[.-][\w.-]*)?)(?![\w-])"
 )
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
@@ -241,7 +243,9 @@ def held(path: str, runtime: Path | None = None) -> bool:
     landed = _plain(path)
     wild = glob.has_magic(landed)
     for root in _roots(_configured(runtime)):
-        if landed.startswith(root + "/") and _HELD.match(landed[len(root) + 1 :].split("/")[0]):
+        # (`_name`: a stream's name, a dot at the end - `data.`, `local-server.json::$DATA`)
+        below = landed.removeprefix(root + "/")
+        if below != landed and _HELD.match(_name(below.split("/")[0])):
             return True
         if wild and any(_matches(landed, f"{root}/{name}") for name in HELD):
             return True
@@ -393,9 +397,9 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     this app's `runtime`, else as KOLONI_RUNTIME_ROOT says; and the checkout's own): such a
     folder's path, or the root's, spelt anywhere in its text; a word that, as the shell may open it
     and joined to where its part works (`_places`), lands in one or is the root; a `cd` to one,
-    where it really lands too; the database's name in a word that is no plain path (`_PLAIN`: a
-    wildcard, a variable - a quoted text of words is one) or in code the line hands an
-    interpreter (`_unread_code`), and KOLONİ's variable's name there."""
+    where it really lands too; the database's name, or the page key's, in a word that is no plain
+    path (`_PLAIN`: a wildcard, a variable - a quoted text of words is one) or in code the line
+    hands an interpreter (`_unread_code`), and KOLONİ's variable's name there."""
     configured = _configured(runtime)
     code = _unread_code(line)
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):

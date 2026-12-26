@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_session, require_own_origin
+from app.api.deps import get_session, require_key, require_own_origin
 from app.db.models import Conversation, now
 
 router = APIRouter(prefix="/api/conversations", tags=["events"])
@@ -97,8 +97,10 @@ async def stream_events(
     """
     bus = request.app.state.bus
     runner = request.app.state.runner
-    # (Taken before anything is sent: a new link made meanwhile ends this stream too.)
+    # (Taken before anything is sent: a new link made meanwhile ends this stream too - and one made
+    # since the request was let in has put its own there: the key is asked again.)
     closing = request.app.state.closing
+    require_key(request)
     cursor = after if after is not None else int(request.headers.get("last-event-id") or 0)
 
     async def generate():
