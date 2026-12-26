@@ -9,6 +9,8 @@ export interface Picked {
   from: number | null
   to: number | null
   text: string
+  /** Of a commit's diff, which one: the file as it was there. */
+  commit?: string | null
 }
 
 /** The agent whose change to the file is the last on record, as the screen names it, and whether it is at work still. */
@@ -24,16 +26,25 @@ export const AT_WORK: ReadonlySet<Agent['status']> = new Set(['queued', 'running
 /** `FileHistory.status` of a change that is (or may become) what the file holds (`handoff._STATUS`). */
 export const WROTE: ReadonlySet<string> = new Set(['taken in', 'waiting'])
 
+/** Where a quote is from: its file and lines, and its commit or the branch; '' of a message. */
+function whereOf({ path, from, to, commit }: Picked, branch: string | null): string {
+  if (!path) return commit ? `commit ${commit}` : ''
+  const range = from === null ? '' : to === null || to === from ? `:${from}` : `:${from}–${to}`
+  // (R125: on which branch, where the project is in git - the Orchestrator may be on another)
+  const of = commit ? ` in commit ${commit}` : branch ? ` on ${branch}` : ''
+  return `${path}${range}${of}`
+}
+
 /** What "Ask about this" puts into the message box: where it is from and who wrote it, then the text fenced. */
-export function quoteOf({ path, from, to, text }: Picked, writer: Writer | null, branch: string | null = null): string {
+export function quoteOf(picked: Picked, writer: Writer | null, branch: string | null = null): string {
+  const { text } = picked
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
   const kept = lines.slice(0, MOST_LINES)
   // (a fence longer than any run of backticks in the text, which would close it)
   const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map(run => run.length + 1)))
-  const range = from === null ? '' : to === null || to === from ? `:${from}` : `:${from}–${to}`
   const who = writer ? ` (${writer.name} wrote this${writer.atWork ? ' and is still working' : ''})` : ''
-  // (R125: on which branch, where the project is in git - the Orchestrator may be on another)
-  const head = path ? `${path}${range}${branch ? ` on ${branch}` : ''}${who}:\n` : ''
+  const at = whereOf(picked, branch)
+  const head = at ? `${at}${who}:\n` : ''
   const cut = lines.length > kept.length ? `\n(${lines.length - kept.length} more lines not quoted)` : ''
   return `${head}${fence}\n${kept.join('\n')}\n${fence}${cut}\n\n`
 }
@@ -73,7 +84,7 @@ function linesOf(root: Element, first: Element): Element[] {
  * The lines a selection covers in a file view or a diff under `root` (`.diff-line`, or a side's `.diff-half`), read from
  * their text alone - never the numbers or the +/- beside them. Outside such lines, the selection's own text.
  */
-export function linesIn(root: Element, range: Range, said: string): Omit<Picked, 'path'> {
+export function linesIn(root: Element, range: Range, said: string): Omit<Picked, 'path' | 'commit'> {
   const lineOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest(LINE) ?? null
   const first = lineOf(range.startContainer)
   let last = lineOf(range.endContainer)

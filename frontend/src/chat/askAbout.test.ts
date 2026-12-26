@@ -21,6 +21,14 @@ describe('the quote "Ask about this" puts into the message box', () => {
     )
   })
 
+  test('of a commit, which one: the file as it was there, not as it is now', () => {
+    expect(quoteOf({ ...code, commit: 'ab12cd3' }, null, 'main')).toMatch(/^app\/x\.py:12–18 in commit ab12cd3:\n/)
+    // (Lines of two of its files: the commit alone.)
+    expect(quoteOf({ path: null, from: null, to: null, text: 'x', commit: 'ab12cd3' }, null)).toMatch(
+      /^commit ab12cd3:\n/,
+    )
+  })
+
   test('who wrote it, and whether it is still working', () => {
     expect(quoteOf(code, { name: 'Coder', atWork: false })).toMatch(/^app\/x\.py:12–18 \(Coder wrote this\):\n/)
     expect(quoteOf(code, { name: 'Coder', atWork: true })).toMatch(
