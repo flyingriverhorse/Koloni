@@ -1,21 +1,27 @@
 """Agreeing on the work first because the user said so in words (0.2.3) - `PlanningMixin`: the
 agree_first tool of the Orchestrator at its own work. The model reads what the user wants, in any
 language; its plan then waits on the card a plan turn's does (`Run.plan`), or the chat's Spec and
-plan goes on (`Conversation.plan_first`). It turns nothing off: that is the user's."""
+plan goes on (`Conversation.plan_first`). It turns nothing off: that is the user's. And which model
+writes a plan turn's plan (`_lead_model`)."""
 
+from dataclasses import replace
 from datetime import date
 from typing import TYPE_CHECKING
 
 from app.agent import asks_open, candidates_plans
 from app.agent.ctx import Ctx
+from app.agent.tiers_mixin import NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
-from app.db.models import Conversation, Run
+from app.db.models import Agent, Conversation, Provider, Run
+from app.llm.providers import mode_of
 from app.shapes.serialize import conversation_out, run_out
+from app.teams.roles import find_role, shown_name
+from app.teams.team import Would, would_run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
-    from app.agent import AgentRunner
+    from app.agent import AgentRunner, _LeadTurn
 
 PLAN_MOST = 20_000  # characters
 ON_ITS_CARD = (
@@ -46,10 +52,18 @@ SPEC_ON = (
     "Spec and plan is on in this chat now. It holds for this answer, and for a later one only "
     "where your instructions say so.\n\n"
 )
+# A CLI that would plan with tools of its own that act unasked, and cannot be started with
+# them off.
+NO_PLAN_ON = (
+    "{provider} cannot write a plan here: it works with its own tools, which write files and "
+    "run commands without asking, and cannot be started with them off. Choose another model "
+    "for this conversation, give a model the strongest tier, or turn Plan first off."
+)
 
 
 class PlanningMixin:
-    """The agree_first tool of `AgentRunner`, and what holds an answer whose plan waits."""
+    """The agree_first tool of `AgentRunner`, what holds an answer whose plan waits, and a plan
+    turn's model."""
 
     def _planning_init(self: "AgentRunner") -> None:
         """`_lead_tools_init`'s part."""
@@ -89,6 +103,90 @@ class PlanningMixin:
             if args.get("way") == "spec":
                 return self._spec_on(session, ctx)
         raise ToolError("way: plan or spec")
+
+    def _lead_model(
+        self: "AgentRunner", session, t: "_LeadTurn", would: Would
+    ) -> tuple[str | None, str | None]:
+        """What a turn's Orchestrator runs on, set on `t`: the model's name, and why it is not its
+        tier's first, said on its row from the start."""
+        t.provider, wanted = would.provider, would.model_id
+        # shortcut: the Lead's own move onto a provider paid per token is only shown on the
+        # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
+        moved = would.moved if would.source == "tier" else None
+        # A plan is written by the team guide's strongest model where there is one (one a
+        # pick could open with the plan's tools), else the conversation's own.
+        t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
+        if t.strongest:
+            t.provider = session.get_one(Provider, t.strongest[0].provider_id)
+            wanted, moved = t.strongest[1], stepped
+        t.model = self.providers.client(t.provider, wanted, tries=True)
+        if (
+            t.planning
+            and getattr(t.model, "native", False)
+            and (not getattr(t.model, "asks", False) or getattr(t.model, "looks_by_running", False))
+        ):
+            # A CLI that cannot ask before its own tools act plans as it speaks in a
+            # discussion: with them off. (One that asks keeps them, and is told no -
+            # but not one that can only look by running commands: Codex.)
+            talker = getattr(t.model, "talker", None)
+            t.model = talker() if talker else t.model
+        return wanted, moved
+
+    async def _plan_written(
+        self: "AgentRunner", ctx: Ctx, t: "_LeadTurn"
+    ) -> tuple[Ctx, str, str | None]:
+        """A plan turn's work, on the next model (`_plans_on_next`) while its account does not have
+        the one asked. Its context as it ran last, how it ended, and why."""
+        tried: set[tuple] = set()
+        while True:
+            if getattr(t.model, "native", False) and not (
+                getattr(t.model, "asks", False) or getattr(t.model, "reads", False)
+            ):
+                return ctx, "failed", NO_PLAN_ON.format(provider=t.provider.name)
+            status, error = await self._attempt(ctx)
+            tried.add((ctx.provider_id, ctx.model_name))
+            refused = status == "failed" and self._failed.get(ctx.agent_id, (None,) * 4)[3]
+            if not refused or (went := self._plans_on_next(ctx, t, tried)) is None:
+                return ctx, status, error
+            ctx = went
+
+    def _plans_on_next(
+        self: "AgentRunner", ctx: Ctx, t: "_LeadTurn", tried: set[tuple]
+    ) -> Ctx | None:
+        """The Orchestrator of a plan turn on the model that plans now that the refused one is off
+        (`_refused`): the next strongest, else the chat's own. None where that was `tried` too."""
+        with self._factory() as session:
+            role, chat = find_role(session, ctx.role), session.get_one(Conversation, ctx.cid)
+            would = would_run(session, role, chat, tools=t.lead_tools)
+            wanted, moved = self._lead_model(session, t, would)
+            had, paid = session.get_one(Agent, ctx.agent_id).chosen_why, None
+            if role and t.strongest:  # (the chat's own model is the user's pick)
+                left = session.get(Provider, ctx.provider_id)
+                paid = self._paid_switch(role, left, t.provider)
+        if (t.provider.id, wanted) in tried:
+            return None
+        self._failed.pop(ctx.agent_id, None)  # (the model's it left)
+        new = shown_name(t.provider.name) + (f" · {wanted}" if wanted else "")
+        where = moved or ("the next strongest model" if t.strongest else "this chat's own model")
+        note = NOT_HAD.format(old=ctx.model_name, new=new, where=where)
+        self._set_agent(
+            ctx.cid,
+            ctx.agent_id,
+            provider_name=t.provider.name,
+            model_id=wanted,
+            model_from=None,
+            provider_mode=mode_of(t.provider),
+            chosen_why=_with_last(had or "", note),
+            paid=paid,
+        )
+        self._ctxs[ctx.agent_id] = went = replace(
+            ctx,
+            model=t.model,
+            provider=t.provider.name,
+            provider_id=t.provider.id,
+            model_name=wanted,
+        )
+        return went
 
     def _plan_on_card(self: "AgentRunner", session, ctx: Ctx, plan: object, details: object) -> str:
         """This answer's plan, proposed as a plan turn's is (`_take_plan`), its `details` last under

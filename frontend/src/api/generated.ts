@@ -1062,7 +1062,8 @@ export interface paths {
          * @description "From a GitHub issue…": an issue - its number in the project's repository or its
          *     address - read with the user's own gh, kept as a file of the next message. Anyone can write
          *     an issue: its text is framed as data (`web.framed`, as a fetched page is), and noted where it
-         *     reads like orders; its name holds its number alone, never its title.
+         *     reads like orders; its name holds its number alone, never its title. A chat at Full access goes
+         *     down to Full auto with it, however it came there: a new chat may start so by Settings.
          */
         post: operations["add_github_issue_api_conversations__conversation_id__attachments_github_issue_post"];
         delete?: never;
@@ -1207,6 +1208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Plain
+         * @description The same of the chats with no project (`read`).
+         */
+        get: operations["read_plain_api_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/{decision_id}/change": {
         parameters: {
             query?: never;
@@ -1243,6 +1264,26 @@ export interface paths {
          * @description The user's OK on a noted decision: it stays in the log, seen.
          */
         post: operations["noted_ok_api_decisions__decision_id__ok_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/{question_id}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo Plain
+         * @description The same on a card of a chat with no project (`redo`).
+         */
+        post: operations["redo_plain_api_decisions__question_id__redo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2128,6 +2169,26 @@ export interface paths {
          * @description Take the card's changes in: each file still as the card showed it (Take in).
          */
         post: operations["approve_api_merges__merge_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merges/{merge_id}/look": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look
+         * @description Look again at what is in a waiting card's way; the card, changed, comes as its event.
+         */
+        post: operations["look_api_merges__merge_id__look_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13439,6 +13500,39 @@ export interface operations {
             };
         };
     };
+    read_plain_api_decisions_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+                unseen?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     noted_change_api_decisions__decision_id__change_post: {
         parameters: {
             query?: never;
@@ -13484,6 +13578,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_plain_api_decisions__question_id__redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -14960,6 +15087,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MergeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_api_merges__merge_id__look_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -29,6 +29,7 @@ from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
@@ -832,12 +833,7 @@ class CodexNativeClient(CliStepClient):
         if self.home is not None and SESSION_ID.fullmatch(str(number)):
             _drop_rollouts(self.home, str(number))
 
-    # Its own sign-in's secret variables (codex-rs/login/src/auth/manager.rs, Apache-2.0).
-    # shortcut: a model provider of the user's config.toml signs in by a variable it names
-    # (env_key), Bedrock by AWS's: those are held back; keep them once one is used.
-    logins: frozenset[str] | None = frozenset(
-        {"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
-    )
+    logins: frozenset[str] | None = CODEX_LOGINS
 
     def _translator(self) -> Callable[[dict], list[dict]]:
         """Turns one line of this CLI's stream into the events read below (Codex's own).

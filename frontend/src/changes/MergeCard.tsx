@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type CardDecision } from '../agents/DecisionCard'
 import { api, errorText } from '../api/client'
@@ -6,6 +6,7 @@ import type { Merge, MergeFile } from '../api/types'
 import { Committed } from './Committed'
 import { decidedBy, isKept } from './copies'
 import { DiffView } from './DiffView'
+import { Hint } from '../shell/Hint'
 import { type BranchSaid, useApp } from '../state/store'
 import { worthALook } from './worthALook'
 
@@ -102,7 +103,7 @@ function Check({ check }: { check: NonNullable<Merge['check']> }) {
   )
 }
 
-/** Where a kept copy is and that Discard deletes it, or what the working copy holds: in sight, as a branch's is (said apart). */
+/** Where a kept copy is and that Discard deletes it, or what the working copy holds: in sight. (A branch's: behind its ⓘ.) */
 function copyNote(merge: Merge, name: string, kept: boolean, branch: boolean) {
   if (branch) return null
   return (
@@ -170,39 +171,74 @@ function kickerOf(
 
 const ON_TOP =
   'its changes go into your folder with no commit. Files you had changed then hold what the agent made of your version; Undo gives yours back.'
+// `BRANCH_ON_YOURS`, in a note that may say more: what the card's own two lines say already.
+const ON_YOURS = /(?:^| )the agent( changed .*): nothing is merged or sent over them until you commit yours$/
 
-/** What a branch's merge waits for: conflicts (and who puts them together), your changes in the way, and git's note. */
-function notMergedYet(branch: Branch, name: string) {
+/** The rest of what a merge waits for, behind the ⓘ of the card's two lines. */
+const waitsFor = ({ conflicts, dirty, on_top, note, into }: Branch, name: string) =>
+  [
+    conflicts.length > 0 &&
+      `KOLONİ brings ${into ?? 'your branch'} into its branch and ${name} puts the files together.`,
+    dirty.length > 0
+      ? 'Merge looks again first, and never writes over your changes: commit, stash or unstage them.'
+      : 'Merge looks again first: nothing is merged while this stands.',
+    note && ON_YOURS.test(note) && `${name}${note.match(ON_YOURS)![1]}.`,
+    on_top === '' && `Put in uncommitted: ${ON_TOP}`,
+    on_top && `Nor can it be put in uncommitted: ${on_top}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+/** What a branch's merge waits for - conflicts, your changes in the way, git's note - and what to do about it: a line
+ * each, the rest behind ⓘ. While it is on the screen it is looked at again, there and as the window gets the focus
+ * back: nothing tells KOLONİ of a commit made by hand (K60). */
+function NotMergedYet({ id, branch, name }: { id: string; branch: Branch; name: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let inView = false
+    const look = () => {
+      if (inView) api.post(`/merges/${id}/look`).catch(() => {}) // (what changed comes as the card's event)
+    }
+    const seen = new IntersectionObserver(entries => {
+      inView = entries.some(entry => entry.isIntersecting)
+      look()
+    })
+    seen.observe(box.current!)
+    window.addEventListener('focus', look)
+    return () => {
+      seen.disconnect()
+      window.removeEventListener('focus', look)
+    }
+  }, [id])
+  const { conflicts, dirty } = branch
+  const into = branch.into ?? 'your branch'
+  const note = branch.note?.replace(ON_YOURS, '')
+  const more = <Hint>{waitsFor(branch, name)}</Hint>
   return (
-    <div className="muted cmd-approval-note merge-note" role="note" aria-label="Not merged yet">
-      {branch.conflicts.length > 0 && (
-        <div>
-          Changed on both sides, and git does not put them together:{' '}
-          <span className="mono">{branch.conflicts.join(', ')}</span>
-        </div>
+    <div ref={box} className="muted cmd-approval-note merge-note" role="note" aria-label="Not merged yet">
+      {conflicts.length > 0 && (
+        <>
+          <div>
+            {into} and {name} both changed <span className="mono">{conflicts.join(', ')}</span>, and git cannot put the
+            two together.
+          </div>
+          <div>
+            Ask the Orchestrator to send {name} on: its next card merges. {dirty.length === 0 && more}
+          </div>
+        </>
       )}
-      {branch.dirty.length > 0 && (
-        <div>
-          Your uncommitted changes are in the way (commit, stash or unstage them first):{' '}
-          <span className="mono">{branch.dirty.join(', ')}</span>
-        </div>
+      {dirty.length > 0 && (
+        <>
+          <div>
+            Your folder has changes that are not committed: <span className="mono">{dirty.join(', ')}</span>
+          </div>
+          <div>
+            Commit them, then Merge{branch.on_top === '' && ', or press Put in uncommitted'}. {more}
+          </div>
+        </>
       )}
       {branch.taken_in && <div>{branch.taken_in}</div>}
-      {branch.note && <div>{branch.note}</div>}
-      {branch.on_top && <div>Nor can it be put in uncommitted: {branch.on_top}.</div>}
-      {branch.on_top === '' ? (
-        <div>Or press Put in uncommitted: {ON_TOP}</div>
-      ) : (
-        branch.conflicts.length + branch.dirty.length > 0 && (
-          <div>Merge looks again first: nothing is merged while any of this stands.</div>
-        )
-      )}
-      {branch.conflicts.length > 0 && (
-        <div>
-          Ask the Orchestrator to send {name} on: KOLONİ brings {branch.into ?? 'your branch'} into its branch and{' '}
-          {name} puts the files together; its next card merges.
-        </div>
-      )}
+      {note && <div>{note}</div>}
     </div>
   )
 }
@@ -260,22 +296,12 @@ function notOffered({ leftOut, ignored, applied, refused }: ReturnType<typeof fi
   )
 }
 
-/** What Open pull request does - the button's title, and a line of the card's note where it is offered. */
+/** What Open pull request does: the button's title, and behind the card's ⓘ. */
 const prSaid = (branch: Branch) =>
   `Open pull request pushes what the branch holds now to GitHub as one commit by KOLONİ - not the agents' own steps - and opens a pull request into ${branch.into ?? 'your branch'}; nothing is merged here, and KOLONİ never merges it.`
 
-/** Where a branch's work was made, and what Merge (and, on GitHub, Open pull request) does with it. */
-function branchNote(branch: Branch, name: string) {
-  return (
-    <div className="muted cmd-approval-note">
-      {name} made these on branch <span className="mono">{branch.name}</span>, in a worktree of its own, where KOLONİ
-      committed them. Merge brings what the branch holds now into{' '}
-      <span className="mono">{branch.into ?? 'your branch'}</span> as one commit by KOLONİ - not the agents' own steps -
-      then deletes the branch, unless you keep it; Discard deletes it.
-      {branch.pr_offered && ` ${prSaid(branch)}`}
-    </div>
-  )
-}
+/** Whether Discard loses work: a file not in the project yet, or a copy whose files could not be read. */
+const nowhereElse = ({ files }: Merge) => files.length === 0 || files.some(file => file.state !== 'applied')
 
 interface Props {
   merge: Merge
@@ -425,7 +451,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
           {branch.not_taken}
         </div>
       )}
-      {branch && inTheWay > 0 && notMergedYet(branch, name)}
+      {branch && inTheWay > 0 && <NotMergedYet id={merge.id} branch={branch} name={name} />}
       {look.length > 0 && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Worth a look">
           <span className="tag tag-warn">Worth a look</span>{' '}
@@ -455,15 +481,21 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
     </>
   )
 
-  /** Keep this branch, and where its work was made. */
+  /** Keep this branch; behind ⓘ, where its work was made and what the buttons do with it. */
   const branchParts = (branch: Branch) => (
-    <>
-      <label className="muted cmd-approval-note">
+    <div className="muted cmd-approval-note">
+      <label>
         <input type="checkbox" checked={keep} onChange={event => setKeep(event.target.checked)} /> Keep this branch
         after {branch.pr_offered ? 'merging or the pull request' : 'merging'}
-      </label>
-      {branchNote(branch, name)}
-    </>
+      </label>{' '}
+      <Hint>
+        {name} made these on branch <span className="mono">{branch.name}</span>, in a worktree of its own, where KOLONİ
+        committed them. Merge brings what the branch holds now into{' '}
+        <span className="mono">{branch.into ?? 'your branch'}</span> as one commit by KOLONİ - not the agents&apos; own
+        steps - then deletes the branch, unless you keep it; Discard deletes it.
+        {branch.pr_offered && ` ${prSaid(branch)}`}
+      </Hint>
+    </div>
   )
 
   // 0.2.0: on a branch whose origin is on GitHub, Open pull request beside Merge - the click's own word, never saved.
@@ -488,7 +520,9 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
       // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
       approve={approve}
       others={approve ? others : []}
+      waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}
       reject="Discard"
+      sure={nowhereElse(merge) ? `Discard ${name}'s work? It is nowhere else, and cannot be brought back.` : undefined}
       onDecide={decision =>
         decision !== 'approve'
           ? onDecide(decision)

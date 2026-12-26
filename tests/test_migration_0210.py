@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, insert, text
 from sqlalchemy.orm import Session
 
 from app.db.models import OwnCommand, Role
@@ -50,11 +50,11 @@ def _with(db, make) -> None:
     engine.dispose()
 
 
-def _role(session, name, minutes=0, **more) -> Role:
-    role = Role(name=name, tools=["read_file"], created_at=T0 + timedelta(minutes=minutes), **more)
-    session.add(role)
-    session.flush()
-    return role
+def _role(session, name, minutes=0, **more) -> str:
+    """Its id. Core, not the model: a column of a later migration, unset, is left out."""
+    made = T0 + timedelta(minutes=minutes)
+    row = insert(Role).values(name=name, tools=["read_file"], created_at=made, **more)
+    return session.execute(row).inserted_primary_key[0]
 
 
 def _recipe(session, name, graph) -> None:
@@ -93,7 +93,7 @@ def _twins(session) -> None:
         text(
             "INSERT INTO teams (id, name, created_at, lead_role_id) VALUES ('t', 'ÖPS', :at, :lead)"
         ),
-        {"at": str(T0), "lead": lead.id},
+        {"at": str(T0), "lead": lead},
     )
     _role(session, "x" * 59 + "S", 5)
     _role(session, "x" * 59 + "ſ", 6, created_by_agent=True)

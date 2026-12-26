@@ -1,13 +1,15 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
-import type { DecisionLog, Merge, Work, WorkDone } from '../api/types'
+import type { Decision, DecisionLog, Merge, Work, WorkDone } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, conversation, convState, question, run, waitingChange } from '../test-fixtures'
+import { readDecisions } from './decisionLog'
 import { DECIDED, WORK_HEAD, readyItems } from './ready'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
+import { Finished } from './WorkNow'
 import { sinceSentence } from './work'
 
 /** The Work page's Agents' work (0.2.3): what stops you, what happened since, who is at work, what finished. */
@@ -61,6 +63,17 @@ const done = (id: string, over: Partial<WorkDone> = {}): WorkDone => ({
 })
 const NOTHING: Work = { at_work: [], watches: [], finished: [], more: false, waiting_more: 0, landed: null }
 const EMPTY: DecisionLog = { rows: [], judge_fine: 0, more: false }
+const TABS: Partial<Decision> = {
+  id: 'noted:n1',
+  at: '2026-10-05T10:06:00Z',
+  kind: 'noted',
+  who: 'orchestrator',
+  what: 'Used tabs',
+  conversation_id: 'z',
+  link: { kind: 'noted', id: 'n1' },
+  undo: 'change',
+  seen: false,
+}
 
 /** What agent `f` left, and each other one, at its end. */
 const reportAt = (url: string) => {
@@ -246,7 +259,8 @@ test('a finished row opens to its report, how it went in and its files; five bes
   // (Its report is asked for as it opens, no other's.)
   expect(asked.filter(one => one.endsWith('/report'))).toEqual([])
   await userEvent.click(head)
-  expect(await within(row).findByText('Done')).toBeInTheDocument()
+  // (In the look of every report: without it its headings had the browser's own size, larger than the page's.)
+  expect((await within(row).findByText('Done')).closest('.work-report')).toHaveClass('markdown')
   expect(asked.filter(one => one.endsWith('/report'))).toEqual(['GET /api/projects/p/work/a/report'])
   expect(within(row).getByText('Taken in by the Orchestrator')).toBeInTheDocument()
   expect(within(row).getByText('3f2a91c0ff')).toBeInTheDocument()
@@ -263,6 +277,30 @@ test('a finished row opens to its report, how it went in and its files; five bes
   expect(within(list).queryByRole('listitem', { name: 'Coder 4: Task 4' })).toBeNull()
   await userEvent.click(within(list).getByRole('button', { name: 'Show all 6' }))
   expect(within(list).getByRole('listitem', { name: 'Coder 4: Task 4' })).toBeInTheDocument()
+})
+
+test('a finished row you opened stays open and in sight as newer ones finish', async () => {
+  server()
+  const rows = ['1', '2', '3', '4', '5'].map(id => done(id))
+  const finished = (list: WorkDone[]) => (
+    <Finished
+      projectId="p"
+      work={{ finished: list, more: false, waiting_more: 0 }}
+      cardOf={() => null}
+      waits={() => false}
+      onOpen={() => {}}
+    />
+  )
+  const { rerender } = render(finished(rows))
+  await userEvent.click(screen.getByRole('button', { name: /Coder 5/ }))
+  rerender(finished([done('6'), done('7'), ...rows]))
+  expect(screen.getAllByRole('listitem').map(row => row.getAttribute('aria-label'))).toEqual(
+    ['6', '7', '1', '2', '3', '5'].map(id => `Coder ${id}: Task ${id}`),
+  )
+  expect(screen.getByRole('button', { name: /Coder 5/ })).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Show all 7' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(7)
+  expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument()
 })
 
 test('at work now: agents and GitHub’s checks, each with Open, and Stop where it can be stopped', async () => {
@@ -675,13 +713,21 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
     questions: [question('qz', 'rz', { question: 'Which branch?', created_at: '2026-10-05T10:06:00Z' })],
   })
   useApp.setState({ readyChats: { x: other, z: elsewhere } })
+  server({}, url =>
+    url.startsWith('/api/decisions?')
+      ? { rows: [TABS], judge_fine: 0 }
+      : url.includes('/decisions?')
+        ? EMPTY
+        : undefined,
+  )
   render(
     <>
       <Badge />
-      <Shown />
+      <Shown onDecisions={(since, unseen) => readDecisions(useApp.getState().projectId, since, unseen)} />
     </>,
   )
   await screen.findByText('Nothing is at work.')
+  expect(screen.queryByText(/Used tabs/)).toBeNull()
   const work = screen.getByRole('button', { name: 'Work' })
   expect(work).toHaveAccessibleDescription('2 waiting')
   expect(screen.getByRole('group', { name: 'File change: “Fix the login”' })).toBeInTheDocument()
@@ -694,4 +740,6 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
   expect(work).toHaveAccessibleDescription('2 waiting')
   expect(screen.getByText('Which branch?')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: /^Finished/ })).toBeNull()
+  // What was decided in the chats with none is there (K35: such a row was on no page).
+  expect(await screen.findByRole('region', { name: 'Decided for you' })).toHaveTextContent('Used tabs')
 })

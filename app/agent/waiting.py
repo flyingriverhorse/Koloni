@@ -536,9 +536,9 @@ def commits_not_yours(
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
-    `MOST_COMMITS` files - and another chat's or the user's own commit meanwhile is taken as this
-    answer's, as `_git_after`'s line takes them; tell them apart (by the commands' times) if
-    users are misled."""
+    `MOST_COMMITS` files - and the user's own commit meanwhile, or one another chat's CLI made in
+    its own shell, is taken as this answer's; tell them apart (by the commands' times) if users
+    are misled."""
     from app.agent import own_stage  # (it imports this module)
 
     try:
@@ -560,7 +560,9 @@ def commits_not_yours(
     first = set(roots[1].decode("ascii", "replace").split()) if roots[0] == 0 else set()
     writes = own_writes(factory, cid)
     lines = []
-    for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
+    # (`koloni`: whole, or the first 12 the git tool says)
+    known = {one[:12] for one in koloni}
+    for sha in [one for one in made if one in kept and one[:12] not in known][:MOST_COMMITS]:
         subject = cleaned(made[sha], 72)
         if files_said := (unseen or {}).get(sha[:12]):
             said = COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said)

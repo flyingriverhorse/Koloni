@@ -206,6 +206,7 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done |
 | **agree_first** | Puts its plan on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
+| **close_role** | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |

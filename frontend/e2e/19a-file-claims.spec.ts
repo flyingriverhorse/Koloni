@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { branchOf, level, openFreshConversation, repoProject, shot } from './helpers'
+import { branchOf, discard, level, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -41,8 +41,8 @@ test('two agents want one file: neither waits for the other - each writes it on 
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect.poll(() => existsSync(NOTES) && readFileSync(NOTES, 'utf8')).toBe('first\n')
   const card = chat.locator('.cmd-approval', { hasText: `Merge ${second} into main? · 1 file` })
-  await expect(card).toContainText('Changed on both sides, and git does not put them together: notes.txt')
-  await card.getByRole('button', { name: 'Discard' }).click()
+  await expect(card).toContainText('both changed notes.txt, and git cannot put the two together.')
+  await discard(card)
   await expect(card).toHaveCount(0, { timeout: 15_000 })
   expect(readFileSync(NOTES, 'utf8')).toBe('first\n')
 })

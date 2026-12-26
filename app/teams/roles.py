@@ -782,15 +782,15 @@ def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
 
 def closed(role: Role, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
-    be. It is off - unless the user names it in the turn's own message or in their answer to the
-    Orchestrator's own question (`named`: `names_said`).
+    be. It is off - unless the user named it in this chat, in a message or in their answer to the
+    Orchestrator's own question (`named`: `SpawnMixin._named`).
     The Lead always may."""
     if role.builtin and role.name in ALWAYS or role.name.casefold() in named:
         return None
     if not role.enabled:
         return (
-            f"the {role.name} role is off: it is opened only when the user names it in "
-            "their message or in their answer to a question of yours"
+            f"the {role.name} role is off: it is opened only in a chat where the user "
+            "named it, in a message or in their answer to a question of yours"
         )
     return None
 

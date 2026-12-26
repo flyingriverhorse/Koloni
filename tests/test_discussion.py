@@ -170,6 +170,14 @@ def test_what_was_said_stays_out_of_the_chat_and_in_each_members_memory(
     assert snap["discussions"][0]["outcome"] == "round_limit"
     spoken = [m for m in snap["messages"] if m["discussion_id"]]
     assert sorted(m["content"] for m in spoken) == ["Spaces.", "Spaces.", "Tabs."]
+    # what each keeps is KOLONİ's, on record; what the Lead says itself is not
+    marked = [
+        (m["content"].startswith("The discussion"), m["by_koloni"])
+        for m in snap["messages"]
+        if m["role"] == "agent" and m["from_agent_id"]
+    ]
+    assert (True, True) in marked and (False, None) in marked
+    assert not {(True, None), (False, True)} & set(marked)
     # carried on afterwards, the Coder knows what was discussed, as one block
     later = model.calls_of["Coder"][2]
     roles = [m["role"] for m in later]

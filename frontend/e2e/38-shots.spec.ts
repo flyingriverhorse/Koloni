@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, openTurns, rail, say, settled, shot } from './helpers'
+import { OWN, answerAsk, openFreshConversation, openTurns, rail, say, settled, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -151,7 +151,8 @@ for (const theme of ['light', 'dark'] as const) {
     await snap('usage-1024')
     await page.setViewportSize({ width: 1440, height: 900 })
     await rail(page, 'Canvas').click()
-    await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+    // (An edit alone waits on no card since 0.2.1: the fake Orchestrator asks before it changes .github/AGENTS.md.)
+    await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({
       timeout: 20_000,
@@ -165,7 +166,7 @@ for (const theme of ['light', 'dark'] as const) {
     await snap('memory')
     // The turn that waits is answered, so what runs after finds nothing waiting.
     await rail(page, 'Canvas').click()
-    await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-    await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+    await answerAsk(page.getByRole('region', { name: 'Chat' }))
+    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
   })
 }

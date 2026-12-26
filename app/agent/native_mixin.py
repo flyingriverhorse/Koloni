@@ -20,6 +20,7 @@ from app.agent.cards import (
     _hands_back,
     _needs_its_tools,
     _sandboxed,
+    own_links,
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
@@ -469,6 +470,7 @@ class NativeMixin:
         counted = 0 if asks or reads else 1
         self._native[ctx.cid] = self._native.get(ctx.cid, 0) + counted
         self._watches.setdefault(ctx.cid, []).append(watch)
+        self._begins_beside(ctx, watch)
         self._native_looks(ctx.root, 1)  # (to its last look, below)
         effort = self._effort_sent(ctx, info)  # as a session's (`_session_loop`)
         self._set_agent(ctx.cid, ctx.agent_id, effort=effort)
@@ -505,7 +507,7 @@ class NativeMixin:
                 transcript.on_text,
                 partial(self._observe, ctx, transcript, watch),
                 withheld=withheld,
-                linked=tuple(str(real) for real in copy.links.values()) if copy else (),
+                linked=own_links(copy) if copy else (),
                 # (Not in a copy: what the copy's agent writes there goes straight in.)
                 # shortcut: what Codex writes in them is not on record (no look covers
                 # them, no diff, no revert); watch them as the project is if that matters.
@@ -728,8 +730,10 @@ class NativeMixin:
         keeps to its copy, or what a command of one whose commands no sandbox holds writes there."""
         assert ctx.root is not None  # (as `_native_work` has it)
         # What the folder's files held before it started, so its changes can be seen.
+        shared = self._shared_with(ctx)  # (from before it is read: they write meanwhile)
         view = await asyncio.to_thread(ProjectView, root)
         watch = _Watch(view, copy)
+        watch.shared = shared
         watch.ctx, watch.transcript = ctx, transcript
         if ctx.run_id not in self._git_at_start:
             standing = await asyncio.to_thread(standing_files, ctx.folder)
@@ -895,6 +899,7 @@ class NativeMixin:
                 await watch.look(view.changes),
                 "changed by the CLI",
                 copy=copy,
+                shared=watch.shared,
             )
             if watch.project is not None:
                 # Before its copy is taken in: that is not its doing in the project.

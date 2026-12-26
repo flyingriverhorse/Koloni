@@ -101,6 +101,7 @@ function IssueDialog({
           <h3 id="gh-issue-heading">Start from a GitHub issue</h3>
           <span className="muted">
             Its text, with its comments, goes with your first message as a file. Nothing runs before you press Send.
+            Anyone can write an issue, so the chat starts at Full auto, also where your new chats start at Full access.
           </span>
         </div>
         <form

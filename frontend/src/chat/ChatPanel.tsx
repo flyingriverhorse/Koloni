@@ -574,6 +574,9 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
 
 export function ChatPanel({ onSetup }: PanelProps) {
   const conv = useApp(s => s.conv)
+  // Another chat chosen, still read: the box is its own already (K67). (Before the first chat it is the project's, and
+  // who makes the chat carries its words: `firstChat`.)
+  const opening = useApp(s => (s.conv && s.chatOpening !== s.conv.conversation.id ? s.chatOpening : null))
   const providers = useApp(s => s.providers)
   const roles = useApp(s => s.roles)
   const turnId = useApp(s => s.turnId)
@@ -628,7 +631,7 @@ export function ChatPanel({ onSetup }: PanelProps) {
       <Composer
         compact={!open}
         unseen={unseenOn(chosen)}
-        running={conv !== null && activeRun(conv) !== null}
+        running={!opening && conv !== null && activeRun(conv) !== null}
         permissionMode={start.permission_mode}
         onSend={async (content, fresh, overBudget, files, now, pasted = [], onSaid, goesOn) => {
           // A short summary is to be read: the Lead is asked for the line to say, in the manner chosen.
@@ -652,7 +655,8 @@ export function ChatPanel({ onSetup }: PanelProps) {
         }}
         topic={goesTo}
         other={other}
-        scope={conv?.conversation.id}
+        scope={opening ?? conv?.conversation.id}
+        opening={opening !== null}
         onStop={() => void useApp.getState().stop()}
         onPermissionMode={mode => useApp.getState().setPermissionMode(mode)}
         planFirst={start.plan_first}

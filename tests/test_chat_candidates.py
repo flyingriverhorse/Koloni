@@ -250,6 +250,8 @@ def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, proj
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
+    # (K41: the model alone was told; said once, not again in the answers the reports woke)
+    assert said(client, cid).count(chat_candidates.ONE_ROUND_SAID) == 1
     lines = "\n".join(said(client, cid))
     assert "no score (no measure command)" in lines, lines
     assert "Evolve round 1 of 1 (/evolve)" in lines and chat_candidates.UNSCORED in lines, lines

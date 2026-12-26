@@ -266,6 +266,9 @@ def test_a_turn_with_no_message_of_the_users_names_no_role(make_client, wait_run
     run_id = sent(client, cid, "let the Tester check it")
     wait_run(client, cid, run_id)
     with client.app.state.runner._factory() as session:
+        # (asked only of a role that is off)
+        session.scalars(select(Role).where(Role.name == "Tester")).one().enabled = False
+        session.flush()
         assert "tester" in AgentRunner._named(session, run_id)
         for message in session.scalars(select(Message).where(Message.run_id == run_id)):
             session.delete(message)

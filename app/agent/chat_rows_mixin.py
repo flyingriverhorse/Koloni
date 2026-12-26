@@ -8,7 +8,7 @@ from app.agent import chat_candidates
 from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
 from app.agent.planning_mixin import NOT_ASKED
-from app.db.models import Conversation, Run, project_of
+from app.db.models import Conversation, Run
 from app.teams.roles import title_of
 from app.toolbox.tools import ToolError
 
@@ -40,6 +40,11 @@ class ChatRowsMixin:
             self._wish_turns[cid] = run.id
         else:
             self._wish_turns.pop(cid, None)
+
+    def _one_round_said(self: "AgentRunner", run_id: str, cid: str) -> None:
+        """An evolve that starts in this answer and will run one round says so in the chat."""
+        if chat_candidates.one_round(self, run_id):
+            self._koloni_line(cid, run_id, chat_candidates.ONE_ROUND_SAID)
 
     def _wish_ends(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """`_forget_turn`: the turn's picks let go, and its candidates' wish where it opened none
@@ -114,18 +119,15 @@ class ChatRowsMixin:
         if already := one_open():
             return already
 
-        def looked() -> tuple[str | None, bool]:
-            """Why not, and whether the project has a measure command. Blocking: it reads git."""
+        def looked() -> str | None:
+            """Why not. Blocking: it reads git."""
             with self._factory() as session:
                 if not self._ways_open(session, ctx):
-                    return NOT_ASKED.format(tool="try_ways"), False
+                    return NOT_ASKED.format(tool="try_ways")
                 conversation = session.get_one(Conversation, ctx.cid)
-                project = project_of(session, conversation)
-                measured = bool(project and (project.measure_command or "").strip())
-                return chat_candidates.refused(session, conversation, count), measured
+                return chat_candidates.refused(session, conversation, count)
 
-        why, measured = await asyncio.to_thread(looked)
-        if why:
+        if why := await asyncio.to_thread(looked):
             raise ToolError(why)
         if already := one_open():  # (one more call of the same step may have started it meanwhile)
             return already
@@ -134,7 +136,7 @@ class ChatRowsMixin:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)
         what = "Evolve" if kind == "evolve" else "Candidates"
         self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.STARTED.format(what=what))
-        alone = kind == "evolve" and not measured
+        self._one_round_said(ctx.run_id, ctx.cid)
         return f"{what} started: {chat_candidates.told(self, ctx)}." + (
-            chat_candidates.NO_MEASURE_SET if alone else ""
+            chat_candidates.NO_MEASURE_SET if chat_candidates.one_round(self, ctx.run_id) else ""
         )

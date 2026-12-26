@@ -480,13 +480,6 @@ OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
 OLD_SIDE_TURN = (
     "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
 )
-# A CLI that would plan with tools of its own that act unasked, and cannot be started with
-# them off.
-NO_PLAN_ON = (
-    "{provider} cannot write a plan here: it works with its own tools, which write files and "
-    "run commands without asking, and cannot be started with them off. Choose another model "
-    "for this conversation, give a model the strongest tier, or turn Plan first off."
-)
 # A secret asked for by its variable's name: what the model is told - never its value.
 SECRET_NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,99}")
 # What changes how a program runs, or which program runs - not a secret to be given.
@@ -1019,6 +1012,10 @@ class AgentRunner(
         self._saving: dict[str, set[asyncio.Future]] = {}
         # The kept copies (by merge id) a decision is being carried out on right now.
         self._deciding: set[str] = set()
+        # merge id -> when its card was last looked at again, or is to be (`look_again`): one look
+        # at a time, so that a project's way in held by another is a merge's.
+        self._card_looks: dict[str, float] = {}
+        self._card_looking = asyncio.Lock()
         # merge id -> the wait of a live card on the user's word (`card_closed`). shortcut: since
         # K3b-2 no card is waited on (a turn's card is a kept one): always empty; it goes with
         # `card_closed`'s waits.
@@ -1238,6 +1235,7 @@ class AgentRunner(
         try:
             ctx, cid = self._lead_turn(run_id, t)
             self._starts_kept(cid)
+            self._one_round_said(run_id, cid)
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
@@ -1246,12 +1244,8 @@ class AgentRunner(
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
                 self._set_agent(cid, ctx.agent_id, mcp=[])
-            if (
-                t.planning
-                and getattr(t.model, "native", False)
-                and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
-            ):
-                status, error = "failed", NO_PLAN_ON.format(provider=t.provider.name)
+            if t.planning:
+                ctx, status, error = await self._plan_written(ctx, t)
             else:
                 status, error = await self._attempt(ctx, again=_sends_again(t))
             # (Before its copies go; a Stop meanwhile ends the turn as stopped.)
@@ -1349,31 +1343,7 @@ class AgentRunner(
             # As the table of who uses what says it for the Lead: its tier too - in a To-do
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
-            t.provider, wanted = would.provider, would.model_id
-            # Why its tier's model is not the first: said on its row from the start.
-            # shortcut: the Lead's own move onto a provider paid per token is only shown on the
-            # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
-            moved = would.moved if would.source == "tier" else None
-            # A plan is written by the team guide's strongest model where there is one (one a
-            # pick could open with the plan's tools), else the conversation's own.
-            t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
-            if t.strongest:
-                t.provider = session.get_one(Provider, t.strongest[0].provider_id)
-                wanted, moved = t.strongest[1], stepped
-            t.model = self.providers.client(t.provider, wanted, tries=True)
-            if (
-                t.planning
-                and getattr(t.model, "native", False)
-                and (
-                    not getattr(t.model, "asks", False)
-                    or getattr(t.model, "looks_by_running", False)
-                )
-            ):
-                # A CLI that cannot ask before its own tools act plans as it speaks in a
-                # discussion: with them off. (One that asks keeps them, and is told no -
-                # but not one that can only look by running commands: Codex.)
-                talker = getattr(t.model, "talker", None)
-                t.model = talker() if talker else t.model
+            wanted, moved = self._lead_model(session, t, would)
             self._slots[run_id] = asyncio.Semaphore(app_settings(session).spawn_max_parallel)
             # The lead of a topic's later turn goes on from the lead before it.
             before = topics.previous_lead(session, run)
@@ -3328,6 +3298,8 @@ class AgentRunner(
             "use_skill",
             "read_attachment",
             "recall_output",
+            "close_role",
+            "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
             raise ToolError(f"{request.name} is not available: {NO_FOLDER}")

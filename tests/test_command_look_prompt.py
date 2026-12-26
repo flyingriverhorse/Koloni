@@ -43,7 +43,8 @@ def test_the_facts_block_is_bounded():
 
 def test_an_unreadable_answer_that_says_risky_is_risky():
     said = 'Here is my verdict: {"verdict": "risky", "why": "x"} {"verdict": "risky"}'
-    assert risk_judge.verdict(said) == {"verdict": "risky", "why": ""}
+    assert risk_judge.verdict(said) == {"verdict": "risky", "why": "x"}
+    assert risk_judge.verdict('No: {"verdict": "risky"}') == {"verdict": "risky", "why": ""}
     both = 'I think {"verdict": "risky"} or maybe {"verdict": "fine"}'
     assert risk_judge.verdict(both) is None
     assert risk_judge.verdict("fine, I think") is None

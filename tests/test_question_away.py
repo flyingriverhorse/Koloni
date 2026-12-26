@@ -201,7 +201,7 @@ def test_where_note_decision_is_not_offered_or_shown_the_away_word_says_in_your_
     make_client, wait_run, project_dir
 ):
     # A plan turn (no note_decision offered), an Orchestrator role with no spawn_agent (none
-    # either), and a chat with no folder (Decided for you lists a project's rows: none there).
+    # either); a chat with no folder has it, as Work lists its rows too.
     client, model = make_client({"Lead": [text("my plan")]})
     cid, run_id = begin(client, project_dir, mode="full_auto", plan_first=True)
     assert wait_run(client, cid, run_id)["runs"][0]["plan_turn"]
@@ -216,11 +216,12 @@ def test_where_note_decision_is_not_offered_or_shown_the_away_word_says_in_your_
     wait_run(client, cid, run_id)
     assert told_away(model) == RECORDED_IN_ANSWER
 
+    assert client.patch(lead, json={"tools": tools}, headers=OWN).status_code == 200
     client, model = make_client({"Lead": [text("hello")]})
     cid = plain(client)
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"}, headers=OWN)
     wait_run(client, cid, run.json()["run"]["id"])
-    assert told_away(model) == RECORDED_IN_ANSWER
+    assert told_away(model) == RECORDED
 
 
 def test_the_same_question_asked_again_after_it_went_on_is_answered_at_once_with_no_card(

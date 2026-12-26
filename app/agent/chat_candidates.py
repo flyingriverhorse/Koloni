@@ -110,6 +110,10 @@ ROUND_WHY = {
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line, and
 # what it is told after `told` where nothing can tell a round better.
 STARTED = "{what} started by the Orchestrator."
+ONE_ROUND_SAID = (
+    "Evolve runs one round here: the project has no measure command, so KOLONİ has no score to go "
+    "on by. Set one on the Project page for more rounds."
+)
 NO_MEASURE_SET = (
     " For more rounds the project needs a measure command, which prints a number: you may propose "
     "one to the user in words - they set it on the Project page, never you."
@@ -222,6 +226,7 @@ class Wish:
     most: int | None
     rounds: int = 1
     target: float | None = None
+    unmeasured: bool = False  # (an evolve in a project with no measure command: one round)
     plans: bool = False  # (Plan first on: its candidates write plans, `PLANS_TOLD`)
     round: int = 1
     runs: set[str] = field(default_factory=set)
@@ -309,8 +314,15 @@ def begins(runner: "AgentRunner", session, run) -> bool:
         settings = app_settings(session)
         if wish.kind == "evolve":
             wish.rounds, wish.target = (settings.evolve_rounds if measured else 1), TARGET
+            wish.unmeasured = not measured
     wish.runs.add(run.id)
     return True
+
+
+def one_round(runner: "AgentRunner", run_id: str) -> bool:
+    """Whether the evolve this very answer started runs one round for want of a measure command."""
+    wish = _wishes(runner).get(run_id)
+    return wish is not None and wish.unmeasured
 
 
 def waits(runner: "AgentRunner", cid: str) -> bool:

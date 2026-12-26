@@ -567,6 +567,7 @@ def create_app(
     app.include_router(providers.catalogue_router)
     app.include_router(providers.session_router)
     app.include_router(judge.advisor_router)  # (the Advisor model)
+    app.include_router(decisions.plain_router)  # (the log of the chats with no project)
     app.include_router(decisions.noted_router)  # (OK and Change on a noted decision)
     app.include_router(source_control.router)  # (Source Control)
     app.include_router(settings_api.router)  # (the app's settings)

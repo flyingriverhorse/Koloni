@@ -40,11 +40,35 @@ def read(
     those that wait for your OK, of any age."""
     if session.get(Project, project_id) is None:
         raise HTTPException(404, "project not found")
+    return _log(session, project_id, since, until, unseen)
+
+
+def _log(
+    session: Session,
+    project_id: str | None,
+    since: datetime | None,
+    until: datetime | None,
+    unseen: bool,
+) -> DecisionLog:
     try:
         since, until = (None if at is None else decisions.utc(at) for at in (since, until))
     except OverflowError:
         raise HTTPException(422, "since and until must be times UTC can hold") from None
     return decisions.of(session, project_id, since, until, unseen)
+
+
+plain_router = APIRouter(prefix="/api/decisions", tags=["decisions"])
+
+
+@plain_router.get("", response_model=DecisionLog)
+def read_plain(
+    since: datetime | None = None,
+    until: datetime | None = None,
+    unseen: bool = False,
+    session: Session = Depends(get_session),
+):
+    """The same of the chats with no project (`read`)."""
+    return _log(session, None, since, until, unseen)
 
 
 # --- the user's OK and Change on a decision the Orchestrator noted ----------

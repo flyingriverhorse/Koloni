@@ -39,6 +39,24 @@ const state = convState({
   agents: [agent('a1', 'completed'), agent('n1', 'completed'), agent('b1', 'completed')],
 })
 
+/** The server's record of a chat with nothing in it. */
+const snapshotOf = ({ conversation }: typeof state) => ({
+  conversation,
+  messages: [],
+  runs: [],
+  tool_calls: [],
+  file_changes: [],
+  commands: [],
+  agents: [],
+  channel_messages: [],
+  questions: [],
+  discussions: [],
+  discussion_posts: [],
+  board_posts: [],
+  merges: [],
+  last_event_id: 1,
+})
+
 let sent: unknown[] = []
 
 beforeEach(() => {
@@ -164,6 +182,63 @@ test('in a conversation with no turn yet nothing is said about topics, and the m
   await write('hello')
   expect(sent).toEqual([{ content: 'hello' }])
 })
+
+test.each(['lands', 'fails'])(
+  'K67: while a chosen chat loads the message box is already its own, and nothing goes to the one before (the read %s)',
+  async how => {
+    let answer: (read: Response) => void = () => {}
+    const usual = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((url, init) =>
+      String(url).includes('/conversations/other?')
+        ? new Promise<Response>(resolve => (answer = resolve))
+        : String(url).includes('/board') // (a chat that opens reads the Board: none here)
+          ? Promise.resolve(new Response('{}', { status: 500 }))
+          : usual(url, init),
+    )
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        addEventListener() {}
+        close() {}
+      },
+    )
+    const was = state.conversation.id
+    useApp.setState({ conv: state, projectId: 'p', drafts: { [was]: 'for the first', other: 'for the other' } })
+    render(<ChatPanel />)
+    const box = () => screen.getByLabelText('Message')
+    expect(box()).toHaveValue('for the first')
+    box().focus()
+    let opened = Promise.resolve()
+    act(
+      () =>
+        void (opened = useApp
+          .getState()
+          .openConversation('other')
+          .catch(() => {})),
+    )
+    expect(box()).toHaveValue('for the other')
+    expect(box()).toHaveFocus()
+    expect(screen.getByText('Opening the chat…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(document.querySelector('.composer-bar')).toHaveAttribute('inert')
+    await userEvent.type(box(), ' too{Enter}')
+    expect(sent).toEqual([])
+    expect(useApp.getState().drafts).toEqual({ [was]: 'for the first', other: 'for the other too' })
+    const read = { ...snapshotOf(state), conversation: { ...state.conversation, id: 'other' } }
+    await act(async () => {
+      answer(new Response(how === 'lands' ? JSON.stringify(read) : '{}', { status: how === 'lands' ? 200 : 500 }))
+      await opened
+    })
+    expect(screen.queryByText('Opening the chat…')).toBeNull()
+    expect(box()).toHaveValue(how === 'lands' ? 'for the other too' : 'for the first')
+    await userEvent.type(box(), '{Enter}')
+    const to = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .filter(url => url.endsWith('/messages'))
+    expect(to).toEqual([`/api/conversations/${how === 'lands' ? 'other' : was}/messages`])
+  },
+)
 
 test('a draft not sent is there again when the chat is hidden and shown, and after the page changes (slice 36)', async () => {
   useApp.setState({ conv: state, projectId: 'p' })

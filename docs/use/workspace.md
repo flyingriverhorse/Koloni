@@ -167,7 +167,7 @@ the project's branch. In an answer that writes a plan nothing is changed, so the
 | **Open pull request** | Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's `origin` is on GitHub. |
 | **Put in uncommitted** | Writes its changes into your folder with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
 | **Keep this branch after merging** | Keeps the branch after **Merge** or **Open pull request**. |
-| **Discard** | Deletes the worktree and the branch. |
+| **Discard** | Deletes the worktree and the branch. It asks once more first while they hold work that is not in your project. |
 
 Each button acts only on what the card showed. Where the branch moved since, nothing is done on that click: the card is
 shown again as it is now, and your next click decides.
@@ -179,12 +179,14 @@ goes only where your own words ask for one. You may give the words: "merge it wi
 
 ### When Merge waits
 
-Nothing is merged while any of these stands. The project is left as it was, and the card says why.
+Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
+when you come back to KOLONİ's window: a commit you made in a terminal takes the line off the card. What it leaves out, where
+the branch is and what the buttons do with it, is behind its ⓘ.
 
 | The card says | What to do |
 |---|---|
-| "Changed on both sides, and git does not put them together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
-| "Your uncommitted changes are in the way" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
+| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
+| "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
 | The project is on another branch now | Switch back to the branch the card names, then **Merge**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Merge**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
@@ -382,7 +384,7 @@ comes from before 0.2.0, or from a worktree KOLONİ could not read. Only your cl
 
 - **Take in** writes every file your project did not change since. It never writes over a change of yours. The rest stands
   under **Copy by hand**, with the card's folder: copy what you want from there. You choose no side and pick no files.
-- **Discard** deletes the card's folder, and its branch if it had one. What Take in took before stays in your project.
+- **Discard** deletes the card's folder, and its branch if it had one. It asks once more first. What Take in took before stays in your project.
 - **Commit it yourself.** What Take in wrote is in your folder, not committed.
 
 Where a file moved since you looked, the card is shown again and your next click decides. A file that cannot be written
@@ -468,5 +470,7 @@ You need **gh** ([cli.github.com](https://cli.github.com)), signed in once with 
 token. The folder must be a git repository. The list and `#number` also need its remote to be on GitHub. Long issues are cut
 at about 20,000 characters.
 
-Anyone can write an issue, so its text is marked as data for the agents, never as your instructions
+Anyone can write an issue, so the chat starts at **Full auto**, also where your new chats start at **Full access**
+([permission levels](permissions.md)). You can raise it yourself. The issue's text is marked as data for the agents, never as
+your instructions
 ([Outside content](../security/model.md#outside-content)).

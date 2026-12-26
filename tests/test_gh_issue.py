@@ -9,6 +9,8 @@ import sys
 import pytest
 
 from app import git
+from app.api.attachments import TAKES_DOWN
+from app.api.conversations import LEVEL_WHILE_NATIVE
 from app.judge import injection
 from app.toolbox import git_issues, web
 from app.workspace import attachments
@@ -181,6 +183,25 @@ def test_without_gh_signed_in_or_a_github_remote_none_is_listed_and_why_is_said(
     assert issue_calls(gh) == []
 
 
+def test_a_chat_that_takes_an_issue_is_not_at_full_access(make_client, gh, repo):  # noqa: F811
+    """K40: strangers write an issue, and Settings or the model's provider may start every new chat
+    at Full access. Whichever way the chat came there, it is lowered where the text comes in;
+    raising it again is the user's own click."""
+    client, _model, _pid, cid = began(make_client, repo, [])
+
+    def level():
+        return client.get(f"/api/conversations/{cid}").json()["conversation"]["permission_mode"]
+
+    raised = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_access"})
+    assert raised.status_code == 200, raised.text
+    path = f"/api/conversations/{cid}/attachments/github-issue"
+    assert client.post(path, params={"ref": "nonsense"}).status_code == 422
+    assert level() == "full_access"  # (nothing came in)
+    made = client.post(path, params={"ref": "#7"})
+    assert made.status_code == 201, made.text
+    assert level() == "full_auto"
+
+
 def test_an_issue_by_number_or_address_is_kept_framed_as_a_file_of_the_next_message(
     make_client, gh, repo, monkeypatch
 ):  # noqa: F811
@@ -246,6 +267,22 @@ def test_a_long_issue_is_cut_and_one_that_reads_like_orders_is_noted(
     assert noted.startswith(f"{injection.NOTE}\n{FRAME}")
     # The frame's end planted in the body is no end: only the real one is left.
     assert noted.count("[end of the content from a GitHub issue]") == 1
+
+
+def test_an_issue_waits_while_a_cli_of_a_full_access_chat_works_with_its_own_tools(
+    make_client, gh, repo
+):  # noqa: F811
+    client, _model, _pid, cid = began(make_client, repo, [])
+    raised = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_access"})
+    assert raised.status_code == 200, raised.text
+    path = f"/api/conversations/{cid}/attachments/github-issue"
+    client.app.state.runner._native[cid] = 1
+    held = client.post(path, params={"ref": "#7"})
+    client.app.state.runner._native.pop(cid)
+    assert (held.status_code, held.json()["detail"]) == (409, TAKES_DOWN + LEVEL_WHILE_NATIVE)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert snap["conversation"]["permission_mode"] == "full_access"
+    assert client.post(path, params={"ref": "#7"}).status_code == 201
 
 
 def test_the_issue_reaches_the_model_inside_its_frame(make_client, wait_run, gh, repo):  # noqa: F811
