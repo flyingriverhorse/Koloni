@@ -80,9 +80,10 @@ function useKept(spot: string, chosen: string | null, ids: string[], changed: un
       const row = event.target.closest('.sentence-rows > li')
       had.current = { row: ids.find(id => rowId(id) === row?.id) ?? null }
     },
-    // (Not told when what has the focus is taken off the page.)
-    onBlurCapture: () => {
-      had.current = null
+    // (Not told when what has the focus is taken off the page. A button switched off while its work is done has not
+    // been left by you.)
+    onBlurCapture: ({ target }: FocusEvent) => {
+      if (!target.matches(':disabled')) had.current = null
     },
     onScroll: () => {
       if (!chosen) keep(spot, { top: panel.current!.scrollTop })

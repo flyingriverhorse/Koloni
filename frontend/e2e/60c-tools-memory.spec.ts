@@ -153,6 +153,7 @@ for (const theme of ['light', 'dark'] as const) {
       await read.getByRole('button', { name: 'Remove' }).click()
       await expect(title).toHaveText('2 sentences')
       await expect(cell('ci: no sentences')).toBeVisible()
+      await expect(rows.locator('button:focus')).toHaveCount(1)
       await page.getByRole('button', { name: 'Undo', exact: true }).click()
       await expect(cell('ci: 1 sentence')).toBeVisible()
       await expect(rows).toHaveCount(3)
@@ -213,11 +214,9 @@ async function openHive(page: Page, request: APIRequestContext) {
   await asACard(page)
   await clearMemory(request)
   await openFreshConversation(page)
-  const webgl = await page.evaluate(
-    () => !!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }),
-  )
-  // (On GitHub the browser has it: skipped there, nobody would see that the hive is not tried.)
-  test.skip(!webgl && !process.env.CI, 'no WebGL in this browser')
+  const webgl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))
+  // (GitHub's Linux job is to have it: skipped there, nobody would see that the hive is not tried.)
+  test.skip(!webgl && !(process.env.CI && process.platform === 'linux'), 'no WebGL in this browser')
   expect(webgl).toBe(true)
   const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
   const made = await request.post(`/api/projects/${project.id}/memory`, {
@@ -302,11 +301,16 @@ test('the hive in three dimensions: turned by hand and looked at closer, chosen 
 
 test('without the code that draws the hive the page has its flat comb', async ({ page, request }) => {
   try {
-    await page.route('**/assets/solid-*.js', route => route.abort())
+    let refused = 0
+    await page.route('**/assets/solid-*.js', route => {
+      refused++
+      return route.abort()
+    })
     const { hive, cell, wrong, title } = await openHive(page, request)
     await expect(hive).toHaveClass(/hive-flat/, { timeout: 15_000 })
     await cell.click()
     await expect(title).toHaveText('Whole project')
+    expect(refused).toBeGreaterThan(0)
     expect(wrong).toEqual([])
   } finally {
     await clearMemory(request)

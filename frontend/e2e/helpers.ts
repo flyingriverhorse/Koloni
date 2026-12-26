@@ -709,5 +709,10 @@ export async function asACard(page: Page) {
     WebGL2RenderingContext.prototype.getParameter = function (what) {
       return what === 0x9246 ? 'A graphics card' : told.call(this, what)
     }
+    // (Asked for a fast one only, some browsers give none that the processor draws.)
+    const given = HTMLCanvasElement.prototype.getContext as (kind: string, how?: object) => unknown
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, how?: object) {
+      return given.call(this, kind, { ...how, failIfMajorPerformanceCaveat: false })
+    } as typeof HTMLCanvasElement.prototype.getContext
   })
 }
