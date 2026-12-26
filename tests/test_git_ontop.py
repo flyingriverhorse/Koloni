@@ -269,8 +269,10 @@ def test_a_hard_link_is_not_written_through(begun, repo, tmp_path):
 def test_nor_is_its_executable_bit(begun, repo, tmp_path):
     other = tmp_path / "elsewhere.txt"
     os.link(repo / "a.txt", other)
-    (begun.root / "a.txt").chmod(0o755)
-    look, was = committed(begun, tmp_path), other.stat().st_mode
+    run(begun.root, "update-index", "--chmod=+x", "a.txt")
+    run(begun.root, "commit", "-q", "-m", "runs")
+    look = git.branch_look(repo, begun.branch, begun.start, begun.snapshot_sha)
+    was = other.stat().st_mode
     with pytest.raises(git.Refused, match="hard link"):
         put(begun, look, tmp_path)
     assert other.stat().st_mode == was
