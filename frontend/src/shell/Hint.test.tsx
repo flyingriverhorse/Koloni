@@ -217,7 +217,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
         />,
       )
     },
-    [/Nothing on this list starts by itself: tell the Orchestrator in a chat which tasks to work on\./],
+    [/Nothing here starts by itself: tell the Orchestrator in a chat what to work on\./],
   ],
   [
     'Today',

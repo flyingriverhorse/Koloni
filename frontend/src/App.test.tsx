@@ -994,15 +994,13 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
   await screen.findByRole('button', { name: 'Folder: demo' })
   expect(rail('To-do')).toBeNull()
   act(() => void window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: 't1' })))
-  const panel = await screen.findByRole('complementary', { name: 'Without a story' })
+  const panel = await screen.findByRole('complementary', { name: 'Fix the login' })
   expect(rail('Work')).toHaveAttribute('aria-pressed', 'true')
   // (Its tab says its open tasks: the one stuck.)
   expect(screen.getByRole('tab', { name: 'To-do · 1' })).toHaveAttribute('aria-selected', 'true')
-  await vi.waitFor(() => expect(within(panel).getByRole('button', { name: 'Fix the login' })).toHaveFocus())
-  // Its card says how it stands, in a word beside its cell.
-  expect(screen.getByRole('button', { name: 'Without a story: 0 of 1 done' })).toHaveTextContent(
-    'Fix the login: blocked',
-  )
+  await vi.waitFor(() => expect(panel).toHaveFocus())
+  // Its row says how it stands, in a word beside its cell.
+  expect(screen.getByRole('listitem', { name: 'Fix the login' })).toHaveTextContent('Fix the login blocked')
 })
 
 test('To-do asked at a task opens there once: Work opened again from the rail is on its To-do, as any', async () => {
@@ -1032,11 +1030,30 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await screen.findByRole('button', { name: 'Folder: demo' })
   act(() => void window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: 't1' })))
-  expect(await screen.findByRole('complementary', { name: 'Without a story' })).toBeInTheDocument()
+  expect(await screen.findByRole('complementary', { name: 'Fix the login' })).toBeInTheDocument()
   await userEvent.click(rail('Usage'))
   await userEvent.click(rail('Work'))
   await screen.findByRole('button', { name: 'Without a story: 0 of 1 done' })
-  expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
+  expect(screen.queryByRole('complementary', { name: 'Fix the login' })).toBeNull()
+
+  // Work on it in a chat: a new chat like any other, the words in its box as pasted ones - and nothing sent.
+  const posted: [string, unknown][] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posted.push([url, JSON.parse(String(init.body ?? '{}'))])
+      if (init?.method === 'POST' && url === '/api/conversations')
+        return new Response(JSON.stringify({ ...conversation, id: 'c' }), { status: 201 })
+      return answer(url, { '/api/projects/p/backlog': [task] })
+    }),
+  )
+  await userEvent.click(within(screen.getByRole('listitem', { name: 'Fix the login' })).getByRole('button'))
+  await userEvent.click(screen.getByRole('button', { name: 'Work on it in a chat' }))
+  const words = 'Work on the To-do task: Fix the login'
+  await vi.waitFor(() => expect(useApp.getState().drafts.c).toBe(words))
+  expect(useApp.getState().pastes.c).toEqual([[0, words.length]])
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p' }])
+  expect(posted.some(([url]) => url.endsWith('/messages'))).toBe(false)
 })
 
 test('To-do’s Plan it in a chat starts its chat at Full auto, the lowest level, whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
@@ -1055,7 +1072,8 @@ test('To-do’s Plan it in a chat starts its chat at Full auto, the lowest level
   await screen.findByRole('button', { name: 'Folder: demo' })
   act(() => useApp.setState({ readyTab: 'todo' }))
   await userEvent.click(rail('Work'))
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
+  await userEvent.click(await screen.findByRole('button', { name: 'A rough note' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
   await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
   await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
   expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'full_auto' }])

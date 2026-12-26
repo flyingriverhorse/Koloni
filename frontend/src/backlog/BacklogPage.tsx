@@ -1,1264 +1,480 @@
-import { DotsSixVertical } from '@phosphor-icons/react'
-import { Fragment, useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
-import { type CardDecision } from '../agents/DecisionCard'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { CardDecision } from '../agents/DecisionCard'
 import { errorText } from '../api/client'
-import type {
-  BacklogDrafter,
-  BacklogDraft,
-  BacklogTask,
-  BacklogTaskChange,
-  NewBacklogTask,
-  Provider,
-  Story,
-  TodoTreeAdded,
-  TodoTreeIn,
-} from '../api/types'
-import { count } from '../board/columns'
-import { type Range, usePastedBox } from '../chat/pastedMarks'
-import { ordersSaid } from '../memory/memoryText'
-import { useAsk } from '../memory/useAsk'
-import { paidOf, type Paid } from '../models/cards'
+import type { BacklogTask, BacklogTaskChange, NewBacklogTask, Story } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import { usePanel } from '../shell/usePanel'
-import { DraftTree } from './DraftTree'
-import { NotebookButton } from './Notebook'
-import { StoryPicker } from './StoryPicker'
-import { CellLegend, StoryCards, StoryPanel } from './StoryCards'
-import { TaskMarks, TodoBar, type TreeActions } from './TodoParts'
-import { type Card, cardId, cardsOf, declined, useTreeView, wholeOf } from './tree'
+import { AddPanel, type NoteProps } from './AddPanel'
+import { focusOn, refocus } from './focus'
+import { StoryCards, StoryPanel } from './StoryCards'
+import { type Edit, TaskPanel } from './TaskPanel'
+import { PanelHead, Picks, TitleForm } from './TodoParts'
+import { type Card, type Filter, PANEL, asksDone, cardId, cardsOf, inFilter, rowId } from './tree'
+import { Declined, Waiting, waitsOf } from './Waiting'
 
-type Priority = BacklogTask['priority']
-type Status = BacklogTask['status']
+export { HIVE_KEEPER_DOES, PLAN_ASK } from './AddPanel'
 
-const PRIORITIES: Priority[] = ['high', 'normal', 'low']
-// What the user may set; "proposed" is only ever an agent's.
-const STATUSES: Exclude<Status, 'proposed'>[] = ['todo', 'doing', 'review', 'done', 'blocked']
-const STATUS_WORD: Record<Status, string> = {
-  proposed: 'proposed',
-  todo: 'todo',
-  doing: 'doing',
-  review: 'done?',
-  done: 'done',
-  blocked: 'blocked',
-}
-const FIELD_WORD: Record<string, string> = {
-  title: 'Title',
-  detail: 'Detail',
-  criteria: 'Done when',
-  priority: 'Priority',
-  status: 'Status',
-  kind: 'Type',
+/** What To-do changes of a story; each throws ApiError, and the list is read again after it. */
+interface TreeTools {
+  onStory: (storyId: string, change: { title?: string; closed?: boolean }) => Promise<void>
+  onDeleteStory: (storyId: string) => Promise<void>
+  onNewStory: (title: string) => Promise<Story>
 }
 
-/** Where adding a proposal puts it (review M2): its story, "(new)" where an agent's proposal opened it, and a bug said. */
-const placeOf = (task: BacklogTask) =>
-  [
-    task.story_title && `In story “${task.story_title}”${task.story_by === 'agent' ? ' (new)' : ''}`,
-    task.kind === 'bug' && 'bug',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-interface Props {
-  backlog: BacklogTask[] | null
-  error: string | null
-  /** Who "Write it with the Hive keeper" asks, or why nobody can; null until read. */
-  drafter?: BacklogDrafter | null
-  providers: Provider[]
-  /** Each throws ApiError; the backlog is read again after it. */
-  onAdd: (task: NewBacklogTask) => Promise<void>
-  /** What is typed, written as stories and tasks by a model asked once; nothing is saved. Throws ApiError. */
-  onDraft?: (text: string) => Promise<BacklogDraft>
-  /** A draft's stories and tasks (or a part of them) added at once. Throws ApiError. */
-  onAddTree?: (tree: TodoTreeIn) => Promise<TodoTreeAdded>
-  /** A new chat in the project, with this as its first message, opened. Throws ApiError. */
-  /** `typed`: the user's own note within KOLONİ's words - what is theirs of the message (`Message.typed`). */
-  onPlan?: (message: string, typed: string, pasted: Range[]) => Promise<void>
-  onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
-  onDelete: (taskId: string) => Promise<void>
-  onDecide: (taskId: string, decision: CardDecision) => Promise<void>
-  onOpen: (conversationId: string) => void
-  /** 0.1.8: the project's stories (null until read), its chats' titles by id, and its id (☾ Away's chat is of it). */
-  stories?: Story[] | null
-  chats?: Record<string, string>
-  projectId?: string
-  /** A story changed or deleted, or a new one made; each throws ApiError. None: the page changes none. */
-  tree?: TreeTools
-}
-
-type TreeTools = TreeActions & { onNewStory: (title: string) => Promise<Story> }
 const unwired = async (): Promise<never> => {
   throw new Error('stories are not changed here')
 }
-const NO_TREE: TreeTools = {
-  onStory: unwired,
-  onDeleteStory: unwired,
-  onNewStory: unwired,
-}
+const NO_TREE: TreeTools = { onStory: unwired, onDeleteStory: unwired, onNewStory: unwired }
 
-/** What a task's form needs to choose its story: the project's stories, and a new one made by its title. */
-type StoryChoice = { stories: Story[]; onNewStory: (title: string) => Promise<string> }
-
-type FieldsProps = { id: string; task: NewBacklogTask; onTask: (task: NewBacklogTask) => void }
-
-/** Priority, detail and criteria: what a task says beyond its title, new or edited. */
-function MoreFields({ id, task, onTask }: FieldsProps) {
-  return (
-    <>
-      <div className="field">
-        <label htmlFor={`${id}-priority`}>Priority</label>
-        <select
-          id={`${id}-priority`}
-          className="input backlog-status"
-          value={task.priority}
-          onChange={e => onTask({ ...task, priority: e.target.value as Priority })}
-        >
-          {PRIORITIES.map(p => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-detail`}>Detail</label>
-        <textarea
-          id={`${id}-detail`}
-          className="input"
-          rows={2}
-          maxLength={4000}
-          value={task.detail ?? ''}
-          onChange={e => onTask({ ...task, detail: e.target.value })}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-criteria`}>Done when (optional)</label>
-        <textarea
-          id={`${id}-criteria`}
-          className="input"
-          rows={2}
-          maxLength={4000}
-          value={task.criteria ?? ''}
-          onChange={e => onTask({ ...task, criteria: e.target.value })}
-        />
-      </div>
-    </>
-  )
-}
-
-/** A task's story and whether it is a task or a bug (0.1.8). */
-function StoryFields({ id, task, onTask, stories, onNewStory }: FieldsProps & StoryChoice) {
-  return (
-    <>
-      <StoryPicker
-        id={id}
-        value={task.story_id ?? null}
-        stories={stories}
-        onChange={story_id => onTask({ ...task, story_id })}
-        onNew={onNewStory}
-      />
-      <div className="field">
-        <label htmlFor={`${id}-kind`}>Type</label>
-        <select
-          id={`${id}-kind`}
-          className="input backlog-status"
-          value={task.kind}
-          onChange={e => onTask({ ...task, kind: e.target.value as NewBacklogTask['kind'] })}
-        >
-          <option value="task">task</option>
-          <option value="bug">bug</option>
-        </select>
-      </div>
-    </>
-  )
-}
-
-/** The fields of a task being edited. */
-function TaskFields({ id, task, onTask }: FieldsProps) {
-  return (
-    <>
-      <div className="field">
-        <label htmlFor={`${id}-title`}>Title</label>
-        {/* (Opened from ⋯: the focus comes here - or to Waits for, focused after it, when that opened it.) */}
-        <input
-          id={`${id}-title`}
-          className="input"
-          autoFocus
-          required
-          maxLength={200}
-          value={task.title}
-          onChange={e => onTask({ ...task, title: e.target.value })}
-        />
-      </div>
-      <MoreFields id={id} task={task} onTask={onTask} />
-    </>
-  )
-}
-
-const EMPTY: NewBacklogTask = { title: '', detail: '', criteria: '', priority: 'normal', kind: 'task' }
-// An empty detail or criteria is none.
-const cleaned = (task: NewBacklogTask) => ({
-  ...task,
-  title: task.title.trim(),
-  detail: task.detail?.trim() || null,
-  criteria: task.criteria?.trim() || null,
-})
-
-/** "Plan it in a chat": the Lead is asked for the Hive keeper, whose tasks wait on cards as any agent's proposal does. */
-export const PLAN_ASK = 'Have the Hive keeper break this into To-do tasks: '
-/** What the Hive keeper does, under its button: its name does not say it. */
-export const HIVE_KEEPER_DOES =
-  'The Hive keeper keeps the To-do list: it turns your note into stories and their tasks, each with what makes it done.'
-const COSTS: Record<Paid, string> = {
-  subscription: 'one request on your plan',
-  'API key': 'one request you pay for',
-  'this machine': 'one request on this machine, free',
-}
-
-type AddProps = Pick<Props, 'onAdd'> & StoryChoice
-
-/** Who writes the drafts and what that costs - or why nobody can, or that it is not read yet. */
-const whoWrites = (drafter: BacklogDrafter | null | undefined, asked: Provider | undefined) =>
-  drafter?.why ??
-  (asked
-    ? `${asked.name} (${drafter?.model_id ?? asked.default_model ?? 'its default model'}) writes them: ${COSTS[paidOf(asked)]}. Nothing is saved until you add it.`
-    : 'Who writes them is not read yet.')
-
-/** One line: a title, then Enter. The rest of the task opens under it once a title is typed; Esc closes it. */
-function AddTask({ onAdd, stories, onNewStory }: AddProps) {
-  const { busy, error, ask } = useAsk()
-  const [task, setTask] = useState(EMPTY)
-  const [folded, setFolded] = useState(false)
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    // Emptied only if nothing was typed since: the list shows the task before the add is through
-    // (the board is read too), and the next title may be typed by then.
-    void ask(() => onAdd(cleaned(task))).then(done => done && setTask(now => (now === task ? EMPTY : now)))
-  }
-  const change = (next: NewBacklogTask) => {
-    setFolded(false)
-    setTask(next)
-  }
-  return (
-    <form
-      className="backlog-add"
-      aria-label="Add a task"
-      onSubmit={submit}
-      onKeyDown={e => e.key === 'Escape' && setFolded(true)}
-    >
-      <div className="backlog-add-line">
-        <span aria-hidden="true">＋</span>
-        <label className="visually-hidden" htmlFor="new-task-title">
-          Title
-        </label>
-        <input
-          id="new-task-title"
-          className="backlog-add-input"
-          placeholder="Add a task — title, then Enter"
-          required
-          maxLength={200}
-          value={task.title}
-          onChange={e => change({ ...task, title: e.target.value })}
-        />
-      </div>
-      {task.title.trim() && !folded && (
-        <>
-          <MoreFields id="new-task" task={task} onTask={change} />
-          <StoryFields id="new-task" task={task} onTask={change} stories={stories} onNewStory={onNewStory} />
-          <div className="memory-actions">
-            <button type="submit" className="btn btn-small btn-primary" disabled={busy}>
-              Add task
-            </button>
-          </div>
-        </>
-      )}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </form>
-  )
-}
-
-type NoteProps = Pick<Props, 'onDraft' | 'onPlan' | 'onAddTree' | 'providers'> & {
-  drafter: BacklogDrafter | null | undefined
-}
-
-/**
- * The rough note (6 Nov; 0.1.8 as a tree; 0.1.10 always in sight, under the cards): what you type is split by the Hive
- * keeper, a model asked once, into stories and their tasks - shown under it to change, each part added by your word;
- * or planned in a chat.
- */
-function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps) {
-  const drafting = useAsk()
-  const box = usePastedBox()
-  const note = box.value
-  const [draft, setDraft] = useState<BacklogDraft | null>(null)
-  const asked = providers.find(one => one.id === drafter?.provider_id)
-  const text = note.trim()
-  const write = (event: FormEvent) => {
-    event.preventDefault()
-    if (onDraft) void drafting.ask(async () => setDraft(await onDraft(text)))
-  }
-  return (
-    <>
-      <form className="backlog-add hive-note" aria-label="Your rough note" onSubmit={write}>
-        <div className="field">
-          <label htmlFor="hive-note">Your rough note</label>
-          <textarea
-            id="hive-note"
-            className="input"
-            rows={3}
-            placeholder="Write what you have in mind, roughly: “reports as PDF too, and not stuck on a big file”"
-            maxLength={4201}
-            value={note}
-            onChange={box.onChange}
-            onPaste={box.onPaste}
-            onKeyDown={box.onKeyDown}
-          />
-        </div>
-        <div className="memory-actions">
-          {onDraft && (
-            <button
-              type="submit"
-              className="btn btn-small btn-primary"
-              aria-describedby="draft-who"
-              disabled={!text || !asked || !!drafter?.why || drafting.busy}
-            >
-              {drafting.busy ? 'Splitting…' : 'Split into tasks'}
-            </button>
-          )}
-          {onPlan && (
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={!text || drafting.busy}
-              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text, text, box.sent()))}
-            >
-              Plan it in a chat
-            </button>
-          )}
-        </div>
-        {onDraft && (
-          <p id="draft-who" className="muted">
-            {HIVE_KEEPER_DOES} {whoWrites(drafter, asked)}
-          </p>
-        )}
-        {drafting.error && (
-          <div role="alert" className="alert">
-            {drafting.error}
-          </div>
-        )}
-      </form>
-      {draft && onAddTree && (
-        // (A new draft is a new tree: what was changed in the one before is not carried over.)
-        <DraftTree
-          key={JSON.stringify(draft)}
-          draft={draft}
-          onAdd={onAddTree}
-          onDrop={() => setDraft(null)}
-          taskFields={(id, task, onTask) => <MoreFields id={id} task={task} onTask={onTask} />}
-        />
-      )}
-    </>
-  )
-}
-
-/** What a task says beyond its title. */
-function Said({ task }: { task: Pick<BacklogTask, 'detail' | 'criteria'> }) {
-  return (
-    <>
-      {task.detail && <p className="memory-text backlog-pre">{task.detail}</p>}
-      {task.criteria && (
-        <div className="memory-text">
-          <span className="kicker">Done when</span>
-          <p className="backlog-pre">{task.criteria}</p>
-        </div>
-      )}
-    </>
-  )
-}
-
-/** Where a task stands in a run of the backlog (K-symphony), in a few words; null: its status says it. */
-function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
-  if (task.status === 'doing') return task.waiting ? 'waiting for you' : null // (a label: nothing runs by it)
-  // Its work not in the project yet (B-78): nothing to call done before it is taken in or thrown away.
-  if (task.status === 'review' && task.not_in)
-    return 'Its work is not in the project yet: take it in or discard it in its chat.'
-  if (task.status !== 'todo') return null
-  const waits = waitsFor(task, listed)
-  return waits.length ? `waits for: ${waitWords(waits)}` : null
-}
-
-/** A task's state at a glance, on the right of its row: its word, and the tag's colour. */
-function stateTag(task: BacklogTask): [string, string] {
-  if (task.status === 'review' && task.not_in) return ['needs you · Take in', ' tag-warn']
-  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['doing', ' tag-accent']
-  if (task.status === 'blocked') return ['blocked', ' tag-del']
-  if (task.status === 'done') return ['done', ' tag-ok']
-  return [STATUS_WORD[task.status], '']
-}
-
-// Done, not "done?": work waiting for Take in is not in the project yet.
-// An agent's done is a record, not a release: what waits for it waits for your Done (backlog.waits_for).
-const waitsFor = (task: BacklogTask, listed: BacklogTask[]) =>
-  listed.filter(one => task.after.includes(one.id) && (one.status !== 'done' || one.po?.done))
-// B-349: one at "done?" moves on only by your word, so it says so - Done on its row, or first Take in.
-const reviewWaits = (one: BacklogTask) =>
-  one.not_in ? 'waiting for you - Take in' : 'done? - its Done under Waiting for your word'
-const waitWords = (waits: BacklogTask[]) =>
-  waits.map(one => (one.status === 'review' ? `${one.title} (${reviewWaits(one)})` : one.title)).join(', ')
-
-// A field's value as the page says it: a status in its words ("done?" for review).
-const shown = (field: string, value: unknown) =>
-  field === 'status' ? STATUS_WORD[value as Status] : String(value ?? 'none')
-
-/** One of what waits for your word, as it is listed: its kind, its row's name and second line, and its buttons. */
-interface Wait {
-  key: string
-  task: BacklogTask
-  kind: 'new task' | 'done?' | 'change'
-  name: string
-  line: string
-  buttons: [label: string, run: () => Promise<void>][]
-  /** A proposed task's Edit: its title and detail changed, then it is added. */
-  edit?: (fields: { title: string; detail: string | null }) => Promise<void>
-}
-
-/** What waits for your word, one row each, in the page's order: proposed tasks, then "done?", then changes. */
-function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Props['onChange']): Wait[] {
-  const of = (kind: Wait['kind'], task: BacklogTask): Wait => {
-    const decide = (decision: CardDecision) => () => onDecide(task.id, decision)
-    if (kind === 'new task')
-      return {
-        key: `${task.id}:new`,
-        task,
-        kind,
-        name: `Proposed task: ${task.title}`,
-        // (Who proposed it is known only as "an agent", but for the Scout's at a turn's end, with the words it came from.)
-        line: [
-          task.po?.why
-            ? `Proposed by the Scout, from: “${task.po.why}”`
-            : task.created_by === 'agent' && 'Proposed by an agent',
-          // (As a text that read like orders is told everywhere: the rule, never the text - here the task is the text.)
-          task.po?.injection?.length && `${ordersSaid(task.po.injection)}; read them before you add it`,
-          placeOf(task),
-          task.detail,
-          task.criteria && `Done when: ${task.criteria}`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        buttons: [
-          // (The spec's verbs, 0.1.10: what it does to To-do, and that you do not want it.)
-          ['Add to To-do', decide('approve')],
-          ['Not wanted', decide('reject')],
-        ],
-        edit: async fields => {
-          await onChange(task.id, fields)
-          await onDecide(task.id, 'approve')
-        },
-      }
-    if (kind === 'done?')
-      return {
-        key: `${task.id}:done`,
-        task,
-        kind,
-        name: `Done? ${task.title}`,
-        line: [
-          task.assessment && `An agent’s view (an opinion): ${task.assessment}`,
-          task.criteria && `Done when: ${task.criteria}`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        buttons: [
-          ['Done', () => onChange(task.id, { status: 'done' })],
-          ['Not yet', () => onChange(task.id, { status: 'todo' })],
-        ],
-      }
-    return {
-      key: `${task.id}:change`,
-      task,
-      kind,
-      name: `Proposed change: ${task.title}`,
-      // (The agent's words, shown as such.)
-      line: Object.entries(task.pending ?? {})
-        .map(
-          ([field, value]) =>
-            `${FIELD_WORD[field] ?? field} ${shown(field, task[field as keyof BacklogTask])} → ${shown(field, value)}`,
-        )
-        .join(' · '),
-      buttons: [
-        ['Change', decide('approve')],
-        ['Reject', decide('reject')],
-      ],
-    }
-  }
-  return [
-    ...tasks.filter(task => task.status === 'proposed' && !declined(task)).map(task => of('new task', task)),
-    // One whose work is not in the project yet is not asked "done?": it says so on its row in the list.
-    ...tasks.filter(task => task.status === 'review' && !task.not_in).map(task => of('done?', task)),
-    ...tasks.filter(task => task.pending).map(task => of('change', task)),
-  ]
-}
-
-/** The Scout's proposals the Orchestrator rejected at Full auto, folded: still yours to add. */
-function Declined({ backlog, onDecide }: Pick<Props, 'backlog' | 'onDecide'>) {
-  const tasks = (backlog ?? []).filter(declined)
-  if (tasks.length === 0) return null
-  return (
-    <details className="memory-section backlog-declined">
-      <summary className="kicker">Rejected by the Orchestrator ({tasks.length})</summary>
-      <div className="backlog-rows">
-        {tasks.map(task => (
-          <DeclinedRow key={task.id} task={task} onDecide={onDecide} />
-        ))}
-      </div>
-    </details>
-  )
-}
-
-function DeclinedRow({ task, onDecide }: { task: BacklogTask } & Pick<Props, 'onDecide'>) {
-  const { busy, error, ask } = useAsk()
-  return (
-    <div role="group" aria-label={`Rejected: ${task.title}`} className="backlog-row">
-      <div className="backlog-row-text">
-        <strong>{task.title}</strong>
-        {task.po?.lead_why && <div className="backlog-sub">“{task.po.lead_why}”</div>}
-        {error && (
-          <div role="alert" className="alert">
-            {error}
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy}
-        onClick={() => void ask(() => onDecide(task.id, 'approve'))}
-      >
-        Add
-      </button>
-    </div>
-  )
-}
-
-/** A row's title, which unfolds the rest of it; the rest is the row's own (it opens to show it whole). */
-function Fold({
-  id,
-  open,
-  onOpen,
-  children,
-}: {
-  id?: string
-  open: boolean
-  onOpen: (open: boolean) => void
-  children: ReactNode
-}) {
-  return (
-    <button type="button" className="backlog-fold" aria-expanded={open} onClick={() => onOpen(!open)}>
-      <strong id={id}>{children}</strong>
-    </button>
-  )
-}
-
-/** One decision's row. Its second line is never cut: what is decided is read whole before its button. */
-function Decision({
-  wait,
-  off,
-  failed,
-  onOpen,
-}: {
-  wait: Wait
-  off?: boolean
-  failed?: string
-  onOpen: Props['onOpen']
-}) {
-  const { busy, error, ask } = useAsk()
-  const [editing, setEditing] = useState(false)
-  const { task } = wait
-  const said = error ?? failed
-  return (
-    // Several rows stand on the page: each is a group named by its task, so their buttons are told apart.
-    <div role="group" aria-label={wait.name} className="backlog-row">
-      <span className={`tag${wait.kind === 'done?' ? ' tag-ok' : wait.kind === 'change' ? ' tag-accent' : ''}`}>
-        {wait.kind}
-      </span>
-      <div className="backlog-row-text">
-        <strong>{task.title}</strong>{' '}
-        <span className={`tag mono${task.priority === 'high' ? ' tag-warn' : ''}`}>{task.priority}</span>
-        {wait.line && <div className="backlog-sub">{wait.line}</div>}
-        {said && (
-          <div role="alert" className="alert">
-            {said}
-          </div>
-        )}
-      </div>
-      {wait.kind === 'done?' && task.conversation_id && (
-        <button type="button" className="btn btn-small" onClick={() => onOpen(task.conversation_id ?? '')}>
-          Open chat
-        </button>
-      )}
-      {editing && wait.edit ? (
-        <ProposalEdit
-          task={task}
-          busy={busy}
-          onAdd={fields => ask(() => wait.edit!(fields))}
-          onCancel={() => setEditing(false)}
-        />
-      ) : (
-        wait.buttons.map(([label, run], i) => (
-          <Fragment key={label}>
-            <button
-              type="button"
-              className={`btn btn-small${i === 0 ? ' btn-primary' : ''}`}
-              disabled={busy || off}
-              onClick={() => void ask(run)}
-            >
-              {label}
-            </button>
-            {i === 0 && wait.edit && (
-              <button type="button" className="btn btn-small" disabled={busy || off} onClick={() => setEditing(true)}>
-                Edit
-              </button>
-            )}
-          </Fragment>
-        ))
-      )}
-    </div>
-  )
-}
-
-/** A proposed task's Edit (6 Nov): its title and detail as you want them, then Add to To-do. */
-function ProposalEdit({
-  task,
-  busy,
-  onAdd,
-  onCancel,
-}: {
-  task: BacklogTask
-  busy: boolean
-  onAdd: (fields: { title: string; detail: string | null }) => Promise<boolean>
-  onCancel: () => void
-}) {
-  const [title, setTitle] = useState(task.title)
-  const [detail, setDetail] = useState(task.detail ?? '')
-  const id = `proposal-${task.id}`
-  return (
-    <form
-      className="backlog-proposal-edit"
-      onSubmit={event => {
-        event.preventDefault()
-        void onAdd({ title: title.trim(), detail: detail.trim() || null })
-      }}
-    >
-      <div className="field">
-        <label htmlFor={`${id}-title`}>Title</label>
-        <input
-          id={`${id}-title`}
-          className="input"
-          autoFocus
-          required
-          maxLength={200}
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-detail`}>Detail</label>
-        <textarea
-          id={`${id}-detail`}
-          className="input"
-          rows={2}
-          maxLength={4000}
-          value={detail}
-          onChange={e => setDetail(e.target.value)}
-        />
-      </div>
-      <button type="submit" className="btn btn-small btn-primary" disabled={busy || !title.trim()}>
-        Add to To-do
-      </button>{' '}
-      <button type="button" className="btn btn-small" disabled={busy} onClick={onCancel}>
-        Cancel
-      </button>
-    </form>
-  )
-}
-
-/**
- * What on the list waits for your word, over it while there is any: a task an agent proposed, a "done?", a change one
- * proposed. The new tasks are approved together - one after another, each as its own button does it, one that fails
- * left on its row with why.
- */
-function Waiting({ backlog, onDecide, onChange, onOpen }: Pick<Props, 'backlog' | 'onDecide' | 'onChange' | 'onOpen'>) {
-  const id = useId()
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
-  const waits = waitsOf(backlog ?? [], onDecide, onChange)
-  if (waits.length === 0) return null
-  const proposals = waits.filter(wait => wait.kind === 'new task')
-  async function approveAll() {
-    setBusy(true)
-    const failed: Record<string, string> = {}
-    for (const { key, task } of proposals) {
-      try {
-        await onDecide(task.id, 'approve')
-      } catch (err) {
-        failed[key] = errorText(err)
-      }
-    }
-    setErrors(failed)
-    setBusy(false)
-  }
-  return (
-    <section className="todo-waits" aria-labelledby={id}>
-      <div className="todo-waits-head">
-        <h3 id={id}>
-          Waiting for your word <span className="muted">{waits.length}</span>
-        </h3>
-        {proposals.length > 1 && (
-          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void approveAll()}>
-            Approve all {count(proposals.length, 'proposal')}
-          </button>
-        )}
-      </div>
-      <div className="backlog-rows">
-        {waits.map(wait => (
-          <Decision key={wait.key} wait={wait} off={busy} failed={errors[wait.key]} onOpen={onOpen} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-interface RowProps {
-  task: BacklogTask
-  /** The tasks on the list: what it may wait for, and what it waits for. */
-  listed: BacklogTask[]
-  /** The task above and below it in the list, when they have its priority: where it can move. */
-  above?: BacklogTask
-  below?: BacklogTask
-  /** The task being dragged, if one is. */
-  dragged: BacklogTask | null
-  onDrag: (task: BacklogTask | null) => void
-  onChange: Props['onChange']
-  onDelete: Props['onDelete']
-  onOpen: Props['onOpen']
-  /** Its story to choose. */
-  choice: StoryChoice
-}
-
-/** Whether the task being dragged may be dropped on this one: another of the same story (its story is set in Edit). */
-const dropsOn = (dragged: BacklogTask | null, task: BacklogTask): dragged is BacklogTask =>
-  dragged !== null && dragged.id !== task.id && dragged.story_id === task.story_id
-
-/** An agent's done of a task (change_task, 0.2.0) while it stands: who said so, and the evidence it gave. */
-const agentDone = (task: BacklogTask) => (task.status === 'done' ? task.po?.done : null)
-
-/** An agent's done, in one click: Done makes it yours (what waits for it may start), Reopen makes it to do again. */
-function AgentDone({
-  task,
-  busy,
-  onStatus,
-}: {
-  task: BacklogTask
-  busy: boolean
-  onStatus: (s: 'done' | 'todo') => void
-}) {
-  if (!agentDone(task)) return null
-  return (
-    <>
-      <button
-        type="button"
-        className="btn btn-small"
-        aria-label={`Done · ${task.title}`}
-        disabled={busy}
-        onClick={() => onStatus('done')}
-      >
-        Done
-      </button>
-      <button
-        type="button"
-        className="btn btn-small"
-        aria-label={`Reopen · ${task.title}`}
-        disabled={busy}
-        onClick={() => onStatus('todo')}
-      >
-        Reopen
-      </button>
-    </>
-  )
-}
-
-/** The tasks that wait for an agent's done of `task`: they start only on your Done. */
-const heldBy = (task: BacklogTask, listed: BacklogTask[]) =>
-  agentDone(task) ? listed.filter(one => one.after.includes(task.id) && one.status !== 'done') : []
-
-/** A task's second line: how it stands, where its tag does not say that already, the agent that added it, an agent's done
- *  with its evidence, and that a change to it waits. */
-const subLine = (task: BacklogTask, state: ReturnType<typeof runState>, tag: string, listed: BacklogTask[]) => {
-  const done = agentDone(task)
-  const held = heldBy(task, listed)
-  return [
-    state !== tag && state,
-    task.po?.added_by && `Added by ${task.po.added_by}`,
-    // (an agent's words that read like orders: added all the same, marked - `backlog.add_task`)
-    task.po?.injection?.length && ordersSaid(task.po.injection),
-    done && `Done by ${done.by}: ${done.evidence}`,
-    done && task.not_in && 'its work is not in the project yet',
-    held.length > 0 && `${held.map(one => one.title).join(', ')} waits for your Done`,
-    task.pending && 'A change to it waits under Waiting for your word',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDelete, onOpen, ...tree }: RowProps) {
-  const { busy, error, ask } = useAsk()
-  const { open: menuOpen, setOpen: setMenuOpen, close: closeMenu, button: menuButton, panel: menuPanel } = usePanel()
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<NewBacklogTask | null>(null)
-  // Edit opened from "Waits for": its list takes the focus.
-  const [toWaits, setToWaits] = useState(false)
-  const [waits, setWaits] = useState<string[]>([])
-  const others = listed.filter(one => one.id !== task.id)
-  const state = runState(task, listed)
-  const [tag, tone] = stateTag(task)
-  // Its second line: what the tag does not say already.
-  const sub = subLine(task, state, tag, listed)
-  const [deleting, setDeleting] = useState(false)
-  // "Keep it" was pressed: the ⋯ it brings back takes the focus.
-  const [kept, setKept] = useState(false)
-  const id = `task-${task.id}`
-  const change = (c: BacklogTaskChange) => void ask(() => onChange(task.id, c))
-  const edit = (waitsFirst: boolean) => {
-    setEditing({
-      title: task.title,
-      detail: task.detail ?? '',
-      criteria: task.criteria ?? '',
-      priority: task.priority,
-      kind: task.kind,
-      story_id: task.story_id,
-    })
-    setWaits(task.after)
-    setToWaits(waitsFirst)
-  }
-  // A menu item closes the menu first: the focus goes back to ⋯, unless what it does takes it.
-  const items: [string, boolean, () => void][] = [
-    ['Edit', false, () => edit(false)],
-    ['Waits for', others.length === 0, () => edit(true)],
-    ['Move up', !above, () => above && change({ position: above.position })],
-    ['Move down', !below, () => below && change({ position: below.position + 1 })],
-    ['Delete', false, () => setDeleting(true)],
-  ]
-  // Dropped on: the dragged task takes this one's place - and its priority, as the list is by priority first.
-  const dropHere = dropsOn(dragged, task)
-  /** The task being changed: its fields, what it waits for, Save and Cancel. */
-  const editForm = (editing: NewBacklogTask) => (
-    <form
-      className="memory-edit"
-      aria-label={`Edit ${task.title}`}
-      // (Esc leaves it as it was, as Cancel does.)
-      onKeyDown={event => event.key === 'Escape' && setEditing(null)}
-      onSubmit={event => {
-        event.preventDefault()
-        void ask(() => onChange(task.id, { ...cleaned(editing), after: waits })).then(done => done && setEditing(null))
-      }}
-    >
-      <TaskFields id={id} task={editing} onTask={setEditing} />
-      <StoryFields id={id} task={editing} onTask={setEditing} {...tree.choice} />
-      {others.length > 0 && (
-        <div className="field">
-          <label htmlFor={`${id}-after`}>Waits for (a note the Orchestrator reads: these first)</label>
-          <select
-            id={`${id}-after`}
-            className="input"
-            multiple
-            autoFocus={toWaits}
-            size={Math.min(4, others.length)}
-            value={waits}
-            onChange={e => setWaits(Array.from(e.target.selectedOptions, option => option.value))}
-          >
-            {others.map(one => (
-              <option key={one.id} value={one.id}>
-                {one.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      <div className="memory-actions">
-        <button type="submit" className="btn btn-small btn-primary" disabled={busy || !editing.title.trim()}>
-          Save
-        </button>
-        <button type="button" className="btn btn-small" onClick={() => setEditing(null)}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  )
-  /** Under an opened task: what it says, an agent's view of it, and its status to set. */
-  const opened = () => (
-    <div className="backlog-more">
-      <Said task={task} />
-      {task.assessment && (
-        <div className="memory-side">
-          {/* An opinion, never a status: done is yours to say. */}
-          <span className="kicker">An agent’s view — an opinion, not a status</span>
-          <q className="memory-text backlog-pre">{task.assessment}</q>
-        </div>
-      )}
-      <div className="memory-actions">
-        <label className="visually-hidden" htmlFor={`${id}-status`}>{`Status of ${task.title}`}</label>
-        <select
-          id={`${id}-status`}
-          className="input backlog-status"
-          value={task.status}
-          disabled={busy || task.status === 'proposed'}
-          onChange={e => change({ status: e.target.value as (typeof STATUSES)[number] })}
-        >
-          {task.status === 'proposed' && <option value="proposed">proposed</option>}
-          {STATUSES.map(s => (
-            <option key={s} value={s}>
-              {STATUS_WORD[s]}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  )
-
-  return (
-    <li
-      className={`backlog-task${open ? ' backlog-open' : ''}`}
-      aria-labelledby={`${id}-title`}
-      onDragOver={event => dropHere && event.preventDefault()}
-      onDrop={event => {
-        event.preventDefault()
-        if (dropHere) {
-          const position =
-            dragged.priority === task.priority && dragged.position < task.position ? task.position + 1 : task.position
-          void ask(() => onChange(dragged.id, { position, priority: task.priority }))
-        }
-        onDrag(null)
-      }}
-    >
-      {editing ? (
-        editForm(editing)
-      ) : (
-        <div className="backlog-row">
-          <TaskMarks task={task} />
-          {/* Only the grip drags (by mouse); from the keyboard, ⋯'s Move up and Move down. */}
-          <span
-            className="backlog-grip muted"
-            aria-hidden="true"
-            draggable
-            onDragStart={event => {
-              event.dataTransfer.effectAllowed = 'move'
-              onDrag(task)
-            }}
-            onDragEnd={() => onDrag(null)}
-          >
-            <DotsSixVertical size={14} />
-          </span>
-          <span className={`tag mono${task.priority === 'high' ? ' tag-warn' : ''}`}>{task.priority}</span>
-          <div className="backlog-row-text">
-            <Fold id={`${id}-title`} open={open} onOpen={setOpen}>
-              {task.title}
-            </Fold>
-            {sub && (
-              <div className="backlog-sub" onClick={() => setOpen(!open)}>
-                {sub}
-              </div>
-            )}
-          </div>
-          <span className={`tag${tone}`}>{tag}</span>
-          <NotebookButton story={{ title: task.title, notes: task.notes ?? [] }} of="task" />
-          <AgentDone task={task} busy={busy} onStatus={status => change({ status })} />
-          {task.conversation_id && (
-            <button
-              type="button"
-              className="btn btn-small"
-              aria-label={`Open chat · ${task.title}`}
-              onClick={() => onOpen(task.conversation_id ?? '')}
-            >
-              Open chat
-            </button>
-          )}
-          {deleting ? (
-            <>
-              {/* The second word is asked for where the first was given: it takes the focus. */}
-              <button
-                type="button"
-                className="btn btn-small btn-danger"
-                autoFocus
-                disabled={busy}
-                onClick={() => void ask(() => onDelete(task.id))}
-              >
-                {`Delete “${task.title}”`}
-              </button>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={() => {
-                  setDeleting(false)
-                  setKept(true)
-                }}
-              >
-                Keep it
-              </button>
-            </>
-          ) : (
-            // After "Keep it" the focus comes back here.
-            <button
-              ref={menuButton}
-              type="button"
-              className="icon-btn"
-              autoFocus={kept}
-              aria-label={`${task.title}: more`}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
-            >
-              ⋯
-            </button>
-          )}
-          {menuOpen && (
-            <div
-              ref={menuPanel}
-              tabIndex={-1}
-              className="allow-list-panel msg-menu"
-              role="menu"
-              aria-label={`${task.title}: more`}
-            >
-              {items.map(([label, off, run]) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="menuitem"
-                  disabled={off || busy}
-                  onClick={() => {
-                    closeMenu()
-                    run()
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {open && !editing && opened()}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </li>
-  )
-}
-
-/** Where To-do was asked to open (0.1.10): at a task's row - its card's panel open at it -, else at its own heading. */
+/** Where To-do was asked to open (0.1.10): at a task - its panel -, else at its own heading. */
 export interface TodoAsked {
   task?: string
   n: number
 }
 
-/** An ask to open To-do, taken once its list is read: the card of the task asked opens at its row; else the heading
- *  takes the focus, in view. */
-function useAsked(asked: TodoAsked | null | undefined, cards: Card[] | null, open: (key: string, at: string) => void) {
+interface Props extends NoteProps {
+  backlog: BacklogTask[] | null
+  error: string | null
+  /** Each throws ApiError; the backlog is read again after it. */
+  onAdd: (task: NewBacklogTask) => Promise<void>
+  onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
+  onDelete: (taskId: string) => Promise<void>
+  onDecide: (taskId: string, decision: CardDecision) => Promise<void>
+  onOpen: (conversationId: string) => void
+  /** These words in a new chat's box, opened: the user sends them. Throws ApiError. */
+  onWork?: (words: string) => Promise<void>
+  /** 0.1.8: the project's stories (null until read), and its chats' titles by id. */
+  stories?: Story[] | null
+  chats?: Record<string, string>
+  /** A story changed or deleted, or a new one made. None: the page changes none. */
+  tree?: TreeTools
+  asked?: TodoAsked | null
+  /** The tasks whose push the night parked for you. */
+  pushes?: ReadonlySet<string>
+}
+
+/** What is open at the right, and where the focus goes as it opens (none: into the panel). */
+type Side = { at: 'add' | 'new-story'; to?: string } | { at: 'task' | 'story'; key: string; to?: string }
+
+const ADD: Side = { at: 'add' }
+const HEAD = 'todo-head'
+
+/**
+ * What is asked of a task or a story, one ask of each at a time: why it did not go through, by its id; and, once it is
+ * through, the focus back at `back` where what was pressed is gone.
+ */
+function useActs() {
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [ended, setEnded] = useState<{ back: string } | null>(null)
+  const [told, setTold] = useState('')
+  const busy = useRef(new Set<string>())
+  useEffect(() => {
+    if (ended) refocus(document.getElementById(ended.back) ?? document.getElementById(HEAD))
+  }, [ended])
+  const act = async (id: string, back: string, action: () => Promise<void>, said = '') => {
+    if (busy.current.has(id)) return false
+    busy.current.add(id)
+    setTold('')
+    setErrors(({ [id]: _, ...rest }) => rest)
+    try {
+      await action()
+      setTold(said)
+      return true
+    } catch (err) {
+      setErrors(now => ({ ...now, [id]: errorText(err) }))
+      return false
+    } finally {
+      busy.current.delete(id)
+      setEnded({ back })
+    }
+  }
+  return { act, errors, told }
+}
+
+/** An ask to open To-do, taken once its list is read: the task asked opens, else the heading takes the focus. */
+function useAsked(asked: TodoAsked | null | undefined, backlog: BacklogTask[] | null, open: (side: Side) => void) {
   const [taken, setTaken] = useState(0)
   useEffect(() => {
-    if (!asked || asked.n === taken || !cards) return
+    if (!asked || asked.n === taken || !backlog) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTaken(asked.n)
-    const card = asked.task ? cards.find(one => one.tasks.some(task => task.id === asked.task)) : undefined
-    if (card && asked.task) return open(card.key, asked.task)
-    const head = document.getElementById('todo-head')
-    head?.scrollIntoView?.({ block: 'start' })
-    head?.focus()
-  }, [asked, taken, cards, open])
+    const task = backlog.find(one => one.id === asked.task && one.status !== 'proposed')
+    if (!task) return focusOn(document.getElementById(HEAD))
+    open({ at: 'task', key: task.id })
+    document.getElementById(rowId(task.id))?.scrollIntoView?.({ block: 'center' })
+  }, [asked, taken, backlog, open])
+}
+
+/** The panel at the right: Add to To-do, till a task or a story is opened; closed, the focus is back where it was opened. */
+function useSide() {
+  const [side, setSide] = useState<Side>(ADD)
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) return void (first.current = false)
+    const to = document.getElementById(side.to ?? PANEL)
+    focusOn(to ?? document.getElementById(HEAD))
+  }, [side])
+  return [side, setSide] as const
+}
+
+/** The task added just now, told from those there before: honey for a moment. */
+function useFresh(tasks: BacklogTask[]) {
+  const [added, setAdded] = useState<{ title: string; known: Set<string> } | null>(null)
+  return {
+    isFresh: (task: BacklogTask) => added?.title === task.title && !added.known.has(task.id),
+    adding: (title: string) => setAdded({ title: title.trim(), known: new Set(tasks.map(task => task.id)) }),
+  }
+}
+
+const NO_PUSH: ReadonlySet<string> = new Set()
+const NONE_KEPT: ReadonlySet<string> = new Set()
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** How the list stands, in a sentence. */
+function sentence(listed: BacklogTask[], words: number): string {
+  const [done, blocked, doing, chats] = [
+    listed.filter(asksDone).length,
+    listed.filter(task => task.status === 'blocked').length,
+    listed.filter(task => task.status === 'doing' && !task.waiting).length,
+    listed.filter(task => (task.status === 'doing' && task.waiting) || (task.status === 'review' && task.not_in))
+      .length,
+  ]
+  const said = [
+    words > 0 && plural(words, 'waits for your word.', 'wait for your word.'),
+    done > 0 && plural(done, 'task waits for your Done.', 'tasks wait for your Done.'),
+    chats > 0 && plural(chats, 'waits for you in its chat.', 'wait for you in their chats.'),
+    blocked > 0 && plural(blocked, 'is blocked.', 'are blocked.'),
+    doing > 0 && plural(doing, 'is being worked on.', 'are being worked on.'),
+  ].filter(Boolean)
+  return said.join(' ') || 'Nothing waits for you here.'
 }
 
 /**
- * The card whose panel is open, and where the focus goes as it closes: back on its card - or, the card gone from under
- * it (its story deleted, closed under a filter), on To-do's heading; the panel does not open again of itself. `read`:
- * the list is read, so a card not found is gone. (The focus moves once the panel is gone: what it lay over is inert
- * until then.)
+ * The project's To-do (the Work page's To-do tab): each story a plain list of its tasks, the tasks of no story one more;
+ * at the right what is open - Add to To-do, a task or a story. Nothing on it starts by itself: the user tells the
+ * Orchestrator which tasks to work on. What waits for your word on the list is over it.
  */
-function useOpened(cards: Card[], read: boolean) {
-  const [opened, setOpened] = useState<{ key: string; at?: string } | null>(null)
-  const [back, setBack] = useState<string | null>(null)
-  const card = cards.find(one => one.key === opened?.key)
-  const gone = !!opened && read && !card
-  useEffect(() => {
-    if (!gone) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setOpened(null)
-    setBack('todo-head')
-  }, [gone])
-  useEffect(() => {
-    if (!back || card) return
-    document.getElementById(back)?.focus()
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setBack(null)
-  }, [back, card])
-  const open = useCallback((key: string, at?: string) => setOpened({ key, at }), [])
-  const close = () => {
-    if (opened) setBack(cardId(opened.key))
-    setOpened(null)
+export function BacklogPage(props: Props) {
+  const { backlog, error, stories, tree = NO_TREE, pushes = NO_PUSH, onAdd, onChange, onDecide, onWork } = props
+  const [filter, setFilter] = useState<Filter>('open')
+  const [kept, setKept] = useState(NONE_KEPT)
+  const [side, open] = useSide()
+  const [to, setTo] = useState({ story: null as string | null, n: 0 })
+  const { act, errors, told } = useActs()
+  const listed = backlog?.filter(task => task.status !== 'proposed') ?? []
+  const fresh = useFresh(listed)
+  const known = stories ?? []
+  useAsked(props.asked, backlog, open)
+
+  const show = (next: Filter) => {
+    setFilter(next)
+    setKept(NONE_KEPT)
   }
-  return { card, at: opened?.at, open, close }
+  /** A task's change. Its row stays where it is till another filter is picked, whatever its state is now. */
+  const change = (id: string, back: string, what: BacklogTaskChange) => {
+    if (what.status) setKept(new Set([...kept, id]))
+    return act(id, back, () => onChange(id, what))
+  }
+  const onStory = (story: Story, what: { title?: string; closed?: boolean }, back: string) =>
+    act(
+      story.id,
+      back,
+      () => tree.onStory(story.id, what),
+      what.closed ? `“${story.title}” is closed. It is under All.` : '',
+    )
+  const newStory = async (title: string) => (await tree.onNewStory(title)).id
+  const addTo = (story: string | null) => {
+    setTo({ story, n: to.n + 1 })
+    open({ at: 'add', to: 'new-task-title' })
+  }
+  const at = 'key' in side ? side.key : side.at
+  const work = onWork && ((words: string) => void act(at, PANEL, () => onWork(words)))
+  const cards = cardsOf(listed, known, filter, kept)
+  const all = cardsOf(listed, known, 'all', NONE_KEPT)
+
+  return (
+    <section className="todo-half" aria-label="To-do">
+      <div className="wk-todo">
+        <div className="wk-todo-list">
+          {error && (
+            <div role="alert" className="alert">
+              The To-do list could not be read: {error}
+            </div>
+          )}
+          <Waiting backlog={backlog} onDecide={onDecide} onChange={onChange} />
+          <TodoHead
+            listed={listed}
+            words={backlog && sentence(listed, waitsOf(backlog).length)}
+            filter={filter}
+            onFilter={show}
+            onNewStory={() => open({ at: 'new-story', to: 'todo-story-title' })}
+          />
+          <p role="status" className="wk-told">
+            {told}
+          </p>
+          {Object.entries(errors).map(
+            ([id, said]) =>
+              // (A task's is on its row, what is open's in its panel: the rest is said here.)
+              id !== at &&
+              !listed.some(task => task.id === id) && (
+                <p key={id} role="alert" className="wk-refused">
+                  {said}
+                </p>
+              ),
+          )}
+          <Cards backlog={backlog} error={error} empty={all.length === 0} none={cards.length === 0} filter={filter}>
+            <StoryCards
+              cards={cards}
+              openTask={side.at === 'task' ? side.key : null}
+              isFresh={fresh.isFresh}
+              pushes={pushes}
+              errors={errors}
+              onTask={id => open({ at: 'task', key: id })}
+              onStory={key => open({ at: 'story', key })}
+              onAddTo={addTo}
+              onDone={task => void change(task.id, rowId(task.id), { status: 'done' })}
+              onMove={(task, what) => void change(task.id, rowId(task.id), what)}
+              onCloseStory={story => void onStory(story, { closed: true }, HEAD)}
+            />
+          </Cards>
+          <Declined backlog={backlog} onDecide={onDecide} />
+          <TodoNotes />
+        </div>
+        <Reading
+          {...props}
+          side={side}
+          open={open}
+          cards={cards}
+          all={all}
+          listed={listed}
+          errors={errors}
+          pushes={pushes}
+          choice={{ stories: known, onNewStory: newStory }}
+          change={(id, what) => change(id, PANEL, what)}
+          onDeleteTask={id => void act(id, PANEL, () => props.onDelete(id), 'Deleted.')}
+          onStoryChange={(story, what) => onStory(story, what, PANEL)}
+          onDeleteStory={story =>
+            void act(story.id, PANEL, () => tree.onDeleteStory(story.id), `“${story.title}” is deleted.`)
+          }
+          onNewStory={async title => {
+            let made: string | null = null
+            if (await act('new-story', PANEL, async () => void (made = await newStory(title)))) addTo(made)
+          }}
+          onWork={work}
+        >
+          <AddPanel
+            {...props}
+            hidden={side.at !== 'add'}
+            to={to}
+            stories={known}
+            onNewStory={newStory}
+            onAdd={async task => {
+              fresh.adding(task.title)
+              await onAdd(task)
+              if (filter === 'done') show('open')
+            }}
+          />
+        </Reading>
+      </div>
+    </section>
+  )
+}
+
+interface ReadingProps extends Pick<Props, 'backlog' | 'onOpen' | 'chats'> {
+  side: Side
+  open: (side: Side) => void
+  /** The cards as they are shown - a move goes past what is seen -, and every one of them. */
+  cards: Card[]
+  all: Card[]
+  listed: BacklogTask[]
+  errors: Record<string, string>
+  pushes: ReadonlySet<string>
+  choice: { stories: Story[]; onNewStory: (title: string) => Promise<string> }
+  change: (taskId: string, change: BacklogTaskChange) => Promise<boolean>
+  onDeleteTask: (taskId: string) => void
+  onStoryChange: (story: Story, change: { title?: string; closed?: boolean }) => Promise<boolean>
+  onDeleteStory: (story: Story) => void
+  onNewStory: (title: string) => Promise<void>
+  onWork?: (words: string) => void
+  /** Add to To-do: always there, hidden while something else is open. */
+  children: ReactNode
+}
+
+/** The right of To-do: what is open. Its Close and Esc - not one inside a form, which is the form's - go back to adding. */
+function Reading({ children, ...props }: ReadingProps) {
+  const { side, open, backlog, errors } = props
+  const key = 'key' in side ? side.key : side.at
+  const task = side.at === 'task' ? props.listed.find(one => one.id === key) : undefined
+  const card = side.at === 'story' ? props.all.find(one => one.key === key) : undefined
+  // Gone from under it - deleted, here or elsewhere: back to adding, the heading takes the focus.
+  const gone = 'key' in side && !!backlog && !task && !card
+  useEffect(() => {
+    if (gone) open({ at: 'add', to: HEAD })
+  }, [gone, open])
+  const adding = side.at === 'add' || gone
+  const close = () => open({ at: 'add', to: task ? rowId(key) : card ? cardId(key) : 'todo-new-story' })
+  return (
+    <aside
+      id={PANEL}
+      tabIndex={-1}
+      className={adding ? 'wk-side' : 'wk-side todo-panel'}
+      aria-labelledby={adding ? 'todo-add-title' : 'todo-panel-title'}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && !adding && !(event.target as Element).closest('form')) close()
+      }}
+    >
+      {children}
+      <Opened {...props} task={task} card={card} close={close} />
+      {!adding && errors[key] && (
+        <p role="alert" className="wk-refused">
+          {errors[key]}
+        </p>
+      )}
+    </aside>
+  )
+}
+
+/** The task or the story open, or a new one's title. */
+function Opened({
+  task,
+  card,
+  close,
+  ...props
+}: Omit<ReadingProps, 'children'> & { task?: BacklogTask; card?: Card; close: () => void }) {
+  // A task's change being typed is kept while something else is opened.
+  const [edits, setEdits] = useState<Record<string, Edit | null>>({})
+  const onTask = (id: string) => props.open({ at: 'task', key: id })
+  if (task)
+    return (
+      <TaskPanel
+        key={task.id}
+        task={task}
+        card={props.cards.find(one => one.shown.some(it => it.id === task.id))}
+        listed={props.listed}
+        pushes={props.pushes}
+        choice={props.choice}
+        edit={edits[task.id] ?? null}
+        onEdit={edit => setEdits(now => ({ ...now, [task.id]: edit }))}
+        onChange={what => props.change(task.id, what)}
+        onDelete={() => props.onDeleteTask(task.id)}
+        onOpen={props.onOpen}
+        onWork={props.onWork}
+        onTask={onTask}
+        onClose={close}
+      />
+    )
+  if (card)
+    return (
+      <StoryPanel
+        key={card.key}
+        card={card}
+        pushes={props.pushes}
+        chats={props.chats ?? {}}
+        onOpen={props.onOpen}
+        onStory={props.onStoryChange}
+        onDelete={props.onDeleteStory}
+        onWork={props.onWork}
+        onTask={onTask}
+        onClose={close}
+      />
+    )
+  if (props.side.at !== 'new-story') return null
+  return (
+    <>
+      <PanelHead title="New story" sub="A story holds the tasks and bugs that go on together." onClose={close} />
+      <TitleForm
+        id="todo-story-title"
+        label="New story’s title"
+        title=""
+        save="Create"
+        onSave={title => void props.onNewStory(title)}
+        onCancel={close}
+      />
+    </>
+  )
+}
+
+/** How the list stands, what of it is shown, and New story. */
+function TodoHead({
+  listed,
+  words,
+  filter,
+  onFilter,
+  onNewStory,
+}: {
+  listed: BacklogTask[]
+  words: string | null
+  filter: Filter
+  onFilter: (filter: Filter) => void
+  onNewStory: () => void
+}) {
+  const of = (name: string, one: Filter): [Filter, string] => [
+    one,
+    `${name} ${listed.filter(task => inFilter(task, one)).length}`,
+  ]
+  return (
+    <div className="wk-todo-head">
+      <h2 id={HEAD} tabIndex={-1}>
+        <span className={words ? 'visually-hidden' : undefined}>To-do{words && ':'}</span> {words}
+      </h2>
+      {words && (
+        <>
+          <Picks
+            label="Show tasks"
+            value={filter}
+            of={[of('Open', 'open'), of('Done', 'done'), of('All', 'all')]}
+            onPick={onFilter}
+          />
+          <span className="wk-acts">
+            <button id="todo-new-story" type="button" className="btn" onClick={onNewStory}>
+              New story
+            </button>
+            <Hint doc={GUIDE.todoStories}>
+              A story holds the tasks and bugs that go on together. A story is done only when you close it.
+            </Hint>
+          </span>
+        </>
+      )}
+    </div>
+  )
+}
+
+const NONE: Record<Filter, string> = { open: 'No task is open.', done: 'Nothing is done yet.', all: '' }
+
+/** The stories once the list is read; before, that it is being read; with nothing on it, how to start. */
+function Cards({
+  backlog,
+  error,
+  empty,
+  none,
+  filter,
+  children,
+}: Pick<Props, 'backlog' | 'error'> & { empty: boolean; none: boolean; filter: Filter; children: ReactNode }) {
+  if (!backlog) return !error && <p className="muted">Reading the To-do list…</p>
+  if (empty)
+    return (
+      <div className="wk-list wk-calm">
+        <b>No task yet</b>
+        <p>
+          A task is work for later. Write one under Add to To-do, or a rough note: the Hive keeper splits it into
+          stories and tasks.
+        </p>
+      </div>
+    )
+  return none ? <p className="muted">{NONE[filter]}</p> : children
 }
 
 /** How To-do is worked: in sight, never behind an ⓘ. */
 function TodoNotes() {
   return (
-    <>
-      <div className="muted memory-hint">
-        Nothing on this list starts by itself: tell the Orchestrator in a chat which tasks to work on. It reads this
-        list and changes it, marks what it works on, and you decide when each is done.{' '}
-        <Hint doc={GUIDE.todoInChat}>
-          The Orchestrator reads To-do with its tools, adds and changes tasks, and marks a task doing in the chat it
-          works on it in - that starts nothing by itself: it opens agents as for any message. A task that waits for
-          others (⋯, Waits for) says so to it. Going away? Say so in the chat - “do these two, I’m going” - and its
-          agents work on after its answer.
-        </Hint>
-      </div>
-    </>
+    <p className="muted wk-todo-foot">
+      Nothing here starts by itself: tell the Orchestrator in a chat what to work on.{' '}
+      <Hint doc={GUIDE.todoInChat}>
+        The Orchestrator reads To-do with its tools, adds and changes tasks, and marks a task doing in the chat it works
+        on it in - that starts nothing by itself: it opens agents as for any message. A task that waits for others
+        (Edit, Waits for) says so to it. Going away? Say so in the chat - “do these two, I’m going” - and its agents
+        work on after its answer.
+      </Hint>
+    </p>
   )
-}
-
-/**
- * The project's To-do (0.1.10: the Work page's To-do tab), kept like a Hive keeper would: each story a card - a cell for
- * each task - and the tasks of no story one more; a card opens its story's panel, with its tasks and all they can do;
- * nothing on it starts by itself: the user tells the Orchestrator which tasks to work on. Under the cards, a rough note the Hive keeper splits into tasks. What
- * waits for your word on the list is over it. `pushes`: the tasks whose push the night
- * parked for you.
- */
-export function BacklogPage({
-  backlog,
-  error,
-  drafter,
-  providers,
-  onAdd,
-  onDraft,
-  onPlan,
-  onAddTree,
-  onChange,
-  onDelete,
-  onDecide,
-  onOpen,
-  stories,
-  chats = {},
-  tree = NO_TREE,
-  asked,
-  pushes = NO_PUSH,
-  covered,
-}: Props & { asked?: TodoAsked | null; pushes?: Set<string>; covered?: boolean }) {
-  const [dragged, setDragged] = useState<BacklogTask | null>(null)
-  const listed = backlog?.filter(task => task.status !== 'proposed') ?? []
-  const view = useTreeView(listed, stories, tree.onNewStory)
-  const cards = cardsOf(view.rows)
-  const { card, at, open, close } = useOpened(cards, backlog !== null)
-  useAsked(asked, backlog ? cards : null, open)
-  /** All of a card's tasks, whatever the filter shows. */
-  const whole = (one: Card) => wholeOf(one, listed, view.stories)
-  /** A card's tasks, each with all it can do: its place, its notebook, its chat and ⋯. */
-  const rows = (one: Card) => (
-    <ol className="backlog-rows todo-tree" aria-label="Tasks">
-      {one.tasks.map(task => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          listed={listed}
-          above={view.beside(task, -1)}
-          below={view.beside(task, 1)}
-          dragged={dragged}
-          onDrag={setDragged}
-          onChange={onChange}
-          onDelete={onDelete}
-          onOpen={onOpen}
-          choice={view.choice}
-        />
-      ))}
-    </ol>
-  )
-  return (
-    <section className="todo-half" aria-labelledby="todo-head">
-      <h2 id="todo-head" tabIndex={-1}>
-        To-do{' '}
-        <span className="muted ready-count">
-          {view.stories.length > 0 && `${count(view.stories.length, 'story', 'stories')}, `}
-          {count(listed.length, 'task')}
-        </span>
-      </h2>
-      {error && (
-        <div role="alert" className="alert">
-          The To-do list could not be read: {error}
-        </div>
-      )}
-      <Waiting backlog={backlog} onDecide={onDecide} onChange={onChange} onOpen={onOpen} />
-      <TodoBar filter={view.filter} onFilter={view.setFilter} />
-      <AddTask onAdd={onAdd} {...view.choice} />
-      <Cards backlog={backlog} error={error} empty={view.empty}>
-        <StoryCards
-          cards={cards}
-          whole={whole}
-          openKey={card?.key ?? null}
-          onOpen={key => (key ? open(key) : close())}
-          pushes={pushes}
-        />
-      </Cards>
-      <Declined backlog={backlog} onDecide={onDecide} />
-      {(onDraft || onPlan) && (
-        <HiveNote onDraft={onDraft} onPlan={onPlan} onAddTree={onAddTree} providers={providers} drafter={drafter} />
-      )}
-      {cards.length > 0 && <CellLegend />}
-      <TodoNotes />
-      {card && (
-        <StoryPanel
-          key={card.key}
-          card={card}
-          all={whole(card)}
-          at={at}
-          listed={listed}
-          chats={chats}
-          actions={tree}
-          onOpenChat={onOpen}
-          onClose={close}
-          covered={covered}
-        >
-          {rows(card)}
-        </StoryPanel>
-      )}
-    </section>
-  )
-}
-
-const NO_PUSH = new Set<string>()
-
-/** The cards once the list is read; before, that it is being read; with nothing on it, how to start. */
-function Cards({
-  backlog,
-  error,
-  empty,
-  children,
-}: {
-  backlog: BacklogTask[] | null
-  error: string | null
-  empty: boolean
-  children: ReactNode
-}) {
-  if (!backlog) return !error && <p className="muted">Reading the To-do list…</p>
-  if (empty)
-    return (
-      <p className="muted hive-empty">
-        No task yet. A task is work for later: type its title in “Add a task” above, or write a rough note below and the
-        Hive keeper splits it into stories and tasks.
-      </p>
-    )
-  return children
 }

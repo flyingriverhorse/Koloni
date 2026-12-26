@@ -1,124 +1,86 @@
-import { useState } from 'react'
 import type { BacklogTask, Story } from '../api/types'
 
 /** A task the Scout proposed and the Orchestrator said no to at Full auto: under "Decided for you" in its chat, not waiting. */
 export const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.lead === 'no'
 
-/** The To-do page's filters (0.1.8): every task, those to do, those at work, those done. */
-export type Filter = 'all' | 'todo' | 'running' | 'done'
+/** An agent's done of a task (change_task, 0.2.0) while it stands: who said so, and the evidence it gave. */
+export const agentDone = (task: BacklogTask) => (task.status === 'done' ? task.po?.done : null)
 
-/** Whether a task is under a filter: to do (or stuck), at work (doing, "done?"), or done. */
-export function inFilter(task: BacklogTask, filter: Filter): boolean {
-  if (filter === 'todo') return task.status === 'todo' || task.status === 'blocked'
-  if (filter === 'running') return task.status === 'doing' || task.status === 'review'
-  if (filter === 'done') return task.status === 'done'
-  return true
-}
+/** Whether a task is done by the user's word: an agent's done is a record, which waits for it. */
+export const isDone = (task: BacklogTask) => task.status === 'done' && !agentDone(task)
 
-/** One row of the To-do tree: a story, a task or bug, or the heading of the tasks of no story. */
-export type TreeRow =
-  | { kind: 'story'; story: Story }
-  | { kind: 'task'; task: BacklogTask; depth: 0 | 1 }
-  | { kind: 'section'; title: 'Without a story' }
+/** Whether a task waits for the user's Done. One at "done?" whose work is not in the project yet is taken in first. */
+export const asksDone = (task: BacklogTask) => !!agentDone(task) || (task.status === 'review' && !task.not_in)
+
+/** What To-do shows: the tasks still open, those done, or every one. */
+export type Filter = 'open' | 'done' | 'all'
+
+export const inFilter = (task: BacklogTask, filter: Filter) => filter === 'all' || isDone(task) === (filter === 'done')
 
 const RANK: Record<BacklogTask['priority'], number> = { high: 0, normal: 1, low: 2 }
 /** Tasks in the To-do list's order: by priority, then by their place. */
 export const inOrder = (tasks: BacklogTask[]) =>
   [...tasks].sort((a, b) => RANK[a.priority] - RANK[b.priority] || a.position - b.position)
-const byPosition = <T extends { position: number }>(rows: T[]) => [...rows].sort((a, b) => a.position - b.position)
 
-/** Whether a story with none of its tasks left under a filter is shown for its own state. */
-const storyIn = (state: Story['state'], filter: Filter) =>
-  filter === 'all' ||
-  (filter === 'todo' && (state === 'todo' || state === 'stuck')) ||
-  // (done? waits for your word: it is still running, not done)
-  (filter === 'running' && (state === 'running' || state === 'done?')) ||
-  (filter === 'done' && state === 'done')
-
-/**
- * The To-do list as a tree: the stories in their order, each with its tasks (priority, then place); last "Without a
- * story" and the tasks of no story. Proposals are not in it (they wait for your word above), nor a story an agent
- * opened that holds only proposals; under a filter, a story with no task left is shown only where its own state is
- * under it. 0.1.10: no goal level - a story a goal holds (made before) stands at the top like any other.
- */
-export function treeOf(tasks: BacklogTask[], stories: Story[], filter: Filter): TreeRow[] {
-  const listed = tasks.filter(task => task.status !== 'proposed')
-  const shown = stories.filter(story => story.created_by !== 'agent' || listed.some(t => t.story_id === story.id))
-  const ids = new Set(shown.map(story => story.id))
-  // (A task of a story not shown - gone since the list was read - stands with those of no story.)
-  const of = (story: string | null) =>
-    inOrder(listed.filter(task => (task.story_id && ids.has(task.story_id) ? task.story_id : null) === story))
-  const rows = byPosition(shown).flatMap((story): TreeRow[] => {
-    const own = of(story.id).filter(task => inFilter(task, filter))
-    if (!own.length && !storyIn(story.state, filter)) return []
-    return [{ kind: 'story', story }, ...own.map(task => ({ kind: 'task' as const, task, depth: 1 as const }))]
-  })
-  const loose = of(null).filter(task => inFilter(task, filter))
-  // (A list with nothing shown over them is a plain list: no heading.)
-  if (loose.length && rows.length) rows.push({ kind: 'section', title: 'Without a story' })
-  return [...rows, ...loose.map(task => ({ kind: 'task' as const, task, depth: 0 as const }))]
-}
-
-/** A card of To-do (0.1.10): a story and its tasks shown, or the tasks of no story (`story` null). */
+/** A card of To-do: a story, or the tasks of no story (`story` null) - all of its tasks, and those shown. */
 export interface Card {
   key: string
   story: Story | null
-  tasks: BacklogTask[]
+  all: BacklogTask[]
+  shown: BacklogTask[]
 }
 
-/** The tree as cards: each story with the tasks under it, then one card of the tasks of no story, where there are any. */
-export function cardsOf(rows: TreeRow[]): Card[] {
-  const cards: Card[] = []
-  for (const row of rows) {
-    if (row.kind === 'story') cards.push({ key: row.story.id, story: row.story, tasks: [] })
-    else if (row.kind === 'task' && row.depth === 1) cards.at(-1)?.tasks.push(row.task)
-    else if (row.kind === 'task') {
-      if (cards.at(-1)?.story !== null) cards.push({ key: 'none', story: null, tasks: [] })
-      cards.at(-1)!.tasks.push(row.task)
-    }
-  }
-  return cards
-}
+/** The card of the tasks of no story. */
+export const LOOSE = 'none'
 
 /**
- * All of a card's tasks, whatever a filter shows: a story's, or - the last card - those of no story or of a story not
- * known (gone since the list was read), as the tree has them. `stories`: every story of the project, shown or not.
+ * To-do's cards: the open stories in their order, then the tasks of no story, then the closed stories. A story no task
+ * of which is shown stands under Open while it is open - it is empty, or waits to be closed -, else under All only.
+ * Proposals are in none (they wait for your word above), nor is a story an agent opened that holds only those.
+ * `kept`: tasks whose state was set just now: they stay in sight until another filter is picked.
  */
-export function wholeOf(card: Card, listed: BacklogTask[], stories: Story[]): BacklogTask[] {
-  const known = new Set(stories.map(story => story.id))
-  return listed.filter(task =>
-    card.story ? task.story_id === card.story.id : !task.story_id || !known.has(task.story_id),
+export function cardsOf(tasks: BacklogTask[], stories: Story[], filter: Filter, kept: ReadonlySet<string>): Card[] {
+  const listed = inOrder(tasks.filter(task => task.status !== 'proposed'))
+  const known = [...stories]
+    .filter(story => story.created_by !== 'agent' || listed.some(task => task.story_id === story.id))
+    .sort((a, b) => a.position - b.position)
+  const ids = new Set(known.map(story => story.id))
+  const card = (story: Story | null): Card => {
+    // (A task of a story not known - gone since the list was read - stands with those of no story.)
+    const all = listed.filter(
+      task => (task.story_id && ids.has(task.story_id) ? task.story_id : null) === (story?.id ?? null),
+    )
+    return {
+      key: story?.id ?? LOOSE,
+      story,
+      all,
+      shown: all.filter(task => kept.has(task.id) || inFilter(task, filter)),
+    }
+  }
+  const closed = (story: Story) => story.state === 'done'
+  const loose = card(null)
+  return [
+    ...known.filter(story => !closed(story)).map(card),
+    ...(loose.shown.length > 0 ? [loose] : []),
+    ...known.filter(closed).map(card),
+  ].filter(
+    one => one.shown.length > 0 || filter === 'all' || (filter === 'open' && one.story !== null && !closed(one.story)),
   )
 }
 
-/** A card's button, by its key: where the focus goes back when its panel closes. */
-export const cardId = (key: string) => `todo-card-${key}`
-
-/**
- * The tree as the page shows it: its filter, its rows, each task's neighbours a move goes past (of its story and its priority), and a new story made for a task's form.
- */
-export function useTreeView(
-  listed: BacklogTask[],
-  stories: Story[] | null | undefined,
-  onNewStory: (title: string) => Promise<Story>,
-) {
-  const [filter, setFilter] = useState<Filter>('all')
-  const own = { stories: stories ?? [] }
-  const rows = treeOf(listed, own.stories, filter)
-  const shown = rows.flatMap(row => (row.kind === 'task' ? [row.task] : []))
-  const beside = (task: BacklogTask, by: -1 | 1) => {
-    const mine = shown.filter(one => one.story_id === task.story_id)
-    const next = mine[mine.indexOf(task) + by]
-    return next && next.priority === task.priority ? next : undefined
-  }
-  return {
-    ...own,
-    filter,
-    setFilter,
-    rows,
-    beside,
-    // (Nothing at all yet - no task or story: the page says how to start.)
-    empty: filter === 'all' && rows.length === 0,
-    choice: { stories: own.stories, onNewStory: async (title: string) => (await onNewStory(title)).id },
-  }
+/** The task beside this one in its card that a move goes past: of its priority, as the list is by priority first. */
+export function beside(card: Card | undefined, task: BacklogTask, by: -1 | 1): BacklogTask | undefined {
+  const at = card ? card.shown.findIndex(one => one.id === task.id) : -1
+  const next = at < 0 ? undefined : card?.shown[at + by]
+  return next?.priority === task.priority ? next : undefined
 }
+
+/** Whether a story may be closed: each of its tasks (proposals left out) done - one at "done?" waits for your word first. */
+export const closable = ({ story, all }: Card) =>
+  story?.state === 'done?' && all.length > 0 && all.every(task => task.status === 'done')
+
+/** To-do's right: what is open. */
+export const PANEL = 'todo-side'
+/** An opened thing's own element, where the focus goes back as it closes. */
+export const cardId = (key: string) => `todo-card-${key}`
+export const rowId = (taskId: string) => `todo-task-${taskId}`

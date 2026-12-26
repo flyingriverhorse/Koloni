@@ -7,7 +7,7 @@ import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
-import { declined } from './backlog/tree'
+import { declined, isDone } from './backlog/tree'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
@@ -187,7 +187,6 @@ export function App() {
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
   const readyChats = useApp(s => s.readyChats)
-  const readyTab = useApp(s => s.readyTab)
   const [view, setView] = useState<View>('canvas')
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
   const [settingsWanted, setSettingsOpen] = useState(false)
@@ -758,7 +757,7 @@ export function App() {
       todo={todoHalf()}
       covered={settingsOpen}
       // (Its tab's count: the tasks not done, once the list is read - and the proposals that wait there.)
-      todoOpen={project && backlog ? backlog.filter(task => task.status !== 'done' && !declined(task)).length : null}
+      todoOpen={project && backlog ? backlog.filter(task => !isDone(task) && !declined(task)).length : null}
     />
   )
   /** To-do, Work's second tab (0.1.10). */
@@ -774,9 +773,6 @@ export function App() {
       <BacklogPage
         key={project.id}
         asked={todoAsked}
-        // (The settings over it, or the other tab shown: a narrow window's story leaves the rail, the top bar and
-        // the tabs within reach.)
-        covered={settingsOpen || readyTab !== 'todo'}
         backlog={backlog}
         error={backlogError}
         drafter={drafter}
@@ -800,7 +796,14 @@ export function App() {
         }}
         stories={stories}
         chats={Object.fromEntries(chatList.map(chat => [chat.id, chat.title]))}
-        projectId={project.id}
+        onWork={async words => {
+          const id = await useApp.getState().newConversation(project.id)
+          // (Words To-do put there, not typed: marked so, and sent only as the user sends them.)
+          useApp.getState().setDraft(id, words)
+          useApp.getState().showChatTab('Chat', true)
+          setView('canvas')
+          requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer-input')?.focus())
+        }}
         tree={{
           onStory: useApp.getState().changeStory,
           onDeleteStory: useApp.getState().deleteStory,

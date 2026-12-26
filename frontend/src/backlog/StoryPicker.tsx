@@ -10,68 +10,91 @@ interface Props {
   stories: Story[]
   onChange: (storyId: string | null) => void
   /** A new story of this title, made now: its id. Throws ApiError. */
-  onNew: (title: string) => Promise<string>
+  onNewStory: (title: string) => Promise<string>
 }
 
-/** A task's story (0.1.8): none, one of the project's, or "New story…" - its title typed here, then Enter. */
-export function StoryPicker({ id, value, stories, onChange, onNew }: Props) {
+/** The story a task goes to: the one chosen, or none where it is gone or closed since. */
+export const goesTo = (value: string | null | undefined, stories: Story[]) =>
+  stories.find(story => story.id === value && story.state !== 'done')?.id ?? null
+
+/** A task's story: none, an open one of the project's (or its own), or "New story…" - its title typed here, then Enter. */
+export function StoryPicker({ id, value, stories, onChange, onNewStory }: Props) {
   const [naming, setNaming] = useState(false)
   const [title, setTitle] = useState('')
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // (The list comes back where the title was typed: it takes the focus.)
+  const [back, setBack] = useState(false)
+  const leave = () => {
+    setNaming(false)
+    setTitle('')
+    setError(null)
+    setBack(true)
+  }
   const make = async () => {
-    if (!title.trim()) return
+    if (!title.trim() || busy) return
+    setBusy(true)
     try {
-      onChange(await onNew(title.trim()))
-      setNaming(false)
-      setTitle('')
-      setError(null)
+      onChange(await onNewStory(title.trim()))
+      leave()
     } catch (err) {
       setError(errorText(err))
+    } finally {
+      setBusy(false)
     }
   }
   return (
-    <div className="field">
-      <label htmlFor={naming ? `${id}-new-story` : `${id}-story`}>{naming ? 'New story’s title' : 'Story'}</label>
+    <div className="wk-story-pick">
       {naming ? (
-        <input
-          id={`${id}-new-story`}
-          className="input"
-          autoFocus
-          maxLength={200}
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          // (In a task's form: Enter makes the story, never sends the form; Esc goes back to the list.)
-          onKeyDown={e => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              void make()
-            }
-            if (e.key === 'Escape') {
-              e.stopPropagation()
-              setNaming(false)
-            }
-          }}
-        />
+        <>
+          <input
+            id={id}
+            className="input"
+            aria-label="New story’s title"
+            placeholder="New story’s title"
+            autoFocus
+            maxLength={200}
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            // (In a task's form: Enter makes the story, never sends the form; Esc goes back to the list.)
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void make()
+              }
+              if (e.key === 'Escape') {
+                e.stopPropagation()
+                leave()
+              }
+            }}
+          />
+          <button type="button" className="btn" onClick={() => void make()}>
+            Create
+          </button>
+        </>
       ) : (
         <select
-          id={`${id}-story`}
+          id={id}
           className="input"
+          autoFocus={back}
           value={value ?? ''}
           onChange={e => (e.target.value === NEW ? setNaming(true) : onChange(e.target.value || null))}
         >
-          <option value="">None</option>
-          {stories.map(story => (
-            <option key={story.id} value={story.id}>
-              {story.title}
-            </option>
-          ))}
+          <option value="">Without a story</option>
+          {stories
+            .filter(story => story.state !== 'done' || story.id === value)
+            .map(story => (
+              <option key={story.id} value={story.id}>
+                {story.title}
+              </option>
+            ))}
           <option value={NEW}>New story…</option>
         </select>
       )}
       {error && (
-        <div role="alert" className="alert">
+        <p role="alert" className="wk-refused">
           {error}
-        </div>
+        </p>
       )}
     </div>
   )

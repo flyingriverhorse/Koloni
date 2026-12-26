@@ -1,124 +1,221 @@
-import { X } from '@phosphor-icons/react'
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
-import type { BacklogTask, Story } from '../api/types'
-import { useAsk } from '../memory/useAsk'
-import { CELL, STANDS_WORD, type Stands, taskStands } from '../ready/cells'
+import { Plus } from '@phosphor-icons/react'
+import { type DragEvent, useState } from 'react'
+import type { BacklogTask, BacklogTaskChange, Story } from '../api/types'
+import { ordersSaid } from '../memory/memoryText'
+import { CELL, type Stands } from '../ready/cells'
+import { Line } from '../ready/Line'
 import { Cell } from '../shell/Cell'
 import { NotebookNotes } from './Notebook'
-import { Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
-import { type Card, cardId } from './tree'
+import { TaskList, standsOn } from './TaskPanel'
+import { Deleting, PanelHead, TitleForm } from './TodoParts'
+import { agentDone, asksDone, type Card, cardId, closable, isDone, rowId } from './tree'
 
-/** The panel's element: what an open card controls. */
-const PANEL = 'todo-panel'
-const titleOf = (card: Card) => card.story?.title ?? 'Without a story'
+export const titleOf = (card: Card) => card.story?.title ?? 'Without a story'
+const doneOf = (card: Card) => card.all.filter(isDone).length
 
-/** Each task of a card as it stands, and its word; `pushes`: the tasks whose push the night parked for you. */
-const standsOf = (card: Card, pushes: Set<string>) =>
-  card.tasks.map(task => ({ task, said: taskStands(task, pushes.has(task.id)) }))
+/** A row's second line, only where something is asked or wrong; the rest of a task is in its panel. */
+function whyOf(task: BacklogTask): string | null {
+  const said = [
+    agentDone(task) ? 'An agent says it is done' : asksDone(task) && 'It waits for your Done',
+    task.not_in && 'Its work is not in the project yet: take it in or discard it in its chat',
+    task.status === 'blocked' && task.assessment,
+    task.po?.injection?.length && ordersSaid(task.po.injection),
+  ].filter(Boolean)
+  return said.length ? said.join('. ') : null
+}
+
+export interface CardsProps {
+  cards: Card[]
+  /** The task open at the right, and one added just now: honey for a moment. */
+  openTask: string | null
+  isFresh: (task: BacklogTask) => boolean
+  pushes: ReadonlySet<string>
+  errors: Record<string, string>
+  onTask: (taskId: string) => void
+  onStory: (key: string) => void
+  /** A story's +: the next task goes to it. */
+  onAddTo: (story: string | null) => void
+  onDone: (task: BacklogTask) => void
+  onMove: (task: BacklogTask, change: BacklogTaskChange) => void
+  onCloseStory: (story: Story) => void
+}
+
+/** What a task becomes, dropped on another: it takes its place, its priority - the list is by priority first - and story. */
+function droppedOn(task: BacklogTask, on: BacklogTask): BacklogTaskChange {
+  const past = task.story_id === on.story_id && task.priority === on.priority && task.position < on.position
+  return {
+    position: past ? on.position + 1 : on.position,
+    priority: on.priority,
+    ...(task.story_id !== on.story_id && { story_id: on.story_id }),
+  }
+}
 
 /**
- * A story as a card (0.1.10): its name, how many of all its tasks are done (`all`: a filter shows some), a cell for each
- * task shown - a row of honeycomb - and those tasks, each with its cell and how it stands. The card is one button: it
- * opens the story's panel. Its name says the story and its count; its tasks, each with its word, describe it.
+ * Dragging a task (by mouse; from the keyboard, its panel's Move up and Move down, and its story in Edit): on another
+ * task it takes that one's place, on a story it goes into it. A closed story takes none.
+ * shortcut: Firefox starts no drag on a button, only beside it on the row; give the row a grip if that is missed.
  */
-function StoryCard({
-  card,
-  all,
-  open,
-  onOpen,
-  pushes,
-}: {
-  card: Card
-  all: BacklogTask[]
-  open: boolean
-  onOpen: () => void
-  pushes: Set<string>
-}) {
-  const done = all.filter(task => task.status === 'done').length
-  const stands = standsOf(card, pushes)
+function useDrag(onMove: CardsProps['onMove']) {
+  const [task, setTask] = useState<BacklogTask | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const end = () => {
+    setTask(null)
+    setOver(null)
+  }
+  const drop = (at: string, takes: boolean, change: () => BacklogTaskChange) => ({
+    onDragOver: (event: DragEvent) => {
+      if (!task) return
+      event.stopPropagation()
+      if (takes) event.preventDefault()
+      setOver(takes ? at : null)
+    },
+    onDrop: (event: DragEvent) => {
+      if (!task) return
+      event.stopPropagation()
+      event.preventDefault()
+      if (takes) onMove(task, change())
+      end()
+    },
+    'data-over': (over === at && !!task) || undefined,
+  })
+  return {
+    row: (one: BacklogTask, card: Card) => ({
+      draggable: true,
+      onDragStart: (event: DragEvent) => {
+        event.dataTransfer.effectAllowed = 'move'
+        setTask(one)
+      },
+      onDragEnd: end,
+      ...drop(one.id, one.id !== task?.id && card.story?.state !== 'done', () => droppedOn(task!, one)),
+    }),
+    card: (card: Card) =>
+      drop(card.key, card.story?.state !== 'done' && !card.all.some(one => one.id === task?.id), () => ({
+        story_id: card.story?.id ?? null,
+      })),
+  }
+}
+
+/** To-do's stories, each a plain list of its tasks, and the tasks of no story as one more. */
+export function StoryCards(props: CardsProps) {
+  const drag = useDrag(props.onMove)
+  return (
+    <div className="wk-stories">
+      <ul aria-label="Stories">
+        {props.cards.map(card => (
+          <li key={card.key} className="wk-list wk-story" {...drag.card(card)}>
+            <CardHead card={card} {...props} />
+            {card.shown.length > 0 && (
+              <ul aria-label={`Tasks of ${titleOf(card)}`}>
+                {card.shown.map(task => (
+                  <TaskLine key={task.id} task={task} drag={drag.row(task, card)} {...props} />
+                ))}
+              </ul>
+            )}
+            <CardFoot card={card} onCloseStory={props.onCloseStory} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** A card's head: its name, how many of all its tasks are done, a small cell for each, and +. */
+function CardHead({ card, pushes, onStory, onAddTo }: { card: Card } & CardsProps) {
   const title = titleOf(card)
-  const id = cardId(card.key)
+  const said = card.all.length > 0 ? `${doneOf(card)} of ${card.all.length} done` : ''
   return (
-    <li>
-      <button
-        id={id}
-        type="button"
-        className="todo-card"
-        aria-expanded={open}
-        aria-controls={open ? PANEL : undefined}
-        aria-label={`${title}: ${done} of ${all.length} done`}
-        aria-describedby={`${id}-tasks`}
-        onClick={onOpen}
-      >
-        <span className="todo-card-line">
-          <span className="todo-card-name">{title}</span>
-          <span className="muted">
-            {done} / {all.length}
-          </span>
+    <header>
+      <h3>
+        <button
+          id={cardId(card.key)}
+          type="button"
+          aria-label={said ? `${title}: ${said}` : title}
+          onClick={() => onStory(card.key)}
+        >
+          {title}
+        </button>
+      </h3>
+      <span>{said}</span>
+      {/* (A row of cells says little past a dozen: the count does.) */}
+      {card.all.length <= 12 && (
+        <span className="wk-minis" aria-hidden="true">
+          {card.all.map(task => {
+            const [stands, word] = standsOn(task, pushes.has(task.id))
+            return <Cell key={task.id} {...CELL[stands]} label={`${task.title}: ${word}`} hidden />
+          })}
         </span>
-        <span className="cell-comb">
-          {stands.map(({ task, said: [state, word] }) => (
-            <Cell key={task.id} {...CELL[state]} label={`${task.title}: ${word}`} big hidden />
-          ))}
-        </span>
-        <span id={`${id}-tasks`} className="todo-card-tasks">
-          {stands.length === 0 && <span className="muted">No task yet</span>}
-          {stands.map(({ task, said: [state, word] }) => (
-            <span key={task.id} className="todo-card-task">
-              <Cell {...CELL[state]} label={word} hidden />
-              <span className="todo-card-title">{task.title}</span>
-              {/* (Said apart to a screen reader: "title: word;", as the eye sees them apart.) */}
-              <span className="visually-hidden">:</span>{' '}
-              <span className={`todo-card-state todo-is-${state}`}>{word}</span>
-              <span className="visually-hidden">;</span>{' '}
-            </span>
-          ))}
-        </span>
-      </button>
-    </li>
+      )}
+      {card.story?.state !== 'done' && (
+        <button
+          type="button"
+          className="icon-btn"
+          title="Add a task"
+          aria-label={card.story ? `Add a task to ${title}` : 'Add a task without a story'}
+          onClick={() => onAddTo(card.story?.id ?? null)}
+        >
+          <Plus size={15} />
+        </button>
+      )}
+    </header>
   )
 }
 
-/** To-do's stories as cards, and its tasks of no story as one more; one open at a time. `whole`: all of a card's tasks,
- *  whatever a filter shows - what it counts. */
-export function StoryCards({
-  cards,
-  whole,
-  openKey,
-  onOpen,
+function TaskLine({
+  task,
+  drag,
+  openTask,
+  isFresh,
   pushes,
-}: {
-  cards: Card[]
-  whole: (card: Card) => BacklogTask[]
-  openKey: string | null
-  onOpen: (key: string | null) => void
-  pushes: Set<string>
-}) {
+  errors,
+  onTask,
+  onDone,
+}: { task: BacklogTask; drag: object } & CardsProps) {
+  const [stands, word] = standsOn(task, pushes.has(task.id))
+  const marks = [...(task.priority === 'high' ? ['High'] : []), ...(task.kind === 'bug' ? ['Bug'] : [])]
   return (
-    <ul className="todo-cards" aria-label="Stories">
-      {cards.map(card => (
-        <StoryCard
-          key={card.key}
-          card={card}
-          all={whole(card)}
-          open={openKey === card.key}
-          onOpen={() => onOpen(openKey === card.key ? null : card.key)}
-          pushes={pushes}
-        />
-      ))}
-    </ul>
+    <Line
+      {...drag}
+      id={rowId(task.id)}
+      aria-label={task.title}
+      data-fresh={isFresh(task) || undefined}
+      stands={stands}
+      word={word}
+      quiet={stands === 'queued' || asksDone(task)}
+      what={task.title}
+      marks={marks}
+      why={whyOf(task)}
+      open={openTask === task.id}
+      beside
+      onOpen={() => onTask(task.id)}
+      error={openTask === task.id ? null : errors[task.id]}
+      button={
+        asksDone(task) && (
+          <button
+            type="button"
+            className="btn btn-small btn-primary"
+            aria-label={`Done · ${task.title}`}
+            onClick={() => onDone(task)}
+          >
+            Done
+          </button>
+        )
+      }
+    />
   )
 }
 
-/** What the cells mean, once, under the cards: each cell with its word - the word is what a screen reader says. */
-export function CellLegend() {
+/** Under a card's tasks: that it has none, or that all are done and the story may be closed. */
+function CardFoot({ card, onCloseStory }: { card: Card; onCloseStory: CardsProps['onCloseStory'] }) {
+  const { story, all, shown } = card
+  if (all.length === 0) return <p className="wk-quiet">No task yet.</p>
+  if (!story || story.state === 'done' || !all.every(isDone)) return null
+  if (!closable(card)) return shown.length === 0 ? <p className="wk-quiet">All done.</p> : null
   return (
-    <p className="cell-legend">
-      {(Object.keys(STANDS_WORD) as Stands[]).map(state => (
-        <span key={state}>
-          <Cell {...CELL[state]} label={STANDS_WORD[state]} hidden /> {STANDS_WORD[state]}
-        </span>
-      ))}
+    <p className="wk-quiet">
+      All done.{' '}
+      <button type="button" className="usage-open" onClick={() => onCloseStory(story)}>
+        Close story
+      </button>
     </p>
   )
 }
@@ -128,248 +225,159 @@ const chatOf = (tasks: BacklogTask[]) =>
   (tasks.find(task => task.status === 'doing' && task.conversation_id) ?? tasks.findLast(task => task.conversation_id))
     ?.conversation_id ?? null
 
-/** A story's facts, from the record: its chat, how it stands. */
-function Facts({ story, tasks, chats }: { story: Story; tasks: BacklogTask[]; chats: Record<string, string> }) {
-  const chat = chatOf(tasks)
-  const done = tasks.filter(task => task.status === 'done').length
-  return (
-    <dl className="todo-facts">
-      {chat && chats[chat] && (
-        <>
-          <dt>Chat</dt>
-          <dd>“{chats[chat]}”</dd>
-        </>
-      )}
-      <dt>State</dt>
-      <dd>
-        {STATE_WORD[story.state]}, {done} of {tasks.length} tasks done
-      </dd>
-    </dl>
-  )
-}
-
-/** A story's own buttons: Open its chat, Close story (or Open it again), and ⋯ for Rename and Delete.
- *  `tasks`: all of its tasks, whatever a filter shows. */
-function StoryActs({
-  story,
-  tasks,
-  listed,
-  actions,
-  onOpenChat,
-}: {
-  story: Story
-  tasks: BacklogTask[]
-  listed: BacklogTask[]
-  actions: TreeActions
-  onOpenChat: (conversationId: string) => void
-}) {
-  const { busy, error, ask } = useAsk()
-  const menu = `story-${story.id}-more`
-  const { doing, setDoing, done: back } = useDoing(menu)
-  const chat = chatOf(tasks)
-  const close = (closed: boolean) => void ask(() => actions.onStory(story.id, { closed }))
-  return (
-    <div className="todo-panel-acts">
-      {doing === 'rename' && (
-        <Rename
-          id={`story-${story.id}-name`}
-          title={story.title}
-          onSave={title => void ask(() => actions.onStory(story.id, { title })).then(ok => ok && back())}
-          onCancel={back}
-        />
-      )}
-      {chat && (
-        <button type="button" className="btn btn-small btn-primary" onClick={() => onOpenChat(chat)}>
-          Open its chat
-        </button>
-      )}
-      {closable(story, listed) && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => close(true)}>
-          Close story
-        </button>
-      )}
-      {story.state === 'done' && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => close(false)}>
-          Open it again
-        </button>
-      )}
-      {doing === 'delete' ? (
-        <Deleting
-          title={story.title}
-          busy={busy}
-          onDelete={() => void ask(() => actions.onDeleteStory(story.id))}
-          onKeep={back}
-        />
-      ) : (
-        <RowMenu
-          id={menu}
-          name={story.title}
-          items={[
-            ['Rename', () => setDoing('rename')],
-            ['Delete', () => setDoing('delete')],
-          ]}
-        />
-      )}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** A narrow window: there the panel takes the window, a modal. */
-const NARROW = '(max-width: 980px)'
-
-/** Whether the window is narrow now - and again as it is resized. */
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => window.matchMedia?.(NARROW).matches ?? false)
-  useEffect(() => {
-    const query = window.matchMedia?.(NARROW)
-    const heard = () => setNarrow(query?.matches ?? false)
-    query?.addEventListener?.('change', heard)
-    return () => query?.removeEventListener?.('change', heard)
-  }, [])
-  return narrow
-}
-
-/**
- * While the panel is open, what it lies over cannot be reached: the rest of To-do (its cards to its dock) is inert -
- * and, `modal` (a narrow window, the panel the window's), everything else on the page too. What comes into To-do after
- * it opened - a draft's tree, the tasks the Orchestrator turned down - is made inert as it comes; not what opens over
- * the page meanwhile (Ctrl+K, the folder browser), which must be reached. As it closes only what
- * it made inert is put back.
- */
-function useInertAround(box: RefObject<HTMLElement | null>, modal: boolean) {
-  useEffect(() => {
-    const panel = box.current
-    if (!panel) return
-    // Each parent whose children but one are shut, and that one: the panel, then (modal) each of its ancestors.
-    const around: [Element | null, Element][] = [[panel.parentElement, panel]]
-    for (let at = panel.parentElement; modal && at && at !== document.body; at = at.parentElement)
-      around.push([at.parentElement, at])
-    const made = new Set<Element>()
-    const shut = (levels: typeof around) => {
-      for (const [parent, keep] of levels)
-        for (const one of Array.from(parent?.children ?? []))
-          if (one !== keep && !one.hasAttribute('inert')) {
-            one.setAttribute('inert', '')
-            made.add(one)
-          }
-    }
-    shut(around)
-    const watch = new MutationObserver(() => shut(around.slice(0, 1)))
-    if (panel.parentElement) watch.observe(panel.parentElement, { childList: true })
-    return () => {
-      watch.disconnect()
-      made.forEach(one => one.removeAttribute('inert'))
-    }
-  }, [box, modal])
-}
-
-/** The panel's elements a Tab goes to, in order. */
-const tabbable = (box: HTMLElement) =>
-  Array.from(
-    box.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
-  ).filter(one => !one.matches(':disabled') && !one.closest('[inert], [hidden]'))
-
-/** A modal's Tab goes round within it: from its last element to its first, and back with Shift+Tab. */
-function keepTab(event: KeyboardEvent, box: HTMLElement) {
-  const all = tabbable(box)
-  const [first, last] = [all[0], all.at(-1)]
-  const at = document.activeElement
-  if (!first || !last) return
-  if (event.shiftKey && (at === first || at === box)) {
-    event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && at === last) {
-    event.preventDefault()
-    first.focus()
-  }
+const STATE: Record<Story['state'], [Stands, string]> = {
+  done: ['done', 'done'],
+  running: ['running', 'running'],
+  todo: ['queued', 'to do'],
+  stuck: ['stuck', 'stuck'],
+  'done?': ['yours', 'done?'],
 }
 
 interface PanelProps {
   card: Card
-  /** All of its tasks, whatever a filter shows: its facts and buttons are of the whole story. */
-  all: BacklogTask[]
-  /** The task it was opened at: its row takes the focus, in view. */
-  at?: string
-  /** Every task on To-do (proposals left out): whether the story may be closed. */
-  listed: BacklogTask[]
+  pushes: ReadonlySet<string>
   chats: Record<string, string>
-  actions: TreeActions
-  onOpenChat: (conversationId: string) => void
+  onOpen: (conversationId: string) => void
+  /** Changes the story: whether it went through. */
+  onStory: (story: Story, change: { title?: string; closed?: boolean }) => Promise<boolean>
+  onDelete: (story: Story) => void
+  onWork?: (words: string) => void
+  onTask: (taskId: string) => void
   onClose: () => void
-  /** Something open over it must be reached - the settings -, or its tab is not shown: the page around it is not shut. */
-  covered?: boolean
-  /** Its tasks' rows, as To-do draws them. */
-  children: ReactNode
 }
 
-/**
- * A story opened (0.1.10), over To-do: its branch, chat and state; its notebook, each note with when and who wrote it;
- * Open its chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
- * Esc - not one inside a form, which is the form's - close it. What it lies over is inert while it is open; on a narrow
- * window it is a modal dialog over the page, its Tab going round within it.
- */
-export function StoryPanel({
-  card,
-  all,
-  at,
-  listed,
-  chats,
-  actions,
-  onOpenChat,
-  onClose,
-  covered = false,
-  children,
-}: PanelProps) {
-  const id = useId()
-  const box = useRef<HTMLElement>(null)
-  const modal = useNarrow()
-  useInertAround(box, modal && !covered)
-  useEffect(() => {
-    const row = at ? document.getElementById(`task-${at}-title`)?.closest('button') : null
-    ;(row ?? box.current)?.focus()
-    row?.scrollIntoView?.({ block: 'center' })
-  }, [card.key, at])
-  const title = titleOf(card)
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !(event.target as Element).closest('form')) onClose()
-    if (event.key === 'Tab' && modal && box.current) keepTab(event, box.current)
-  }
+/** A story opened, at To-do's right: how it stands, its chat, its tasks and its notebook, and what is done with all of it. */
+export function StoryPanel(props: PanelProps) {
+  const { card, pushes, onTask, onClose } = props
+  const { story, all } = card
   return (
-    <aside
-      ref={box}
-      id={PANEL}
-      tabIndex={-1}
-      className="todo-panel"
-      role={modal ? 'dialog' : undefined}
-      aria-modal={modal || undefined}
-      aria-labelledby={`${id}-title`}
-      onKeyDown={onKey}
-    >
-      <div className="todo-panel-head">
-        <div>
-          <span className="muted">{card.story ? 'Story' : 'Tasks of no story'}</span>
-          <h3 id={`${id}-title`}>{title}</h3>
-        </div>
-        <button type="button" className="icon-btn" aria-label={`Close ${title}`} onClick={onClose}>
-          <X size={16} />
-        </button>
-      </div>
-      {card.story && <Facts story={card.story} tasks={all} chats={chats} />}
-      {card.story && card.story.notes.length > 0 && (
-        <section className="todo-book" aria-label="The job's notebook">
+    <>
+      <PanelHead title={titleOf(card)} sub={story ? 'Story' : 'Tasks of no story'} onClose={onClose} />
+      {story && <StoryFacts story={story} {...props} />}
+      <StoryGo {...props} />
+      <section className="wk-part">
+        <h4>Tasks</h4>
+        {all.length > 0 ? (
+          <TaskList tasks={all} onTask={onTask} pushes={pushes} />
+        ) : (
+          <p className="wk-sub">No task yet.</p>
+        )}
+      </section>
+      {story && story.notes.length > 0 && (
+        <section className="wk-part" aria-label="The job’s notebook">
           <h4>The job’s notebook</h4>
-          <NotebookNotes notes={card.story.notes} of="story" />
+          <NotebookNotes notes={story.notes} of="story" />
         </section>
       )}
-      {card.story && (
-        <StoryActs story={card.story} tasks={all} listed={listed} actions={actions} onOpenChat={onOpenChat} />
+      {story && <StoryActs story={story} {...props} />}
+    </>
+  )
+}
+
+/** How a story stands, from the record, and its chat. */
+function StoryFacts({ story, card, chats, onOpen }: { story: Story } & PanelProps) {
+  const chat = chatOf(card.all)
+  const [stands, word] = STATE[story.state]
+  return (
+    <>
+      <div className="wk-state">
+        <Cell {...CELL[stands]} label={word} hidden />
+        <b>{word}</b>
+        <span className="wk-sub">
+          {doneOf(card)} of {card.all.length} done
+        </span>
+      </div>
+      {chat && (
+        <p className="wk-sub">
+          {chats[chat] && `In “${chats[chat]}”. `}
+          <button type="button" className="usage-open" onClick={() => onOpen(chat)}>
+            Open its chat
+          </button>
+        </p>
       )}
-      {children}
-    </aside>
+    </>
+  )
+}
+
+/** Its open tasks taken to a chat; the story closed, or opened again. */
+function StoryGo({ card, onStory, onWork }: PanelProps) {
+  const { story } = card
+  const work = !!onWork && card.all.some(task => task.status === 'todo')
+  return (
+    <div>
+      <div className="wk-acts">
+        {work && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            aria-describedby="todo-work-how"
+            onClick={() =>
+              onWork(
+                story ? `Work through the To-do story: ${story.title}` : 'Work through the To-do tasks without a story',
+              )
+            }
+          >
+            Work through it in a chat
+          </button>
+        )}
+        {story && closable(card) && (
+          <button type="button" className="btn" onClick={() => void onStory(story, { closed: true })}>
+            Close story
+          </button>
+        )}
+        {story?.state === 'done' && (
+          <button type="button" className="btn" onClick={() => void onStory(story, { closed: false })}>
+            Open it again
+          </button>
+        )}
+      </div>
+      {work && (
+        <p id="todo-work-how" className="wk-sub">
+          Opens a chat with the words written; you press Send.
+        </p>
+      )}
+      {closable(card) && <p className="wk-sub">Closing changes its state only: no check, no merge.</p>}
+    </div>
+  )
+}
+
+/** A story's Rename and Delete. */
+function StoryActs({ story, onStory, onDelete }: { story: Story } & Pick<PanelProps, 'onStory' | 'onDelete'>) {
+  const [doing, setDoing] = useState<'rename' | 'delete' | null>(null)
+  // Left again: the button it was opened from takes the focus.
+  const [left, setLeft] = useState<'rename' | 'delete' | null>(null)
+  const go = (to: typeof doing) => {
+    setLeft(doing)
+    setDoing(to)
+  }
+  if (doing === 'rename')
+    return (
+      <TitleForm
+        id="todo-story-title"
+        label={`Rename “${story.title}”`}
+        title={story.title}
+        save="Save"
+        onSave={title => void onStory(story, { title }).then(done => done && go(null))}
+        onCancel={() => go(null)}
+      />
+    )
+  if (doing === 'delete')
+    return (
+      <Deleting
+        title={story.title}
+        said="Delete this story? Its tasks stay, without a story."
+        onDelete={() => onDelete(story)}
+        onKeep={() => go(null)}
+      />
+    )
+  return (
+    <div className="wk-acts wk-panel-foot">
+      <button type="button" className="btn btn-small" autoFocus={left === 'rename'} onClick={() => go('rename')}>
+        Rename
+      </button>
+      <button type="button" className="btn btn-small" autoFocus={left === 'delete'} onClick={() => go('delete')}>
+        Delete
+      </button>
+    </div>
   )
 }

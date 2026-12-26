@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Question, WorkAgent } from '../api/types'
+import type { Merge, Question, WorkAgent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, conversation, convState, question, run, toolCall, waitingChange } from '../test-fixtures'
@@ -213,6 +213,74 @@ const worker = (n: number, over: Partial<WorkAgent> = {}): WorkAgent => ({
 const working = (agents: WorkAgent[]) => (
   <AtWorkNow agents={agents} watches={[]} onOpen={() => {}} onStopped={() => {}} />
 )
+
+test('every kind of card that waited on the page before waits here, by turns, with the buttons it had', async () => {
+  const later = agent('p', 'completed')
+  const branch = {
+    name: 'koloni/coder',
+    into: 'main',
+    conflicts: [],
+    dirty: [],
+    note: null,
+    pr_offered: true,
+  }
+  const work: Merge = {
+    id: 'g',
+    run_id: 'r',
+    agent_id: 'r',
+    status: 'pending',
+    files: [
+      { path: 'a.txt', kind: 'new', state: 'ready', whole: false, diff: '', additions: 1, deletions: 0, note: null },
+    ],
+    kept_in: null,
+    check: null,
+    commit: null,
+    created_at: at(1),
+    decided_at: null,
+    branch,
+  }
+  const other = (id: string, over: Partial<ConvState>) =>
+    convState({ conversation: { ...conversation, id, title: `Chat ${id}` }, ...over })
+  useApp.setState({
+    conv: asking(
+      [Q1, question('leave', 'r', { question: 'May Coder use a tool?', options: ['Allow', 'Deny'], leave: true })],
+      {
+        toolCalls: [toolCall('t', 'r', 'ask_secret', 'pending', '{"name":"SHOP_TOKEN"}', { started_at: at(6) })],
+        fileChanges: [waitingChange('f', 'r', { path: 'notes.txt', created_at: at(7) })],
+      },
+    ),
+    readyChats: {
+      merge: other('merge', { runs: [run('r', 'completed')], agents: [agent('r', 'completed')], merges: [work] }),
+      plan: other('plan', {
+        runs: [
+          run('p', 'completed', {
+            plan_turn: true,
+            plan: { text: '1. read', status: 'proposed', model_id: 'm', strongest: false },
+          }),
+        ],
+        agents: [later],
+      }),
+    },
+  })
+  render(<Page />)
+  const has: [RegExp, string[]][] = [
+    [/^Question: Which greeting/, ['hello', 'hi']],
+    [/^Question: Allow this/, ['Allow', 'Reject']],
+    [/^Secret/, ['Reject']],
+    [/^File change: notes/, ['Approve', 'Reject']],
+    [/^Plan/, ['Approve', 'Edit', 'Reject']],
+    [/^Ready to take in/, ['Merge', 'Open pull request', 'Discard']],
+  ]
+  for (const [name, buttons] of has) {
+    await userEvent.click(within(waits()).getByRole('button', { name }))
+    // One card's buttons, and no other's: the rest are drawn, and hidden.
+    const shown = within(card())
+      .getAllByRole('button')
+      .map(one => one.textContent)
+    expect(shown).toEqual(expect.arrayContaining(buttons))
+    expect(within(card()).getByRole('button', { name: 'Open chat' })).toBeInTheDocument()
+  }
+})
 
 test('more at work than the page shows: Show all, then Show fewer; a few need neither', async () => {
   const many = Array.from({ length: 14 }, (_, i) => worker(i + 1))
