@@ -5,7 +5,7 @@ import type { BacklogTask, BacklogTaskChange } from '../api/types'
 import { count } from '../board/columns'
 import { ordersSaid } from '../memory/memoryText'
 import { useAsk } from '../memory/useAsk'
-import { CHANGED, usePressGuard } from '../ready/usePressGuard'
+import { usePressGuard } from '../ready/usePressGuard'
 import { STATUS_WORD } from './TodoParts'
 import { declined } from './tree'
 
@@ -105,13 +105,11 @@ function Decision({
 }: { wait: Wait; off: boolean; failed?: string } & Omit<Asks, 'backlog'>) {
   const { busy, error, ask } = useAsk()
   const [editing, setEditing] = useState(false)
-  // (An agent may change what it proposed while its button is pressed: a press is on what was read.)
-  const guard = usePressGuard(editing ? '' : `${wait.task.title}\n${wait.task.priority}\n${wait.line}`, 0)
   const { task } = wait
-  const said = guard.refused ? CHANGED : (error ?? failed)
+  const said = error ?? failed
   return (
     // Several rows stand on the page: each is a group named by its task, so their buttons are told apart.
-    <li role="group" aria-label={wait.name} className="wk-wait" {...guard.on}>
+    <li role="group" aria-label={wait.name} className="wk-wait">
       <span className="wk-mark">{wait.kind}</span>
       <div className="wk-wait-text">
         <b>{task.title}</b>
@@ -206,7 +204,7 @@ function ProposalEdit({
           onChange={e => setDetail(e.target.value)}
         />
       </div>
-      <div className="wk-acts">
+      <div className="wk-acts" data-guarded>
         <button type="submit" className="btn btn-small btn-primary" disabled={busy || !title.trim()}>
           Add to To-do
         </button>
@@ -228,6 +226,11 @@ export function Waiting({ backlog, onDecide, onChange }: Asks) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const waits = waitsOf(backlog ?? [])
+  // (One guard for all of it: an agent may change what it proposed, and a row that goes or comes moves the others.)
+  const guard = usePressGuard(
+    waits.length > 0 ? JSON.stringify(waits.map(({ key, task, line }) => [key, task.title, task.priority, line])) : '',
+    0,
+  )
   if (waits.length === 0) return null
   const proposals = waits.filter(wait => wait.kind === 'new task')
   async function approveAll() {
@@ -244,13 +247,19 @@ export function Waiting({ backlog, onDecide, onChange }: Asks) {
     setBusy(false)
   }
   return (
-    <section className="wk-list wk-waiting" aria-labelledby={id}>
+    <section className="wk-list wk-waiting" aria-labelledby={id} {...guard.on} aria-busy={guard.settling}>
       <header>
         <h3 id={id}>
           Waiting for your word <span className="muted">{waits.length}</span>
         </h3>
         {proposals.length > 1 && (
-          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void approveAll()}>
+          <button
+            type="button"
+            className="btn btn-small btn-primary"
+            data-guarded
+            disabled={busy}
+            onClick={() => void approveAll()}
+          >
             Approve all {count(proposals.length, 'proposal')}
           </button>
         )}
@@ -267,6 +276,12 @@ export function Waiting({ backlog, onDecide, onChange }: Asks) {
           />
         ))}
       </ul>
+      {/* (Under the rows: said over them it would move them once more.) */}
+      {guard.refused && (
+        <p role="alert" className="wk-refused">
+          The list changed while you were pressing: nothing was done.
+        </p>
+      )}
     </section>
   )
 }

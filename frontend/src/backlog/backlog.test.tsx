@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { BacklogDrafter, BacklogTask, Board, NewBacklogTask, Provider, Story, TodoTreeIn } from '../api/types'
@@ -179,7 +179,7 @@ test('a proposed change that changed just now is not decided by a press meant fo
   const change = screen.getByRole('group', { name: 'Proposed change: form' })
   await press(change, 'Change')
   expect(props.onDecide).not.toHaveBeenCalled()
-  expect(within(change).getByRole('alert')).toHaveTextContent('nothing was done')
+  expect(screen.getByRole('alert')).toHaveTextContent('nothing was done')
 })
 
 test('a task at "done?" asks for its Done on its row; one whose work is not in the project yet says to take it in first (B-78)', async () => {
@@ -994,4 +994,83 @@ test('the task added just now is told from the rest: honey for a moment', async 
   rerender(<BacklogPage {...props} backlog={[old, task({ id: 'new', title: 'same', position: 1 })]} />)
   const rows = screen.getAllByRole('listitem', { name: 'same' })
   expect(rows.map(one => one.hasAttribute('data-fresh'))).toEqual([false, true])
+})
+
+test('proposals that moved under the press: neither another’s button nor Approve all decides anything', async () => {
+  const props = page()
+  const [one, two, three] = ['one', 'two', 'three'].map(title => task({ title, status: 'proposed' }))
+  const { container, rerender } = render(<BacklogPage {...props} backlog={[one, two, three]} />)
+  const still = () =>
+    waitFor(() => expect(container.querySelector('.wk-waiting')).toHaveAttribute('aria-busy', 'false'))
+  const add = (title: string) =>
+    within(screen.getByRole('group', { name: `Proposed task: ${title}` })).getByRole('button', { name: 'Add to To-do' })
+  fireEvent.pointerDown(add('one'))
+  rerender(<BacklogPage {...props} backlog={[two, three]} />)
+  fireEvent.click(add('two'))
+  expect(screen.getByRole('alert')).toHaveTextContent('The list changed while you were pressing: nothing was done.')
+  await still()
+  // One more came while Approve all was pressed: it was not read.
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Approve all 2 proposals' }))
+  rerender(<BacklogPage {...props} backlog={[one, two, three]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Approve all 3 proposals' }))
+  expect(props.onDecide).not.toHaveBeenCalled()
+  await still()
+  await userEvent.click(add('two'))
+  expect(props.onDecide.mock.calls).toEqual([['two', 'approve']])
+})
+
+test('the next task’s detail, typed while the last add goes through, stays in sight', async () => {
+  const props = page()
+  let through = () => {}
+  props.onAdd.mockImplementationOnce(() => new Promise<void>(resolve => (through = resolve)))
+  render(<BacklogPage {...props} backlog={[]} />)
+  const form = within(screen.getByRole('form', { name: 'Add a task' }))
+  await userEvent.type(form.getByLabelText('What needs doing?'), 'one')
+  await userEvent.click(form.getByRole('button', { name: 'Add detail' }))
+  await userEvent.click(form.getByRole('button', { name: 'Add task' }))
+  await userEvent.type(form.getByLabelText('Detail'), 'for the next')
+  await act(async () => through())
+  expect(form.getByLabelText('Detail')).toHaveValue('for the next')
+})
+
+test('a second ask of a task waits its turn; the same one pressed again is asked once', async () => {
+  const props = page()
+  let through = () => {}
+  props.onChange.mockImplementationOnce(() => new Promise<void>(resolve => (through = resolve)))
+  render(<BacklogPage {...props} backlog={[task({ title: 'one' })]} />)
+  const status = within(await open('one')).getByRole('combobox', { name: 'Status of one' })
+  fireEvent.change(status, { target: { value: 'doing' } })
+  fireEvent.change(status, { target: { value: 'done' } })
+  fireEvent.change(status, { target: { value: 'done' } })
+  expect(props.onChange.mock.calls).toEqual([['one', { status: 'doing' }]])
+  await act(async () => through())
+  expect(props.onChange.mock.calls).toEqual([
+    ['one', { status: 'doing' }],
+    ['one', { status: 'done' }],
+  ])
+})
+
+test('a task moved is said; let go a few pixels from where it was pressed, it does not move', async () => {
+  const props = page()
+  render(
+    <BacklogPage
+      {...props}
+      backlog={[task({ title: 'one' }), task({ title: 'two', story_id: 's1' })]}
+      stories={STORIES}
+    />,
+  )
+  // (jsdom's drag events have no place of their own.)
+  const at = (type: string, clientY: number) =>
+    Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientY }), { dataTransfer: {} })
+  const drag = async (px: number) => {
+    fireEvent(row('one'), at('dragstart', 100))
+    fireEvent(row('two'), at('dragover', 100 + px))
+    fireEvent(row('two'), at('drop', 100 + px))
+    await act(async () => {})
+  }
+  await drag(6)
+  expect(props.onChange).not.toHaveBeenCalled()
+  await drag(60)
+  expect(props.onChange).toHaveBeenCalledTimes(1)
+  expect(screen.getByText('Moved to “Şifre sıfırlama”.')).toHaveAttribute('role', 'status')
 })

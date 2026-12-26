@@ -63,7 +63,7 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
       )}
       <div className="wk-cols">
         <div className="wk-col">
-          <WaitsForYou waits={waits} openChat={openChat} work={work} asked={asked} />
+          <WaitsForYou waits={waits} openChat={openChat} work={work} asked={asked} onStopped={reread} />
           {work && (
             <Finished
               projectId={projectId}

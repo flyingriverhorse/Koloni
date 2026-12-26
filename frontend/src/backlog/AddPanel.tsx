@@ -1,5 +1,14 @@
 import { ArrowUp, Bug, ChatsCircle, Check, ListChecks } from '@phosphor-icons/react'
-import { type ClipboardEvent, type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  type ClipboardEvent,
+  type FormEvent,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { BacklogDraft, BacklogDrafter, NewBacklogTask, Provider, TodoTreeAdded, TodoTreeIn } from '../api/types'
 import { type Range, usePastedBox } from '../chat/pastedMarks'
 import { useAsk } from '../memory/useAsk'
@@ -148,6 +157,8 @@ function OneTask({
   const [told, setTold] = useState('')
   const form = useRef<HTMLFormElement>(null)
   const title = useRef<HTMLInputElement>(null)
+  const latest = useRef(task)
+  useLayoutEffect(() => void (latest.current = task))
   const story = goesTo(task.story_id, stories)
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -155,10 +166,12 @@ function OneTask({
     setTold('')
     const done = await ask(() => onAdd({ ...cleaned(task), story_id: story ?? undefined }))
     if (done) {
-      // Emptied only if nothing was typed since: the list shows the task before the add is through
-      // (the board is read too), and the next title may be typed by then.
-      onTask(now => (now === task ? { ...EMPTY, story_id: story } : now))
-      setMore({ detail: false, criteria: false })
+      // Emptied - and its Detail and Done when folded - only if nothing was typed since: the list shows the task before
+      // the add is through (the board is read too), and the next title may be typed by then.
+      if (latest.current === task) {
+        onTask({ ...EMPTY, story_id: story })
+        setMore({ detail: false, criteria: false })
+      }
       setTold(`Added${into ? ` to “${into}”` : ''}. Write the next one.`)
     }
     // (Its button is off once the title is sent: the focus is the next title's - unless it went elsewhere meanwhile.)

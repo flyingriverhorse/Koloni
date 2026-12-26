@@ -55,6 +55,18 @@ interface Cell {
   part?: number
 }
 
+/** An agent's Stop: what it asks the server, its name and what it does; null: it is not stopped alone. */
+export function stopOf(agent: WorkAgent): Cell['stop'] {
+  if (!agent.stoppable) return null
+  const who = titleOf(agent.name)
+  const sub = agent.depth > 0
+  return {
+    path: sub ? `/agents/${agent.id}/stop` : `/runs/${agent.run_id}/cancel`,
+    label: `Stop ${who}`,
+    title: sub ? `Stop ${who}: its work so far is kept` : 'Stop its answer',
+  }
+}
+
 function agentCell(agent: WorkAgent, onOpen: OpenWork): Cell {
   const who = titleOf(agent.name)
   const status = AGENT_STATUS[agent.status][0]
@@ -73,13 +85,7 @@ function agentCell(agent: WorkAgent, onOpen: OpenWork): Cell {
     foot: works ? status : (time ?? ''),
     name: `Open ${who}: ${what}. ${[status, time, agent.model_id].filter(Boolean).join(', ')}`,
     open: () => onOpen(agent.conversation_id, { runId: agent.run_id, agentId: sub ? agent.id : undefined }),
-    stop: agent.stoppable
-      ? {
-          path: sub ? `/agents/${agent.id}/stop` : `/runs/${agent.run_id}/cancel`,
-          label: `Stop ${who}`,
-          title: sub ? `Stop ${who}: its work so far is kept` : 'Stop its answer',
-        }
-      : null,
+    stop: stopOf(agent),
   }
 }
 

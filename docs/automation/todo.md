@@ -21,8 +21,9 @@ A row has the task's name, **High** or **Bug** where it is one, and one word onl
   **Send**;
 - its status, **Edit**, **Move up**, **Move down** and **Delete**.
 
-Drag a row to change its order, or onto another story to move it there. Without a mouse, open the task: **Move up** and
-**Move down** do the first, **Edit** the second. High ones stay on top, then normal, then low.
+Drag a row to change its order, or onto another story to move it there; a line over the list says that it moved.
+Without a mouse, open the task: **Move up** and **Move down** do the first, **Edit** the second. High ones stay on top,
+then normal, then low.
 
 ## Working through To-do
 

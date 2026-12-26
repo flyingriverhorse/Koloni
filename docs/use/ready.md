@@ -41,6 +41,7 @@ A longer list at the right does not move the card you are answering.
 2. **Read the card.** Over its title it says who asks, since when, and in which chat. One sentence says what and why.
    **Details** holds the longer notes. A warning about what something runs, sends or spends is never folded.
 3. **Press its button**, or type your answer. **Open chat** takes you to the chat first, if you want to read more.
+   Beside it, **Stop** stops the agent that waits, with no answer from you.
 4. **The next card comes**, and a line says what was done with the last one.
 
 What you type stays as the page is read again, as another card comes, and when sending it failed. Did the question go on without you

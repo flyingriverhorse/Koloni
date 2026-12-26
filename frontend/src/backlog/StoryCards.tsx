@@ -1,5 +1,5 @@
 import { Plus } from '@phosphor-icons/react'
-import { type DragEvent, useState } from 'react'
+import { type DragEvent, useRef, useState } from 'react'
 import type { BacklogTask, BacklogTaskChange, Story } from '../api/types'
 import { ordersSaid } from '../memory/memoryText'
 import { CELL, type Stands } from '../ready/cells'
@@ -50,14 +50,21 @@ function droppedOn(task: BacklogTask, on: BacklogTask): BacklogTaskChange {
   }
 }
 
+/** Less than this from where it was pressed is no drag. */
+const SLIP_PX = 16
+
 /**
  * Dragging a task (by mouse; from the keyboard, its panel's Move up and Move down, and its story in Edit): on another
  * task it takes that one's place, on a story it goes into it. A closed story takes none.
+ * Let go within a few pixels of where it was pressed, nothing moves: that was a slip of the hand.
  * shortcut: Firefox starts no drag on a button, only beside it on the row; give the row a grip if that is missed.
  */
 function useDrag(onMove: CardsProps['onMove']) {
   const [task, setTask] = useState<BacklogTask | null>(null)
   const [over, setOver] = useState<string | null>(null)
+  const from = useRef({ x: 0, y: 0 })
+  const slip = (event: DragEvent) =>
+    Math.hypot(event.clientX - from.current.x, event.clientY - from.current.y) < SLIP_PX
   const end = () => {
     setTask(null)
     setOver(null)
@@ -66,14 +73,15 @@ function useDrag(onMove: CardsProps['onMove']) {
     onDragOver: (event: DragEvent) => {
       if (!task) return
       event.stopPropagation()
-      if (takes) event.preventDefault()
-      setOver(takes ? at : null)
+      const here = takes && !slip(event)
+      if (here) event.preventDefault()
+      setOver(here ? at : null)
     },
     onDrop: (event: DragEvent) => {
       if (!task) return
       event.stopPropagation()
       event.preventDefault()
-      if (takes) onMove(task, change())
+      if (takes && !slip(event)) onMove(task, change())
       end()
     },
     'data-over': (over === at && !!task) || undefined,
@@ -83,6 +91,7 @@ function useDrag(onMove: CardsProps['onMove']) {
       draggable: true,
       onDragStart: (event: DragEvent) => {
         event.dataTransfer.effectAllowed = 'move'
+        from.current = { x: event.clientX, y: event.clientY }
         setTask(one)
       },
       onDragEnd: end,

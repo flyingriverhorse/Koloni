@@ -126,7 +126,11 @@ function Body({ log, onOpenChat, onDone }: BodyProps) {
   for (const row of log.rows.filter(row => kept.has(row.id)).sort((a, b) => kept.get(a.id)! - kept.get(b.id)!))
     rows.splice(kept.get(row.id)!, 0, row)
   const shown = rows.filter((row, i) => all || first(row) || i < MOST)
-  const guard = usePressGuard(shown.map(row => row.id).join(), Number(all))
+  // (With what a row's buttons are and do: its agent finished, Change becomes Change and redo.)
+  const guard = usePressGuard(
+    shown.length > 0 ? JSON.stringify(shown.map(row => [row.id, row.undo, row.answer, row.options])) : '',
+    Number(all),
+  )
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(markdown(log, 'this week, and what you have not seen'))

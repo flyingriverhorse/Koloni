@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -563,4 +563,17 @@ test('a later reading that fails says so and takes nothing away: what you typed 
   await opened(row)
   await opened(row)
   expect(within(row).getByLabelText('What you decide instead')).toHaveValue('Use Postgres')
+})
+
+test('Change that became Change and redo under the press - its agent finished - does nothing, and it is said', async () => {
+  const calls = server()
+  useApp.setState({ projectId: 'p1' })
+  const log = (undo: Decision['undo']) => ({ rows: [{ ...answer, undo }], judge_fine: 0, more: false })
+  const { rerender } = render(<Decisions log={log('change')} error={null} onDone={() => {}} />)
+  await opened(screen.getByRole('listitem'))
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Change → Postgres' }))
+  rerender(<Decisions log={log('change_and_redo')} error={null} onDone={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Change and redo → Postgres' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('The list changed while you were pressing: nothing was done.')
+  expect(calls()).toEqual([])
 })

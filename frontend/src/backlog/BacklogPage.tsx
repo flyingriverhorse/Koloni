@@ -60,33 +60,40 @@ const ADD: Side = { at: 'add' }
 const HEAD = 'todo-head'
 
 /**
- * What is asked of a task or a story, one ask of each at a time: why it did not go through, by its id; and, once it is
- * through, the focus back at `back` where what was pressed is gone.
+ * What is asked of a task or a story, one ask of each at a time - the next waits its turn, the same one pressed again is
+ * the one on its way (`name`: what is asked) -: why it did not go through, by its id; and, once it is through, the focus
+ * back at `back` where what was pressed is gone.
  */
 function useActs() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [ended, setEnded] = useState<{ back: string } | null>(null)
   const [told, setTold] = useState('')
-  const busy = useRef(new Set<string>())
+  const last = useRef(new Map<string, { name: string; done: Promise<boolean> }>())
   useEffect(() => {
     if (ended) refocus(document.getElementById(ended.back) ?? document.getElementById(HEAD))
   }, [ended])
-  const act = async (id: string, back: string, action: () => Promise<void>, said = '') => {
-    if (busy.current.has(id)) return false
-    busy.current.add(id)
+  const act = (id: string, back: string, name: string, action: () => Promise<void>, said = ''): Promise<boolean> => {
+    const before = last.current.get(id)
+    if (before?.name === name) return before.done
     setTold('')
     setErrors(({ [id]: _, ...rest }) => rest)
-    try {
-      await action()
-      setTold(said)
-      return true
-    } catch (err) {
-      setErrors(now => ({ ...now, [id]: errorText(err) }))
-      return false
-    } finally {
-      busy.current.delete(id)
-      setEnded({ back })
+    const run = async () => {
+      if (before) await before.done
+      try {
+        await action()
+        setTold(said)
+        return true
+      } catch (err) {
+        setErrors(now => ({ ...now, [id]: errorText(err) }))
+        return false
+      } finally {
+        if (last.current.get(id) === mine) last.current.delete(id)
+        setEnded({ back })
+      }
     }
+    const mine = { name, done: run() }
+    last.current.set(id, mine)
+    return mine.done
   }
   return { act, errors, told }
 }
@@ -124,6 +131,15 @@ function useFresh(tasks: BacklogTask[]) {
     isFresh: (task: BacklogTask) => added?.title === task.title && !added.known.has(task.id),
     adding: (title: string) => setAdded({ title: title.trim(), known: new Set(tasks.map(task => task.id)) }),
   }
+}
+
+/** What is said of a change that is a move - dragged, or its panel's Move up and Move down; '': it is none. */
+function movedSaid(what: BacklogTaskChange, stories: Story[]): string {
+  const { position, priority: _, story_id, ...rest } = what
+  if (Object.keys(rest).length > 0 || (position === undefined && story_id === undefined)) return ''
+  if (story_id === undefined) return 'Moved.'
+  const story = stories.find(one => one.id === story_id)
+  return story ? `Moved to “${story.title}”.` : 'Moved out of its story.'
 }
 
 const NO_PUSH: ReadonlySet<string> = new Set()
@@ -173,12 +189,13 @@ export function BacklogPage(props: Props) {
   /** A task's change. Its row stays where it is till another filter is picked, whatever its state is now. */
   const change = (id: string, back: string, what: BacklogTaskChange) => {
     if (what.status) setKept(new Set([...kept, id]))
-    return act(id, back, () => onChange(id, what))
+    return act(id, back, JSON.stringify(what), () => onChange(id, what), movedSaid(what, known))
   }
   const onStory = (story: Story, what: { title?: string; closed?: boolean }, back: string) =>
     act(
       story.id,
       back,
+      JSON.stringify(what),
       () => tree.onStory(story.id, what),
       what.closed ? `“${story.title}” is closed. It is under All.` : '',
     )
@@ -188,7 +205,7 @@ export function BacklogPage(props: Props) {
     open({ at: 'add', to: 'new-task-title' })
   }
   const at = 'key' in side ? side.key : side.at
-  const work = onWork && ((words: string) => void act(at, PANEL, () => onWork(words)))
+  const work = onWork && ((words: string) => void act(at, PANEL, words, () => onWork(words)))
   const cards = cardsOf(listed, known, filter, kept)
   const all = cardsOf(listed, known, 'all', NONE_KEPT)
 
@@ -251,14 +268,14 @@ export function BacklogPage(props: Props) {
           pushes={pushes}
           choice={{ stories: known, onNewStory: newStory }}
           change={(id, what) => change(id, PANEL, what)}
-          onDeleteTask={id => void act(id, PANEL, () => props.onDelete(id), 'Deleted.')}
+          onDeleteTask={id => void act(id, PANEL, 'delete', () => props.onDelete(id), 'Deleted.')}
           onStoryChange={(story, what) => onStory(story, what, PANEL)}
           onDeleteStory={story =>
-            void act(story.id, PANEL, () => tree.onDeleteStory(story.id), `“${story.title}” is deleted.`)
+            void act(story.id, PANEL, 'delete', () => tree.onDeleteStory(story.id), `“${story.title}” is deleted.`)
           }
           onNewStory={async title => {
             let made: string | null = null
-            if (await act('new-story', PANEL, async () => void (made = await newStory(title)))) addTo(made)
+            if (await act('new-story', PANEL, title, async () => void (made = await newStory(title)))) addTo(made)
           }}
           onWork={work}
         >

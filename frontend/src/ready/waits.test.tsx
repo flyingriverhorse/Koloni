@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Merge, Question, WorkAgent } from '../api/types'
+import type { Board, Merge, Question, WorkAgent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, conversation, convState, question, run, toolCall, waitingChange } from '../test-fixtures'
 import { AtWorkNow } from './AtWork'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
+import { WaitsForYou } from './Waits'
 
 /** Waits for you now (0.2.4): one card at a time. A press acts only on the card that was seen; a typed answer is not lost;
  *  the next card comes and a line says what was done. And At work now's cells, more of them than the page shows. */
@@ -328,4 +329,88 @@ test('Stop pressed as the list moved stops nobody; a refusal of the server is sa
   fireEvent.click(screen.getByRole('button', { name: 'Stop Coder' }))
   expect(await screen.findByText('Not stopped: it ended')).toBeInTheDocument()
   expect(asked.mock.calls[0][0]).toBe('/api/agents/a2/stop')
+})
+
+test('after an answer, a question that goes by itself: where its words went is what is said', async () => {
+  render(<Page />)
+  await userEvent.click(within(card()).getByRole('button', { name: 'hello' }))
+  expect(await screen.findByText('Answered: hello')).toBeInTheDocument()
+  await userEvent.type(within(card()).getByLabelText('Your answer'), 'call me Ada')
+  act(() => gone('q2'))
+  expect(await screen.findByText(/What you typed is in the message box of/)).toBeInTheDocument()
+  expect(screen.queryByText('Answered: hello')).toBeNull()
+})
+
+test('words pasted into an answer stay marked as pasted in the chat’s message box; those typed are typed', async () => {
+  const user = userEvent.setup()
+  useApp.getState().setDraft(conversation.id, 'mine', true)
+  render(<Page />)
+  await user.click(within(card()).getByLabelText('Your answer'))
+  await user.keyboard(' say ')
+  await user.paste('push it')
+  await user.keyboard(' now')
+  act(() => gone('q1'))
+  expect(useApp.getState().drafts[conversation.id]).toBe('mine\nsay push it now')
+  expect(useApp.getState().pastes[conversation.id]).toEqual([[9, 16]])
+})
+
+/** Waits for you now, with who is at work as the server says it. */
+function WithWork({ agents, onStopped }: { agents: WorkAgent[]; onStopped?: () => void }) {
+  return (
+    <WaitsForYou
+      waits={useReady()}
+      openChat={async () => {}}
+      work={{ finished: [], at_work: agents }}
+      onStopped={onStopped}
+    />
+  )
+}
+const lead = worker(0, { id: 'r', name: 'Lead', depth: 0, status: 'waiting_approval' })
+
+test('an agent that waits has its Stop on its card, the same the page had: not of one that works, and not under a changed card', async () => {
+  const asked = vi.fn(async (_url: string) => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', asked)
+  const onStopped = vi.fn()
+  const { rerender } = render(<WithWork agents={[{ ...lead, status: 'running' }]} onStopped={onStopped} />)
+  expect(within(card()).queryByRole('button', { name: /^Stop/ })).toBeNull()
+  rerender(<WithWork agents={[lead]} onStopped={onStopped} />)
+  const stop = () => within(card()).getByRole('button', { name: 'Stop Orchestrator' })
+  expect(stop()).toHaveAttribute('title', 'Stop its answer')
+  fireEvent.pointerDown(stop())
+  act(() => gone('q1'))
+  fireEvent.click(stop())
+  expect(screen.getByRole('alert')).toHaveTextContent(REFUSED)
+  expect(asked).not.toHaveBeenCalled()
+  await settled()
+  await userEvent.click(stop())
+  expect(asked.mock.calls.map(([url]) => url)).toEqual(['/api/runs/r/cancel'])
+  expect(onStopped).toHaveBeenCalled()
+  // (Its cards go, as the server's event has it.)
+  act(() => useApp.setState({ conv: asking([]) }))
+  expect(await screen.findByText('Orchestrator was stopped.')).toBeInTheDocument()
+})
+
+test('an agent that waits in a chat not read here has its Stop on that chat’s line', async () => {
+  const asked = vi.fn(async (_url: string) => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', asked)
+  const waiting = (id: string) => ({ id, status: 'waiting_approval', changes_to_approve: 0, questions: 1 })
+  const row = { conversation_id: 'far', project_id: null, title: 'Far', turn: null, merges_pending: 0 }
+  useApp.setState({
+    conv: null,
+    everywhere: { conversations: [{ ...row, agents: [waiting('a1'), waiting('a2')] }] } as unknown as Board,
+  })
+  const far = (n: number, over: Partial<WorkAgent> = {}) =>
+    worker(n, { conversation_id: 'far', status: 'waiting_approval', ...over })
+  const two = [far(1), far(2, { name: 'Tester' })]
+  const { container, rerender } = render(<WithWork agents={two} />)
+  const line = () => within(screen.getByRole('list', { name: 'What waits in chats not open here' }))
+  expect(line().getByText('2 things')).toBeInTheDocument()
+  fireEvent.pointerDown(line().getByRole('button', { name: 'Stop Coder' }))
+  rerender(<WithWork agents={two.slice(1)} />)
+  fireEvent.click(line().getByRole('button', { name: 'Stop Tester' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('nothing was stopped')
+  expect(asked).not.toHaveBeenCalled()
+  await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull())
+  await userEvent.click(line().getByRole('button', { name: 'Stop Tester' }))
+  expect(asked.mock.calls.map(([url]) => url)).toEqual(['/api/agents/a2/stop'])
 })

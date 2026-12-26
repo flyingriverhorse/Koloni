@@ -8,17 +8,20 @@ import {
   ListChecks,
   Question as QuestionMark,
 } from '@phosphor-icons/react'
-import { type FocusEvent, type FormEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type FocusEvent, type FormEvent, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { askerOf, questionTitle } from '../agents/QuestionCard'
 import { shownOption } from '../agents/teamRun'
-import type { Work, WorkDone } from '../api/types'
+import type { Work, WorkAgent, WorkDone } from '../api/types'
 import { count, since } from '../board/columns'
+import { type Range, lf, sentRanges, shifted, typedInput } from '../chat/pastedMarks'
+import { StopButton } from '../chat/StopButton'
 import { type RequestHandlers, WaitingCard } from '../chat/MessageList'
 import { koloniAbout } from '../chat/waiting'
 import { SecretWanted } from '../commands/SecretWanted'
 import { Cell } from '../shell/Cell'
 import { useApp } from '../state/store'
+import { asks, stopOf } from './AtWork'
 import { CELL } from './cells'
 import { Report } from './Report'
 import { type ReadyItem, WORK_HEAD, kindWord, readyId } from './ready'
@@ -172,26 +175,47 @@ export function goTo(id: string): boolean {
   return at !== null
 }
 
+/** What is typed in a card's field, and what of it was pasted (`chat/pastedMarks`). */
+type Typed = { value: string; ranges: Range[] }
+
+/** Words of a card put after what is in its chat's message box: what was pasted stays marked as pasted. */
+function toBox(chat: string, { value, ranges }: Typed) {
+  const { setDraft } = useApp.getState()
+  let box = useApp.getState().drafts[chat] ?? ''
+  const add = (text: string, typed: boolean) => text && setDraft(chat, (box += text), typed)
+  if (!box.trim()) setDraft(chat, (box = ''), true)
+  else if (!box.endsWith('\n')) add('\n', true)
+  const words = Array.from(value.trim())
+  let at = 0
+  for (const [start, end] of sentRanges(value, ranges)) {
+    add(words.slice(at, start).join(''), true)
+    add(words.slice(start, end).join(''), false)
+    at = end
+  }
+  add(words.slice(at).join(''), true)
+}
+
 /**
  * Once a card is gone: the focus it held goes to the card shown now, else to the page's heading - never to the top of the
  * document -, and an answer half typed on a question nobody waits for any more goes to its chat's message box, as the
- * chat's own card does it.
+ * chat's own card does it. `onKept`: that is the newest to say.
  */
-function useGone(items: ReadyItem[], shown: string | null) {
+function useGone(items: ReadyItem[], shown: string | null, onKept: () => void) {
   const held = useRef<string | null>(null)
   // (An answer on its way: its card may go before the server's word comes back.)
   const sent = useRef(new Map<string, ReadyItem>())
-  const typed = useRef<Record<string, string>>({})
+  const typed = useRef<Record<string, Typed>>({})
+  // (A paste's text arrives as the input after it, sometimes as typing.)
+  const pasting = useRef(false)
   const was = useRef(items)
   const [kept, setKept] = useState<string | null>(null)
   const keep = (item: ReadyItem) => {
-    const words = typed.current[item.key]?.trim()
+    const words = typed.current[item.key]
     delete typed.current[item.key]
-    if (!words || item.row.what !== 'question') return
-    const { drafts, setDraft } = useApp.getState()
+    if (!words?.value.trim() || item.row.what !== 'question') return
     const { id, title } = item.state.conversation
-    const before = drafts[id] ?? ''
-    setDraft(id, before.trim() ? `${before}${before.endsWith('\n') ? '' : '\n'}${words}` : words, true)
+    toBox(id, words)
+    onKept()
     setKept(`It no longer waits for an answer. What you typed is in the message box of “${title}”.`)
   }
   useLayoutEffect(() => {
@@ -226,11 +250,18 @@ function useGone(items: ReadyItem[], shown: string | null) {
       onBlur: (event: FocusEvent<HTMLElement>) => {
         if (event.relatedTarget) held.current = null
       },
+      onPasteCapture: () => void (pasting.current = true),
+      onKeyDownCapture: () => void (pasting.current = false),
       onInput: (event: FormEvent<HTMLElement>) => {
+        const byHand = !pasting.current && typedInput((event.nativeEvent as InputEvent).inputType)
+        pasting.current = false
         const field = event.target as HTMLInputElement
         const key = keyAt(event)
         // (A secret is kept nowhere.)
-        if (key && field.type !== 'password') typed.current[key] = field.value
+        if (!key || field.type === 'password') return
+        const was = typed.current[key] ?? { value: '', ranges: [] }
+        const value = lf(field.value)
+        typed.current[key] = { value, ranges: shifted(was.value, value, was.ranges, !byHand) }
       },
     },
   }
@@ -240,9 +271,11 @@ interface Props {
   waits: Waits
   openChat: OpenChat
   /** The project's work as read; null: not read, or no project. */
-  work: Pick<Work, 'finished'> | null
+  work: Pick<Work, 'finished' | 'at_work'> | null
   /** An element of the page asked for (`openWork`): a card's is shown. */
   asked?: string | null
+  /** An agent that waited was stopped: the work is read again. */
+  onStopped?: () => void
 }
 
 /** Where a piece of finished work went by your word, from its record; '': the record does not say yet. */
@@ -257,7 +290,7 @@ const WENT: Partial<Record<NonNullable<WorkDone['where']>, string>> = {
  * stays drawn - hidden, not gone -, so an answer half typed on one stays as others come and go. The small cells in the
  * bar, one a card, bring the one pressed.
  */
-export function WaitsForYou({ waits, openChat, work, asked }: Props) {
+export function WaitsForYou({ waits, openChat, work, asked, onStopped }: Props) {
   const { items, unread } = waits
   const { key, picks, pick } = useCurrent(items, asked)
   const current = items.find(item => item.key === key)
@@ -267,7 +300,7 @@ export function WaitsForYou({ waits, openChat, work, asked }: Props) {
   const [said, setSaid] = useState<{ key: string; words: string; task: string | null } | null>(null)
   const taskOf = (item: ReadyItem) =>
     work?.finished.find(done => done.merge_id === item.key)?.task ?? agentOf(item)?.task ?? null
-  const gone = useGone(items, key)
+  const gone = useGone(items, key, () => setSaid(null))
   const told: Told = {
     sent: gone.sent,
     done: (of, words) => {
@@ -279,6 +312,7 @@ export function WaitsForYou({ waits, openChat, work, asked }: Props) {
     failed: of => gone.back(of, true),
   }
   const went = work?.finished.find(done => done.merge_id === said?.key)?.where
+  const waiting = (work?.at_work ?? []).filter(asks)
   const done = said && !items.some(item => item.key === said.key) ? wordsOf(said, went) : null
   return (
     <section className="wk-frame wk-waits" aria-label="Waits for you now">
@@ -324,6 +358,8 @@ export function WaitsForYou({ waits, openChat, work, asked }: Props) {
               task={item.row.what === 'merge' ? taskOf(item) : null}
               openChat={openChat}
               told={told}
+              agent={waiting.find(one => one.id === item.row.agentId)}
+              onStopped={onStopped}
             />
           ))}
         </ul>
@@ -335,27 +371,77 @@ export function WaitsForYou({ waits, openChat, work, asked }: Props) {
           </div>
         )}
       </div>
-      {unread.length > 0 && (
-        <ul className="wk-unread" aria-label="What waits in chats not open here">
-          {unread.map(chat => (
-            <li key={chat.id}>
-              <Cell {...CELL.yours} label="waits for your word" hidden />
-              <span>
-                <b>{count(chat.count, 'thing')}</b> {chat.count === 1 ? 'waits' : 'wait'} in “{chat.title}”
-              </span>
-              <button
-                type="button"
-                className="btn btn-small"
-                aria-label={`Open chat “${chat.title}”`}
-                onClick={() => void openChat(chat.id)}
-              >
-                Open chat
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Unread
+        chats={unread}
+        agents={waiting}
+        // (The card over it is longer or shorter than the one before: this list moves with it.)
+        over={stamp}
+        picks={picks}
+        openChat={openChat}
+        onStopped={onStopped}
+      />
     </section>
+  )
+}
+
+/** The Stop of an agent that waits for your word: a quiet one, beside its chat's. */
+function StopWaiting({ agent, onStopped }: { agent: WorkAgent; onStopped: () => void }) {
+  const stop = stopOf(agent)
+  return stop && <StopButton {...stop} className="usage-open" onStopped={onStopped} />
+}
+
+/** The chats not read here in which something waits: how much, the way to each, and a Stop of each agent that waits in it. */
+function Unread(props: {
+  chats: Waits['unread']
+  agents: WorkAgent[]
+  over: string
+  picks: number
+  openChat: OpenChat
+  onStopped?: () => void
+}) {
+  const { chats, agents, over, picks, openChat, onStopped } = props
+  const inIt = (chat: string) => agents.filter(agent => agent.conversation_id === chat)
+  const stamp = JSON.stringify([over, chats.map(chat => [chat.id, inIt(chat.id).map(agent => agent.id)])])
+  const guard = usePressGuard(chats.length > 0 ? stamp : '', picks)
+  if (chats.length === 0) return null
+  return (
+    <div {...guard.on} aria-busy={guard.settling}>
+      <ul className="wk-unread" aria-label="What waits in chats not open here">
+        {chats.map(chat => (
+          <li key={chat.id}>
+            <Cell {...CELL.yours} label="waits for your word" hidden />
+            <span>
+              <b>{count(chat.count, 'thing')}</b> {chat.count === 1 ? 'waits' : 'wait'} in “{chat.title}”
+            </span>
+            {inIt(chat.id).map((agent, _, all) => (
+              <span key={agent.id} data-guarded>
+                {all.length > 1 && `${titleOf(agent.name)} `}
+                <StopWaiting
+                  agent={agent}
+                  onStopped={() => {
+                    readAgain(chat.id)
+                    onStopped?.()
+                  }}
+                />
+              </span>
+            ))}
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-label={`Open chat “${chat.title}”`}
+              onClick={() => void openChat(chat.id)}
+            >
+              Open chat
+            </button>
+          </li>
+        ))}
+      </ul>
+      {guard.refused && (
+        <p role="alert" className="wk-refused">
+          The list changed while you were pressing: nothing was stopped.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -363,9 +449,16 @@ export function WaitsForYou({ waits, openChat, work, asked }: Props) {
 const wordsOf = ({ words, task }: { words: string; task: string | null }, where: WorkDone['where'] | undefined) =>
   where && WENT[where] ? `${task ?? 'The work'}: ${WENT[where]}` : words
 
-/** Whose a card is, since when, and its chat with the way to it. */
-function From(props: { who: string; of: string | null; item: ReadyItem; folder?: string; openChat: OpenChat }) {
-  const { who, of, item, folder, openChat } = props
+/** Whose a card is, since when, its chat with the way to it, and `stop`: its agent's Stop. */
+function From(props: {
+  who: string
+  of: string | null
+  item: ReadyItem
+  folder?: string
+  openChat: OpenChat
+  stop: ReactNode
+}) {
+  const { who, of, item, folder, openChat, stop } = props
   const { id, title } = item.state.conversation
   return (
     <p className="wk-from">
@@ -376,13 +469,23 @@ function From(props: { who: string; of: string | null; item: ReadyItem; folder?:
       <button type="button" className="usage-open" onClick={() => void openChat(id)}>
         Open chat
       </button>
+      {stop && <span data-guarded>{stop}</span>}
     </p>
   )
 }
 
 /** One card, large: whose it is and since when, then the card itself, as its chat has it. */
-function Card(props: { item: ReadyItem; shown: boolean; task: string | null; openChat: OpenChat; told: Told }) {
-  const { item, shown, task, openChat, told } = props
+function Card(props: {
+  item: ReadyItem
+  shown: boolean
+  task: string | null
+  openChat: OpenChat
+  told: Told
+  /** Its agent, where it waits at work: it can be stopped here. */
+  agent?: WorkAgent
+  onStopped?: () => void
+}) {
+  const { item, shown, task, openChat, told, agent, onStopped } = props
   const { title, project_id } = item.state.conversation
   // (Another project's, where every project's are shown: its name too.)
   const folder = useApp(s =>
@@ -405,7 +508,25 @@ function Card(props: { item: ReadyItem; shown: boolean; task: string | null; ope
       hidden={!shown}
     >
       <Sign of={iconOf(item)} />
-      <From who={who} of={of} item={item} folder={folder} openChat={openChat} />
+      <From
+        who={who}
+        of={of}
+        item={item}
+        folder={folder}
+        openChat={openChat}
+        stop={
+          agent && (
+            <StopWaiting
+              agent={agent}
+              onStopped={() => {
+                told.done(item.key, `${titleOf(agent.name)} was stopped.`)
+                readAgain(item.state.conversation.id)
+                onStopped?.()
+              }}
+            />
+          )
+        }
+      />
       {task && <h4>{task}</h4>}
       {row.what === 'change' && <h4>Change this file?</h4>}
       {row.what === 'merge' && project_id && shown && (
