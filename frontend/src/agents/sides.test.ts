@@ -43,12 +43,15 @@ test('no tool is on two sides, and a side moves only tools shown here', () => {
   expect(unseen(kept, { groups: noScreen })).toEqual(['computer_click'])
 })
 
-test('a half side gives what is missing, a whole one takes all of it away', () => {
+test('a side gives all of its tools only where the role has none of them; else it takes away what it has', () => {
   const read = at('Read files')
-  expect(sideMoves(sideOf(read, ['read_file'], {}))).toMatchObject({ on: true })
-  expect(names(sideMoves(sideOf(read, ['read_file'], {})).tools)).toEqual(['list_dir', 'search', 'view_image'])
-  const whole = sideMoves(sideOf(read, names(SIDES[read].tools), {}))
-  expect([whole.on, names(whole.tools)]).toEqual([false, names(SIDES[read].tools)])
+  const moved = (tools: string[]) => {
+    const { on, tools: which } = sideMoves(sideOf(read, tools, {}))
+    return [on, names(which)]
+  }
+  expect(moved([])).toEqual([true, names(SIDES[read].tools)])
+  expect(moved(['read_file'])).toEqual([false, ['read_file']])
+  expect(moved(names(SIDES[read].tools))).toEqual([false, names(SIDES[read].tools)])
 })
 
 test('the cells stand by the frame’s own width: set into each other, two to a row when narrow, one when they would not fit', () => {
@@ -78,8 +81,8 @@ test('how much a role reads is what the models it may run on read; one not known
   const may = mayRunOn(own, providers, undefined, false)
   expect(may).toEqual([{ provider_id: 'p1', model_id: 'big' }])
   expect(readsSaid(may, [window('big', 200000)])).toBe('200,000 tokens, as big')
-  // the model's own number goes before the one you said
-  expect(readsSaid(may, [window('big', 200000, 8000)])).toBe('200,000 tokens, as big')
+  // the number you said goes before the one found
+  expect(readsSaid(may, [window('big', 200000, 8000)])).toBe('8,000 tokens, as big')
   expect(readsSaid(may, [window('big', null, 8000)])).toBe('8,000 tokens, as big')
   expect(readsSaid(may, [window('big', null)])).toBe('As its model, not known yet')
   expect(readsSaid(may, undefined)).toBe('As its model')

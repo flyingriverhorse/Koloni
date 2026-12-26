@@ -1,10 +1,10 @@
 import { type CSSProperties, useId, useState } from 'react'
 import type { Role } from '../api/types'
 import { Hex, RoleFace } from './RoleFace'
-import { type Here, names, SIDES, sideMoves, sideOf, sideSays, withTools } from './sides'
+import { type Here, type MoveTools, moveSays, names, SIDES, sideMoves, sideOf, sideSays, withTools } from './sides'
 
-/** The big cell: its six sides, each with its name beside it. A side pressed gives the role that whole group of tools or
- *  takes it away; the line under it names each tool the click moves. */
+/** The big cell: its six sides, each with its name beside it. A side pressed takes away what the role has of it, or
+ *  gives it all where it has none; the line under it names each tool the click moves. */
 export function SixSides({
   role,
   here,
@@ -15,7 +15,7 @@ export function SixSides({
   here: Here
   /** An agent of it is at work. */
   now?: boolean
-  onTools: (tools: string[], words: string) => void
+  onTools: MoveTools
 }) {
   const id = useId()
   const [near, setNear] = useState<number | null>(null)
@@ -24,13 +24,11 @@ export function SixSides({
   const next = moves.map(({ on, tools }) => withTools(role.tools, tools, on))
   /** The tools the click moves; or why it moves none: the server keeps a role with at least one tool. */
   const says = (at: number) =>
-    next[at].length === 0
-      ? 'A role needs at least one tool: turn another on first'
-      : `Turns ${moves[at].on ? 'on' : 'off'}: ${names(moves[at].tools)}`
+    next[at].length === 0 ? 'A role needs at least one tool: turn another on first' : moveSays(moves[at])
   const press = (at: number) => {
     const { on, tools } = moves[at]
     if (next[at].length === 0 || tools.length === 0) return
-    onTools(next[at], `${sides[at].label}: ${on ? 'on' : 'off'} (${names(tools)})`)
+    onTools(tools, on, `${sides[at].label}: ${on ? 'on' : 'off'} (${names(tools)})`)
   }
   return (
     <>

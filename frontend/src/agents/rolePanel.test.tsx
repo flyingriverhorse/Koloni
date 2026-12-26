@@ -54,6 +54,32 @@ test('its words have Save and Cancel; saved, they can be taken back; a built-in 
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
 
+test('words typed and not saved wait for their role while the page is open', async () => {
+  const { onPatch } = show([role({}), documenter])
+  await open('Reviewer', 'Instructions')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Instructions' }), ' Read first.')
+  await userEvent.click(cell('Documenter'))
+  expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue('Short.')
+  await userEvent.click(cell('Reviewer'))
+  expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue('Be strict. Read first.')
+  expect(onPatch).not.toHaveBeenCalled()
+})
+
+test('Esc in a field that is kept as it is left puts the old text back and saves nothing', async () => {
+  const { onPatch } = show([{ ...documenter, max_tokens: 9000 }])
+  const read = await open('Documenter')
+  const most = answer('Safety stop').getByLabelText('At most this many tokens')
+  await userEvent.type(most, '99{Escape}')
+  expect(most).toHaveValue('9000')
+  expect(most).toHaveFocus()
+  await userEvent.tab()
+  expect(onPatch).not.toHaveBeenCalled()
+  // nothing typed: Esc is the panel's again
+  most.focus()
+  await userEvent.keyboard('{Escape}')
+  expect(read).not.toContainElement(document.activeElement as HTMLElement)
+})
+
 test('words the server refuses stay typed, with why', async () => {
   show([documenter], { onPatch: vi.fn().mockRejectedValue({ detail: 'a role is called that' }) })
   await open('Documenter', 'Instructions')

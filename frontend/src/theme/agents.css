@@ -867,6 +867,12 @@
   justify-content: flex-end;
 }
 
+/* On a line of its own: beside the number it would leave the bar no room. */
+.ag-window-back {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
 .ag-window-set {
   display: grid;
   grid-column: 1 / -1;

@@ -13,7 +13,8 @@ export function Answer({ title, now, children }: { title: string; now: ReactNode
   )
 }
 
-/** Something typed, kept when the field is left or by Enter - not at each letter: where it is kept, it is saved at once. */
+/** Something typed, kept when the field is left or by Enter - not at each letter: where it is kept, it is saved at once.
+ *  Esc puts back what was there, and going to a button marked `data-discard` keeps nothing. */
 export function Kept({
   value,
   onKeep,
@@ -29,8 +30,12 @@ export function Kept({
   return (
     <span
       className="ag-kept"
-      onBlur={keep}
+      onBlur={e => !e.relatedTarget?.closest('[data-discard]') && keep()}
       onKeyDown={e => {
+        if (e.key === 'Escape' && text !== value) {
+          e.stopPropagation()
+          setText(value)
+        }
         if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return
         // (Not the form's Create too.)
         e.preventDefault()

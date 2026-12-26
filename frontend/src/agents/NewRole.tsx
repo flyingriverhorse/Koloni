@@ -9,7 +9,7 @@ import { ModelCards } from './ModelCards'
 import type { WindowsProps } from './ReadsAnswer'
 import { RoleWords } from './RoleWords'
 import { EMPTY, type RoleValues, valuesOf } from './roleValues'
-import { canWords, type Here, SIDES } from './sides'
+import { canWords, type Here, type MoveTools, SIDES, withTools } from './sides'
 import { SixSides } from './SixSides'
 import { ToolTiles } from './ToolTiles'
 
@@ -63,6 +63,7 @@ export function NewRole({
   const [error, setError] = useState<string | null>(null)
   const form = useRef<HTMLFormElement>(null)
   const set = (change: Partial<RoleValues>) => setValues(was => ({ ...was, ...change }))
+  const onTools: MoveTools = (moved, on) => setValues(was => ({ ...was, tools: withTools(was.tools, moved, on) }))
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // (A number typed that is none is not left behind unsaid.)
@@ -104,11 +105,11 @@ export function NewRole({
         <SixSides
           role={{ name: values.name, builtin: false, knows: null, tools: values.tools }}
           here={here}
-          onTools={tools => set({ tools })}
+          onTools={onTools}
         />
         <details className="more">
           <summary>Pick tools one by one</summary>
-          <ToolTiles tools={values.tools} here={here} onTools={tools => set({ tools })} />
+          <ToolTiles tools={values.tools} here={here} onTools={onTools} />
         </details>
       </section>
       <section>

@@ -57,11 +57,12 @@ export const num = (n: number) => n.toLocaleString('en-US')
 const fromOf = (source: string | null | undefined) =>
   source ? sourceOf({ sources: { source } } as unknown as ModelFacts, 'source') : 'found by KOLONİ'
 
-/** What a model reads: what it says itself, else the number you said; undefined: neither. */
+/** What a model reads: the number you said, else the one found (`automatic`); undefined: neither. */
 export function windowOf(windows: ModelWindow[], { provider_id, model_id }: MayRun) {
   const row = windows.find(one => one.provider_id === provider_id && one.model_id === model_id)
-  if (row?.context_window) return { tokens: row.context_window, yours: false, from: fromOf(row.source) }
-  return row?.said_by_you ? { tokens: row.said_by_you, yours: true, from: 'set by you' } : undefined
+  const automatic = row?.context_window ?? null
+  if (row?.said_by_you) return { tokens: row.said_by_you, yours: true, automatic, from: 'set by you' }
+  return automatic ? { tokens: automatic, yours: false, automatic, from: fromOf(row?.source) } : undefined
 }
 
 /** How much a role's agents read, in a few words: as the model each runs on. */

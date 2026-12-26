@@ -54,19 +54,43 @@ export function sideSays({ all, has, stopped }: Side): string {
     : `${have}, ${stopped.length} off on the Tools page`
 }
 
-/** What a click on a side moves: all of it that is missing, or, where nothing is, all of it away. */
-export function sideMoves(side: Side): { on: boolean; tools: RoleTool[] } {
-  const missing = side.all.filter(tool => !side.has.includes(tool))
-  return missing.length ? { on: true, tools: missing } : { on: false, tools: side.has }
+/** What a click on a side moves: away what the role has of it, or, where it has none, all of it. One it has in part never
+ *  gives the rest (a role with the browser would get your computer): the tiles add one by one. */
+export const sideMoves = (side: Side): { on: boolean; tools: RoleTool[] } =>
+  side.has.length ? { on: false, tools: side.has } : { on: true, tools: side.all }
+
+/** Where the tools of a side of two groups work: some have one name in both ("Scroll"). */
+const PLACES: Partial<Record<RoleTool['group'], string>> = { Browser: 'in a browser', Computer: 'on your computer' }
+
+/** The tools by name, those of a browser and of your computer said apart. */
+export function names(tools: RoleTool[]): string {
+  const groups = [...new Set(tools.map(tool => tool.group))]
+  return groups
+    .map(group => {
+      const labels = tools.filter(tool => tool.group === group).map(tool => tool.label)
+      return `${PLACES[group] ? `${PLACES[group]}: ` : ''}${labels.join(', ')}`
+    })
+    .join('; ')
 }
 
-export const names = (tools: RoleTool[]) => tools.map(tool => tool.label).join(', ')
+/** What a click does, in words: "Turns on: Search", "Turns on, on your computer: Press". */
+export const moveSays = ({ on, tools }: { on: boolean; tools: RoleTool[] }) =>
+  `Turns ${on ? 'on' : 'off'}${tools.some(tool => PLACES[tool.group]) ? ', ' : ': '}${names(tools)}`
 
 /** A role's list with these tools given or taken: the role's own list, so that a tool no side or tile shows stays as it is. */
 export const withTools = (tools: string[], moved: RoleTool[], on: boolean) => {
   const which = moved.map(tool => tool.name)
   return on ? [...tools, ...which.filter(name => !tools.includes(name))] : tools.filter(name => !which.includes(name))
 }
+
+/** The list as it is now with what a change moved, from `before` to `after`, put back - and nothing else. */
+export const toolsBack = (before: string[], after: string[], now: string[]) => [
+  ...before.filter(name => now.includes(name) || !after.includes(name)),
+  ...now.filter(name => !before.includes(name) && !after.includes(name)),
+]
+
+/** A click on tools: which, given or taken, and what is said of it. */
+export type MoveTools = (moved: RoleTool[], on: boolean, words: string) => void
 
 /** What a role can do, in words: never by the lit sides alone. */
 export function canWords(tools: string[], here: Here): string {

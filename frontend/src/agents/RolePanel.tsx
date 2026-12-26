@@ -24,9 +24,9 @@ import type { WindowsProps } from './ReadsAnswer'
 import { RoleFace } from './RoleFace'
 import { CategoryForm } from './RoleHive'
 import { ROLE_TOOLS, TOOL_GROUPS } from './roleTools'
-import { type RoleChange, movedBy } from './roleValues'
+import { backFrom, type RoleChange } from './roleValues'
 import { RoleWords, type Words } from './RoleWords'
-import type { Here } from './sides'
+import { type Here, toolsBack } from './sides'
 import { SixSides } from './SixSides'
 import { cannotRun } from './SkillWindow'
 import { ToolTiles } from './ToolTiles'
@@ -78,6 +78,9 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
   onOpenConversation?: (conversationId: string) => void
   /** Its Knowledge tab (K-bilgi): the folder open now, its knowledge, what gives a role one, and the Knowledge page. */
   knowledge?: { projectId: string | null; actions?: KnowledgeActions; items?: KnowledgeItem[]; onOpen?: () => void }
+  /** Its words typed and not saved: kept while the page is open, whichever role is read meanwhile. */
+  typed: Partial<Words>
+  onType: Dispatch<SetStateAction<Partial<Words>>>
   /** Back to its cell. */
   onBack: () => void
   /** Its box, which takes the focus as it opens. */
@@ -127,7 +130,7 @@ function CategoryRow({
           setMaking(false)
           const was = role.kind
           saves.save(
-            {},
+            () => ({}),
             `In ${name} now, saved.`,
             async () => onPatch(role.id, { kind: (await onNewCategory?.(name, colour)) ?? was }),
             () => onPatch(role.id, { kind: was }),
@@ -170,10 +173,10 @@ function RoleButtons({
   const confirm = useConfirm()
   const reset = () =>
     saves.save(
-      {},
+      () => ({}),
       (after, before) => `Back to its default, saved.${toolsMoved(after, before)}`,
       () => onReset(role.id),
-      (before, after) => onPatch(role.id, movedBy(before, after)),
+      (before, after, now) => onPatch(role.id, backFrom(before, after, now)),
     )
   const remove = () => void onDelete(role.id).catch((err: Error) => saves.setError(err.message))
   return (
@@ -217,15 +220,7 @@ function RoleButtons({
 }
 
 /** Its words, kept with Save; typed and not saved, they stay while another tab is looked at. */
-function WordsTab({
-  saves,
-  typed,
-  onType,
-}: {
-  saves: Saves
-  typed: Partial<Words>
-  onType: Dispatch<SetStateAction<Partial<Words>>>
-}) {
+function WordsTab({ saves, typed, onType }: { saves: Saves } & Pick<Props, 'typed' | 'onType'>) {
   const { role } = saves
   const changed = (Object.keys(typed) as (keyof Words)[]).filter(key => typed[key] !== role[key])
   const words = { name: role.name, description: role.description, instructions: role.instructions, ...typed }
@@ -360,25 +355,25 @@ function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onP
   const { role } = saves
   const modeIn = (one: Role, id: string) => one.knows?.find(k => k.knowledge_id === id)?.mode ?? null
   return (item: KnowledgeItem, mode: KnowsMode | null) => {
-    const others = (role.knows ?? []).filter(one => one.knowledge_id !== item.id)
     const word = { full: 'Full', map: 'Map', off: 'off' }[mode ?? 'off']
     saves.save(
-      {
-        knows: mode
-          ? [...others, { knowledge_id: item.id, mode, topic: item.knowledge.topic, project_id: item.project_id }]
-          : others,
+      now => {
+        const others = (now.knows ?? []).filter(one => one.knowledge_id !== item.id)
+        const own = { knowledge_id: item.id, topic: item.knowledge.topic, project_id: item.project_id }
+        return { knows: mode ? [...others, { ...own, mode }] : others }
       },
       (after, before) => `${item.knowledge.topic}: ${word}, saved.${toolsMoved(after, before)}`,
       () => useIt(item.id, role.id, mode),
-      async (before, after) => {
+      async (before, after, latest) => {
         const ids = new Set([...(before.knows ?? []), ...(after.knows ?? [])].map(one => one.knowledge_id))
         const moved = [...ids].filter(id => modeIn(before, id) !== modeIn(after, id))
         // (One in full puts another out of full: that one goes back last.)
         moved.sort((a, b) => Number(modeIn(before, a) === 'full') - Number(modeIn(before, b) === 'full'))
-        let now = after
+        let now = latest
         for (const id of moved) now = await useIt(id, role.id, modeIn(before, id))
-        const same = JSON.stringify([...now.tools].sort()) === JSON.stringify([...before.tools].sort())
-        return same ? now : onPatch(role.id, { tools: before.tools })
+        // (What it brought, less what taking it away took already.)
+        const tools = toolsBack(before.tools, after.tools, now.tools)
+        return JSON.stringify(tools) === JSON.stringify(now.tools) ? now : onPatch(role.id, { tools })
       },
     )
   }
@@ -453,13 +448,11 @@ export function RolePanel(props: Props) {
   const { role: saved, categories, tab: asked, onTab, onPatch, knowledge, working = 0, here, providers, runs } = props
   const saves = useRoleSaves(saved, onPatch)
   const { role } = saves
-  const [typed, setTyped] = useState<Partial<Words>>({})
   const isLead = !canSwitch(role)
   const jobs = useJobs(saved, isLead ? undefined : props.onJobs, working)
   const tabs = TABS.filter(one => one !== 'Knowledge' || knowledge)
   const tab = tabs.includes(asked) ? asked : 'Overview'
   const title = titleOf(role.name)
-  const onTools = (tools: string[], words: string) => saves.change({ tools }, words)
   const atWork = new Set(
     typeof jobs === 'object'
       ? jobs.jobs.filter(job => job.status === 'running').map(job => `${job.provider_name} ${job.model_id ?? ''}`)
@@ -468,7 +461,7 @@ export function RolePanel(props: Props) {
   const body: Record<PanelTab, () => ReactNode> = {
     Overview: () => (
       <>
-        <SixSides role={role} here={here} now={working > 0} onTools={onTools} />
+        <SixSides role={role} here={here} now={working > 0} onTools={saves.moveTools} />
         <ModelCards
           role={role}
           values={role}
@@ -495,11 +488,11 @@ export function RolePanel(props: Props) {
         />
       </>
     ),
-    Instructions: () => <WordsTab saves={saves} typed={typed} onType={setTyped} />,
+    Instructions: () => <WordsTab saves={saves} typed={props.typed} onType={props.onType} />,
     Tools: () => (
       <>
         <ToolsSum {...props} role={role} />
-        <ToolTiles tools={role.tools} here={here} onTools={onTools} />
+        <ToolTiles tools={role.tools} here={here} onTools={saves.moveTools} />
         <GivenThere {...props} role={role} />
       </>
     ),

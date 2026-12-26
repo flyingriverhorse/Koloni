@@ -130,10 +130,13 @@ Say what the role must do that a good model would not do by itself: what to hand
 knows it is done. Two or three sentences are enough. For example: "Before a release, compare CHANGELOG.md with the
 commits since the last tag. List what is missing. Change no file."
 
+What you typed and did not save stays with its role while the Agents page is open, also when you look at another role.
+
 ### What a role may do
 
-On **Overview**, press a side of the big cell to give the role all the tools of that side, or to take them away. Point at
-it first: the line under the cell names each tool that will move. On **Tools** a tile moves one tool. The groups there
+On **Overview**, press a side of the big cell. Where the role has none of its tools, that gives all of them. Where it has
+some or all, that takes them away. Point at it first: the line under the cell names each tool that will move, and for
+**Use a screen** which work in a browser and which on your computer. On **Tools** a tile moves one tool. The groups there
 are Files, Commands, Web, Browser, Computer (on Windows and a Mac), Team, To-do and Memory ([every
 tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so the last one cannot be turned off.
 **Reset to default** gives a built-in role its own words, tools and category back.
@@ -190,9 +193,12 @@ it: on **Auto** the chat's level, or the model's own, applies. The pick stands o
 ### How much it reads
 
 Each agent reads as much as the model it runs on, so a role has no number of its own. The list shows every model the role
-may run on, with the number the model says itself. Where a model says none, press **not known, set it** and type how many
-tokens it reads: your number is kept on the model, for every role and chat that runs on it, and is used only while the
-model says none. Empty it to take it away.
+may run on, with its number and where that is from. You need to set nothing: the number is found by itself.
+
+Press **Change**, or **not known, set it** where none was found, to type your own. Do that for a model server that does
+not say its size, or where a CLI takes less than its model's catalogue says. Your number is kept on the model, for every
+role and chat that runs on it, and is used before the one found. **Back to automatic** takes it away. **Esc** and
+**Close** save nothing.
 
 Past **Summarise a long context at (%)** (Settings › How agents work, under More) KOLONİ summarizes the older part, unless
 the CLI does so in a session of its own ([Going on from the last

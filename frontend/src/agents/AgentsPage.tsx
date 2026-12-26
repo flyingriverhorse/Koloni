@@ -29,6 +29,7 @@ import { type CategoryActions, RoleHive } from './RoleHive'
 import { type PanelTab, RolePanel } from './RolePanel'
 import { EXPERT_TOOLS, ROLE_TOOLS } from './roleTools'
 import { EMPTY, type RoleChange, type RoleValues } from './roleValues'
+import type { Words } from './RoleWords'
 import { type Here, SIDES, sideOf } from './sides'
 import { useRead } from './useRead'
 
@@ -85,6 +86,7 @@ export interface Props {
 // One array for "no providers": a new one at each render would read the roles' models again each time.
 const NO_PROVIDERS: Provider[] = []
 const NO_CATEGORIES: Category[] = []
+const NOTHING: Partial<Words> = {}
 
 /** The model of a role's last agent, by its name; its provider's where the record has no model. */
 const lastOn = (last: RolesActivity['last'][string] | undefined) =>
@@ -410,6 +412,8 @@ export function AgentsPage(props: Props) {
   const [selected, setSelected] = useState<string | null>(picked ?? null)
   const [tab, setTab] = useState<PanelTab>('Overview')
   const [making, setMaking] = useState<Making | null>(null)
+  // By role: its words typed and not saved.
+  const [typed, setTyped] = useState<Record<string, Partial<Words>>>({})
   const [error, setError] = useState<string | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   // What is open beside the cells. Opened, it takes the focus - in the page it comes after every cell -; closed, the
@@ -497,6 +501,13 @@ export function AgentsPage(props: Props) {
             items: props.knowledge,
             onOpen: props.onOpenKnowledge,
           }}
+          typed={typed[current.id] ?? NOTHING}
+          onType={next =>
+            setTyped(all => {
+              const was = all[current.id] ?? NOTHING
+              return { ...all, [current.id]: typeof next === 'function' ? next(was) : next }
+            })
+          }
           onBack={() => back(openerId(current.id))}
         />
       )

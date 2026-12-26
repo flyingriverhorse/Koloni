@@ -1,18 +1,10 @@
 import { Check } from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
 import { ROLE_TOOLS, type RoleTool, TOOL_GROUPS } from './roleTools'
-import { type Here, unseen, withTools } from './sides'
+import { type Here, type MoveTools, unseen } from './sides'
 
 /** A role's tools one by one, by group: a tile for each, pressed while the role has it. */
-export function ToolTiles({
-  tools,
-  here,
-  onTools,
-}: {
-  tools: string[]
-  here: Here
-  onTools: (tools: string[], words: string) => void
-}) {
+export function ToolTiles({ tools, here, onTools }: { tools: string[]; here: Here; onTools: MoveTools }) {
   const { groups = TOOL_GROUPS, off = [] } = here
   const hidden = unseen(tools, here)
   const tile = (tool: RoleTool) => {
@@ -29,7 +21,7 @@ export function ToolTiles({
         aria-describedby={`tool-${tool.name}-line`}
         disabled={keep}
         title={keep ? 'A role needs at least one tool: turn another on first' : `${tool.name}: ${tool.hint}`}
-        onClick={() => onTools(withTools(tools, [tool], !on), `${tool.label}: ${on ? 'off' : 'on'}`)}
+        onClick={() => onTools([tool], !on, `${tool.label}: ${on ? 'off' : 'on'}`)}
       >
         <span className="tool-tile-name">
           {tool.label}

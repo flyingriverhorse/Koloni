@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { api } from '../api/client'
 import type { ModelWindow, Provider, RoleModel } from '../api/types'
 import { modelName } from '../shell/modelName'
@@ -9,7 +10,7 @@ import type { RoleValues } from './roleValues'
 export interface WindowsProps {
   /** How much each model reads; undefined while read, "failed" where that failed. */
   windows?: ModelWindow[] | 'failed'
-  /** The user's own number for a model that says none; null takes it away. */
+  /** The user's own number for a model, before what is found; null takes it away. */
   onSayWindow?: (providerId: string, modelId: string, tokens: number | null) => Promise<void>
   /** Where its agents at work run now: "<provider's name> <model>". */
   atWork?: ReadonlySet<string>
@@ -35,39 +36,73 @@ function useCompactAt(): number {
 /** A model's name; one its provider leaves unnamed is said so. */
 const nameOf = (model: string) => (model ? modelName(model) : 'its default model')
 
+/** A model's number as it counts now (`windowOf`). */
+type Found = ReturnType<typeof windowOf>
+
 /** A model's number, typed in place. */
 function SetWindow({
   id,
   name,
-  value,
+  found,
   onSay,
   onClose,
 }: {
   id: string
   name: string
-  value: number | null
+  found: Found
   onSay: (tokens: number | null) => void
   onClose: () => void
 }) {
   return (
-    <div className="ag-window-set">
+    <div
+      className="ag-window-set"
+      onKeyDownCapture={e => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        onClose()
+      }}
+    >
       <NumberField
         id={id}
         label={`At most this many tokens ${name} reads`}
-        value={value}
-        placeholder="Not known"
-        wrong="A whole number above zero, or empty for not known."
+        value={found?.yours ? found.tokens : null}
+        placeholder={found?.automatic ? num(found.automatic) : 'Not known'}
+        wrong="A whole number above zero, or empty for the automatic one."
         onKeep={tokens => {
           onClose()
           onSay(tokens)
         }}
       >
-        Kept on the model, for every role and chat on it. The model’s server refuses more than it can read.
+        Kept on the model, for every role and chat on it, and used before the automatic number. The model’s server
+        refuses more than it can read.
       </NumberField>
-      <button type="button" className="btn btn-small" onClick={onClose}>
+      {/* (Pressed, it does not take the focus first: a field that is left is kept.) */}
+      <button
+        type="button"
+        className="btn btn-small"
+        data-discard
+        onMouseDown={e => e.preventDefault()}
+        onClick={onClose}
+      >
         Close
       </button>
     </div>
+  )
+}
+
+/** Takes your number away: the one found counts again, or none where none is. */
+function BackToAutomatic({ found, of, onSay }: { found: Found; of: string; onSay: (tokens: null) => void }) {
+  if (!found?.yours) return null
+  const words = `Back to automatic (${found.automatic ? num(found.automatic) : 'not known'})`
+  return (
+    <button
+      type="button"
+      className="link-btn ag-window-back"
+      aria-label={`${words}: how much ${of} reads`}
+      onClick={() => onSay(null)}
+    >
+      {words}
+    </button>
   )
 }
 
@@ -88,10 +123,19 @@ function WindowRow({
   onSay: (tokens: number | null) => void
 }) {
   const [setting, setSetting] = useState(false)
+  const row = useRef<HTMLLIElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const found = windowOf(windows, one)
   const name = nameOf(one.model_id)
+  const of = `${name} on ${provider}`
+  // (Closed from inside, the focus goes back to what opened it - once the field is gone: left before, it would be kept.)
+  const close = () => {
+    const inside = row.current?.contains(document.activeElement)
+    flushSync(() => setSetting(false))
+    if (inside) button.current?.focus()
+  }
   return (
-    <li className={working ? 'ag-window-now' : undefined}>
+    <li ref={row} className={working ? 'ag-window-now' : undefined}>
       <span>
         {name}
         <small className="muted">
@@ -105,25 +149,28 @@ function WindowRow({
       </i>
       <span className="ag-window-n">
         {found && num(found.tokens)}
-        {!setting && found?.yours !== false && (
+        {!setting && (
           <button
+            ref={button}
             type="button"
             className="link-btn"
-            aria-label={`${found ? 'Change' : 'Not known, set'} how much ${name} on ${provider} reads`}
+            aria-label={`${found ? 'Change' : 'Not known, set'} how much ${of} reads`}
             onClick={() => setSetting(true)}
           >
             {found ? 'Change' : 'not known, set it'}
           </button>
         )}
       </span>
-      {setting && (
+      {setting ? (
         <SetWindow
           id={`window-${one.provider_id}-${one.model_id}`}
           name={name}
-          value={found?.tokens ?? null}
+          found={found}
           onSay={onSay}
-          onClose={() => setSetting(false)}
+          onClose={close}
         />
+      ) : (
+        <BackToAutomatic found={found} of={of} onSay={onSay} />
       )}
     </li>
   )
@@ -141,15 +188,32 @@ export function ReadsAnswer({
 }: WindowsProps & { values: RoleValues; providers: Provider[]; runs?: RoleModel; isLead: boolean }) {
   const at = useCompactAt()
   const [error, setError] = useState<string | null>(null)
+  const [said, setSaid] = useState<{ text: string; one: MayRun; was: number | null; now: number | null } | null>(null)
   const read = typeof windows === 'object' ? windows : undefined
   const may = mayRunOn(values, providers, runs, isLead)
   const tokens = (one: MayRun) => (read && windowOf(read, one)?.tokens) ?? 0
   const most = Math.max(1, ...may.map(tokens))
   const providerName = (id: string) => providers.find(one => one.id === id)?.name ?? 'a provider no longer set up'
-  const say = (one: MayRun) => (n: number | null) => {
-    setError(null)
-    onSayWindow?.(one.provider_id, one.model_id, n).catch((err: Error) => setError(err.message))
+  const yours = (one: MayRun) => {
+    const found = read && windowOf(read, one)
+    return found?.yours ? found.tokens : null
   }
+  const say =
+    (one: MayRun, taken = false) =>
+    (now: number | null) => {
+      const [name, was] = [nameOf(one.model_id), yours(one)]
+      const text = now
+        ? `${name} reads at most ${num(now)} tokens, saved.`
+        : `${name}: the automatic number again, saved.`
+      setError(null)
+      setSaid(null)
+      onSayWindow?.(one.provider_id, one.model_id, now).then(
+        () => setSaid({ text: taken ? 'Taken back.' : text, one, was: taken ? now : was, now }),
+        (err: Error) => setError(err.message),
+      )
+    }
+  // (Read again and not as it was left: changed since, or taken back already.)
+  const undo = said && said.was !== said.now && yours(said.one) === said.now
   return (
     <Answer title="How much it reads" now={readsSaid(may, read)}>
       <span className="choice-note">
@@ -174,6 +238,14 @@ export function ReadsAnswer({
             ))}
         </ul>
       )}
+      <div role="status" className={said ? 'ag-saved' : undefined}>
+        {said && <span>{said.text}</span>}
+        {undo && (
+          <button type="button" className="link-btn" onClick={() => say(said.one, true)(said.was)}>
+            Undo
+          </button>
+        )}
+      </div>
       {error && (
         <div role="alert" className="alert">
           {error}

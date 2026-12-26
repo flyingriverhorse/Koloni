@@ -1,4 +1,5 @@
 import type { Effort, Role, Tier } from '../api/types'
+import { toolsBack } from './sides'
 
 /** What a role is made of, as its page sets it. */
 export interface RoleValues {
@@ -58,9 +59,16 @@ export const valuesOf = (role: Role): RoleValues =>
 /** What is changed of a role in one go: only these fields are sent. */
 export type RoleChange = Partial<RoleValues & Pick<Role, 'enabled' | 'mcp'>>
 
-/** The fields a reset may have moved, as they were: only those that differ. */
-export function movedBy(before: Role, after: Role): RoleChange {
-  const keys = [...KEYS, 'mcp'] as (keyof RoleChange)[]
+/** What takes a change back from the role as it is `now`: of `keys` those it moved, as they were; of the tools only
+ *  those it moved. */
+export function backFrom(
+  before: Role,
+  after: Role,
+  now: Role,
+  keys = [...KEYS, 'mcp'] as (keyof RoleChange)[],
+): RoleChange {
   const moved = keys.filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
-  return Object.fromEntries(moved.map(key => [key, before[key]]))
+  return Object.fromEntries(
+    moved.map(key => [key, key === 'tools' ? toolsBack(before.tools, after.tools, now.tools) : before[key]]),
+  )
 }

@@ -14,16 +14,31 @@ const tile = (name: string) => within(panel('Coder')).getByRole('button', { name
 const undo = () => screen.findByRole('button', { name: 'Undo' })
 
 test('a side names every tool its click moves, moves those and no other, and Undo puts the list back as it was', async () => {
-  const { onPatch, kept } = show([coder])
+  const { onPatch, kept, write } = show([coder])
   await open('Coder')
+  // one it has in part never gives the rest by one click: it takes away what the role has of it
   expect(side('Read files')).toHaveAttribute('aria-pressed', 'mixed')
-  expect(side('Read files')).toHaveAccessibleDescription('Turns on: List folders, Search, Look at images')
+  expect(side('Read files')).toHaveAccessibleDescription('Turns off: Read files')
   await userEvent.click(side('Read files'))
-  expect(onPatch).toHaveBeenLastCalledWith('c', {
-    tools: [...coder.tools, 'list_dir', 'search', 'view_image'],
-  })
-  expect(await screen.findByText('Read files: on (List folders, Search, Look at images), saved.')).toBeInTheDocument()
+  expect(onPatch).toHaveBeenLastCalledWith('c', { tools: ['read_backlog', 'write_file', 'edit_file'] })
+  expect(await screen.findByText('Read files: off (Read files), saved.')).toBeInTheDocument()
+  // one it has nothing of gives all of it
+  const all = 'List folders, Read files, Search, Look at images'
+  expect(side('Read files')).toHaveAccessibleDescription(`Turns on: ${all}`)
+  await userEvent.click(side('Read files'))
+  expect(await screen.findByText(`Read files: on (${all}), saved.`)).toBeInTheDocument()
+  expect(kept.now[0].tools).toEqual([
+    'read_backlog',
+    'write_file',
+    'edit_file',
+    'list_dir',
+    'read_file',
+    'search',
+    'view_image',
+  ])
   await userEvent.click(await undo())
+  await waitFor(() => expect(kept.now[0].tools).toEqual(['read_backlog', 'write_file', 'edit_file']))
+  act(() => void write('c', { tools: coder.tools }))
   await waitFor(() => expect(kept.now[0].tools).toEqual(coder.tools))
   // a whole side is taken away, and that names its tools too
   expect(side('Change files')).toHaveAccessibleDescription('Turns off: Write files, Edit files')
@@ -43,13 +58,28 @@ test('a side never takes a role’s last tools away', async () => {
   expect(onPatch).not.toHaveBeenCalled()
 })
 
+test('a side of two groups of tools says which are for your computer', async () => {
+  const { onPatch, kept } = show([{ ...coder, tools: ['read_file', 'browser_click', 'browser_type'] }])
+  await open('Coder')
+  // has the browser's in part: a click gives none of the computer's
+  expect(side('Use a screen')).toHaveAccessibleDescription('Turns off, in a browser: Click, Type')
+  await userEvent.click(side('Use a screen'))
+  expect(onPatch).toHaveBeenLastCalledWith('c', { tools: ['read_file'] })
+  expect(await screen.findByText('Use a screen: off (in a browser: Click, Type), saved.')).toBeInTheDocument()
+  expect(side('Use a screen')).toHaveAccessibleDescription(
+    /^Turns on, in a browser: Open a page, .*, Console; on your computer: Open windows, .*, Open a program$/,
+  )
+  await userEvent.click(side('Use a screen'))
+  await waitFor(() => expect(kept.now[0].tools).toContain('computer_open'))
+})
+
 test('a side gives no tool of a group that is not shown here, and leaves one the role has', async () => {
-  const has: Role = { ...coder, tools: ['read_file', 'computer_click'] }
+  const has: Role = { ...coder, tools: ['read_file', 'computer_press'] }
   const { onPatch } = show([has], { groups: TOOL_GROUPS.filter(group => group !== 'Computer') })
   await open('Coder')
   await userEvent.click(side('Use a screen'))
   const sent = onPatch.mock.calls[0][1].tools!
-  expect(sent.filter(name => name.startsWith('computer_'))).toEqual(['computer_click'])
+  expect(sent.filter(name => name.startsWith('computer_'))).toEqual(['computer_press'])
   expect(sent.some(name => name.startsWith('browser_'))).toBe(true)
 })
 
@@ -106,6 +136,66 @@ test('two clicks before the first is saved both count, one after another; one Un
   await act(async () => waiting.shift()!())
   await userEvent.click(await undo())
   expect(shown.onPatch).toHaveBeenLastCalledWith('c', { tools: [...coder.tools, 'run_command'] })
+})
+
+/** The page over the Coder, its saves answered one by one. */
+function held(props: Parameters<typeof show>[1] = {}, asBuilt: Partial<Role> = {}) {
+  const waiting: (() => void)[] = []
+  const shown = show([coder], props, asBuilt)
+  const later = <T,>(work: () => T) => new Promise<T>(done => waiting.push(() => done(work())))
+  shown.onPatch.mockImplementation((id, change) => later(() => shown.write(id, change)))
+  shown.onReset.mockImplementation(id => later(() => shown.write(id, asBuilt)))
+  return { ...shown, later, land: () => act(async () => waiting.shift()!()) }
+}
+
+test('a tool clicked before an Undo is saved does not bring back what the Undo takes away', async () => {
+  const { land, kept, onPatch } = held()
+  await open('Coder', 'Tools')
+  await userEvent.click(tile('Run commands'))
+  await land()
+  await userEvent.click(await undo())
+  await userEvent.click(tile('Search'))
+  await land()
+  expect(kept.now[0].tools).toEqual(coder.tools)
+  await land()
+  expect(onPatch).toHaveBeenCalledTimes(3)
+  expect(kept.now[0].tools).toEqual([...coder.tools, 'search'])
+  expect(tile('Run commands')).toHaveAttribute('aria-pressed', 'false')
+  // and that one's Undo moves that one alone
+  await userEvent.click(await undo())
+  await land()
+  expect(kept.now[0].tools).toEqual(coder.tools)
+})
+
+test('a side clicked before a reset is saved moves its own tools on what the reset left', async () => {
+  const { land, kept } = held({}, { tools: ['read_file', 'lookup'] })
+  await open('Coder')
+  await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }))
+  await userEvent.click(side('Run commands'))
+  await land()
+  await land()
+  expect(kept.now[0].tools).toEqual(['read_file', 'lookup', 'run_command'])
+  await userEvent.click(await undo())
+  await land()
+  expect(kept.now[0].tools).toEqual(['read_file', 'lookup'])
+})
+
+test('a tile clicked before a knowledge is saved leaves the tools that knowledge brought', async () => {
+  const page: { now?: ReturnType<typeof held> } = {}
+  const give = givesTools(() => page.now!)
+  const useKnowledge = vi.fn((...one: Parameters<typeof give>) => page.now!.later(() => one).then(() => give(...one)))
+  page.now = held({
+    projectId: 'p1',
+    knowledge: [item as unknown as KnowledgeItem],
+    knowledgeActions: { useKnowledge },
+  })
+  await open('Coder', 'Knowledge')
+  await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  await userEvent.click(tile('Search'))
+  await page.now.land()
+  await page.now.land()
+  expect(page.now.kept.now[0].tools).toEqual([...coder.tools, 'lookup', 'learn', 'search'])
 })
 
 test('one refused: nothing built on it is sent, and the role is drawn as it is saved', async () => {

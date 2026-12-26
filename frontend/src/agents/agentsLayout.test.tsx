@@ -304,7 +304,7 @@ const windows = (...rows: [string, number | null, number | null][]) =>
     })),
   )
 
-test('how much it reads is its model’s: a number not known is set there for the model, one the model says is not', async () => {
+test('how much it reads is its model’s: a number not known is set there for the model', async () => {
   const own = role({ id: 'c', name: 'Coder', provider_id: 'p1', model_id: 'small' })
   const onSayWindow = vi.fn().mockResolvedValue(undefined)
   const onWindows = windows(['small', null, null], ['big', 200000, null])
@@ -319,13 +319,57 @@ test('how much it reads is its model’s: a number not known is set there for th
   const list = await reads.findByRole('list', { name: 'How much each model reads, in tokens' })
   expect(within(list).getByText('200,000')).toBeInTheDocument()
   expect(within(list).getByText('Local · from the server')).toBeInTheDocument()
-  expect(within(list).queryByRole('button', { name: /big/ })).toBeNull()
   await userEvent.click(within(list).getByRole('button', { name: 'Not known, set how much small on Local reads' }))
   await userEvent.type(within(list).getByLabelText('At most this many tokens small reads'), '32000{Enter}')
   expect(onSayWindow).toHaveBeenCalledWith('p1', 'small', 32000)
   // read again, and the role itself was not written
   await waitFor(() => expect(onWindows.mock.calls.length).toBeGreaterThan(1))
   expect(onPatch).not.toHaveBeenCalled()
+})
+
+test('your number goes before the one found, is said and taken back, and gives way to the automatic one again', async () => {
+  const own = role({ id: 'c', name: 'Coder', provider_id: 'p1', model_id: 'big' })
+  let yours: number | null = null
+  const onWindows = vi.fn(async () => [
+    { provider_id: 'p1', model_id: 'big', context_window: 1050000, source: 'server', said_by_you: yours },
+  ])
+  const onSayWindow = vi.fn(async (_p: string, _m: string, tokens: number | null) => void (yours = tokens))
+  show([own], { categories, providers: [provider('p1', 'Local')], onWindows, onSayWindow })
+  await open('Coder')
+  const reads = answer('How much it reads')
+  const change = () => reads.findByRole('button', { name: 'Change how much big on Local reads' })
+  const field = () => reads.getByLabelText('At most this many tokens big reads')
+  // Esc, and Close: nothing is saved, and the role stays open
+  await userEvent.click(await change())
+  expect(field()).toHaveAttribute('placeholder', '1,050,000')
+  await userEvent.type(field(), '9{Escape}')
+  expect(await change()).toHaveFocus()
+  await userEvent.click(await change())
+  expect(field()).toHaveValue('')
+  await userEvent.type(field(), '9')
+  await userEvent.click(reads.getByRole('button', { name: 'Close' }))
+  // from the keyboard too
+  await userEvent.click(await change())
+  await userEvent.type(field(), '9{Tab}{Enter}')
+  expect(reads.queryByRole('textbox')).toBeNull()
+  expect(onSayWindow).not.toHaveBeenCalled()
+
+  await userEvent.click(await change())
+  await userEvent.type(field(), '272000{Enter}')
+  expect(await reads.findByText('big reads at most 272,000 tokens, saved.')).toBeInTheDocument()
+  expect(await reads.findByText('272,000')).toBeInTheDocument()
+  expect(reads.getByText('Local · set by you')).toBeInTheDocument()
+  await userEvent.click(await reads.findByRole('button', { name: 'Undo' }))
+  expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', null)
+  expect(await reads.findByText('1,050,000')).toBeInTheDocument()
+
+  await userEvent.click(await change())
+  await userEvent.type(field(), '8000{Enter}')
+  await userEvent.click(await reads.findByRole('button', { name: /^Back to automatic \(1,050,000\)/ }))
+  expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', null)
+  expect(await reads.findByText('big: the automatic number again, saved.')).toBeInTheDocument()
+  await userEvent.click(await reads.findByRole('button', { name: 'Undo' }))
+  expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', 8000)
 })
 
 test('where what the models read could not be looked up, that is said, and a number refused says why', async () => {
