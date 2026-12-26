@@ -61,7 +61,9 @@ def native() -> None:  # noqa: C901
     """One thread and one turn, as Codex works natively for KOLONİ (slice 89a). FAKE_CLI_PLAN
     names a JSON file: {"record": path, "script": [...]}; "handshake" ("initialize",
     "thread", "policy", "gone"; "reviewer", "wider", "network", "full", "writable": its thread is
-    not what was asked for) makes the start go wrong. 0.1.8: "thread_id" names its new thread; one
+    not what was asked for; "old", "refused": no permission profile taken) makes the start go wrong;
+    "profile" and "sandbox": what it answers otherwise of a profile it took, "profile_thread": the
+    id of a thread started with one. 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
     and "window" are its size and window at its end; "not_on_plan": the models it refuses as not
@@ -79,7 +81,8 @@ def native() -> None:  # noqa: C901
         {"run": "pytest", "output": "ok\\n", "exit": 0}   a command, done only when accepted
                                                          ("delta": what it prints first;
                                                          "hold": seconds; "touches" and
-                                                         "removes": files it changes;
+                                                         "removes": files it changes
+                                                         ("$TMP/x": in its temp folder);
                                                          "die": an exit code - it crashes
                                                          once the command started, `die`)
         {"write": "a.py", "content": "x"}                a patch, applied only when accepted
@@ -282,6 +285,11 @@ def native() -> None:  # noqa: C901
     # Its thread's id ("thread_id": a uuid, as Codex names one), and where it keeps one that is
     # not ephemeral (measured on 0.164.0: sessions/YYYY/MM/DD/rollout-...-<id>.jsonl in its home).
     tid = str(thread["params"].get("threadId") or plan.get("thread_id", "thr_1"))
+    if thread["method"] == "thread/start" and "config" in thread["params"]:
+        tid = plan.get("profile_thread", tid)
+        if plan.get("handshake") == "refused":
+            say({"id": thread["id"], "error": {"code": -32600, "message": "unknown permissions"}})
+            expect("never")
     home = Path(os.environ.get("CODEX_HOME") or cwd)
     rollout = home / "sessions" / "2026" / "11" / "24" / f"rollout-2026-11-24T10-00-00-{tid}.jsonl"
     if thread["method"] == "thread/resume":
@@ -312,8 +320,24 @@ def native() -> None:  # noqa: C901
         "excludeTmpdirEnvVar": False,
         "excludeSlashTmp": False,
     }
+    # A permission profile given in `config`, as measured on 0.179.0 (26 Dec 2026): passed over
+    # beside `sandbox`, and by an older Codex ("old"); its sandbox says workspaceWrite of it.
+    profile, config = None, thread["params"].get("config") or {}
+    its_own = config.get("default_permissions")
+    if its_own and "sandbox" not in thread["params"] and handshake not in ("old", "writable"):
+        rights = config["permissions"][its_own]
+        profile = {"id": its_own, "extends": rights["extends"]}
+        opened = [at for at, how in rights["filesystem"].items() if how == "write"]
+        sandbox |= {
+            "writableRoots": opened,
+            # (not left out where its own TMP is the folder it may write in: 3 of 3)
+            "excludeTmpdirEnvVar": not set(record["temp"]) <= set(opened),
+            "excludeSlashTmp": True,
+        }
+        profile |= plan.get("profile", {})  # (another's, say)
+        sandbox |= plan.get("sandbox", {})
     if handshake == "wider":
-        sandbox["writableRoots"] = [str(Path.home())]
+        sandbox["writableRoots"] = [*sandbox["writableRoots"], str(Path.home())]
     if handshake == "network":
         sandbox["networkAccess"] = True
     if (handshake == "full") != (thread["params"].get("sandbox") == "danger-full-access"):
@@ -333,6 +357,7 @@ def native() -> None:  # noqa: C901
                 "model": thread["params"].get("model") or "gpt-fake",
                 "modelProvider": "openai",
                 "sandbox": sandbox,
+                "activePermissionProfile": profile,
             },
         }
     )
@@ -496,7 +521,8 @@ def native() -> None:  # noqa: C901
             if "die" in action:
                 die(action["die"])
             time.sleep(action.get("hold", 0))
-            for touched, content in action.get("touches", {}).items():  # it edits files
+            for named, content in action.get("touches", {}).items():  # it edits files
+                touched = os.path.expandvars(named)  # ("$TMP/x": in its temp folder)
                 (cwd / touched).parent.mkdir(parents=True, exist_ok=True)
                 (cwd / touched).write_bytes(content.encode("utf-8"))
             for removed in action.get("removes", []):

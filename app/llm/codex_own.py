@@ -4,10 +4,14 @@ asks to leave it is its reviewer's (`auto_review`) - KOLONİ is asked nothing (m
 and records what its stream says. At Full access, and read-only at either level, each command and
 patch is asked of KOLONİ, which refuses what its code limits keep alone."""
 
+import contextlib
 import itertools
 import json
 import os
+import shutil
+import stat
 import sys
+import tempfile
 import tomllib
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -15,6 +19,7 @@ from typing import NamedTuple
 
 from app.config import REPO_ROOT
 from app.judge.masking import masked
+from app.judge.outside_read import TEMP_NAMES
 from app.levels import FULL_ACCESS
 from app.llm import own_check
 from app.llm.model_cli import CMD_ACTS_ON, _dict
@@ -33,9 +38,8 @@ class Thread(NamedTuple):
 
 
 SESSION = Thread("untrusted", "user", "workspace-write", "workspaceWrite")
-# shortcut: in "read-only" a test's own cache (.pytest_cache) or a build's output is refused too,
-# and a test command that must write fails; give a role that runs tests a writable temp folder if
-# that is seen live.
+# shortcut: a test's own cache (.pytest_cache) or a build's output in the project is refused, and a
+# command that must write there fails; only its temporary files have a place (`temp_folder`).
 READS = Thread("untrusted", "user", "read-only", "readOnly")
 OWN_REVIEW = Thread(
     "on-request",
@@ -80,6 +84,64 @@ def thread_of(own: bool, level: str | None, read_only: bool) -> Thread:
     if not own:
         return SESSION
     return NO_CAGE if level == FULL_ACCESS else OWN_REVIEW
+
+
+def no_shell(withheld: tuple[str, ...]) -> bool:
+    """Whether Codex starts with no shell of its own: read-only, for a role without commands."""
+    return {"read_only", "run"} <= set(withheld)
+
+
+NO_SHELL_RAN = (
+    "Codex ran a command of its own though it was started without its shell (its "
+    "role may not run commands), so the run is stopped"
+)
+
+
+# After `model_native.READ_ONLY_RULES`, where that role runs commands (22 Dec 2026, live: a
+# Reviewer said it could run no test).
+READ_ONLY_RUNS = """Your role runs commands: run the project's tests, and any command that only
+looks, with your own shell. What fails there because it may not write says nothing about the code:
+say so in your report."""
+
+
+def temp_folder(env: dict[str, str]) -> Path | None:
+    """A new folder for the temporary files of a read-only Codex's commands (tests fell on
+    `mkdtemp`, K92), all it may write in. Not in its run's own (`koloni-cli-`): that holds the key
+    to its tools. None where its client's own `env`, which wins, names a temp folder."""
+    if {name.upper() for name in env} & set(TEMP_NAMES):
+        return None
+    return Path(tempfile.mkdtemp(prefix="koloni_reads_")).resolve()
+
+
+def temp_env(temp: Path | None) -> dict[str, str]:
+    """What says to it and its commands where temporary files go (measured on Windows, 26 Dec
+    2026): by every name, as `_not_only` rests on it."""
+    return dict.fromkeys(TEMP_NAMES, str(temp)) if temp else {}
+
+
+def removed(temp: Path) -> None:
+    """`temp` removed with a read-only file in it (git's objects, on Windows); a link in it is
+    taken away, never followed. What cannot be removed stays, as in a run's own folder."""
+
+    def writable(remove, name, _exc):
+        with contextlib.suppress(OSError):
+            # (a hard link's read-only mark is that of the file outside too)
+            linked = os.path.islink(name) or os.path.isjunction(name) or os.lstat(name).st_nlink > 1
+            if WINDOWS and not linked:
+                os.chmod(name, stat.S_IWRITE)
+                remove(name)
+
+    shutil.rmtree(temp, onexc=writable)
+
+
+def cage(asked: Thread, temp: Path | None) -> dict:
+    """How `thread/start` and `thread/resume` are told its sandbox: with `temp` by a permission
+    profile, read-only but for that folder and named after it (new each run, so no config.toml has
+    one to add to it); never with `sandbox` beside it, which makes Codex pass it over (0.179.0)."""
+    if temp is None:
+        return {"sandbox": asked.sandbox}
+    rights = {"extends": ":read-only", "filesystem": {str(temp): "write"}}
+    return {"config": {"default_permissions": temp.name, "permissions": {temp.name: rights}}}
 
 
 def _repository(root: Path) -> tuple[Path, Path] | None:
@@ -148,9 +210,30 @@ def not_here(asked: Thread, why: str, home: Path | None) -> str:
     return asked.not_here
 
 
-def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread) -> str | None:
+def _not_only(temp: Path, thread: dict, sandbox: dict) -> str | None:
+    """Why a thread is not held to reading, and writing in `temp` alone. Its sandbox calls itself
+    "workspaceWrite" then, as one with the whole project open does: its profile tells them apart
+    (measured on 0.179.0, 26 Dec 2026)."""
+    profile = _dict(thread.get("activePermissionProfile"))
+    if (profile.get("id"), profile.get("extends")) != (temp.name, ":read-only"):
+        return f"its permission profile would be {json.dumps(profile or None)}, not KOLONİ's"
+    try:
+        roots = {_spelt(Path(str(one)).resolve()) for one in sandbox.get("writableRoots") or []}
+    except (TypeError, ValueError):  # (no list, or no path: a NUL in it)
+        roots = set()
+    # (`excludeTmpdirEnvVar` may be false: its own TMP is that folder and nothing else, `temp_env`)
+    held = sandbox.get("type") == "workspaceWrite" and sandbox.get("excludeSlashTmp") is True
+    if held and roots == {_spelt(temp)} and not sandbox.get("networkAccess"):
+        return None
+    return f"its sandbox would be {json.dumps(sandbox)}"
+
+
+def not_as_asked(
+    thread: dict, root: Path, also: tuple[str, ...], asked: Thread, temp: Path | None = None
+) -> str | None:
     """Why the thread Codex started, or went on in, is not the one KOLONİ asked for (the user's own
-    config.toml, an account or a model server can make another of it), or None."""
+    config.toml, an account or a model server can make another of it), or None. `temp`: the one
+    folder it was asked to write in (`cage`)."""
     policy, reviewer = thread.get("approvalPolicy"), thread.get("approvalsReviewer")
     sandbox = _dict(thread.get("sandbox"))
     if policy != asked.policy:
@@ -159,6 +242,8 @@ def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread)
     if reviewer != asked.reviewer:
         whom = "KOLONİ" if asked.reviewer == "user" else "its own review"
         return f"its requests would go to {json.dumps(reviewer)}, not to {whom}"
+    if temp:
+        return _not_only(temp, thread, sandbox)
     # (As a session it does nothing itself, KOLONİ's tools do: a narrower one takes nothing away.)
     narrower = asked is SESSION and sandbox.get("type") == READS.tag
     if sandbox.get("type") != asked.tag and not narrower:

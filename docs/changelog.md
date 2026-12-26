@@ -176,6 +176,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Voice**: **End** can be pressed a second time until your last words are sent. It went away after the first press while sentences still waited, and nothing could stop them.
 - **Chats**: a chat you just looked at leaves the comb as you go back to Chats. It stood there as "Done, not seen" for up to five seconds more.
 - **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
+- **CLIs**: a Reviewer, a Tester or another role that may not write files can run the project's tests on Codex **Native**. Its commands now have a temp folder of their own, removed when it ends; the project stays read-only. Before, every test that made a temporary folder failed there, and the Orchestrator told you the tests do not pass ([docs](agents/roles.md#what-a-role-may-do)).
 
 ### Security
 
