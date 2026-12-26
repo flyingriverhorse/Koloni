@@ -407,7 +407,7 @@ export function AgentsPage({
         )}
         <p className="agents-legend muted">
           The Orchestrator opens the roles that are on, as its own judgement says. Switch a role off to keep it out; it
-          still opens where you name it in your message.
+          still opens in a chat where you name it.
         </p>
         <RoleLibrary
           roles={library}

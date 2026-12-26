@@ -50,6 +50,7 @@ from app.toolbox.tools_at_work import (
     AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
+    CLOSE_ROLE_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
     HEARD_FROM,
@@ -136,6 +137,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
+        with self._factory() as session:
+            if self._said_in_chat(session, ctx.run_id):  # (closed again too: the same all through)
+                schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -155,6 +159,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return self._agree_first(ctx, args)
         if name == "try_ways":
             return await self._try_ways(ctx, args)
+        if name == "close_role":
+            return self._close_role(ctx, call_id, args)
         if name == "ask_advisor":
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":

@@ -192,7 +192,7 @@ same and tells you.
 - **After a restart of KOLONİ** the order of a round at work is not said. The cards stay. Write the command again: **Send again** on a message that never
   started sends it as a plain message.
 - **In a chat set to one part of the project**, each candidate works on a branch of the whole project and runs its commands in that part.
-- **A role that is switched off** is used only where your message names it ([Roles](../agents/roles.md#the-roles)).
+- **A role that is switched off** is used only in a chat where you named it ([Roles](../agents/roles.md#the-roles)).
 - **An Orchestrator on agy that only reads** waits for its candidates in the same answer.
 
 ## Compare is gone { #compare-is-gone }

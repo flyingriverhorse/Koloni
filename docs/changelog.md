@@ -74,6 +74,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: the line on git under an answer no longer says that your CLI opened the worktree, switched the branch or made the commit of another chat's answer.
 - **CLIs**: when Codex or Claude Code fails while it writes a plan or speaks in a discussion, KOLONİ shows the reason it gave, such as "The model is not supported when using Codex with a ChatGPT account". A warning about its settings that came with it was shown instead.
 - **Chat**: **Plan first** no longer fails because your account does not have the strongest model. The next strongest one writes the plan, or the chat's own model where none is left ([docs](models/providers.md)).
+- **Agents**: a role you switched off stays open in a chat once you name it there; you had to name it in every message. Say "do not use it any more" and the Orchestrator closes it in that chat, until you next name it. Other chats are not touched ([docs](agents/roles.md#the-roles)).
 
 ### Removed
 

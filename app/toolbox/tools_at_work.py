@@ -207,6 +207,17 @@ WAYS_PROMPT = (
     "and start only on their yes. A small job, or one with a clear way: just do it."
 )
 
+# A role that is off, open in this chat as the user named it there (`SpawnMixin._close_role`).
+CLOSE_ROLE_SCHEMA = _fn(
+    "close_role",
+    "Close a role again in this chat. One the user switched off is open here once they name it. "
+    "Call this when they say, in any language, that it is not to be used here any more - also "
+    "where they name it for the first time to say so. It opens again when they next name it.",
+    {"role": {"type": "string", "description": "The role's name."}},
+    ["role"],
+)
+CLOSED_AGAIN = "{role} is closed in this chat again, until the user names it in a later message."
+
 # A second model's advice (`LeadToolsMixin._ask_advisor`, `app.toolbox.advisor`).
 ASK_ADVISOR_SCHEMA = _fn(
     "ask_advisor",
@@ -526,6 +537,7 @@ LEAD_TOOLS = frozenset(
         "update_plan",
         "agree_first",
         "try_ways",
+        "close_role",
         "ask_advisor",
         "note_decision",
         "git",

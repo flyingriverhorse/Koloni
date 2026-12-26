@@ -493,7 +493,7 @@ def test_a_users_role_and_any_other_built_in_one_are_the_users(client):
 
 def test_a_role_that_is_off_opens_only_where_the_users_message_names_it():
     """The user, 26 Nov (0.2.1: no teams): any role that is on opens; one that is off only where
-    the turn's own message names it; the Lead always (the Planner as any role, k-uzman-kutucuk)."""
+    the chat's user named it; the Lead always (the Planner as any role, k-uzman-kutucuk)."""
     from app.db.models import Role
     from app.teams.roles import closed
 
@@ -501,8 +501,8 @@ def test_a_role_that_is_off_opens_only_where_the_users_message_names_it():
         return Role(name=name, builtin=builtin, enabled=enabled)
 
     off = (
-        "the Scribe role is off: it is opened only when the user names it in their message or in "
-        "their answer to a question of yours"
+        "the Scribe role is off: it is opened only in a chat where the user named it, in a "
+        "message or in their answer to a question of yours"
     )
     assert closed(role("Coder"), frozenset()) is None
     assert closed(role("Scribe", False, False), frozenset()) == off
