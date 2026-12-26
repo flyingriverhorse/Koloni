@@ -20,6 +20,8 @@ export type LineData = {
   faded?: boolean
   /** Past a row of agents, going down: its way round them, as the layout found it. */
   way?: Way
+  /** To or from one of a group in rows: its corners, one end on the side of a box, as the layout found them. */
+  points?: Pt[]
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -124,6 +126,7 @@ export function LaneEdge({
   markerEnd,
   style,
   data,
+  animated,
 }: EdgeProps<Line>) {
   const [path, x, y] = lanePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data)
   // (Its count on its own side where it goes round outside both its ends - not in the gap it starts and ends in.)
@@ -131,9 +134,16 @@ export function LaneEdge({
   const spot = (sourcePosition === Position.Bottom && targetPosition === Position.Bottom
     ? flip(outerSpot(corners.map(flip)))
     : outerSpot(corners)) ?? { x, y }
+  // Where it meets a box's side (`points`).
+  const side = data?.points?.find(
+    (p, i, all) => (all[i + 1] ?? all[i - 1]).y === p.y && (i === 0 || i === all.length - 1),
+  )
   return (
     <>
+      {/* (At work, on a trunk with others: not through its dashes.) */}
+      {side && animated && <path d={path} fill="none" stroke="var(--bg)" strokeWidth={4} />}
       <BaseEdge id={id} path={path} {...arrowOf(markerEnd, data)} style={style} />
+      {side && !data?.messages && <circle cx={side.x} cy={side.y} r={3} fill={style?.stroke} />}
       {data?.messages && <TalkLabel id={id} data={data} x={spot.x} y={spot.y} points={corners} />}
       {data?.findings !== undefined && <FindingsLabel data={data} x={x} y={y} />}
     </>
@@ -174,6 +184,12 @@ function roundPath(
     : [through(corners), side.x, (side.y + over.y) / 2]
 }
 
+/** A line of a group in rows, and its label: on the trunk, in the gap over the row its box stands in. */
+function trunkPath(points: Pt[]): [string, number, number] {
+  const turn = points[points.length - 2]
+  return [through(points), turn.x, turn.y - 46]
+}
+
 /**
  * A lane's path, and where React Flow would label it. Out of one card's right and into another's right side - two one over
  * the other joined round their right (`lineOf`) -, with talk on it: a bracket ARC_HOOK out, its count clear of both
@@ -186,6 +202,7 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
   const bracket = from === targetPosition && !!data?.messages
+  if (data?.points) return trunkPath(data.points)
   if (data?.way) return roundPath(ends, data.way, data.findings !== undefined)
   const down = from === Position.Bottom && targetPosition === Position.Top && sourceX !== targetX
   const [path, x, y] = getSmoothStepPath({
