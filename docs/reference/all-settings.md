@@ -27,7 +27,8 @@ Your slash commands are under How agents work › **More** too, where the open c
 where you have an agy provider.
 
 Then come [Voice](../settings.md#voice) (the speech models, what is read, the microphone, the voice and its rate, how the
-Orchestrator speaks) and [Your data](../settings.md#your-data) (Export, Restore, kept working copies, Always blocked).
+Orchestrator speaks) and [Your data](../settings.md#your-data) (Export, Restore, kept working copies, the link to
+KOLONİ, Always blocked).
 
 A section or setting that had another name before is in
 [Looking for a setting that moved?](../settings.md#the-apps-sections-that-were-this-projects).

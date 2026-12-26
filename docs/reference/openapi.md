@@ -7,7 +7,7 @@ interface and may change with any version.
 
 Every `/api` request must carry the page key in the `X-KOLONI-Key` header, or as `?key=` for event streams and downloads.
 Without it the answer is 401: "open KOLONİ from the link in its window". The key is in the link KOLONİ prints at the start,
-after `#key=`, and changes at each start.
+after `#key=`, and stays the same until the user makes a new link (`POST /api/open/new`, from KOLONİ's own page only).
 
 These need no key: `GET /api/health`, `POST /api/limits/claude-session` (Claude Code's status line), `POST /api/open` (swaps
 the one-time code for the key), and the frames that show files and views.

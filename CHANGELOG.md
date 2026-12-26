@@ -79,6 +79,7 @@ How to write an entry (every release looks the same):
 - **Tools**: the **Skills** tab is a shelf of honey jars. Each jar is a skill, with a bee and a name for each role that can use it; an empty one is turned off. Press a jar for one panel: what it is for, how often it was read, its text, who knows it, and whether its scripts run without asking ([docs](docs/tools/skills.md#the-shelf)).
 - **Tools**: five ready skills, named by what they do ("Writes the test first, then the code"). **Add** reads one from GitHub and shows its text, its licence and its scripts, and names its other files; then **Teach it to the Coder** adds it and gives it to that role in one press ([docs](docs/tools/skills.md#the-ready-skills)).
 - **Tools**: the **KOLONİ's tools** tab shows what agents can do in six pictures: Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Each says how many tools it has; press one and they are listed under it, those you can take from every agent with their switch. A picture whose tools are all switched off is grey and says so, and on a Mac the computer's says when a permission is missing. The search opens the picture that has a tool and marks it ([docs](docs/tools/built-in.md#the-kolonis-tools-tab)).
+- **Install**: KOLONİ's link stays the same. After a restart an open tab goes on, and a bookmark of `http://127.0.0.1:8790` works; before, each start made a new link and both asked for it. Another browser needs the link once: **Copy the link** in Settings › **Your data** gives it to you, and the page that asks for it says so. **Make a new link** beside it ends the old one, for when someone else may have it. The key is now in a file in KOLONİ's runtime folder, as closed to agents as the database, and in no export or backup ([docs](docs/settings.md#the-link)).
 
 ### Fixed
 
@@ -165,6 +166,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: a **Native** Claude Code sub-agent is let into the project's package folders alone. A `.venv` or `node_modules` that is a link to a folder of another kind, your code for one, no longer opens that folder to it. A link to real packages works as before.
 - **Tools**: the web pages of NordPass, Zoho Vault and RoboForm are known as password managers: no agent looks at one or uses it ([docs](docs/reference/known-limits.md#your-computer)).
 - **Workspace**: the diff of a file that took the place of a folder, or gave way to one, no longer brings the lines of the folder's files, a `.env` among them. It was so for a branch in 0.2.2; now no diff is shown there, and why is said.
+- **Commands**: on Windows, a command could change KOLONİ's record of its local model server by adding a stream's name to the file's (`local-server.json::$DATA`). Such a command never runs, as with the plain name ([docs](docs/use/permissions-reference.md)).
 
 ### Removed
 
