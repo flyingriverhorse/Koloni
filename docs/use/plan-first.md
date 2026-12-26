@@ -77,7 +77,8 @@ When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<n
 where. Nothing is written before that, and nothing if you reject it.
 
 - It holds the text you approved, word for word, with your edits.
-- Each step is a checkbox. The Orchestrator is told to mark a step there as soon as it is done, and to give the path to an agent it opens.
+- Each step is a checkbox. The Orchestrator is told to mark a step there as soon as it is done. An agent it opens
+  gets the path to read, not to mark.
 - A step you left out is struck through, and your own lines stand under "The user added, in their own words".
 - A secret KOLONİ knows, or knows by its shape, is written as `***`.
 - No file is written over: a second one of the same name gets a number.

@@ -336,8 +336,8 @@ _BY_DESIGN = (
     "what is missing: of Done when only a point that is not met, or that they must look at."
 )
 _MARK = (
-    "Mark each step there (`- [x]`) as soon as it is done, and give an agent you open its full "
-    "path."
+    "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
+    "gets its full path to read, and is told not to change it."
 )
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
 # yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
