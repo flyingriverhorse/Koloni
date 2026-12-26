@@ -1,6 +1,8 @@
+import { type KeyboardEvent, useState } from 'react'
 import type { Usage } from '../api/types'
 import { DAYS } from './period'
-import { measureOf } from './usageText'
+import { type By, dayWords, valueOf } from './usageText'
+import type { Open, View } from './view'
 
 type Day = Usage['by_day'][number]
 
@@ -10,68 +12,83 @@ const keyOf = (d: Date) =>
 const named = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
 /**
- * The last 30 days in one strip, a bar a day: the money spent where any of it is priced, else the tokens the models
- * reported. A day that ran with nothing known has a stub, not a zero; each bar's day and amount are in words, and the
- * first day, the most and today under the strip.
+ * The last 30 days in one strip, a bar a day: the tokens the models reported, or the money. Those of the chosen period are in
+ * honey, the others pale. Each is a button to its own reading; the strip is one stop of the Tab key, the arrows move along
+ * it. A day that ran with nothing known has a dashed stub, not a zero.
  */
-export function Days({ read }: { read: { rows: Day[]; at: Date } | null }) {
-  if (!read) return null
-  // (As of the reading's moment: the days it was asked for, not a clock read as the page draws.)
+export function Days({
+  read,
+  since,
+  by,
+  plansOnly,
+  view,
+  onOpen,
+}: {
+  /** The days, and the moment they were asked as of: not a clock read as the page draws. */
+  read: { rows: Day[]; at: Date }
+  /** The chosen period's first moment; null for all of it. */
+  since: string | null
+  by: By
+  /** Whether what has no cost in these days is a plan's work. */
+  plansOnly: boolean
+  view: View
+  onOpen: Open
+}) {
   const { rows, at: now } = read
-  const measure = measureOf(rows)
-  const byDay = new Map(rows.map(row => [row.day, row]))
-  const dates = Array.from(
-    { length: DAYS },
-    (_, at) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DAYS - 1) + at),
-  )
-  const most = Math.max(0, ...rows.map(row => measure.value(row) ?? 0))
-  const said = (date: Date) => {
-    const row = byDay.get(keyOf(date))
-    return `${named(date)}: ${row ? measure.said(row) : 'nothing ran'}`
+  const [stop, setStop] = useState(DAYS - 1)
+  const days = Array.from({ length: DAYS }, (_, at) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DAYS - 1) + at)
+    const row = rows.find(one => one.day === keyOf(date))
+    return {
+      id: keyOf(date),
+      row,
+      // (Work on plans alone costs no money: that is known, and not a stub.)
+      value: row ? (valueOf(row, by) ?? (by === 'money' && plansOnly ? 0 : null)) : 0,
+      said: `${named(date)}: ${dayWords(row, by, plansOnly)}`,
+      name: named(date),
+      // (Only a day wholly in it: "7 days" are the last seven, not a part of an eighth.)
+      inPeriod: since === null || date >= new Date(since),
+    }
+  })
+  const most = Math.max(0, ...days.map(day => day.value ?? 0))
+  const top = most > 0 && days.find(day => day.value === most)
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const to = ({ ArrowRight: stop + 1, ArrowLeft: stop - 1, Home: 0, End: DAYS - 1 } as Record<string, number>)[
+      event.key
+    ]
+    if (to === undefined) return
+    event.preventDefault()
+    ;(event.currentTarget.children[to] as HTMLElement | undefined)?.focus()
   }
-  const valueOn = (date: Date) => {
-    const row = byDay.get(keyOf(date))
-    return row ? measure.value(row) : 0
-  }
-  const top = most > 0 ? dates.find(date => valueOn(date) === most) : undefined
   return (
-    <section className="memory-section usage-days" aria-label="Day by day">
-      <h3>
-        Day by day{' '}
-        <span className="muted memory-hint">
-          {measure.inMoney
-            ? 'the money spent, the last 30 days'
-            : measure.mixed
-              ? 'the tokens reported, the last 30 days: costs are in more than one currency'
-              : 'the tokens the models reported, the last 30 days: nothing in them has a cost'}
-        </span>
-      </h3>
-      {rows.length === 0 ? (
-        <p className="muted">Nothing ran in the last 30 days.</p>
-      ) : (
-        <div className="usage-strip-box">
-          <ol className="usage-strip" aria-label="Each day">
-            {dates.map((date, at) => {
-              const value = valueOn(date)
-              return (
-                <li key={at} title={said(date)} className={at === DAYS - 1 ? 'usage-strip-today' : undefined}>
-                  <span className="visually-hidden">{said(date)}</span>
-                  {value === null ? (
-                    <i className="usage-strip-unknown" />
-                  ) : (
-                    value > 0 && <i style={{ height: `${Math.max((value / most) * 100, 4)}%` }} />
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-          <p className="usage-axis">
-            <span>{named(dates[0])}</span>
-            {top && <span>Most: {said(top)}</span>}
-            <span>Today, {said(dates[DAYS - 1])}</span>
-          </p>
-        </div>
-      )}
-    </section>
+    <>
+      <div className="usage-strip" role="group" aria-label="Each day" onKeyDown={onKeyDown}>
+        {days.map(({ id, value, said, inPeriod }, at) => (
+          <button
+            key={id}
+            type="button"
+            className={inPeriod ? 'usage-in' : undefined}
+            tabIndex={at === stop ? 0 : -1}
+            aria-pressed={view.of === 'day' && view.id === id}
+            aria-label={said}
+            title={said}
+            onFocus={() => setStop(at)}
+            onClick={event => onOpen({ of: 'day', id }, event.currentTarget)}
+          >
+            {value === null ? (
+              <i className="usage-strip-unknown" />
+            ) : (
+              value > 0 && <i style={{ height: `${Math.max((value / most) * 100, 4)}%` }} />
+            )}
+          </button>
+        ))}
+      </div>
+      <p className="usage-axis">
+        <span>{days[0].name}</span>
+        {rows.length === 0 && <span>Nothing ran in these 30 days</span>}
+        {top && <span>Most on {top.said}</span>}
+        <span>Today</span>
+      </p>
+    </>
   )
 }

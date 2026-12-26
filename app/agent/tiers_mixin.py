@@ -158,9 +158,15 @@ class TiersMixin:
                 # conversations ending together may both show it - rare, and only a notice.
                 own.budget_told = month
                 session.commit()
-            used = int(spend["share"] * 100 + 1e-9)  # (0.29 * 100 is 28.999999999999996)
-            least = "at least " if spend["at_least"] else ""
-            await web.show("KOLONİ", f"KOLONİ has used {least}{used}% of its monthly budget")
+            # What is left, in the words of the top bar (usage/budgetText.ts `budgetWarning`).
+            left = 100 - int(spend["share"] * 100 + 1e-9)  # (0.29 * 100 is 28.999999999999996)
+            least, most = ("at least ", "at most ") if spend["at_least"] else ("", "")
+            said = (
+                f"is {least}{-left}% over its monthly budget"
+                if left < 0
+                else f"has {most}{left}% of its monthly budget left"
+            )
+            await web.show("KOLONİ", f"KOLONİ {said}")
 
     def _tell_waits(self: "AgentRunner", ctx: Ctx, asked: asyncio.Future) -> None:
         """A card or a question that starts to wait for the user (`_users_word`) shows one desktop

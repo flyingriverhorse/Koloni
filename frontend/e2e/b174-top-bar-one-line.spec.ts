@@ -88,7 +88,7 @@ for (const [width, held] of [
   })
 }
 
-// B-195 (live, 1283 px): two plans' use beside a turn that waits and a trigger (since removed) took the bar to two lines from 1200 px
+// B-195 (live, 1283 px): what is left of two plans beside a turn that waits and a trigger (since removed) took the bar to two lines from 1200 px
 // up; there the plans take their strip under it (K-dar-cubuk), and the rest of the bar keeps to one line.
 test('at 1283 px, with two plans read and a turn that waits, the plans are in their strip and the bar is one line', async ({
   page,
@@ -128,7 +128,10 @@ test('at 1283 px, with two plans read and a turn that waits, the plans are in th
   })
   await page.route('**/api/providers/b195*/limits', route =>
     route.fulfill({
-      json: { windows: [{ minutes: 300, name: '5h', used_percent: 85, stale: false, resets_at: null }], read_at: null },
+      json: {
+        windows: [{ minutes: 300, name: '5h', used_percent: 85, stale: false, resets_at: null }],
+        read_at: new Date().toISOString(),
+      },
     }),
   )
   await e2eProject(page)
@@ -140,7 +143,7 @@ test('at 1283 px, with two plans read and a turn that waits, the plans are in th
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const bar = page.locator('.topbar')
     await expect(bar.locator('[data-run="waiting_approval"]')).toBeVisible({ timeout: 15_000 })
-    await expect(bar.getByRole('button', { name: /^Plan use: / })).toBeVisible({ timeout: 15_000 })
+    await expect(bar.getByRole('button', { name: /^Left on your plans: / })).toBeVisible({ timeout: 15_000 })
     const help = (await bar.getByRole('button', { name: 'Help' }).boundingBox())!
     const tops = await bar
       .locator('.topbar-title > *, .topbar-right > :not(.plan-use)')

@@ -1,5 +1,5 @@
 import type { Price, Usage } from '../api/types'
-import { listed, spent } from '../shell/tokens'
+import { cents, listed, spent } from '../shell/tokens'
 
 type Cost = Usage['by_model'][number]['cost']
 
@@ -9,7 +9,9 @@ type Cost = Usage['by_model'][number]['cost']
  */
 export function money(cost: Cost) {
   if (typeof cost?.amount !== 'number') return '–'
-  const amount = cost.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+  const amount = cents(cost.amount)
+  // (Next to nothing, where a part is not known, is at least nothing.)
+  if (amount.startsWith('<')) return `${cost.at_least ? '≥ 0.00' : amount} ${cost.currency}`
   return `${cost.at_least ? '≥' : '≈'} ${amount} ${cost.currency}`
 }
 

@@ -28,14 +28,14 @@ test('the day of the project on Usage › Today: the files changed and what fail
     'true',
   )
   const today = page.getByRole('region', { name: 'Today' })
-  const box = (label: string) => today.locator('.usage-stats > div', { has: page.locator('dt', { hasText: label }) })
-  await expect(box('Files changed').locator('.usage-stat')).toHaveText(/^[1-9]\d*$/)
-  await expect(box('Failed').locator('.usage-stat')).toHaveText(/^\d+$/)
+  const box = (label: string) => today.locator('.usage-facts > div', { has: page.locator('dt', { hasText: label }) })
+  await expect(box('Files changed').locator('dd').first()).toHaveText(/^[1-9]\d*$/)
+  await expect(box('Failed').locator('dd').first()).toHaveText(/^\d+$/)
   // The period's decisions in one line - the Work page says each.
   await expect(page.locator('.decided-today')).toContainText(/made for you today/)
   await expect(page.getByRole('button', { name: 'Open in Work' })).toBeVisible()
   // The usage's own boxes are there too: messages, tokens and cost.
-  await expect(page.locator('.usage-stats dt', { hasText: 'Answers' })).toBeVisible()
+  await expect(page.locator('.usage-facts dt', { hasText: 'Answers' })).toBeVisible()
   expect((await today.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
   // Said in words: once, by a model of the open conversation's Lead, and marked as its text.

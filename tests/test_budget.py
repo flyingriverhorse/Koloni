@@ -12,6 +12,7 @@ import app.toolbox.web
 from app.api.deps import FROM_NO_PAGE
 from app.api.usage import month_start
 from app.db.models import Agent, Message, OwnRequest, Run
+from app.db.settings_models import app_settings
 from tests.keyed import NO_ORIGIN
 from tests.test_budget_scenarios import PRICE, budget
 from tests.test_chat_flow import text
@@ -92,7 +93,14 @@ def test_the_desktop_is_told_once_a_month_at_80_percent(
     while not shown and time.monotonic() < deadline:
         time.sleep(0.02)
     asyncio.run(client.app.state.runner._tell_budget(cid))  # as the next turn's end would
-    assert shown == ["KOLONİ has used 87% of its monthly budget"]
+    assert shown == ["KOLONİ has 13% of its monthly budget left"]
+    # Next month, over it: by how much, as the top bar says it.
+    client.patch("/api/settings", json={"monthly_budget": 10})  # 105%
+    with client.app.state.session_factory() as session:
+        app_settings(session).budget_told = None
+        session.commit()
+    asyncio.run(client.app.state.runner._tell_budget(cid))
+    assert shown[1:] == ["KOLONİ is 5% over its monthly budget"]
 
 
 def test_80_percent_is_80_percent_however_the_division_falls(make_client, wait_run, project_dir):
