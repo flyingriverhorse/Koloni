@@ -596,13 +596,18 @@
   padding: 2px 14px 14px 162px;
 }
 
-.work-body > p,
-.work-report > p {
+.work-body > p {
   margin: 0;
 }
 
 .work-report {
   overflow-wrap: anywhere;
+}
+
+/* (A report's own headings stand under the page's, "Finished": never its size.) */
+.work-report.markdown :is(h1, h2, h3, h4) {
+  margin: 12px 0 6px;
+  font-size: var(--text-body);
 }
 
 .work-files {

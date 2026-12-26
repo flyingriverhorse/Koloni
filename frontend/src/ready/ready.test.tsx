@@ -8,6 +8,7 @@ import { agent, conversation, convState, question, run, waitingChange } from '..
 import { DECIDED, WORK_HEAD, readyItems } from './ready'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
+import { Finished } from './WorkNow'
 import { sinceSentence } from './work'
 
 /** The Work page's Agents' work (0.2.3): what stops you, what happened since, who is at work, what finished. */
@@ -246,7 +247,8 @@ test('a finished row opens to its report, how it went in and its files; five bes
   // (Its report is asked for as it opens, no other's.)
   expect(asked.filter(one => one.endsWith('/report'))).toEqual([])
   await userEvent.click(head)
-  expect(await within(row).findByText('Done')).toBeInTheDocument()
+  // (In the look of every report: without it its headings had the browser's own size, larger than the page's.)
+  expect((await within(row).findByText('Done')).closest('.work-report')).toHaveClass('markdown')
   expect(asked.filter(one => one.endsWith('/report'))).toEqual(['GET /api/projects/p/work/a/report'])
   expect(within(row).getByText('Taken in by the Orchestrator')).toBeInTheDocument()
   expect(within(row).getByText('3f2a91c0ff')).toBeInTheDocument()
@@ -263,6 +265,30 @@ test('a finished row opens to its report, how it went in and its files; five bes
   expect(within(list).queryByRole('listitem', { name: 'Coder 4: Task 4' })).toBeNull()
   await userEvent.click(within(list).getByRole('button', { name: 'Show all 6' }))
   expect(within(list).getByRole('listitem', { name: 'Coder 4: Task 4' })).toBeInTheDocument()
+})
+
+test('a finished row you opened stays open and in sight as newer ones finish', async () => {
+  server()
+  const rows = ['1', '2', '3', '4', '5'].map(id => done(id))
+  const finished = (list: WorkDone[]) => (
+    <Finished
+      projectId="p"
+      work={{ finished: list, more: false, waiting_more: 0 }}
+      cardOf={() => null}
+      waits={() => false}
+      onOpen={() => {}}
+    />
+  )
+  const { rerender } = render(finished(rows))
+  await userEvent.click(screen.getByRole('button', { name: /Coder 5/ }))
+  rerender(finished([done('6'), done('7'), ...rows]))
+  expect(screen.getAllByRole('listitem').map(row => row.getAttribute('aria-label'))).toEqual(
+    ['6', '7', '1', '2', '3', '5'].map(id => `Coder ${id}: Task ${id}`),
+  )
+  expect(screen.getByRole('button', { name: /Coder 5/ })).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Show all 7' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(7)
+  expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument()
 })
 
 test('at work now: agents and GitHub’s checks, each with Open, and Stop where it can be stopped', async () => {
