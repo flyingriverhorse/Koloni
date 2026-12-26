@@ -1,44 +1,50 @@
 import { Check, PencilSimple, X } from '@phosphor-icons/react'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
-import { plannedBy } from './planText'
+import { PlanText } from './PlanWords'
+import { PlanSteps, usePlanSteps } from './PlanSteps'
+import { plannedBy, unlisted } from './planText'
 
 interface Props {
-  /** A plan turn (slice 49). */
+  /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
+  /** It stands without its answer (Work): the card holds the plan's whole text itself. */
+  alone?: boolean
   /** Approve (`text`: the plan as edited) or reject (`text`: why). `overBudget`: the user's word to start the work over the month's budget. */
   onDecide: (decision: 'approve' | 'reject', text?: string, overBudget?: boolean) => Promise<void>
 }
 
+/** The plan's whole text in the card, folded unless `open`. */
+const whole = (text: string, open = false) => (
+  <details className="card-more" open={open}>
+    <summary>The plan</summary>
+    <div className="markdown">
+      <PlanText>{text}</PlanText>
+    </div>
+  </details>
+)
+
 /** A plan that was decided, on record: approved, or rejected with why. */
-const decided = (plan: NonNullable<Run['plan']>) => (
+const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
     {plan.status === 'approved'
       ? 'Plan approved: its work starts as a new answer.'
       : `Plan rejected${plan.why ? `: ${plan.why}` : '.'}`}
     <div className="mono">{plannedBy(plan)}</div>
+    {children}
   </div>
 )
 
 /**
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
- * user - approved as it is or edited, or turned down with why. Decided, it stays on record.
+ * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, onDecide }: Props) {
+export function PlanCard({ run, stale = false, alone = false, onDecide }: Props) {
   const plan = run.plan
-  const [editing, setEditing] = useState<string | null>(null)
-  // Why it is turned down: asked once Reject is pressed; null until then.
-  const [why, setWhy] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // The server held the work back over the month's budget: the user is asked to go on.
-  const [over, setOver] = useState<string | null>(null)
-  const approveButton = useRef<HTMLButtonElement>(null)
-
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
     if (run.status === 'queued' || TERMINAL.has(run.status)) return null
@@ -48,7 +54,51 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
       </div>
     )
   }
-  if (plan.status !== 'proposed') return decided(plan)
+  // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
+  const own = !run.plan_turn
+  if (plan.status !== 'proposed') return decided(plan, own && whole(plan.text))
+  // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
+  if (own && !TERMINAL.has(run.status))
+    return (
+      <div role="note" className="msg-status mono">
+        The plan waits for you once this answer ends.
+      </div>
+    )
+  const above = stale ? plan.text : unlisted(plan.text)
+  return (
+    <>
+      {own && !alone && above && (
+        <div className="msg msg-assistant markdown">
+          <PlanText>{above}</PlanText>
+        </div>
+      )}
+      <Proposed plan={plan} asked={own} stale={stale} alone={alone} onDecide={onDecide} />
+    </>
+  )
+}
+
+function whatNext(stale: boolean, asked: boolean): string {
+  if (stale) return 'A later message has started since this plan: reject it, or ask again.'
+  return asked ? 'Approve here. A new message leaves this plan behind.' : 'Approve here — a new message plans again.'
+}
+
+/** `asked`: the user asked for the plan in words, with Plan first off (a new message then plans nothing). */
+function Proposed({
+  plan,
+  asked,
+  stale,
+  alone,
+  onDecide,
+}: Pick<Props, 'stale' | 'alone' | 'onDecide'> & { plan: NonNullable<Run['plan']>; asked: boolean }) {
+  const steps = usePlanSteps(plan.text)
+  const [editing, setEditing] = useState<string | null>(null)
+  // Why it is turned down: asked once Reject is pressed; null until then.
+  const [why, setWhy] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // The server held the work back over the month's budget: the user is asked to go on.
+  const [over, setOver] = useState<string | null>(null)
+  const approveButton = useRef<HTMLButtonElement>(null)
 
   async function decide(decision: 'approve' | 'reject', text?: string, overBudget = false) {
     setBusy(true)
@@ -65,6 +115,10 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
     }
   }
 
+  /** What Approve sends (`text`; undefined: as proposed) and says: the plan as edited, or by its steps. */
+  const approval =
+    editing === null ? steps : { text: editing, none: editing.trim() === '', label: 'Approve edited plan' }
+
   /** The user's words to a plan: Approve (as it is, or edited), Edit, Reject - a plan gone stale can only be rejected. */
   const words = (text: string) => (
     <div className="change-actions">
@@ -73,15 +127,15 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
           ref={approveButton}
           type="button"
           className="btn btn-small btn-primary"
-          disabled={busy || editing?.trim() === ''}
-          onClick={() => decide('approve', editing ?? undefined)}
+          disabled={busy || approval.none}
+          onClick={() => decide('approve', approval.text)}
         >
           <Check size={13} />
-          {editing !== null ? 'Approve edited plan' : 'Approve'}
+          {approval.label}
         </button>
       )}
       {editing === null && !stale && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(text)}>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(steps.text ?? text)}>
           <PencilSimple size={13} />
           Edit
         </button>
@@ -102,18 +156,15 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
     <div className="cmd-approval">
       <div className="kicker cmd-approval-kicker">{stale ? 'This plan was not decided' : 'Approve this plan?'}</div>
       <div className="muted mono">{plannedBy(plan)}</div>
-      <div className="muted cmd-approval-note">
-        {stale
-          ? 'A later message has started since this plan: reject it, or ask again.'
-          : 'Approve here — a new message plans again.'}
-      </div>
-      {/* shortcut: a model's plan longer than the server takes (20000) is cut when edited; raise both if plans grow so. */}
+      <div className="muted cmd-approval-note">{whatNext(stale, asked)}</div>
+      {alone && whole(plan.text, !steps.covers)}
+      {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {editing !== null && !stale && (
         <textarea
           aria-label="Plan"
           className="input"
           rows={8}
-          maxLength={20000}
+          maxLength={200000}
           value={editing}
           disabled={busy}
           onChange={e => setEditing(e.target.value)}
@@ -144,7 +195,7 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
             type="button"
             className="btn btn-small"
             autoFocus
-            onClick={() => void decide('approve', editing ?? undefined, true)}
+            onClick={() => void decide('approve', approval.text, true)}
           >
             Go on anyway
           </button>

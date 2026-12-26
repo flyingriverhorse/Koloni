@@ -94,7 +94,9 @@ def test_settings_offer_the_judge_full_auto_asks(client, project_dir, monkeypatc
     (no chat: Ask) lists it, may choose it, and says it is asked - as a Full auto turn asks it."""
     talker = SimpleNamespace(native=False)  # (no CLI starts: nothing here asks a model)
     native = SimpleNamespace(native=True, talker=lambda: talker)
-    monkeypatch.setattr(client.app.state.providers, "client", lambda provider, model=None: native)
+    monkeypatch.setattr(
+        client.app.state.providers, "client", lambda provider, model=None, tries=False: native
+    )
     with client.app.state.session_factory() as session:
         copilot = Provider(
             name="Copilot",

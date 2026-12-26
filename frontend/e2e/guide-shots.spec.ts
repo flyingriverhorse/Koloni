@@ -3,11 +3,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os'
 import path from 'node:path'
 import { type APIRequestContext, type Browser, expect, type Locator, type Page, test } from './fixtures'
-import { DISCOUNTED, SHOP } from './guide-shop.mjs'
+import { DISCOUNTED, LEARNED_FROM, SHOP } from './guide-shop.mjs'
 import {
   LINK,
   OWN,
   answerAsk,
+  asACard,
   appSettings,
   closeProjectPage,
   gitOf,
@@ -493,7 +494,10 @@ async function clearMemory(request: APIRequestContext, pid: string) {
   await request.put('/api/preferences', { headers: OWN, data: { text: '' } })
 }
 
-test('the Memory page', async ({ page, request }) => {
+test('the Memory page', async ({ page, request, browser }) => {
+  test.setTimeout(180_000) // (the hive drawn by the processor)
+  await asACard(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // (so slow, it would go on with the flat comb)
   await openChat(page)
   const pid = (await shop(page)).id
   const shown = path.join((await shop(page)).root, 'settings.txt')
@@ -501,6 +505,11 @@ test('the Memory page', async ({ page, request }) => {
   await clearMemory(request, pid)
   writeFileSync(shown, '# settings\nThe service listens on port 8123.\n')
   writeFileSync(moved, '# deploy\nStaging runs on host stage-1.\n')
+  const { root } = await shop(page)
+  for (const [file, line] of Object.entries(LEARNED_FROM)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    writeFileSync(path.join(root, file), line)
+  }
   const write = async (data: object) =>
     expect((await request.post(`/api/projects/${pid}/memory`, { headers: OWN, data })).status()).toBe(201)
   try {
@@ -509,6 +518,12 @@ test('the Memory page', async ({ page, request }) => {
     await write({ text: 'The service listens on port 8000.', about: 'port', file: 'settings.txt', start_line: 1 })
     await write({ text: 'Commits are signed off.', about: 'commits' })
     await write({ text: 'Docs are Markdown.', about: 'md' })
+    await write({
+      text: 'The shop is honey and white, nothing else.',
+      about: 'colours',
+      file: 'web/colours.css',
+      start_line: 1,
+    })
     await write({
       text: 'Staging runs on host stage-1.',
       about: 'staging host',
@@ -530,17 +545,40 @@ test('the Memory page', async ({ page, request }) => {
     await learned.getByRole('button', { name: 'See' }).click()
     await expect(learned).toContainText('settings.txt:2-2')
     await picture(learned, 'memory-learned')
+    // (What agents learned in one chat goes together.)
+    await openChat(page)
+    await say(page, 'Why do payments fail here?', 'CARD_KEY was not set. It is now, and the pay tests pass.')
+    await openChat(page)
+    await say(page, 'Import the new products.', 'The new products are in, and the search finds them.')
     // (Loaded again: the turn's "Done" is not on the bell in the picture.)
+    const shows = async (on: Page, name: string) => {
+      await rail(on, 'Memory').click()
+      const rows = on.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
+      await expect(rows).toHaveCount(12)
+      await rows.getByRole('button', { name: /^Another encoding did not help/ }).click()
+      await expect(on.getByRole('list', { name: 'Goes with' }).getByRole('listitem')).toHaveCount(2)
+      await on.mouse.move(640, 5) // (on nothing)
+      await on.waitForTimeout(1500) // (the hive at rest, for the picture)
+      await picture(on, name)
+    }
     await page.reload()
     await rail(page, 'Memory').click()
-    const rows = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
-    await expect(rows).toHaveCount(5)
-    await rows.getByRole('button', { name: 'The service listens on port 8123.' }).click()
-    await expect(page.getByText('settings.txt:2-2', { exact: false }).first()).toBeVisible()
-    await picture(page, 'memory')
+    await expect(page.locator('.hive-solid')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Closer' })).toBeEnabled({ timeout: 60_000 })
+    await shows(page, 'memory')
+    // The same with no card.
+    const flat = await browser.newPage({
+      viewport: page.viewportSize()!,
+      storageState: await page.context().storageState(),
+    })
+    await flat.goto(page.url())
+    await shows(flat, 'memory-flat')
+    await flat.close()
   } finally {
     await clearMemory(request, pid)
     rmSync(moved, { force: true })
+    for (const file of Object.keys(LEARNED_FROM))
+      rmSync(path.join(root, file.split('/')[0]), { recursive: true, force: true })
   }
 })
 
@@ -570,6 +608,8 @@ test('Your rules: a line added by itself, with Keep as mine', async ({ page, req
 })
 
 test('Memory search and Usage', async ({ page, request }) => {
+  await asACard(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const id = await openChat(page)
   await say(page, 'The courier collects our parcels at 16:00.', 'Noted: the courier comes at 16:00.')
   await nameChat(page, id, 'Shipping')

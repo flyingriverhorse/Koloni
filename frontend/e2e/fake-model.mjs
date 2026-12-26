@@ -326,6 +326,31 @@ function leave(messages) {
   return say('Took in Coder’s bye.py; Tester is still at work.')
 }
 
+// 0.2.3, steps-in-chat.spec.ts: a job in four steps, shown with update_plan - begun, then two done, and there its step
+// is held till it is stopped; "...and finish" shows them all done, and answers.
+const JOB_23 = /^add a dark mode, in four steps( and finish)?$/
+const STEPS_23 = ['Read the settings page', 'Add the dark colours', 'Write the tests', 'Check it in the browser']
+const shown23 = done => ({
+  steps: STEPS_23.map((step, i) => ({ step, status: i < done ? 'completed' : i === done ? 'inProgress' : 'pending' })),
+})
+const since23 = messages => messages.slice(messages.findLastIndex(m => m.role === 'user'))
+const job23 = messages => JOB_23.exec(String(since23(messages)[0]?.content))
+const heldSteps23 = messages =>
+  job23(messages)?.[1] === undefined &&
+  !!job23(messages) &&
+  since23(messages).filter(m => m.role === 'tool').length === 3
+const DARK_PLAN =
+  '1. **Read the settings page** — settings.css, theme.ts\n2. **Add the dark colours** — Coder, in theme.ts\n3. **Write the tests** — Tester\n4. **Check it in the browser** — 420 px and wide\n\nRisk: none, no other page changes.'
+function steps23(messages) {
+  const job = job23(messages)
+  if (!job) return null
+  const calls = since23(messages).filter(m => m.role === 'tool').length
+  if (calls === 0) return toolCall(`s23a${messages.length}`, 'update_plan', shown23(0))
+  if (calls === 1) return toolCall(`s23b${messages.length}`, 'read_file', { path: 'hello.py' })
+  if (calls === 2) return toolCall(`s23c${messages.length}`, 'update_plan', shown23(job[1] ? 4 : 2))
+  return say('Dark mode is in the settings page.')
+}
+
 function talk92(messages) {
   if (held92(messages)) return say('Counted.')
   if (!messages.some(m => m.role === 'user' && String(m.content) === TALK_92)) return null
@@ -698,7 +723,7 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'user') return toolCall('c5', 'read_file', { path: 'hello.py' })
     return say('Looks fine.')
   }
-  const talk = talk92(messages) ?? wake92(messages) ?? careful(messages)
+  const talk = steps23(messages) ?? talk92(messages) ?? wake92(messages) ?? careful(messages)
   if (talk) return talk
   // The Coder writes a file and reports. Gone on with in a later turn of the topic, it is
   // sent what it did then and the lead's new message: it changes what it wrote, and says
@@ -833,6 +858,19 @@ function nextStep(all, tools = [], model = '') {
     if (wish) return toolCall('c1211', 'suggest_preference', { quote: wish[1], standing: true, scope })
     // Slice 49: a plan turn (told so in its instructions) answers with a plan; the work turn
     // of an approved one says it went by it.
+    // (0.2.3, 49: a plan in four steps, and the work that says what of it the user left out and added)
+    const chosen = /left them out:\n- (.+)\n\nThe user added, in their own words:\n- (.+)$/.exec(last.content)
+    if (chosen) return say(`Done, without "${chosen[1].replaceAll('**', '')}", and with "${chosen[2]}".`)
+    if (/^plan a dark mode/.test(last.content)) return say(`Here is the plan.\n\n${DARK_PLAN}`)
+    // (0.2.3: Plan first is off, and the user's words ask for a plan or for a talk: agree_first)
+    if (/dark mode, but show me a plan first$/.test(last.content))
+      return toolCall(`c23p${messages.length}`, 'agree_first', {
+        way: 'plan',
+        plan: 'You will have a dark page for the evenings.\n\n1. Add the dark colours\n2. Look at it in the browser',
+        details: 'The Coder, in theme.ts. Risk: none, no other page changes.',
+      })
+    if (/^let us design the dark mode first/.test(last.content))
+      return toolCall(`c23s${messages.length}`, 'agree_first', { way: 'spec' })
     if (String(messages[0].content).includes('This turn is for a plan only'))
       return say('PLAN: 1. Read hello.py. 2. Say what it prints.')
     if (/^Go ahead: carry out the approved plan/.test(last.content)) return say('Done, as the approved plan said.')
@@ -1298,6 +1336,8 @@ function nextStep(all, tools = [], model = '') {
   }
   if (result.startsWith('keeps running'))
     return say(result.includes('serving http://127.0.0.1:') ? 'The site is up.' : `No address: ${result}`)
+  if (result.startsWith('Your plan is on its card')) return say('The plan is on its card.')
+  if (result.startsWith('Spec and plan is on')) return say('Who is it for?')
   if (result.startsWith('exit code 0')) return say('The tests pass.')
   if (result.startsWith('exit code')) return say('The tests fail.')
   if (result.startsWith('applied')) return say('Updated the greeting in hello.py.')
@@ -1370,7 +1410,7 @@ http
       // (92, S3: the Coder ends after the answer that opened it; a woken answer "held" waits for its Stop)
       const after92 = messages.some(m => String(m.content) === TASK_92B)
       const wait =
-        held92(messages) || wokeHeld92(messages) || guideHolds(messages)
+        heldSteps23(messages) || held92(messages) || wokeHeld92(messages) || guideHolds(messages)
           ? 120000
           : great
             ? 25000

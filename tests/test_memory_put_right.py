@@ -10,8 +10,9 @@ from sqlalchemy import select
 from app import memory as kept
 from app.db.models import Memory, Merge, Project, now
 from app.memory import learned, preference_words
+from app.workspace import koloni
 from tests.test_chat_flow import text
-from tests.test_learned import chat, lines, memory, remember, result
+from tests.test_learned import ORIGIN, chat, lines, memory, remember, result
 from tests.test_memory import NOTES, by_one_with_a_copy, mem  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, step
 from tests.test_suggest_preference import added_line, one_call
@@ -249,8 +250,9 @@ def test_a_wish_kept_already_is_said_to_be_so_with_no_card(make_client, wait_run
     with client.app.state.session_factory() as session:
         project = session.scalars(select(Project)).one()
         for line in ("  FROM now on write  commit messages in Turkish", said):
-            assert preference_words.held(session, project, line)
-        assert not preference_words.held(session, project, "Write commit messages in English.")
+            assert preference_words.held(session, project, line, "all")
+        other = "Write commit messages in English."
+        assert not preference_words.held(session, project, other, "all")
 
 
 def test_the_same_wish_said_in_another_chat_asks_nobody(make_client, wait_run, project_dir):
@@ -267,3 +269,53 @@ def test_the_same_wish_said_in_another_chat_asks_nobody(make_client, wait_run, p
     assert status == "succeeded" and told.startswith("Already kept: "), told
     pid = client.get("/api/projects").json()[0]["id"]
     assert memory(client, pid)["suggestions"] == []
+
+
+def test_a_wish_for_every_project_is_kept_though_this_ones_rules_say_it(
+    make_client, wait_run, project_dir
+):
+    said = "From now on write commit messages in Turkish."
+    asked = {"quote": said, "standing": True, "scope": "all"}
+    client, _model = make_client(
+        {"Lead": [text("hello"), step(call("suggest_preference", asked, "p1")), text("ok")]}
+    )
+    client.headers["Origin"] = ORIGIN
+    cid, run_id = begin(client, project_dir, content="hello")
+    wait_run(client, cid, run_id)
+    pid = client.get("/api/projects").json()[0]["id"]
+    assert client.put(f"/api/projects/{pid}/rules", json={"rules": said}).status_code == 200
+    cid, run_id = begin(client, project_dir, content=said)
+    snap = wait_run(client, cid, run_id)
+    ((status, told),) = result(snap, "suggest_preference")
+    assert status == "succeeded" and not told.startswith("Already kept: "), told
+    assert memory(client, pid)["preferences"] == said
+
+
+def test_a_wish_is_held_already_only_where_it_would_go(mem):  # noqa: F811
+    with mem.factory() as session:
+        project = session.get_one(Project, mem.pid)
+        project.rules = "Sign every commit."
+        held = lambda line, scope: preference_words.held(session, project, line, scope)  # noqa: E731
+        # one of this project's rules reaches no other project
+        assert held("sign every commit", "project") and not held("sign every commit", "all")
+        # the folder's rules.md, where it is read, is what agents here are given
+        koloni.save_rules(project.root_path, "Use tabs.")
+        assert held("Use tabs.", "project") and not held("Use tabs.", "all")
+        assert not held("Sign every commit.", "project")
+
+
+def test_a_sentence_corrected_after_still_true_but_not_in_its_words_was_not_removed(mem):  # noqa: F811
+    fact = mem.fact()
+    says(mem, "top\n" + NOTES)
+    said = post(mem, f"{fact['id']}/confirm")
+    at = f"/api/memory/{said['id']}"
+    changed = {"text": said["text"], "about": "another subject"}
+    assert mem.client.patch(at, json=changed).status_code == 200
+    with mem.factory() as session:
+        project = session.get_one(Project, mem.pid)
+        assert kept.withdrawn(session, project, [fact["id"]]) == {}
+    (now,) = mem.read()["core"]
+    assert mem.client.patch(f"/api/memory/{now['id']}", json={"text": "Other."}).status_code == 200
+    with mem.factory() as session:
+        project = session.get_one(Project, mem.pid)
+        assert list(kept.withdrawn(session, project, [fact["id"]])) == [fact["id"]]

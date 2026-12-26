@@ -22,6 +22,7 @@ MODULES = (
     "shelf",
     "history",
     "first",
+    "ontop",
 )
 # Every top-level name of the old `app/git.py` (0.1.10), private ones too: other modules read some of
 # them (`git._in`, `git._said`), and tests replace some.

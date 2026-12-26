@@ -8,7 +8,7 @@ import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { asksSecret, kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
-import { plannedBy } from '../chat/planText'
+import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
 import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
@@ -491,7 +491,7 @@ function requestNodes(
       runId: run.id,
       refId: words.id,
       data: {
-        text: words.content.slice(0, 140),
+        text: shortWords(words.content).slice(0, 140),
         time: words.created_at,
         queued: run.status === 'queued',
         trigger: words.role === 'trigger' ? (run.trigger_name ?? '') : null,
@@ -537,8 +537,8 @@ function planNode(
   nodes: GraphNode[],
   edges: GraphEdge[],
 ) {
-  // A plan turn: what became of its plan, at its start. (Queued, or ended with none, no node.)
-  if (request && run.plan_turn && (run.plan || (run.status !== 'queued' && !TERMINAL.has(run.status)))) {
+  // What became of the message's plan, at its start; a plan turn's while it is written too. (Queued, or ended with none, no node.)
+  if (request && (run.plan || (run.plan_turn && run.status !== 'queued' && !TERMINAL.has(run.status)))) {
     const data: PlanData = run.plan
       ? { status: run.plan.status, by: plannedBy(run.plan) }
       : { status: 'writing', by: null }
@@ -554,7 +554,7 @@ function planNode(
  * run right after the plan's turn, which had to be the newest - so no later message is taken for it.
  */
 function approvedPlan(before: Run | undefined, run: Run, agents: Agent[], nodes: GraphNode[], edges: GraphEdge[]) {
-  if (!before?.plan_turn || before.plan?.status !== 'approved') return
+  if (before?.plan?.status !== 'approved') return
   const data: PlanData = { status: 'approved', by: plannedBy(before.plan) }
   const id = `planned:${before.id}`
   nodes.push({ id, kind: 'plan', runId: run.id, refId: before.id, data })

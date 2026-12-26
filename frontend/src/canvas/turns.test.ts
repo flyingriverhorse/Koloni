@@ -70,6 +70,13 @@ test('every turn is a row: what was asked, its work, how it ended - and whether 
   expect(rows[3]).toMatchObject({ unattended: false, text: 'go on', ended: 'working' })
 })
 
+test('the work of an approved plan reads "Approved the plan" in Recent and in the You box, not the plan again', () => {
+  const words = 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\n1. Add it\n2. Try it'
+  const chat = convState({ runs: [run('a')], messages: [userMessage('a', words)], agents: [agent('a')] })
+  expect(turnRows(chat)[0].text).toBe('Approved the plan')
+  expect(deriveGraph(chat).nodes[0].data).toMatchObject({ text: 'Approved the plan' })
+})
+
 test('a row says how its turn stands by the turn’s own record, and no more', () => {
   const ended = (status: Parameters<typeof run>[1], over = {}) =>
     turnRows(convState({ runs: [run('a', status, over)], messages: [userMessage('a', 'x')] }))[0].ended

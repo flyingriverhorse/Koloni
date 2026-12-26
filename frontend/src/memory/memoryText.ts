@@ -1,6 +1,6 @@
 import { titleOf } from '../agents/agentStatus'
 import type { MemoryRecord, ProjectMemory, SaidInTurn, ToolCall } from '../api/types'
-import { kindOf } from './combLayout'
+import { kindOf, WHOLE } from './places'
 
 /**
  * How a record's source stands, in the server's own words. "Unchanged" says only that the
@@ -34,6 +34,9 @@ export const checkedHow = (stored: string) => {
   if (said) return `you said on ${day(`${said[1]}T12:00`)} that it is still true`
   return CHECKED_SAYS[stored] ?? stored
 }
+
+/** The rules in the box: the folder's where it is read - but the saved ones where they differ, which Full auto's judge reads. */
+export const boxRules = (memory: ProjectMemory) => (memory.rules_differ ? (memory.rules_saved ?? null) : memory.rules)
 
 /** The file lines a record rests on, as `file:start-end`; null when no file is behind it. */
 export function whereOf(record: Pick<MemoryRecord, 'source'>): string | null {
@@ -119,26 +122,47 @@ function stillTrue(record: MemoryRecord, now: number): string | false {
   return record.source_state === 'confirmed' && checkedHow(record.checked_how ?? '')
 }
 
-/** A sentence's one plain line on the Memory page: why it is not given, or whose it is, from when, and how often it was opened. */
-export function saidOf(record: MemoryRecord, now: number): string {
-  const kind = kindOf(record)
-  if (kind === 'away')
-    return 'It rests on an agent’s work that is not in the project yet: agents are given it once it is.'
-  // (A file with no day of its last change cannot be read at all.)
-  if (kind === 'look') {
-    const what = record.source_modified ? 'changed since' : 'is not in the project any more'
-    return `${record.source?.path ?? 'Its file'} ${what}. Agents are not given this at the start until you look.`
-  }
-  const opened = record.opened ?? 0
-  return [
-    `${WHO[record.origin](record)} ${ago(record.observed_at, now)}`,
+/** Whose a sentence is, and from when. */
+export const learnedBy = (record: MemoryRecord, now: number) =>
+  `${WHO[record.origin](record)} ${ago(record.observed_at, now)}`
+
+/** The same in a row of the list, after its place. */
+export const rowSaid = (record: MemoryRecord, now: number) =>
+  `${record.origin === 'user' ? 'You' : titleOf(record.agent_name || 'an agent')}, ${ago(record.observed_at, now)}`
+
+/** What else is to say of one that is given to agents. */
+export const alsoSaid = (record: MemoryRecord, now: number): string[] =>
+  [
     record.origin !== 'user' && record.tier === 'fact' && 'kept by you',
     record.unattended && 'with nobody watching',
     stillTrue(record, now),
-    opened > 0 && `opened ${opened} ${opened === 1 ? 'time' : 'times'}`,
-  ]
-    .filter(Boolean)
-    .join(', ')
+  ].filter(said => typeof said === 'string')
+
+/** Why agents are not given a sentence; null for one they are. */
+export function notGiven(record: MemoryRecord): string | null {
+  const kind = kindOf(record)
+  if (kind === 'away')
+    return 'It rests on an agent’s work that is not in the project yet: agents are given it once it is.'
+  if (kind !== 'look') return null
+  // (A file with no day of its last change cannot be read at all.)
+  const what = record.source_modified ? 'changed since' : 'is not in the project any more'
+  return `${record.source?.path ?? 'Its file'} ${what}. Agents are not given this at the start until you look.`
+}
+
+/** A place within a sentence. */
+export const placeSaid = (name: string) => (name === WHOLE ? 'the whole project' : name)
+
+/** One line of what was tried, without its number, and how its own last word says it ended. */
+export function triedLines(detail: string): { text: string; ended: 'bad' | 'ok' | null }[] {
+  const lines = detail.split('\n').map(line => line.replace(/^\s*(?:\d+[.)]|[-*•])\s+/, '').trim())
+  return lines.filter(Boolean).map(text => ({
+    text,
+    ended: /\b(failed|did not (help|work))\W*$/i.test(text)
+      ? 'bad'
+      : /\b(passed|worked|helped)\W*$/i.test(text) && !/\b(not|never|no|none|nothing)\b/i.test(text)
+        ? 'ok'
+        : null,
+  }))
 }
 
 /** 1240 -> "1 240": thousands apart, whatever the browser's own way of writing numbers. */

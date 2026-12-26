@@ -250,7 +250,7 @@ def opened(session: Session, project_id: str, records: Sequence[Memory]) -> Coun
     id. One a search showed it is not counted, nor a sub-agent's look. A record that took another's
     place in the same words (the user's Still true) goes on with its count."""
     asked = session.execute(
-        select(ToolCall.run_id, ToolCall.arguments)
+        select(ToolCall.run_id, ToolCall.arguments, Agent.tools)
         .join(Agent, Agent.id == ToolCall.agent_id)
         .join(Run, Run.id == ToolCall.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -261,7 +261,9 @@ def opened(session: Session, project_id: str, records: Sequence[Memory]) -> Coun
             ToolCall.status == "succeeded",
         )
     )
-    looks = Counter(one for _run, one in {(run, _named(said)) for run, said in asked})
+    # (Without recall of its own its look went to a knowledge's pages: `_look_up`.)
+    read = {(run, _named(said)) for run, said, tools in asked if "recall" in tools}
+    looks = Counter(one for _run, one in read)
     held = {one.id: one for one in records}
     count: Counter[str] = Counter()
     for record in records:

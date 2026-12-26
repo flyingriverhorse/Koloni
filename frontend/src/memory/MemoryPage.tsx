@@ -146,9 +146,9 @@ function Head({
 const waits = (n: number) => (n ? `${n} ${n === 1 ? 'waits' : 'wait'}` : null)
 
 /**
- * What this project remembers, in three tabs: what was learned (a comb with a cell for each sentence, and the same
- * sentences as a list), your rules, and the sources to look things up in. One search on top; what is seldom needed is
- * under More. Nothing is shown as surer than its record.
+ * What this project remembers, in three tabs: what was learned (a hive with a cell for each folder, and beside it one
+ * thing to read), your rules, and the sources to look things up in. One search on top; what is seldom needed is under
+ * More. Nothing is shown as surer than its record. On a wide window the page itself never scrolls.
  */
 export function MemoryPage({ memory, error, sources = false, onPart, sourcesPart, old, searchFor, ...on }: Props) {
   const [rules, setRules] = useState(false)
@@ -184,7 +184,7 @@ export function MemoryPage({ memory, error, sources = false, onPart, sourcesPart
       role="tabpanel"
       aria-labelledby={partId(one)}
       hidden={one !== part}
-      className="memory-part"
+      className={one === 'learned' ? 'memory-learned' : 'memory-part memory-scroll'}
     >
       {children}
     </div>
@@ -261,25 +261,28 @@ export function MemoryPage({ memory, error, sources = false, onPart, sourcesPart
       {...on}
     />,
     <>
-      {adding && (
-        <WriteBox
-          room={meter(memory.core_chars, memory.core_limit)}
-          onWrite={on.onWrite}
-          onDone={() => {
-            setAdding(false)
-            addButton.current?.focus()
-          }}
-        />
-      )}
       {history !== undefined && (
-        <div hidden={!history}>
+        <div hidden={!history} className="memory-scroll">
           <History memory={memory} onRestore={on.onRestore} onOlder={on.onOlder} onBack={() => setHistory(false)} />
         </div>
       )}
-      <div className="memory-part" hidden={history}>
+      <div className="memory-learned" hidden={history}>
         <Learned
           records={records}
+          past={memory.past}
           query={typed}
+          writing={
+            adding && (
+              <WriteBox
+                room={meter(memory.core_chars, memory.core_limit)}
+                onWrite={on.onWrite}
+                onDone={() => {
+                  setAdding(false)
+                  addButton.current?.focus()
+                }}
+              />
+            )
+          }
           found={
             <Found
               query={typed}
@@ -295,7 +298,6 @@ export function MemoryPage({ memory, error, sources = false, onPart, sourcesPart
           onRestore={on.onRestore}
           onConfirm={on.onConfirm}
           onOpenChat={on.onOpenChat}
-          onShowAll={() => setQuery('')}
         />
       </div>
     </>,

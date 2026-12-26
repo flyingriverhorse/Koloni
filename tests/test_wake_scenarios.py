@@ -7,9 +7,13 @@ reads them at its next step; the user's message goes first. What bounds a chain 
 token limit over it, the month's budget, the provider's limit; Stop everything's hold and KOLONİ
 closing wake nothing. A restart wakes nothing."""
 
+import json
 import time
 
+import pytest
+
 from app.db.models import Message, Run
+from app.toolbox.tools_at_work import STEPS_SO_FAR
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import ORIGIN, bg, said_in
 from tests.test_chat_flow import text
@@ -22,6 +26,7 @@ from tests.test_outlive_scenarios import (
     until_true,
 )
 from tests.test_parallel import statuses, until
+from tests.test_plain_chat_scenarios import say
 from tests.test_spawn import begin, call, step
 
 LEAD = [step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("A is done: read it")]
@@ -696,3 +701,45 @@ def test_message_agent_and_spawn_agent_say_when_a_message_is_for():
     assert "Never to ask whether it is done: its report comes to you by itself" in told
     opened = spawn_schema([])["function"]["description"]
     assert "do not open another for the same work" in opened
+
+
+def listed(*marks):
+    return {"steps": [{"step": f"Step {n}", "status": one} for n, one in enumerate(marks, 1)]}
+
+
+@pytest.mark.parametrize("ticked", [True, False])
+def test_a_woken_answer_is_given_the_requests_steps_to_bring_up_to_date(
+    make_client, wait_run, project_dir, ticked
+):
+    before = listed("inProgress", "pending")
+    now = listed("completed", "inProgress")
+    ticks = [step(call("update_plan", now, "p2"))] if ticked else []
+    lead = [
+        step(call("update_plan", before, "p1"), bg("Coder", "do A", "s1")),
+        text("Coder is at work on it"),
+        *ticks,
+        text("A is in."),
+        text("Hello."),
+    ]
+    client, model, cid, _first, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    woken = woken_one(client, cid, 30)
+    told = STEPS_SO_FAR.format(steps="- Step 1 (inProgress)\n- Step 2 (pending)")
+    of_woken = model.calls_of["Lead"][2:]
+    assert len(of_woken) == 1 + ticked and all(told in str(one[0]["content"]) for one in of_woken)
+    assert told not in str(model.calls_of["Lead"][0])
+    calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+    kept = [
+        (one["run_id"] == woken.id, json.loads(one["arguments"]))
+        for one in calls
+        if one["name"] == "update_plan"
+    ]
+    # (nothing ticks a step but the Orchestrator's own call)
+    assert sorted(kept, key=lambda one: one[0]) == [
+        (False, before),
+        *([(True, now)] if ticked else []),
+    ]
+    # Another message of the user's is another request: its answer is given none.
+    settled(client, cid, 30)
+    wait_run(client, cid, say(client, cid, "hello"), 30)
+    assert "Your own list of steps" not in str(model.calls_of["Lead"][-1])

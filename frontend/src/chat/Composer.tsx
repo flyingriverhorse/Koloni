@@ -29,7 +29,7 @@ import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
 import { type PlanFirst, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
-import { type SlashCommand, useSlash } from './slashCommands'
+import { type SlashCommand, talkWrong, useSlash } from './slashCommands'
 import { useAttach } from './useAttach'
 
 /** The topic a message would go on with, as the line above the message box names it. */
@@ -242,7 +242,7 @@ export function Composer({
     // (Nothing written: what is being said in a talk goes at once.)
     if (!canSend) return talk.waits ? talk.now() : undefined
     const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
-    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
+    const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length, planFirst)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
@@ -497,10 +497,13 @@ function useSave(conv: ConvState | null) {
 
 /**
  * A message's Candidates (`/candidates`, `/evolve`): a number the server would refuse, said here and nothing sent; and
- * whether it goes into the turn at work - never: Candidates start a turn of their own.
+ * whether it goes into the turn at work - never: Candidates start a turn of their own. And `/grill` or `/explain` with Plan first on.
  */
-function wishIn(content: string, most: number | null, now: boolean, files: number) {
-  return { wrong: candidatesWrong(content, most, files), into: now && !candidatesArgs(content) }
+function wishIn(content: string, most: number | null, now: boolean, files: number, planFirst: PlanFirst) {
+  return {
+    wrong: candidatesWrong(content, most, files) ?? talkWrong(content, planFirst),
+    into: now && !candidatesArgs(content),
+  }
 }
 
 /**
@@ -768,7 +771,7 @@ function SlashMenu({
     >
       {shown.map((command, index) => (
         <li
-          key={command.name}
+          key={index}
           id={`${id}-${index}`}
           role="option"
           aria-selected={index === active}

@@ -897,11 +897,20 @@ TAKEN_BACK_DAYS = 14
 def prune_commit_sides(runtime_root: Path, session) -> None:
     """Take away what was kept of taken files for their commit (copies of the project's files,
     kept before 0.2.0) where none will be offered by a kept card: gone, committed - or offered
-    before 0.2.0, which no card offers any more."""
+    before 0.2.0, which no card offers any more - and what is kept for the Undo of a card that is
+    gone (`on_top.folder_of`)."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)
             if (m and (m.commit or {}).get("state", m.status)) != "interrupted":
+                shutil.rmtree(folder, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        for folder in (runtime_root / "put-in").iterdir():
+            if folder.name.startswith("top-"):  # (a look's, maybe of a KOLONİ at work beside this)
+                gone = folder.stat().st_mtime < time.time() - 86400
+            else:
+                gone = session.get(Merge, folder.name) is None
+            if gone:
                 shutil.rmtree(folder, ignore_errors=True)
 
 

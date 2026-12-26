@@ -10,8 +10,8 @@ needs them. Start with the smallest way that fits: each extra agent means more m
 | a job done, small or big | **Just ask** | The fewest calls |
 | a certain role, or a certain order | **Say so in your message** | Each agent's calls |
 | to see the plan before anything changes | **Plan first** | One planning pass more |
-| the same job tried several ways, the best kept | [**Candidates**](../use/candidates.md) (`/candidates`) | 2 to 5 agents' work |
-| tries round after round until a score is reached | **Evolve** (`/evolve`) | 2 to 5 agents' work, in up to four rounds |
+| the same job tried several ways, the best kept | [**Candidates**](../use/candidates.md) (`/candidates`, or say it so) | 2 to 5 agents' work |
+| tries round after round until a score is reached | **Evolve** (`/evolve`, or say it so) | 2 to 5 agents' work, in up to four rounds |
 | a question thought through, nothing changed | [**A discussion**](discussions.md) | More than the talk looks: each speaker's work so far is sent again at each step |
 | jobs done while you are away | **A message**: "do these, I'm going" ([how](../automation/overnight.md)) | Set a token limit first |
 | a list worked through in order | [**To-do**](../automation/todo.md) | The agents of each task |

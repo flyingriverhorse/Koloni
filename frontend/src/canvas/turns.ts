@@ -1,5 +1,6 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
+import { shortWords } from '../chat/planText'
 import { isBeside, isKept } from '../changes/copies'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
@@ -202,7 +203,7 @@ export function turnRows(state: ConvState): TurnRow[] {
       const ended = standing(runs)
       const asked = requests.get(run.id)
       const line =
-        (asked?.content ?? '')
+        shortWords(asked?.content ?? '')
           .split('\n')
           .map(part => part.trim())
           .find(Boolean) ?? ''

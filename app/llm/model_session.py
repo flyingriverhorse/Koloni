@@ -99,7 +99,7 @@ something is their decision, not an error to work around.
 The folder you are started in is a temporary one of KOLONİ's, not the project: the project
 folder is the one the instructions name.
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 # (The temporary folder: a Lead once took it for the project.)
 
 # Where ask_user is offered, for Copilot (`CopilotSessionClient.asks`). Live, 23 Dec 2026: told "ask

@@ -1387,13 +1387,14 @@ def test_a_plan_turn_does_not_direct_an_earlier_messages_agent_still_at_work(
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="an agent outlives its answer on a branch")
-def test_an_earlier_messages_agent_asking_during_a_plan_turn_is_answered_after_it(
+def test_an_earlier_messages_agent_asking_during_a_plan_turn_goes_on_without_an_answer(
     make_client, wait_run, project_dir
 ):
     # (the refusal above takes no question away: a plan turn never holds one of an earlier
     # message's agent - it takes up no note left for an earlier answer (`_adopt_notes` is a turn's
-    # that takes work in, `_users_chain`), and the question's note is that answer's -, so the
-    # question waits for the plan turn's end and an answer woken for it answers it)
+    # that takes work in, `_users_chain`), and the question's note is that answer's. Its plan then
+    # waits for the user, and no answer is woken before their word (`WAKE_PLAN`): the agent is told
+    # that nobody answers and goes on, rather than wait for as long as they are away)
     ready(project_dir)
     holder: dict = {}
     client, model = made(
@@ -1403,9 +1404,6 @@ def test_an_earlier_messages_agent_asking_during_a_plan_turn_is_answered_after_i
                 step(bg("Coder", "review", "s1")),
                 text("Coder is at work."),
                 text(plans.PLAN),
-                *read_then(holder, tell("Coder", "Strict.")),
-                text("Answered it."),
-                text("Read its report."),
                 text("spare"),
             ],
             "Coder": [when(lambda: bool(holder["runner"]._door_shut), ask()), text("Reviewed.")],
@@ -1437,9 +1435,6 @@ def test_an_earlier_messages_agent_asking_during_a_plan_turn_is_answered_after_i
     plan = next(r for r in snap["runs"] if r["id"] == planned)
     assert plan["plan"]["text"] == plans.PLAN, plan
     snap = settled(client, cid)
-    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), (
-        snap["runs"],
-        lines(snap),
-    )
-    assert any(r["woken"] for r in snap["runs"]), snap["runs"]
+    assert result_of(snap, "q1")["result"] == lead_questions.NO_ANSWER, (snap["runs"], lines(snap))
+    assert not any(r["woken"] for r in snap["runs"]), snap["runs"]
     no_card(client, cid)

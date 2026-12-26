@@ -24,7 +24,10 @@ export interface SlashCommand {
 }
 
 /** The commands' names: a role of one of these names is left out, not shown as a second one. */
-const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'candidates', 'evolve']
+const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'grill', 'explain', 'candidates', 'evolve']
+
+/** Those that take words after their name: such a message is the built-in's, never an own command's of that name. */
+const WITH_WORDS = ['grill', 'explain', 'candidates', 'evolve']
 
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
@@ -67,6 +70,7 @@ function builtIn(on: SlashOn, closed: string | null): SlashCommand[] {
     { name: 'mode', what: 'Choose the permission level', off: closed, press: ['.composer-level'] },
     planCommand(on, 'plan'),
     planCommand(on, 'spec'),
+    ...talks(on, closed),
     ...wishes(on, closed),
   ]
 }
@@ -80,6 +84,27 @@ function planCommand(on: SlashOn, name: 'plan' | 'spec'): SlashCommand {
     off: on.onPlanFirst ? null : 'there is no conversation to set it on',
     run: () => on.onPlanFirst?.(now ? 'off' : name),
   }
+}
+
+/** Why `/grill` or `/explain` at the start of `content` cannot go now: said over the box, nothing sent. Null: it may, or is no such message. */
+export function talkWrong(content: string, planFirst: PlanFirst): string | null {
+  return planFirst === 'plan' && /^\/(grill|explain)(?=\s|$)/i.test(content.trim())
+    ? 'Plan first makes a plan of every message: switch it off for this'
+    : null
+}
+
+/** `/grill` and `/explain`: each puts its name in the box, what it is about written after it; the Orchestrator knows both by name. */
+function talks(on: SlashOn, closed: string | null): SlashCommand[] {
+  const what = {
+    grill: 'Be questioned about a job before it starts, until nothing is open; changes nothing',
+    explain: 'Have what was done here explained in plain words, from the files; changes nothing',
+  }
+  return (['grill', 'explain'] as const).map(name => ({
+    name,
+    what: what[name],
+    off: closed ?? talkWrong(`/${name}`, on.planFirst),
+    fill: `/${name} `,
+  }))
 }
 
 /** `/candidates` and `/evolve`: each puts its name in the box, the task written after it (and a number, the user's own). */
@@ -110,7 +135,9 @@ function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
 function ownCommand(c: OwnCommand, draft: string, roles: Role[]): SlashCommand {
   // Its name, then a space or a new line: what follows may take more lines.
   const called =
-    fold(draft.slice(0, c.name.length + 1)) === fold(`/${c.name}`) && /\s/.test(draft.charAt(c.name.length + 1))
+    !WITH_WORDS.includes(fold(c.name)) &&
+    fold(draft.slice(0, c.name.length + 1)) === fold(`/${c.name}`) &&
+    /\s/.test(draft.charAt(c.name.length + 1))
   const typed = called ? draft.slice(c.name.length + 2).trim() : ''
   const line = c.template.split('\n')[0]
   // (split/join, not replace: a `$&` typed stays as it was typed.)

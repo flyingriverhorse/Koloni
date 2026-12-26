@@ -76,9 +76,13 @@ for (const theme of ['light', 'dark'] as const)
     await plan.fill('PLAN: 1. Read hello.py. 2. Say it in one line.')
     await card.getByRole('button', { name: 'Approve edited plan' }).click()
     await expect(chat.getByText('Plan approved: its work starts as a new answer.')).toBeVisible()
-    await expect(
-      chat.getByText(/The approved plan:\s*PLAN: 1\. Read hello\.py\. 2\. Say it in one line\./),
-    ).toBeVisible()
+    // Your message says what you did; the plan as you approved it is folded in it.
+    const go = chat.locator('.msg-user').last()
+    await expect(go).toContainText('Approved the plan')
+    const carriedOut = go.getByText('PLAN: 1. Read hello.py. 2. Say it in one line.')
+    await expect(carriedOut).toBeHidden()
+    await go.getByText('The plan', { exact: true }).click()
+    await expect(carriedOut).toBeVisible()
     await expect(chat.getByText('Done, as the approved plan said.')).toBeVisible({ timeout: 20_000 })
     // the work turn shows the plan it carries out, over its Lead; a click opens it in the panel
     const carried = page.locator('.react-flow__node-plan[data-id^="planned:"]')
@@ -99,6 +103,85 @@ for (const theme of ['light', 'dark'] as const)
     await next.getByRole('button', { name: 'Reject plan' }).click()
     await expect(chat.getByText('Plan rejected: not now')).toBeVisible()
     await expect(chat.getByText('Done, as the approved plan said.')).toHaveCount(1)
+  })
+
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme: a plan approved step by step - one left out, one added, by keyboard`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await openFreshConversation(page)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const box = chat.getByRole('textbox', { name: 'Message', exact: true })
+    await box.fill('/plan')
+    await page.keyboard.press('Enter')
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ })).toBeVisible()
+    await box.fill('plan a dark mode')
+    await chat.getByRole('button', { name: 'Send', exact: true }).click()
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
+    await expect(card.getByRole('checkbox')).toHaveCount(4, { timeout: 20_000 })
+    await expect(chat.getByText('Read the settings page')).toHaveCount(1)
+    await card.getByRole('checkbox', { name: /^Check it in the browser/ }).focus()
+    await page.keyboard.press('Space')
+    await expect(card.getByRole('button', { name: 'Approve 3 of 4 steps' })).toBeVisible()
+    await card.getByRole('textbox', { name: 'Add to the plan' }).fill('look at the phone too')
+    await page.keyboard.press('Enter')
+    await expect(card.getByRole('checkbox', { name: /^look at the phone too/ })).toBeChecked()
+    await reads(card, 8)
+    if (process.env.KOLONI_SHOTS) {
+      await shot(page, `plan-steps-${theme}`)
+      const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 420px !important; }' })
+      await shot(chat, `plan-steps-${theme}-420`)
+      await narrow.evaluate(el => el.remove())
+    }
+    await card.getByRole('button', { name: 'Approve 4 of 5 steps' }).click()
+    await expect(chat.getByText('Approved the plan: 4 of 5 steps')).toBeVisible()
+    if (process.env.KOLONI_SHOTS) await shot(chat, `plan-approved-${theme}`)
+    await expect(
+      chat.getByText('Done, without "4. Check it in the browser — 420 px and wide", and with "look at the phone too".'),
+    ).toBeVisible({ timeout: 20_000 })
+  })
+
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme: asked for in words, a plan waits on the same card, and a talk turns Spec and plan on`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await openFreshConversation(page)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const box = chat.getByRole('textbox', { name: 'Message', exact: true })
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto$/ })).toBeVisible()
+    await box.fill('add a dark mode, but show me a plan first')
+    await page.keyboard.press('Enter')
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
+    await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible({ timeout: 20_000 })
+    await expect(card.getByRole('checkbox')).toHaveCount(2)
+    await expect(chat.getByText('You will have a dark page for the evenings.')).toBeVisible()
+    // (its steps once: as boxes, not in the text above them too)
+    await expect(
+      chat.locator('.msg-assistant').filter({ hasText: 'You will have a dark page' }).locator('ol'),
+    ).toHaveCount(0)
+    const risk = chat.getByText('The Coder, in theme.ts. Risk: none, no other page changes.')
+    await expect(risk).toBeHidden()
+    await chat.getByText('Details', { exact: true }).click()
+    await expect(risk).toBeVisible()
+    await chat.getByText('Details', { exact: true }).click()
+    await expect(page.locator('.react-flow__node-plan')).toContainText('proposed')
+    await reads(card, 4)
+    if (process.env.KOLONI_SHOTS) {
+      await shot(page, `plan-by-words-${theme}`)
+      const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 420px !important; }' })
+      await shot(chat, `plan-by-words-${theme}-420`)
+      await narrow.evaluate(el => el.remove())
+    }
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(chat.getByText('Plan approved: its work starts as a new answer.')).toBeVisible()
+    await expect(chat.getByText('Done, as the approved plan said.')).toBeVisible({ timeout: 20_000 })
+
+    await box.fill('let us design the dark mode first')
+    await chat.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(chat.getByText('Who is it for?')).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toHaveText(/^Full auto · spec$/)
   })
 
 /** A new chat as the user starts one: Chats › New chat (in the open chat's folder), back on the canvas. */

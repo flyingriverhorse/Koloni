@@ -2,6 +2,7 @@
 the latest of it, sent at most every LIVE_SECONDS; its last fill alone goes on record as it ends
 (`test_cli_said`)."""
 
+import json
 import time
 
 import pytest
@@ -123,3 +124,7 @@ def test_the_latest_goes_out_once_is_sent_again_to_a_page_opened_late_and_goes_a
         "agent.live"
         not in client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
     )  # (on no record)
+    # ...but its plan, once: the chat's Steps card reads it as an update_plan call of the Orchestrator's.
+    (kept,) = [one for one in snap["tool_calls"] if one["name"] == "update_plan"]
+    assert (kept["origin"], kept["status"], kept["agent_id"]) == ("cli", "succeeded", agent["id"])
+    assert json.loads(kept["arguments"]) == {"steps": shown["plan"]}

@@ -5,6 +5,7 @@ sub-agents too, is handed the message at its next step. Moved from test_memory (
 
 import json
 
+from app.toolbox.tools import ASK_USER_SCHEMA
 from tests.test_chat_flow import text
 from tests.test_memory import FACT, remember, results
 from tests.test_spawn import begin, call, step
@@ -25,8 +26,9 @@ MESSAGE_NOW = (
     "to know."
 )
 # ask_user's last sentence, now and before 0.2.1.
+_SAID = ASK_USER_SCHEMA["function"]["description"]
 ASKED = (
-    "Not for what you can find out yourself, and never for a secret: ask_secret.",
+    _SAID[_SAID.index("Not for what you can find out yourself") :],
     "Do not ask what you can find out yourself with the other tools.",
 )
 ANSWERED_WAS = "it answers from what it knows and can read files; it changes nothing"
