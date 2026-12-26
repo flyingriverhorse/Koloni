@@ -43,6 +43,7 @@ from app.teams.discussion import (
 from app.teams.roles import (
     closed,
     effective_tools,
+    find_role,
     list_roles,
     named_role,
     on_record_as,
@@ -197,7 +198,10 @@ class DiscussionsMixin:
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
-            for name in map(on_record_as, invited):
+            for name in invited:
+                # (an agent or a role of the user's own by that title first: as `named_role`)
+                if name.casefold() not in here and find_role(session, name) is None:
+                    name = on_record_as(name)
                 if name.casefold() == ctx.name.casefold():
                     raise ToolError("leave yourself out of `with`: you take part yourself")
                 known = here.get(name.casefold())
@@ -325,7 +329,7 @@ class DiscussionsMixin:
             # sub-agents before long.
             self._discuss_later.setdefault(known.agent_id, set()).add(ctx.agent_id)
             raise ToolError(
-                f"{known.name} cannot join now: only an agent that has finished "
+                f"{title_of(known.name)} cannot join now: only an agent that has finished "
                 "or is waiting can. You are told when it is waiting."
             )
 

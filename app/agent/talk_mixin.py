@@ -589,9 +589,9 @@ class TalkMixin:
         listed = ", ".join([*names, *(e.name for e in before)])
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."
         if known is None:
-            raise ToolError(f"there is no agent named {to} in this turn. {can}")
+            raise ToolError(f"there is no agent named {title_of(to)} in this turn. {can}")
         why = self._message_why_not(known)
-        raise ToolError(f"{known.name} cannot be messaged by you now: {why}. {can}")
+        raise ToolError(f"{title_of(known.name)} cannot be messaged by you now: {why}. {can}")
 
     def _message_why_not(self: "AgentRunner", known: Ctx) -> str:
         """Why an agent of this turn cannot be messaged now, as its sender is told."""

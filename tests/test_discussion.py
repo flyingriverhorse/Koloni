@@ -6,6 +6,7 @@ import sqlite3
 import threading
 from types import SimpleNamespace
 
+import pytest
 from alembic import command
 
 from app.config import load_settings
@@ -222,6 +223,29 @@ def test_a_role_name_opens_a_new_agent_for_the_discussion(make_client, wait_run,
         ("Researcher", "It prints hi."),
         ("Lead", "Fine by me."),
     ]
+
+
+def test_a_role_of_the_users_own_named_orchestrator_is_the_one_invited(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [discuss("Fine?", ["Orchestrator"], rounds=1), text("Yes."), text("done")],
+            "Orchestrator": [text("Mine says so.")],
+        }
+    )
+    made = client.post("/api/roles", json={"name": "Orchestrator", "tools": ["read_file"]})
+    assert made.status_code == 201, made.text
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert ("Orchestrator", "Mine says so.") in [p[1:3] for p in said(snap)]
+
+
+def test_one_that_cannot_join_is_named_by_its_title(make_client):
+    client, _model = make_client([])
+    ctx, lead = SimpleNamespace(agent_id="c"), SimpleNamespace(agent_id="l", name="Lead")
+    with pytest.raises(ToolError, match="^Orchestrator cannot join now"):
+        client.app.state.runner._discuss_joins(ctx, lead, {"l": "running"})
 
 
 # --- nobody changes anything while talking ------------------------------------------

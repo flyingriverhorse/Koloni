@@ -1,13 +1,17 @@
 """Agents talk to each other: names, message_agent, the two kinds of reply turn."""
 
+import asyncio
 import json
 import sqlite3
 import time
+from types import SimpleNamespace
 
+import pytest
 from alembic import command
 
 from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.llm.model_client import ModelUnavailable
+from app.toolbox.tools import ToolError
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
@@ -337,6 +341,19 @@ def test_a_failed_answer_turn_leaves_the_finished_agent_alone(make_client, wait_
     assert asked["result"].startswith("Coder could not reply: model server unreachable: refused")
     assert [a["status"] for a in snap["agents"]] == ["completed", "completed", "completed"]
     assert snap["runs"][0]["status"] == "completed"
+
+
+def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypatch):
+    runner = make_client([])[0].app.state.runner
+    monkeypatch.setattr(runner, "_earlier", lambda _ctx: [])
+    ctx = SimpleNamespace(run_id="r", agent_id="c", cid="x", name="Coder")
+    with pytest.raises(ToolError, match="no agent named Orchestrator in this turn"):
+        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
+    lead = SimpleNamespace(run_id="r", agent_id="l", name="Lead")
+    monkeypatch.setitem(runner._ctxs, "l", lead)
+    monkeypatch.setattr(runner, "_message_why_not", lambda _known: "it was stopped")
+    with pytest.raises(ToolError, match="^Orchestrator cannot be messaged by you now"):
+        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
 
 
 def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_dir):
