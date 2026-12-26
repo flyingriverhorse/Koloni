@@ -2960,7 +2960,7 @@ class MemoryLastChange(BaseModel):
 
 
 class MemoryProof(BaseModel):
-    """What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`)."""
+    """What KOLONİ has on record of the answer a sentence was learned in (`around.Around.proof`)."""
 
     test: str | None  # the last test command run before it, and how it exited
     exit_code: int | None

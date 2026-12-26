@@ -2,6 +2,8 @@
 Orchestrator is asked once, with the last order, for one sentence of its own, and KOLONİ puts what it
 measured of each way under it (`chat_candidates.tried`, `around.Around.ways`)."""
 
+import json
+
 from app import memory as kept
 from app.agent import chat_candidates
 from app.db.models import Project
@@ -23,7 +25,8 @@ from tests.test_chat_candidates import (
 from tests.test_chat_candidates_facts import round_of
 from tests.test_chat_flow import text
 from tests.test_learned import memory, remember
-from tests.test_spawn import begin, step
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_spawn import begin, role_id, step
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
@@ -66,10 +69,38 @@ def test_the_sentence_is_asked_for_once_and_koloni_puts_its_own_facts_under_it(
     assert fixed.status_code == 200, fixed.text
     assert fixed.json()["ways"] == note["ways"]
     # the next chat is given the sentence as any other
-    begin(client, project_dir, mode="full_auto", content="something else")
     with client.app.state.session_factory() as session:
         given, _ids = kept.briefing(session, session.get_one(Project, pid), "x", lead=True)
     assert SAID in given
+
+
+def test_a_cli_orchestrator_is_asked_too_and_its_sentence_has_the_facts(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    gates = [Gate(), Gate()]
+    spawn = {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "write a.py"}}
+    client, provider, _default = native_app(
+        [spawn, spawn, {"say": "at work"}],
+        default_steps={"Coder": coder(5, gates[0]), "Coder 2": coder(30, gates[1])},
+    )
+    local = next(one for one in client.get("/api/providers").json() if one["name"] != "Codex")
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    cid = chat(client, project_dir)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=OWN)
+    wait_run(client, cid, send(client, cid, most=2), 60)
+    native_app.rescript([{"say": "one back"}])
+    gates[0].wait_partial()
+    back(client, cid, gates[0], 1)
+    args = {"text": SAID, "about": "length of a.py", "kind": "tried"}
+    native_app.rescript([{"koloni": "remember", "args": args}, {"say": "kept"}])
+    gates[1].wait_partial()
+    back(client, cid, gates[1], 2)
+    assert json.dumps(ASKED)[1:-1] in native_app.record()["stdin"]
+    pid = client.get("/api/projects").json()[0]["id"]
+    (note,) = memory(client, pid)["journal"]
+    assert short(note["ways"]) == [(1, 1, "Coder 2", 30), (1, 2, "Coder", 5)]
 
 
 def test_a_later_sentence_on_the_subject_does_not_take_the_facts_with_it(

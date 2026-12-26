@@ -8439,7 +8439,7 @@ export interface components {
         };
         /**
          * MemoryProof
-         * @description What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`).
+         * @description What KOLONİ has on record of the answer a sentence was learned in (`around.Around.proof`).
          */
         MemoryProof: {
             /** Exit Code */

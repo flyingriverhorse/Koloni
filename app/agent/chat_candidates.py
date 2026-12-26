@@ -392,7 +392,8 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         runner._koloni_line(
             wish.cid, ctx.run_id, ROUND_OPENED.format(n=wish.round, rounds=wish.rounds, why=why)
         )
-    wish.keeps = "remember" in ctx.tools
+    with runner._factory() as session:
+        wish.keeps = "remember" in ctx.tools and "remember" not in tools_off(session)
     wish.opened.append(child.agent_id)
     wish.role = wish.role or child.role
 
@@ -628,7 +629,9 @@ def tried(
 ) -> list[dict]:
     """The ways that go under a sentence the Orchestrator keeps now - what was tried (`kind`), in an
     answer of the chat's last wish with an order -; [] for any other. The first such sentence after
-    an order is the wish's; then only one on the same subject, which takes its place."""
+    an order is the wish's; then only one on the same subject, which takes its place.
+    shortcut: an unrelated one kept first has the facts in its place; the model would have to name
+    the one it means - let it, if that is seen."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
     wish = _ordered(runner).get(ctx.cid)
