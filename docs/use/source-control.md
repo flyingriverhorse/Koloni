@@ -68,7 +68,8 @@ git again when you open it, after each click, when an answer ends and when you c
       files** brings back its file list.
     - It is read again after each click in the bar, when an answer ends, and when work is taken in. It closes when its file has nothing
       left on that side. **Esc** or its **✕** closes it.
-    - A diff over 256 KB, or of a file that is not text, says so instead. A secret's diff is never opened, and a file in
+    - Of a file too large to show whole (a diff over 256 KB), only the parts that changed are shown, with how many lines are left out
+      between them. If those are over 256 KB too, or the file is not text, it says so instead. A secret's diff is never opened, and a file in
       conflict has none.
 
 ### Every command, in ⋯
@@ -163,7 +164,7 @@ Its short id and time are in the tooltip. At most three lanes are drawn; a commi
 
 Click a commit, or press **Enter** on it, to see what it changed. Its files open in the Workspace, where a file's diff does, the first
 one's diff already in sight. A merge shows what it brought into the branch. Up to 200 files are listed. Secrets, links and submodules are
-left out, and a diff over 256 KB says so instead. Nothing is checked out or changed.
+left out, and a large file shows only its changed parts. Nothing is checked out or changed.
 
 ## Discard, and bring back
 

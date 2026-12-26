@@ -314,10 +314,14 @@ def changes(project: Path) -> list[dict] | None:
 SIDES = {"head": ["HEAD"], "staged": ["--cached"], "worktree": []}
 
 
-def diff(project: Path, rel: str, side: str = "head") -> str | None:
+# How many unchanged lines a diff keeps beside a change: all, or - of a file too large - a few.
+WHOLE, PARTS = 1_000_000, 3
+
+
+def diff(project: Path, rel: str, side: str = "head", around: int = WHOLE) -> str | None:
     """One file's unified diff against HEAD (or another of `SIDES`, for Source Control's two
-    lists), whole (every unchanged line in it, as a
-    file change's diff is read whole) - read only, as `changes`. None where HEAD has nothing
+    lists), whole (every unchanged line in it, as a file change's diff is read whole; `around`:
+    `PARTS`, a few beside each change) - read only, as `changes`. None where HEAD has nothing
     to compare it with: untracked, or no commit yet - the whole file is the change then.
     Refused where the project shows no git, or git does not answer in time.
     shortcut: a file renamed and changed shows as all added (its diff is against its new
@@ -353,7 +357,7 @@ def diff(project: Path, rel: str, side: str = "head") -> str | None:
         "--no-ext-diff",
         "--no-textconv",
         "--ignore-submodules=all",
-        "--unified=1000000",
+        f"--unified={around}",
         "--",
         rel,
         **off,
@@ -504,9 +508,9 @@ def changes_at(project: Path, ref: str) -> list[dict] | None:
     return sorted((one for _, one in listed if one), key=lambda one: one["path"])
 
 
-def diff_at(project: Path, ref: str, rel: str) -> str | None:
-    """One file's diff of a branch or a commit (`_compared`), whole, as `diff` reads one. None with
-    no commit to compare from. Refused as `_compared`.
+def diff_at(project: Path, ref: str, rel: str, around: int = WHOLE) -> str | None:
+    """One file's diff of a branch or a commit (`_compared`), whole or in parts (`around`),
+    as `diff` reads one. None with no commit to compare from. Refused as `_compared`.
     Refused for a path that is not one file it lists (`changes_at`): git takes it for a
     pathspec, and a folder - on one side alone, a file in its place on the other - would bring
     every file in it, a secret too.
@@ -532,7 +536,7 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
         "--no-ext-diff",
         "--no-textconv",
         "--ignore-submodules=all",
-        "--unified=1000000",
+        f"--unified={around}",
         *two,
         "--",
         rel,

@@ -125,6 +125,8 @@ How to write an entry (every release looks the same):
 - **Tools**: on a Mac the agents' browser finds Chrome or Edge in the Applications folder, or in your own. Before, it said there was none unless one was on the PATH. Nobody has tried it on a Mac yet.
 - **Chat**: **End** in a talk no longer loses what you said last. The microphone closes at once, the line says **Writing down the last words**, and they are sent as the others were. Press **End** again not to wait ([docs](docs/use/voice.md#talk)).
 - **Canvas**: files you attached no longer make the picture small in a narrow window: where the work goes down they stand under your message there, not in a column beside it ([docs](docs/use/chat-and-canvas.md)).
+- **Workspace**: a small change in a large file is shown: where the whole file is over 256 KB, the diff holds the parts that changed, with how many lines are left out between them. Before, it said "too large to show" ([docs](docs/use/source-control.md)).
+- **Workspace**: a diff no longer ends with an empty line that is not in the file.
 
 ### Security
 
