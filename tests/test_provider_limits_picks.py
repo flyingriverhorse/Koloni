@@ -253,7 +253,7 @@ def test_a_model_the_cli_refuses_is_switched_off_with_why_and_the_next_is_taken(
     row = model_row(client, sol_on, "sol")
     assert (row["enabled"], row["off_why"]) == (
         False,
-        "Copilot refused it: not available on your account",
+        "Not on your plan: Copilot refused it",
     )
     assert picked(client, "Reviewer")[:2] == ("Fast", "deep")  # not tried again
     # a save of the list keeps why while it stays off; the user's On takes it away
@@ -327,13 +327,13 @@ def test_a_native_copilot_sub_agent_refused_its_model_switches_it_off_and_moves_
     assert refusing.started == 1
     assert (coder["provider_name"], coder["status"]) == ("Fast", "completed")
     assert coder["chosen_why"] == (
-        f"Coder moved from Copilot to Fast, the next strongest model: {before}{LIVE}."
+        "Not on this account's plan: gpt-6.1-sol. Now Fast · deep, the next strongest model."
     )
     assert coder["paid"] == "Fast is paid per token, Copilot is not"
     row = model_row(client, native, "gpt-6.1-sol")
     assert (row["enabled"], row["off_why"]) == (
         False,
-        "Copilot refused it: not available on your account",
+        "Not on your plan: Copilot refused it",
     )
 
 
@@ -371,7 +371,7 @@ def test_a_move_after_a_refusal_onto_a_paid_provider_is_told_not_asked(
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     assert (reviewer["provider_name"], reviewer["status"]) == ("Fast", "completed")
     # (no card - 0.2.1: the paid move is said on its record)
-    assert reviewer["chosen_why"].startswith("Reviewer moved")
+    assert reviewer["chosen_why"].startswith("Not on this account's plan: sol.")
     assert reviewer["paid"] == "Fast is paid per token, Copilot is not"
 
 
@@ -462,7 +462,7 @@ def test_the_move_passes_over_what_another_account_rule_holds_back(
         asked.append((failed.name, other.name, failure))
         return other.name == "Fast"
 
-    monkeypatch.setattr(app.agent.spawn_mixin, "another_account", another)
+    monkeypatch.setattr(app.agent.tiers_mixin, "another_account", another)
     client, _default, fast = fails_first(team)
     both_strongest(team, client)
     gold_too(team, client)

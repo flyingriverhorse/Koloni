@@ -864,8 +864,9 @@ class AgentRunner(
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
-        # limit resets: put on its record with the error it belongs to (`_set_agent`).
-        self._failed: dict[str, tuple[str, str, datetime | None]] = {}
+        # limit resets: put on its record with the error it belongs to (`_set_agent`); and whether
+        # it said that its account does not have the model (`_refused`).
+        self._failed: dict[str, tuple[str, str, datetime | None, bool]] = {}
         # (conversation id, copy owner or None: the project) -> held by the one agent working
         # with tools of its own there (`_native_place`), and the watches kept on such agents
         self._native_turn: dict[tuple[str, str | None], asyncio.Lock] = {}

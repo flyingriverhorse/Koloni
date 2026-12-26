@@ -64,7 +64,8 @@ def native() -> None:  # noqa: C901
     not what was asked for) makes the start go wrong. 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
-    and "window" are its size and window at its end. It writes down how it was
+    and "window" are its size and window at its end; "not_on_plan": the models it refuses as not
+    the account's. It writes down how it was
     started and asked ("stdin" is the turn's text, which `codex exec` read on stdin), and
     each answer it got to a request of its own ("answers"). Steps of the script:
 
@@ -431,7 +432,11 @@ def native() -> None:  # noqa: C901
     # "later_script", once "later_when" is in what it is given. "task_scripts": {text: script},
     # a run whose input has the text follows that script (a sub-agent on Codex, by its task).
     script = plan.get("script", [])
-    if "later_script" in plan and plan["later_when"] in record["stdin"]:
+    named = thread["params"].get("model")
+    if named in plan.get("not_on_plan", []):  # (its words as seen live, 26 Dec 2026)
+        no = f"The '{named}' model is not supported when using Codex with a ChatGPT account."
+        script = [{"error": no}]
+    elif "later_script" in plan and plan["later_when"] in record["stdin"]:
         script = plan["later_script"]
     else:
         script = next(

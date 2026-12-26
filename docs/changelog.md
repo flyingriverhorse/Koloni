@@ -35,6 +35,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off for a day, or until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. Before, an agent tried one other model and every next agent met the same refusal ([docs](models/providers.md#codex-and-claude-codes-own-lists)).
+- **Chat**: opening an agent no longer fails, and is tried again, because the Orchestrator named a tier together with a provider or a model, or a model without its provider. The more exact word counts, and the Orchestrator is told which model was taken ([docs](models/tiers.md#which-model-an-agent-gets)).
 - **Memory**: an agent on a branch can keep a note that rests on lines it wrote there. Before, KOLONİ looked for them in the project's folder and refused it. The note is given to agents once that work is in the project.
 - **Memory**: agents follow what you said in a chat to hold "from now on", such as "always write commit messages in Turkish". They were told you had not confirmed it, and did not. It still gives no permission for anything, and words you only pasted or quoted are still marked as not confirmed ([docs](memory.md)).
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.

@@ -45,7 +45,7 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.llm import cli_surface, raw
+from app.llm import cli_surface, not_on_plan, raw
 from app.llm.limits import classify
 from app.llm.model_client import (
     ModelClient,
@@ -527,6 +527,8 @@ class LoopMixin:
             # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
+            with self._factory() as session:
+                not_on_plan.again(session)  # (a refusal a day old: tried again)
             self._still_allowed(ctx)
             info = await self._model_of(ctx).info()
             self._update_run(run_id, cid, model_id=info.model_id)

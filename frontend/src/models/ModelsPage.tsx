@@ -286,11 +286,13 @@ export function ModelsPage({
       }
       try {
         keep(await (again ? onAvailability(id, false, true) : onAvailability(id)))
+        // (Its list read again lets a model that was refused be tried again: its row as kept now.)
+        if (again) onProviders?.().catch(() => {})
       } catch (err) {
         if (keep(null)) throw err
       }
     },
-    [onAvailability],
+    [onAvailability, onProviders],
   )
   const openId = current?.id ?? null
   const openStamp = current?.updated_at ?? null
