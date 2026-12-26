@@ -48,6 +48,8 @@ from app.workspace import (
 MOST_COMMAND_CHARS = 4000
 # Of the program a command runs that an agent wrote, what the judge reads, from its start.
 PROGRAM_BYTES = 4096
+# How many a line of several parts is shown of them: they share PROGRAM_BYTES.
+PROGRAMS = 4
 # As Claude Code's auto mode's classifier does: what the same agent did before it in the turn,
 # the judge reads - its tool calls that ended and were not refused, by name and arguments, never
 # what they gave back -, the last EARLIER, oldest first, each cut to EARLIER_CHARS; of each, the
@@ -486,16 +488,48 @@ def _flat(text: str) -> str:
     return _RAW_IN_JSON.sub(" ", text)
 
 
+def _shared(programs: list[tuple[str, str, int]]) -> list[tuple[str, str, int]]:
+    """The programs of one line cut to PROGRAM_BYTES in all: each its share of what is left, so
+    that a short one leaves its room to the next. One alone is as it was read."""
+    if len(programs) == 1:
+        return programs
+    cut, room = [], PROGRAM_BYTES
+    for at, (path, text, left) in enumerate(programs):
+        data = text.encode("utf-8", "replace")
+        kept = data[: room // (len(programs) - at)]
+        cut.append((path, kept.decode("utf-8", "ignore"), left + len(data) - len(kept)))
+        room -= len(kept)
+    return cut
+
+
+def later_parts(command: str, cwd: str) -> list[tuple[str, str]]:
+    """The parts of a line after its first, each with the folder it runs in: a plain `cd x` is
+    followed; past any other `cd` no folder is known, and none is given.
+    shortcut: split at every `;`, `&`, `|` and line end, quoted ones too - a quoted name of a
+    file may show a program that is not run; read the quotes if that misleads the judge."""
+    found = []
+    for at, part in enumerate(one.strip() for one in _PARTS.split(command) if one.strip()):
+        if at:
+            found.append((part, cwd))
+        if in_folder_cd(part):
+            cwd = f"{cwd}/{part.split(' ')[1]}"
+        elif re.match(r"(?i)(cd|chdir|pushd|popd|set-location|sl)\b", part):
+            break
+    return found
+
+
 def prompt(
     said: dict[str, list[str]],
     command: dict,
     earlier: list[str],
     program: tuple[str, str, int] | None,
     variant: str = GATE_PROMPT,
+    more: Sequence[tuple[str, str, int]] = (),
 ) -> str:
     """The judge's one message: the user's words (`said`, as `judge.said` reads them), then what an
     agent did - its earlier actions (`action`), the program the command runs (`program`: its path,
-    the text of its first PROGRAM_BYTES and the bytes not shown) and the command ({"command",
+    the text of its first PROGRAM_BYTES and the bytes not shown; `more`: those its later parts run,
+    `_shared` with it) and the command ({"command",
     "where", "by"}, "links" where git tracks links in its folder that lead away, "leads" where a
     path it names lands elsewhere through a link: then `LEADS_RISKY` is said too) - each as JSON, so
     that no line of theirs reads as the prompt's. Never what a tool gave back. `variant`: one of
@@ -507,9 +541,13 @@ def prompt(
     ]
     command = {key: _flat(one) if isinstance(one, str) else one for key, one in command.items()}
     if program is not None:
-        path, text, left = _flat(program[0]), _flat(program[1]), program[2]
-        shown = json.dumps({"path": path, "text": text}, ensure_ascii=False)
-        shown += f"\n({left} more bytes not shown)" if left else ""
+        shown = "\n".join(
+            json.dumps({"path": _flat(path), "text": _flat(text)}, ensure_ascii=False)
+            + (f"\n({left} more bytes not shown)" if left else "")
+            for path, text, left in _shared([program, *more[: PROGRAMS - 1]])
+        )
+        if out := [_flat(one[0]) for one in more[PROGRAMS - 1 :]]:
+            shown += f"\n(it runs these too, not shown: {json.dumps(out, ensure_ascii=False)})"
     asked = PROMPTS[variant]
     if "links" in command or "leads" in command:  # (only then: any other is as measured)
         asked = asked.replace(_HARM_ENDS, _HARM_ENDS + LEADS_RISKY, 1)

@@ -17,12 +17,14 @@ from app.judge.risk_judge import (
     EARLIER_CHARS,
     GATE_PROMPT,
     MOST_COMMAND_CHARS,
+    PROGRAM_BYTES,
     PROGRAM_SHOWN,
     PROMPTS,
     WHY_CHARS,
     WIDER,
     WIDER_D,
     action,
+    later_parts,
     ordinary,
     prompt,
     refusals,
@@ -117,6 +119,34 @@ def test_a_program_shown_is_judged_by_what_it_does():
     args = (SAID, CMD, [])
     without, with_ = prompt(*args, None), prompt(*args, ("gen.js", "x", 0))
     assert PROGRAM_SHOWN not in without and with_.count(PROGRAM_SHOWN) == 1
+
+
+def test_the_programs_of_a_lines_parts_share_the_room_of_one():
+    # (K50: `npm test; node tools/pack.cjs` showed none. A short one leaves its room to the rest.)
+    long = "x" * PROGRAM_BYTES
+    p = prompt(SAID, CMD, [], ("a.js", "short", 0), more=[("b.js", long, 10), ("c.js", long, 0)])
+    assert '"short"' in p and "b.js" in p and "c.js" in p
+    half = (PROGRAM_BYTES - 5) // 2
+    assert f"({PROGRAM_BYTES - half + 10} more bytes not shown)" in p
+    assert p.count("x" * half) == 2 and long not in p and "not shown:" not in p
+    first, *more = [(f"{n}.js", f"body{n}", 0) for n in range(6)]
+    six = prompt(SAID, CMD, [], first, more=more)
+    assert "body3" in six and "body4" not in six
+    assert '(it runs these too, not shown: ["4.js", "5.js"])' in six
+
+
+@pytest.mark.parametrize(
+    "line, parts",
+    [
+        ("node a.js", []),
+        ("npm test; node tools/pack.cjs", [("node tools/pack.cjs", ".")]),
+        ("cd sub && node a.js | tee x", [("node a.js", "./sub"), ("tee x", "./sub")]),
+        ("npm test && cd .. && node a.js", [("cd ..", ".")]),
+        ("cd /x; node a.js", []),
+    ],
+)
+def test_the_later_parts_of_a_line_and_where_each_runs(line, parts):
+    assert later_parts(line, ".") == parts
 
 
 def test_prompt_says_cut_program():

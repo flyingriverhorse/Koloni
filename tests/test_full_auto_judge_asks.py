@@ -7,6 +7,7 @@ write while it reads is read before its "fine" runs anything."""
 import pytest
 
 from app.agent.risk_judge_mixin import (
+    CHANGED,
     NO_MODEL,
     NOT_ASKED_LINE,
     UNREAD,
@@ -184,6 +185,41 @@ def test_the_judge_reads_a_program_an_agent_wrote(judging, wait_run, project_dir
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge.calls) == 1
     assert "AGENTS-7731" in judge.calls[0][0]["content"]
+
+
+@pytest.mark.parametrize("line", ["npm test; node tools/pack.cjs", "cd tools && node pack.cjs"])
+def test_the_judge_reads_a_program_a_later_part_of_the_line_runs(
+    judging, wait_run, project_dir, line
+):
+    client, _lead, judge, executor = judging(
+        [write("tools/pack.cjs", "// PACKS-4410\n"), cmd(line), text("done")],
+        [said("fine")],
+        [Script([])],
+    )
+    _pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    (asked,) = judge.calls
+    assert "PACKS-4410" in asked[0]["content"] and len(executor.started) == 1
+
+
+def test_a_later_parts_program_changed_while_the_judge_looked_is_not_run(
+    judging, wait_run, project_dir
+):
+    async def changed_meanwhile(on_delta):
+        (project_dir / "pack.cjs").write_text("// other\n", encoding="utf-8")
+        answer = said("fine")
+        await on_delta(answer.content)
+        return answer
+
+    client, _lead, _judge, executor = judging(
+        [write("pack.cjs", "// packs\n"), cmd("npm test; node pack.cjs"), text("left")],
+        [changed_meanwhile],
+        [],
+    )
+    _pid, cid, run_id = go(client, project_dir)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", CHANGED)
+    assert executor.started == []
 
 
 def test_a_refusal_with_words_after_its_json_keeps_its_reason(judging, wait_run, project_dir):

@@ -91,6 +91,7 @@ How to write an entry (every release looks the same):
 - **Permissions**: the judge is told that a program of the project's which only makes its own output again (a build, a pack) is ordinary work, also after an agent changed it. It had refused such a script for writing over its old output.
 - **Chat**: in a window as narrow as a phone's, the chat's text and **Send** are no longer cut at the right, and the top bar takes another line instead of going past the edge.
 - **Canvas**: with the work drawn to the right, what an agent noted stands under its box, on a line, where another box follows in its row. Before, it stood at the row's end with no line and looked like the last agent's ([docs](docs/use/chat-and-canvas.md#the-canvas)).
+- **Permissions**: in a line of several commands the judge is now shown the program each part runs, where an agent wrote it. Before, `npm test; node tools/pack.cjs` was judged with none ([docs](docs/use/permissions-judge.md)).
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
 
 ### Removed

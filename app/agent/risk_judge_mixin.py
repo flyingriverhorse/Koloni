@@ -25,12 +25,11 @@ from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
 from app.agent.judge_mixin import unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
-from app.checked import ledger, proof
+from app.agent.shown_programs import Later, _agents, _digest, _program_read, later
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     Command,
     Conversation,
-    FileChange,
     Message,
     Project,
     Provider,
@@ -44,7 +43,7 @@ from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (
 from app.judge.risk_judge import NOT_RUN, RUN_AGAIN, as_seen, not_run
 from app.llm import raw
 from app.llm.providers import ask_once
-from app.shell import command_facts, commands, link_reads, planted, secret_set
+from app.shell import command_facts, commands, link_reads, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _INTERPRETER,
@@ -452,49 +451,6 @@ def _only_fetches(program: str, words: list[str]) -> bool:
     return True
 
 
-def _agents(factory, cid: str, root: Path, path: Path) -> bool:
-    """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
-    turn of the project's, still stands (`planted.still_written`: not only the newest - E
-    written, committed on a branch, E2 written on another and the first checked out again is E,
-    the agent's)."""
-    rel = path.relative_to(root.resolve()).as_posix()
-    with factory() as session:
-        found = session.execute(
-            select(FileChange.path, FileChange.after_sha)
-            .join(Run, Run.id == FileChange.run_id)
-            .join(Conversation, Conversation.id == Run.conversation_id)
-            .where(
-                Conversation.project_id
-                == select(Conversation.project_id).where(Conversation.id == cid).scalar_subquery(),
-                FileChange.status.in_((*ledger.KEPT, proof.MERGED)),
-                func.lower(FileChange.path) == rel.lower(),
-            )
-            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-        ).all()
-    return bool(planted.still_written(root, found))
-
-
-def _digest(path: Path) -> str:
-    """The digest of all of a file ("" where it cannot be read: gone, say)."""
-    try:
-        with path.open("rb") as file:
-            return hashlib.file_digest(file, "sha256").hexdigest()
-    except OSError:
-        return ""
-
-
-def _program_read(path: Path, root: Path) -> tuple[tuple[str, str, int], str]:
-    """A program a line runs: its path from `root`, the text of its first PROGRAM_BYTES and the
-    bytes left - and the digest of all of it, which the line's key holds (a change past what is
-    shown is a change too, and so is one no write on record made).
-    shortcut: the whole file hashed at each judged command; cap it if a big one slows a turn."""
-    with path.open("rb") as file:
-        head = file.read(risk_judge.PROGRAM_BYTES)
-    left = max(0, path.stat().st_size - len(head))
-    rel = path.relative_to(root.resolve()).as_posix()
-    return (rel, head.decode("utf-8", "replace"), left), _digest(path)
-
-
 def _refused(judged: object) -> bool:
     """Whether a command's record of the judge is its refusal - not a push's (`not_pushed`: the
     push question's, or KOLONİ's hold) nor a code limit's (`not_run`), which no cap counts."""
@@ -588,6 +544,7 @@ class _Seen(NamedTuple):
     earlier: list[str]
     leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
     links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
+    later: tuple[Later, ...] = ()  # (the agents' programs the line's later parts run)
 
 
 def _pinned(digest: str, links: str) -> str:
@@ -1115,12 +1072,17 @@ class RiskJudgeMixin(JudgeRoomMixin):
             self._risk_line,
             *(ctx, read, cwd or ".", root, known, below, bool(links or led), unread, tool),
         )
-        must, program = must or bool(unread), program or given
+        program = program or given
+        also: tuple[Later, ...] = ()
+        if known:
+            at = (self._factory, ctx.cid, root, read, cwd or ".", _named_file)
+            also = await asyncio.to_thread(_looked, "program", unread, (), later, *at)
+        must = must or bool(unread)
         own = own and not must
-        plain = plain and not must
+        plain = plain and not must and not also
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
-        if plain and not (links or led) or own and program is None:
+        if plain and not (links or led) or own and program is None and not also:
             return None
         # (judged only for the links: its verdict kept for the turn by its words and the list -
         # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
@@ -1149,7 +1111,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
         # (Q1, the owner: a line too long, or words that read like orders - in it, its program, an
         # earlier action, the links - are facts the judge is told, never a refusal of KOLONİ's)
-        shown = program[1] if program else None
+        shown = "\n".join(one[1] for one in (program, *(one.shown for one in also)) if one)
         look = await asyncio.to_thread(
             _looked,
             "orders",
@@ -1167,7 +1129,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if settled is not None:
             return settled
         seen = _Seen(
-            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
+            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links, also
         )
         return await self._risk_asked(
             ctx, command, cwd, seen, key, record, facts, listed=listed, harm=harm
@@ -1383,7 +1345,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
             held, told = await asyncio.to_thread(_held, seen.root, command, cwd, ctx.root)
             facts = list(dict.fromkeys([*facts, *told]))
             record = {**record, **_facts_of(facts)}
-        program, most = seen.program, risk_judge.MOST_COMMAND_CHARS
+        most = risk_judge.MOST_COMMAND_CHARS
+        programs = [
+            (raw.hidden(one[0]), raw.hidden(one[1]), one[2])
+            for one in (seen.program, *(one.shown for one in seen.later))
+            if one
+        ]
         asked = risk_judge.prompt(
             said,
             {
@@ -1395,7 +1362,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),
             },
             seen.earlier,
-            (raw.hidden(program[0]), raw.hidden(program[1]), program[2]) if program else None,
+            programs[0] if programs else None,
+            more=programs[1:],
         )
         got, failed, answered, refused = await self._judge_chain(ctx, judges, asked)
         if got is None and len(refused) == len(judges):
@@ -1425,9 +1393,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
     def _risk_moved(command: str, seen: _Seen) -> bool:
         """Whether what the line runs changed while the judge looked: the file it runs, found anew
         (`_named_file`: a link or a junction set elsewhere meanwhile, one made or taken away), is
-        another, or its digest is. Not for a line whose folder is no fact: nothing was found."""
+        another, or its digest is - or that of one a later part runs. Not for a line whose folder
+        is no fact: nothing was found."""
         if seen.cwd is None:
             return False
+        if any(_digest(one.path) != one.digest for one in seen.later):
+            return True
         path, _exact = _named_file(seen.root, command, seen.cwd)
         return path != seen.path or path is not None and _digest(path) != seen.digest
 

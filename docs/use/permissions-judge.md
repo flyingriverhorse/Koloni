@@ -26,7 +26,8 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters,
-- the first 4 KB of a file the line runs, where an agent wrote that file.
+- the first 4 KB of a file the line runs, where an agent wrote that file. In a line of several commands, the files of all
+  its parts share the 4 KB, four files at most; the judge is told what is left out.
 
 Everything but your own words is marked as data an agent wrote. The judge never sees an agent's replies or what a tool
 gave back: a file's text, a command's output, a page. Secrets KOLONİ knows are masked first.
