@@ -20,7 +20,11 @@ needs them. Start with the smallest way that fits: each extra agent means more m
 
 Say the order in your message: "a spec first, then the build, then a review". To keep it for every message, write it in
 the project's `AGENTS.md` or in your preferences ([Memory](../memory.md)), for example "before a change, have the Spec
-writer write a spec for me to approve". The Orchestrator reads both each time.
+writer write a spec for me to approve". The Orchestrator reads both each time, but a cheap model may not keep to it.
+
+To make sure that other agents do the changes, take the tools for it from the Orchestrator: on the Agents page, on its
+**Tools** tab, untick **Write files**, **Edit files** and **Diagram pictures**. A command can change files too: untick
+**Run commands** as well if nothing may slip through ([What a role may do](roles.md#what-a-role-may-do)).
 
 A role you never want opened: switch it off on the Agents page ([Roles](roles.md#the-roles)).
 
