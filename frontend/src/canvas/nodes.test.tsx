@@ -77,16 +77,36 @@ test('the user’s (5 Nov): an agent’s node is three lines - name and model, i
   cleanup()
   draw(<AgentNode {...props('agent:kid', { ...coder, spent: '0.45 AI credits' })} />)
   expect(lines()[2]).toBe('3 tools · 2 commands · 1 file · 0.45 AI credits')
-  // K29: the name its opener gave the job stands before them, on the same line
-  cleanup()
-  draw(<AgentNode {...props('agent:kid', { ...coder, job: 'Add titleCase' })} />)
-  expect(lines()[2]).toBe('Add titleCase · 3 tools · 2 commands · 1 file')
   // asked for Copilot's auto: the model it picked, as that
   cleanup()
   draw(
     <AgentNode {...props('agent:kid', { ...coder, provider: 'Copilot', modelId: 'gpt-6-luna', modelFrom: 'auto' })} />,
   )
   expect(lines()[0]).toBe('Coder 3 · Copilot · auto → gpt-6-luna')
+})
+
+test('K29: a named job is the third line alone; what it did stands behind the state once its work is over', () => {
+  const named = { ...coder, job: 'Add titleCase', spent: '0.45 AI credits' }
+  const did = '3 tools · 2 commands · 1 file · 0.45 AI credits'
+  draw(<AgentNode {...props('agent:kid', named)} />)
+  expect(lines().slice(1)).toEqual([`Done ✓ · ${did}`, 'Add titleCase'])
+  expect(screen.getByTitle(`Done ✓ · ${did}`)).toBeInTheDocument()
+  expect(screen.getByTitle(`Add titleCase · ${did}`)).toBeInTheDocument()
+  // each count a piece of its own: they give way from the last, the state after them
+  expect(document.querySelectorAll('.live-facts > span')).toHaveLength(4)
+  // nothing counted, and at work: the state's line as it is
+  cleanup()
+  draw(<AgentNode {...props('agent:kid', { ...named, summary: '', spent: null })} />)
+  expect(lines().slice(1)).toEqual(['Done ✓', 'Add titleCase'])
+  cleanup()
+  draw(<AgentNode {...props('agent:kid', { ...named, status: 'running', activity: 'Writing', finished: false })} />)
+  expect(lines().slice(1)).toEqual(['Writing', 'Add titleCase'])
+  // waiting for your answer: no counts beside it, and what it asks stays under the pointer
+  cleanup()
+  const asks = { status: 'waiting_approval', activity: 'Waits for your answer', asks: 'Which one?', finished: false }
+  draw(<AgentNode {...props('agent:kid', { ...named, ...asks } as AgentData)} />)
+  expect(lines().slice(1)).toEqual(['Waits for your answer', 'Add titleCase'])
+  expect(screen.getByTitle('Which one?')).toHaveTextContent('Waits for your answer')
 })
 
 test('the user’s (21 Nov): an agent’s node opens its window from an icon at its head’s right - one action, by pointer or keyboard', async () => {

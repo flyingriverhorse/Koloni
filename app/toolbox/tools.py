@@ -523,8 +523,8 @@ def spawn_schema(roles, team=()) -> dict:
     }
     properties["job"] = {
         "type": "string",
-        "description": f"The job's name for the user, in their language: at most {MAX_JOB} "
-        "characters, e.g. Add titleCase with a test.",
+        "description": "The job's name, in the language the user writes in: at most "
+        f"{MAX_JOB} characters, e.g. Fix the login test.",
     }
     # (`on_branch`, ON_BRANCH_PROPERTY: where the project can have one.)
     return _fn("spawn_agent", description, properties, ["role", "task"])

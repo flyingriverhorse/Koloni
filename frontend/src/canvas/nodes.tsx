@@ -288,22 +288,33 @@ function OpenWindow({ id, name }: { id: string; name: string }) {
 }
 
 /**
- * An agent (the user's, 5 Nov): three lines at most - its name and model, its state in plain words, and its job's name
- * with what it did, counted. The rest - its tools, commands and files, tokens, tier, why it was chosen, its raw stream - is in the side
- * panel and its window, a click away. Waiting for you, it is lit as such.
+ * An agent (the user's, 5 Nov): three lines at most - its name and model, its state in plain words, and what it did,
+ * counted; or its job's name, where it was given one, the counts behind its state then (K29). The rest - its tools,
+ * commands and files, tokens, tier, why it was chosen, its raw stream - is in the side panel and its window, a click
+ * away. Waiting for you, it is lit as such.
  */
+/** What it did, counted, and what it spent: a piece each. */
+const didOf = (data: AgentData) => [...data.summary.split(' · '), data.spent ?? ''].filter(Boolean)
+
 /** As an agent's state is drawn: at work, waiting for you, or neither. */
 const toneOf = (status: AgentData['status']): Tone =>
   status === 'running' || status === 'waiting' ? 'running' : status === 'waiting_approval' ? 'approval' : 'idle'
 
-/** An agent's state line, in its state's colour; what was counted of its calls first, so that its state is what gets cut off. */
+/**
+ * An agent's state line, in its state's colour; what was counted of its calls first, so that its state is what gets cut
+ * off. Its work over and its job named, what it did stands behind the state, and gives way first (`Facts`).
+ */
 function StateLine({ data, said }: { data: AgentData; said: string }) {
   const sign = data.sign && <SignChip sign={data.sign} stopped={data.signStopped} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
+  const did = data.job && data.finished ? didOf(data) : []
   return (
-    <div className="node-line mono" title={data.asks || said}>
+    <div className={`node-line mono${did.length ? ' node-did' : ''}`} title={data.asks || [said, ...did].join(' · ')}>
       {sign}
-      <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>{said}</StatusLabel>
+      <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>
+        {did.length ? <span className="node-live-what">{said}</span> : said}
+        <Facts pieces={did} />
+      </StatusLabel>
     </div>
   )
 }
@@ -332,7 +343,7 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   // Provider and model; with neither on record it says so rather than nothing.
   const where = ranOn(data.provider, data.modelId, data.modelFrom) || 'model unknown'
   const said = statusWords(data)
-  const counted = [data.job, data.summary, data.spent].filter(Boolean).join(' · ')
+  const did = didOf(data).join(' · ')
   return (
     <div className={`node node-agent node-${tone}${selected ? ' node-selected' : ''}`}>
       <Handle type="target" position={turned(Position.Left, to)} isConnectable={false} />
@@ -353,9 +364,9 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
             under the pointer. */}
         <StateLine data={data} said={said} />
         {/* Cut short on a narrow card: whole under the pointer. */}
-        {counted && (
-          <div className="node-meta mono" title={counted}>
-            {counted}
+        {(data.job || did) && (
+          <div className="node-meta mono" title={[data.job, did].filter(Boolean).join(' · ')}>
+            {data.job || did}
           </div>
         )}
       </div>

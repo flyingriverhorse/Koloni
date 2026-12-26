@@ -385,7 +385,7 @@
       },
       "job": {
        "type": "string",
-       "description": "The job's name for the user, in their language: at most 60 characters, e.g. Add titleCase with a test."
+       "description": "The job's name, in the language the user writes in: at most 60 characters, e.g. Fix the login test."
       }
      },
      "required": [
