@@ -1109,10 +1109,9 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c11', 'spawn_agent', { role: 'Reviewer', task: 'Review hello.py; ask how strict to be' })
     }
     if (/hard/i.test(last.content)) {
-      // A hard job goes to the provider whose note in the team guide says it is for those.
-      const spawn = tools.find(tool => tool.function?.name === 'spawn_agent')?.function
+      // A hard job goes to the provider whose note in the list of models says it is for those.
       const listed = `"Strong" (OpenAI-compatible server, API). The user's note: "Strongest; for hard reviews."`
-      if (!String(spawn?.description).includes(listed)) return say('The team guide did not reach me.')
+      if (!String(messages[0].content).includes(listed)) return say('The team guide did not reach me.')
       return toolCall('c17', 'spawn_agent', {
         role: 'Reviewer',
         task: 'Review hello.py',

@@ -1,7 +1,8 @@
 # Tiers and Agents may use
 
-Two settings decide which models agents run on. A **tier** says how strong a model is, so that an easy job can go to a
-fast one. **Agents may use** says whether agents may pick it at all.
+The Orchestrator [chooses a model](#how-the-orchestrator-chooses) for each agent it opens. Two settings stand behind that.
+**Agents may use** says which models it may choose from. The **tiers** are the reserve: the order models are tried in
+where none was named.
 
 ## Tiers
 
@@ -11,8 +12,8 @@ A model is **fast**, **balanced** or **strongest**, or has no tier. To set them:
   **Save these tiers**; or
 - set the **Tier** column on a provider's **Models** tab.
 
-A role can then ask for a tier instead of one model, and an agent that opens another can name a model, or the tier for
-the job within its role's range. **A model with no tier is only ever picked by name.**
+A tier hands out no jobs. It is used where the Orchestrator named no model, where the one it named cannot run, and for a
+role you set to **One tier**. **A model with no tier is only ever picked by name.**
 
 ### The tier lists
 
@@ -48,17 +49,23 @@ one is not listed, another way to search is used.
 
 ### How the Orchestrator chooses { #how-the-orchestrator-chooses }
 
-KOLONİ has no table of which model does what. The Orchestrator gets the list of the models it may use, with your notes and
-tiers, and chooses for each agent it opens: first the quality the job needs, then what is left of the plan, then speed.
-Where it can, it has work checked by another company's model than the one that wrote it.
+KOLONİ has no table of which model does what. The Orchestrator gets the list of the models it may use, with your notes, and
+chooses for each agent it opens the model and how hard it thinks: first the quality the job needs, then what is left of
+the plan, then speed. Where two are equally good, a plan comes before a model paid per token.
 
 - **What is left of a plan** is told with your message, as each plan was last read: "Codex: 93% of its week left, read 5
   min ago". A plan nobody read is "not known". Nothing is started to find out.
 - **Your word comes first.** Name a model in the chat and that one is used. **What it is good for** (a provider) and
   **Its note for agents** (a model) count before what KOLONİ measured.
-- **A role whose model you chose** keeps it, unless you name another in the chat.
-- **You see the choice.** The agent's line in the chat shows its model and the reason. Where none was given it says "no
-  reason given".
+- **Say it once, and it stays.** "Never give this to haiku again" or "use Astra for the big coding jobs": the
+  Orchestrator writes it into that model's note, on every provider that lists the model. The chat shows **Noted on …**
+  with what was written, **See in Models**, and **Undo**, which brings back the note before.
+- **A role whose model you chose** (**One model**, **One tier** or a **Try first** list) keeps it, unless you name
+  another in the chat.
+- **Bad work** goes back to the same agent once. If that does not mend it, a stronger model gets the job, and you read why.
+- **You see the choice.** The agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra ·
+  High: a hard bug, and Codex has 93% of its week left". "No reason given" stands where the Orchestrator named a model
+  and did not say why. An agent opened with no model named shows model and level only.
 
 ### Which model an agent gets { #which-model-an-agent-gets }
 
@@ -68,6 +75,8 @@ This holds for every agent KOLONİ starts. It does not hold for the chat's own m
   it is such a row.
 - **With no model named**, KOLONİ takes the list's model of the agent's tier, else the **Default model**, else the first
   allowed row.
+- **If your account has none of a tier's models**, the agent does not go to another tier by itself. The Orchestrator is
+  told, and chooses another model for the job.
 - **If no row is allowed**, the agent does not open, and the Orchestrator is told to have you turn on **Agents may use**.
 - **A model named that is off the list** is refused, and the Orchestrator is told what you can do. A role's **Try first**
   list passes over it and tries the next.
@@ -95,5 +104,5 @@ model**. See [Roles](../agents/roles.md).
 ## The Orchestrator's model
 
 The Orchestrator runs on the model you pick in the chat, or on the Orchestrator role's own model where you gave it one.
-It [chooses a model or a tier](#how-the-orchestrator-chooses) for each sub-agent it opens. See
+It [chooses a model](#how-the-orchestrator-chooses) for each sub-agent it opens. See
 [Which model a chat uses](providers.md#which-model-a-chat-uses).

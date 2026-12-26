@@ -118,7 +118,7 @@ function RunsOn({ role, row }: { role: Role; row: RoleModel }) {
     (row.source === 'role'
       ? 'its own model, set by you'
       : row.source === 'tier'
-        ? `the first ${row.tier} model of your team guide, where the Orchestrator names no tier`
+        ? `the first ${row.tier} model of your team guide, where the Orchestrator names no model`
         : row.tier
           ? `no model in your team guide that may be picked for it has the ${row.tier} tier`
           : 'it has no model of its own')
@@ -253,8 +253,8 @@ function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: Ca
           A tier runs on its first model, in the order on the Models page - the chat’s own provider is not preferred.
         </p>
         <p>
-          If the Orchestrator names no tier, it gets balanced, or the nearest end of the range. If no model it may use
-          has that tier, it runs on the chat’s model.
+          If the Orchestrator names no model and no tier, it gets balanced, or the nearest end of the range. If no model
+          it may use has that tier, it runs on the chat’s model.
         </p>
         <p>
           If a provider fails before it says a word (down, or queued too long), the sub-agent moves once: to its next
@@ -267,7 +267,7 @@ function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: Ca
 }
 
 const USES_NOTE: Record<Uses, string> = {
-  pick: 'It picks a tier for each job, inside this range, and says why.',
+  pick: 'It picks the model for each job, and says why. Where it names none: the first of a tier in this range.',
   conversation: 'Whatever the chat’s model picker says.',
   tier: 'Always this tier. The Orchestrator can’t change it.',
   model: 'Always this model, whatever the job.',
@@ -347,7 +347,7 @@ function OneModel({ values, set, providers, onModels }: Pick<CardsProps, 'values
   )
 }
 
-/** The tiers the Orchestrator may pick from. */
+/** The tiers tried where the Orchestrator names no model. */
 function TierRange({ values, set }: { values: RoleValues; set: SetValues }) {
   return (
     <span className="role-tier-range">
