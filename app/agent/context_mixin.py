@@ -354,8 +354,7 @@ TEAM_PROMPT = (
     "speed; a plan before paid per token. A model the user names comes first, then their notes, "
     "then what was measured. A role whose model the user chose keeps it, unless they name another."
 )
-# ...and to the Orchestrator alone, who answers for the work.
-AGAIN_PROMPT = (
+AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
     "stronger model, and say why. Important work may be checked by a different model than wrote it."
 )
