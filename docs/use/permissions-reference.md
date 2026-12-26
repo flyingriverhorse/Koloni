@@ -72,7 +72,7 @@ Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOL
 
 | Refused | Not refused |
 |---|---|
-| **KOLONİ's own data**, a read too: the `data` folder in its runtime folder (database, backups), `cli-homes`, `agy-home`, `server-homes`, a restore's folders, its git's hooks folder, `local-server.json`, `page` (the page's key), `skills`, `voice`. However the path is spelt, and by `KOLONI_RUNTIME_ROOT` too | A word or a commit message that only holds such a name; the rest of the runtime folder (logs, attachments); a skill's script run by the agent's skill tool |
+| **KOLONİ's own data**, a read too: the `data` folder in its runtime folder (database, backups), `cli-homes`, `agy-home`, `server-homes`, a restore's folders, its git's hooks folder, `local-server.json`, `page` (the page's key), `skills`, `voice`. However the path is spelt, and by `KOLONI_RUNTIME_ROOT` too, or by the variable that gives a **Native** CLI its folder there (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`) | A word or a commit message that only holds such a name; the rest of the runtime folder (logs, attachments); a skill's script run by the agent's skill tool |
 | **KOLONİ's runtime folder taken whole**: a recursive copy, search, archive, delete or move of it, or interpreter code that names it. Only at Full access and for a CLI run Native; at Full auto the judge is told instead | A folder that **holds** it (`cp -r ~ backup`), `ls` of it, a file written into it |
 | **A change of KOLONİ's own code folder**, its `.venv` with it: anything there that KOLONİ cannot read as only a read. Interpreter code that names the folder. A read of a secret there (its `.env`, its git config, a search of the whole folder) | A plain read of the code (`cat`, `ls`, `git log`, a search of a folder in it) |
 | **KOLONİ's own address**: its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0`, this machine's name or an address of a private network, in any spelling | Any other port: that is an agent's own server |
@@ -427,7 +427,8 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 - agy 1.5.18 had no check of its own here, 1.6.2 has; it can differ by account.
 
 ??? note "What agy's sandbox lets run (agy 1.6.2 on Windows, 22 December 2026)"
-    The project's own `.venv` ran, and so did the installed Python, node and git. A sub-agent's copy links to your
+    The project's own `.venv` ran, and so did the installed Python by its full path, node and git. The `py` launcher and
+    the Microsoft Store's `python` find no Python there (26 December 2026). A sub-agent's copy links to your
     project's real `.venv` and `node_modules`, and KOLONİ opens those folders to the sandbox. Whether a command can
     write there is **not measured**. If it can, `pip install` or `npm ci` in the copy changes your real folder, and
     nobody reads that command first.

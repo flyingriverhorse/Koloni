@@ -16,9 +16,18 @@ import tempfile
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
+from app.llm.agy_home import Talk
+from app.llm.kept_sessions import NotResumed
 from app.llm.model_agy import DEFINED_IN, AgyClient, _user_line
 from app.llm.model_client import OwnStop
-from app.llm.model_session import SERVER, CallTool, SessionResult, build_session_prompt
+from app.llm.model_session import (
+    SERVER,
+    CallTool,
+    OnLine,
+    SessionResult,
+    _unsaid,
+    build_session_prompt,
+)
 
 log = logging.getLogger(__name__)
 
@@ -61,10 +70,11 @@ class AgySessionClient(AgyClient):
         own: frozenset[str] = frozenset(),
         read_only: bool = False,
         home: Path | None = None,
+        more: tuple[str, ...] = (),
     ) -> str:
         folder = home and home / ".gemini" / "antigravity-cli" / "mcp" / SERVER
         rules = RULES.format(definitions=DEFINED_IN.format(folder=folder) if folder and own else "")
-        return _user_line(build_session_prompt(messages, rules))
+        return _user_line(build_session_prompt(messages, "\n\n".join((rules, *more))))
 
     async def run_session(
         self,
@@ -76,6 +86,9 @@ class AgySessionClient(AgyClient):
         on_message: Callable[[object], None] | None = None,
         effort: str | None = None,
         on_live: Callable[[dict], None] | None = None,
+        on_line: OnLine = _unsaid,
+        session: dict | None = None,
+        keep: tuple[str, str] | None = None,
     ) -> SessionResult:
         """As `CliSessionClient.run_session`: `run_native`'s run, its hook refusing its own tools.
         Each tool call is a step of its own (`on_message` is not told), and nothing is said live."""
@@ -86,11 +99,32 @@ class AgySessionClient(AgyClient):
             if item.get("status") == "declined":
                 log.info("agy as a session: refused its own %s", item.get("tool"))
 
-        # shortcut: a picture is told of, not shown (agy takes none: `IMAGE_CLIS`).
-        workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
-        try:
-            return await self.run_native(
-                model_id, messages, tools, str(workdir), call_tool, on_text, on_item, effort=effort
-            )
-        finally:
+        async def run(sent: list[dict], home: Path, talk: Talk) -> SessionResult:
+            # (By its home's name: one kept is started in the same folder each time.)
+            workdir = Path(tempfile.gettempdir(), f"koloni-cli-{home.name}")
             shutil.rmtree(workdir, ignore_errors=True)
+            try:
+                workdir.mkdir(mode=0o700)
+            except FileExistsError:  # (a program still holds it: a new one has a folder of its own)
+                raise NotResumed(f"its folder {workdir} could not be cleared") from None
+            try:
+                return await self._run_in(
+                    sent,
+                    home,
+                    talk,
+                    tools,
+                    str(workdir),
+                    call_tool,
+                    on_text,
+                    on_item,
+                    effort=effort,
+                )
+            finally:
+                shutil.rmtree(workdir, ignore_errors=True)
+
+        # shortcut: a picture is told of, not shown (agy takes none: `IMAGE_CLIS`).
+        under = None
+        if keep is not None and self.resumes:
+            root, level = keep
+            under = self._under(model_id, root, (), (), (), level)
+        return await self._kept_or_once(run, messages, session, under, on_line)

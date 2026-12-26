@@ -162,7 +162,7 @@ def test_send_now_codex_refuses_is_read_in_a_run_more(native_app, wait_run, proj
 def test_send_now_to_a_cli_that_takes_none_while_it_works_is_its_next_runs_input(
     session_app, wait_run, project_dir, tmp_path
 ):  # noqa: F811
-    # A session CLI (as agy's own session: measured 27 Nov 2026 on 1.5.18, a word written
+    # A session CLI (as an agy before 1.6.2: measured 27 Nov 2026 on 1.5.18, a word written
     # while their turn runs is taken only after it) hears it in one more run, after its turn.
     go, runs = tmp_path / "go", tmp_path / "runs.log"
     client, provider, _default = session_app(
