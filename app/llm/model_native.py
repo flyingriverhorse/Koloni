@@ -809,7 +809,7 @@ class CodexNativeClient(CliStepClient):
                     **({"home": str(self.home)} if self.home else {}),
                     "spent": totals,
                     "cli": "codex",
-                    **({"no_temp": True} if result.session.get("no_temp") else {}),
+                    "temp": result.session.get("temp"),  # (False: it goes on with none)
                 },
             )
         self._drop_thread(number)
@@ -1113,7 +1113,7 @@ class CodexNativeClient(CliStepClient):
             if git_env:
                 env = {**env, **git_env(env)}
             if codex and thread is codex_own.READS and not codex_own.no_shell(withheld):
-                env |= codex_own.temp_env(temp := codex_own.temp_folder())
+                temp = codex_own.temp_folder(self._env)
             instructions = (
                 "\n\n".join(m["content"] for m in messages if m["role"] == "system") + skills_told
             )
@@ -1168,8 +1168,10 @@ class CodexNativeClient(CliStepClient):
                     kept: bool = False,
                     plain: bool = False,
                 ) -> SessionResult:
-                    its_env = {**env, "COPILOT_HOME": str(home)} if home else env
-                    at = None if plain or (resumed and session and session.get("no_temp")) else temp
+                    plain = plain or bool(resumed and session and session.get("temp") is False)
+                    at = None if plain else temp
+                    its_env = env | codex_own.temp_env(at)
+                    its_env |= {"COPILOT_HOME": str(home)} if home else {}
                     try:
                         return await self._converse(
                             argv,
@@ -1198,10 +1200,11 @@ class CodexNativeClient(CliStepClient):
                                 else {}
                             ),
                         )
-                    except NotResumed:
+                    except NotResumed as exc:
                         if resumed or at is None:
                             raise
-                    await anew()  # (not held to `temp`, an older Codex: with nothing writable)
+                        log.warning("Codex is started again with no temp folder: %s", exc)
+                    await anew()
                     return await conversed(sent, home, None, kept, plain=True)
 
                 if isinstance(self, CopilotNativeClient) and under:
@@ -1912,11 +1915,7 @@ class CodexNativeClient(CliStepClient):
             # (A thread its turn outran a call in never saw that call's end: not gone on in.)
             return replace(
                 result,
-                session={
-                    "id": thread_id,
-                    "kept": not waited,
-                    **({"no_temp": True} if asks is codex_own.READS and temp is None else {}),
-                }
+                session={"id": thread_id, "kept": not waited, "temp": temp is not None}
                 if isinstance(thread_id, str)
                 else None,
                 context_window=count_of(window),

@@ -327,9 +327,11 @@ def native() -> None:  # noqa: C901
     if its_own and "sandbox" not in thread["params"] and handshake not in ("old", "writable"):
         rights = config["permissions"][its_own]
         profile = {"id": its_own, "extends": rights["extends"]}
+        opened = [at for at, how in rights["filesystem"].items() if how == "write"]
         sandbox |= {
-            "writableRoots": [at for at, how in rights["filesystem"].items() if how == "write"],
-            "excludeTmpdirEnvVar": True,
+            "writableRoots": opened,
+            # (not left out where its own TMP is the folder it may write in: 3 of 3)
+            "excludeTmpdirEnvVar": not set(record["temp"]) <= set(opened),
             "excludeSlashTmp": True,
         }
         profile |= plan.get("profile", {})  # (another's, say)

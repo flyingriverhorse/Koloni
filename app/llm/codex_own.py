@@ -104,16 +104,19 @@ looks, with your own shell. What fails there because it may not write says nothi
 say so in your report."""
 
 
-def temp_folder() -> Path:
+def temp_folder(env: dict[str, str]) -> Path | None:
     """A new folder for the temporary files of a read-only Codex's commands (tests fell on
     `mkdtemp`, K92), all it may write in. Not in its run's own (`koloni-cli-`): that holds the key
-    to its tools."""
+    to its tools. None where its client's own `env`, which wins, names a temp folder."""
+    if {name.upper() for name in env} & set(TEMP_NAMES):
+        return None
     return Path(tempfile.mkdtemp(prefix="koloni_reads_")).resolve()
 
 
-def temp_env(temp: Path) -> dict[str, str]:
-    """What says to its commands where temporary files go (measured on Windows, 26 Dec 2026)."""
-    return dict.fromkeys(TEMP_NAMES, str(temp))
+def temp_env(temp: Path | None) -> dict[str, str]:
+    """What says to it and its commands where temporary files go (measured on Windows, 26 Dec
+    2026): by every name, as `_not_only` rests on it."""
+    return dict.fromkeys(TEMP_NAMES, str(temp)) if temp else {}
 
 
 def removed(temp: Path) -> None:
@@ -122,7 +125,9 @@ def removed(temp: Path) -> None:
 
     def writable(remove, name, _exc):
         with contextlib.suppress(OSError):
-            if WINDOWS and not (os.path.islink(name) or os.path.isjunction(name)):
+            # (a hard link's read-only mark is that of the file outside too)
+            linked = os.path.islink(name) or os.path.isjunction(name) or os.lstat(name).st_nlink > 1
+            if WINDOWS and not linked:
                 os.chmod(name, stat.S_IWRITE)
                 remove(name)
 
@@ -212,13 +217,15 @@ def _not_only(temp: Path, thread: dict, sandbox: dict) -> str | None:
     profile = _dict(thread.get("activePermissionProfile"))
     if (profile.get("id"), profile.get("extends")) != (temp.name, ":read-only"):
         return f"its permission profile would be {json.dumps(profile or None)}, not KOLONİ's"
-    if sandbox.get("type") != "workspaceWrite" or sandbox.get("networkAccess"):
-        return f"its sandbox would be {json.dumps(sandbox)}"
-    roots = [_spelt(Path(str(one)).resolve()) for one in sandbox.get("writableRoots") or []]
-    shut = (sandbox.get("excludeTmpdirEnvVar"), sandbox.get("excludeSlashTmp")) == (True, True)
-    return (
-        None if roots == [_spelt(temp)] and shut else "more than its temp folder would be writable"
-    )
+    try:
+        roots = {_spelt(Path(str(one)).resolve()) for one in sandbox.get("writableRoots") or []}
+    except (TypeError, ValueError):  # (no list, or no path: a NUL in it)
+        roots = set()
+    # (`excludeTmpdirEnvVar` may be false: its own TMP is that folder and nothing else, `temp_env`)
+    held = sandbox.get("type") == "workspaceWrite" and sandbox.get("excludeSlashTmp") is True
+    if held and roots == {_spelt(temp)} and not sandbox.get("networkAccess"):
+        return None
+    return f"its sandbox would be {json.dumps(sandbox)}"
 
 
 def not_as_asked(
