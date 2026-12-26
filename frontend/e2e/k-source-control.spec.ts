@@ -337,6 +337,10 @@ for (const place of ['small window', 'full page'])
       await expect(big).toContainText('Push')
       expect(Number(git('rev-list', '--count', 'origin/feat..feat'))).toBeGreaterThan(0)
     }
+    const sends: string[] = []
+    page.on('request', request => {
+      if (request.url().endsWith('/git/push')) sends.push(request.url())
+    })
     let n = 0
     for (const [name, presses] of PRESSES) {
       put(TWICE, { 'a.txt': `${++n}\n` })
@@ -357,10 +361,58 @@ for (const place of ['small window', 'full page'])
       await readAgain('Pull')
       await twice(name, presses)
     }
+    // Enter held on All commands opens it, and runs none of them: the first one would ask the remote.
+    if (place === 'full page') {
+      const asked: string[] = []
+      page.on('request', request => {
+        if (request.method() === 'POST' && request.url().includes('/git/')) asked.push(request.url())
+      })
+      await page.getByRole('button', { name: 'All commands' }).focus()
+      await page.keyboard.press('Shift')
+      for (let k = 0; k < 40; k++) {
+        await page.keyboard.down('Enter')
+        await page.waitForTimeout(30)
+      }
+      await page.keyboard.up('Enter')
+      await expect(page.getByRole('dialog', { name: 'All commands' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      expect(asked).toEqual([])
+    }
+    expect(sends).toEqual([])
     // One press, a moment later, is what it says: it is sent.
+    await turned(page)
     await big.click()
     await expect.poll(there, READ).toBe(git('rev-parse', 'feat'))
   })
+
+test('a button that comes under the pointer as git is read again takes a press only a moment later', async ({
+  page,
+}) => {
+  const MOVES = `${REPO}-moves`
+  repository(MOVES, { 'a.txt': 'one\n' })
+  put(MOVES, { 'm.txt': 'x\n', 'n.txt': 'x\n' })
+  await openProject(page, MOVES)
+  const small = await openSmall(page)
+  const { full } = places(page)
+  const row = (await small.getByRole('button', { name: 'n.txt', exact: true }).boundingBox())!
+  const at: [number, number] = [row.x + 10, row.y + row.height / 2]
+  await page.mouse.move(...at)
+  // One more file, before both: another one's name comes to stand where n.txt was.
+  put(MOVES, { 'b.txt': 'x\n' })
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.waitForFunction(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.startsWith('m.txt'),
+      at,
+      { polling: 'raf', timeout: 1500 },
+    )
+    await page.mouse.click(...at)
+  }).toPass(READ)
+  await page.waitForTimeout(900)
+  await expect(full).toHaveCount(0)
+  await page.mouse.click(...at)
+  await expect(full.getByRole('region', { name: 'm.txt', exact: true })).toBeVisible(READ)
+})
 
 // A repository with a merged branch, a tag, a stash and files ticked, changed and new, one commit ahead of its remote.
 const LOOK = `${REPO}-look`

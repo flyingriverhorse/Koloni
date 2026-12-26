@@ -69,6 +69,25 @@ def own(repo, name: str) -> str:
     return run(repo, "rev-parse", "HEAD")
 
 
+def test_a_branch_that_follows_one_here_is_pulled_from_it_and_published_not_pushed(repo, origin):
+    """What the page offers there: Pull brings the followed branch's commits, Publish puts it on the
+    remote by its own name - asked for first - and follows it there from then on."""
+    run(repo, "switch", "-q", "-c", "side", "--track", "main")
+    run(repo, "switch", "-q", "main")
+    newer = own(repo, "newer.txt")
+    run(repo, "switch", "-q", "side")
+    git.pull(repo)
+    assert run(repo, "rev-parse", "HEAD") == newer
+    to = git.target(repo)
+    assert (to["remote"], to["to"], to["publish"]) == ("origin", "side", True)
+    refused(git.push, repo)
+    assert run(origin, "branch", "--list", "side") == ""
+    git.push(repo, publish=True)
+    assert run(origin, "rev-parse", "side") == newer
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["upstream_here"]) == ("origin/side", False)
+
+
 def test_a_fetch_says_how_far_behind_the_branch_is_and_touches_nothing_else(repo, other):
     theirs = other("theirs.txt")
     assert git.state(repo)["behind"] == 0  # (as git knows here: nothing was fetched)
