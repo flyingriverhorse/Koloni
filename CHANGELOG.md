@@ -142,6 +142,7 @@ How to write an entry (every release looks the same):
 - **Canvas**: files you attached no longer make the picture small in a narrow window: where the work goes down they stand under your message there, not in a column beside it ([docs](docs/use/chat-and-canvas.md)).
 - **Workspace**: a small change in a large file is shown: where the whole file is over 256 KB, the diff holds the parts that changed, with how many lines are left out between them. Before, it said "too large to show" ([docs](docs/use/source-control.md)).
 - **Workspace**: a diff no longer ends with an empty line that is not in the file.
+- **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
 
 ### Security
 
