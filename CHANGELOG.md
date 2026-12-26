@@ -59,6 +59,7 @@ How to write an entry (every release looks the same):
 - **Chat**: **details** under an answer is one small table of time, agents, files, tokens and cost, with a second column for the whole request. A "+" after a number means that a part is not known, and the line under the table names whose; it also says whose prices the cost is at. Opened under the last answer it comes into view; it opened below the edge of the chat ([docs](docs/money/usage.md#a-whole-request)).
 - **Canvas**: one request is one picture and one row under **Recent**: your message, its answer, the agents, and each answer an agent's report started, under that agent. Before, such an answer was a lone box, listed as "No message" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so do **Recent** and the top bar; one that was stopped or failed says it too. All three said only how the answer had ended.
+- **Workspace**: the card of an agent's branch is shorter. One line says what happened and one what to do, then the files and the buttons. Where the branch is and what the buttons do with it is behind its ⓘ.
 
 ### Fixed
 

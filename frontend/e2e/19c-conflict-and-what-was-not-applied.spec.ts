@@ -44,7 +44,7 @@ async function inTheWay(page: Page) {
   // While the card waits, the same file appears in the project by the user's own hand.
   writeFileSync(path.join(root, 'alpha.txt'), 'mine\n')
   await merge('Coder')
-  const why = chat.getByText(/in the way.*alpha\.txt/).first()
+  const why = chat.getByText(/not committed: alpha\.txt/)
   await expect(why).toBeVisible({ timeout: 15_000 })
   expect(readFileSync(path.join(root, 'alpha.txt'), 'utf8')).toBe('mine\n')
   return { chat, why }
@@ -147,7 +147,7 @@ for (const theme of ['light', 'dark'] as const)
     })
     await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
     const why = chat.getByRole('note', { name: 'Not merged yet' })
-    await expect(why).toContainText('Or press Put in uncommitted')
+    await expect(why).toContainText('or press Put in uncommitted')
     expect((await why.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `k48-offered-${theme}`)
     await chat.getByRole('button', { name: 'Put in uncommitted' }).click()

@@ -182,13 +182,13 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 ## Taking work in
 
-**"Changed on both sides, and git does not put them together: {files}"**
+**"main and {agent} both changed {files}, and git cannot put the two together."**
 : The branch and your project changed the same lines. Ask the Orchestrator to send the agent on: it puts the files together
   on its branch, and its next card merges. Or merge it yourself with git, or **Discard** it.
 
-**"Your uncommitted changes are in the way (commit, stash or unstage them first): {files}"**
+**"Your folder has changes that are not committed: {files}"**
 : Press **Put in uncommitted** on the card, where it is offered: the agent's changes go in with no commit
-  ([how](use/workspace.md#put-in-uncommitted)). Or commit, stash or unstage your changes to those files, then try again.
+  ([how](use/workspace.md#put-in-uncommitted)). Or commit, stash or unstage your changes to those files, then press **Merge**.
 
 **"git's lock file is in the way: {file} - if no git is running in this repository now, delete that file (KOLONİ does not) and try again."**
 : A git that was cut off left the file behind, and every later commit fails. Look that no git command, editor or other

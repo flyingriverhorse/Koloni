@@ -42,6 +42,13 @@ const KEPT = 'C:\\runtime\\copies\\coder\\tree'
 /** A card kept on disk (from before 0.2.0, or kept by an error or a restart): Take in or Discard. */
 const kept = (over: Partial<Merge> = {}) => merge({ status: 'interrupted', kept_in: KEPT, ...over })
 
+/** The card's buttons, in order (its ⓘ is none). */
+const pressed = () =>
+  screen
+    .getAllByRole('button')
+    .filter(button => !button.closest('.hint'))
+    .map(button => button.textContent)
+
 // --- the files -------------------------------------------------------------------------------
 
 test("a kept card's Take in sends what the card shows and nothing else; a file that moved since is shown again, the refusal says why", async () => {
@@ -57,7 +64,7 @@ test("a kept card's Take in sends what the card shows and nothing else; a file t
   // No side to choose, no file to pick: the one button takes every file still as shown.
   expect(screen.queryByRole('radio')).not.toBeInTheDocument()
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Take in', 'Discard'])
+  expect(pressed()).toEqual(['Take in', 'Discard'])
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
   expect(onDecide).toHaveBeenLastCalledWith('approve', { 'a.txt': [null, 'n1'], 'lines.txt': ['p1', 'a1'] })
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -102,7 +109,7 @@ test('a file your project changed since, on a kept card, says copy it by hand fr
     screen.getByText("Coder's changes did not reach the project — nothing of it can be taken in from here"),
   ).toBeInTheDocument()
   expect(screen.getByRole('group', { name: 'Copy by hand' })).toHaveTextContent('Take in leaves it:')
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Discard'])
+  expect(pressed()).toEqual(['Discard'])
 })
 
 // --- the check -------------------------------------------------------------------------------
@@ -377,11 +384,17 @@ test('K-dal-takim: a branch is merged whole - what is in the way is said, and Me
   render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={onDecide} />)
   expect(screen.getByText('Merge koloni/fix into main? · 1 file')).toBeInTheDocument()
   const note = screen.getByRole('note', { name: 'Not merged yet' })
-  expect(note).toHaveTextContent('Changed on both sides, and git does not put them together: lines.txt')
-  expect(note).toHaveTextContent(
-    'Your uncommitted changes are in the way (commit, stash or unstage them first): notes.txt',
-  )
-  expect(screen.getByText(/where KOLONİ committed them/)).toHaveTextContent(
+  // One line on what happened and one on what to do, in plain words; the rest behind ⓘ (K61).
+  const lines = Array.from(note.querySelectorAll('div'), line => line.cloneNode(true) as Element)
+  for (const line of lines) line.querySelector('.hint')?.remove()
+  expect(lines.map(line => line.textContent!.trim())).toEqual([
+    'main and Coder both changed lines.txt, and git cannot put the two together.',
+    'Ask the Orchestrator to send Coder on: its next card merges.',
+    'Your folder has changes that are not committed: notes.txt',
+    'Commit them, then Merge.',
+  ])
+  expect(note.querySelector('.hint')).toHaveTextContent('commit, stash or unstage them')
+  expect(screen.getByText(/where KOLONİ committed them/).closest('.hint')).toHaveTextContent(
     "as one commit by KOLONİ - not the agents' own steps",
   )
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
@@ -409,7 +422,7 @@ test('k-al-dal: a finished branch waiting on a kept card is merged from there - 
   })
   render(<MergeCard merge={waiting} name="Coder" onDecide={onDecide} />)
   expect(screen.getByText('Merge koloni/fix into main? · 1 file')).toBeInTheDocument()
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
+  expect(pressed()).toEqual(['Merge', 'Discard'])
   await userEvent.click(screen.getByRole('checkbox', { name: /Keep this branch/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {}, { keep_branch: true })
@@ -417,7 +430,7 @@ test('k-al-dal: a finished branch waiting on a kept card is merged from there - 
   // A branch kept over a crash, not waiting: a kept card - Take in takes its files from the worktree.
   render(<MergeCard merge={{ ...waiting, taken: null }} name="Coder" onDecide={onDecide} />)
   expect(screen.queryByText(/Merge koloni\/fix/)).toBeNull()
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Take in', 'Discard'])
+  expect(pressed()).toEqual(['Take in', 'Discard'])
 })
 
 test('G55: a waiting branch card whose files read "changed in your project since" still offers Merge - git decides - and no Copy by hand', async () => {
@@ -433,7 +446,7 @@ test('G55: a waiting branch card whose files read "changed in your project since
   })
   render(<MergeCard merge={waiting} name="Coder" onDecide={onDecide} />)
   expect(screen.getByText('Merge koloni/fix into main? · 2 files')).toBeInTheDocument()
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
+  expect(pressed()).toEqual(['Merge', 'Discard'])
   expect(screen.queryByRole('group', { name: 'Copy by hand' })).toBeNull()
   expect(screen.queryByText(/Take in leaves/)).toBeNull()
   expect(within(screen.getByRole('group', { name: 'Files to take in' })).getByText('lines.txt')).toBeInTheDocument()
@@ -452,12 +465,7 @@ test('K48: work a merge holds for your uncommitted changes can be put in beside 
     taken: { waits: true, by: null, said: null },
   })
   const { rerender } = render(<MergeCard merge={waiting} name="Coder" onDecide={onDecide} />)
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual([
-    'Merge',
-    'Put in uncommitted',
-    'Open pull request',
-    'Discard',
-  ])
+  expect(pressed()).toEqual(['Merge', 'Put in uncommitted', 'Open pull request', 'Discard'])
   expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent('Undo gives yours back')
   await userEvent.click(screen.getByRole('button', { name: 'Put in uncommitted' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {}, { way: 'uncommitted' })
@@ -492,6 +500,50 @@ test('K48: work a merge holds for your uncommitted changes can be put in beside 
   expect(screen.getByRole('note', { name: 'Taken back out' })).toHaveTextContent('Not in your project')
 })
 
+test('K60: what is in the way is looked at again as the card comes into view and as the window gets the focus back', () => {
+  const watched: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+  const off = vi.fn()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(on: (typeof watched)[number]) {
+        watched.push(on)
+      }
+      observe() {}
+      disconnect = off
+    },
+  )
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+  const YOURS =
+    'the agent changed lines.txt where you had changes not committed when it began: nothing is merged or sent over them until you commit yours'
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: ['lines.txt'], note: YOURS }
+  const card = (one: object) => (
+    <MergeCard
+      merge={merge({ files: [file('lines.txt')], branch: { ...branch, ...one } })}
+      name="Coder"
+      onDecide={vi.fn()}
+    />
+  )
+  const { rerender } = render(card({}))
+  expect(screen.queryByText(YOURS)).toBeNull() // (said by the card's own line; when it began: behind ⓘ)
+  expect(screen.getByText(/^Merge looks again/).closest('.hint')).toHaveTextContent(
+    'Coder changed lines.txt where you had changes not committed when it began.',
+  )
+  window.dispatchEvent(new Event('focus'))
+  expect(post).not.toHaveBeenCalled() // (scrolled away: nobody reads it)
+  watched[0]([{ isIntersecting: true }])
+  expect(post).toHaveBeenLastCalledWith('/merges/g1/look')
+  window.dispatchEvent(new Event('focus'))
+  expect(post).toHaveBeenCalledTimes(2)
+  rerender(card({ dirty: [], note: null }))
+  expect(screen.queryByRole('note', { name: 'Not merged yet' })).toBeNull()
+  window.dispatchEvent(new Event('focus'))
+  expect(post).toHaveBeenCalledTimes(2)
+  expect(off).toHaveBeenCalled()
+  post.mockRestore()
+  vi.unstubAllGlobals()
+})
+
 test("W-1: whose Take in is in a branch's way is said under what is in the way; a branch from your last commit says so, in nobody's way", async () => {
   const taken = "lines.txt: Coder's Take in is in your folder, not committed - commit it on its card first, then Merge"
   const started =
@@ -508,8 +560,9 @@ test("W-1: whose Take in is in a branch's way is said under what is in the way; 
   render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder 2" onDecide={vi.fn()} />)
   const note = screen.getByRole('note', { name: 'Not merged yet' })
   expect(note).toHaveTextContent(
-    `Your uncommitted changes are in the way (commit, stash or unstage them first): lines.txt${taken}`,
+    /Your folder has changes that are not committed: lines\.txt.*Commit them, then Merge\./,
   )
+  expect(note).toHaveTextContent(taken)
   expect(screen.getByRole('note', { name: 'Where it started' })).toHaveTextContent(started)
   cleanup()
   // Said alone, it stands in nobody's way: no "Not merged yet".
@@ -590,11 +643,11 @@ test('K-dal-takim D2: the branch may be kept - and no agent is offered to resolv
   // (`resolve` as an older server still says it: nothing offers it now.)
   const branch = { name: 'koloni/fix', into: 'main', conflicts: ['lines.txt'], dirty: [], note: null, resolve: true }
   render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={onDecide} />)
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
+  expect(pressed()).toEqual(['Merge', 'Discard'])
   expect(screen.queryByText(/resolve/)).toBeNull()
   // What to do instead is said: the Orchestrator sends the agent on.
   expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(
-    'Ask the Orchestrator to send Coder on: KOLONİ brings main into its branch and Coder puts the files together; its next card merges.',
+    'KOLONİ brings main into its branch and Coder puts the files together.',
   )
   await userEvent.click(screen.getByRole('checkbox', { name: /Keep this branch after merging/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
@@ -608,7 +661,7 @@ test('0.2.0: a GitHub card has Merge and Open pull request; each sends its body'
   // (no question which way, no radio: the heading is Merge's, the second button the pull request)
   expect(screen.getByText('Merge koloni/fix into main? · 1 file')).toBeInTheDocument()
   expect(screen.queryByRole('radio')).toBeNull()
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Open pull request', 'Discard'])
+  expect(pressed()).toEqual(['Merge', 'Open pull request', 'Discard'])
   expect(screen.getByRole('button', { name: 'Open pull request' })).toHaveAttribute(
     'title',
     expect.stringMatching(/^Open pull request pushes what the branch holds now to GitHub .* KOLONİ never merges it\.$/),
@@ -625,7 +678,7 @@ test('0.2.0: a card with no pr_offered has Merge alone; a refused pull request s
   render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={vi.fn()} />)
   expect(screen.getByText("Merge koloni/fix into the project's branch? · 1 file")).toBeInTheDocument()
   expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent('git is busy')
-  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
+  expect(pressed()).toEqual(['Merge', 'Discard'])
   expect(screen.getByText(/Merge brings what the branch holds now into/)).toHaveTextContent(
     'into your branch as one commit',
   )
