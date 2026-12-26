@@ -624,7 +624,7 @@ test('Memory search and Usage', async ({ page, request }) => {
   await picture(page, 'memory-search')
 
   // Usage's picture: a price for the model and a monthly budget three times what the month spent at it (the earlier
-  // pictures' turns too), so that the summary says what was spent and a third of the budget's cells fill. Both are
+  // pictures' turns too), so that the summary says what was spent and two thirds of the budget's jar are full. Both are
   // taken away after it, whatever happens: the backend is shared.
   // (KOLONİ's budget, all of its chats: 0.1.11 - shown with All projects)
   const price = { model_id: MODEL_NAME, input: 1000, output: 2000, currency: 'USD' }
@@ -635,17 +635,17 @@ test('Memory search and Usage', async ({ page, request }) => {
     const { spent } = await (await request.get('/api/budget')).json()
     expect((await budget(Math.max(Math.ceil(spent * 3), 1))).ok()).toBe(true)
     await withProviders(page, async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' }) // (the honey at its level, not running in)
       await page.reload()
       await rail(page, 'Usage').click()
       await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'This month' }).click()
       await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
-      await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
-      await expect(page.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
-      const plans = page.getByRole('region', { name: 'Plan limits' })
-      await expect(plans.getByRole('row', { name: /^Claude Code/ })).toContainText('58%')
-      await expect(plans.getByRole('row', { name: /^Codex/ })).toContainText('7%')
-      // (Taller than the others: the plans stand under the tables.)
-      await page.setViewportSize({ width: 1280, height: 1216 })
+      await expect(page.getByRole('region', { name: 'Where it went' })).toBeVisible()
+      const shelf = page.getByRole('region', { name: 'What is left' })
+      await expect(shelf.getByRole('button', { name: /^Monthly budget\./ })).toBeVisible()
+      await expect(shelf.getByRole('button', { name: /^Claude Code\. .*42% left/ })).toBeVisible()
+      await expect(shelf.getByRole('button', { name: /^Codex\. .*93% left/ })).toBeVisible()
+      await page.setViewportSize({ width: 1280, height: 940 })
       await picture(page, 'usage')
     })
   } finally {

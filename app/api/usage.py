@@ -33,6 +33,8 @@ class _Sum:
         self.read: int | None = None
         self.written: int | None = None
         self.cli = False
+        # Whether any of them gave an answer, or may have: not one that failed and said nothing.
+        self.answered = False
         # What Copilot said it spent in its own units: AI credits in billionths, premium requests.
         self.nano: int | None = None
         self.premium: float | None = None
@@ -216,6 +218,7 @@ def usage(
             {
                 **one.row(),
                 "provider_id": ids.get(one.named["provider_name"]),
+                "answered": one.answered,
                 "list_cost_at_least": _short(one, now.get(one.named["provider_name"])),
                 "cost": cost(one),
             }
@@ -280,6 +283,7 @@ def _sums(
             Agent.input_tokens_total,
             Agent.output_tokens,
             Agent.cut_short,
+            (Agent.status == "failed").label("no_answer"),
             Agent.cache_read_tokens,
             Agent.cache_write_tokens,
             Agent.nano_aiu,
@@ -298,6 +302,7 @@ def _sums(
             OwnRequest.provider_mode,
             OwnRequest.input_tokens,
             OwnRequest.output_tokens,
+            OwnRequest.cut_short,
             OwnRequest.cut_short,
             OwnRequest.cache_read_tokens,
             OwnRequest.cache_write_tokens,
@@ -321,6 +326,7 @@ def _sums(
                     OwnRequest.provider_mode,
                     OwnRequest.input_tokens,
                     OwnRequest.output_tokens,
+                    OwnRequest.cut_short,
                     OwnRequest.cut_short,
                     OwnRequest.cache_read_tokens,
                     OwnRequest.cache_write_tokens,
@@ -348,6 +354,7 @@ def _sums(
         sent,
         made,
         cut,
+        no_answer,
         read,
         written,
         nano,
@@ -361,6 +368,7 @@ def _sums(
     ) in session.execute(asked):
         key = (provider, model)
         sums = [models.setdefault(key, _Sum(provider_name=provider, model_id=model))]
+        sums[0].answered |= not (no_answer and sent is None and made is None)
         if whole:
             by = "koloni" if rid is None else "trigger" if unattended else "user"
             day = at.replace(tzinfo=UTC).astimezone().date().isoformat()  # (UTC, no zone)

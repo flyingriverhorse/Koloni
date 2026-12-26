@@ -80,19 +80,18 @@ test('"Say it in words" asks the open conversation’s model once, and its text 
   await userEvent.click(await screen.findByRole('button', { name: 'Say it in words' }))
   expect(props.onWords).toHaveBeenCalledTimes(1)
   expect(props.onWords).toHaveBeenCalledWith(since('today'), 'c2')
-  // By the button, in sight: what it costs, what it is sent and whose model writes it without a fast one; how to have one, behind ⓘ.
+  // By the button, in sight: that it costs a request; what it is sent, whose model writes it and how to have a fast one, behind ⓘ.
   const button = screen.getByRole('button', { name: 'Say it in words' })
   expect(button).toHaveAccessibleDescription(
-    /^A model sums up the day, once: a request you pay for, on the Usage page as KOLONİ itself\. .* A fast model writes this summary/,
+    /^One paid request; a model sums up the day\. .* A fast model writes this summary/,
   )
-  const note = screen.getByText(/^A model sums up the day/)
-  expect(note).toHaveTextContent(
-    'It is sent the numbers above, the conversations’ titles, the changed files’ paths (the first 20) and the agents’ names.',
+  const hint = screen.getByText(/A fast model writes this summary/)
+  expect(hint).toHaveTextContent(
+    'The model is sent the numbers above, the conversations’ titles, the changed files’ paths (the first 20) and the agents’ names.',
   )
-  expect(note).toHaveTextContent(
+  expect(hint).toHaveTextContent(
     'With no fast model, the Orchestrator’s own model writes it, in the open conversation.',
   )
-  const hint = screen.getByText(/^A fast model writes this summary/)
   expect(hint).not.toBeVisible()
   expect(hint).toHaveTextContent('give a model the fast tier on the Models page and turn on “Agents may use” for it.')
   await userEvent.click(screen.getByRole('button', { name: 'About this' }))
@@ -106,7 +105,7 @@ test('with no conversation open, "Say it in words" says whose Lead it asks: the 
   const props = view()
   await userEvent.click(await screen.findByRole('button', { name: 'Say it in words' }))
   expect(props.onWords).toHaveBeenCalledWith(since('today'), 'c1')
-  expect(screen.getByText(/^A model sums up the day/)).toHaveTextContent(
+  expect(screen.getByText(/A fast model writes this summary/)).toHaveTextContent(
     '“Docs”, the latest of the day: no conversation is open',
   )
 })

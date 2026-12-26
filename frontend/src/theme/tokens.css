@@ -78,6 +78,18 @@
   --comb-cell: #fffdf7;
   --comb-wall: #8a6a30;
   --comb-wax: #d9cdb4;
+  /* Usage's shelf of honey jars: what is on a jar's label and the label, the wall behind, the plank, the glass, and the
+     light a full jar gives; `--shelf-bar`: a day outside the chosen period (contrast.test.ts). */
+  --honey-ink: #1d1304;
+  --honey-lid: #fffdf6;
+  --shelf: #f7edd9;
+  --shelf-far: #f0e4cf;
+  --shelf-bar: #dccdb0;
+  --plank: #a87639;
+  --plank-lit: #c99a5b;
+  --plank-edge: #7d5426;
+  --glass: #8c7a5c;
+  --honey-glow: rgb(255 176 60 / 55%);
   --canvas-dot: #dcd1bd;
   /* Coloured code (slice 42a): from the palette's earth, honey and green, each read at 4.5 on a
      plain, an added and a removed line (contrast.test.ts). */
@@ -178,6 +190,15 @@
   --comb-cell: #161a21;
   --comb-wall: #8a6a30;
   --comb-wax: #232833;
+  --honey-lid: #fbe9c0;
+  --shelf: #141a26;
+  --shelf-far: #0b0e14;
+  --shelf-bar: #434852;
+  --plank: #3a2512;
+  --plank-lit: #5b3d1f;
+  --plank-edge: #1c1108;
+  --glass: #9fb0c8;
+  --honey-glow: rgb(255 150 30 / 42%);
   --canvas-dot: #262c36;
   --code-keyword: #d79ac0;
   --code-string: #9cc77f;

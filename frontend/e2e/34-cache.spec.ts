@@ -1,5 +1,5 @@
 import { expect, type Page, test } from './fixtures'
-import { OWN, openFold, openFreshConversation, rail, shot, openAgentFold } from './helpers'
+import { OWN, openFreshConversation, rail, shot, openAgentFold, usagePrice, usageTable } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -46,35 +46,30 @@ test('what the model server read again from its cache is in the agent window and
   await rail(page, 'Usage').click()
   await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'Today' }).click()
   // Earlier specs' turns are in the same project: this turn is told by its conversation's row.
-  await openFold(page, 'Chats that spent most')
-  const row = page
-    .getByRole('table', { name: 'Usage by conversation' })
-    .getByRole('row', { name: /hello from the cache spec/ })
+  const row = (await usageTable(page, 'Chats')).getByRole('row', { name: /hello from the cache spec/ })
   await expect(row.getByRole('cell')).toHaveText(['1', '1', '120', '18', '–']) // what was sent is as it was
   await expect(row.getByText('64 read again from the cache', { exact: true })).toBeVisible()
-  const models = page.getByRole('table', { name: 'Usage by provider and model' })
-  const local = models.getByRole('row', { name: /Local · fake-qwen/ })
+  const local = (await usageTable(page, 'Models')).getByRole('row', { name: /^fake-qwen · Local/ })
   await expect(local.getByText(CACHED)).toBeVisible()
 
   // A price without one for the cache: the cost leaves those tokens out, and says so.
-  const prices = page.getByRole('region', { name: 'Prices' })
-  await openFold(page, 'Prices')
-  await prices.getByLabel('Input price of fake-qwen').fill('1000')
-  await prices.getByLabel('Output price of fake-qwen').fill('2000')
-  await prices.getByLabel('Currency of fake-qwen').fill('USD')
-  await prices.getByRole('button', { name: 'Save the price of fake-qwen' }).click()
-  await expect(prices.getByRole('button', { name: 'Remove the price of fake-qwen' })).toBeVisible()
+  const price = await usagePrice(page, 'fake-qwen')
+  await price.getByLabel('Sent', { exact: true }).fill('1000')
+  await price.getByLabel('Written', { exact: true }).fill('2000')
+  await price.getByLabel('Currency').fill('USD')
+  await price.getByRole('button', { name: 'Save price' }).click()
+  await expect(price.getByRole('button', { name: 'Remove' })).toBeVisible()
   await expect(local.getByRole('cell').last()).toHaveText(/^≥ [\d,.]+ USD$/)
   await expect(local.getByText(UNPRICED)).toBeVisible()
   await shot(page, '34-usage-cache-light')
 
   // With a price for what is read from the cache, the note is gone (the server writes to it for nothing).
-  await prices.getByLabel('A million read from the cache, for fake-qwen').fill('100')
-  await prices.getByRole('button', { name: 'Save the price of fake-qwen' }).click()
+  await price.getByLabel('Read from the cache').fill('100')
+  await price.getByRole('button', { name: 'Save price' }).click()
   await expect(local.getByText(UNPRICED)).toHaveCount(0)
-  await expect(prices.getByLabel('A million read from the cache, for fake-qwen')).toHaveValue('100')
-  await expect(prices.getByLabel('A million written to it, for fake-qwen')).toHaveValue('')
-  await shot(prices, '34-prices-cache-light')
+  await expect(price.getByLabel('Read from the cache')).toHaveValue('100')
+  await expect(price.getByLabel('Written to the cache')).toHaveValue('')
+  await shot(price, '34-prices-cache-light')
 
   // The same rows in the dark theme.
   await page.evaluate(() => localStorage.setItem('koloni-theme', 'dark'))
@@ -82,10 +77,8 @@ test('what the model server read again from its cache is in the agent window and
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   await rail(page, 'Usage').click()
   await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'Today' }).click()
-  await openFold(page, 'Chats that spent most')
   await expect(
-    page
-      .getByRole('table', { name: 'Usage by conversation' })
+    (await usageTable(page, 'Chats'))
       .getByRole('row', { name: /hello from the cache spec/ })
       .getByText('64 read again from the cache', { exact: true }),
   ).toBeVisible()

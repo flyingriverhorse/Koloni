@@ -8,7 +8,7 @@ shows only what the models and CLIs reported, and "–" where they said nothing.
 | What one answer used | **details** under the answer |
 | What a whole request used, and how long it took | **details** under its last answer ([A whole request](#a-whole-request)) |
 | What a day, a chat or a model used and cost | [The Usage page](#the-usage-page) |
-| How much of a plan is left | The top bar, the provider's card, and **Plan limits** on Usage ([Plan meters](#plan-meters)) |
+| How much of a plan is left | The top bar, the provider's card, and the jars on Usage ([Plan meters](#plan-meters)) |
 | How much of the month's money is left | The top bar and Usage ([The monthly budget](#the-monthly-budget)) |
 
 ## A whole request { #a-whole-request }
@@ -30,25 +30,41 @@ While something of it is still at work, only each answer's own numbers show.
 
 ## The Usage page
 
-Open **Usage** on the left rail. Choose a period (**Today**, **7 days**, **This month**, **30 days** or **All**) and
-**This project** or **All projects**. No model is asked: it is counted from the record.
+Open **Usage** on the left rail. It says what is left, what was spent and where it went. No model is asked: it is counted
+from the record.
 
-![The Usage page for all projects this month: the summary sentence and its boxes, This month's budget (all of KOLONİ) as ten cells with Change in Settings, Plan limits with a bar for each of Claude Code's and Codex's limits, the last 30 days in one strip, the table by provider and model, the chats that spent most and who started the work](../images/usage.png)
+![The Usage page for all projects this month: on the shelf a jar of honey for each plan and one for the monthly budget, the last 30 days under it, where it went by chat, and on the right the reading of the month](../images/usage.png)
 
-From the top:
+**What is left** is a shelf of jars, one for each plan and, with **All projects**, one for the monthly budget. The honey is
+what is left: a full jar is unused, an empty one is used up, and says when it refills.
 
-- **A sentence** on the period, such as "This month about 23.40 USD was spent." Under it: **Answers**, **Tokens sent**,
-  **Tokens written** and **Cost**.
-- **This month's budget (all of KOLONİ)**, with **All projects**.
-- **Plan limits**: a bar for each window of each plan, with **Check now**.
-- **Day by day**: the last 30 days, whatever the period. A day that ran with nothing known has a dashed stub.
-- **By provider and model**: answers, agents, tokens and cost. A CLI on a subscription says **plan** in place of a cost,
-  with what it says it spent beside it ("plan · 41 AI credits").
-- **Chats that spent most**: the top three. **All N chats, in numbers** opens the full table.
+- A plan's large jar is its main limit, such as the week. The small ones beside it are its other limits, such as 5 hours.
+- A jar with no honey and a dashed line has no level that is known now, and says why: **Not read**, **Read too long ago to
+  say**, **Filled again since it was read**, or **Its CLI names no limit**, as with a Copilot plan that has none. KOLONİ
+  guesses no level, and does not say when a plan will run out.
+- **Not read just now, last read 3 h ago**: the last **Check now** failed. The honey is the last reading's.
+- A CLI on a model server of your own is on no plan, so it has no jar.
+- An API that says its rate limits or its balance has a line under the shelf.
+
+**Day by day** shows the last 30 days, whatever the period. A day that ran with nothing known has a dashed stub.
+
+**Where it went** has three tabs, the most first. **As a table** shows every row with its numbers.
+
+- **Chats**: what each chat used and cost.
+- **Models**: a CLI on a subscription says **plan** in place of a cost, with what it says it spent beside it ("plan · 41 AI
+  credits").
 - **Who started it**: **You**, or **KOLONİ itself** for requests outside a message, such as **Try a real run**.
-- With **This project**: how many decisions were made for you, with **Open in Work**
-  ([Decisions](../use/decisions.md)).
-- With **This project** and **Today**: **Failed**, **Files changed** and **Say it in words**.
+
+**Press a jar, a day or a row** and its reading opens on the right (below, in a narrow window): when a limit refills and when
+it was read, a day's numbers, a chat with **Open chat**, a model with its price. **‹ Summary** goes back.
+
+The summary is of the period you choose (**Today**, **7 days**, **This month**, **30 days** or **All**), for **This project**
+or **All projects**: a few sentences (what was spent, which plan is past its
+limit and spends credits, which has the least left, and which plans that is not known of), then
+**Answers**, **Tokens sent**, **Tokens written** and **Cost**. With **This project** it also has:
+
+- how many decisions were made for you, with **Open in Work** ([Decisions](../use/decisions.md));
+- for **Today**: **Failed**, **Files changed** and **Say it in words**.
 
 ??? note "How it is counted"
 
@@ -57,8 +73,9 @@ From the top:
       KOLONİ's own requests, stand apart. In the table, a model's **Agents** count those requests too.
     - An advisor's requests stand under the advisor's model.
     - A chat's cost is its models' costs added up. "≥" means a part of it has no price. Where nothing has a price, or the
-      costs are in more than one currency, chats and days are compared by tokens.
-    - The budget's share shows only with **All projects**, because the budget is all of KOLONİ's.
+      costs are in more than one currency, chats and days are compared by tokens. Otherwise **Tokens** and **Money** above
+      the days choose by which.
+    - The budget's jar shows only with **All projects**, because the budget is all of KOLONİ's.
     - **A trigger, with nobody watching** is old work, from when KOLONİ had triggers.
 
 ## Where the money comes from
@@ -73,21 +90,21 @@ plan: count no money**. Amounts in different currencies are never added together
 
 ### Prices
 
-The **Prices** fold on the Usage page lists the models. Type a price per million tokens sent and written, and a currency,
-then press **Save price**. Prices for cache reads and writes are optional; left empty, those tokens are left out of the
+On the Usage page press a model under **Where it went** › **Models**, or **Set prices** in the summary for the list of all of
+them. Type a price per million tokens sent and written, and a currency, then press **Save price**. Prices for cache reads and writes are optional; left empty, those tokens are left out of the
 cost, which then says "≥". A price belongs to the model's name, whichever provider runs it. **Use models.dev's** goes back
 to the catalogue's.
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is used, from what each CLI last
-reported. Click a meter to open Usage. At 90% KOLONİ tells you.
+For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is **left**, such as "7% left", from what
+each CLI last reported. Click a meter to open Usage. At 10% left KOLONİ tells you.
 
-- **Check now**, in **Plan limits** on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
+- **Check now**, above the jars on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
   takes a request on your plan.
 - **Read now** on a provider's card on the Models page reads that one. For Claude Code that is one short request.
-- **Past the share where a subscription steps down a tier**, the bar turns orange and its row says so: "Past 80%: a model
-  picked by tier on it is one tier lower" ([Limits](../models/limits.md)).
+- **Where a subscription steps down a tier**, its jar has a line. With the honey under it the jar says "Picks go one tier
+  lower" ([Limits](../models/limits.md)).
 - **A used-up plan that your account's credits carry on** says "on credits", and how many are left. What runs then spends
   those credits ([what that covers](../models/providers.md#plan-meters)).
 - **Copilot** has two counters ([Plan limits](../models/copilot.md#plan-limits)).
@@ -97,8 +114,8 @@ reported. Click a meter to open Usage. At 90% KOLONİ tells you.
 Set it under Settings › Limits and money › **Monthly budget**, in the currency of your prices, or else USD. It is for all
 of KOLONİ: this calendar month's messages in every project and every chat, and what KOLONİ asks a model for itself.
 
-- **At 80%** KOLONİ tells you once, on the top bar's bell, and an agent at work is told to do no more than its task needs.
-- **At 100%** a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on anyway** or
+- **At 80% spent** the top bar says how much is left ("Budget 20% left"), KOLONİ tells you once, on the top bar's bell, and an agent at work is told to do no more than its task needs.
+- **At 100% spent** a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on anyway** or
   **Cancel**. **Learn** on a knowledge asks the same way.
 
 !!! warning "What the budget does not hold"
