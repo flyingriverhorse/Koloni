@@ -45,8 +45,10 @@ for (const theme of ['light', 'dark'] as const)
     await expect
       .poll(async () => (await (await page.request.get('/api/hold')).json()).running, { timeout: 15_000 })
       .toBe(0)
-    for (const one of (await (await page.request.get('/api/storage')).json()).kept as { merge_id: string }[])
-      expect((await page.request.post(`/api/merges/${one.merge_id}/reject`, { headers: OWN })).ok()).toBe(true)
+    for (const one of (await (await page.request.get('/api/storage')).json()).kept as { merge_id: string }[]) {
+      const gone = await page.request.post(`/api/merges/${one.merge_id}/reject`, { headers: OWN })
+      expect(gone.ok(), `${one.merge_id}: ${await gone.text()}`).toBe(true)
+    }
     await panel.getByLabel('An export to restore').setInputFiles(file)
     const said = panel.getByRole('status')
     await expect(said).toContainText(
