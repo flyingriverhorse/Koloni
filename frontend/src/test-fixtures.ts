@@ -497,6 +497,7 @@ export const gitState = (over: Partial<GitState> = {}): GitState => ({
   identity: { name: 'The User', email: 'user@example.com' },
   remotes: true,
   remote: 'GitHub',
+  upstream_here: false,
   there: null,
   busy: null,
   discards: [],

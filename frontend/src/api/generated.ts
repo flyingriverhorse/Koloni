@@ -7446,7 +7446,8 @@ export interface components {
          *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
          *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
          *     none does, there is nowhere to publish a branch to. `remote`: what the page calls the one the
-         *     branch follows, or would be published to: "GitHub", or its own name. `there`: the
+         *     branch follows, or would be published to: "GitHub", or its own name; none where it is not known.
+         *     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
          *     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
          *     is there.
          */
@@ -7486,6 +7487,8 @@ export interface components {
             untracked: components["schemas"]["GitEntryOut"][];
             /** Upstream */
             upstream: string | null;
+            /** Upstream Here */
+            upstream_here: boolean;
         };
         /**
          * GitSwitchIn

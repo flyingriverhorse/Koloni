@@ -74,6 +74,7 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "identity": {"name": "The User", "email": "user@example.com"},
         "remotes": False,
         "remote": None,
+        "upstream_here": False,
         "there": None,
     }
 
@@ -110,6 +111,48 @@ def test_the_remote_named_is_the_one_the_branch_follows(repo, origin):
     run(repo, "remote", "add", "team/shared", str(origin))
     run(repo, "push", "-q", "-u", "team/shared", "main")
     assert git.state(repo)["remote"] == "team/shared"
+
+
+def test_the_remote_is_called_by_where_a_push_goes(repo):
+    run(repo, "remote", "add", "origin", "https://github.com/someone/thing.git")
+    run(
+        repo,
+        "remote",
+        "set-url",
+        "--push",
+        "origin",
+        "https://user:hunter2@elsewhere.test/thing.git",
+    )
+    seen = git.state(repo)
+    assert seen["remote"] == "origin"
+    assert "hunter2" not in str(seen) and "elsewhere.test" not in str(seen)
+    run(repo, "remote", "set-url", "--push", "origin", "git@github.com:someone/thing.git")
+    assert git.state(repo)["remote"] == "GitHub"
+    # (two addresses, one of them elsewhere: not GitHub's alone)
+    run(repo, "remote", "set-url", "--add", "--push", "origin", "https://example.com/thing.git")
+    assert git.state(repo)["remote"] == "origin"
+
+
+def test_a_branch_that_follows_one_of_this_repository_is_on_no_remote(repo, origin):
+    run(repo, "switch", "-q", "-c", "side", "--track", "main")
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["remote"], seen["upstream_here"]) == ("main", None, True)
+    assert (seen["remotes"], seen["ahead"]) == (True, 0)
+
+
+def test_a_remote_s_name_that_is_not_read_in_time_takes_nothing_else_with_it(
+    repo, origin, monkeypatch
+):
+    said = git._said
+
+    def spent(*args, **more):
+        if "get-url" in args:
+            raise git.Refused("git did not answer")
+        return said(*args, **more)
+
+    monkeypatch.setattr(git, "_said", spent)
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["remote"], seen["upstream_here"]) == ("origin/main", None, False)
 
 
 def test_each_change_is_in_the_list_it_belongs_to_and_one_staged_then_changed_is_in_both(repo):

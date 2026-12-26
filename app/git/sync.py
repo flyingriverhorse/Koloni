@@ -146,17 +146,27 @@ ON_GITHUB = re.compile(
 
 
 def _remote_name(
-    project: Path, git: str, until: float, upstream: str | None, remotes: Sequence[str]
-) -> str | None:
-    """What the page calls the remote the open branch follows - or, where it follows none, would
-    be published to: "GitHub" where its address is on github.com, else its own name; None where
-    the repository has none. Read from the settings: the remote is not asked."""
-    if not remotes:
-        return None
-    follows = [name for name in remotes if (upstream or "").startswith(f"{name}/")]
-    name = max(follows, key=len, default=core._home(remotes))
-    at = core._said(project, git, until, "remote", "get-url", "--", name)
-    return "GitHub" if core.ON_GITHUB.match(at or "") else name
+    project: Path, git: str, until: float, seen: dict, remotes: Sequence[str]
+) -> tuple[str | None, bool]:
+    """What the page calls the remote the open branch (`seen`: `_parsed`) follows - or, where it
+    follows none, would be published to: "GitHub" where a push goes to github.com alone, else its
+    own name. None where there is none, or the look's time ran out: the rest of the state stands.
+    With it, whether the branch follows one of this repository's own (its remote is "."), so none.
+    Read from the settings: the remote is not asked."""
+    upstream = seen["upstream"] or ""
+    try:
+        named = [name for name in remotes if upstream.startswith(f"{name}/")]
+        follows = f"branch.{seen['branch']}.remote"
+        if upstream and not named and core._setting(project, git, follows, until) == ".":
+            return None, True
+        if not remotes:
+            return None, False
+        name = max(named, key=len, default=core._home(remotes))
+        asked = ("remote", "get-url", "--push", "--all", "--", name)
+        at = (core._said(project, git, until, *asked) or "").splitlines()
+    except core.Refused:
+        return None, False
+    return "GitHub" if at and all(map(core.ON_GITHUB.match, at)) else name, False
 
 
 def _home_of(project: Path, git: str) -> str:
