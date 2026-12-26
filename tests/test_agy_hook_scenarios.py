@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm.kept_sessions import AGY_SESSIONS
 from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
 from tests.fakes import ScriptedModel
@@ -364,8 +365,10 @@ def test_the_home_is_kolonis_and_is_cleaned_up(hooked_app, wait_run, project_dir
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = hooked_app.record()
     home = Path(seen["env"]["USERPROFILE"])
-    assert seen["env"]["HOME"] == str(home) and home.parent == hooked_app.homes
-    assert list(hooked_app.homes.iterdir()) == []  # gone after the run
+    kept = hooked_app.homes.with_name("cli-homes") / AGY_SESSIONS
+    assert seen["env"]["HOME"] == str(home) and home.parent == kept
+    left = [one.name for one in home.rglob("*") if one.is_file()]
+    assert left == ["fake-conversation.db"]  # its conversation, for the next answer; no key
     # the user's own home: neither read for its hooks nor written to
     assert not (hooked_app.real / ".gemini" / "antigravity-cli").exists()
     hooks = json.loads(seen["config"]["hooks.json"])
@@ -430,7 +433,7 @@ def test_a_home_whose_path_has_a_space_or_a_letter_beyond_ascii_works(
     (ran,) = hooked_app.record()["hooks"]
     # the hook is started from the folder of hooks.json: no path of the home on its line
     assert ran["command"] == r".\koloni-hook.cmd" and json.loads(ran["out"])["decision"] == "allow"
-    assert (project_dir / "made.txt").exists() and list(homes.iterdir()) == []
+    assert (project_dir / "made.txt").exists()
 
 
 @WINDOWS_CMD

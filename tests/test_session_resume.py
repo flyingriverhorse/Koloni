@@ -14,7 +14,9 @@ import pytest
 from app.agent.loop_mixin import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
+from app.llm.agy_session import AgySessionClient
 from app.llm.kept_sessions import (
+    AGY_SESSIONS,
     CLAUDE_SESSIONS,
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
@@ -24,6 +26,7 @@ from app.llm.kept_sessions import (
     resumable,
     sweep_session_folders,
 )
+from app.llm.model_agy import AgyClient
 from app.llm.model_cli import HOMES
 from app.llm.model_native import (
     CALLS_OUTLIVED,
@@ -50,11 +53,13 @@ FAKES = {
     "claude": "fake_session_cli.py",
     "codex": "fake_codex_app_server.py",
     "copilot": "fake_copilot_cli.py",
+    "agy": "fake_agy_cli.py",
 }
 CLIENTS = {
     "claude": ClaudeSessionClient,
     "codex": CodexSessionClient,
     "copilot": CopilotSessionClient,
+    "agy": AgySessionClient,
 }
 EVERY = pytest.mark.parametrize("kind", list(FAKES))
 ID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"
@@ -91,10 +96,15 @@ class Stand:
                 "claude": ClaudeNativeClient,
                 "codex": CodexNativeClient,
                 "copilot": CopilotNativeClient,
+                "agy": AgyClient,
             }[self.kind]
+            more = {"reads": False, **more} if self.kind == "agy" else more
         launcher = [sys.executable, str(HERE / fake)]
         if self.kind == "copilot":
             more = {"sessions": self.homes / COPILOT_SESSIONS, "provider": P1, **more}
+        elif self.kind == "agy":
+            more = {"homes": self.homes.with_name("agy-home"), **more}
+            more["env"] = {"FAKE_AGY_PLAN": str(self._plan)}
         elif signed_in:
             more = {"home": self.home, **more}
         else:  # (the user's own, never the real one: a `home` of the test's)
@@ -104,7 +114,10 @@ class Stand:
         return build(None, "a-model", timeout=30, launcher=launcher, env=env, **more)
 
     def record(self) -> dict:
-        return read_record(self._record)
+        seen = read_record(self._record)
+        if self.kind == "agy" and seen.get("stdin"):  # (its prompt, in the line it comes in)
+            seen["stdin"] = json.loads(seen["stdin"])["message"]["content"]
+        return {**seen, "stdin": seen.get("stdin") or ""}
 
     def resumed(self) -> str | None:
         """The session its last start was asked to go on in."""
@@ -114,6 +127,8 @@ class Stand:
         argv = seen["argv"]
         if self.kind == "claude":
             return argv[argv.index("--resume") + 1] if "--resume" in argv else None
+        if self.kind == "agy":
+            return argv[argv.index("--conversation") + 1] if "--conversation" in argv else None
         return next((a.split("=", 1)[1] for a in argv if a.startswith("--resume=")), None)
 
     def kept(self) -> list[Path]:
@@ -122,6 +137,8 @@ class Stand:
             return sorted(self.home.glob(CODEX_ROLLOUTS.format(id="*")))
         if self.kind == "copilot":
             return sorted((self.homes / COPILOT_SESSIONS).glob("*"))
+        if self.kind == "agy":
+            return sorted((self.homes / AGY_SESSIONS).glob("*"))
         return [
             *sorted((self.homes / CLAUDE_SESSIONS).glob("*")),
             *sorted(self.home.glob("projects/*")),
@@ -134,6 +151,8 @@ class Stand:
                 one.unlink()
             elif self.kind == "copilot":
                 shutil.rmtree(one / "session-state")
+            elif self.kind == "agy":
+                shutil.rmtree(one / ".gemini" / "antigravity-cli" / "conversations")
             elif one.parent.name == "projects":
                 shutil.rmtree(one)
 
@@ -215,6 +234,7 @@ def test_a_run_that_outran_kolonis_call_keeps_no_session(stand, tmp_path):
         "claude": [{"send": "run_command"}, {"wait_for": str(at_work)}],
         "codex": [{"koloni": "run_command", "pending": True, "after": str(at_work)}],
         "copilot": [{"call": "run_command", "pending": True, "after": str(at_work)}],
+        "agy": [{"koloni": "run_command", "wrapped": True, "after": str(at_work)}],
     }
     stand.plan([*asks[stand.kind], {"say": "It is still running."}])
     offered = [{"type": "function", "function": tool}]
@@ -308,8 +328,9 @@ def test_it_goes_on_within_its_topic_sent_only_what_is_new(chat):
     assert stand.resumed() == ID and RESUMED in seen["stdin"]
     assert "now the tests" in seen["stdin"] and "what does it print?" not in seen["stdin"]
     assert not lines(snap) and stand.kept() == kept
-    # Claude Code finds a session only from the folder it was started in; the others need none.
-    assert (seen["cwd"] == before["cwd"]) is (stand.kind == "claude")
+    # Claude Code finds a session only from the folder it was started in; agy is started in the
+    # same one too, the others need none.
+    assert (seen["cwd"] == before["cwd"]) is (stand.kind in ("claude", "agy"))
     # Nothing of a run's is left with its session: its config, its bridge's port and key.
     left = [p for one in kept for p in ([one] if one.is_file() else one.rglob("*"))]
     assert not [p for p in left if p.name in ("mcp.json", "bridge.json")]
@@ -366,6 +387,7 @@ def test_a_session_that_is_gone_starts_anew_sent_everything_said_once(chat):
     (line,) = lines(snap)
     assert "could not go on in its session of earlier answers" in line
     why = {"claude": "No conversation found", "codex": "no rollout found", "copilot": "No session"}
+    why["agy"] = "not found"
     assert why[chat.stand.kind] in line
     assert lines(chat("and the docs")) == [line] and chat.stand.resumed() == anew
 

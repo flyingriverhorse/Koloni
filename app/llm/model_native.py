@@ -1308,10 +1308,12 @@ class CodexNativeClient(CliStepClient):
         ready: Callable[[], Awaitable[str | None]] | None = None,
         translate: Callable[[dict], list[dict]] | None = None,
         goes_on: bool = False,
+        leaves: Callable[[asyncio.subprocess.Process], Awaitable[None]] | None = None,
     ) -> SessionResult:
         """Run the CLI for one turn and hand on its events. `ready`: awaited once it has started,
         before its prompt; it may stop the run, or give another prompt (agy). `translate`: its
-        stream's translator, if not a new one. `goes_on`: its stdin stays open for another turn."""
+        stream's translator, if not a new one. `goes_on`: its stdin stays open for another turn.
+        `leaves`: awaited once its turn is complete, before what is left of it is ended (agy)."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -1413,6 +1415,8 @@ class CodexNativeClient(CliStepClient):
                     talking.result()
                 except ValueError:
                     raise ModelUnavailable(f"{self.label} sent a line too long to read") from None
+            if leaves and usage is not None:
+                await leaves(process)
         finally:
             talking.cancel()
             with contextlib.suppress(BaseException):

@@ -22,6 +22,8 @@ tells agy KOLONİ's answer (`AgentRunner._approve`). In every mode the hook sees
 "deny" is obeyed. A hook that fails or times out blocks the tool; a hooks.json that is not JSON is
 passed over without a word - so agy is not given its task before its log says it loaded the hook.
 As a session the same hook refuses its own tools (`agy_session`).
+In both ways its agent's next answer goes on in the same conversation, in the home kept for it
+(`agy_home`); natively a word sent while it works reaches it through a second hook (`agy_words`).
 
 An MCP server it is given only through its home's settings. What was measured (1.4.9, an empty
 home of its own): `agy mcp add` wrote `.gemini/config/mcp_config.json`, headless agy started the
@@ -43,14 +45,25 @@ import sys
 import tempfile
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 from app.levels import FULL_ACCESS
-from app.llm import agy_hook, agy_own, mcp_bridge, own_check
+from app.llm import agy_home, agy_hook, agy_own, mcp_bridge, own_check
 from app.llm.agy_own import SKIP_PERMISSIONS as SKIP_PERMISSIONS
+from app.llm.agy_steps import (
+    BY_AGY,
+    _Bridged,
+    _bridged_step,
+    _ended,
+    _Hooked,
+    _own_name,
+    _settled,
+    _step_of,
+    _text,
+    _unhooked,
+)
 from app.llm.agy_tools import (
-    AGY_INERT,
     AGY_PATHS,
     AGY_RUNS,
     AGY_WRITES,
@@ -63,7 +76,16 @@ from app.llm.agy_tools import (
     own_definition,
     unwrapped,
 )
+from app.llm.agy_words import WORDS_SECONDS, WORDS_TOOL, Words
+from app.llm.kept_sessions import (
+    AGY_SESSIONS,
+    RESUMED,
+    KeepsSessions,
+    NotResumed,
+    resumable,
+)
 from app.llm.model_cli import (
+    RESULT_TEXT,
     _brief,
     _dict,
     _events,
@@ -73,8 +95,15 @@ from app.llm.model_cli import (
     levels_of,
 )
 from app.llm.model_client import ModelUnavailable, OwnStop, StepResult
-from app.llm.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem
-from app.llm.model_session import SERVER, CallTool, SessionResult, ToolServer, bridge_file
+from app.llm.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem, OnLive
+from app.llm.model_session import (
+    SERVER,
+    CallTool,
+    SessionResult,
+    ToolServer,
+    bridge_file,
+    only_new,
+)
 from app.teams.roles import BACKLOG
 from app.workspace import copies
 
@@ -139,9 +168,6 @@ DOOR = "koloni-door.json"
 WRAPPER = "koloni-hook.cmd"
 # The first version KOLONİ's tools were measured to reach over MCP (`cli_surface`).
 BRIDGE_FROM = (1, 4, 9)
-# What KOLONİ says where agy ended its turn with no word after a step was refused.
-NO_ANSWER = "KOLONİ: agy ended without an answer, after it was refused {steps}."
-BY_AGY = "refused by agy"  # (its own words are not repeated: they hold the command line)
 # How long its bridge is waited for before it is given its task (as its hook is: `loaded`).
 # (It starts its MCP servers before it reads its prompt: measured through KOLONİ, 1.6.2.)
 BRIDGE_SECONDS = 10.0
@@ -158,11 +184,6 @@ NO_SESSION = (
 # read-only for its role, one that writes only with KOLONİ's.
 NEEDS_KOLONI = frozenset(BACKLOG)
 WRITES_KOLONI = frozenset({"write_file", "edit_file"})
-# A step named as KOLONİ's own that KOLONİ's server never ran: another server of that name.
-NOT_KOLONIS = (
-    "agy reported a call of KOLONİ's {tool} that KOLONİ's server never ran (another "
-    'server named "koloni"?), so the run is stopped'
-)
 # shortcut: the longest timeout agy honours is unmeasured, and a card left open longer
 # leaves the tool blocked while its card stays open; measure it, and end the card with it.
 HOOK_SECONDS = 1800
@@ -221,13 +242,6 @@ def _user_line(prompt: str) -> str:
     return json.dumps({"event": "user", "message": {"role": "user", "content": prompt}}) + "\n"
 
 
-def _text(value: object) -> str:
-    """What a tool gave back, as text."""
-    if value is None:
-        return ""
-    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-
-
 def _quotable(path: str) -> str:
     """`path` as a .cmd file can hold it between quotes: as it is, or by its 8.3 name."""
     if QUOTABLE.fullmatch(path) or sys.platform != "win32":
@@ -253,36 +267,9 @@ def _hook_line(folder: Path) -> str:
         return shlex.join([sys.executable, "-I", agy_hook.__file__, DOOR])
     python, script = (_quotable(path) for path in (sys.executable, agy_hook.__file__))
     (folder / WRAPPER).write_text(  # (text mode: each line ends in CRLF)
-        f'@"{python}" -I "{script}" {DOOR}\n@exit /b %errorlevel%\n', encoding="ascii"
+        f'@"{python}" -I "{script}" {DOOR} %*\n@exit /b %errorlevel%\n', encoding="ascii"
     )
     return f".\\{WRAPPER}"
-
-
-class _Hooked:
-    """What its hook asked KOLONİ in one run: each step's id -> whether it was let through, and the
-    ids KOLONİ was asked about it by (one for each file it names); whether a call came that could
-    not be read; each refusal, "tool: why"; each step it let through as a tool of KOLONİ's, by the
-    name KOLONİ judged. `own`: what its own check refused, where that one decides."""
-
-    def __init__(self, own: agy_own.Refusals | None = None) -> None:
-        self.own = own
-        self.applied = own is None  # (its log says it works on its own check, where it is to)
-        self.steps: dict[str, bool] = {}
-        self.asked: dict[str, list[str]] = {}
-        self.unread = False
-        self.refused: list[str] = []
-        self.kolonis: dict[str, str] = {}
-
-
-class _Bridged:
-    """KOLONİ's tools in one run: those it was offered; those it has now (none once it runs the old
-    way); how many calls KOLONİ's server ran, and how many agy said it made."""
-
-    def __init__(self, offered: frozenset[str]) -> None:
-        self.offered = offered
-        self.own = set(offered)
-        self.served = 0
-        self.reported = 0
 
 
 def sweep_homes(homes: Path) -> None:
@@ -301,7 +288,7 @@ def _log_of(home: Path) -> str:
     return ""
 
 
-class AgyClient(CodexNativeClient):
+class AgyClient(KeepsSessions, CodexNativeClient):
     """agy at work in the project folder. `reads`: started without a mode, so that it only
     reads - at any permission level, for any role, since the CLI itself refuses the rest. Otherwise
     natively, on its own check (`agy_own`), in a home of KOLONİ's under `homes` (the system's temp
@@ -323,6 +310,7 @@ class AgyClient(CodexNativeClient):
     # `cli_surface.checked`), and this kind has a way of running that only reads.
     collaborates = True
     can_read_only = True
+    hears = True  # a word sent while it works (not one older than HEARS_FROM: `cli_surface`)
 
     def __init__(
         self,
@@ -373,6 +361,24 @@ class AgyClient(CodexNativeClient):
         homes.mkdir(parents=True, exist_ok=True)
         return Path(tempfile.mkdtemp(prefix="agy-", dir=homes))
 
+    def _kept_in(self) -> Path | None:
+        # Beside its one-run homes, where every CLI's kept sessions are. (Reading only, none.)
+        kept = self.homes and self.homes.with_name("cli-homes") / AGY_SESSIONS
+        return None if self.reads else kept
+
+    def _under(
+        self,
+        model_id: str,
+        root: str,
+        withheld: tuple[str, ...],
+        linked: tuple[str, ...],
+        also: tuple[str, ...],
+        level: str | None,
+    ) -> str:
+        """As Codex's thread (`_under`), and how it runs."""
+        same = super()._under(model_id, root, withheld, linked, also, level)
+        return f"agy {'session' if self.session else 'native'} {same}"
+
     def talker(self) -> "AgyClient":
         """The same agy, reading only: how it speaks where nobody may change anything."""
         if self.reads:
@@ -388,8 +394,10 @@ class AgyClient(CodexNativeClient):
             env=self._env,
         )
 
-    def _agy_arguments(self, mode: tuple[str, ...] = ()) -> list[str]:
+    def _agy_arguments(self, mode: tuple[str, ...] = (), resume: str | None = None) -> list[str]:
         arguments = ["--model", self._model] if self._model else []
+        # (By its id, never --continue: that takes the last one of the folder, whoever's.)
+        arguments += ["--conversation", resume] if resume else []
         arguments += ["--input-format", "stream-json", "--output-format", "stream-json", *mode]
         # -p takes its value in the same argument (measured: written apart, it takes the
         # next flag for the prompt). It is left empty: the prompt comes on stdin.
@@ -448,7 +456,7 @@ class AgyClient(CodexNativeClient):
         planted: dict[str, str] | None = None,
         skills: dict[str, str] | None = None,
         skills_told: str = "",
-        on_live: object = None,  # (agy has no door into its turn: never called)
+        on_live: OnLive | None = None,
         # shortcut: roles as sub-agents of its own (`--agent`) are Claude Code's and
         # Copilot's only; offer them to agy once measured.
         inside: dict[str, dict] | None = None,
@@ -456,8 +464,6 @@ class AgyClient(CodexNativeClient):
         # shortcut: Stop on one of agy's own commands does not end its turn (Codex's: `on_end`);
         # end its bridge then too if one is seen to hang.
         on_end: object = None,
-        # shortcut: agy goes on in no session of its own - its resuming is not measured;
-        # every turn is sent the whole conversation. Resume it once measured, as Claude Code.
         session: dict | None = None,
         level: str | None = None,
         keep: bool = False,
@@ -466,7 +472,100 @@ class AgyClient(CodexNativeClient):
         """Run agy in the project; natively its hook tells KOLONİ of each tool before it runs,
         reading ones included, and its own mode at `level` decides (`agy_own`). Started reading only
         (`reads`), no hook: its reading tools (web too) run unasked. `unbridged`: the messages for
-        one whose bridge never comes, in place of `messages` (`_skills_unbridged`)."""
+        one whose bridge never comes, in place of `messages` (`_skills_unbridged`). `keep`, `level`
+        and `session`: as Codex's (`resumes`), its conversation kept in its home (`_kept_or_once`).
+        `on_live`: natively, given what sends a word into its turn (`agy_words`), then None."""
+
+        async def run(sent: list[dict], home: Path, talk: agy_home.Talk) -> SessionResult:
+            return await self._run_in(
+                sent,
+                home,
+                talk,
+                tools,
+                root,
+                call_tool,
+                on_text,
+                on_item,
+                withheld=withheld,
+                linked=linked,
+                git_env=git_env,
+                also=also,
+                effort=effort,
+                pass_env=pass_env,
+                planted=planted,
+                on_live=on_live,
+                level=level,
+                unbridged=unbridged,
+            )
+
+        keeps = keep and self.resumes
+        under = self._under(model_id, root, withheld, linked, also, level) if keeps else None
+        return await self._kept_or_once(run, messages, session, under, on_item)
+
+    async def _kept_or_once(
+        self,
+        run: Callable[[list[dict], Path, agy_home.Talk], Awaitable[SessionResult]],
+        messages: list[dict],
+        session: dict | None,
+        under: str | None,
+        on_item: OnItem,
+    ) -> SessionResult:
+        """One `run` of it: in a home that goes with it, or, started `under`, in one kept with its
+        conversation, gone on in from `session` where it can be (`_kept_turn`)."""
+        if under is None:
+            home = self._new_home()
+            try:
+                return await run(messages, home, agy_home.Talk())
+            finally:
+                shutil.rmtree(home, ignore_errors=True)
+
+        async def conversed(sent: list[dict], home: Path, resume: str | None) -> SessionResult:
+            # (Its keys and hook went as its last run ended; whatever came there since goes too.)
+            if not await asyncio.to_thread(agy_home.pruned, home):
+                raise NotResumed("its folder could not be cleared")
+            talk = agy_home.Talk(resume, kept=True)
+            try:
+                result = await run(sent, home, talk)
+            except (ModelUnavailable, OwnStop) as exc:
+                if resume and not talk.yes and getattr(exc, "failure", None) in (None, RESULT_TEXT):
+                    raise NotResumed(str(exc)) from None
+                raise
+            kept = talk.whole and await asyncio.to_thread(agy_home.pruned, home)
+            return replace(result, session={"id": talk.id} if kept else None)
+
+        resume = resumable(session, under)
+        told = only_new(messages) if resume else None
+        return await self._kept_turn(
+            conversed, None, messages, told, resume, session, under, on_item
+        )
+
+    async def _run_in(  # noqa: C901
+        self,
+        messages: list[dict],
+        home: Path,
+        talk: agy_home.Talk,
+        tools: list[dict] | None,
+        root: str,
+        call_tool: CallTool,
+        on_text: Callable[[str], Awaitable[None]],
+        on_item: OnItem,
+        *,
+        withheld: tuple[str, ...] = (),
+        linked: tuple[str, ...] = (),
+        git_env: Callable[[dict[str, str]], dict[str, str]] | None = None,
+        also: tuple[str, ...] = (),
+        effort: str | None = None,
+        pass_env: str | None = None,
+        planted: dict[str, str] | None = None,
+        on_live: OnLive | None = None,
+        level: str | None = None,
+        unbridged: Callable[[], list[dict]] | None = None,
+    ) -> SessionResult:
+        """`run_native`'s run in `home`, in `talk`'s conversation, sent `messages`."""
+        say = on_item
+        if talk.asked:
+            call_tool, on_text = talk.noted(call_tool), talk.noted(on_text)
+            on_item = talk.noted(on_item)
         # Nor `skills` as its own (nor `skills_told`): its instructions name them, for use_skill
         # over KOLONİ's bridge.
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
@@ -495,7 +594,9 @@ class AgyClient(CodexNativeClient):
             for folder in (*own_named, *also):
                 mode += ("--add-dir", folder)
         more = (agy_own.IN_SANDBOX,) if own is not None and sys.platform == "win32" else ()
+        more += (RESUMED,) if talk.asked else ()
         hooked = None if self.reads else _Hooked(own)
+        words = Words() if self.native and not self.reads and self.hears and on_live else None
 
         def answer(decision: str, reason: str = "") -> tuple[bool, str]:
             return True, json.dumps({"decision": decision, "reason": reason})
@@ -541,6 +642,9 @@ class AgyClient(CodexNativeClient):
         async def asked(name: str, arguments: str) -> tuple[bool, str]:
             """One call of its hook: KOLONİ's answer, as the hook tells it to agy."""
             assert hooked is not None  # (its hook is not there reading only)
+            if name == "words":  # (`WORDS_TOOL`)
+                told = _dict(json.loads(arguments))
+                return True, json.dumps(words.hand(told, talk.id) if words else {})
             if not hooked.applied:
                 await self._in_mode(home)
                 hooked.applied = True
@@ -599,7 +703,6 @@ class AgyClient(CodexNativeClient):
         # of every folder from the copy up to its root, and a write there in its copy is asked
         # only when the copy is taken in; the one-hook check above holds what it loads at its
         # start. Measure what it loads mid-turn and from above the copy.
-        home = self._new_home()
 
         async def loaded() -> None:
             """agy is given its task only once its log says it loaded KOLONİ's hook: one
@@ -629,7 +732,7 @@ class AgyClient(CodexNativeClient):
         # Its hook's door: the one tool it calls is KOLONİ's approve; while it waits for an
         # answer (a card, for as long as the user thinks) agy is not silent.
         # (Its own: no agent is offered approve.)
-        door = None if self.reads else ToolServer([DOOR_TOOL], asked, alone=False)
+        door = None if self.reads else ToolServer([DOOR_TOOL, WORDS_TOOL], asked, alone=False)
 
         async def counted(name: str, arguments: str) -> tuple[bool, str]:
             """KOLONİ's tools over its bridge, counted as the door's calls: `_work`
@@ -655,6 +758,7 @@ class AgyClient(CodexNativeClient):
             """Its hook loaded (natively), then its bridge in: given its task only then, so
             that a home it did not take, or a server in place of KOLONİ's, is not what it works
             with. One whose bridge never comes runs the old way: the prompt for that."""
+            other = None
             if door is not None:
                 await loaded()
             deadline = time.monotonic() + min(BRIDGE_SECONDS, self._timeout / 2)
@@ -680,16 +784,19 @@ class AgyClient(CodexNativeClient):
                 if time.monotonic() > deadline:
                     bridged.own.clear()
                     await bridge.close()  # (a late one serves nothing)
-                    await on_item(
+                    await say(  # (KOLONİ's own line: nothing agy did)
                         "completed", {"type": "bridge_not_started", "why": BRIDGE_NOT_STARTED}
                     )
-                    return self._input(
-                        unbridged() if unbridged else messages, root, frozenset(), more=more
-                    )
+                    all_ = unbridged() if unbridged else messages
+                    sent = (only_new(all_) or all_) if talk.asked else all_
+                    other = self._input(sent, root, frozenset(), more=more)
+                    break
                 await asyncio.sleep(0.05)
             if own is not None and agy_own.NOT_THERE.search(await asyncio.to_thread(_log_of, home)):
                 raise OwnStop(agy_own.NOT_HERE)  # (said before its task: `_in_mode`)
-            return None
+            if words and on_live:
+                on_live(words.steer)
+            return other
 
         try:
             await bridge.start()
@@ -713,7 +820,7 @@ class AgyClient(CodexNativeClient):
                 # One rule for each tool it is offered, never a wildcard: reading only, these
                 # are all that a headless agy is let call (measured).
                 settings = home / ".gemini" / "antigravity-cli"
-                settings.mkdir(parents=True)
+                settings.mkdir(parents=True, exist_ok=True)  # (a kept one's conversation is in it)
                 (settings / "settings.json").write_text(
                     json.dumps(
                         {
@@ -733,11 +840,12 @@ class AgyClient(CodexNativeClient):
                     json.dumps({"port": door.port, "key": door.key}), encoding="utf-8"
                 )
                 hook = {"type": "command", "command": _hook_line(config), "timeout": HOOK_SECONDS}
-                (config / "hooks.json").write_text(
-                    json.dumps({"koloni": {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}}),
-                    encoding="utf-8",
-                )
-            return await self._turn(
+                hooks: dict = {"PreToolUse": [{"matcher": "*", "hooks": [hook]}]}
+                if words:
+                    line = f"{hook['command']} words"
+                    hooks["PreInvocation"] = [{**hook, "command": line, "timeout": WORDS_SECONDS}]
+                (config / "hooks.json").write_text(json.dumps({"koloni": hooks}), encoding="utf-8")
+            result = await self._turn(
                 messages,
                 Path(root),
                 root,
@@ -754,12 +862,19 @@ class AgyClient(CodexNativeClient):
                 home=home,
                 mode=mode,
                 more=more,
+                talk=talk,
+                words=words,
             )
+            if bridge.outrun():
+                talk.whole = False  # (its conversation never saw that call's end)
+            return result
         finally:
+            if words and on_live:
+                on_live(None)
+                words.over()
             await bridge.close()
             if door is not None:
                 await door.close()
-            shutil.rmtree(home, ignore_errors=True)
 
     async def _in_mode(self, home: Path) -> None:
         """Its first tool waits till its log says it works on its own check; stopped where it says
@@ -821,13 +936,17 @@ class AgyClient(CodexNativeClient):
         home: Path | None = None,
         mode: tuple[str, ...] = (),
         more: tuple[str, ...] = (),
+        talk: agy_home.Talk | None = None,
+        words: Words | None = None,
     ) -> SessionResult:
         """One run of the CLI in `workdir`, started with `mode`.
         `root`: the project it is told it works in - None where the folder is no project (a
         try-out). Natively: its hook's door (`server`), and the steps its hook asked about
         (`hooked`). What it waits for before it is given its task (`ready`, which may give another
         prompt). `bridged`: KOLONİ's tools over its bridge (reading only, the bridge's server is
-        `server`); `read_only`, `home` and `more`: as `_input`."""
+        `server`); `read_only`, `home` and `more`: as `_input`. `talk`: the conversation it is in;
+        `words`: what is sent to it while it works."""
+        talk = talk or agy_home.Talk()
         # A try-out's is never started: there is no tool to call.
         server = server or ToolServer([], call_tool)
         command, shim = self._command()
@@ -845,7 +964,7 @@ class AgyClient(CodexNativeClient):
 
         try:
             result = await self._work(
-                [*command, *self._leveled(self._agy_arguments(mode), effort)],
+                [*command, *self._leveled(self._agy_arguments(mode, talk.asked), effort)],
                 shim,
                 self._input(
                     messages,
@@ -861,8 +980,9 @@ class AgyClient(CodexNativeClient):
                 seen,
                 env,
                 ready=ready,
-                translate=self._translator(hooked, bridged),
+                translate=self._translator(hooked, bridged, talk, words),
                 goes_on=hooked is not None and hooked.own is not None,
+                leaves=talk.left if talk.kept else None,
             )
             how = "unknown"  # (its turn ended by itself, and it did not say)
             return result
@@ -949,10 +1069,13 @@ class AgyClient(CodexNativeClient):
         self,
         hooked: "_Hooked | None" = None,
         bridged: _Bridged | None = None,
+        talk: agy_home.Talk | None = None,
+        words: Words | None = None,
     ) -> Callable[[dict], list[dict]]:
         """`hooked`: natively, what its hook asked KOLONİ about - a step that ends without
         being among it was not asked about (`_heard`). `bridged`: KOLONİ's tools in this run,
-        whose steps are on record where KOLONİ runs them (`kolonis`)."""
+        whose steps are on record where KOLONİ runs them (`kolonis`). `talk`, `words`: `_turn`."""
+        talk = talk or agy_home.Talk()
         # Its tool steps that have started and not ended: the id each is told under, by
         # the step's `step_index` - or, for a step that has none, by the tool's name.
         at_work: dict[object, str] = {}
@@ -970,7 +1093,6 @@ class AgyClient(CodexNativeClient):
         answered = False  # the last thing it did was finish an answer
         tail = 0  # how many line ends what it said last ends with
         spoke = False  # it has said a word in this turn
-        main = None  # its conversation (a sub-agent of its own has another)
         # (Natively by how its refusal begins alone, as measured: a tool that ran can say the rest.)
         by_agy = said_refused if hooked is None else agy_own.refused_so
 
@@ -1003,7 +1125,7 @@ class AgyClient(CodexNativeClient):
                 return []
             index = step.get("step_index")
             numbered = isinstance(index, int) and not isinstance(index, bool)
-            index = _step_of(index, step.get("conversation_id"), main) if numbered else index
+            index = _step_of(index, step.get("conversation_id"), talk.id) if numbered else index
             if numbered and index in ended_steps:
                 return []  # said again after it ended: one step is one record
             error = _dict(step.get("tool_info")).get("error")
@@ -1165,10 +1287,11 @@ class AgyClient(CodexNativeClient):
             return [{"type": "item.completed", "item": item} for item in items]
 
         def translate(event: dict) -> list[dict]:
-            nonlocal spoke, main
+            nonlocal spoke
             # Measured: an event's fields are in an object of the event's own name.
             kind = event.get("event")
             if kind == "init":
+                talk.heard(event.get("conversation_id"))
                 model = _dict(event.get("init")).get("model")
                 return (
                     [{"type": "model", "model": model}] if isinstance(model, str) and model else []
@@ -1176,7 +1299,9 @@ class AgyClient(CodexNativeClient):
             if kind == "step_update":
                 step = _dict(event.get("step_update"))
                 what = step.get("step_type")
-                main = main or step.get("conversation_id")
+                talk.heard(step.get("conversation_id"))  # (a sub-agent of its own has another)
+                if words and step.get("conversation_id") in (None, talk.id):
+                    words.heard(step.get("step_index"))
                 if what == "agent_response":
                     return said(step)
                 if what == "tool":
@@ -1184,6 +1309,8 @@ class AgyClient(CodexNativeClient):
                 return []
             if kind == "result":
                 result = _dict(event.get("result"))
+                if words and result.get("status") == "SUCCESS":
+                    words.heard()
                 told = _settled(result, refusals, waiting, said_done, turned_down)
                 # Its turn ended at a step its own check refused, nothing said after it.
                 stopped = result.get("status") == "SUCCESS" and not answered
@@ -1197,164 +1324,6 @@ class AgyClient(CodexNativeClient):
             return []
 
         return translate
-
-
-def _step_of(index: object, conversation: object, main: object) -> object:
-    """A step's number, with whose it is where it is not agy's own: a sub-agent's, in another
-    conversation (its hook is told of each; its stream was seen to say none: 1.6.2)."""
-    return index if not conversation or main in (None, conversation) else f"{conversation}_{index}"
-
-
-# The parts of `AgyClient._translator` that rebind none of its variables: what they change of
-# its state (`ended_steps`, `at_work`, `waiting`, `said_done`, `turned_down`, `bridged`) is the
-# same object it holds. (`said` and `used` rebind its counts and flags: they stay inside it.)
-def _own_name(step: dict, name: str, index: object, numbered: bool, hooked: _Hooked | None) -> str:
-    """The name a tool step is KOLONİ's tool by, if it is one."""
-    if hooked is not None:
-        if hooked.steps.get(f"agy_{index}") is False:
-            return ""  # (KOLONİ refused it, whatever it was named)
-        # Natively a wrapper is KOLONİ's tool only as its hook judged it at that step,
-        # never by what its stream says it was given; any other name is itself.
-        return name if name != WRAPS else hooked.kolonis.get(f"agy_{index}", "") if numbered else ""
-    # (shortcut: reading only there is no hook; that its stream gives the wrapper the parameters it
-    # was given is not measured - if not, it is on record as agy's own call and not counted.)
-    return unwrapped(name, _dict(_dict(step.get("tool_info")).get("parameters")))
-
-
-def _bridged_step(
-    own_name: str,
-    name: str,
-    state: object,
-    index: Any,
-    numbered: bool,
-    bridged: _Bridged,
-    ended_steps: set[object],
-    at_work: dict[object, str],
-) -> list[dict] | None:
-    """A step of KOLONİ's tool over the bridge: what is told of it, or None if it is told as
-    agy's own (one KOLONİ no longer has)."""
-    if state != "ACTIVE":
-        # Each one it says it made is one KOLONİ's server ran - or another server
-        # of that name did it, past KOLONİ (its rules allow it by that name).
-        if numbered:
-            ended_steps.add(index)
-        bridged.reported += 1
-        if bridged.reported > bridged.served:
-            raise OwnStop(NOT_KOLONIS.format(tool=own_name))
-    if kolonis(own_name, bridged.own):
-        # KOLONİ's own: on record where it runs, as Codex's `_heard` has it. One
-        # agy refused never reached KOLONİ (its rule not taken, say): on record.
-        # A wrapper whose start was told before its hook judged it is settled with
-        # no record of its own (`_turn`).
-        told = None if state == "ACTIVE" else at_work.pop(index if numbered else name, None)
-        return (
-            [
-                {
-                    "type": "item.completed",
-                    "item": {"type": "mcp_tool_call", "id": told, "server": "agy", "settled": True},
-                }
-            ]
-            if told
-            else []
-        )
-    return None
-
-
-def _unhooked(
-    items: list[dict],
-    name: str,
-    let: bool | None,
-    failed: bool,
-    named: list[str],
-    hooked: _Hooked | None,
-) -> None:
-    """Natively, a step its hook did not ask KOLONİ about: so marked on its items."""
-    if hooked is not None and not let and name not in AGY_INERT:
-        for item in items:
-            item.update(unhooked=name or "a tool", refused=let is False, unread=hooked.unread)
-            if not failed and item["type"] == "command_execution":
-                item["unasked"] = True
-            if not failed and item["type"] == "file_change":
-                item["unasked"] = named
-
-
-def _settled(
-    result: dict,
-    refusals: int,
-    waiting: list[tuple[dict, list[dict]]],
-    said_done: list[tuple[dict, list[dict]]],
-    turned_down: list[str],
-) -> list[dict]:
-    """The commands that waited for the result: refused if it names enough
-    commands among `denied_actions` to cover them all, else not known to have
-    done nothing."""
-    denied = result.get("denied_actions")
-    named = sum(
-        1
-        for action in (denied if isinstance(denied, list) else [])
-        if _dict(action).get("action") == "command"
-    )
-    left, items = named - refusals, []
-    # Those that ended in an error first; those said to be done get what is left.
-    for held in (waiting, said_done):
-        refused = left >= len(held)
-        left -= len(held) if refused else 0
-        items += [
-            item for denied_item, other in held for item in ([denied_item] if refused else other)
-        ]
-        turned_down.extend(
-            f"{item['tool']}: {BY_AGY}" for item, _other in (held if refused else [])
-        )
-        held.clear()
-    return [{"type": "item.completed", "item": item} for item in items]
-
-
-def _ended(
-    result: dict, told: list[dict], spoke: bool, turned_down: list[str], hooked: _Hooked | None
-) -> list[dict]:
-    """The turn's end: `told`, what `_settled` made of the commands that waited for it."""
-    status = result.get("status")
-    if status != "SUCCESS":
-        error = result.get("error")
-        reason = _text(_dict(error).get("message") or (None if isinstance(error, dict) else error))
-        if status != "ERROR":
-            # An ending KOLONİ does not know is not called a success.
-            reason = reason or f"it ended with the status {_text(status) or 'unknown'}"
-        return [*told, {"type": "error", "message": reason or "it failed"}]
-    response = result.get("response")
-    if not spoke and isinstance(response, str) and response.strip():
-        # No word came in deltas: the answer is the one the result carries.
-        told.append({"type": "item.completed", "item": {"type": "agent_message", "text": response}})
-    elif not spoke and (refused := [*turned_down, *(hooked.refused if hooked else [])]):
-        # One that is empty after a refusal is not left silent: KOLONİ says, in
-        # its own name, which tool was refused and by whom - with its own reason where
-        # it refused, never agy's words (they hold the command line, a token in it).
-        steps = "; ".join(
-            "`" + one.strip().splitlines()[0][:300].rstrip(":").replace("`", "'") + "`"
-            for one in refused[-3:]
-        )
-        told.append(
-            {
-                "type": "item.completed",
-                "item": {"type": "agent_message", "text": NO_ANSWER.format(steps=steps)},
-            }
-        )
-    usage = _dict(result.get("usage"))
-    # Measured: its usage has `cache_read_tokens` - passed on where it says so.
-    cached = (
-        {"cached_input_tokens": usage["cache_read_tokens"]} if "cache_read_tokens" in usage else {}
-    )
-    return [
-        *told,
-        {
-            "type": "turn.completed",
-            "usage": {
-                "input_tokens": usage.get("input_tokens"),
-                "output_tokens": usage.get("output_tokens"),
-                **cached,
-            },
-        },
-    ]
 
 
 def _not_searching(event: dict) -> bool:
