@@ -376,6 +376,19 @@ def test_an_off_role_named_once_stays_open_in_that_chat_until_it_is_closed_there
     assert "close_role" not in {tool["function"]["name"] for tool in model.tool_args[sent_before]}
 
 
+def test_an_off_role_is_closed_again_in_a_chat_with_no_folder_too(make_client, wait_run):
+    from tests.test_spawn import call
+
+    shut = step(call("close_role", {"role": "Translator"}, "x"))
+    client, _model = make_client([shut, text("closed")])
+    _translator_off(client)
+    cid = client.post("/api/conversations", json={}, headers=OWN).json()["id"]
+    said = {"content": "do not use the Translator here"}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN)
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert [c["status"] for c in snap["tool_calls"]] == ["succeeded"], snap["tool_calls"]
+
+
 def test_an_agent_whose_role_is_gone_says_it_will_not_come_back(make_client, wait_run, project_dir):
     # (live: "its role, Web app lead, no longer exists" - and the model offered the user to wait for
     # the team to be restored)
