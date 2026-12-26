@@ -16,7 +16,9 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.db.models import AllowedWeb, Event
+from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.model_cli import ClaudeSearch, CodexSearch
+from app.llm.model_cli_read import CodexRead
 from app.teams.roles import BROWSER, COMPUTER
 from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
@@ -52,6 +54,17 @@ def searcher(tmp_path):
 
 
 # --- a CLI asked to search ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind", [CodexSearch, CodexRead])
+def test_codex_asked_one_thing_of_the_web_gets_no_secret_but_its_own_sign_in(kind, monkeypatch):
+    for name in ("GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "STRIPE_API_KEY", *CODEX_LOGINS):
+        monkeypatch.setenv(name, "made-up")
+    monkeypatch.setenv("CODEX_HOME", "its-home")
+    env = kind()._inherited()
+    assert not {"GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "STRIPE_API_KEY"} & set(env)
+    assert set(env) >= CODEX_LOGINS and env["CODEX_HOME"] == "its-home"
+    assert {name.upper() for name in env} >= {"PATH"}
 
 
 @pytest.mark.anyio

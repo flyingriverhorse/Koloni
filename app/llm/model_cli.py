@@ -25,6 +25,7 @@ from pathlib import Path
 
 from app.executors.host import SUSPENDED, _job_for, no_cwd_search
 from app.executors.winjob import Job
+from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.model_client import (
     ModelInfo,
     ModelUnavailable,
@@ -1339,8 +1340,7 @@ class _Searches(CliStepClient):
         raise NotImplementedError
 
     def _stdin(self, prompt: str) -> str:
-        """What is written to the CLI's stdin to ask it: the prompt as it is."""
-        return prompt
+        return prompt  # (what is written to the CLI's stdin to ask it)
 
     async def _alone(self, prompt: str, prefix: str) -> str:
         """The CLI's output for `prompt`, run in an empty folder of its own (`prefix`): nothing of
@@ -1355,8 +1355,7 @@ class _Searches(CliStepClient):
                     [*command, *arguments], shim, self._stdin(prompt), workdir
                 )
         finally:
-            # A child of the CLI's can hold the folder a moment after it is stopped (Windows):
-            # tried again briefly, then left - it holds nothing of the project's.
+            # A child of the CLI's can hold it a moment longer (Windows): tried again, then left.
             for _ in range(SEARCH_REMOVE_TRIES):
                 shutil.rmtree(workdir, ignore_errors=True)
                 if not workdir.exists():
@@ -1378,12 +1377,13 @@ class _Searches(CliStepClient):
 
 class CodexSearch(_Searches, CodexCliClient):
     """Codex started to search the web.
-    Measured on 10 Oct 2026: `codex --search exec`, read-only, answers a search without a key. With
-    its features left on, a query that asked for it had Codex run a command, read a file of this
-    machine and put a line of it into a result. So every feature a model step switches off is off
-    here too, but its code-mode host: with that off the search did not run (and Codex wrote a result
-    of its own making - `_searched`). The user's own MCP servers and skills are off, as for a model
-    step."""
+    Measured on 10 Oct 2026: `codex --search exec`, read-only, answers a search without a key; with
+    its features on, a query that asked for it had Codex run a command and put a line of a file of
+    this machine into a result. So all a model step switches off is off here too, but its code-mode
+    host: with that off no search ran (Codex made a result up: `_searched`). The user's own MCP
+    servers and skills are off, and no secret variable but its own sign-in's is given."""
+
+    logins = CODEX_LOGINS
 
     def _arguments(self, workdir: Path) -> list[str]:
         arguments = [
