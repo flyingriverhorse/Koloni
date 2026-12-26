@@ -28,7 +28,7 @@ export const WROTE: ReadonlySet<string> = new Set(['taken in', 'waiting'])
 
 /** Where a quote is from: its file and lines, and its commit or the branch; '' of a message. */
 function whereOf({ path, from, to, commit }: Picked, branch: string | null): string {
-  if (!path) return commit ? `commit ${commit}` : ''
+  if (!path) return commit ? `From commit ${commit}` : '' // (alone, "commit ab12cd3:" reads as an order)
   const range = from === null ? '' : to === null || to === from ? `:${from}` : `:${from}–${to}`
   // (R125: on which branch, where the project is in git - the Orchestrator may be on another)
   const of = commit ? ` in commit ${commit}` : branch ? ` on ${branch}` : ''
