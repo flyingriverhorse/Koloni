@@ -873,7 +873,7 @@ test('Compact now, beside the context line: only for a lead KOLONİ compacts, wh
   await show([agent('r', 'completed', { provider_mode: 'native', compacts_itself: true })])
   expect(screen.queryByRole('button', { name: 'Compact now' })).not.toBeInTheDocument()
   cleanup()
-  // Nor on a CLI that starts each answer anew (agy): KOLONİ summarises that by itself.
+  // Nor on a CLI that starts each answer anew (an agy that only reads): KOLONİ summarises that by itself.
   await show([agent('r', 'completed', { provider_mode: 'reads' })])
   expect(screen.queryByRole('button', { name: 'Compact now' })).not.toBeInTheDocument()
   cleanup()
@@ -1322,10 +1322,13 @@ test('Tell <name>… while it works: sent, and said so; what the server says whe
   expect(await screen.findByRole('alert')).toHaveTextContent('Coder works on in its CLI, which hears nothing more')
   expect(screen.queryByText('Sent to Coder while it works')).toBeNull()
   cleanup()
-  // Over, or a CLI that hears nothing more (agy's own session): no field.
+  // agy run Native hears it too (measured on 1.6.2).
+  show('running', { provider_name: 'Agy' })
+  expect(screen.getByRole('textbox', { name: 'Tell Coder' })).toBeInTheDocument()
+  cleanup()
+  // Over, or a CLI that hears nothing more (an agy that only reads): no field.
   for (const [status, more] of [
     ['completed', {}],
-    ['running', { provider_name: 'Agy' }],
     ['running', { provider_mode: 'reads' }],
   ] as const) {
     show(status, more)

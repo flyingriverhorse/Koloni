@@ -14,9 +14,11 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm import agy_home
 from app.llm.kept_sessions import AGY_SESSIONS
 from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agy_agent import FAKE, read_record
@@ -56,6 +58,7 @@ def hooked_app(settings_env, tmp_path, monkeypatch):
     )
     monkeypatch.setenv("USERPROFILE", str(real))
     monkeypatch.setenv("HOME", str(real))
+    monkeypatch.setattr(agy_home, "LEAVES_SECONDS", scaled(5))  # (a slow machine's)
     opened = []
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
 

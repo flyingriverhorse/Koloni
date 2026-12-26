@@ -21,6 +21,7 @@ from tests.test_session_resume import (  # noqa: F401  (fixtures)
     chat,
     leads,
     lines,
+    patient,
     stand,
     users_home,
 )

@@ -536,7 +536,7 @@ class AgyClient(KeepsSessions, CodexNativeClient):
             talk = agy_home.Talk(resume, kept=True)
             try:
                 result = await run(sent, home, talk)
-            except (ModelUnavailable, OwnStop) as exc:
+            except ModelUnavailable as exc:  # (every stop is one)
                 if resume and not talk.yes and getattr(exc, "failure", None) in (None, RESULT_TEXT):
                     raise NotResumed(str(exc)) from None
                 raise

@@ -14,6 +14,7 @@ import pytest
 from app.agent.loop_mixin import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
+from app.llm import agy_home
 from app.llm.agy_session import AgySessionClient
 from app.llm.kept_sessions import (
     AGY_SESSIONS,
@@ -38,6 +39,7 @@ from app.llm.model_native import (
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.llm.providers import ask_once
 from app.main import create_app
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
@@ -155,6 +157,12 @@ class Stand:
                 shutil.rmtree(one / ".gemini" / "antigravity-cli" / "conversations")
             elif one.parent.name == "projects":
                 shutil.rmtree(one)
+
+
+@pytest.fixture(autouse=True)
+def patient(monkeypatch):
+    """agy's stand-in has time to leave by itself on a slow machine."""
+    monkeypatch.setattr(agy_home, "LEAVES_SECONDS", scaled(5))
 
 
 @pytest.fixture

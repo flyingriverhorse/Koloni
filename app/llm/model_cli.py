@@ -479,7 +479,6 @@ def levels_of(kind: str) -> tuple[str, ...] | None:
 # natively (headless) or on a model server of the user's own; measure each with one cheap call.
 # shortcut: agy's and Copilot's auto alone, the ones seen to refuse; add Codex's or Claude
 # Code's kind once a model of theirs refuses so.
-# (Offered without: `model_agy.listed_models`. One saved by its name with a level stays so.)
 # shortcut: only -low was seen refused (gemini-3.8-flash-low); -medium, -high and the rest are
 # read so by their likeness, not measured - and agy's own default (no --model) still gets its
 # --effort, untried with a level. Measure one of each, and the default, at the next agy check.

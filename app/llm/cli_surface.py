@@ -90,7 +90,7 @@ async def checked(client):
     version = await client._version()
     if command == "agy":  # (no protocol, but KOLONİ's tools only from BRIDGE_FROM on)
         found = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
-        number = tuple(map(int, found.groups())) if found else HEARS_FROM
+        number: tuple[int, ...] = tuple(map(int, found.groups())) if found else HEARS_FROM
         if number >= BRIDGE_FROM:
             _said.pop(whose, None)
             if number >= HEARS_FROM:

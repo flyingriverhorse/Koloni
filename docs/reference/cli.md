@@ -47,8 +47,9 @@ was not measured with KOLONİ. If not, it runs with KOLONİ's tools and the CLI'
     - Codex 0.172.0: what it asks KOLONİ before, its own sub-agents switched off, **Send now**. Codex 0.179.0: its own
       review, and no sandbox at Full access.
     - Claude Code 2.1.332: **Send now**. Claude Code 2.1.353: its auto mode beside KOLONİ's hook.
-    - agy 1.5.18: a word sent waits for its current run to end; no auto mode. agy 1.6.2: its auto mode beside KOLONİ's
-      hook, and one short session, on Windows.
+    - agy 1.5.18: no auto mode. agy 1.6.2: its auto mode beside KOLONİ's hook, one short session, going on in a
+      conversation of before, a word sent while it works, and a level given apart from the model's name, on Windows. An
+      agy older than 1.6.2 run **Native** reads that word in one more run.
 
 ## What every CLI has in common
 

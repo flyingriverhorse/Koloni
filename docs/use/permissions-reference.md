@@ -427,7 +427,8 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 - agy 1.5.18 had no check of its own here, 1.6.2 has; it can differ by account.
 
 ??? note "What agy's sandbox lets run (agy 1.6.2 on Windows, 22 December 2026)"
-    The project's own `.venv` ran, and so did the installed Python, node and git. A sub-agent's copy links to your
+    The project's own `.venv` ran, and so did the installed Python by its full path, node and git. The `py` launcher and
+    the Microsoft Store's `python` find no Python there (26 December 2026). A sub-agent's copy links to your
     project's real `.venv` and `node_modules`, and KOLONİ opens those folders to the sandbox. Whether a command can
     write there is **not measured**. If it can, `pip install` or `npm ci` in the copy changes your real folder, and
     nobody reads that command first.
