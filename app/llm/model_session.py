@@ -40,7 +40,7 @@ from app.llm.kept_sessions import (
     session_folder,
     session_line,
 )
-from app.llm.load_first import marked
+from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
     RESULT_TEXT,
     CliStepClient,
@@ -1055,8 +1055,9 @@ class ClaudeSessionClient(CliSessionClient):
         return [*line, "--resume", resume] if resume else line
 
     def _session_env(self, workdir: Path) -> dict[str, str]:
-        """The environment Claude Code runs with: its MCP tool time limit (MCP_TOOL_TIMEOUT)."""
-        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS}
+        """The environment Claude Code runs with: its MCP tool time limit (MCP_TOOL_TIMEOUT), and
+        no tool's description cut (`uncut`)."""
+        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, **uncut()}
 
     def _session_arguments(self, config: Path, allowed: list[str]) -> list[str]:
         """Claude Code's arguments for a session: its own tools off, only KOLONİ's allowed."""

@@ -45,7 +45,7 @@ from app.llm.kept_sessions import (
     resumable,
     session_line,
 )
-from app.llm.load_first import marked
+from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
     CLAUDE_EXIT,
     RESULT_TEXT,
@@ -2673,7 +2673,8 @@ class ClaudeNativeClient(CodexNativeClient):
     def _native_env(self, workdir: Path) -> dict[str, str]:
         # An approval, or a whole sub-agent, can take a long time. And each Bash call starts in
         # the project (`cwd_from`): KOLONİ's value, over the user's own.
-        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1"}
+        kept = {"CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1"}
+        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, **kept, **uncut()}
 
     def _native_arguments(
         self,

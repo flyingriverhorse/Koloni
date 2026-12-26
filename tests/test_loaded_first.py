@@ -1,20 +1,24 @@
 """Claude Code keeps an MCP server's tools behind its own ToolSearch: until its model looks one up it
 has the name alone. The few the user's plain words lead to are marked to be loaded from the start
-(`LOADED_FIRST`) - for Claude Code; any other CLI is given its list as it always was."""
+(`LOADED_FIRST`) - for Claude Code; any other CLI is given its list as it always was. And Claude
+Code cuts a long description: it is started so that it cuts none of KOLONİ's (`uncut`)."""
 
 import json
 
 import pytest
 
 from app.llm import load_first
-from app.llm.load_first import LOADED_FIRST, marked
+from app.llm.load_first import LOADED_FIRST, MOST, UNCUT, marked, uncut
 from app.llm.model_session import ToolServer
+from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_model_session import TOOLS
 from tests.test_session_resume import (
     chat,  # noqa: F401  (a fixture)
     native,  # noqa: F401  (a fixture)
     users_home,  # noqa: F401  (a fixture)
 )
+from tests.test_spawn import begin, spawn
 from tests.test_spec_and_plan import WAYS
 
 
@@ -85,3 +89,31 @@ def test_each_name_of_the_set_is_a_tool_koloni_has():
         one["function"]["name"] for one in (TAKE_IN_SCHEMA, AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA)
     }
     assert lead | set(COLLABORATION_TOOLS) >= LOADED_FIRST
+
+
+@pytest.mark.parametrize(("kind", "native"), [("claude", True), ("claude", False)])
+def test_claude_code_cuts_no_description(listed, chat, kind, native):  # noqa: F811
+    assert chat.stand.record()["env_descriptions"] == str(MOST)
+    longest = max(len(one["description"]) for _answer, tools in listed for one in as_mcp(tools))
+    assert longest < MOST / 5  # (room for many more providers and models)
+
+
+def test_nor_in_a_sub_agent(claude_app, wait_run, project_dir):  # noqa: F811
+    client, provider, _model = claude_app(
+        [{"say": "Looks fine."}],
+        default_steps=[spawn("Reviewer", "Review hello.py"), text("ok")],
+    )
+    roles = client.get("/api/roles").json()
+    reviewer = next(role["id"] for role in roles if role["name"] == "Reviewer")
+    client.patch(f"/api/roles/{reviewer}", json={"provider_id": provider["id"]})
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert claude_app.record()["env_descriptions"] == str(MOST)
+
+
+@pytest.mark.parametrize(
+    ("own", "sent"), [("", MOST), ("9000", MOST), ("all", MOST), ("90000", 90_000)]
+)
+def test_a_larger_number_of_the_users_stays(monkeypatch, own, sent):
+    monkeypatch.setenv(UNCUT, own)
+    assert uncut() == {UNCUT: str(sent)}
