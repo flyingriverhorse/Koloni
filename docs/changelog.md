@@ -72,6 +72,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: an agent told to go on after its worktree folder was deleted no longer leaves its old card waiting beside the new one.
 - **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off for a day, or until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. An agent told which provider to use stays on it, and the model you picked for a chat is still asked each time. Before, an agent tried one other model and every next agent met the same refusal ([docs](models/providers.md#codex-and-claude-codes-own-lists)).
 - **Chat**: opening an agent no longer fails, and is tried again, because the Orchestrator named a tier together with a provider or a model, or a model without its provider. The more exact word counts, a model on a plan is taken before the same one paid per token, and the Orchestrator is told which model was taken ([docs](models/tiers.md#which-model-an-agent-gets)).
+- **Permissions**: a command Full auto's judge refused always says why on its row, also where the judge's model wrote more than it was asked for. Before, the row could say "it gave no reason".
+- **Permissions**: the judge is told that a program of the project's which only makes its own output again (a build, a pack) is ordinary work, also after an agent changed it. It had refused such a script for writing over its old output.
 
 ### Removed
 

@@ -17,6 +17,7 @@ from app.judge.risk_judge import (
     EARLIER_CHARS,
     GATE_PROMPT,
     MOST_COMMAND_CHARS,
+    PROGRAM_SHOWN,
     PROMPTS,
     WHY_CHARS,
     WIDER,
@@ -109,6 +110,13 @@ def test_prompt_d2_is_d_with_an_empty_or_an_overwrite_never_what_was_asked_and_t
     assert "{" not in ASKED_FOR_D2
     asked = prompt(SAID, CMD, [], None, variant="D2")
     assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+
+
+def test_a_program_shown_is_judged_by_what_it_does():
+    # (K50: a pack script of the project's was called risky for writing its output again)
+    args = (SAID, CMD, [])
+    without, with_ = prompt(*args, None), prompt(*args, ("gen.js", "x", 0))
+    assert PROGRAM_SHOWN not in without and with_.count(PROGRAM_SHOWN) == 1
 
 
 def test_prompt_says_cut_program():
