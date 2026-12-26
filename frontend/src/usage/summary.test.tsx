@@ -140,7 +140,7 @@ test('the plan with the least left is said of those read, then how many were not
   expect(said({}, [])).toBeNull()
 })
 
-test('a plan on credits that ran in the period: credits were spent, how many is not known', () => {
+test('a plan on credits that ran in the period: what it runs on is said with how many are left', () => {
   const credits = { balance: '12', has_credits: true, unlimited: false }
   const plans = plansOf(
     [cli('a', 'Codex'), cli('b', 'Second'), cli('c', 'Idle')],
@@ -153,14 +153,23 @@ test('a plan on credits that ran in the period: credits were spent, how many is 
   )
   const ran = usage([row({ provider_id: 'a' }), row({ provider_id: 'b' })])
   const said = onCreditsSaid(plans, ran)
-  expect(said).toBe('Codex is past its limit and spends credits: how many is not known.')
+  expect(said).toBe('Codex is past its limit and runs on credits: 12 left.')
   expect(summarySentence({ period: 'today', usage: ran, cost: '–', plansOnly: true, credits: said, plans: null })).toBe(
-    'Today everything ran on your plans. Codex is past its limit and spends credits: how many is not known.',
+    'Today everything ran on your plans. Codex is past its limit and runs on credits: 12 left.',
   )
   expect(onCreditsSaid(plans, usage([row({ provider_id: 'b' })]))).toBeNull()
   expect(onCreditsSaid(plans, usage([row({ provider_id: 'a' }), row({ provider_id: 'c' })]))).toBe(
-    'Codex and Idle are past their limits and spend credits: how many is not known.',
+    'Codex is past its limit and runs on credits: 12 left. Idle is past its limit and runs on credits: 12 left.',
   )
+  const given = (credits: Limits['credits']) =>
+    onCreditsSaid(plansOf([cli('a', 'Codex')], { a: limits([window(100)], { credits }) }, AT), ran)
+  expect(given({ balance: null, has_credits: null, unlimited: true })).toBe(
+    'Codex is past its limit and runs on credits: unlimited.',
+  )
+  expect(given({ balance: null, has_credits: true, unlimited: false })).toBe(
+    'Codex is past its limit and runs on credits.',
+  )
+  expect(given({ balance: '0', has_credits: false, unlimited: false })).toBeNull()
 })
 
 test('a window of whole days is said in days from two on', () => {
