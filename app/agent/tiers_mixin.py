@@ -77,7 +77,9 @@ NOT_HAD = "Not on this account's plan: {old}. Now {new}, {where}."
 
 # What the opener of a sub-agent that could not finish is told after that, where a model one
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
-ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - {how}."
+ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - name it if you give the job again."
+# ...and of one whose account has no model of its tier left to go to: KOLONİ takes none of another.
+NONE_LEFT = "No other model of its tier could take it over: choose one of your list for this job."
 
 
 def _unpicked(note: str | None) -> str | None:
@@ -416,6 +418,7 @@ class TiersMixin:
             once = once or not refused
             tried.add((child.provider_id, child.model_name))
             if (went := await self._moved_on(ctx, child, tried)) is None:
+                moved += f"\n\n{NONE_LEFT}" if refused else ""
                 break
             self._failed.pop(child.agent_id, None)  # (the model's it left)
             child, moved = went[0], f"{moved}\n\n{went[1]}"
@@ -637,7 +640,6 @@ class TiersMixin:
             provider=quoted(shown_name(found.provider.name)),
             model=quoted(found.model_id),
             tier=up,
-            how=f"give the job again with tier {up}",
         )
 
     def _told(self: "AgentRunner", agent_id: str, error: str | None) -> str:

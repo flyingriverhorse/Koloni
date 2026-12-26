@@ -200,9 +200,9 @@ SPAWN_ENDED_SEE = (
 )
 INTERNAL = "internal error"
 
-# A tier, a provider or a model is the opener's choice for the job: it says why, and the user
-# reads it - given none, the agent opens all the same and its row says so (a refusal cost the
-# model a round trip).
+# A provider or a model named is the opener's choice for the job: it says why, and the user reads
+# it - given none, the agent opens all the same and its row says so (a refusal cost the model a
+# round trip).
 NO_REASON = "no reason given"
 # Said with the result where a tier given with a provider is not one the role's rule allows.
 TIER_NOT_ITS = "Tier {tier} is not allowed for the {role} role: the role's own was looked for."
@@ -669,8 +669,8 @@ class SpawnMixin:
         handed_files = self._named_files(ctx, args.get("attachments"))
         picked, picked_model, why, source, tier, asked = _spawn_args(args)
         named_model = bool(picked or picked_model)
-        gave_model = tier is not None or named_model
-        why = NO_REASON if gave_model and why is None else why
+        gave_tier = tier is not None
+        why = NO_REASON if named_model and why is None else why
         # (`why` stays the opener's: the on_branch check once rebound it to None.)
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut, unmoved = False, None, None, ""
@@ -800,7 +800,7 @@ class SpawnMixin:
             not_to_be_had,
             why=said,
             effort=effort,
-            tiered=gave_model or moved is not None,
+            tiered=gave_tier or named_model or moved is not None,
             tier=tier,
             job=job_name(args.get("job")),
         )
@@ -1162,7 +1162,7 @@ class SpawnMixin:
             # What was no choice has no reason, whatever was said. A tier the opener gave
             # the job is its choice within the user's rule (`tiered`): kept.
             # PAID_SWITCH's words first, so MAX_WHY never cuts them.
-            chosen_why=why if (chosen or tiered) and earlier is None else None,
+            chosen_why=(why or None) if (chosen or tiered) and earlier is None else None,
             effort=effort,
             paid=paid,
             job=job,

@@ -8,6 +8,7 @@ import time
 
 import pytest
 
+from app.agent.tiers_mixin import NONE_LEFT
 from app.api import providers as api
 from app.db.models import Provider
 from app.llm import not_on_plan, own_models
@@ -195,8 +196,12 @@ def test_an_agent_opened_beside_one_that_was_refused_goes_on_too_or_ends_at_once
         return
     assert {a["status"] for a in two} == {"failed"}
     assert all("not supported" in a["error"] or WHY in a["error"] for a in two), two
-    # (No model of another tier is taken: that is the Orchestrator's to decide.)
+    # (No model of another tier is taken: that is the Orchestrator's to decide, and it is told so.)
     assert set(asked) == set(NAMES)
+    (one,) = client.get("/api/conversations").json()
+    calls = client.get(f"/api/conversations/{one['id']}").json()["tool_calls"]
+    told = [call["result"] for call in calls if call["name"] == "spawn_agent"]
+    assert len(told) == 2 and all(result.count(NONE_LEFT) == 1 for result in told), told
 
 
 def test_a_refusal_is_over_after_a_day_and_one_try_settles_it(

@@ -65,7 +65,7 @@ def test_a_models_tier_stays_when_something_else_of_its_provider_is_saved(team):
         },
         {
             "name": "deep",
-            "note": None,
+            "note": "slow",  # (its own, which the request did not speak of)
             "tier": "balanced",
             "agents": True,
             "enabled": None,
@@ -324,7 +324,7 @@ def test_a_tier_within_the_rule_is_not_asked_about(team, wait_run, project_dir):
     assert ("Fast", "deep") in team.asked
 
 
-def test_a_tier_given_without_why_opens_the_agent_and_its_row_says_no_reason(
+def test_a_tier_given_without_why_opens_the_agent_and_its_row_shows_the_model_alone(
     team, wait_run, project_dir
 ):  # noqa: F811
     # Seen live: "error: give why with tier: ..." cost the model a round trip for a line of record.
@@ -336,7 +336,7 @@ def test_a_tier_given_without_why_opens_the_agent_and_its_row_says_no_reason(
     assert (coder["status"], coder["tier"], coder["chosen_why"]) == (
         "completed",
         "balanced",
-        "no reason given",
+        None,
     ), [one["result"] for one in snap["tool_calls"]]
 
 
@@ -475,7 +475,7 @@ def test_what_is_one_tier_up_is_said_from_the_model_the_agent_ran_on(
     (coder, said), (reviewer, heard) = results(wait_run(client, cid, run_id))
     # it ran on the balanced model: the strongest is within its range (81b), and is named
     assert coder == "failed" and said.endswith(
-        'One tier up: "Local" · "big-model" (strongest) - give the job again with tier strongest.'
+        'One tier up: "Local" · "big-model" (strongest) - name it if you give the job again.'
     )
     # an agent that finished is given no advice
     assert reviewer == "succeeded" and "tier" not in heard

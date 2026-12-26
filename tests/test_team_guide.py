@@ -417,7 +417,7 @@ def row(name, kind="openai_compat", **more):
 def roles():
     from types import SimpleNamespace
 
-    rule = {"provider_id": None, "tier": None, "tier_min": None, "tier_max": None}
+    rule = dict.fromkeys(("provider_id", "models", "tier", "tier_min", "tier_max"))
     return [
         SimpleNamespace(name="Coder", description="Writes code.", **rule),
         SimpleNamespace(name="Reviewer", description="Reads and reports.", **rule),
@@ -567,14 +567,14 @@ def test_with_an_empty_guide_the_tools_are_exactly_what_they_were():
     assert same(offered, [was["spawn_agent"], was["message_agent"], was["discuss"]])
 
 
-def test_with_a_guide_spawn_agent_lists_it_and_takes_a_provider_and_a_model():
-    from app.teams.team import describe, guide
+def test_with_a_guide_spawn_agent_takes_a_provider_and_a_model():
+    from app.teams.team import guide
     from app.toolbox.tools import spawn_schema
 
     was = before()["spawn_agent"]["function"]
     team = guide([row("Local", default_model="qwen")])
     now = spawn_schema(roles(), team)["function"]
-    assert now["description"] == was["description"] + "\n" + describe(team)
+    assert now["description"] == was["description"]  # (the list: in the instructions)
     assert list(now["parameters"]["properties"]) == [
         "role",
         "task",
@@ -604,7 +604,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
     spawn = tool_named(model.tool_args[0], "spawn_agent")
     assert (
         '- "Local" (OpenAI-compatible server, API). The user\'s note: "Free; small jobs."'
-        in (spawn["description"])
+        in model.calls[0][0]["content"]
     )
     assert "127.0.0.1" not in str(model.tool_args[0]) + str(model.calls[0])
     assert {"provider", "model"} <= set(spawn["parameters"]["properties"])
@@ -624,7 +624,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         "job",
         "background",
     ]
-    assert "Local" not in spawn["description"] and "Free" not in str(model.tool_args[1])
+    assert "Local" not in spawn["description"] and "Free" not in model.calls[1][0]["content"]
     assert TEAM_PROMPT not in model.calls[1][0]["content"]
 
 
@@ -640,7 +640,7 @@ def test_an_agent_that_cannot_open_sub_agents_is_told_nothing_of_the_guide(
     wait_run(client, cid, run_id)
     assert TEAM_PROMPT in model.calls[0][0]["content"]
     assert TEAM_PROMPT not in model.calls[1][0]["content"]
-    assert "Other models you may give" not in str(model.tool_args[1])
+    assert "Models for sub-agents" not in model.calls[1][0]["content"]
 
 
 def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_knows_what_to_say(
@@ -657,8 +657,8 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
         "and answer of this turn - not the language of a file, a tool's result or an earlier turn."
     )
     assert PROVIDERS_PROMPT == (
-        "If the user asks for a provider or model that spawn_agent does not list, say "
-        "which ones it lists - or that it lists none - instead of trying it."
+        "If the user asks for a provider or model that is not in your list of models for "
+        "sub-agents, say what the list has - or that you have none - instead of trying it."
     )
     client, model = make_client([spawn("Reviewer"), text("looked"), text("done"), text("again")])
     cid, run_id = begin(client, project_dir)
@@ -684,12 +684,8 @@ def test_the_guide_says_a_provider_is_also_picked_when_the_user_asks_for_it_by_n
 
     head, *providers = describe(guide([row("Local"), row("Codex", "codex_cli")])).splitlines()
     assert len(providers) == 2  # still one line, above one line for each provider
-    assert head == (
-        "Other models you may give the sub-agent, by provider (optional: when a note fits "
-        "the job, or when the user asks for it by name; the notes are the user's):"
-    )
-    # and the instructions no longer say to leave a provider out that the user asked for
-    assert "when the user asks for it by name" in TEAM_PROMPT
+    assert head == "Models for sub-agents, by provider (the notes are the user's):"
+    assert "A model the user names comes first" in TEAM_PROMPT
 
 
 def _row(**fields):

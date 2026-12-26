@@ -1243,7 +1243,7 @@ def test_an_agent_can_pick_reads_agy_at_any_level(agy_app, wait_run, project_dir
         "It is fine.",
     )
     # the guide said how it runs
-    described = json.dumps(default.tool_args[0])
+    described = default.calls[0][0]["content"]
     assert "reads with its own tools; started without leave to write or run" in described
 
 

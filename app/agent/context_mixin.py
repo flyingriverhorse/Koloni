@@ -353,12 +353,12 @@ PROVIDERS_PROMPT = (
 # Before the list of them (`team.describe`). The order - quality, plan, speed - is the user's
 # own (25 Dec 2026). What is left of the plans goes after the user's message (`plans_left`).
 TEAM_PROMPT = (
-    "Choose the model of each sub-agent from the list below: first the quality its job needs, "
-    "then what is left of the model's plan, then speed; at equal quality, one on a plan before "
-    "one paid per token. Where you can, have work checked by another company's model than wrote "
-    "it. The user's word on a model counts before what was measured here. A model the user names "
-    "always comes first; a role whose model the user chose keeps it unless they name another "
-    "here. In why, say what in this job made you choose it."
+    "For each sub-agent choose the model, and with it how hard it thinks (effort), from the list "
+    "below: first the quality its job needs, then what is left of the plan, then speed; at equal "
+    "quality, a plan before one paid per token. A model the user names comes first, then their "
+    "notes, then what was measured here. In why, say what in this job decided it. Work that came "
+    "out badly goes back to the same agent once; if that does not mend it, to a stronger model, "
+    "and say why. Important work may be checked by a different model than wrote it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder

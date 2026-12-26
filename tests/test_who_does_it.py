@@ -6,12 +6,11 @@ from datetime import timedelta
 import pytest
 
 from app.agent.context_mixin import TEAM_PROMPT
-from tests.kept_helpers import patch_role
 from tests.test_chat_flow import text
 from tests.test_provider_limits_picks import reading
 from tests.test_spawn import begin, call, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
-from tests.test_tier_scenarios import WHY, tiered
+from tests.test_tier_scenarios import WHY
 
 pytestmark = pytest.mark.no_po
 
@@ -40,7 +39,7 @@ def test_the_models_are_in_the_instructions_and_what_is_left_after_the_users_mes
     first, second = default.calls[0], default.calls[1]
     system = first[0]["content"]
     assert TEAM_PROMPT + "\n\nModels for sub-agents, by provider" in system
-    assert '- "Codex" (Codex CLI' in system and "left, read" not in system
+    assert '- "Codex" (' in system and "left, read" not in system
     left = (
         "\n\n(KOLONİ: What is left of the plans your sub-agents' models run on: Codex: 60% of its "
         "5 hours, 93% of its week, 75% of its seven_day_opus left, read 5 min ago.)"

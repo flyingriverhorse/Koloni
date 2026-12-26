@@ -485,20 +485,19 @@ def spawn_schema(roles, team=()) -> dict:
         }
         properties["model"] = {
             "type": "string",
-            "description": "The model you choose, of that provider's there. Left out, the "
-            "provider's default model is used.",
+            "description": "The model you choose, by its name there.",
         }
         properties["why"] = {
             "type": "string",
-            "description": "Why this model, tier or effort for this job: one sentence, at most "
-            "300 characters. The user reads it in the chat.",
+            "description": "Why this model and effort for this job: one sentence, at most 300 "
+            "characters. The user reads it in the chat.",
         }
         properties["tier"] = {
             "type": "string",
             "enum": list(TIERS),
-            "description": "Instead of a model: the first of this tier that has room, within "
-            "the role's range (fast to strongest unless its line says otherwise). With neither: "
-            "balanced.",
+            "description": "Only where you name no model: the first of the user's reserve order "
+            "of this tier is taken, within the role's range (any unless its line says "
+            "otherwise). With neither: balanced.",
         }
     else:
         # (The reason for a level the opener picks, on the sub-agent's record.)
