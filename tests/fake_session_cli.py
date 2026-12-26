@@ -67,6 +67,7 @@ record = {
     "pid": os.getpid(),
     "results": [],
     "env_tool_wait": os.environ.get("MCP_TOOL_TIMEOUT"),
+    "env_descriptions": os.environ.get("CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH"),
     "files": sorted(f.name for f in cwd.iterdir()),
     # Where it was pointed, whether with KOLONİ's stand-in token, and which keys it got.
     "sign_in": {

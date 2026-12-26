@@ -108,13 +108,13 @@ def spawns(snap):
 
 def test_a_message_that_says_candidates_in_words_starts_none(make_client, wait_run, project_dir):
     """Words alone never start candidates: only the field of the app's own page does - no
-    wish held, and spawn_agent says nothing of one."""
+    wish held, and the Orchestrator is told of none."""
     client, model = make_client({"Lead": [text("done")]})
     cid = chat(client, project_dir)
     run_id = sent(client, cid, "/candidates 2 x")
     wait_run(client, cid, run_id)
     assert not chat_candidates._wishes(client.app.state.runner)
-    assert "the user asked for" not in offered(model)[0][1]
+    assert "for this answer only" not in str(model.calls[0])
 
 
 # --- the user's number is kept -------------------------------------------------------------

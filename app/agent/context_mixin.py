@@ -553,6 +553,7 @@ class _Said:
     run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
+    wish: str = ""  # after the first of them, "" once said (`_wish_told`)
     opens: dict[str, str] = field(default_factory=dict)  # each turn's first row
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
@@ -1206,6 +1207,7 @@ class ContextMixin:
             notes_of,
             run_of=run_of,
             to_say=to_say,
+            wish="" if quiet else self._wish_told(ctx, has),
             opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
@@ -1213,6 +1215,7 @@ class ContextMixin:
             h, rows, calls, records, nudged, started_by, speech, carried
         )
         self._history_walk_end(h, records, nudged, turn_before)
+        messages[0]["content"] += h.wish  # (nobody wrote in this turn)
         self._history_now(h, quiet)
         if first:
             self._handed[ctx.agent_id] = (
@@ -1613,7 +1616,8 @@ class ContextMixin:
     def _history_nudged(
         self: "AgentRunner", ctx: Ctx, answered: Sequence[Row], rows: Sequence[Message]
     ) -> dict[str | None, list[str]]:
-        """What is said after each message (its id; None: at the end)."""
+        """What is said after each message (its id; None: before this agent's first
+        answer, at the end while it has none)."""
         # What KOLONİ told it after an answer that was no end, where it was told.
         nudged: dict[str | None, list[str]] = {}
         for at, words in self._nudges.get(ctx.agent_id, ()):
@@ -1660,6 +1664,12 @@ class ContextMixin:
             messages.extend({"role": "user", "content": words} for words in nudged.pop(before, ()))
             if turn_before not in (None, row.run_id) and (said := records.get(turn_before)):  # pyrefly: ignore[bad-argument-type]  # (None tested first)
                 messages.append(_Record(role="user", content=said))
+            if (row.agent_id, row.role) == (ctx.agent_id, "assistant"):
+                # (Told before its first answer: left at the end, it would be the newest word at
+                # every step.)
+                messages.extend(
+                    {"role": "user", "content": words} for words in nudged.pop(None, ())
+                )
             before, turn_before = row.id, row.run_id
             made = calls.get(row.id, [])
             self._history_take_up(h, row.agent_id)
@@ -1778,7 +1788,8 @@ class ContextMixin:
         if row.role == "user" and len(messages) > before:
             messages[-1] = words = _ById(messages[-1])
             if row.run_id == ctx.run_id:
-                words["content"] += h.to_say
+                words["content"] += h.to_say + h.wish
+                h.wish = ""
             words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
@@ -1893,7 +1904,7 @@ class ContextMixin:
             }
         if turn_before not in (None, ctx.run_id) and (said := records.get(turn_before)):  # pyrefly: ignore[bad-argument-type]  # (None tested first)
             messages.append(_Record(role="user", content=said))
-        # (After its last message, or - one it never wrote - at the end.)
+        # (After its last message, or - before its first answer - at the end.)
         messages.extend(
             {"role": "user", "content": words} for told in nudged.values() for words in told
         )

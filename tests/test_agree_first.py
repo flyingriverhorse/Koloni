@@ -228,6 +228,83 @@ def test_every_cli_has_it_in_answer_to_the_users_words(chat, kind, native):  # n
         assert snap["runs"][-1]["plan"]["text"] == PLAN
 
 
+def test_a_change_asked_for_before_the_plan_in_the_same_step_waits_too(
+    make_client, wait_run, project_dir
+):
+    before = hello(project_dir)
+    write = call("write_file", {"path": "hello.py", "content": "x\n"}, "w")
+    look = call("read_file", {"path": "hello.py"}, "r")
+    client, _model = make_client(
+        [step(look, write, call("agree_first", CARD, "a")), text("On its card.")]
+    )
+    cid, run_id = begin(client, project_dir, content="a plan first", mode="full_access")
+    snap = wait_run(client, cid, run_id)
+    assert said_by(snap) == [("succeeded", ON_ITS_CARD)]
+    ((status, result),) = said_by(snap, "write_file")
+    assert status == "failed" and HELD in result, result
+    assert [status for status, _result in said_by(snap, "read_file")] == ["succeeded"]
+    assert hello(project_dir) == before
+
+
+@pytest.mark.parametrize(
+    ("kind", "native"), [("claude", False), ("codex", True), ("copilot", True), ("copilot", False)]
+)
+def test_what_a_cli_sends_before_its_plan_in_one_step_is_made(chat, kind, native):  # noqa: F811
+    """Each of its calls reaches KOLONİ alone, and is run as it comes: none is known to be before a
+    plan's. What comes after is held."""
+    way = "koloni" if kind == "codex" else "call"
+    chat.client.headers["Origin"] = OWN["Origin"]
+    note = [{way: "post_note", "args": {"text": one}} for one in ("before", "after")]
+    chat.stand.plan([note[0], {way: "agree_first", "args": CARD}, note[1], {"say": "x"}])
+    snap = chat("show me a plan first")
+    assert said_by(snap) == [("succeeded", ON_ITS_CARD)]
+    before, after = said_by(snap, "post_note")
+    assert before[0] == "succeeded" and after[0] != "succeeded" and HELD in after[1]
+
+
+def test_what_only_reads_goes_on_while_the_plan_waits(make_client, wait_run, project_dir):
+    ready(project_dir)
+    client, _model = make_client(
+        [
+            step(call("agree_first", CARD, "a")),
+            step(
+                call("command_output", {"id": "nope"}, "o"),
+                call("git", {"action": "status"}, "g1"),
+                call("git", {"action": "stage", "paths": ["hello.py"]}, "g2"),
+            ),
+            text("On its card."),
+        ]
+    )
+    cid, run_id = begin(client, project_dir, content="a plan first", mode="full_access")
+    snap = wait_run(client, cid, run_id)
+    ((_status, said),) = said_by(snap, "command_output")
+    assert HELD not in said  # (there is no such command: its own words)
+    status, stage = said_by(snap, "git")
+    assert status[0] == "succeeded", status
+    assert stage[0] != "succeeded" and HELD in stage[1]
+
+
+def test_nothing_that_writes_sends_or_starts_is_among_what_only_reads():
+    from app.agent.planning_mixin import GIT_READS, PLAN_READS
+    from app.teams.roles import DIAGRAM, WRITE
+
+    never = {*WRITE, *DIAGRAM, "run_command", "spawn_agent", "take_in", "remember", "post_note"}
+    never |= {"http_request", "browser_open", "browser_click", "browser_type", "message_agent"}
+    assert not PLAN_READS & (never | {"git", "stop_command", "start_server", "notify"})
+    assert {"status", "log", "pr_comments"} == GIT_READS
+
+
+def test_a_plan_that_is_refused_holds_nothing(make_client, wait_run, project_dir):
+    write = call("write_file", {"path": "new.txt", "content": "x\n"}, "w")
+    empty = call("agree_first", {"way": "plan", "plan": " "}, "a")
+    client, _model = make_client([step(write, empty), text("Done.")])
+    cid, run_id = begin(client, project_dir, content="write it", mode="full_access")
+    snap = wait_run(client, cid, run_id)
+    assert [status for status, _result in said_by(snap)] == ["failed"]
+    assert [status for status, _result in said_by(snap, "write_file")] == ["succeeded"]
+    assert (project_dir / "new.txt").exists()
+
+
 @pytest.mark.parametrize("mode", ["full_auto", "full_access"])
 def test_agree_first_itself_holds_a_clis_own_write(copilot_native, wait_run, project_dir, mode):  # noqa: F811
     before = hello(project_dir)

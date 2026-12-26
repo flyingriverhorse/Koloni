@@ -8506,6 +8506,11 @@ export interface components {
             tier: "note" | "fact" | "preference";
             /** Unattended */
             unattended: boolean;
+            /**
+             * Ways
+             * @default []
+             */
+            ways: components["schemas"]["MemoryWay"][];
         };
         /** MemoryPatch */
         MemoryPatch: {
@@ -8516,7 +8521,7 @@ export interface components {
         };
         /**
          * MemoryProof
-         * @description What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`).
+         * @description What KOLONİ has on record of the answer a sentence was learned in (`around.Around.proof`).
          */
         MemoryProof: {
             /** Exit Code */
@@ -8550,6 +8555,29 @@ export interface components {
             path: string;
             /** Start */
             start: number | null;
+        };
+        /**
+         * MemoryWay
+         * @description One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
+         *     sentence the Orchestrator kept of them, and none of it in the model's words.
+         */
+        MemoryWay: {
+            /** Branch */
+            branch: string | null;
+            /** Change */
+            change: string | null;
+            /** Name */
+            name: string;
+            /** Place */
+            place: number | null;
+            /** Round */
+            round: number;
+            /** Score */
+            score: number | null;
+            /** Tied */
+            tied: boolean;
+            /** Why */
+            why: string | null;
         };
         /**
          * MergeBranchOut

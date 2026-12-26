@@ -1,7 +1,7 @@
 """A CLI Orchestrator gets KOLONİ's tools over the bridge (MCP), built from the same schemas an API
-model is offered (`NativeMixin._native_work` → `_offered`): spawn_agent says what the user's wish asks
-in a turn whose message asked for candidates (`chat_candidates.told`), and in no other - as
-`background` is added per agent. No `ways`: each candidate is a spawn_agent call of its own."""
+model is offered (`NativeMixin._native_work` → `_offered`): spawn_agent is the same in a turn whose
+message asked for candidates - what the wish asks is said in the answer (`_wish_told`), to its
+Orchestrator alone. No `ways`: each candidate is a spawn_agent call of its own."""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -38,7 +38,7 @@ def held_lead(client, cid, run_id):
 
 
 @needs_git
-def test_the_bridge_carries_the_wish_in_a_wish_turn_and_not_otherwise(
+def test_the_wish_is_told_to_its_orchestrator_alone_and_leaves_the_bridge_as_it_is(
     make_client, wait_run, project_dir
 ):
     plain_gate, wish_gate = Gate(), Gate()
@@ -49,18 +49,19 @@ def test_the_bridge_carries_the_wish_in_a_wish_turn_and_not_otherwise(
     cid = chat(client, project_dir)
     plain = sent(client, cid, "/candidates 2 in words only")
     plain_gate.wait_partial()
-    properties, description = bridged(runner, held_lead(client, cid, plain))
-    assert "ways" not in properties and "the user asked for" not in description
+    before = bridged(runner, held_lead(client, cid, plain))
+    assert runner._wish_told(held_lead(client, cid, plain), {"spawn_agent"}) == ""
     plain_gate.release()
     wait_run(client, cid, plain)
     wish = sent(client, cid, wish={"kind": "candidates", "most": 2})
     wish_gate.wait_partial()
     lead = held_lead(client, cid, wish)
-    properties, description = bridged(runner, lead)
-    assert "ways" not in properties
-    assert "the user asked for /candidates in this message" in description, description
-    # Never to one under it, nor in an answer.
-    assert "the user asked for" not in bridged(runner, replace(lead, depth=1))[1]
-    assert "the user asked for" not in bridged(runner, replace(lead, answering=True))[1]
+    assert bridged(runner, lead) == before and "ways" not in before[0]
+    told = runner._wish_told(lead, {"spawn_agent"})
+    assert "the user asked for /candidates in this message" in told, told
+    # Never to one under it, nor in an answer, nor where it has no spawn_agent.
+    assert runner._wish_told(replace(lead, depth=1), {"spawn_agent"}) == ""
+    assert runner._wish_told(replace(lead, answering=True), {"spawn_agent"}) == ""
+    assert runner._wish_told(lead, set()) == ""
     wish_gate.release()
     wait_run(client, cid, wish)

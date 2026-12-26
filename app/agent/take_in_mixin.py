@@ -762,8 +762,6 @@ class TakeInMixin(TakeInWaysMixin):
         _applied, payloads = self._kept_closed(
             ctx, merge_id, how, files, list(files), False, look["files"]
         )
-        if done["state"] == on_top.PUT_IN:
-            self._undo_knows(merge_id, payloads)
         self._kept_said(ctx, payloads)
         return True
 
