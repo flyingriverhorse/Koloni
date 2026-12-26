@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
@@ -124,3 +125,55 @@ test('Stop keeps the work: what each Coder changed is committed on its branch an
     await expect(discard).toHaveCount(left - 1, { timeout: 15_000 })
   }
 })
+
+for (const theme of ['light', 'dark'] as const)
+  test(`K48 (${theme}): work goes in beside your uncommitted change with no commit, and Undo gives your file back`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+    const big = () => readFileSync(path.join(root, 'big.txt'), 'utf8')
+    // Your own file, not committed: the Coder's branch begins with it in, and a merge waits for it.
+    writeFileSync(path.join(root, 'big.txt'), 'mine\n')
+    const head = git('rev-parse', 'HEAD')
+    const cid = await openFreshConversation(page, { root })
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
+    await page.getByLabel('Message', { exact: true }).fill('a coder on the large file')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
+      timeout: 15_000,
+    })
+    await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 15_000 })
+    const why = chat.getByRole('note', { name: 'Not merged yet' })
+    await expect(why).toContainText('Or press Put in uncommitted')
+    expect((await why.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `k48-offered-${theme}`)
+    await chat.getByRole('button', { name: 'Put in uncommitted' }).click()
+
+    const put = chat.getByRole('group', { name: "Coder's changes, put in uncommitted" })
+    await expect(put).toBeVisible({ timeout: 15_000 })
+    expect(big()).toBe('line\n'.repeat(301))
+    expect(git('rev-parse', 'HEAD')).toBe(head)
+    expect(git('status', '--porcelain', '--', 'big.txt')).toBe('?? big.txt\n')
+    expect((await put.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `k48-put-in-${theme}`)
+
+    // The record is KOLONİ's, not the page's.
+    await page.reload()
+    const undo = chat.getByRole('button', { name: 'Undo', exact: true })
+    // Saved over since: refused, and the folder it names is read whole in the chat's width.
+    writeFileSync(path.join(root, 'big.txt'), 'saved since\n')
+    await undo.click()
+    const refused = chat.getByRole('alert')
+    await expect(refused).toContainText('held before is in', { timeout: 15_000 })
+    expect(await refused.evaluate(one => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0)
+    await shot(page, `k48-undo-refused-${theme}`)
+    writeFileSync(path.join(root, 'big.txt'), 'line\n'.repeat(301))
+    await undo.click()
+    await expect(chat.getByRole('note', { name: 'Taken back out' })).toBeVisible({ timeout: 15_000 })
+    expect(big()).toBe('mine\n')
+    await shot(page, `k48-undone-${theme}`)
+    await discarded(chat)
+    expect(big()).toBe('mine\n')
+  })
