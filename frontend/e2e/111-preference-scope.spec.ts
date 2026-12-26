@@ -50,6 +50,7 @@ test('a wish for this project alone is kept by itself: the chat says so with Und
   await expect(line).toContainText(HERE, { timeout: 15_000 })
   await expect(page.getByRole('region', { name: 'Suggested by the Orchestrator' })).toHaveCount(0)
   await memory.click()
+  await page.getByRole('tab', { name: /^Your rules/ }).click()
   await expect(rules).toContainText('added by itself: not counted where KOLONİ decides')
   expect(rulesFile()).toBe(before)
   await rules.getByRole('button', { name: 'Keep as mine' }).click()
@@ -66,6 +67,7 @@ test('a wish for this project alone is kept by itself: the chat says so with Und
   await line.getByRole('button', { name: 'Undo' }).click()
   await expect(line).toContainText('undone')
   await memory.click()
+  await page.getByRole('tab', { name: /^Your rules/ }).click()
   await expect(rules).toHaveCount(0)
 })
 
@@ -98,6 +100,7 @@ test('with Ask me first a wish heard for this project waits on its card: This pr
 
   // The Memory page lists each kept line under its box, with where it came from, Move and Remove.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Memory', exact: true }).click()
+  await page.getByRole('tab', { name: /^Your rules/ }).click()
   const rules = page.getByRole('group', { name: 'Kept from your words for this project' })
   const preferences = page.getByRole('group', { name: 'Kept from your words for every project' })
   await expect(rules).toContainText(RULE)

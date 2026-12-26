@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useConfirm } from '../shell/Confirm'
 import { spaced } from './memoryText'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 
@@ -15,7 +14,7 @@ const EXAMPLE: Record<Told, string> = {
 interface RulesProps {
   rules: string | null
   onSave: (rules: string) => Promise<void>
-  /** The same box for your preferences (22b): one text for every project - and (0.1.10) for the Project notes. */
+  /** The same box for your preferences (22b), one text for every project, and for the Project notes. */
   what?: Told
 }
 
@@ -67,7 +66,7 @@ export function RulesBox({ rules, onSave, what = 'rules' }: RulesProps) {
         <textarea
           id={`memory-${what}`}
           className="input"
-          rows={5}
+          rows={Math.min(12, Math.max(2, draft.split('\n').length + 1))}
           maxLength={MOST[what]}
           value={draft}
           placeholder={EXAMPLE[what]}
@@ -91,23 +90,6 @@ export function RulesBox({ rules, onSave, what = 'rules' }: RulesProps) {
   )
 }
 
-/**
- * 0.1.10: the rules' second box - the Project notes, a line each, yours; the Orchestrator is given them every turn as notes, never as your rules.
- */
-export function ProjectNotes({ text, onSave }: { text?: string | null; onSave: (text: string) => Promise<void> }) {
-  return (
-    <>
-      <p className="muted memory-hint">
-        Project notes: what is worth knowing about this project, a line each. The Orchestrator is given them each time
-        it answers, as notes: not as your instructions, and never in the folder’s rules.md. They hold 4 000 characters
-        at most.
-      </p>
-      {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
-      <RulesBox key={text ?? ''} rules={text ?? null} what="notes" onSave={onSave} />
-    </>
-  )
-}
-
 export interface NewFact {
   text: string
   about: string | null
@@ -118,40 +100,26 @@ export interface NewFact {
 
 const lineOf = (typed: string): number | null => (typed.trim() ? Number(typed) : null)
 
-/**
- * A fact in your own words, straight into the core; with file lines it rests on those. `from`:
- * the words and subject it starts with (a note made a fact) - never the note's file, which it
- * does not rest on.
- */
+/** A sentence in your own words; with file lines it rests on those, and is out of effect once they change. */
 export function WriteBox({
+  room,
   onWrite,
-  from,
+  onDone,
 }: {
+  room: string
   onWrite: (fact: NewFact) => Promise<void>
-  from?: { text: string; about: string; n: number }
+  onDone: () => void
 }) {
   const { busy, error, ask } = useAsk()
-  const confirm = useConfirm()
-  const [text, setText] = useState(from?.text ?? '')
-  const [about, setAbout] = useState(from?.about ?? '')
+  const [text, setText] = useState('')
+  const [about, setAbout] = useState('')
   const [file, setFile] = useState('')
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
-  // Another note made a fact while the box is open: filled at once if it is empty; what you typed is not lost unasked.
-  const [filled, setFilled] = useState(from?.n)
-  if (from && from.n !== filled) {
-    setFilled(from.n)
-    const fill = () => {
-      for (const clear of [setFile, setFirst, setLast]) clear('')
-      setText(from.text)
-      setAbout(from.about)
-    }
-    if (text.trim() && text !== from.text) confirm.ask('Replace what you typed with the note’s words?', 'Replace', fill)
-    else fill()
-  }
   return (
     <form
       className="memory-form"
+      aria-label="Add a sentence"
       onSubmit={event => {
         event.preventDefault()
         const fact: NewFact = {
@@ -161,16 +129,15 @@ export function WriteBox({
           start_line: lineOf(first),
           end_line: lineOf(last),
         }
-        void ask(() => onWrite(fact)).then(done => {
-          if (done) for (const clear of [setText, setAbout, setFile, setFirst, setLast]) clear('')
-        })
+        void ask(() => onWrite(fact)).then(done => done && onDone())
       }}
     >
-      <div className="memory-row memory-add">
+      <div className="memory-row">
         <div className="field memory-grow">
-          <label htmlFor="new-fact">Fact</label>
+          <label htmlFor="new-fact">Sentence</label>
           <input
             id="new-fact"
+            autoFocus
             className="input"
             maxLength={MAX_TEXT}
             value={text}
@@ -178,35 +145,28 @@ export function WriteBox({
             onChange={e => setText(e.target.value)}
           />
         </div>
-        <button type="submit" className="btn btn-small btn-primary" disabled={busy || !text.trim()}>
-          Add to the core
-        </button>
-        <span className="mono muted memory-count">
-          {text.length} / {MAX_TEXT}
-        </span>
+        <div className="field memory-subject">
+          <label htmlFor="new-about">Subject</label>
+          <input
+            id="new-about"
+            className="input"
+            maxLength={MAX_ABOUT}
+            value={about}
+            placeholder="A word or two: it stands in its cell"
+            onChange={e => setAbout(e.target.value)}
+          />
+        </div>
       </div>
-      {/* (Open when it starts with a subject: what is filled in is in sight.) */}
-      <details className="more" open={Boolean(from?.about)}>
-        <summary>Subject, file and lines</summary>
+      <details className="more">
+        <summary>It rests on lines of a file</summary>
         <div className="memory-row">
-          <div className="field memory-grow">
-            <label htmlFor="new-about">Subject</label>
-            <input
-              id="new-about"
-              className="input"
-              maxLength={MAX_ABOUT}
-              value={about}
-              placeholder="What it is about; with none it is only found by looking it up"
-              onChange={e => setAbout(e.target.value)}
-            />
-          </div>
           <div className="field memory-grow">
             <label htmlFor="new-file">File</label>
             <input
               id="new-file"
               className="input mono"
               value={file}
-              placeholder="Optional; a path in the project"
+              placeholder="A path in the project"
               onChange={e => setFile(e.target.value)}
             />
           </div>
@@ -234,11 +194,20 @@ export function WriteBox({
           </div>
         </div>
         <p className="muted memory-hint">
-          With a file and lines, the fact is given to agents only while those lines read as they do now. Without them it
-          is kept as your own words, with no source.
+          Agents are given it at their start only while those lines read as they do now.
         </p>
       </details>
-      {confirm.shown()}
+      <div className="memory-actions">
+        <button type="submit" className="btn btn-small btn-primary" disabled={busy || !text.trim()}>
+          Add
+        </button>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={onDone}>
+          Cancel
+        </button>
+        <span className="muted memory-hint">
+          It takes the place of your sentence on the same subject. Yours in all: {room}.
+        </span>
+      </div>
       {error && (
         <div role="alert" className="alert">
           {error}

@@ -99,7 +99,7 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Knowledge**
 : Reading you hand to agents: a docs site, files, a repository or a topic, read once and turned into a short guide. A role
-  uses it only if you give it to the role. It is the Memory page's second part. See
+  uses it only if you give it to the role. It is on the Memory page's **Sources** tab. See
   [Sources to look things up in](../knowledge.md).
 
 ## Work over time

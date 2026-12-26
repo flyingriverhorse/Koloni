@@ -132,7 +132,6 @@ AUTO_NOTE = {
     "noted_by": BY,
     "agent_id": None,
     "status": "active",
-    "wants_core": False,
     "unattended": False,
 }
 AUTO_PREFERENCE = {

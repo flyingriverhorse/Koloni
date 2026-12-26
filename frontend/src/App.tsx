@@ -872,7 +872,9 @@ export function App() {
         onSavePreferences={useApp.getState().savePreferences}
         onAddPreference={useApp.getState().addPreference}
         onReload={useApp.getState().loadMemory}
+        onOlder={useApp.getState().showOlderMemory}
         onSearch={useApp.getState().searchMemory}
+        onOpenChat={id => void openChat(id)}
         onExport={projectId ? () => download('GET', `/projects/${projectId}/memory/export`) : undefined}
       />
     )

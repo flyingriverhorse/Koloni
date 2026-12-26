@@ -1,13 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, onTestFinished, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { memoryRecord, projectMemory } from '../test-fixtures'
 import { MemoryPage } from './MemoryPage'
 import { leftHow, moment, whoWhen } from './memoryText'
 
 const handlers = () => ({
-  onApprove: vi.fn().mockResolvedValue(undefined),
   onReject: vi.fn().mockResolvedValue(undefined),
   onRestore: vi.fn().mockResolvedValue(undefined),
   onConfirm: vi.fn().mockResolvedValue(undefined),
@@ -18,6 +17,7 @@ const handlers = () => ({
   onSavePreferences: vi.fn().mockResolvedValue(undefined),
   onAddPreference: vi.fn().mockResolvedValue(undefined),
   onReload: vi.fn().mockResolvedValue(undefined),
+  onOlder: vi.fn().mockResolvedValue(undefined),
 })
 
 const auto = memoryRecord('a1', {
@@ -29,13 +29,8 @@ const auto = memoryRecord('a1', {
   about: 'start',
 })
 
-const BOX = 'Search everything this project remembers'
+const BOX = 'Search what KOLONİ knows here'
 const search = () => screen.getByRole('region', { name: 'Search' })
-/** The journal's area (0.1.10: beside the core, no tab). */
-async function notes() {
-  return screen.getByRole('region', { name: 'Notes' })
-}
-
 test('a note made by itself is signed as the summariser’s, with the model that made it', async () => {
   expect(whoWhen(auto)).toMatch(/^noted by KOLONİ’s summariser \(Fast · quick\) from what was said on a message · /)
   expect(whoWhen({ ...auto, noted_by: null })).toMatch(/summariser \(not on record\)/)
@@ -44,7 +39,8 @@ test('a note made by itself is signed as the summariser’s, with the model that
     'replaced by a newer note of KOLONİ’s summariser',
   )
   render(<MemoryPage memory={projectMemory({ journal: [auto] })} {...handlers()} />)
-  expect(within(await notes()).getByRole('article')).toHaveTextContent('noted by KOLONİ’s summariser (Fast · quick)')
+  await userEvent.click(screen.getByRole('button', { name: auto.text, expanded: false }))
+  expect(screen.getByRole('listitem')).toHaveTextContent('Written byFast · quick')
 })
 
 test('a newer search is never overwritten by an older one’s answer, and the answer is announced', async () => {
@@ -97,12 +93,11 @@ test('Enter searches deeper, as an agent’s recall does: the memory, and what e
     ],
   })
   render(<MemoryPage memory={projectMemory()} {...handlers()} onSearch={onSearch} />)
-  // what it looks in, behind its "?"
-  expect(search()).toHaveTextContent('never what a tool returned')
-  expect(within(search()).getByRole('button', { name: 'Search deeper' })).toBeDisabled()
   expect(screen.getByRole('search')).toBeInTheDocument()
   await userEvent.type(screen.getByLabelText(BOX), '  greeting  {Enter}')
   expect(onSearch).toHaveBeenCalledWith('greeting')
+  // what it looks in, behind its "?"
+  expect(search()).toHaveTextContent('never what a tool returned')
   const memory = await within(search()).findByRole('list', { name: 'What an agent would find in the memory' })
   expect(memory).toHaveTextContent('hello.py prints the greeting at start.')
   const said = within(within(search()).getByRole('list', { name: 'In earlier messages' })).getAllByRole('listitem')
@@ -117,8 +112,8 @@ test('without a deeper search, the box still sifts the page, and Enter does noth
   render(<MemoryPage memory={projectMemory({ journal: [auto] })} {...handlers()} />)
   expect(screen.queryByRole('button', { name: 'Search deeper' })).toBeNull()
   await userEvent.type(screen.getByLabelText(BOX), 'greeting{Enter}')
-  expect(within(search()).getByRole('status')).toHaveTextContent('1 on this page has “greeting”.')
-  expect(within(search()).getByRole('status')).not.toHaveTextContent('Enter searches deeper')
+  expect(within(search()).getByRole('status')).toHaveTextContent('1 sentence has “greeting”')
+  expect(screen.queryByRole('button', { name: 'Search deeper' })).toBeNull()
 })
 
 test('a closed backlog task and a trigger’s turn are said as what they are, with no empty part (B-329)', async () => {
@@ -175,26 +170,20 @@ test('a search that finds nothing says so for each part, and one that fails says
   expect(await within(search()).findByRole('alert')).toHaveTextContent('the database is locked')
 })
 
-test('come from Ctrl+K, the search box is scrolled into sight, has the focus and searches the words deeper; opened on its own, nothing is scrolled', async () => {
-  const scrolled = vi.fn()
-  // (jsdom lays nothing out and has no scrollIntoView: this one only says it was asked for.)
-  Element.prototype.scrollIntoView = scrolled
-  onTestFinished(() => {
-    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
-  })
+test('come from Ctrl+K, the search box has the focus and searches the words deeper, each time; opened on its own, it does not', async () => {
   const onSearch = vi.fn().mockResolvedValue({ memory: [], turns: [] })
-  const { unmount } = render(<MemoryPage memory={projectMemory()} {...handlers()} onSearch={onSearch} />)
-  expect(scrolled).not.toHaveBeenCalled()
-  unmount()
-  render(
-    <MemoryPage memory={projectMemory()} {...handlers()} onSearch={onSearch} searchFor={{ words: 'greeting', n: 1 }} />,
-  )
-  expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: 'start' })
-  expect(scrolled.mock.contexts[0]).toBe(screen.getByRole('search'))
+  const props = { memory: projectMemory(), ...handlers(), onSearch }
+  const { rerender } = render(<MemoryPage {...props} />)
+  expect(screen.getByLabelText(BOX)).not.toHaveFocus()
+  rerender(<MemoryPage {...props} searchFor={{ words: 'greeting', n: 1 }} />)
   expect(screen.getByLabelText(BOX)).toHaveFocus()
   expect(screen.getByLabelText(BOX)).toHaveValue('greeting')
   expect(onSearch).toHaveBeenCalledWith('greeting')
   expect(await screen.findByText('Nothing on record speaks to “greeting”.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('tab', { name: 'Your rules' }))
+  rerender(<MemoryPage {...props} searchFor={{ words: 'port', n: 2 }} />)
+  expect(screen.getByLabelText(BOX)).toHaveFocus()
+  expect(await screen.findByText('Nothing on record speaks to “port”.')).toBeVisible()
 })
 
 // --- 22c: another project's memory ---------------------------------------------------------
@@ -243,7 +232,7 @@ test('what a linked project holds is its own group, tagged with the project and 
   expect(search()).not.toHaveTextContent('by meaning')
 })
 
-test('the status line is empty until words are typed, then says what the page has and that Enter searches deeper; what only another project said is its own group', async () => {
+test('the status line is empty until words are typed, then says how many sentences have them; what only another project said is its own group', async () => {
   const onSearch = vi.fn().mockResolvedValue({
     memory: [],
     turns: [
@@ -261,9 +250,7 @@ test('the status line is empty until words are typed, then says what the page ha
   render(<MemoryPage memory={projectMemory()} {...handlers()} onSearch={onSearch} />)
   expect(within(search()).getByRole('status')).toBeEmptyDOMElement()
   await userEvent.type(screen.getByLabelText(BOX), 'thrice{Enter}')
-  expect(within(search()).getByRole('status')).toHaveTextContent(
-    /^Nothing on this page has “thrice”\. Enter searches deeper\.$/,
-  )
+  expect(within(search()).getByRole('status')).toHaveTextContent(/^0 sentences have “thrice”$/)
   const linked = within(await within(search()).findByRole('list', { name: 'In linked projects' })).getAllByRole(
     'listitem',
   )

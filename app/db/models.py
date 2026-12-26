@@ -1009,8 +1009,6 @@ class Memory(Base):
     status: Mapped[str] = mapped_column(String(12), default="active")
     # The record this one took the place of.
     supersedes_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # Until 0.2.3: put forward for the user's yes. Read by nothing.
-    wants_core: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # "user" | "agent" | "auto" (a newer note made by itself took an older one's place)
     decided_by: Mapped[str | None] = mapped_column(String(8), default=None)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
@@ -1241,36 +1239,6 @@ class ProjectKnowledge(Base):
     # Agents using it may search the web while answering, where its guide has no answer.
     search_web: Mapped[bool | None] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
-
-
-class NotesOffer(Base):
-    """What turns found for a project's Project notes, until 0.2.0 offered on a card under a turn
-    ("Add to Project notes?"). No longer written nor read since 0.2.0: the rows stay, and a
-    chat's or project's delete still reaches them (`conversations._delete_for_good`)."""
-
-    __tablename__ = "notes_offers"
-    __table_args__ = (
-        # One waits in a project at a time.
-        Index(
-            "uq_notes_offers_waiting",
-            "project_id",
-            unique=True,
-            sqlite_where=text("status = 'waiting'"),
-        ),
-    )
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
-    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
-    # The chat and turn whose card shows it; None: only turns nobody watched added to it yet, or
-    # its chat was deleted (by id alone, no foreign key: the project's offer outlives the chat).
-    conversation_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
-    run_id: Mapped[str | None] = mapped_column(String(32), default=None)
-    # [{"line", "text", "source"}]: `line` on the card, `text` the note's page.
-    items: Mapped[list] = mapped_column(JSON)
-    # "waiting" | "added" | "discarded"; the user's word on it, as said.
-    status: Mapped[str] = mapped_column(String(10), default="waiting")
-    answer: Mapped[str | None] = mapped_column(Text, default=None)
-    created_at: Mapped[datetime] = mapped_column(default=now)
-    decided_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
 class Skill(Base):

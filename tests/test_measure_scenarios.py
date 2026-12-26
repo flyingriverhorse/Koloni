@@ -310,10 +310,9 @@ def test_what_waits_in_memory_and_on_the_to_do_list_is_said_with_its_words():
         {**task, "status": "review", "not_in": True},
         {**task, "pending": {"title": "Do that"}},
     ]
-    memory = {"suggestions": [{"text": "No emojis"}], "proposals": [{"text": "Port 8123"}]}
+    memory = {"suggestions": [{"text": "No emojis"}]}
     assert measure.waiting_in_project(memory, tasks) == [
         ("a preference to keep", "No emojis"),
-        ("a note to keep", "Port 8123"),
         ("a task to add", "Do it"),
         ("a task to call done", "Do it"),
         ("a task's change", "Do it"),

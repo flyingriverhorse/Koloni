@@ -440,6 +440,15 @@ def preferences_with(session: Session, line: str) -> str:
     return kept.check_rules("\n".join(filter(None, [held, line])), "preferences") or ""
 
 
+def held(session: Session, project: Project, line: str) -> bool:
+    """Whether agents here are given this very line already: in your preferences, this project's
+    rules, or a wish kept for it - whatever the case, spacing and the marks at its end."""
+    key = lambda one: kept._folded(kept.text_key(one))  # noqa: E731
+    texts = [kept.preferences(session) or "", project.rules or ""]
+    texts += [one.text for one in here(session, project.id)]
+    return key(line) in {key(one) for text in texts for one in text.splitlines()}
+
+
 def add_to_rules(session: Session, project: Project, record: Memory) -> Memory:
     """The user's This project on a suggestion's card (`project` is the record's): its line into
     the project's rules - only one `by_click` lets in. Committed."""
