@@ -391,6 +391,14 @@ test('a tab keeps its words whole and inside it - waits, Full access, the chatâ€
   await other.hover()
   await expect(close).toBeVisible()
   await shot(page, 'bar-tab-close')
+  // (its words, the Ã— and the count of folders read in both themes)
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    const pieces = await page.locator('.open-chats').evaluate(contrasts)
+    expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+    if (dark) await shot(page, 'bar-tab-close-dark')
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
   expect((await other.boundingBox())!.width).toBe(wide)
   await page.mouse.move(700, 600)
   await expect(close).toBeHidden()
