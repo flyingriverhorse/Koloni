@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
+import { planParts, planSteps, unlisted } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -120,4 +121,262 @@ test('decided, the card stays on the record with what was decided', () => {
     />,
   )
   expect(screen.getByRole('note')).toHaveTextContent('Plan approved')
+})
+
+const FOUR = `Here is the plan.
+
+1. **Read the settings page** — settings.css, theme.ts
+2. Add the dark colours
+3. Write \`tests\` for it - three of them
+4. Check it in the browser
+
+Files: settings.css. Risks: none.`
+
+const four = run('p', 'completed', {
+  plan_turn: true,
+  plan: { text: FOUR, status: 'proposed', model_id: 'm', strongest: false },
+})
+
+test('the steps of a plan are checkboxes, all checked; what is taken out and added goes with Approve, the plan whole', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  const boxes = screen.getAllByRole('checkbox')
+  expect(boxes).toHaveLength(4)
+  for (const box of boxes) expect(box).toBeChecked()
+  expect(boxes[0]).toHaveAccessibleName(/^Read the settings page\s*settings.css, theme.ts$/)
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Check it in the browser' }))
+  expect(screen.getByRole('button', { name: 'Approve 3 of 4 steps' })).toBeEnabled()
+
+  const add = screen.getByRole('textbox', { name: 'Add to the plan' })
+  expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+  await userEvent.type(add, 'look at the phone too{Enter}')
+  expect(add).toHaveValue('')
+  expect(screen.getByRole('checkbox', { name: /^look at the phone too\s*added by you$/ })).toBeChecked()
+  await userEvent.type(add, 'and Safari')
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: /and Safari/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve 4 of 6 steps' }))
+  expect(onDecide).toHaveBeenCalledWith(
+    'approve',
+    `${FOUR}
+
+Do not do these steps - the user left them out:
+- 4. Check it in the browser
+
+The user added, in their own words:
+- look at the phone too`,
+  )
+})
+
+test('checked again, the plan goes as proposed; with none left there is nothing to approve', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box)
+  expect(screen.getByRole('button', { name: 'Choose a step' })).toBeDisabled()
+  // (words typed and not yet added are something to approve; none of the plan's steps is)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Add to the plan' }), 'x')
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Add to the plan' }))
+  for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box)
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  expect(onDecide).toHaveBeenCalledWith('approve', undefined)
+})
+
+test('a line typed and not added still goes with Approve; Edit starts from what was chosen', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Add to the plan' }), 'look at Safari')
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  const text = `${FOUR}\n\nThe user added, in their own words:\n- look at Safari`
+  expect(onDecide).toHaveBeenCalledWith('approve', text)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(text)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+test.each([
+  ['a plan turn', true],
+  ['asked for in words', false],
+])('%s: without its answer (Work) the card holds the plan, folded where its steps are shown', (_, plan_turn) => {
+  const { rerender } = render(<PlanCard alone run={{ ...four, plan_turn }} onDecide={vi.fn()} />)
+  const plan = () => screen.getByText('The plan').closest('details')
+  expect(plan()).not.toHaveAttribute('open')
+  expect(plan()).toHaveTextContent('Risks: none.')
+  expect(screen.getAllByText(/Risks: none/)).toHaveLength(1)
+  rerender(
+    <PlanCard
+      alone
+      key="b"
+      run={{ ...four, plan_turn, plan: { ...four.plan!, text: 'I read it.' } }}
+      onDecide={vi.fn()}
+    />,
+  )
+  expect(plan()).toHaveAttribute('open')
+  expect(screen.getByText('I read it.')).toBeVisible()
+  rerender(<PlanCard key="c" run={{ ...four, plan_turn: true }} onDecide={vi.fn()} />)
+  expect(screen.queryByText('The plan')).toBeNull() // (in the chat it stands above, as the answer)
+})
+
+test('a plan gone stale has no steps to choose', () => {
+  render(<PlanCard run={four} stale onDecide={vi.fn()} />)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+const titles = (text: string) => planSteps(text)?.map(step => step.title) ?? null
+
+test('steps are read as bold lines and plain ones; headings, sub-points and code are none', () => {
+  expect(titles('Step 1: Read it\n- a.py\nStep 2: Mend it')).toEqual(['Read it', 'Mend it'])
+  expect(titles('## 1. Goal\nShip it\n## 2. Work\n1. Read it\n2. Mend it')).toEqual(['Read it', 'Mend it'])
+  expect(titles('## Step 1: Move it\n- a.py\n## Step 2: Delete the old table')).toEqual([
+    'Move it',
+    'Delete the old table',
+  ])
+  expect(titles('### **Step 1: Read it**\n### Step 2 — Mend it')).toEqual(['Read it', 'Mend it'])
+  expect(titles('**1. Read it** — a.py\n**2. Mend it**')).toEqual(['Read it', 'Mend it'])
+  expect(titles('1) Read it\n   1. all of it\n```\n1. not this\n```\n2) Mend it')).toEqual(['Read it', 'Mend it'])
+})
+
+test.each([
+  ['**Do not** delete the tables', 'Do not delete the tables', ''],
+  ['**Read it:** all of it', 'Read it', 'all of it'],
+  ['**Read it** — `a.py`', 'Read it', 'a.py'],
+  ['Mend app/__init__.py and src/**/*.ts', 'Mend app/__init__.py and src/**/*.ts', ''],
+  ['Mend `src/**/*.ts` and **only** `__main__.py`', 'Mend src/**/*.ts and only __main__.py', ''],
+  ['Move **`a.py`** — to b.py', 'Move a.py', 'to b.py'],
+])('%s: shown whole, no mark but those that are part of a name', (words, title, detail) => {
+  expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toEqual({ line: `1. ${words}`, title, detail })
+})
+
+test('where a heading may say more to do than the boxes, the plan stands open beside them (Work)', () => {
+  const card = (text: string) => (
+    <PlanCard alone key={text} run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />
+  )
+  const { rerender } = render(card('## 1. Clean up\nDrop it.\n## 2. Work\n1. Read it\n2. Mend it'))
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  expect(screen.getByText('The plan').closest('details')).toHaveAttribute('open')
+  rerender(card('## Step 1: Read it\n## Step 2: Mend it'))
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
+})
+
+const parted = 'You will have a dark page.\n\n1. Add the colours\n2. Try it\n\n## Details\n\n1. theme.ts\n2. a test'
+
+test('what stands under the exact line ## Details is folded; its lists are no steps, and go with what is approved', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={{ ...four, plan_turn: false, plan: { ...four.plan!, text: parted } }} onDecide={onDecide} />)
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  const details = screen.getByText('Details').closest('details')
+  expect(details).not.toHaveAttribute('open')
+  expect(details).toHaveTextContent('theme.ts')
+  expect(details).not.toHaveTextContent('dark page')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Try it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve 1 of 2 steps' }))
+  const told =
+    'You will have a dark page.\n\n1. Add the colours\n2. Try it\n\n' +
+    'Do not do these steps, nor what the details say of them - the user left them out:\n- 2. Try it\n\n' +
+    '## Details\n\n1. theme.ts\n2. a test'
+  expect(onDecide).toHaveBeenCalledWith('approve', told)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(told)
+})
+
+test('on Work the short words stand open, the details folded in them', () => {
+  render(<PlanCard alone run={{ ...four, plan: { ...four.plan!, text: parted } }} onDecide={vi.fn()} />)
+  expect(screen.getByText('The plan').closest('details')).toHaveAttribute('open')
+  expect(screen.getByText('Details').closest('details')).not.toHaveAttribute('open')
+})
+
+test.each([
+  ['no such line', 'Read it.\nMend it.'],
+  ['the line in other words', 'Oku.\n\n## Ayrıntılar\n\ntheme.ts'],
+  ['a smaller heading', 'Read it.\n### Details\ntheme.ts'],
+  ['more on the line', 'Read it.\n## Details of it\ntheme.ts'],
+  ['in a code block', 'Read it.\n```\n## Details\n```'],
+  ['nothing before it', '## Details\n\ntheme.ts'],
+  ['nothing after it', 'Read it.\n\n## Details\n'],
+])('%s: the plan is shown whole', (_, text) => {
+  expect(planParts(text)).toEqual({ plain: text, details: null })
+})
+
+test('a step left out is told in its own line; a long plan too', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const text = `1. **Do not** delete \`app/__init__.py\`\n2. Test it\n\n${'x'.repeat(20000)}`
+  render(<PlanCard run={{ ...four, plan: { ...four.plan!, text } }} onDecide={onDecide} />)
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Do not delete app/__init__.py' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve 1 of 2 steps' }))
+  const told = `${text}\n\nDo not do these steps - the user left them out:\n- 1. **Do not** delete \`app/__init__.py\``
+  expect(onDecide).toHaveBeenCalledWith('approve', told)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(told)
+})
+
+test.each([
+  ['headings alone', '## 1. Goal\n## 2. Files'],
+  ['words alone', 'I would read it, then mend it.'],
+  ['a list in one line', 'PLAN: 1. Read it. 2. Mend it.'],
+  ['one step', '1. Read it'],
+  ['points without numbers', '- Read it\n- Mend it'],
+  ['step headings with a list under one', '## Step 1: Move it\n1. a.py\n2. b.py\n## Step 2: Delete the old table'],
+  ['step headings after a list', '1. a.py\n2. b.py\n## Step 3: Delete the old table'],
+  ['a numbered part after the list', '## 1. Move\n1. a.py\n2. b.py\n## 2. Delete the old table'],
+  ['parts by a word', '## Phase 1\nDelete it\n## Phase 2\n1. a.py\n2. b.py'],
+  ['two lists', '1. Read it\n2. Mend it\n\nRisks:\n1. It breaks'],
+])('%s: no steps to choose, the card is as it was', (_, text) => {
+  expect(planSteps(text)).toBeNull()
+  render(<PlanCard run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+})
+
+test('a plan put on the card in an ordinary answer: its text with it, to choose from once the answer is over', () => {
+  const own = (status: 'running' | 'completed', plan: 'proposed' | 'rejected' = 'proposed') => ({
+    ...four,
+    status,
+    plan_turn: false,
+    plan: { ...four.plan!, status: plan },
+  })
+  const { rerender } = render(<PlanCard run={own('running')} onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('The plan waits for you once this answer ends.')
+  expect(screen.queryByRole('button')).toBeNull()
+  rerender(<PlanCard run={own('completed')} onDecide={vi.fn()} />)
+  expect(screen.getByText('Files: settings.css. Risks: none.')).toBeVisible()
+  expect(screen.getByText('Approve here. A new message leaves this plan behind.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  rerender(<PlanCard run={own('completed', 'rejected')} onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('Plan rejected.')
+  expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
+})
+
+test.each([
+  [
+    'the sentence before and the question after',
+    'You get it.\n\n1. Add it\n\n2. Test it\n\nOne page or all?',
+    'You get it.\n\n\nOne page or all?',
+  ],
+  ['the details stay', parted, 'You will have a dark page.\n\n## Details\n\n1. theme.ts\n2. a test'],
+  ['a list alone', '1. Add it\n2. Test it', ''],
+])('the text beside the boxes leaves the steps to them: %s', (_, text, rest) => {
+  expect(unlisted(text)).toBe(rest)
+})
+
+test.each([
+  ['no steps', 'I would read it, then mend it.'],
+  ['more under a step', '1. Add it\n   - in theme.ts\n2. Test it'],
+  ['more under the last one', 'So:\n\n1. Add it\n2. Test it\n\n   on a phone too'],
+  ['its line goes on', '1. Add it\n2. Test it\non a phone too'],
+  ['headings', '## Step 1: Add it\n## Step 2: Test it'],
+])('%s: the text stays whole', (_, text) => {
+  expect(unlisted(text)).toBe(text)
+})
+
+test('a plan on the card in an ordinary answer says its steps once: as boxes; decided or stale, its text is whole', () => {
+  const own = { ...four, plan_turn: false, plan: { ...four.plan!, text: parted } }
+  const { rerender } = render(<PlanCard run={own} onDecide={vi.fn()} />)
+  expect(screen.getByText('You will have a dark page.')).toBeVisible()
+  expect(screen.getAllByText('Add the colours')).toHaveLength(1)
+  rerender(<PlanCard run={own} stale onDecide={vi.fn()} />)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.getByText('Add the colours')).toBeVisible()
 })

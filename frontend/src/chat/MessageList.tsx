@@ -1,8 +1,12 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
+import { StepsCard } from './StepsCard'
+import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
+import { PlanDetails, PlanText } from './PlanWords'
+import { approvedPlan, unlisted } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -420,7 +424,7 @@ function turnCard(
 ): ReactNode {
   switch (row.what) {
     case 'plan':
-      return <PlanCard run={row.item} onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)} />
+      return <PlanCard alone run={row.item} onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)} />
     case 'merge':
       return (
         <MergeCard
@@ -493,7 +497,7 @@ function MessageMenu({ at, copy, onShow }: { at: string; copy: string; onShow?: 
 
 /** What is drawn of it by a click: not a click that selected its words, nor one on a link or a button in it. */
 const picked = (event: MouseEvent) =>
-  window.getSelection()?.isCollapsed !== false && !(event.target as Element).closest('a, button')
+  window.getSelection()?.isCollapsed !== false && !(event.target as Element).closest('a, button, summary')
 
 interface UserMessageProps {
   message: Message
@@ -503,6 +507,25 @@ interface UserMessageProps {
   saved?: FileChange[]
   onRemove: () => void
   onShow?: (runId: string) => void
+}
+
+/** A message's words, with chips for its links - an approved plan's, which stands on its card above, folded. */
+function UserWords({ text, files }: { text: string; files: Attachment[] }) {
+  const approved = approvedPlan(text)
+  return (
+    <>
+      {approved ? (
+        <>
+          <UserText>{approved.said}</UserText>
+          <PlanDetails title="The plan">{approved.plan}</PlanDetails>
+        </>
+      ) : (
+        text && <UserText>{text}</UserText>
+      )}
+      {/* The files sent with it (slice 85b), and its links: these are chips in the chat too. */}
+      <Minis files={files} links={approved ? [] : linksIn(text)} />
+    </>
+  )
 }
 
 /** The user's message, with ⋯ - Copy, Show its work (slice 107). (Its ↺ Undo went in 0.2.0.) */
@@ -526,9 +549,7 @@ function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }:
           className="msg-bubble"
           onClick={event => run && onShow && !removed && picked(event.nativeEvent) && onShow(run.id)}
         >
-          {message.content && <UserText>{message.content}</UserText>}
-          {/* The files sent with it (slice 85b), and its links: these are chips in the chat too. */}
-          <Minis files={files} links={linksIn(message.content)} />
+          <UserWords text={message.content} files={files} />
         </div>
       </div>
       {saved.map(change => (
@@ -871,7 +892,12 @@ export function MessageList({
    * A call as the chat shows it; `stands`: it is more than a row - a card, a row that waits for you, or one of its own kind -
    * and is never inside a run; `folds`: nothing of it waits for you now, and it is no agent or discussion of the turn.
    */
+  const { calls, lists } = stepLists(state)
   const callView = (call: ToolCall): View => {
+    const steps = lists.get(call.id)
+    if (steps) {
+      return { stands: true, folds: false, node: <StepsCard key={call.id} list={steps} /> }
+    }
     const change = state.fileChanges.find(f => f.tool_call_id === call.id)
     const commands = commandsOf(state.commands, call.id)
     const child = state.agents.find(a => a.tool_call_id === call.id)
@@ -894,7 +920,8 @@ export function MessageList({
     return toolCallRow(call, { question, asked, pending, change })
   }
   // A Lead's calls in a row, no words between them: one line, at its first call (K-ozet-satiri).
-  const callsOf = callsByMessage(state.toolCalls)
+  // (The Orchestrator's steps are one line at their first call, no rows.)
+  const callsOf = callsByMessage(calls)
   const views = new Map(
     ordered
       .flatMap(message => callsOf.get(message.id) ?? [])
@@ -1034,13 +1061,24 @@ export function MessageList({
     </>
   )
 
+  /** A plan turn's words: while its plan is still to be chosen from, the card under them lists its steps. */
+  const planWords = (message: Message, run: Run) => {
+    const text = answerText(message, run)
+    const listed = run.plan?.status === 'proposed' && run.plan.text.trim() === text.trim()
+    return listed && state.runs.at(-1)?.id === run.id ? unlisted(text) : text
+  }
+
   /** The Lead's words - a quiet line where they only wait for the rest of the user's. */
   const wordsOf = (message: Message, run: Run | undefined) =>
     waitsForRest(message, ordered) ? (
       <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
-    ) : (
+    ) : run?.plan_turn && !planWords(message, run) ? null : (
       <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-        <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
+        {run?.plan_turn ? (
+          <PlanText written={message.status === 'complete'}>{planWords(message, run)}</PlanText>
+        ) : (
+          <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
+        )}
       </div>
     )
 
@@ -1196,7 +1234,7 @@ export function MessageList({
         <InjectionWarning warning={w} agent={subAgents.has(w.agent_id ?? '') ? nameOf(w.agent_id) : undefined} />
       )),
     ]
-    if (run?.plan_turn) {
+    if (run?.plan_turn || run?.plan) {
       // (A later turn has started: as the server holds, it can only be turned down.)
       cards.push([
         'plan',
@@ -1223,8 +1261,10 @@ export function MessageList({
     if (compare && message.role === 'user' && firstSide.get(compare) !== run?.id) return null
     const mine = callsOf.get(message.id) ?? []
     const last = lastOfRun.get(message.run_id) === message.id
-    // A step whose words are none and whose calls are all in a line above: nothing of it to show (not even the list's gap).
-    if (!last && !message.content && mine.length > 0 && mine.every(call => inLine.has(call.id))) return null
+    // A step whose words are none and whose calls are all in a line above, or its steps' card: nothing of it to show (not
+    // even the list's gap).
+    if (!last && message.role === 'assistant' && !message.content && mine.every(call => inLine.has(call.id)))
+      return null
     return {
       message,
       pieces: [

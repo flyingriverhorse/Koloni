@@ -13,14 +13,15 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import AgentRunner
+from app.agent import AgentRunner, chat_candidates
 from app.agent.living_mixin import PLAN_REACHED, WOKEN
 from app.config import load_settings
 from app.db.models import Conversation, Message, Run
 from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
-from tests.conftest import Gate
+from app.toolbox.tools_at_work import STEPS_SO_FAR
+from tests.conftest import Gate, answer_question
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import agy_app, read_record  # noqa: F401  (a fixture)
@@ -55,7 +56,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
     opened the Coder and ended. (client, cid, run_id, gate, rescript, record)."""
     opened = []
 
-    def make():
+    def make(*first):
         settings = load_settings(settings_env)
         record, plan = tmp_path / "record.json", tmp_path / "plan.json"
 
@@ -65,7 +66,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
                 json.dumps({**told, "last_input": 9000, "window": 258400}), encoding="utf-8"
             )
 
-        rescript(SPAWN, {"say": "Coder is at work on it."})
+        rescript(*first, SPAWN, {"say": "Coder is at work on it."})
         home = settings.runtime_root / "cli-homes" / ("c" * 32)
         cli = CodexNativeClient(
             None, None, timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, home=home
@@ -109,6 +110,67 @@ def test_a_cli_lead_answer_ends_while_its_coder_works_and_the_report_resumes_its
     with client.app.state.session_factory() as session:
         rows = session.query(Message).filter(Message.run_id == woken.id).all()
         assert [one for one in rows if one.role == "user" and one.agent_id is None] == []
+
+
+@pytest.mark.parametrize("resumes", [True, False])
+def test_a_woken_cli_answer_is_given_the_requests_steps(cli_chat, monkeypatch, resumes):
+    """In its own thread, and where a new one starts: seen live, it left its list as it was."""
+    steps = [{"step": "Mend it", "status": "inProgress"}, {"step": "Test it", "status": "pending"}]
+    client, cid, _run_id, gate, rescript, record = cli_chat(
+        {"koloni": "update_plan", "args": {"steps": steps}}
+    )
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    if not resumes:
+        monkeypatch.setattr(CodexNativeClient, "resumes", property(lambda _self: False))
+    rescript({"say": "A is in."})
+    gate.release()
+    woken_one(client, cid, 30)
+    seen = record()
+    assert seen["thread_method"] == ("thread/resume" if resumes else "thread/start")
+    told = STEPS_SO_FAR.format(steps="- Mend it (inProgress)\n- Test it (pending)")
+    assert (seen["stdin"] + json.dumps(seen["thread"])).count(json.dumps(told)[1:-1]) == 1
+
+
+def test_a_clis_question_it_escaped_twice_is_read_in_letters(cli_chat):
+    """`app/toolbox/spelled.py`: on its card, and in the call's own row."""
+    client, cid, _run_id, gate, rescript, _record = cli_chat()
+    asked = {"question": r"Anlad\u0131m: hem y\u00fczdeyi?", "options": ["Evet", r"Hay\u0131r"]}
+    rescript({"koloni": "ask_user", "args": asked}, {"say": "A is in."})
+    gate.release()
+    snap = until(client, cid, lambda s: s["questions"], timeout=30)
+    (question,) = snap["questions"]
+    assert question["question"] == "Anladım: hem yüzdeyi?"
+    assert question["options"] == ["Evet", "Hayır"]
+    (row,) = [one for one in snap["tool_calls"] if one["name"] == "ask_user"]
+    assert "Anladım" in row["arguments"]
+    answer_question(client, cid, "Evet")
+    woken_one(client, cid, 30)
+
+
+def test_a_cli_answer_that_reads_an_evolves_round_may_open_the_next(cli_chat):
+    """Its tools stay as they were at its start: round_why is there though the round's order, held
+    while a plan waited, is only handed to it after they are made."""
+    client, cid, run_id, gate, rescript, record = cli_chat()
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    runner = client.app.state.runner
+    # (a round of its, over after its answer, that waits for the Orchestrator's word)
+    wish = chat_candidates.Wish(cid, "evolve", 2, rounds=3, runs={run_id}, over={run_id})
+    wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
+    chat_candidates._wishes(runner)[run_id] = wish
+    with client.app.state.session_factory() as session:  # (a plan of it waits for the user)
+        of_model = {"model_id": "m", "strongest": False}
+        session.get_one(Run, run_id).plan = {"text": "x", "status": "proposed", **of_model}
+        session.commit()
+    gate.release()
+    until_true(lambda: runner._wake_due, 30)
+    assert woken_runs(client, cid) == []
+    rescript({"koloni": "agents_at_work", "args": {}}, {"say": "It is enough."})
+    said = {"content": "go on"}
+    client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN_PAGE)
+    settled(client, cid, 30)
+    seen = record()
+    assert "A done" in seen["stdin"]
+    assert "round_why" in seen["tools_take"]["spawn_agent"]
 
 
 def test_a_cli_whose_session_does_not_go_on_wakes_a_fresh_answer(cli_chat, monkeypatch):

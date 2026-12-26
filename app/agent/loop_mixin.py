@@ -972,6 +972,7 @@ class LoopMixin:
 
         told_near: set[str] = set()
         mark = secrets.token_hex(4)  # (this run's alone: no file, page or command knows it)
+        self._wish_read(ctx)
         # (show as a step is given it, `_model_step`)
         offered = self._offered(
             ctx, ctx.tools, always=True, show=not ctx.answering and ctx.root is not None
@@ -1137,6 +1138,7 @@ class LoopMixin:
             # roles are read at every step: one created a moment ago can be used now.
             # (and show, to every agent at its own work: it puts a file before the user -
             # but in a plain chat, which has none)
+            self._wish_read(ctx)
             offered = self._offered(ctx, ctx.tools, show=not ctx.answering and ctx.root is not None)
             tools = offered if info.tools_supported and offered else None
             client = self._model_of(ctx)

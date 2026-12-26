@@ -42,7 +42,7 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
     # and take_in, the Orchestrator's: 0.2.0)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 45
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 47
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
@@ -123,10 +123,16 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     )
     from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
     from app.agent.questions_mixin import RECORDED
-    from app.agent.words import REVIEW_YOURS, TESTS_YOURS
+    from app.agent.words import REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
-    from app.toolbox.tools_at_work import KEEP_PROMPT, REMEMBER_PROMPT
+    from app.toolbox.tools_at_work import (
+        AGREE_PROMPT,
+        KEEP_PROMPT,
+        REMEMBER_PROMPT,
+        STEPS_PROMPT,
+        WAYS_PROMPT,
+    )
 
     # (The Lead's own instructions end with the split rule, K-rol-cogul: counted as they grew;
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
@@ -151,6 +157,11 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 HAND_ON_PROMPT,
                 TEAM_PROMPT,
                 KEEP_PROMPT,
+                STEPS_PROMPT,
+                AGREE_PROMPT,
+                WAYS_PROMPT,
+                TALKS_PROMPT,
+                TALK_PROMPT,
                 REMEMBER_PROMPT,
                 BRIEF_PROMPT,
                 REPORT_ONCE,

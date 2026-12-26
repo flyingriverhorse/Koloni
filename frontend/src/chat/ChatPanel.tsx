@@ -38,6 +38,7 @@ import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
 import { AtWorkLine } from './AtWorkLine'
+import { StepsLine } from './StepsCard'
 import { CiLines } from './CiLine'
 import { PreferenceAsk } from './PreferenceAsk'
 import { DecidedChip } from './DecidedChip'
@@ -455,7 +456,11 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
     keep(OPEN_KEY, open ? '0' : '1')
   }
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape' && open) toggle()
+    if (event.key !== 'Escape' || !open) return
+    // An open list of steps lies over the chat: it goes first, wherever the focus is.
+    const list = box.current?.querySelector<HTMLElement>('.steps-line > [aria-expanded="true"]')
+    if (list) list.click()
+    else toggle()
   }
   return { open, toggle, onKeyDown, box }
 }
@@ -613,6 +618,8 @@ export function ChatPanel({ onSetup }: PanelProps) {
           <ChatPane conv={conv} tab={tab} onSetup={onSetup} />
         </div>
       </div>
+      {/* The steps of the work under way (0.2.3): in view however far the chat is scrolled, their list over the chat. */}
+      <StepsLine conv={open ? conv : null} />
       {/* The Orchestrator's question, just over the message box (0.1.5). */}
       <AskCard conv={conv} open={open} tab={tab} onAnswer={app.answerQuestion} />
       {/* suggest_preference: a line for your preferences from your own words, yours to Add. */}

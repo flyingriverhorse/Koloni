@@ -4,3 +4,166 @@ import type { Run } from '../api/types'
 export function plannedBy(plan: NonNullable<Run['plan']>): string {
   return `Planned by ${plan.model_id ?? 'a model not on record'} · ${plan.strongest ? 'the Strongest tier’s model' : 'this conversation’s model'}`
 }
+
+/** A step of a plan as its card lists it: its first words, what the same line says after them, and the line as written. */
+export interface PlanStep {
+  line: string
+  title: string
+  detail: string
+}
+
+/** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
+const DETAILS = '## Details'
+
+/** How the message an approved plan's work starts with begins (`APPROVED`, app/agent/words.py). */
+const APPROVED = 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\n'
+
+/** How the lines over what the user left out and what they added end (`chosenPlan`). */
+const LEFT_OUT = 'the user left them out:'
+const ADDED = 'The user added, in their own words:'
+
+/** A plan's text parted: what the user reads and decides on, and what stands under its `## Details` line for the one who
+ *  does the work. Null `details`, the text whole: no such line (one in other words is none), or nothing before or after it. */
+export function planParts(text: string): { plain: string; details: string | null } {
+  let code = false
+  const lines = text.split('\n')
+  const at = lines.findIndex(line => {
+    if (FENCE.test(line)) code = !code
+    return !code && line.trimEnd() === DETAILS
+  })
+  const plain = lines.slice(0, at).join('\n').trim()
+  const details = lines
+    .slice(at + 1)
+    .join('\n')
+    .trim()
+  return at > 0 && plain && details ? { plain, details } : { plain: text, details: null }
+}
+
+const FENCE = /^\s*(```|~~~)/
+
+/** "1. Read it", "2) Read it", "Step 3: Read it", "**4. Read it** — why": the number, and the words after it. No heading. */
+const NUMBERED = /^(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
+
+/** "## Step 2: Delete the old table", "### Step 2 — Delete it": a heading that is a step, its number and its words. */
+const STEP_HEADING = /^#{1,6} +(\*\*)?step +(\d{1,2})(?:[.):]| +[—–-]) +(\S.*)$/i
+
+/** A heading with a number that is no step: "## 2. Files" (its number alone), "## Phase 2: Clean up" (after a word). */
+const PART = /^#{1,6} +(?:\*\*)?(\p{L}+ +)?\d{1,2}(?!\d)/u
+
+const BOLD = /(^|[\s("'“‘[])\*\*(?=\S)(.*?\S)\*\*(?=[\s.,:;!?)\]"'”’]|$)/g
+
+/** Words with bold and code marks taken off, as a checkbox's label is plain text: never a mark that is part of a name
+ *  (`src/**`, `__init__.py`), nor anything inside code. */
+function plain(text: string): string {
+  const code: string[] = []
+  return text
+    .replace(/`([^`]+)`/g, (_, said: string) => `\uE000${code.push(said) - 1}\uE000`)
+    .replace(BOLD, '$1$2')
+    .replace(/\uE000(\d+)\uE000/g, (_, at: string) => code[Number(at)])
+    .trim()
+}
+
+/** A bold part the line starts with, set off from the rest: "**Read it**", "**Read it:** why", "**Read it** — why". */
+const LEAD = /^\*\*((?:(?!\*\*).)+?)(?::\*\*|\*\*:|\*\*\s+[—–-](?=\s)|\*\*$)\s*(.*)$/
+
+/** The step's first words - its bold `LEAD`, or what stands before " — " - and the rest of its line; else the whole line. */
+function stepOf(line: string, words: string): PlanStep {
+  const [, title, detail] = LEAD.exec(words) ?? /^(.+?)\s+[—–]\s+(.*)$/.exec(words) ?? []
+  return { line, title: plain(title ?? words), detail: plain(detail ?? '') }
+}
+
+/** The text's lines outside its code blocks. */
+function written(text: string): string[] {
+  let code = false
+  return text
+    .split('\n')
+    .filter(line => {
+      const fence = FENCE.test(line)
+      if (fence) code = !code
+      return !code && !fence
+    })
+    .map(line => line.trimEnd())
+}
+
+/** Whether `line` heads a numbered part that no box stands for: "## Phase 2" anywhere, "## 2. Files" after a step. */
+function unboxed(line: string, after: boolean): boolean {
+  const part = PART.exec(line)
+  return part !== null && (part[1] !== undefined || after)
+}
+
+/**
+ * The steps of a plan's text: its one numbered list, 1 to n, not indented, outside a code block - or its headings
+ * "Step 1: …". Null where it holds none, both, a second list, or a numbered part that would get no box: such a plan is
+ * approved as a whole. Only "## 1. Goal" headings before the list are let be (`planCovered`).
+ */
+export function planSteps(text: string): PlanStep[] | null {
+  const steps: PlanStep[] = []
+  let headings = false
+  for (const line of written(text)) {
+    const heading = STEP_HEADING.exec(line)
+    const found = heading ?? NUMBERED.exec(line)
+    if (!found) {
+      if (unboxed(line, steps.length > 0)) return null
+      continue
+    }
+    if (!steps.length) headings = heading !== null
+    if (headings !== (heading !== null) || Number(found[2]) !== steps.length + 1) return null
+    steps.push(stepOf(line, (found[1] ?? '') + found[3]))
+  }
+  return steps.length > 1 ? steps : null
+}
+
+/** Whether a plan's boxes (`planSteps`) are all its text is about: not with a heading that is no step - it may say more to
+ *  do -, nor with details: what stands before them is short, and written to be read. */
+export const planCovered = (text: string, steps: PlanStep[] | null): boolean =>
+  steps !== null &&
+  planParts(text).details === null &&
+  !written(text).some(line => /^#{1,6} /.test(line) && !steps.some(step => step.line === line))
+
+/** A plan's text without its numbered steps, for where its card lists them as boxes; whole where more than the steps' own
+ *  lines stands in the list, or its steps are headings. */
+export function unlisted(text: string): string {
+  const { plain, details } = planParts(text)
+  const steps = planSteps(plain)
+  if (!steps || steps[0].line.startsWith('#')) return text
+  const lines = plain.split('\n').map(line => line.trimEnd())
+  const [first, last] = [steps[0], steps[steps.length - 1]].map(step => lines.indexOf(step.line))
+  const list = lines.slice(first, last + 1).filter(Boolean)
+  const after = lines.slice(last + 1)
+  if (list.length !== steps.length || after[0] || /^\s/.test(after.find(Boolean) ?? '')) return text
+  const rest = [...lines.slice(0, first), ...after].join('\n').trim()
+  return details ? `${rest}\n\n${DETAILS}\n\n${details}` : rest
+}
+
+/** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its
+ *  details, which stay as they were written: they are told of too where a step is out. */
+export function chosenPlan(text: string, out: string[], added: string[]): string {
+  const list = (head: string, lines: string[]) => (lines.length ? `\n\n${head}\n${lines.join('\n')}` : '')
+  const { plain, details } = planParts(text)
+  return (
+    plain +
+    list(
+      details
+        ? `Do not do these steps, nor what the details say of them - ${LEFT_OUT}`
+        : `Do not do these steps - ${LEFT_OUT}`,
+      out.map(line => `- ${line}`),
+    ) +
+    list(
+      ADDED,
+      added.map(line => `- ${line}`),
+    ) +
+    (details ? `\n\n${DETAILS}\n\n${details}` : '')
+  )
+}
+
+/** The message an approved plan's work starts with, as the chat says it: what the user did, and the plan as it was
+ *  approved. Null: any other message. */
+export function approvedPlan(message: string): { said: string; plan: string } | null {
+  if (!message.startsWith(APPROVED)) return null
+  const plan = message.slice(APPROVED.length)
+  const { plain } = planParts(plan)
+  const under = (head: string) => plain.split(`${head}\n`)[1]?.split('\n\n')[0].split('\n').length ?? 0
+  const out = under(LEFT_OUT)
+  const all = (planSteps(plain)?.length ?? 0) + under(ADDED) // (as its button counted them)
+  return { said: out ? `Approved the plan: ${all - out} of ${all} steps` : 'Approved the plan', plan }
+}

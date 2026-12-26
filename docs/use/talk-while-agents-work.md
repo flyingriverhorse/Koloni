@@ -145,7 +145,8 @@ Nothing counts them. What stops a chain is measured:
 !!! warning
     With no limit set, nothing but your provider's own limit stops a chain of woken answers.
 
-Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. Nothing
+Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. The same
+holds while [a plan waits for your word](plan-first.md#in-words). Nothing
 wakes either while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
 [GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks) or of a [command](#commands-in-the-background) that came
 just before KOLONİ closed.
@@ -245,16 +246,15 @@ open.
 
 While agents work, or something waits for you, one line stands over the chat:
 
-> 3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD
+> 3 agents at work · 1 waits for you · ≈ 0.40 USD
 
 - **agents at work**: those working, or waiting for an agent, a place or a file.
-- **step 3 of 6**: the Orchestrator's plan, while it shows one.
 - **waits for you**: the cards of this chat that wait for your word. A finished agent's work is counted once the chat is at rest:
   until then the Orchestrator may take it in itself.
 - **the cost** of this answer so far at your prices. "≥" means that a part of it has no price. With no price at all it is
   left out.
 
-Click it for **At work on this message**: each agent with **Stop** and **Message**, what it waits for, the plan, and
+Click it for **At work on this message**: each agent with **Stop** and **Message**, what it waits for, and
 **Open Work**. With no answer running it is **At work in this chat**.
 
 ## What the Orchestrator has while its agents work
@@ -265,7 +265,9 @@ data, with secrets masked.
 | Tool | What it does |
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
-| **update_plan** | Shows you its plan, step by step, under **Plan (its own words)**. For an API model; a CLI keeps a plan of its own |
+| **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
+| **agree_first** | Puts its plan on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
+| **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |

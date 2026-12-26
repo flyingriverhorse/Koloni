@@ -1110,11 +1110,11 @@ def test_claude_code_natively_is_told_to_answer_in_the_users_language_after_its_
     from app.llm.model_native import CLAUDE_RULES
 
     assert (
-        "in the\nlanguage of the last user message of the conversation, even after a sub-agent"
+        "in the language of the last user\nmessage of the conversation, even after a sub-agent"
         in CLAUDE_RULES
     )
     # K-r152: and once - not a report again at each sub-agent's report (five in one live turn)
-    assert "say briefly, once, what you did" in CLAUDE_RULES
+    assert "close once, as the instructions say" in CLAUDE_RULES
 
 
 def test_a_failed_command_of_its_own_says_its_exit_code(claude_app, wait_run, project_dir):

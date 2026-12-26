@@ -14,6 +14,7 @@ from app.llm.agy_session import AgySessionClient
 from app.llm.model_agy import NO_SESSION, USE_KOLONIS
 from app.llm.providers import ask_once
 from app.main import create_app
+from app.toolbox.tools_at_work import STEPS_PROMPT
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import FAKE, SKIP, read_record
@@ -94,6 +95,19 @@ def test_it_works_with_kolonis_tools_and_its_own_are_refused(agy_session, wait_r
     assert json.dumps(str(project_dir))[1:-1] in prompt
     # every tool of KOLONİ's an agent has is offered, those agy has of its own among them
     assert {"read_file", "write_file", "run_command", "spawn_agent"} <= set(seen["tools"])
+
+
+def test_its_orchestrator_is_told_to_show_its_steps_and_they_are_kept(
+    agy_session, wait_run, project_dir
+):
+    steps = [{"step": "Read it", "status": "completed"}, {"step": "Mend it", "status": "pending"}]
+    client, provider = agy_session([koloni("update_plan", steps=steps), {"say": "Done."}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert rows(snap) == [("update_plan", "succeeded", "koloni")]
+    assert json.loads(snap["tool_calls"][0]["arguments"]) == {"steps": steps}
+    prompt = json.loads(agy_session.record()["stdin"])["message"]["content"]
+    assert prompt.count(STEPS_PROMPT) == 1
 
 
 @pytest.mark.parametrize(("verdict", "status"), [("fine", "exited"), ("refuse", "refused")])
