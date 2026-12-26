@@ -36,7 +36,7 @@ from app.db.models import (
 )
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
-from app.llm import model_native
+from app.llm import model_native, model_notes
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
@@ -56,10 +56,12 @@ from app.toolbox.tools_at_work import (
     HEARD_FROM,
     KEPT_HERE_TOLD,
     LINE_MOST,
+    MODEL_NOTED,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
+    NOTE_MODEL_SCHEMA,
     NOTED,
     OWN_SENTENCE,
     OWN_WORDS,
@@ -147,6 +149,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
+        schemas.append(NOTE_MODEL_SCHEMA)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
@@ -171,6 +174,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
+        if name == "note_model":
+            return self._note_model(ctx, args)
         if name == "watch_ci":
             return await self._watch_ci(ctx, args)
         if name == "take_in":
@@ -595,6 +600,43 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         answer = {"added": added, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
         heard = HEARD_FROM.format(fact=not_own) if not_own else OWN_WORDS
         return answer.format(line=quoted(said), heard=heard)
+
+    def _note_model(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The note_model tool: a word of the user's on a model, kept as its note (`model_notes`).
+        Only from a turn they started from KOLONİ's page, with a `quote` found in one sentence of
+        their own prose of it, as suggest_preference's; the wording is the Orchestrator's ("this"
+        says nothing to who reads it later), shown in KOLONİ's line in the chat, with Undo.
+        shortcut: written at once also where new preferences are to be asked first; a card of its
+        own if that is missed."""
+        model, note, quote = (args.get(key) for key in ("model", "note", "quote"))
+        if not isinstance(model, str) or not isinstance(note, str):
+            raise ToolError("model and note: both are needed")
+        if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
+            raise ToolError(f"quote: {OWN_SENTENCE}")
+        if injection.scan(note):
+            raise ToolError(READS_AS_ORDERS)
+        with self._factory() as session:
+            if not session.get_one(Run, ctx.run_id).by_user:
+                raise ToolError(NOT_THEIRS)
+            theirs = preference_words.users_own(session, ctx.run_id)
+            if preference_words.sentence_of(theirs, quote) is None:
+                raise ToolError(f"quote: {OWN_SENTENCE}")
+            try:
+                line, before = model_notes.write(session, model.strip(), note)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from None
+            told = Message(
+                conversation_id=ctx.cid,
+                run_id=ctx.run_id,
+                role="koloni",
+                content=line,
+                blocks=before,
+            )
+            session.add(told)
+            session.commit()
+            shown = message_out(told)
+        self.bus.emit(ctx.cid, ctx.run_id, "message.completed", shown)
+        return MODEL_NOTED
 
 
 def _heard(
