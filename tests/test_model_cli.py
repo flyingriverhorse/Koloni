@@ -310,8 +310,12 @@ async def test_failures_become_a_short_reason(cli, kind):
     make, _ = cli
     with pytest.raises(ModelUnavailable, match="exited with code 3: .*not signed in"):
         await step(make(kind, mode="exit"))
-    with pytest.raises(ModelUnavailable, match="reported an error"):
+    with pytest.raises(ModelUnavailable, match="reported an error") as failed:
         await step(make(kind, mode="reported_error"))
+    # (F801-3, Codex 0.179.0: a warning of its settings on stderr was shown as the reason)
+    with pytest.raises(ModelUnavailable) as warned:
+        await step(make(kind, mode="reported_error", warns="agents.enabled is deprecated.\n"))
+    assert str(warned.value) == str(failed.value)
     with pytest.raises(ModelUnavailable):
         await step(make(kind, mode="garbage"))
 

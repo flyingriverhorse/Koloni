@@ -82,6 +82,7 @@ Path(plan["record"]).write_text(
 )
 
 mode = plan.get("mode", "ok")
+sys.stderr.write(plan.get("warns", ""))  # (what it says there whatever comes of it)
 if mode == "die":
     # It crashes, a child of its own still holding its output open (denetim-010 #3). (The
     # child ends by itself in 30 s.)

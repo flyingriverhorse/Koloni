@@ -180,6 +180,10 @@ class ModelUnavailable(Exception):
     picked_why: str | None = None
 
 
+class NoAnswer(ModelUnavailable):
+    """No answer in a CLI's output, and no reason of its own there: its stderr may hold one."""
+
+
 # The statuses of a short failure of the server's (a timeout, overloaded, a gateway's).
 SHORT_STATUS = frozenset({408, 500, 502, 503, 504, 529})
 # A 429 is asked again only where it says to wait this long at most; a longer one is a limit.
