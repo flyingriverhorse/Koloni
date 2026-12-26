@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { spaced } from './memoryText'
+import { FOLDER_RULES } from './search'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 
 type Told = 'rules' | 'preferences' | 'notes'
@@ -29,7 +30,9 @@ export function FolderRules({ rules, onUse }: { rules: string | null; onUse: (ru
   return (
     <div className="memory-form">
       <p className="muted">{RULES_DIFFER}</p>
-      <pre className="mono">{rules ?? ''}</pre>
+      <pre className="mono" id={FOLDER_RULES} tabIndex={-1}>
+        {rules ?? ''}
+      </pre>
       <div className="memory-actions">
         <button
           type="button"

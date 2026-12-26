@@ -244,10 +244,8 @@ def here(session: Session, project_id: str) -> list[Memory]:
 
 
 def check_here(session: Session, project: Project, line: str) -> None:
-    """Refused where `line` cannot be kept for this project by itself: its rules hold it already,
-    or the wishes so kept take no more."""
-    if any(kept.text_key(one) == kept.text_key(line) for one in (project.rules or "").splitlines()):
-        raise kept.Refused("this project's rules hold this line already", 409)
+    """Refused where the wishes kept for this project by themselves take no more. (Whether it is
+    given `line` already: `held`.)"""
     held = [one.text for one in here(session, project.id)]
     kept.check_rules("\n".join([*held, line]), "wishes kept for this project")
 
@@ -440,12 +438,15 @@ def preferences_with(session: Session, line: str) -> str:
     return kept.check_rules("\n".join(filter(None, [held, line])), "preferences") or ""
 
 
-def held(session: Session, project: Project, line: str) -> bool:
-    """Whether agents here are given this very line already: in your preferences, this project's
-    rules, or a wish kept for it - whatever the case, spacing and the marks at its end."""
+def held(session: Session, project: Project, line: str, scope: str) -> bool:
+    """Whether those a wish of this `scope` is for are given this very line already: every
+    project's agents by your preferences, this one's also by the rules in effect here or a wish
+    kept for it - whatever the case, spacing and the marks at its end."""
     key = lambda one: kept._folded(kept.text_key(one))  # noqa: E731
-    texts = [kept.preferences(session) or "", project.rules or ""]
-    texts += [one.text for one in here(session, project.id)]
+    texts = [kept.preferences(session) or ""]
+    if scope == "project":
+        texts.append(kept.rules_in_effect(project) or "")
+        texts += [one.text for one in here(session, project.id)]
     return key(line) in {key(one) for text in texts for one in text.splitlines()}
 
 

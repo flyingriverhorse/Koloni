@@ -35,6 +35,9 @@ export const checkedHow = (stored: string) => {
   return CHECKED_SAYS[stored] ?? stored
 }
 
+/** The rules in the box: the folder's where it is read - but the saved ones where they differ, which Full auto's judge reads. */
+export const boxRules = (memory: ProjectMemory) => (memory.rules_differ ? (memory.rules_saved ?? null) : memory.rules)
+
 /** The file lines a record rests on, as `file:start-end`; null when no file is behind it. */
 export function whereOf(record: Pick<MemoryRecord, 'source'>): string | null {
   const source = record.source

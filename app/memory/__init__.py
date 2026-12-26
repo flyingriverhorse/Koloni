@@ -1259,12 +1259,16 @@ def briefing(
 
 
 def _said_on(session: Session, record: Memory) -> bool:
-    """Whether the record that took this one's place says the same: the user's Still true on it, or
-    another subject for it. Nothing was removed then."""
-    after = select(Memory.id).where(
-        Memory.supersedes_id == record.id, Memory.text == record.text, Memory.status == "active"
-    )
-    return session.scalar(after) is not None
+    """Whether what stands in this record's place now says the same, however many took it one after
+    the other: the user's Still true, another subject for it. Nothing was removed then."""
+    ids = [record.id]
+    while ids:
+        after = select(Memory.id, Memory.status, Memory.text).where(Memory.supersedes_id.in_(ids))
+        found = session.execute(after).all()
+        if any(status == "active" and text == record.text for _id, status, text in found):
+            return True
+        ids = [one for one, _status, _text in found]
+    return False
 
 
 def withdrawn(

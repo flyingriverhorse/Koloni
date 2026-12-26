@@ -7,6 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
+from sqlalchemy import text as sql
 from sqlalchemy.orm import Session
 
 from app import memory as kept
@@ -67,6 +68,8 @@ def read_memory(
 ):
     """The project's memory as the page shows it, with the lines kept from suggestions. `past`: how
     many of what is no longer in effect, the newest first."""
+    # One moment of the database for all of its queries: a decision may be made between two of them.
+    session.execute(sql("BEGIN"))
     project = _project(session, project_id)
     found = [
         kept.out(session, project.root_path, one)
