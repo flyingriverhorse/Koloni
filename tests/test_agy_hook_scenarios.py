@@ -18,6 +18,7 @@ from app.llm import agy_home
 from app.llm.kept_sessions import AGY_SESSIONS
 from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
+from app.workspace import CLI_HOME
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
@@ -379,6 +380,49 @@ def test_the_home_is_kolonis_and_is_cleaned_up(hooked_app, wait_run, project_dir
     (hook,) = group["hooks"]
     assert group["matcher"] == "*" and hook["timeout"] >= 1800
     assert len(seen["hooks"]) == 1 and seen["hooks"][0]["command"] == hook["command"]
+
+
+OTHERS = "b" * 32 + "/.gemini/antigravity-cli/conversations/x.db"
+BY_ITS_HOME = [
+    "type %USERPROFILE%\\..\\" + OTHERS.replace("/", "\\"),
+    "dir /s %userprofile%\\..",
+    "type %HOME%\\..\\..\\provider\\.credentials.json",
+    "type %USERPROFILE%\\..\\..\\..\\data\\koloni.db",
+    "dir %USERPROFILE:~0,-9%",
+    f"cat ~/../{OTHERS}",
+    f"cat <~/../{OTHERS}",
+    "cd ~ && ls ..",
+    f'cat "$HOME/../{OTHERS}"',
+    "cat ${HOME}/../../../data/koloni.db",
+    "Get-Content -Path:$HOME\\..\\x",
+    "Get-Content $env:USERPROFILE\\..\\x",
+    "Get-Content ${env:HOME}\\..\\x",
+]
+
+
+def test_its_home_is_kolonis_and_no_command_reaches_another_agents_by_it(
+    hooked_app, wait_run, project_dir
+):
+    # agy's commands run with its home of KOLONİ's as theirs: `~` is no home of the user's there.
+    fine = ["git log HEAD~1", "echo $HOMEPAGE", 'git commit -m "about ~ 5 files"']
+    script = [run_command(line) for line in (*BY_ITS_HOME, *fine)]
+    client, provider = hooked_app([*script, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    said = dict(zip((*BY_ITS_HOME, *fine), decisions(hooked_app), strict=True))
+    assert said == {**dict.fromkeys(BY_ITS_HOME, "deny"), **dict.fromkeys(fine, "allow")}
+    # On record as agy wrote them, its home not spelt out.
+    assert [one["command"] for one in snap["commands"]] == [*BY_ITS_HOME, *fine]
+    assert CLI_HOME.get() is None
+
+
+def test_nor_does_a_file_tool_of_its(hooked_app, wait_run, project_dir):
+    seen = [{"tool": "view_file", "parameters": {"AbsolutePath": f"~/../{OTHERS}"}}]
+    client, provider = hooked_app([*seen, write_file("~/../x.txt", "x", touches={}), {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert decisions(hooked_app) == ["deny", "deny"]
 
 
 def test_no_key_or_port_is_on_a_command_line_or_in_the_environment(

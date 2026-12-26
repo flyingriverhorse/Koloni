@@ -20,6 +20,10 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 from app.workspace.browser_profile import BROWSER_OWN, browser_own
+from app.workspace.homes import CLI_HOME as CLI_HOME
+from app.workspace.homes import _home
+from app.workspace.homes import at_home as at_home
+from app.workspace.homes import home_of as home_of
 
 MAX_READ_BYTES = 256 * 1024
 MAX_READ_LINES = 2000
@@ -262,22 +266,6 @@ def _drive_root(path: Path) -> bool:
         or _wsl()
         and (path.parent == WSL_DRIVES and len(path.name) == 1 and path.name.isalpha())
     )
-
-
-def _home() -> Path:
-    # The user's own, from the environment: not what a test (or a library) made of
-    # Path.home() - a secret is where it really is.
-    return Path(os.path.expanduser("~"))
-
-
-def home_of(named: str) -> str:
-    """A path with "~" for the home folder, as Claude Code reads one ("~", "~/", "~\\"), or
-    with %USERPROFILE%, written out; any other as it is."""
-    if named == "~" or named.startswith(("~/", "~\\")):
-        return str(_home()) + named[1:]
-    if named[:13].upper() == "%USERPROFILE%" and named[13:14] in ("", "/", "\\"):
-        return str(_home()) + named[13:]
-    return named
 
 
 def _never_places() -> tuple[tuple[Path, str], ...]:

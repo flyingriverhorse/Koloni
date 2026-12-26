@@ -54,7 +54,7 @@ from app.shell.commands import (
     only_searches,
     runs_another,
 )
-from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
+from app.workspace import CLI_HOME, CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
@@ -197,6 +197,10 @@ _WHOLE = re.compile(
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
+# ...and anywhere in a line, as a shell reads them (cmd's cut ones too, `%USERPROFILE:~0,-9%`).
+_HOME_NAMED = re.compile(
+    r"(?i)%(?:home|userprofile)(?::[^%\n]*)?%|\$\{?(?:env:)?(?:home|userprofile)\b\}?"
+)
 # A change of folder with no folder: sh's and PowerShell's go home (cmd's stays - read as home).
 _CD_HOME = re.compile(r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|sl|set-location)\s*$")
 
@@ -394,7 +398,11 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     and joined to where its part works (`_places`), lands in one or is the root; a `cd` to one,
     where it really lands too; the database's name in a word that is no plain path (`_PLAIN`: a
     wildcard, a variable - a quoted text of words is one) or in code the line hands an
-    interpreter (`_unread_code`), and KOLONİ's variable's name there."""
+    interpreter (`_unread_code`), and KOLONİ's variable's name there. The line of a CLI whose home
+    is one of KOLONİ's (`CLI_HOME`: agy's, among the other agents') names that home by `~` and the
+    home variables too: nothing of the user's is in it."""
+    if home := CLI_HOME.get():
+        line = _HOME_NAMED.sub(lambda _found: home, line)
     configured = _configured(runtime)
     code = _unread_code(line)
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):

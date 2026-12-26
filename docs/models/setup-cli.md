@@ -263,7 +263,7 @@ agy works as the other CLIs do in most things:
 - It [goes on from its last answer](#going-on-from-the-last-turn), run either way.
 - Run **Native** it reads a word you send while it works in the same answer, and a
   [long command](../use/talk-while-agents-work.md#commands-in-the-background) goes on after its answer. Both need a recent
-  agy: the word 1.6.2 or newer.
+  agy: the word, and going on from the last answer, 1.6.2 or newer.
 - A model that agy lists once for each level is offered once, and you choose the
   [level](../agents/roles.md#how-hard-it-thinks) as for any model: Low, Medium, High or Xhigh. A name with its level that you
   saved before keeps working, at that level.
@@ -306,7 +306,7 @@ topic** or set a smaller context window on the role. In these cases nothing is s
       Claude Code (either way) and Codex (as a session) did so past their own compaction and still knew the first
       message's word and rule. Codex no longer knew details of files it had read. Copilot past its compaction is not
       measured. A Codex thread grew to 166,000 of its 258,400 tokens without compacting.
-    - On 26 Dec 2026 agy 1.6.2 went on in its conversation in a new run and remembered it, with 11,276 of its 15,916 input
+    - On 26 Dec 2026 agy 1.6.2 and 1.6.4 went on in their conversation in a new run and remembered it, on 1.6.2 with 11,276 of 15,916 input
       tokens from the cache. How it shortens a conversation that fills its window is not measured.
     - By Copilot's price list of 22 Dec 2026, some models cost more per token once a prompt passes a size:
       claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as much for input past 272,000.

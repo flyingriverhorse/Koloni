@@ -37,7 +37,8 @@ APPLIED_SECONDS = 20.0
 IN_SANDBOX = (
     "Your commands run in your own sandbox. In it the `py` launcher and a bare `python` that is "
     "the Microsoft Store's find no Python: that does not mean Python is not installed. Run the "
-    "project's own .venv, or a python.exe by its full path."
+    "project's own .venv, or a python.exe by its full path. A program that needs the network or a "
+    "driver (ping) may fail there too."
 )
 
 # What it is told in its next turn of the steps its own check refused in the last one.

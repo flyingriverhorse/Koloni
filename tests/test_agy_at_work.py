@@ -221,8 +221,10 @@ def test_its_commit_carries_the_users_name_and_nothing_else_of_their_settings(
     if named == "in the project":  # (agy's git reads that by itself)
         subprocess.run([*git, "config", "user.name", "Bo"], check=True, timeout=scaled(20))
     ada = {"NAME": "Ada", "EMAIL": "ada@example.com"}
-    wanted = {f"GIT_{by}_{key}": ada[key] for by in ("AUTHOR", "COMMITTER") for key in ada}
-    assert git_identity(project_dir) == (wanted if named.endswith("own settings") else {})
+    # (each of the two the repository does not set itself)
+    lacks = {"nowhere": (), "in the project": ("EMAIL",)}.get(named, tuple(ada))
+    wanted = {f"GIT_{by}_{key}": ada[key] for by in ("AUTHOR", "COMMITTER") for key in lacks}
+    assert git_identity(project_dir) == wanted
 
 
 def test_agy_is_started_with_that_name_in_the_project(

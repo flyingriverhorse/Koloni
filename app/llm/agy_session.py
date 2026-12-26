@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from app.llm.agy_home import Talk
+from app.llm.kept_sessions import NotResumed
 from app.llm.model_agy import DEFINED_IN, AgyClient, _user_line
 from app.llm.model_client import OwnStop
 from app.llm.model_session import (
@@ -102,7 +103,10 @@ class AgySessionClient(AgyClient):
             # (By its home's name: one kept is started in the same folder each time.)
             workdir = Path(tempfile.gettempdir(), f"koloni-cli-{home.name}")
             shutil.rmtree(workdir, ignore_errors=True)
-            workdir.mkdir(mode=0o700)
+            try:
+                workdir.mkdir(mode=0o700)
+            except FileExistsError:  # (a program still holds it: a new one has a folder of its own)
+                raise NotResumed(f"its folder {workdir} could not be cleared") from None
             try:
                 return await self._run_in(
                     sent,

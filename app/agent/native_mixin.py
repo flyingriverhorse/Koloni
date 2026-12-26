@@ -636,14 +636,14 @@ class NativeMixin:
                     forget_session(one, self.settings.runtime_root)
 
     def _forget_other_topics(self: "AgentRunner", run: Run) -> None:
-        """Forget the sessions with a folder of their own (`session_folder`: Copilot's, Claude
-        Code's as a session) and Codex threads the chat's agents kept in its other topics (those
-        folders or rollout files, and the agents' record of them) as a turn starts in this one:
-        a session goes on only within its topic (`topics.previous_lead`), and none is left to pile
-        up once the user moved on (New topic, or back in an older one). Not those of a topic with a
-        trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude Code's
-        Native ones stay (they are in its sign-in folder, gone with the chat). On the user's own
-        sign-in the record alone is forgotten (`forget_session`)."""
+        """Forget the sessions with a folder of their own (`session_folder`: Copilot's,
+        agy's, Claude Code's as a session) and Codex threads the chat's agents kept in its other
+        topics (those folders or rollout files, and the agents' record of them) as a turn starts in
+        this one: a session goes on only within its topic (`topics.previous_lead`), and none is left
+        to pile up once the user moved on (New topic, or back in an older one). Not those of a topic
+        with a trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude
+        Code's Native ones stay (they are in its sign-in folder, gone with the chat). On the user's
+        own sign-in the record alone is forgotten (`forget_session`)."""
         if run.topic_id is None:
             return
         homes = self.settings.runtime_root / CLI_HOMES

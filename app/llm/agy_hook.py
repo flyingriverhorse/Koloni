@@ -7,7 +7,8 @@ prints KOLONİ's answer. Anything else (no file, no door, no answer) is a deny a
 non-zero exit: either blocks the tool.
 
 PreInvocation (a second argument, "words"): before each call of its model it asks the same door
-for the words sent to it since, and prints them for agy to add (measured on 1.6.2, 26 Dec 2026).
+for the words sent to it since, and prints them for agy to add (measured on 1.6.2 and
+1.6.4, 26 Dec 2026).
 There anything else is no word: agy goes on.
 
 Standard library only: it is started with a bare interpreter.

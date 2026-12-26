@@ -106,7 +106,7 @@ from app.llm.model_session import (
     only_new,
 )
 from app.teams.roles import BACKLOG
-from app.workspace import copies
+from app.workspace import at_home, copies
 
 # The one tool its hook calls on its door (`agy_hook`): never one an agent is offered.
 DOOR_TOOL = {
@@ -320,7 +320,9 @@ class AgyClient(KeepsSessions, CodexNativeClient):
     # `cli_surface.checked`), and this kind has a way of running that only reads.
     collaborates = True
     can_read_only = True
-    hears = True  # a word sent while it works (not one older than HEARS_FROM: `cli_surface`)
+    # It reads a word sent while it works, and goes on in its conversation (not one older than
+    # HEARS_FROM: `cli_surface`).
+    hears = True
 
     def __init__(
         self,
@@ -374,7 +376,8 @@ class AgyClient(KeepsSessions, CodexNativeClient):
     def _kept_in(self) -> Path | None:
         # Beside its one-run homes, where every CLI's kept sessions are. (Reading only, none.)
         kept = self.homes and self.homes.with_name("cli-homes") / AGY_SESSIONS
-        return None if self.reads else kept
+        # Nor by one older than the version that was measured to go on in one (as `hears`).
+        return kept if self.hears and not self.reads else None
 
     def _under(
         self,
@@ -632,7 +635,8 @@ class AgyClient(KeepsSessions, CodexNativeClient):
                 await on_item("announced", {"id": use_id})
                 asks = {"tool_name": kind, "input": given, "tool_use_id": use_id}
                 asks |= {"permission_mode": own_check.NO_CHECK} if free else {}  # (its row says)
-                said = _dict(json.loads((await call_tool("approve", json.dumps(asks)))[1]))
+                with at_home(home):  # (its `~` and %USERPROFILE%, as its tools read them)
+                    said = _dict(json.loads((await call_tool("approve", json.dumps(asks)))[1]))
                 why = None
                 if said.get("behavior") != "allow":
                     why = str(said.get("message") or "KOLONİ said no")

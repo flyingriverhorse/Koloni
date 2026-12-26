@@ -251,12 +251,14 @@ remote but by a push.
   **Native**, a word that comes after its last look at its model waits for one more run of the same answer.
 - **In its Windows sandbox the `py` launcher and the Store's `python` find no Python.** agy is told so, and to use the
   project's `.venv` or a `python.exe` by its full path.
-- **Its commands do not see your `~/.gitconfig`.** KOLONİ gives them your name and e-mail from it where the project has none
-  of its own. Nothing else in that file reaches them, such as your aliases.
+- **Its commands do not see your `~/.gitconfig`.** KOLONİ gives them your name, and your e-mail, from it where the project
+  sets none itself. Nothing else in that file reaches them, such as your aliases. Another repository inside the project,
+  with a name of its own, still gets the commit under the name given.
 - **A level a model does not take**: what agy does then is not measured. Low and Xhigh were tried, on one model.
 
 Run **Native**:
 
+- **Its home folder is KOLONİ's, not yours.** A command that names it (`~`, `%USERPROFILE%`, `$HOME`) is refused.
 - **Its file tools are outside its sandbox**, and the sandbox is opened to your project's real `.venv` and `node_modules`.
   Whether a command can write there is not measured. If it can, `pip install` in a copy changes the real folder, and
   nobody reads that command first.

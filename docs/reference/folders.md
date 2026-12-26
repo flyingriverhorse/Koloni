@@ -32,7 +32,7 @@ goes on in it ([Topics](../memory.md#topics)).
 |---|---|
 | `<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**, with its login, its settings and its sessions. It goes with the provider. |
 | `copilot-sessions/<id>/` | The home of one GitHub Copilot session. |
-| `agy-sessions/<id>/` | The home of one agy session. Between two answers it holds agy's conversation alone: KOLONİ's keys and settings are written anew for each run. |
+| `agy-sessions/<id>/` | The home of one agy session. Between two answers it holds agy's conversation: its messages, its notes and pictures, its list of conversations and an installation number. KOLONİ's keys and settings are written anew for each run. |
 | `claude-sessions/<id>/` | The empty folder in which Claude Code, run as **One session per agent**, is started. Claude Code finds a session only from the folder it began in. |
 
 KOLONİ removes a session once no answer will go on in it: when an answer starts a new one instead, when another topic

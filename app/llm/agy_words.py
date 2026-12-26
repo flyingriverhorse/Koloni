@@ -1,6 +1,7 @@
 """A word sent to agy while it works: its PreInvocation hook, run before each call of its model,
 asks KOLONİ's door for what waits, and what it prints as `injectSteps` that call reads as the
-user's (measured on 1.6.2, 26 Dec 2026; a second line on its stdin it reads only after its turn).
+user's (measured on 1.6.2 and 1.6.4, 26 Dec 2026; a second line on its stdin it reads only after its
+turn).
 
 Each word is handed once, to agy's own conversation and none of its sub-agents'. It is taken once a
 step of the model call it was handed to comes, or the answer; not sent where no model call came

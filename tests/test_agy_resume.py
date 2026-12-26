@@ -93,6 +93,29 @@ def test_it_goes_on_in_its_topic_and_nothing_an_earlier_run_left_reaches_the_nex
     assert [one.input_tokens for one in leads(chat)] == [2100, 2100]
 
 
+def test_what_only_looks_like_its_conversation_goes_too(tmp_path):
+    own = tmp_path / "home" / ".gemini" / "antigravity-cli"
+    (own / "conversations").mkdir(parents=True)
+    (own / "installation_id").mkdir()  # (a file of its own by that name, never a folder)
+    (own / "installation_id" / "hooks.json").write_text("{}", encoding="utf-8")
+    (own / "brain").write_text("no folder", encoding="utf-8")
+    (own / "conversations" / "mine.db").write_text("mine", encoding="utf-8")
+    (theirs := tmp_path / "theirs.db").write_text("theirs", encoding="utf-8")
+    os.link(theirs, own / "conversations" / "linked.db")
+    assert agy_home.pruned(tmp_path / "home")
+    assert left_in(tmp_path / "home") == {"conversations/mine.db"}
+    assert [one.name for one in own.iterdir()] == ["conversations"]
+    assert theirs.read_text(encoding="utf-8") == "theirs"
+
+
+def test_an_agy_older_than_the_one_measured_starts_each_answer_anew(chat):  # noqa: F811
+    chat.stand.plan(version="1.6.1")
+    snap = chat("now the tests")
+    told = chat.stand.record()["stdin"]
+    assert chat.stand.resumed() is None and "what does it print?" in told and not lines(snap)
+    assert leads(chat)[-1].cli_session is None
+
+
 def test_another_level_starts_anew(chat):  # noqa: F811
     path = f"/api/conversations/{chat.cid}"
     chat.client.patch(path, json={"permission_mode": "full_access"})

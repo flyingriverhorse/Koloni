@@ -79,7 +79,8 @@ async def checked(client):
     That is `client` itself, or its talker where its version was not measured and its first request
     went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
-    collaborate, and the Models page says it cannot open sub-agents. A version that cannot be read
+    collaborate, and the Models page says it cannot open sub-agents; before HEARS_FROM one that
+    reads no word while it works and keeps no conversation. A version that cannot be read
     gets `client` itself for Codex, Claude Code and agy; Copilot gets its talker (the old way)."""
     command = client.command
     if command == "copilot":
@@ -96,7 +97,7 @@ async def checked(client):
             if number >= HEARS_FROM:
                 return client
             older = copy.copy(client)
-            older.hears = False  # (started without the hook that hands it words)
+            older.hears = False  # (no hook that hands it words, each answer anew)
             return older
         # (Ends as the Models card's louder words do: `cards.tsx`.)
         _said[whose] = (
