@@ -345,7 +345,7 @@ def dashed(name: object) -> bool:
     return isinstance(name, str) and name.strip().startswith("-")
 
 
-MAX_MODEL_NOTE = 120
+MAX_MODEL_NOTE = 240  # (two wishes; the tool and the Models page say it too)
 # How strong the user says a model is, weakest first. A model with no tier is in no
 # automatic choice: it is only ever named.
 TIERS = ("fast", "balanced", "strongest")

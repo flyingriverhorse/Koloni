@@ -603,3 +603,15 @@ def linked_words(own_check: bool, linked: bool) -> str:
     check's (`Ctx.own_check`) or KOLONİ's judge's."""
     told = LINKED_IN + (UNREAD_THERE if own_check else JUDGED_THERE)
     return told + (RUN_LINKED + ("." if own_check else JUDGED_RUN) if linked else "")
+
+
+# Said to the Orchestrator only: a sub-agent's "user" is the agent that wrote its task. (Once
+# the user wrote in Turkish and was answered in English; an Orchestrator went on in French after
+# a refusal, and one wrote its notes in Turkish to a user who wrote English. 26 Dec 2026,
+# gpt-6-luna: 5 of 11 small English requests answered in Turkish or Latvian; 0 of 8 as it is now.)
+LANGUAGE_PROMPT = (
+    "Answer in the language the user writes in: that of the words of their latest message, in "
+    "every note and answer of this turn, a one-line one too - not the language of a file, a "
+    "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
+    "time zone: an English message gets an English answer."
+)

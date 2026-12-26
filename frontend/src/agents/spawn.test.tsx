@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
+import type { Agent } from '../api/types'
 import { agent } from '../test-fixtures'
 import { DecisionCard } from './DecisionCard'
 import { SpawnRow } from './SpawnRow'
@@ -28,6 +29,14 @@ test('a spawn row names the role, the first line of the task and the status', as
   expect(within(row).getByText('working').style.color).toBe('var(--accent)')
   await userEvent.click(row)
   expect(onSelect).toHaveBeenCalledWith('kid')
+})
+
+test('a spawn row says which model it was given, its level and why', () => {
+  const on: Agent = { ...coder, provider_name: 'Codex', model_id: 'gpt-6-sol', effort: 'high' }
+  const { rerender } = render(<SpawnRow agent={{ ...on, chosen_why: 'A hard bug.' }} onSelect={() => {}} />)
+  expect(screen.getByText('Codex · gpt-6-sol · High: A hard bug.')).toBeInTheDocument()
+  rerender(<SpawnRow agent={{ ...on, chosen_why: null }} onSelect={() => {}} />)
+  expect(screen.getByText('Codex · gpt-6-sol · High')).toBeInTheDocument()
 })
 
 test('a spawn row says how the sub-agent ended', () => {
