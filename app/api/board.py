@@ -272,8 +272,7 @@ def board_of(
             "provider_name": provider,
             "model_id": model,
             "tokens": None if sent is None or made is None else sent + made,
-            "plan_waits": run.status == "completed"
-            and (run.plan or {}).get("status") == "proposed",
+            "plan_waits": run.status in TERMINAL and (run.plan or {}).get("status") == "proposed",
         }
     agents: dict[str, list[dict]] = {}
     conflicts: dict[tuple[str, str], dict] = {}

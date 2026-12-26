@@ -770,6 +770,35 @@ def choose(entries: list[Entry], provider: str, model: str | None) -> tuple[Entr
     return entry, model
 
 
+def settled(
+    entries: list[Entry], provider: str | None, model: str | None, tier: str | None
+) -> tuple[str | None, str | None, str | None]:
+    """What spawn_agent is given of a model made one pick: the more exact word holds - a model
+    before a tier, a tier within the provider named - and nothing is refused for the other.
+    Returns the provider, the model, and what was taken, as its opener is told it (None: just what
+    it named). ValueError: no provider of `entries` has the model."""
+    if model is not None and provider is None:
+        entry = next((e for e in entries if e.allows(model)), None)
+        if entry is None:
+            names = ", ".join(quoted(name) for e in entries for name in e.selectable())
+            can = f"You can choose: {names}." if names else "Leave provider and model out."
+            raise ValueError(f"there is no model named {model} to choose. {can}")
+        aside = f", not tier {tier}" if tier else ""
+        return entry.name, model, f"{model} was taken from {entry.name}{aside}."
+    if tier is None or provider is None:
+        return provider, model, None
+    if model is not None:
+        return provider, model, f"The model you named was taken, not tier {tier}."
+    if (entry := find(entries, provider)) is None:
+        return provider, None, None  # (refused by its name: `choose`)
+    places = dict(entry.places)
+    names = [name for name, of in entry.tiers if of == tier]
+    if not names:
+        return provider, None, f"{entry.name} has no {tier} model: the tier was left aside."
+    first = min(names, key=lambda name: places.get(name, len(places)))
+    return provider, first, f"{entry.name}'s {tier} model was taken: {first}."
+
+
 def quoted(text: str) -> str:
     """The user's words as data: in quotes, so they cannot pass for KOLONİ's own."""
     return json.dumps(text, ensure_ascii=False)

@@ -1,5 +1,6 @@
-"""The user's `/candidates` and `/evolve` in a chat (0.2.0): no row and no step of their own. The
-Orchestrator opens the candidates as ordinary agents - each on a git branch of its own, as every
+"""The user's `/candidates` and `/evolve` in a chat (0.2.0) - or the same in plain words, started by
+the Orchestrator with try_ways (`ChatRowsMixin._try_ways`, 0.2.3): no row and no step of their own.
+The Orchestrator opens the candidates as ordinary agents - each on a git branch of its own, as every
 agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch
 (`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's evidence go under its report
 and into the chat. Once the last of a round has reported, KOLONİ's order of them
@@ -15,22 +16,26 @@ read (`candidates_plans`), each answering with a plan, and waits for them in the
 branch, no measure; KOLONİ says only who reported (`PLANS_REPORTED`), and the Orchestrator's own
 answer is the turn's one plan, which waits for the user's approval as any plan's does.
 
-The wish lives in memory from its message's send (`asked`) to its last order (`Wish`): never read
-from the message's text, and a restart ends its agents anyway - their cards stay."""
+The wish lives in memory from its message's send, or its try_ways (`asked`), to its last order
+(`Wish`): KOLONİ reads no message's text for it, and a restart ends its agents
+anyway - their cards stay."""
 
 import contextlib
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from app import git
 from app.agent.ctx import TERMINAL
-from app.db.models import Agent, Conversation, Merge, Message, Project, Run
+from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Run, project_of
 from app.db.settings_models import app_settings
 from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
-from app.teams.roles import can_change_things
+from app.teams.roles import ALL_TOOLS, LEAD, can_change_things, tools_off
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -38,7 +43,7 @@ if TYPE_CHECKING:
     from app.agent.ctx import Ctx
 
 TARGET = 80  # (the wish's own target where its message names none)
-# Refused at send, before anything is written (`app.api.conversations._wish_refused`).
+# Refused at send, before anything is written (`refused`, `app.api.conversations._wish_refused`).
 NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start an answer of their own: send it without Send now"
 ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
@@ -93,6 +98,14 @@ ROUND_WHY = {
     "type": "string",
     "description": "Why you run another round of this /evolve, in one sentence: said in the chat.",
 }
+
+# The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line, and
+# what it is told after `told` where nothing can tell a round better.
+STARTED = "{what} started by the Orchestrator."
+NO_MEASURE_SET = (
+    " For more rounds the project needs a measure command, which prints a number: you may propose "
+    "one to the user in words - they set it on the Project page, never you."
+)
 
 # KOLONİ's own words on a candidate that ended (under its report, and in the chat).
 MEASURED = "KOLONİ measured {name}'s work on its branch: {said}."
@@ -200,8 +213,40 @@ def _wishes(runner: "AgentRunner") -> dict[str, Wish]:
 
 
 def asked(runner: "AgentRunner", run_id: str, cid: str, kind: str, most: int | None) -> None:
-    """The user's wish, as their message is sent (the app's own page alone: `MessageIn`)."""
+    """The user's wish, as their message is sent (the app's own page alone: `MessageIn`), or as
+    the Orchestrator starts it in its answer (`ChatRowsMixin._try_ways`)."""
     _wishes(runner)[run_id] = Wish(cid, kind, most)
+
+
+def refused(
+    session: Session, conversation: Conversation, most: int | None, plans: bool = False
+) -> str | None:
+    """Why candidates cannot start in this chat, in the user's words - by their command or by the
+    Orchestrator's try_ways alike: no folder, more than Settings' Candidates at most, an
+    Orchestrator that opens no agents, a folder git holds no branch for (`plans`: they write
+    nothing and need none). None: they can."""
+    if project_of(session, conversation) is None:
+        return NEEDS_A_FOLDER
+    allowed = app_settings(session).candidates_most
+    if most is not None and most > allowed:
+        return ABOVE_SETTINGS.format(n=most, most=allowed)
+    lead = session.scalar(select(Role).where(Role.name == LEAD))
+    has = lead.tools if lead else ALL_TOOLS
+    if "spawn_agent" not in has or "spawn_agent" in tools_off(session):
+        return NO_SPAWN
+    # (Not on a branch, N candidates would write in one folder: none is opened that way.)
+    return None if plans or _branches(session, conversation) else NO_GIT
+
+
+def _branches(session: Session, conversation: Conversation) -> bool:
+    """Whether git would hold each candidate's branch: a folder that is a repository's top with a
+    commit, on a branch (as the turn's start reads it: `_git_start`) - a chat set to a part too:
+    its candidates work on branches of the whole project, their commands in the part (K2)."""
+    project = project_of(session, conversation)
+    if project is None or not (Path(project.root_path) / ".git").exists():
+        return False
+    seen = git.where(Path(project.root_path))
+    return bool(seen and seen["branch"] and seen["head"])
 
 
 def of_run(runner: "AgentRunner", run_id: str) -> Wish | None:
@@ -236,6 +281,28 @@ def begins(runner: "AgentRunner", session, run) -> bool:
             wish.rounds, wish.target = (settings.evolve_rounds if measured else 1), TARGET
     wish.runs.add(run.id)
     return True
+
+
+def waits(runner: "AgentRunner", cid: str) -> bool:
+    """Whether an `/evolve` of the chat waits for the Orchestrator's word on another round."""
+    return any(one.deciding and one.cid == cid for one in _wishes(runner).values())
+
+
+def reads(runner: "AgentRunner", session: Session, ctx: "Ctx", runs: set[str]) -> None:
+    """An answer took over the reports left for the turns `runs`: where one is of an `/evolve` that
+    waits for the Orchestrator's word, this answer reads the round's order and gives it - an
+    approved plan's work, or the answer to the user's next message. It is a turn of that wish now,
+    and so are those its own agents' reports wake (`begins`)."""
+    from app.agent.chain import chain_of  # (the chain imports the agent's modules)
+
+    wishes = _wishes(runner)
+    waits = (one for one in wishes.values() if one.deciding and one.runs & runs)
+    wish = next(waits, None)
+    if wish is None or of_run(runner, ctx.run_id) is not None:
+        return
+    wishes[chain_of(session, ctx.run_id)[0]] = wish
+    wish.runs.add(ctx.run_id)
+    runner._wish_turns[wish.cid] = ctx.run_id
 
 
 def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:

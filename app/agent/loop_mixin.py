@@ -45,7 +45,7 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.llm import cli_surface, raw
+from app.llm import cli_surface, not_on_plan, raw
 from app.llm.limits import classify
 from app.llm.model_client import (
     ModelClient,
@@ -527,6 +527,8 @@ class LoopMixin:
             # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
+            with self._factory() as session:
+                not_on_plan.again(session)  # (a refusal a day old: tried again)
             self._still_allowed(ctx)
             info = await self._model_of(ctx).info()
             self._update_run(run_id, cid, model_id=info.model_id)
@@ -970,6 +972,7 @@ class LoopMixin:
 
         told_near: set[str] = set()
         mark = secrets.token_hex(4)  # (this run's alone: no file, page or command knows it)
+        self._wish_read(ctx)
         # (show as a step is given it, `_model_step`)
         offered = self._offered(
             ctx, ctx.tools, always=True, show=not ctx.answering and ctx.root is not None
@@ -1135,6 +1138,7 @@ class LoopMixin:
             # roles are read at every step: one created a moment ago can be used now.
             # (and show, to every agent at its own work: it puts a file before the user -
             # but in a plain chat, which has none)
+            self._wish_read(ctx)
             offered = self._offered(ctx, ctx.tools, show=not ctx.answering and ctx.root is not None)
             tools = offered if info.tools_supported and offered else None
             client = self._model_of(ctx)

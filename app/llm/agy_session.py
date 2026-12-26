@@ -36,7 +36,7 @@ decision, not an error to work around.
 The folder you are started in is a temporary one of KOLONİ's, not the project: the project
 folder is the one the instructions name.
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 
 
 class AgySessionClient(AgyClient):

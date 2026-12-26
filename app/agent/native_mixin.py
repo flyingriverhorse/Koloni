@@ -403,6 +403,7 @@ class NativeMixin:
         )
         given = [tool for tool in told.tools if tool in bridged]
         show = collaborates and not ctx.answering  # (as a session's: `_session_loop`)
+        self._wish_read(ctx)
         offered = self._offered(ctx, given, always=True, show=show)
         offered += [] if ro or reads else self._servers_offered(ctx)
         off = self._off()

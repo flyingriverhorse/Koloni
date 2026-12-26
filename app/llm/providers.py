@@ -480,8 +480,10 @@ def is_on(provider: Provider, model: str | None) -> bool:
     )
 
 
-def allowed(provider: Provider, model: str | None) -> None:
+def allowed(provider: Provider, model: str | None, tries: bool = False) -> None:
     """Raise NotListed unless this provider may run with this model.
+    `tries`: for the chat's own model, which the user chose - one its CLI refused as not on the
+    account (`not_on_plan`, a mark for agents' picks) is asked again all the same.
     One switched off (`is_on`) never runs, nor does its default model where that is off. With "Only
     these models" on it never runs with a model outside its list, nor with none at all. An Anthropic
     provider never runs with none: the API has no default model.
@@ -502,7 +504,9 @@ def allowed(provider: Provider, model: str | None) -> None:
             f'{shown_name(provider.name)} cannot run with a model whose name starts with "-": '
             "choose another model.",
         )
-    if not is_on(provider, model_or_default):
+    row = next((m for m in provider.models or [] if m["name"] == model_or_default), {})
+    refused = tries and provider.enabled is not False and row.get("refused_at")
+    if not refused and not is_on(provider, model_or_default):
         whole = provider.enabled is False
         what = (
             provider.name
@@ -518,6 +522,11 @@ def allowed(provider: Provider, model: str | None) -> None:
             if (model_or_default is None)
             else " " + json.dumps(model_or_default, ensure_ascii=False)
         )
+        if not whole and row.get("off_why"):  # (KOLONİ switched it off, not the user)
+            raise SwitchedOff(
+                f"{what} is off. {row['off_why']}. Or pick another model.",
+                f'{shown} is off (Models page: "{row["off_why"]}"): choose another model.',
+            )
         raise SwitchedOff(
             f"{what} is switched off. Turn it on on the Models page, or pick another model.",
             f"{shown} is switched off by the user (Models page): choose another model.",
@@ -927,8 +936,8 @@ class Providers:
             session_factory, settings.runtime_root / "agy-home", settings.runtime_root
         )
 
-    def client(self, provider: Provider, model_id: str | None) -> ModelClient:
-        """The client for `provider` running `model_id`.
+    def client(self, provider: Provider, model_id: str | None, tries: bool = False) -> ModelClient:
+        """The client for `provider` running `model_id` (`tries`: `allowed`'s).
         The Orchestrator, a sub-agent, a discussion's new member and the Models page's test get
         their client here; a web search's clients are built apart (`search_clients`, `search_apis`).
         Where the provider may not run that model (`allowed`) it is a `Refused` that raises
@@ -939,7 +948,7 @@ class Providers:
         # test. A web search's clients are not made here: each is held to it where it is built
         # (`search_clients`, `search_apis`).
         try:
-            allowed(provider, model_id)
+            allowed(provider, model_id, tries)
         except NotListed as exc:
             return Refused(exc)
         if provider.name in self.named:

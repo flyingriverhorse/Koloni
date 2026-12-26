@@ -1,5 +1,6 @@
 """Slice 28a's edges: what the acceptance set (tests/test_tier_scenarios.py) leaves open."""
 
+import pytest
 from sqlalchemy import select
 
 from app.db.models import Agent, Conversation, OwnRequest, Provider, Role
@@ -172,35 +173,103 @@ def test_a_role_of_the_users_own_keeps_a_built_in_one_of_its_name_from_being_add
 # --- how hard the job is --------------------------------------------------------------------
 
 
-def test_a_tier_is_one_of_three_and_is_not_given_with_a_provider(team, wait_run, project_dir):  # noqa: F811
-    # (Slice 81b: `tier` took `difficulty`'s place; a model named is the pick, and decides.)
-    client, default, fast = team(
-        [
-            step(
-                call(
-                    "spawn_agent",
-                    {
-                        "role": "Coder",
-                        "task": "t",
-                        "provider": "Fast",
-                        "model": "quick",
-                        "tier": "strongest",
-                        "why": WHY,
-                    },
-                    "b",
-                )
-            ),
-            step(spawn("Coder", "impossible", WHY, id="c")),
-            text("done"),
-        ]
-    )
+def test_a_tier_is_one_of_three(team, wait_run, project_dir):  # noqa: F811
+    client, _default, _fast = team([step(spawn("Coder", "impossible", WHY)), text("done")])
     tiered(team, client)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    (first, named), (second, said) = results(snap)
-    assert (first, second) == ("failed", "failed") and len(snap["agents"]) == 1
-    assert "give tier or provider, not both" in named
+    ((status, said),) = results(snap)
+    assert status == "failed" and len(snap["agents"]) == 1
     assert "tier is one of: fast, balanced, strongest" in said
+
+
+FAST = "Tier strongest is not allowed for the Coder role: the role's own was looked for."
+
+
+@pytest.mark.parametrize(
+    ("rule", "named", "ran", "said"),
+    [
+        # (seen live: an Orchestrator gave both, was refused, and tried again in the user's sight)
+        (
+            {},
+            {"provider": "Fast", "model": "quick", "tier": "strongest"},
+            "quick",
+            "The model you named was taken, not tier strongest.",
+        ),
+        (
+            {},
+            {"provider": "Fast", "tier": "balanced"},
+            "deep",
+            "Fast's balanced model was taken: deep.",
+        ),
+        (
+            {},
+            {"provider": "Fast", "tier": "strongest"},
+            "quick",
+            "Fast has no strongest model: the tier was left aside.",
+        ),
+        ({}, {"model": "deep"}, "deep", "deep was taken from Fast."),
+        (
+            {},
+            {"model": "deep", "tier": "fast"},
+            "deep",
+            "deep was taken from Fast, not tier fast.",
+        ),
+        # The user's rule for the role holds: its tier within the provider named...
+        (
+            {"tier": "fast"},
+            {"provider": "Fast", "tier": "strongest"},
+            "quick",
+            f"{FAST}\n\nFast's fast model was taken: quick.",
+        ),
+        # ...and a role with a model of its own takes the one named instead, as with no tier.
+        (
+            {"provider_id": "Local", "model_id": "big-model"},
+            {"provider": "Fast", "tier": "balanced"},
+            "deep",
+            "Fast's balanced model was taken: deep.",
+        ),
+    ],
+)
+def test_a_tier_beside_a_provider_or_a_model_is_no_refusal_the_more_exact_word_holds(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+    rule,
+    named,
+    ran,
+    said,
+):
+    asked = {"role": "Coder", "task": "t", "why": WHY, **named}
+    client, _default, _fast = team(
+        [step(call("spawn_agent", asked, "b")), text("done")], [text("ok")]
+    )
+    local, _fast_id = tiered(team, client)
+    if rule:
+        rule = {key: local["id"] if value == "Local" else value for key, value in rule.items()}
+        changed = client.patch(f"/api/roles/{role_id(client, 'Coder')}", json=rule)
+        assert changed.status_code == 200, changed.text
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    ((status, told),) = results(snap)
+    assert status == "succeeded" and f"\n\n{said}" in told, told
+    assert snap["agents"][1]["provider_name"] == "Fast"
+    assert ("Fast", ran) in team.asked
+
+
+def test_a_model_named_alone_that_nobody_lists_is_refused_with_those_there_are(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    asked = {"role": "Coder", "task": "t", "model": "gpt-9", "why": WHY}
+    client, _default, _fast = team([step(call("spawn_agent", asked, "b")), text("done")])
+    tiered(team, client)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = results(snap)
+    assert status == "failed" and len(snap["agents"]) == 1
+    assert "there is no model named gpt-9 to choose. You can choose:" in said and '"deep"' in said
 
 
 def test_a_role_with_its_own_model_is_given_no_tier(team, wait_run, project_dir):  # noqa: F811

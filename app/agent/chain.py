@@ -70,6 +70,19 @@ def plan_work(session: Session, run_id: str) -> bool:
     return (first or "").startswith(APPROVED)
 
 
+def plan_waits(session: Session, cid: str) -> str | None:
+    """The chat's newest turn where its plan waits for the user's word on its card; else None. A
+    turn after it leaves the plan behind (`api.runs.later_turn`), so none starts by itself."""
+    newest = session.scalars(
+        select(Run)
+        .where(Run.conversation_id == cid)
+        .order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())
+        .limit(1)
+    ).first()
+    waits = newest is not None and (newest.plan or {}).get("status") == "proposed"
+    return newest.id if newest is not None and waits else None
+
+
 def roots_of(woke: dict[str, str]) -> dict[str, str | None]:
     """By woken answer, where its wakes lead back to (`woken_by`, followed): None for a loop."""
     roots: dict[str, str | None] = {}

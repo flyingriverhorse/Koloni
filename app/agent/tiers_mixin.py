@@ -12,26 +12,39 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from app import memory as kept
+from app.agent.cards import _in_its_chat, _then
 from app.agent.ctx import Ctx
-from app.agent.model_gate import reported_off
+from app.agent.model_gate import on_list, reported_off
 from app.agent.words import MAX_WHY
 from app.api.usage import month_spend, over_month, past_its_limit
 from app.db.models import Agent, Conversation, Project, Provider, Run
 from app.db.settings_models import app_settings
-from app.llm.copilot_offers import LISTED_REFUSED, offered
-from app.llm.limits import has_room
+from app.llm import not_on_plan
+from app.llm.limits import another_account, has_room
 from app.llm.model_client import ModelClient, ModelUnavailable, NotInstalled, OwnStop
 from app.llm.providers import (
     TIERS,
     NotListed,
     allowed,
+    is_on,
     list_providers,
     mode_of,
     own_request,
 )
 from app.shapes.serialize import agent_out, run_out
 from app.teams.roles import find_role, shown_name, title_of
-from app.teams.team import Entry, quoted, tier_of, tier_range, would_run
+from app.teams.team import (
+    Entry,
+    closed_to_agents,
+    guide,
+    nth_choice,
+    place_of,
+    quoted,
+    tier_for,
+    tier_of,
+    tier_range,
+    would_run,
+)
 from app.toolbox import web
 
 if TYPE_CHECKING:
@@ -42,15 +55,22 @@ log = logging.getLogger("app.agent")
 # Cards that start to wait within this of the first are one desktop notice.
 WAITS_SECONDS = 2.0
 
-# Why a model was switched off, on its row on the Models page.
-REFUSED_OFF = "{provider} refused it: not available on your account"
+# Copilot refusing a model - as not on the account, or at a routing.
+COPILOT_REFUSED = re.compile(
+    r"from --model flag is not available|Copilot can't use \S+ on your account"
+    r"|Copilot refused \S+ at "
+)
 # On its record, beside its level (`Agent.effort_note`): why Copilot's auto - or its fusion, the
 # model it was `asked` for - picked its model. The chat reads it back (modelName.ts `pickedWhy`).
 AUTO_PICKED = "Copilot's {asked} picked {model}: “{why}”"
 # ...which the next pick's replaces, the rest of the note kept: one, the latest, on record.
 AUTO_PICKED_SAID = re.compile(r" ?Copilot's (?:auto|fusion) picked [^“]*: “[^”]*”")
-# ...where it was the one model of the list still on: the provider is in no tier from then on.
-REFUSED_LAST = " - it was this provider's only model, so no tier uses it now"
+
+# A sub-agent whose provider failed before its first word was opened once more on the next
+# model in the user's order - said to its opener, and kept on its record.
+MOVED_ON = "{name} moved from {old} to {new}, {where}: {why}."
+# ...and one whose account does not have the model (`not_on_plan`), as often as that is said.
+NOT_HAD = "Not on this account's plan: {old}. Now {new}, {where}."
 
 # What the opener of a sub-agent that could not finish is told after that, where a model one
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
@@ -61,6 +81,14 @@ def _unpicked(note: str | None) -> str | None:
     """An agent's note without the reason Copilot gave for its model (`AUTO_PICKED_SAID`), for a
     model it was not given for; None where nothing is left."""
     return AUTO_PICKED_SAID.sub("", note or "").strip() or None
+
+
+def _with_last(had: str, note: str) -> str:
+    """An agent's reason and its latest move (`_then`): too long, what is between is shortened -
+    where it runs now is never cut off."""
+    if len(said := _then(had, note)) <= MAX_WHY:
+        return said
+    return f"{had[: max(0, MAX_WHY - len(note) - 2)].rstrip()}… {note}"[:MAX_WHY]
 
 
 class TiersMixin:
@@ -312,7 +340,7 @@ class TiersMixin:
         with self._factory() as session:
             provider = session.get(Provider, ctx.provider_id)
             if provider is not None:
-                allowed(provider, ctx.model_name)
+                allowed(provider, ctx.model_name, tries=not ctx.depth)
 
     @staticmethod
     def _model_of(ctx: Ctx) -> ModelClient:
@@ -329,70 +357,219 @@ class TiersMixin:
         model the CLI refused as not on the account is switched off (`_refused`), and the agent may
         move to its tier's next (`_moved_on`), as on any failure of the provider."""
         own = isinstance(exc, OwnStop) and not isinstance(exc, NotInstalled)
-        if self._refused(ctx, exc) or not own:
+        refused = self._refused(ctx, exc)
+        if refused or not own:
             with self._factory() as session:
                 provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
-                self._failed[ctx.agent_id] = (str(exc), *self.providers.limits.why(provider, exc))
+                failure, resets = self.providers.limits.why(provider, exc)
+                self._failed[ctx.agent_id] = (str(exc), failure, resets, refused)
         # A model it may not run with is a setting: whose, so the user knows where to look - its
         # role as the screen names it (the Lead's is the Orchestrator).
         return f"{title_of(ctx.role)}: {exc}" if isinstance(exc, NotListed) else str(exc)
 
     def _refused(self: "AgentRunner", ctx: Ctx, exc: ModelUnavailable) -> bool:
-        """Whether the failure is Copilot CLI refusing the agent's model as not on the account
-        (`Error: Model "x" from --model flag is not available`, or `Copilot can't use x on your
-        account`, in its own phrasing only; `CopilotNativeClient` says the first at session.create
-        as an OwnStop). The model is the one the words name, wherever in them (a step's failure may
-        say it after its CLI's name): the agent's own, or its provider's default where the agent was
-        given none by name. Its row on the provider's list is then switched off as the Models page's
-        On does (`enabled`), with why (`off_why`): no tier offers it again, and the user may switch
-        it back on - told so where it was the last one on (`REFUSED_LAST`). After any such words, or
-        `Copilot refused x at` (a routing its plan lacks, whose row stays on), the provider's
-        account is asked again at once what it offers (`Limits.refresh`)."""
-        said = re.search(
-            r'Error: Model "([^"]+)" from --model flag is not available'
-            r"|Copilot can't use (\S+) on your account"
-            r"|(Copilot refused \S+ at )",
-            str(exc),
-        )
-        if said is None:
-            return False
-        model = said.group(1) or said.group(2)
+        """Whether the failure is a CLI refusing the agent's model as not on the account
+        (`not_on_plan`): its row is then switched off. After Copilot's words of it, or `Copilot
+        refused x at` (a routing its plan lacks, whose row stays on), its account is asked again at
+        once what it offers (`Limits.refresh`)."""
         with self._factory() as session:
             provider = session.get(Provider, ctx.provider_id or "")
-            if provider is not None and provider.kind == "copilot_cli":
-                self.providers.limits.refresh(provider, now=True)
-            if (
-                provider is None
-                or provider.kind != "copilot_cli"
-                or model is None
-                or model != (ctx.model_name or provider.default_model)
-            ):
+            if provider is None:
                 return False
-            rows = provider.models or []
-            if any(m["name"] == model and m.get("enabled", True) for m in rows):
-                # (Refused though its account listed it: the list does not switch it on again.)
-                listed = provider.offers is not None and offered(model, provider.offers)
-                why = REFUSED_OFF.format(provider=shown_name(provider.name)) + (
-                    LISTED_REFUSED if listed else ""
+            refused = not_on_plan.refused(provider, ctx.model_name, str(exc))
+            if provider.kind == "copilot_cli" and (refused or COPILOT_REFUSED.search(str(exc))):
+                self.providers.limits.refresh(provider, now=True)
+            if refused:
+                not_on_plan.switch_off(session, provider, ctx.model_name or provider.default_model)
+        return refused
+
+    async def _until_it_runs(
+        self: "AgentRunner", ctx: Ctx, child: Ctx
+    ) -> tuple[Ctx, str, str | None, str]:
+        """A sub-agent's work, on the next model (`_moved_on`) where its provider failed before its
+        first word: once - but from each model its account does not have, until one runs. Returns
+        its context as it ran last, how it ended, why, and the moves as its opener is told them."""
+        tried: set[tuple] = set()
+        moved, once = "", False
+        status, error = await self._see_through_run(ctx, child)
+        while status == "failed" and child.agent_id in self._failed:
+            refused = self._failed[child.agent_id][3]
+            if once and not refused:
+                break
+            once = once or not refused
+            tried.add((child.provider_id, child.model_name))
+            if (went := await self._moved_on(ctx, child, tried)) is None:
+                break
+            self._failed.pop(child.agent_id, None)  # (the model's it left)
+            child, moved = went[0], f"{moved}\n\n{went[1]}"
+            status, error = await self._see_through_run(ctx, child)
+        return child, status, error, moved
+
+    async def _moved_on(
+        self: "AgentRunner", ctx: Ctx, child: Ctx, tried: set[tuple]
+    ) -> tuple[Ctx, str] | None:
+        """A sub-agent whose provider failed before its first word - the server down, a limit -
+        opened once more on the next model in the user's order: along the role's list of models
+        (`Would.preferred`), then the ladder of the tier it is given with none named - or, for a
+        role with a model of its own, that model instead; none it `tried`, past its limit,
+        down, or barred now. Its opener is told (`MOVED_ON`, `NOT_HAD`), its record keeps both
+        (`chosen_why`). Returns its context on the new model and those words; None, among them,
+        where it stays as it failed (told which providers have room, `_room`): nobody after it, and
+        - unless its account does not have the model - an opener's pick, a role with a model of
+        its own and no list, a model outside its list and tier. Where its opener named the provider
+        or the model (`_named_there`), that provider's other models of the tier alone. A move onto
+        a provider paid per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
+        if child.agent_id not in self._failed or (
+            self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
+        ):
+            return None
+        with self._factory() as session:
+            agent = session.get_one(Agent, child.agent_id)
+            role = find_role(session, child.role)
+            provider = session.get(Provider, child.provider_id) if child.provider_id else None
+            said, failure, _resets, refused = self._failed[child.agent_id]
+            if (
+                role is None
+                or provider is None
+                or (not refused and (agent.chosen or (role.provider_id and not role.models)))
+            ):
+                return None
+            listed = any(
+                (one["provider_id"], one["model_id"]) == (provider.id, child.model_name)
+                for one in role.models or []
+            )
+            tier = tier_of(provider, child.model_name)
+            held = child.agent_id in self._named_there  # (the opener's word: "use Codex")
+            if not listed and tier not in tier_range(role):  # (stepped down: `Would.pick`)
+                if not refused:
+                    return None
+                tier = tier if held and role.provider_id else tier_for(role, None)
+            conversation = session.get_one(Conversation, child.cid)
+            would = would_run(
+                session,
+                role,
+                conversation,
+                tools=child.tools,
+                tier=None if listed else tier,
+            )
+            if listed:
+                tier = tier_for(role, None)
+            # The role's own model, where it has one, is the last step after its list
+            # (`would_run`'s order); its tier's ladder is the last where it has none.
+            own = (
+                next(
+                    (
+                        e
+                        for e in guide(list_providers(session))
+                        if e.provider_id == role.provider_id
+                    ),
+                    None,
                 )
-                why += (
-                    ""
-                    if any(m["name"] != model and m.get("enabled", True) for m in rows)
-                    else REFUSED_LAST
+                if role.provider_id
+                else None
+            )
+            if own is not None and closed_to_agents(
+                session.get_one(Provider, own.provider_id), role.model_id or own.default
+            ):
+                own = None  # (its model is closed to agents)
+            # (Each once, in its first place: a list entry also on the ladder is not moved onto
+            # itself.)
+            ladder = list(
+                dict.fromkeys(
+                    [
+                        *would.preferred,
+                        *(would.tried(tier) if tier and (held or not role.provider_id) else []),
+                        *([(own, role.model_id or own.default)] if own else []),
+                    ]
                 )
-                provider.models = [
-                    {**m, "enabled": False, "off_why": why} if m["name"] == model else m
-                    for m in rows
-                ]
-                session.commit()
-        return True
+            )
+            # (One switched off as it failed - `_refused` - is no longer on it, and an opener's pick
+            # may never have been: from the ladder's start.)
+            at = next(
+                (
+                    i
+                    for i, (entry, name) in enumerate(ladder)
+                    if (entry.provider_id, name) == (provider.id, child.model_name)
+                ),
+                -1 if refused or not is_on(provider, child.model_name) else len(ladder),
+            )
+            # (Not one past its limit, nor one that was not answering when last looked at, nor
+            # one a pick could not open now - a list entry needing Full auto, say.)
+            # shortcut: a subscription past its step-down share (`plan_used`) is not stepped
+            # down here as `Would.pick` does: the tier's next is taken; step it down too if a
+            # move is seen landing on one.
+            # (Nor, past a limit, another account of its CLI: `another_account`.)
+            found = next(
+                (
+                    (entry, name)
+                    for entry, name in ladder[at + 1 :]
+                    if (entry.provider_id, name) not in tried
+                    and (not held or entry.provider_id == provider.id)
+                    and entry.name not in would.past_limit
+                    and entry.name not in would.cannot_pick
+                    and entry.name not in would.down
+                    and on_list(session.get_one(Provider, entry.provider_id), name)  # (model_gate)
+                    and not another_account(
+                        provider, session.get_one(Provider, entry.provider_id), failure
+                    )
+                ),
+                None,
+            )
+            if found is None:
+                return None
+            to, model_name = session.get_one(Provider, found[0].provider_id), found[1]
+            where = (
+                f"the role's {nth_choice(place_of(role, found))}"
+                if found in would.preferred
+                else "the role's own model"
+                if found[0] is own
+                else f"the next {tier} model"
+            )
+            old, new = shown_name(provider.name), shown_name(to.name)
+            note = (
+                NOT_HAD.format(
+                    old=child.model_name or provider.default_model,
+                    new=new if model_name is None else f"{new} · {model_name}",
+                    where=where,
+                )
+                if refused
+                else MOVED_ON.format(
+                    name=child.name, old=old, new=new, where=where, why=said.rstrip(".")
+                )
+            )
+            # (where it runs now, against its role's first - its list's, else its tier's ladder's -
+            # or the one that failed, where that was the ladder's first and is off now)
+            paid = self._paid_for(
+                session, ctx, role, conversation, to, list(child.tools), None if listed else tier
+            ) or self._paid_switch(role, provider, to)
+            had = agent.chosen_why
+        self._set_agent(
+            # (model_from: none - not auto's pick any more.)
+            ctx.cid,
+            child.agent_id,
+            provider_name=to.name,
+            model_id=model_name,
+            model_from=None,
+            provider_mode=mode_of(to),
+            cli_context_used=None,  # (the CLI's it left, not where it runs now)
+            cli_context_window=None,
+            chosen_why=_with_last(had or "", note),
+            paid=paid,
+        )
+        note += f" {paid}." if paid else ""
+        model = _in_its_chat(ctx, self.providers.client(to, model_name))
+        moved = replace(
+            child, model=model, provider=to.name, provider_id=to.id, model_name=model_name
+        )
+        self._ctxs[child.agent_id] = moved
+        return moved, note
 
     def _why_failed(
         self: "AgentRunner", agent_id: str, error: str | None
     ) -> tuple[str | None, datetime | None]:
         """What `_why` kept for an agent, for the error it was kept with and no other: an
         agent that ends another way - or well - has none."""
-        said, failure, resets = self._failed.pop(agent_id, (None, None, None))
+        said, failure, resets, _ = self._failed.pop(agent_id, (None, None, None, False))
         return (failure, resets) if said is not None and said == error else (None, None)
 
     def _room(self: "AgentRunner", child: Ctx) -> str:

@@ -108,9 +108,9 @@ def team(settings_env):
         providers = app.state.providers
         build = providers.client
 
-        def client_for(provider, model_id):
+        def client_for(provider, model_id, tries=False):
             asked.append((provider.name, model_id))
-            return build(provider, model_id)
+            return build(provider, model_id, tries)
 
         providers.client = client_for
         make.asked, make.providers = asked, made

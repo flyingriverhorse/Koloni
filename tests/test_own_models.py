@@ -31,7 +31,11 @@ CLAUDE_INIT = json.loads((DATA / "claude_initialize.json").read_text(encoding="u
 FAKE_CODEX = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 FAKE_CLAUDE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
-TODAY = date.today().isoformat()
+
+
+def today() -> str:
+    # (Asked when compared, not when the file loads: a run on CI crossed midnight.)
+    return date.today().isoformat()
 
 
 @pytest.fixture(autouse=True)
@@ -238,7 +242,7 @@ def test_claude_codes_rows_are_shown_by_their_real_names_and_state(client, lists
         "hidden": False,
         "note": "For complex work and everyday tasks",
         "source": "Claude Code's own list",
-        "read_on": TODAY,
+        "read_on": today(),
     }
     # the full name an alias runs is offered too, as is an older one kept out of its picker
     assert (
@@ -380,7 +384,7 @@ def test_the_team_guide_says_the_vendors_words_as_its_lists_after_the_users_own(
     providers = client.app.state.session_factory().query(Provider).all()
     said = describe(guide(providers))
     assert (
-        f"\"opus\" (sees images; Claude Code's own list's note ({TODAY}): "
+        f"\"opus\" (sees images; Claude Code's own list's note ({today()}): "
         '"For complex work and everyday tasks")'
     ) in said
     assert '"sonnet" (sees images; "mine")' in said  # the user's own note wins

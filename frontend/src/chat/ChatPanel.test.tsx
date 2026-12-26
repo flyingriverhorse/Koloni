@@ -717,3 +717,24 @@ test('before its first chat, picking the level - or Plan first off where Setting
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Full auto' }))
   expect(setPermissionMode).toHaveBeenCalledWith('full_auto')
 })
+
+test('Escape closes the open list of steps before the chat; the line gone with the focus in it, the message box has it', async () => {
+  const marks = { steps: ['completed', 'inProgress'].map((status, i) => ({ step: `Step ${i}`, status })) }
+  const working = convState({
+    runs: [run('r', 'running')],
+    agents: [agent('r', 'running')],
+    toolCalls: [toolCall('p', 'r', 'update_plan', 'succeeded', JSON.stringify(marks))],
+  })
+  useApp.setState({ conv: working, projectId: 'p' })
+  render(<ChatPanel />)
+  const line = screen.getByRole('button', { name: /^Steps:/ })
+  await userEvent.click(line)
+  await userEvent.click(screen.getByLabelText('Message'))
+  await userEvent.keyboard('{Escape}')
+  expect(line).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeVisible()
+  line.focus()
+  act(() => useApp.setState({ conv: { ...working, runs: [run('r', 'completed')] } }))
+  expect(line).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Message')).toHaveFocus()
+})
