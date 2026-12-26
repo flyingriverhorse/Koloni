@@ -269,6 +269,24 @@ test('a knowledge that brings tools names them, and Undo takes both away', async
   await waitFor(() => expect(page.now!.kept.now[0]).toMatchObject({ knows: [], tools: coder.tools }))
 })
 
+test('a knowledge taken away and given back by Undo brings no tool the role did not have', async () => {
+  const page: { now?: ReturnType<typeof show> } = {}
+  const useKnowledge = givesTools(() => page.now!)
+  const knows: Role['knows'] = [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }]
+  // (Its lookup and learn were turned off by the user since.)
+  page.now = show([{ ...coder, knows }], {
+    projectId: 'p1',
+    knowledge: [item as unknown as KnowledgeItem],
+    knowledgeActions: { useKnowledge },
+  })
+  await open('Coder', 'Knowledge')
+  await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
+  await waitFor(() => expect(page.now!.kept.now[0].knows).toEqual([]))
+  await userEvent.click(await undo())
+  expect(await screen.findByText('Taken back.')).toBeInTheDocument()
+  expect(page.now.kept.now[0]).toMatchObject({ knows, tools: coder.tools })
+})
+
 test('a copy has the tools of the role it copies and no other, whatever a knowledge brings', async () => {
   const page: { now?: ReturnType<typeof show> } = {}
   const useKnowledge = givesTools(() => page.now!)

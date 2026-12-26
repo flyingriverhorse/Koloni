@@ -371,9 +371,10 @@ function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onP
         moved.sort((a, b) => Number(modeIn(before, a) === 'full') - Number(modeIn(before, b) === 'full'))
         let now = latest
         for (const id of moved) now = await useIt(id, role.id, modeIn(before, id))
-        // (What it brought, less what taking it away took already.)
-        const tools = toolsBack(before.tools, after.tools, now.tools)
-        return JSON.stringify(tools) === JSON.stringify(now.tools) ? now : onPatch(role.id, { tools })
+        // (By the tools it had as the Undo came: those the server ticks with a knowledge given back are not kept.)
+        const tools = toolsBack(before.tools, after.tools, latest.tools)
+        const same = JSON.stringify([...now.tools].sort()) === JSON.stringify([...tools].sort())
+        return same ? now : onPatch(role.id, { tools })
       },
     )
   }
