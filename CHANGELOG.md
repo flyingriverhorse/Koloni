@@ -89,6 +89,7 @@ How to write an entry (every release looks the same):
 - **Chat**: opening an agent no longer fails, and is tried again, because the Orchestrator named a tier together with a provider or a model, or a model without its provider. The more exact word counts, a model on a plan is taken before the same one paid per token, and the Orchestrator is told which model was taken ([docs](docs/models/tiers.md#which-model-an-agent-gets)).
 - **Permissions**: a command Full auto's judge refused always says why on its row, also where the judge's model wrote more than it was asked for. Before, the row could say "it gave no reason".
 - **Permissions**: the judge is told that a program of the project's which only makes its own output again (a build, a pack) is ordinary work, also after an agent changed it. It had refused such a script for writing over its old output.
+- **Chat**: in a window as narrow as a phone's, the chat's text and **Send** are no longer cut at the right, and the top bar takes another line instead of going past the edge.
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
 
 ### Removed
