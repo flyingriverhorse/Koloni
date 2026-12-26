@@ -282,16 +282,20 @@ MAKES_CHANGES = ", and to make the\nchanges the user asks for"
 KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
 
 
+def runs_commands(model: object, tools: Collection[str]) -> bool:
+    """Whether an agent on `model` whose role has `tools` can run a command (an agy that only
+    reads can run none, whatever its role)."""
+    return "run_command" in tools and not getattr(model, "reads", False)
+
+
 def true_for(said: str, model: object, tools: Collection[str]) -> str:
     """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
     whether it changes files, whether it runs commands, and whose shell it has."""
-    if not WRITE_TOOLS & set(tools):
+    if getattr(model, "reads", False) or not WRITE_TOOLS & set(tools):
         said = said.replace(MAKES_CHANGES, "")
-    if "run_command" not in tools:  # (its last paragraph is on commands alone)
+    if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
         return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
-    # (agy reading only runs no command at all: `HOW_READS` says so.)
-    own = getattr(model, "native", False) and not getattr(model, "reads", False)
-    return said.replace(KOLONIS_SHELL, OWN_SHELL) if own else said
+    return said.replace(KOLONIS_SHELL, OWN_SHELL) if getattr(model, "native", False) else said
 
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided

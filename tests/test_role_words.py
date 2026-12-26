@@ -12,6 +12,10 @@ from app.memory import knowledge
 from app.teams.roles import RAN
 from app.toolbox.tools import CREATE_ROLE_SCHEMA
 from app.workspace import project_map
+from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_agy_agent import start as start_agy
+from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
+from tests.test_agy_session import agy_session  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_discussion import discuss
@@ -70,6 +74,25 @@ def test_a_role_that_runs_no_commands_is_told_of_none(request, wait_run, project
     assert "exit code" not in told
     # (what stands before it and after it is as it was)
     assert "a command the user declined to run. When you are done, say briefly what you did" in told
+
+
+@pytest.mark.parametrize(
+    ("runs", "shell", "changes"),
+    [("hooked_app", ITS_OWN, True), ("agy_session", KOLONIS, True), ("agy_app", None, False)],
+    ids=["native", "session", "reading only"],
+)
+def test_agy_is_told_what_is_true_for_the_way_it_runs(
+    request, wait_run, project_dir, runs, shell, changes
+):
+    app = request.getfixturevalue(runs)
+    client, provider, *_ = app([{"say": "ok"}])
+    cid, run_id = start_agy(client, project_dir, provider)
+    wait_run(client, cid, run_id, WAIT)
+    prompt = json.loads(app.record()["stdin"])["message"]["content"]
+    document, _end = json.JSONDecoder().raw_decode(prompt[prompt.index('{"instructions"') :])
+    told = _one_line(document["instructions"])
+    assert [one for one in (KOLONIS, ITS_OWN) if one in told] == ([shell] if shell else [])
+    assert (CHANGES in told) == changes
 
 
 def test_a_speaker_in_a_discussion_that_can_run_nothing_is_told_of_no_command(
