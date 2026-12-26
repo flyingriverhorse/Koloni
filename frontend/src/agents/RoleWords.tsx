@@ -47,8 +47,17 @@ export function RoleWords({
           rows={9}
           value={words.instructions}
           placeholder="How an agent in this role should work"
+          aria-describedby="role-instructions-note role-instructions-example"
           onChange={e => onType({ instructions: e.target.value })}
         />
+        <span id="role-instructions-note" className="choice-note">
+          Say what this role must do that a good model would not do by itself: what to hand back, what it must not
+          touch, how it knows it is done. Two or three sentences are enough.
+        </span>
+        <span id="role-instructions-example" className="choice-note">
+          For example: Before a release, compare CHANGELOG.md with the commits since the last tag. List what is missing.
+          Change no file.
+        </span>
       </div>
     </>
   )

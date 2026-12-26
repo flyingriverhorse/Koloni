@@ -167,7 +167,7 @@ for (const theme of ['light', 'dark'] as const) {
         await shot(page, `81b-narrow-${width}-${tab}-${theme}`)
       }
     }
-    // Two cells to a row, however narrow the window; Back takes the focus to its cell.
+    // Back takes the focus to its cell.
     await panel.getByRole('button', { name: 'Back to the roles' }).click()
     await expect(reviewer).toBeFocused()
     await expect(reviewer).toBeInViewport()

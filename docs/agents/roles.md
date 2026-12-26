@@ -124,6 +124,12 @@ change and no other. Only the role's words have a **Save**.
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 | **Lately** | Its last jobs: the task, the model, how hard it thought, why that model, when, and how it ended. Click one to open its chat |
 
+### What to write as instructions
+
+Say what the role must do that a good model would not do by itself: what to hand back, what it must not touch, how it
+knows it is done. Two or three sentences are enough. For example: "Before a release, compare CHANGELOG.md with the
+commits since the last tag. List what is missing. Change no file."
+
 ### What a role may do
 
 On **Overview**, press a side of the big cell to give the role all the tools of that side, or to take them away. Point at
