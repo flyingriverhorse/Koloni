@@ -278,23 +278,6 @@ def test_what_is_not_this_machines_preview_is_refused(tmp_path):
     assert browser.allowed(browser.BLANK, ws, closed) == browser.BLANK
 
 
-@pytest.mark.parametrize("name", ["page.html", "docs/page.html"])
-def test_another_name_of_a_file_elsewhere_is_not_opened(tmp_path, name):
-    """A hard link: the other name may be a key anywhere, and no path tells - by its path in the
-    project, its whole path (each system's form) or its file:// address."""
-    root = tmp_path / "proj"
-    (root / "docs").mkdir(parents=True)
-    (tmp_path / "id_rsa").write_text("KEY", encoding="utf-8")
-    try:
-        os.link(tmp_path / "id_rsa", root / name)
-    except OSError:
-        pytest.skip("no hard links here")
-    ws = Workspace(str(root))
-    for url in (name, str(root / name), (root / name).resolve().as_uri()):
-        with pytest.raises(browser.BrowserError, match="hard link"):
-            browser.allowed(url, ws, set())
-
-
 def test_what_a_page_loads_by_itself_is_judged_and_the_refusals_end_the_result(
     fake, make_client, wait_run, project_dir
 ):

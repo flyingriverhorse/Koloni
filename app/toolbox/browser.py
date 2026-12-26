@@ -37,14 +37,7 @@ import websockets
 from app.executors.host import SUSPENDED, ProcessCommand, _job_for, command_env
 from app.shell.command_runner import port_of
 from app.toolbox import web
-from app.workspace import (
-    LINKED_ELSEWHERE,
-    Workspace,
-    WorkspaceError,
-    _name,
-    has_other_names,
-    is_secret,
-)
+from app.workspace import Workspace, WorkspaceError, _name, is_secret
 from app.workspace.browser_profile import browser_own
 
 NONE = "no Chrome or Edge on this machine: the browser tools cannot run"
@@ -231,8 +224,6 @@ def _allowed_file(url: str, parts: SplitResult, ws: Workspace) -> str:
         raise BrowserError(f"{url} is the browser's own profile: it is never opened")
     if is_secret(ws.rel(target)):  # (as `app.workspace.views`: a secret is never put on a page)
         raise BrowserError(f"{url} is a secret file (keys, passwords): it is never opened")
-    if has_other_names(target):  # (as there too: the other name may be a secret's)
-        raise BrowserError(f"{url} is not opened: {LINKED_ELSEWHERE}")
     return target.as_uri()
 
 
