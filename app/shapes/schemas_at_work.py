@@ -93,7 +93,7 @@ class TellIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     words: str = Field(min_length=1, max_length=4000)
     # To the Orchestrator instead, about the agent - one whose CLI hears nothing while it
-    # works (Copilot's, agy's own).
+    # works (an agy that only reads).
     to_lead: bool = False
 
 

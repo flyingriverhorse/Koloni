@@ -180,14 +180,27 @@ export function marksOf(c: ListedConversation, stands?: ChatStands): Mark[] {
   return marks.filter(mark => mark !== null)
 }
 
-/** The arrows walk the rows of the list, from one group to the next. */
+/** Which way an arrow goes along the rows, and what the row it goes to has in common with this one. */
+const WALKS = new Map<string, [step: 1 | -1, same: 'left' | 'top']>([
+  ['ArrowDown', [1, 'left']],
+  ['ArrowUp', [-1, 'left']],
+  ['ArrowRight', [1, 'top']],
+  ['ArrowLeft', [-1, 'top']],
+])
+
+/** The arrows walk the rows of the list, from one group to the next; where two stand side by side, each keeps its column. */
 export function walkRows(event: KeyboardEvent<HTMLElement>) {
-  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
   const row = (event.target as HTMLElement).closest('.conv-row')
-  if (!step || !row) return
+  const walk = WALKS.get(event.key)
+  if (!walk || !row) return
   event.preventDefault()
+  const [step, same] = walk
   const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('.conv-row'))
-  rows[rows.indexOf(row as HTMLElement) + step]?.focus()
+  const at = rows.indexOf(row as HTMLElement)
+  const ahead = step > 0 ? rows.slice(at + 1) : rows.slice(0, at).reverse()
+  const stands = (one: Element) => one.getBoundingClientRect()[same]
+  const to = ahead.find(one => stands(one) === stands(row)) ?? (same === 'left' ? ahead[0] : undefined)
+  to?.focus()
 }
 
 /** How wide an element is, as the window changes. */

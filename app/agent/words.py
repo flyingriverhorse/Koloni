@@ -216,7 +216,7 @@ TURN_ANSWERED = (
     "the turn is over: the Orchestrator gave its last answer, and no agent is opened after it"
 )
 
-# What cannot reach an agent at work in its CLI (Copilot's and agy's own sessions).
+# What cannot reach an agent at work in its CLI (an agy that only reads).
 CANT_UNDO = "can't be undone: "  # (a Change's: not said of a message)
 NOT_HEARD = CANT_UNDO + "{name} works on in its CLI, which hears nothing more"
 
@@ -510,8 +510,8 @@ STOP_ASKED = (
     "when that is over"
 )
 STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
-# Copilot's and agy's own sessions hear nothing while they work - the user's word about one
-# goes to the Orchestrator instead.
+# An agy that only reads hears nothing while it works - the user's word about one goes to the
+# Orchestrator instead.
 LEAD_TOLD_ABOUT = (
     "KOLONİ: the user's word to you about {name}, which can't hear messages while it works "
     "- their own word: {words}"

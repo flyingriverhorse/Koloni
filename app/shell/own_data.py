@@ -6,8 +6,9 @@ owner's behalf: `command_facts.KOLONI_DATA`).
 at each command, the rules and messages the judge reads as the user's words, the allow rules, the
 providers' API keys and the whole record. One line that runs unjudged there switches the judge off
 for good, and nothing shows it; a read hands the keys to a model's provider. Beside it the CLIs'
-sign-ins (`cli-homes/`), agy's homes with the keys to KOLONİ's doors (`agy-home/`), and a restore's
-copies of `data/` (`restore*`, `before-restore/`: one staged there is applied at the next start);
+sign-ins and kept sessions (`cli-homes/`), agy's homes with the keys to KOLONİ's doors
+(`agy-home/`), and a restore's copies of `data/` (`restore*`, `before-restore/`: one staged there is
+applied at the next start);
 and the skills store (`skills/`; the owner, 31 Dec 2026); and the page's key (`page/`:
 `koloni.key`), which answers cards and changes settings.
 So no command line reaches those - a read neither -, however a path is spelt: as configured or as
@@ -57,6 +58,7 @@ from app.shell.commands import (
 )
 from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
+from app.workspace.homes import CLI_FOLDERS, HOMES_OF_A_USER
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
 # and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
@@ -200,6 +202,35 @@ _WHOLE = re.compile(
 )
 # Home by its variables, each shell's (`~` and %USERPROFILE%: `workspace.home_of`).
 _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|home))(?=$|[\\/])")
+# A variable as each shell reads it, anywhere in a line: cmd's (cut too: `%X:~0,-9%`), PowerShell's,
+# sh's (with what it does to it: `${X:-y}`, `${X%/*}`).
+_AS_VARIABLE = (
+    r"(?i)%(?P<cmd>{0})(?P<cut>:[^%\n]*)?%|!(?P<late>{0})(?P<late_cut>:[^!\n]*)?!"
+    r"|\$\{{(?:env:)?(?P<braced>{0})\b(?P<done>[^}}\n]*)\}}?"
+    r"|(?:\$(?:env:)?|\benv:|\bprintenv\s+)(?P<plain>{0})\b"
+)
+# What a CLI's own work names in its account's folder: its skills (their scripts), its plugins, its
+# plans, its memory, the pictures it made - never its login nor its record of what was said.
+# shortcut: names from memory of each CLI's layout; look at one if it is refused its own.
+_ITS_OWN_USE = re.compile(
+    r"(?i)[\"']?[\\/]+(?:skills|plugins|plans|memories|generated_images"
+    r"|projects[\\/]+[\w.-]+[\\/]+memory)(?=[\\/\s\"');&|]|$)"
+)
+# ...where nothing leads from there to the folder above: in its own word (`skills/..`, `skills/.?`);
+_UP = re.compile(r"\.\.|(?:^|[\\/\s\"'])\.[*?\[]")
+# ...anywhere in the line by a variable or a placeholder that may hold it (`$S/..`, `{}/..`), or by
+# what gives a folder's parent;
+_UP_FROM_IT = re.compile(
+    r"(?i)[$%}][^\s;&|<>$%}]*[\\/]\.[.*?\[]|\b(?:dirname|split-path|directoryname)\b|\.parent\b|%~"
+)
+# ...and by any `..` in the line where that word is the folder the line goes to, or is kept in a
+# variable or a loop's (a `cd` may go there).
+_GOES_THERE = re.compile(
+    r"(?i)(?:\b(?:cd|chdir|pushd|sl|set-location|push-location)\b"
+    r"|(?<!\S)(?:-C|--directory|--cwd|-WorkingDirectory))(?:\s*(?:/d|--|-\w+))*[\s=:]*[\"']?$"
+    r"|(?:^|[\s;&|({\"'])\$?(?:env:)?\w+\s*=\s*[\"']?$|\bfor(?:each)?\b[^;]*$"
+)
+_PWD = re.compile(r"(?i)\b(?:old)?pwd\b")
 # A change of folder with no folder: sh's and PowerShell's go home (cmd's stays - read as home).
 _CD_HOME = re.compile(r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|sl|set-location)\s*$")
 
@@ -392,6 +423,47 @@ def _places_of(
             heres = [home_of("~")]
 
 
+def _climbs(line: str, found: re.Match) -> bool:
+    """Whether a line may go up from the folder its variable (`found`) names: by the word the
+    variable stands in, or where that is the folder it goes to (`_UP`, `_UP_FROM_IT`)."""
+    before = line[: found.start()]
+    if quotes_unsure(line) or _GOES_THERE.search(before):
+        return bool(_UP.search(line) or _PWD.search(line) or _UP_FROM_IT.search(line))
+    quote = ""  # (the one it stands in: the word goes on to its end)
+    for one in re.findall(r"[\"']", before):
+        quote = "" if one == quote else quote or one
+    word = re.compile(
+        (rf"[^{quote}]*{quote}?" if quote else "") + r"(?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>\"'])*"
+    ).match(line, found.end())
+    return bool(word and _UP.search(word[0]) or _UP_FROM_IT.search(line))
+
+
+def _written_out(line: str) -> str:
+    """A line of a CLI's with the folders KOLONİ gave it (`CLI_FOLDERS`: agy's home among the other
+    agents', an account's folder) in place of their variables - but where it names the CLI's own
+    skills, plugins, plans or memory in its account's (`_ITS_OWN_USE`), and climbs nowhere
+    (`_climbs`).
+    shortcut: a variable read another way (`eval`, `${!h}`, code's `os.environ`) is not seen; read
+    it here if one is met."""
+    if not (given := CLI_FOLDERS.get()):
+        return line
+
+    def folder(found: re.Match) -> str:
+        said = found.groupdict()
+        name = str(said["cmd"] or said["late"] or said["braced"] or said["plain"]).upper()
+        # (cut or changed, but for sh's default, it is another folder's)
+        changed = said["cut"] or said["late_cut"] or (said["done"] or "").strip()
+        own = (
+            name not in HOMES_OF_A_USER
+            and (not changed or re.match(r":?[-=+?]", said["done"] or ""))
+            and _ITS_OWN_USE.match(line, found.end())
+            and not _climbs(line, found)
+        )
+        return found[0] if own else given[name]
+
+    return re.sub(_AS_VARIABLE.format("|".join(map(re.escape, given))), folder, line)
+
+
 def reaches(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s: its folder's `cd` first) reaches KOLONİ's own data (`held`, of
     this app's `runtime`, else as KOLONI_RUNTIME_ROOT says; and the checkout's own): such a
@@ -399,7 +471,10 @@ def reaches(line: str, root: Path | None = None, runtime: Path | None = None) ->
     and joined to where its part works (`_places`), lands in one or is the root; a `cd` to one,
     where it really lands too; the database's name, or the page key's, in a word that is no plain
     path (`_PLAIN`: a wildcard, a variable - a quoted text of words is one) or in code the line
-    hands an interpreter (`_unread_code`), and KOLONİ's variable's name there."""
+    hands an interpreter (`_unread_code`), and KOLONİ's variable's name there. The folders KOLONİ
+    gave the CLI whose line it is (`CLI_FOLDERS`) are read where their variables stand
+    (`_written_out`)."""
+    line = _written_out(line)
     configured = _configured(runtime)
     code = _unread_code(line)
     if _DB.search(code) or _variable_held(line) or _spelt_in(line, _roots(configured)):

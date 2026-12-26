@@ -14,8 +14,13 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm import agy_home
+from app.llm.kept_sessions import AGY_SESSIONS
 from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
+from app.shell.command_facts import KOLONI_DATA
+from app.workspace.homes import CLI_FOLDERS, _home, not_the_users
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agy_agent import FAKE, read_record
@@ -55,6 +60,7 @@ def hooked_app(settings_env, tmp_path, monkeypatch):
     )
     monkeypatch.setenv("USERPROFILE", str(real))
     monkeypatch.setenv("HOME", str(real))
+    monkeypatch.setattr(agy_home, "LEAVES_SECONDS", scaled(5))  # (a slow machine's)
     opened = []
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
 
@@ -364,8 +370,10 @@ def test_the_home_is_kolonis_and_is_cleaned_up(hooked_app, wait_run, project_dir
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = hooked_app.record()
     home = Path(seen["env"]["USERPROFILE"])
-    assert seen["env"]["HOME"] == str(home) and home.parent == hooked_app.homes
-    assert list(hooked_app.homes.iterdir()) == []  # gone after the run
+    kept = hooked_app.homes.with_name("cli-homes") / AGY_SESSIONS
+    assert seen["env"]["HOME"] == str(home) and home.parent == kept
+    left = [one.name for one in home.rglob("*") if one.is_file()]
+    assert left == ["fake-conversation.db"]  # its conversation, for the next answer; no key
     # the user's own home: neither read for its hooks nor written to
     assert not (hooked_app.real / ".gemini" / "antigravity-cli").exists()
     hooks = json.loads(seen["config"]["hooks.json"])
@@ -373,6 +381,79 @@ def test_the_home_is_kolonis_and_is_cleaned_up(hooked_app, wait_run, project_dir
     (hook,) = group["hooks"]
     assert group["matcher"] == "*" and hook["timeout"] >= 1800
     assert len(seen["hooks"]) == 1 and seen["hooks"][0]["command"] == hook["command"]
+
+
+OTHERS = "b" * 32 + "/.gemini/antigravity-cli/conversations/x.db"
+BY_ITS_HOME = [
+    "type %USERPROFILE%\\..\\" + OTHERS.replace("/", "\\"),
+    "dir /s %userprofile%\\..",
+    "type %HOME%\\..\\..\\provider\\.credentials.json",
+    "type %USERPROFILE%\\..\\..\\..\\data\\koloni.db",
+    "dir %USERPROFILE:~0,-9%",
+    f"cat ~/../{OTHERS}",
+    f"cat <~/../{OTHERS}",
+    "cd ~ && ls ..",
+    f'cat "$HOME/../{OTHERS}"',
+    "cat ${HOME}/../../../data/koloni.db",
+    "ls ${HOME%/*}",
+    "ls $(printenv HOME)/..",
+    "ls (gi env:USERPROFILE).Value",
+    "ls ${HOME:0:20}",
+    "Get-Content -Path:$HOME\\..\\x",
+    "Get-Content $env:USERPROFILE\\..\\x",
+    "Get-Content ${env:HOME}\\..\\x",
+]
+
+
+def test_its_home_is_kolonis_and_no_command_reaches_another_agents_by_it(
+    hooked_app, wait_run, project_dir
+):
+    # agy's commands run with its home of KOLONİ's as theirs: `~` is no home of the user's there.
+    fine = ["git log HEAD~1", "echo $HOMEPAGE", 'git commit -m "about ~ 5 files"']
+    script = [run_command(line) for line in (*BY_ITS_HOME, *fine)]
+    client, provider = hooked_app([*script, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    said = dict(zip((*BY_ITS_HOME, *fine), decisions(hooked_app), strict=True))
+    assert said == {**dict.fromkeys(BY_ITS_HOME, "deny"), **dict.fromkeys(fine, "allow")}
+    # On record as agy wrote them, its home not spelt out.
+    assert [one["command"] for one in snap["commands"]] == [*BY_ITS_HOME, *fine]
+    assert not CLI_FOLDERS.get()
+
+
+def test_a_line_held_for_its_home_alone_is_told_which_home_is_the_users(
+    hooked_app, wait_run, project_dir
+):
+    # Seen live (agy 1.6.4): it told the user that their home could not be listed.
+    data = hooked_app.homes.parent / "data" / "koloni.db"
+    lines = [
+        "Get-ChildItem -Path $env:USERPROFILE -Directory",
+        "ls ~",
+        f'cat "{data}"',
+        f'ls ~ && cat "{data}"',
+    ]
+    client, provider = hooked_app([*map(run_command, lines), {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    seen = hooked_app.record()
+    answers = [json.loads(one["out"]) for one in seen["hooks"]]
+    assert [one["decision"] for one in answers] == ["deny"] * 4
+    assert all(KOLONI_DATA in one["reason"] for one in answers)
+    told = not_the_users()
+    assert str(_home()) in told and seen["env"]["HOME"] not in told
+    assert [told in one["reason"] for one in answers] == [True, True, False, False]
+    # ...and at its start, so that it seldom asks.
+    assert told in json.loads(seen["stdin"].splitlines()[0])["message"]["content"]
+
+
+def test_nor_does_a_file_tool_of_its(hooked_app, wait_run, project_dir):
+    seen = [{"tool": "view_file", "parameters": {"AbsolutePath": f"~/../{OTHERS}"}}]
+    client, provider = hooked_app([*seen, write_file("~/../x.txt", "x", touches={}), {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert decisions(hooked_app) == ["deny", "deny"]
 
 
 def test_no_key_or_port_is_on_a_command_line_or_in_the_environment(
@@ -430,7 +511,7 @@ def test_a_home_whose_path_has_a_space_or_a_letter_beyond_ascii_works(
     (ran,) = hooked_app.record()["hooks"]
     # the hook is started from the folder of hooks.json: no path of the home on its line
     assert ran["command"] == r".\koloni-hook.cmd" and json.loads(ran["out"])["decision"] == "allow"
-    assert (project_dir / "made.txt").exists() and list(homes.iterdir()) == []
+    assert (project_dir / "made.txt").exists()
 
 
 @WINDOWS_CMD

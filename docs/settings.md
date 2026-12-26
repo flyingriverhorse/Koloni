@@ -83,8 +83,8 @@ What each chat you start from now on begins with. Chats you already have keep th
 
 ??? note "Summarise a long context: where it does not apply"
 
-    Claude Code, Codex and Copilot, run **Native** or as **One session per agent**, compact their own session. A CLI run
-    step by step is not summarised either. Any other CLI, and Claude Code or Codex on a model server of your own, is
+    Claude Code, Codex, Copilot and agy, run **Native** or as **One session per agent**, go on in a session of their own,
+    which KOLONİ does not summarise. A CLI run step by step is not summarised either. An agy that only reads, and Claude Code or Codex on a model server of your own, is
     summarised against its role's window, or the catalogue's for its model. See
     [Set up a CLI](models/setup-cli.md#going-on-from-the-last-turn).
 

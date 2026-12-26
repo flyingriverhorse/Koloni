@@ -17,7 +17,7 @@ your API keys in plain text, and `page/` the key to KOLONİ's page.
 | `copies/` | Sub-agents' working copies ([below](#outside-runtime)). |
 | `cli-homes/` | The CLIs' sign-ins and sessions that are KOLONİ's own ([below](#the-clis-sessions)). |
 | `server-homes/` | Empty settings folders for Claude Code and Codex on a model server of your own, with none of your sign-in. They are not removed. |
-| `agy-home/` | agy's home for one run, removed after it and at each start. |
+| `agy-home/` | agy's home for one run that keeps no session, removed after it and at each start. |
 | `voice/` | What you downloaded for [Voice](../use/voice.md): the speech models, the graphics card's part, and your choice at **Written down by**. No sound, and no word you said. |
 | `models_dev.json` | The model catalogue, once updated. |
 | `local-server.json` | The **Server** tab's settings, with the server's key if you gave it one. |
@@ -33,6 +33,7 @@ goes on in it ([Topics](../memory.md#topics)).
 |---|---|
 | `<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**, with its login, its settings and its sessions. It goes with the provider. |
 | `copilot-sessions/<id>/` | The home of one GitHub Copilot session. |
+| `agy-sessions/<id>/` | The home of one agy session. Between two answers it holds agy's conversation: its messages, its notes and pictures, its list of conversations and an installation number. KOLONİ's keys and settings are written anew for each run. |
 | `claude-sessions/<id>/` | The empty folder in which Claude Code, run as **One session per agent**, is started. Claude Code finds a session only from the folder it began in. |
 
 KOLONİ removes a session once no answer will go on in it: when an answer starts a new one instead, when another topic

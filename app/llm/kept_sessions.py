@@ -7,10 +7,15 @@ import re
 import shutil
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from app.llm.model_cli import _brief
 from app.llm.model_client import OwnStop, count_of
+
+if TYPE_CHECKING:
+    from app.llm.model_session import SessionResult
 
 # After the rules, where it goes on in its session of earlier turns (`run_native`).
 RESUMED = """You are going on in your own session of earlier turns: this time "conversation"
@@ -28,6 +33,9 @@ SESSION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
 # folder - the user's own ~/.claude where it has none of KOLONİ's.
 COPILOT_SESSIONS = "copilot-sessions"
 CLAUDE_SESSIONS = "claude-sessions"
+# agy's is its home too, emptied of all but its conversations between two runs (`agy_home`).
+AGY_SESSIONS = "agy-sessions"
+KINDS = (COPILOT_SESSIONS, CLAUDE_SESSIONS, AGY_SESSIONS)
 FOLDER = re.compile(r"[0-9a-f]{32}")
 # Where Codex keeps a thread that is not `ephemeral`, in its CODEX_HOME: measured on 0.164.0
 # (`sessions\2026\11\23\rollout-…-<id>.jsonl`).
@@ -62,11 +70,11 @@ def new_folder(folders: Path) -> Path:
 
 
 def session_folder(session: dict, homes: Path) -> Path | None:
-    """The folder a kept session has of its own (Copilot's "home", Claude Code's "folder") where it
-    really is one KOLONİ made: right inside its kind's folder in `homes` (this runtime's
+    """The folder a kept session has of its own (Copilot's "home", Claude Code's and agy's "folder")
+    where it really is one KOLONİ made: right inside its kind's folder in `homes` (this runtime's
     `cli-homes`) once resolved, by a name KOLONİ gives; None for anything else (a session with
     none, a row restored from elsewhere)."""
-    for key, kind in (("home", COPILOT_SESSIONS), ("folder", CLAUDE_SESSIONS)):
+    for key, kind in zip(("home", "folder", "folder"), KINDS, strict=True):
         folder = Path(str(session.get(key))).resolve()
         if folder.parent == (homes / kind).resolve() and FOLDER.fullmatch(folder.name):
             return folder
@@ -109,7 +117,7 @@ def sweep_session_folders(runtime_root: Path, kept: list) -> None:
     middle, its session taken off its agent's record (`AgentRunner._cli_session`) or new."""
     homes = runtime_root / "cli-homes"  # (limits.CLI_HOMES: limits imports this)
     named = {session_folder(one, homes) for one in kept if isinstance(one, dict)}
-    for kind in (COPILOT_SESSIONS, CLAUDE_SESSIONS):
+    for kind in KINDS:
         for folder in (homes / kind).glob("*"):
             if FOLDER.fullmatch(folder.name) and folder.resolve() not in named:
                 drop_folder(folder, homes)
@@ -227,3 +235,77 @@ def copilot_compacted(data: dict, hide: Callable[[str], str]) -> dict:
         f"Copilot compacted its session{sizes}: what it knows of the earlier answers is its own "
         "summary now",
     )
+
+
+class KeepsSessions:
+    """What a client whose sessions have a folder each of their own (`session_folder`) keeps them
+    by: a CLI run as a session, Copilot run natively (through its session's client), agy both
+    ways."""
+
+    label: str
+    command: str
+    home: Path | None  # its sign-in folder, where KOLONİ made it one
+
+    def _kept_in(self) -> Path | None:
+        """The folder its kept sessions' own folders are in; None: none is kept."""
+        return None
+
+    @property
+    def resumes(self) -> bool:
+        """Whether its session is kept for the agent's next answer in the topic to go on in
+        (`run_session`'s `keep`), as natively."""
+        return self._kept_in() is not None
+
+    async def _kept_turn(
+        self,
+        conversed: Callable[[Any, Path, str | None], Awaitable["SessionResult"]],
+        anew: Callable[[], Awaitable[None]] | None,
+        given: object,
+        told: object,
+        resume: str | None,
+        kept: dict | None,
+        under: str,
+        on_item: Callable[[str, dict], Awaitable[None]],
+    ) -> "SessionResult":
+        """A turn whose session is kept, as a session (`run_session`) and natively (Copilot's,
+        `run_native`).
+        It goes on in, in the folder it is kept in, sent `told` (what came since its last answer) -
+        else, or where it cannot go on there (`NotResumed`: said once on the agent's record), a new
+        session in a new folder, sent the whole conversation (`given`). A folder it was not kept in
+        goes (`_keep`); one made for a turn that failed too. `anew`: awaited before a new one is
+        started after that."""
+        folders = self._kept_in()
+        assert folders is not None  # (`resumes`)
+        folder = session_folder(kept, folders.parent) if kept and resume and told else None
+        if kept and folder:
+            try:
+                if not folder.is_dir():  # (removed by hand, or not in a backup restored)
+                    raise NotResumed("its folder is gone")
+                result = await conversed(told, folder, resume)
+                return self._keep(result, under, folder, kept.get("spent") or {})
+            except NotResumed as exc:
+                said = SESSION_ANEW.format(label=self.label, why=str(exc).rstrip("."))
+                await on_item("completed", session_line("session", said, server=self.command))
+                if anew:
+                    await anew()
+        folder = new_folder(folders)
+        try:
+            return self._keep(await conversed(given, folder, None), under, folder, None)
+        except BaseException:
+            drop_folder(folder, folders.parent)
+            raise
+
+    def _keep(
+        self, result: "SessionResult", under: str, folder: Path, spent: dict | None
+    ) -> "SessionResult":
+        """A kept session's turn: its session, in `folder`, for the topic's next turn. One that
+        names no session leaves its folder to go. `spent`: Copilot's."""
+        number = str((result.session or {}).get("id"))
+        if not SESSION_ID.fullmatch(number):
+            folders = self._kept_in()
+            assert folders is not None  # (`_kept_turn`)
+            drop_folder(folder, folders.parent)
+            return replace(result, session=None)
+        home = {"home": str(self.home)} if self.home else {}
+        kept = {"id": number, "under": under, **home, "folder": str(folder)}
+        return replace(result, session=kept)

@@ -2323,7 +2323,7 @@ def test_agy_is_given_its_level_flag_only_when_a_level_is_asked(tmp_path):
     asyncio.run(cli.stream_step("auto", said, None, quiet, effort="xhigh"))
     argv = read_record(record)["argv"]
     assert argv[argv.index("--effort") + 1] == "xhigh" and argv[-1] == "-p="
-    assert asyncio.run(cli.info()).efforts == ("low", "medium", "high", "xhigh", "max")
+    assert asyncio.run(cli.info()).efforts == ("low", "medium", "high", "xhigh")
 
 
 def test_an_agy_model_whose_name_fixes_its_level_takes_none():
@@ -2339,7 +2339,7 @@ def test_an_agy_model_whose_name_fixes_its_level_takes_none():
         assert facts("agy_cli", None, name)[0]["efforts"] == []
     for name in (None, "gemini-3.8-flash", "gemini-highland"):
         cli = AgyClient(None, name)
-        assert not cli.level_named and cli.efforts == ("low", "medium", "high", "xhigh", "max")
+        assert not cli.level_named and cli.efforts == ("low", "medium", "high", "xhigh")
     assert facts("agy_cli", None, "gemini-3.8-flash")[0]["efforts"] == list(cli.efforts)
 
 
