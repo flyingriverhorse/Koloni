@@ -1,6 +1,6 @@
 import { titleOf } from '../agents/agentStatus'
 import type { MemoryRecord, ProjectMemory, SaidInTurn, ToolCall } from '../api/types'
-import type { CellFill, CellTone } from '../shell/Cell'
+import { kindOf } from './combLayout'
 
 /**
  * How a record's source stands, in the server's own words. "Unchanged" says only that the
@@ -10,6 +10,7 @@ const SOURCE_SAYS: Record<MemoryRecord['source_state'], string> = {
   unchanged: 'source unchanged since noted',
   changed: 'source changed since noted: check again',
   moved: 'source moved since noted: check again',
+  confirmed: 'source changed since noted',
   none: 'no source',
   elsewhere: 'not checked here: the file is in another project',
 }
@@ -25,7 +26,14 @@ const CHECKED_SAYS: Record<string, string> = {
   'changed by an agent in the turn it was noted': 'changed by an agent in the answer it was noted in',
 }
 
-export const checkedHow = (stored: string) => CHECKED_SAYS[stored] ?? stored
+/** Your Still true on lines that are not found any more (the server's `STILL_TRUE`), with its day. */
+const YOUR_WORD = /^the user said on (\d{4}-\d\d-\d\d) that it is still true$/
+
+export const checkedHow = (stored: string) => {
+  const said = YOUR_WORD.exec(stored)
+  if (said) return `you said on ${day(`${said[1]}T12:00`)} that it is still true`
+  return CHECKED_SAYS[stored] ?? stored
+}
 
 /** The file lines a record rests on, as `file:start-end`; null when no file is behind it. */
 export function whereOf(record: Pick<MemoryRecord, 'source'>): string | null {
@@ -88,6 +96,51 @@ export function whoWhen(record: MemoryRecord): string {
   return `${who} · ${day(record.observed_at)}`
 }
 
+/** When, as one says it: today, yesterday, 5 days ago, 3 weeks ago - and by its date from two months on. */
+export function ago(iso: string, now: number): string {
+  const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0)
+  const days = Math.round((midnight(now) - midnight(new Date(iso).getTime())) / 86_400_000)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  return days < 60 ? `${Math.round(days / 7)} weeks ago` : `on ${day(iso)}`
+}
+
+const WHO: Record<MemoryRecord['origin'], (record: MemoryRecord) => string> = {
+  user: record => (record.decided_how === 'feedback' ? 'You said this at a card' : 'You wrote this'),
+  auto: () => 'KOLONİ’s summariser noted this',
+  agent: record => `${record.agent_name ? titleOf(record.agent_name) : 'An agent'} learned this`,
+}
+
+/** That you said it is still true, and when. */
+function stillTrue(record: MemoryRecord, now: number): string | false {
+  if (record.decided_how === 'confirmed' && record.decided_at)
+    return `still true, you said ${ago(record.decided_at, now)}`
+  return record.source_state === 'confirmed' && checkedHow(record.checked_how ?? '')
+}
+
+/** A sentence's one plain line on the Memory page: why it is not given, or whose it is, from when, and how often it was opened. */
+export function saidOf(record: MemoryRecord, now: number): string {
+  const kind = kindOf(record)
+  if (kind === 'away')
+    return 'It rests on an agent’s work that is not in the project yet: agents are given it once it is.'
+  // (A file with no day of its last change cannot be read at all.)
+  if (kind === 'look') {
+    const what = record.source_modified ? 'changed since' : 'is not in the project any more'
+    return `${record.source?.path ?? 'Its file'} ${what}. Agents are not given this at the start until you look.`
+  }
+  const opened = record.opened ?? 0
+  return [
+    `${WHO[record.origin](record)} ${ago(record.observed_at, now)}`,
+    record.origin !== 'user' && record.tier === 'fact' && 'kept by you',
+    record.unattended && 'with nobody watching',
+    stillTrue(record, now),
+    opened > 0 && `opened ${opened} ${opened === 1 ? 'time' : 'times'}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 /** 1240 -> "1 240": thousands apart, whatever the browser's own way of writing numbers. */
 export function spaced(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+$)/g, ' ')
@@ -99,7 +152,7 @@ export function meter(chars: number, limit: number): string {
 
 /** A record of the project's memory by its id, wherever it stands now; undefined when it is not there. */
 export function findRecord(memory: ProjectMemory, id: string): MemoryRecord | undefined {
-  for (const list of [memory.core, memory.proposals, memory.journal, memory.past]) {
+  for (const list of [memory.core, memory.journal, memory.past]) {
     const found = list.find(record => record.id === id)
     if (found) return found
   }
@@ -112,9 +165,21 @@ export const KIND_SAYS: Record<NonNullable<MemoryRecord['kind']>, string> = {
   works: 'how this project works',
 }
 
+type Proof = NonNullable<MemoryRecord['proof']>
+/** The files changed in the answer a sentence was learned in; '' for none. */
+export const proofFiles = (proof: Proof) =>
+  proof.files.join(', ') + (proof.more_files ? ` and ${proof.more_files} more` : '')
+
+/** The last test run before a sentence was learned, and how it ended; null for none. */
+export function proofTest(proof: Proof): string | null {
+  if (!proof.test) return null
+  if (proof.exit_code === null) return `${proof.test}, how it ended is not known`
+  return `${proof.test}, ${proof.exit_code === 0 ? 'passed' : `failed (exit code ${proof.exit_code})`}`
+}
+
 /** KOLONİ's own record of the answer a sentence was learned in; the model wrote none of it. */
-export function proofSaid(proof: NonNullable<MemoryRecord['proof']>): string {
-  const files = proof.files.join(', ') + (proof.more_files ? ` and ${proof.more_files} more` : '')
+export function proofSaid(proof: Proof): string {
+  const files = proofFiles(proof)
   return [
     proof.test && `last test run before it: ${proof.test} (exit code ${proof.exit_code ?? 'not known'})`,
     files && `changed in that answer: ${files}`,
@@ -123,104 +188,64 @@ export function proofSaid(proof: NonNullable<MemoryRecord['proof']>): string {
     .join(' · ')
 }
 
-/** A subject as compared: case and spacing aside; '' for none. */
-export const subject = (about: string | null) => (about ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
-
-// shortcut: nothing waits for a yes since 0.2.3; this goes with `Proposal` once ready/ReadyViews.tsx uses neither.
-export function wouldReplace(memory: ProjectMemory, note: MemoryRecord): MemoryRecord | undefined {
-  return (
-    memory.core.find(fact => fact.id === note.supersedes_id) ??
-    (subject(note.about) ? memory.core.find(fact => subject(fact.about) === subject(note.about)) : undefined)
-  )
-}
-
-/** Whether a record has every word of what was typed, in its text, subject, file or writer. */
+/** Whether a record has every word of what was typed: in its text, what stands behind it, its subject, kind, file or writer. */
 export function matches(record: MemoryRecord, query: string): boolean {
   return hasWords(
-    [record.text, record.about, record.source?.path, record.agent_name && titleOf(record.agent_name)].join(' '),
+    [
+      record.text,
+      record.about,
+      record.detail,
+      record.kind && KIND_SAYS[record.kind],
+      record.source?.path,
+      record.agent_name && titleOf(record.agent_name),
+    ].join(' '),
     query,
   )
 }
 
+/** As the server compares words (`memory._folded`): İ, I and ı are all read as i. */
+const folded = (text: string) => text.toLowerCase().replaceAll('\u0307', '').replaceAll('ı', 'i')
+
 /** Whether a text has every word of what was typed. */
 export function hasWords(text: string, query: string): boolean {
-  const hay = text.toLowerCase()
-  return query
-    .toLowerCase()
+  const hay = folded(text)
+  return folded(query)
     .split(/\s+/)
     .filter(Boolean)
     .every(word => hay.includes(word))
 }
 
-/** One of the page's two parts (0.1.10): its tab's id, and its panel's with `-panel`. */
-export const partId = (sources: boolean) => `memory-part-${sources ? 'sources' : 'knows'}`
+/** A record's row on the page, for a search hit to go to. */
+export const rowId = (id: string) => `mem-${id}`
 
-/** The page's areas (0.1.10: side by side, History folded), by how a record reaches an agent: where a search hit is. */
-export const AREAS = [
-  ['told', 'Your words'],
-  ['facts', 'Facts'],
-  ['notes', 'Notes'],
-  ['history', 'History'],
+/** A sentence's own button in its row, for the focus to go to. */
+export const sayId = (id: string) => `say-${id}`
+
+/** The page's parts, in the tabs' order: what the project learned, your rules, its sources. */
+export const PARTS = [
+  ['learned', 'Learned'],
+  ['rules', 'Your rules'],
+  ['sources', 'Sources'],
 ] as const
-export type Area = (typeof AREAS)[number][0]
+export type Part = (typeof PARTS)[number][0]
 
-/** How a sentence stands for agents: given, or given to none until you look at its source again. */
-export type FactStands = 'given' | 'stale'
-
-/** Each one's cell (`shell/Cell.tsx`) and words: green says it is given, never that it is right. */
-export const FACT_CELL: Record<FactStands, { tone: CellTone; fill: CellFill; word: string }> = {
-  given: { tone: 'ok', fill: 'full', word: 'given to agents' },
-  stale: { tone: 'warn', fill: 'full', word: 'not given at the start until you look again' },
-}
-
-export const factStands = (record: Pick<MemoryRecord, 'source_state'>): FactStands =>
-  record.source_state === 'changed' || record.source_state === 'moved' ? 'stale' : 'given'
+/** A part's tab, by its id; its panel's is the same with `-panel`. */
+export const partId = (part: Part) => `memory-part-${part}`
 
 /** The lines of your preferences or rules that say something. */
 export const linesOf = (text: string | null | undefined) => (text ?? '').split('\n').filter(line => line.trim())
-
-/** A record's row on the page, for a search hit to go to. */
-export const rowId = (id: string) => `mem-${id}`
-export const waitId = (id: string) => `wait-${id}`
 
 /** A decision's line in History, for a search hit to go to. */
 export const decisionId = (decision: ProjectMemory['decisions'][number]) =>
   `decision-${decision.kind}-${decision.memory_id ?? ''}`
 
-/** Who wrote a note, in a word: the Notes tab's filter. */
-export const writerOf = (record: MemoryRecord) =>
-  record.origin === 'auto' ? 'fast model' : record.origin === 'user' ? 'you' : titleOf(record.agent_name || 'an agent')
-
-export interface Topic {
-  /** The subject as first written; null for the records without one. */
-  about: string | null
-  records: MemoryRecord[]
-  /** When the newest of them was noted. */
-  last: string
-}
-
-/**
- * Records by their subject (case and spacing aside), the group noted most recently first and
- * the records without a subject last. No summary per group: the heading is somebody's own word.
- */
-export function byTopic(records: MemoryRecord[]): Topic[] {
-  const topics = new Map<string, Topic>()
-  for (const record of records) {
-    const key = subject(record.about)
-    const topic = topics.get(key) ?? { about: key ? record.about : null, records: [], last: record.observed_at }
-    topic.records.push(record)
-    if (record.observed_at > topic.last) topic.last = record.observed_at
-    topics.set(key, topic)
-  }
-  return [...topics.values()].sort((a, b) =>
-    a.about === null ? 1 : b.about === null ? -1 : b.last.localeCompare(a.last),
-  )
-}
-
 /** How a record that is no longer in effect left, as far as on record. */
 export function leftHow(record: MemoryRecord): string {
   const when = record.decided_at ? ` · ${day(record.decided_at)}` : ''
   if (record.decided_how === 'waited') return `was still waiting for your word${when}`
+  // (A finding or a note you never let in: nothing was removed.)
+  if (record.decided_how === 'rejected')
+    return `turned down by ${record.decided_by === 'user' ? 'you' : 'an agent'}${when}`
   if (record.status === 'rejected') return `removed by ${record.decided_by === 'user' ? 'you' : 'an agent'}${when}`
   if (record.decided_by === 'agent') return `replaced by an agent’s newer note${when}`
   if (record.decided_by === 'auto') return `replaced by a newer note of KOLONİ’s summariser${when}`
@@ -233,16 +258,16 @@ export function leftHow(record: MemoryRecord): string {
  * the list is there so that one that was not yours shows.
  */
 const DECIDED: Record<ProjectMemory['decisions'][number]['kind'], string> = {
-  written: 'Written into the core',
-  feedback: 'Said at a card, into the core',
-  approved: 'Approved into the core',
+  written: 'Written',
+  feedback: 'Said at a card',
+  approved: 'Approved',
   corrected: 'Corrected',
-  confirmed: 'Lines confirmed as the same',
+  confirmed: 'Said to be still true',
   restored: 'Restored',
-  rejected: 'Rejected',
+  rejected: 'Turned down',
   removed: 'Removed',
   added: 'Added from a suggestion',
-  rules: 'Standing rules changed',
+  rules: 'This project’s rules changed',
 }
 
 export function decisionOf(decision: ProjectMemory['decisions'][number]): string {
@@ -292,3 +317,19 @@ export const ordersSaid = (rules: string[]) =>
 /** Where a line was not a sentence you typed alone - words shown, a piece of a sentence, words pasted
  *  (`preference_words.not_own`) - said wherever one click keeps or confirms it. */
 export const heardFrom = (fact: string | null | undefined) => (fact ? `heard from ${fact}` : null)
+
+/** Why another sentence is connected to `record` (the server's `learned.connected`). */
+export const connectedBy = (record: Pick<MemoryRecord, 'source'>, why: MemoryRecord['connected'][number]['why']) =>
+  ({
+    file: `both about ${record.source?.path}`,
+    test: 'checked with the same command',
+    chat: 'learned in the same chat',
+  })[why]
+
+/** What stands behind a sentence, by name: under one you corrected it is still the agent's. */
+export const triedSays = (record: Pick<MemoryRecord, 'kind' | 'origin'>) =>
+  (record.kind === 'works' ? 'More' : 'What was tried') + (record.origin === 'user' ? ', in the agent’s words' : '')
+
+/** A sentence in a word or two: its subject, or how it begins. */
+export const nameOf = (record: Pick<MemoryRecord, 'about' | 'text'>) =>
+  record.about ?? (record.text.length > 50 ? `${record.text.slice(0, 50).trimEnd()}…` : record.text)

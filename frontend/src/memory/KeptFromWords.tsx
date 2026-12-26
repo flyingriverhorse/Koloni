@@ -110,7 +110,7 @@ function AloneLine({ line, heard }: { line: string; heard: string | null }) {
   const { busy, error, ask } = useAsk()
   return (
     <article className="memory-record">
-      <div className="memory-meta mono muted">{['for every project', heard, ALONE].filter(Boolean).join(' · ')}</div>
+      <div className="memory-meta muted">{['for every project', heard, ALONE].filter(Boolean).join(' · ')}</div>
       <div className="memory-row-line">
         <div className="memory-row-body">
           <div className="memory-text">{line}</div>

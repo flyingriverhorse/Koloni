@@ -1945,7 +1945,7 @@ export interface paths {
         head?: never;
         /**
          * Correct
-         * @description Correct a fact of the core: a new record in its place, the old one superseded.
+         * @description Correct a sentence, yours or an agent's: a new record of yours takes its place.
          */
         patch: operations["correct_api_memory__memory_id__patch"];
         trace?: never;
@@ -2003,8 +2003,9 @@ export interface paths {
         put?: never;
         /**
          * Confirm
-         * @description Say of a block that moved: these are the same lines. The record is pinned to
-         *     where they stand now. Anything but a source that moved is a 409.
+         * @description Say of a record whose source changed or moved: still true. A new record takes its place, on
+         *     the lines where they stand now or, where they are not found, on the user's word (the source
+         *     state "confirmed"). Anything but such a source is a 409.
          */
         post: operations["confirm_api_memory__memory_id__confirm_post"];
         delete?: never;
@@ -3433,13 +3434,14 @@ export interface paths {
         };
         /**
          * Read Memory
-         * @description The project's memory as the page shows it, with the lines kept from suggestions.
+         * @description The project's memory as the page shows it, with the lines kept from suggestions. `past`: how
+         *     many of what is no longer in effect, the newest first.
          */
         get: operations["read_memory_api_projects__project_id__memory_get"];
         put?: never;
         /**
          * Write Fact
-         * @description The user writes a fact into the core, in the place of the one on the same subject.
+         * @description The user writes a sentence, in the place of the one on the same subject.
          *     It may rest on lines of a project file, which are read here and now.
          */
         post: operations["write_fact_api_projects__project_id__memory_post"];
@@ -3482,6 +3484,27 @@ export interface paths {
          *     user sees what an agent would be shown. Words that say nothing find nothing.
          */
         get: operations["search_memory_api_projects__project_id__memory_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/memory/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Memory
+         * @description One record, wherever it stands, for a line in a chat of the project: also one the page has
+         *     not loaded, or another project's, by that project's name (its file is not looked at here).
+         */
+        get: operations["one_memory_api_projects__project_id__memory__memory_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8224,6 +8247,20 @@ export interface components {
             unusable: string | null;
         };
         /**
+         * MemoryConnection
+         * @description Another sentence in effect that shares something with one (`learned.connected`): they rest on
+         *     the same file, were learned in the same chat, or were checked with the same test command.
+         */
+        MemoryConnection: {
+            /** Id */
+            id: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "file" | "chat" | "test";
+        };
+        /**
          * MemoryDecision
          * @description Something decided in the user's name: on a record, or on the rules.
          */
@@ -8299,6 +8336,11 @@ export interface components {
             agent_name: string | null;
             /** Checked How */
             checked_how: string | null;
+            /**
+             * Connected
+             * @default []
+             */
+            connected: components["schemas"]["MemoryConnection"][];
             /** Conversation Id */
             conversation_id: string | null;
             /**
@@ -8331,12 +8373,22 @@ export interface components {
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;
+            /**
+             * Not In Project
+             * @default false
+             */
+            not_in_project: boolean;
             noted_by?: components["schemas"]["AskedModel"] | null;
             /**
              * Observed At
              * Format: date-time
              */
             observed_at: string;
+            /**
+             * Opened
+             * @default 0
+             */
+            opened: number;
             /**
              * Origin
              * @enum {string}
@@ -8354,7 +8406,7 @@ export interface components {
              * Source State
              * @enum {string}
              */
-            source_state: "unchanged" | "changed" | "moved" | "none" | "elsewhere";
+            source_state: "unchanged" | "changed" | "moved" | "confirmed" | "none" | "elsewhere";
             /**
              * Status
              * @enum {string}
@@ -9298,12 +9350,12 @@ export interface components {
             journal: components["schemas"]["MemoryOut"][];
             /** Past */
             past: components["schemas"]["MemoryOut"][];
+            /** Past Total */
+            past_total: number;
             /** Preferences */
             preferences?: string | null;
             /** Project Notes */
             project_notes?: string | null;
-            /** Proposals */
-            proposals: components["schemas"]["MemoryOut"][];
             /** Rules */
             rules: string | null;
             /** Rules Changed At */
@@ -17131,7 +17183,9 @@ export interface operations {
     };
     read_memory_api_projects__project_id__memory_get: {
         parameters: {
-            query?: never;
+            query?: {
+                past?: number;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -17246,6 +17300,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemorySearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_memory_api_projects__project_id__memory__memory_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
                 };
             };
             /** @description Validation Error */

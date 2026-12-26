@@ -47,19 +47,16 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await learned.getByRole('button', { name: 'See' }).click()
   await expect(learned).toContainText('settings.txt:2-2')
 
-  // The Memory page has it among the agents' notes, with its source and how that stands; nothing waits for you.
+  // The Memory page has it in its list, and a cell in the comb; its row opened says what it rests on.
   await rail(page, 'Memory').click()
-  const core = page.getByRole('region', { name: 'Facts', exact: true })
-  const fact = page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')
+  const fact = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
   await expect(fact).toHaveCount(1)
-  await expect(fact).toContainText(FACT)
-  await expect(fact).toContainText('noted by Orchestrator')
+  await expect(fact).toContainText('Orchestrator learned this today')
+  await expect(page.getByRole('tab', { name: /^Learned/ })).toHaveText('Learned 1')
+  await fact.getByRole('button', { name: FACT }).click()
   await expect(fact).toContainText('settings.txt:2-2')
-  await expect(fact).toContainText('source unchanged since noted')
   await expect(fact).toContainText('read by the agent in the answer it was noted in')
-  await expect(fact.getByRole('img', { name: 'given to agents' })).toBeVisible()
-  await expect(page.getByRole('tab', { name: /^What the project knows/ })).toHaveText('What the project knows')
-  await expect(core.getByText(/You have written nothing here yet/)).toBeVisible()
+  await expect(fact.getByRole('button', { name: 'Still true' })).toHaveCount(0)
 
   // Turn 2: the lead opens a Reviewer. The request, and the task the lead writes, name the
   // fact's subject (the port), so both are given the fact when they start.
@@ -108,12 +105,11 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   // The file changes on disk: the line the fact rests on now says something else.
   writeFileSync(path.join(PROJECT_DIR, 'settings.txt'), '# settings\nThe service listens on port 9000.\n')
   await rail(page, 'Memory').click()
-  await expect(fact).toContainText('source changed since noted: check again')
-  await expect(fact).not.toContainText('source unchanged')
-  // Looked at again, it shows the line as it reads now, and no "these are the same lines" (it changed).
-  await fact.getByRole('button', { name: 'Look again' }).click()
+  await expect(fact).toContainText('settings.txt changed since. Agents are not given this at the start until you look.')
+  await expect(fact.getByRole('button', { name: 'Still true' })).toBeVisible()
+  // Opened, it shows the line as it reads now.
+  await fact.getByRole('button', { name: FACT }).click()
   await expect(fact.getByRole('group', { name: 'settings.txt:2-2 as it reads now' })).toContainText('port 9000')
-  await expect(fact.getByRole('button', { name: 'These are the same lines' })).toHaveCount(0)
 
   // Turn 3, on the same subject: nobody is given it. The turn has no memory node, and its
   // Reviewer no such section.
@@ -145,15 +141,16 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await expect(inspector.getByRole('group', { name: 'Given from memory' })).toHaveCount(0)
   await own.getByRole('button', { name: 'Close agent window' }).click()
 
-  // Undone in the chat, it is not deleted: it is under History (folded) and can be taken back.
+  // Undone in the chat, it is not deleted: it is under History, in More, and can be taken back.
   // (It also leaves the memory empty for the tests that run after this one in the same project.)
   await learned.getByRole('button', { name: 'Undo' }).click()
   await expect(learned).toContainText('undone')
   await rail(page, 'Memory').click()
   await expect(fact).toHaveCount(0)
-  await page.locator('.memory-history > summary').click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^History/ }).click()
   const past = page
-    .getByRole('region', { name: 'Removed / replaced' })
+    .getByRole('region', { name: 'Removed or replaced' })
     .getByRole('article')
     .filter({ hasText: 'removed by you' })
   await expect(past).toContainText(FACT)
