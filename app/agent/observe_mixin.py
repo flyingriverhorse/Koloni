@@ -61,6 +61,7 @@ NOT_SAID = "how it ended is not known: the CLI did not say"
 # ...of a command KOLONİ ended with its answer (`commands_cut`), and the chat's line of it.
 CUT_WITH_ANSWER = "KOLONİ ended it with the answer"
 CUT_WITH_KOLONI = "KOLONİ closed while it ran"
+CUT_WITH_CLI = "its CLI was stopped"
 CUT_LINE = (
     "KOLONİ ended the command {name} had left in the background, and the answer it kept open: "
     "nothing was printed or said for {minutes:.2g} minutes."
@@ -1226,12 +1227,17 @@ class ObserveMixin:
         watch.commands.clear()
 
     def _cut_off_by(self: "AgentRunner", ctx: Ctx) -> str:
-        """What cut an agent's CLI off, as its commands left in the background are told to end."""
+        """What cut an agent's CLI off, as its commands left in the background are told to end.
+        shortcut: on Linux and macOS a command its CLI put in a session of its own may outlive it;
+        not measured - say only that the CLI was stopped there if one is seen to."""
         if self._closing:
             return CUT_WITH_KOLONI
         if ctx.run_id in self._over:
             return CUT_WITH_ANSWER
-        return self._stop_of(ctx.agent_id) or STOPPED_BY.format(who="the user")
+        if stop := self._stop_of(ctx.agent_id):
+            return stop
+        # (its answer's own task is cancelled by the user's Stop alone, past the two above)
+        return STOPPED_BY.format(who="the user") if self._turn_ends(ctx) else CUT_WITH_CLI
 
     def _close_asked_change(
         self: "AgentRunner",

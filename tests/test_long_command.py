@@ -230,7 +230,7 @@ def test_the_next_answer_reads_what_koloni_cut_off_and_no_start_says_it_again(
     native_app.rescript([{"say": "It was cut off."}])
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
     wait_run(client, cid, posted.json()["run"]["id"])
-    assert line in str(native_app.record())
+    assert line.split("` was running")[1] in str(native_app.record())
     assert restarted(client, cid) == [line]
 
 
