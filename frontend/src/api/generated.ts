@@ -4586,8 +4586,9 @@ export interface paths {
         put?: never;
         /**
          * Reject Plan
-         * @description The plan is turned down, with why if the user said: nothing more runs of it. Reports that
-         *     waited while it did are read now.
+         * @description The plan is turned down, with why if the user said: nothing more runs of it, and the chat's
+         *     next answer is told (`PlanningMixin._plans_refused`). Reports that waited while it did are read
+         *     now.
          */
         post: operations["reject_plan_api_runs__run_id__plan_reject_post"];
         delete?: never;

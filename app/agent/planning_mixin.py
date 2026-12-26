@@ -4,20 +4,22 @@ language; its plan - a design, where the chat has Spec and plan on - then waits 
 turn's does (`Run.plan`), or the chat's Spec and plan goes on (`Conversation.plan_first`). It turns
 nothing off: that is the user's. And which model writes a plan turn's plan (`_lead_model`)."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
+
+from sqlalchemy import select
 
 from app.agent import asks_open, candidates_plans
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
-from app.db.models import Agent, Conversation, Provider, Run
+from app.db.models import Agent, Conversation, Message, Provider, Run
 from app.llm.providers import mode_of
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name
-from app.teams.team import Would, would_run
+from app.teams.team import Would, quoted, would_run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, TRY_WAYS_SCHEMA
 
@@ -49,6 +51,11 @@ NOT_ASKED = (
     "{tool} is not for this answer: it is for the user's own message, and they wrote none now. Go "
     "on without it."
 )
+# Said to the chat's next answer, as the user's own decision (`_plans_refused`).
+TURNED_DOWN = "The user turned down the {what} you put on its card{why}"
+TURNED_DOWN_TOO = "The user turned down an earlier {what} of yours too{why}"
+IN_THEIR_WORDS = ". Why, in their own words: {why}"
+NO_WHY = ", and gave no reason."
 SPEC_ON = (
     "Spec and plan is on in this chat now. It holds for this answer, and for a later one only "
     "where your instructions say so.\n\n"
@@ -241,6 +248,49 @@ class PlanningMixin:
             session.commit()
             self.bus.emit(ctx.cid, None, "conversation.updated", conversation_out(conversation))
         return SPEC_ON + SPEC_AND_PLAN.format(today=date.today().isoformat())
+
+    def _plans_refused(
+        self: "AgentRunner",
+        ctx: Ctx,
+        rows: Sequence[Message],
+        nudged: dict[str | None, list[str]],
+    ) -> None:
+        """Adds to what an Orchestrator's history says after its messages (`_history_nudged`) each
+        plan or design of its topic the user turned down, and why: after the last answer begun by
+        then, so that a CLI's session, which is sent what came after its last word, is told it with
+        their next message, once. The answer at work as they did is not: the next one is. One that
+        had a newer beside it is told with that one, where it was turned down too, else not: said
+        alone after the newer, it would read as its answer."""
+        if ctx.depth:
+            return
+        ends = {row.run_id: row.id for row in rows}  # each turn's last message, the turns in order
+        of = select(Run.id, Run.plan, Run.started_at).where(Run.id.in_(ends))
+        with self._factory() as session:
+            turns = {run_id: (plan, since) for run_id, plan, since in session.execute(of)}
+        order = list(ends)
+        # (none of a plan turned down before 0.2.3, which kept no time)
+        refused = {
+            run_id: datetime.fromisoformat(plan["decided_at"])
+            for run_id, (plan, _since) in turns.items()
+            if plan and plan["status"] == "rejected" and plan.get("decided_at")
+        }
+        for run_id in (one for one in order if one in refused):
+            newest, at, last = run_id, refused[run_id], run_id
+            while newest in refused:
+                at = max(at, refused[newest])
+                later = order[order.index(newest) + 1 :]
+                begun = [one for one in later if (since := turns[one][1]) and since <= at]
+                last = begun[-1] if begun else newest
+                if not (newer := [one for one in begun if turns[one][0]]):
+                    break
+                newest = newer[-1]
+            if newest not in refused or last == ctx.run_id:
+                continue
+            plan = turns[run_id][0]
+            why = IN_THEIR_WORDS.format(why=quoted(plan["why"])) if plan["why"] else NO_WHY
+            what = "design" if plan.get("design") else "plan"
+            told = TURNED_DOWN if newest == run_id else TURNED_DOWN_TOO
+            nudged.setdefault(ends[last], []).append(told.format(what=what, why=why))
 
     def _only_plans(self: "AgentRunner", ctx: Ctx, tools: Collection[str]) -> str | None:
         """`NOT_IN_A_PLAN` where this is a plan turn's Orchestrator, whose own role has one of
