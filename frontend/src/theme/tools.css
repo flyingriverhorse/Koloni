@@ -17,6 +17,11 @@
   max-width: 115ch;
 }
 
+/* (What is typed there is short.) */
+.tools-page :is(.field, .provider-server) {
+  max-width: 760px;
+}
+
 /* The meadow: sky over a far hill and the ground the flowers stand on. */
 .meadow {
   position: relative;
