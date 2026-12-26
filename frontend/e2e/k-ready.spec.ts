@@ -136,22 +136,61 @@ async function atWork(page: Page, count: () => number) {
 test('At work now holds four, seven or ten by its own width, the rest behind Show all; the answer box stays where it is', async ({
   page,
 }) => {
+  test.setTimeout(90_000)
   let count = 1
   await atWork(page, () => count)
+  // One of the page's reads held back, till `free`.
+  let held = { of: /^$/, till: Promise.resolve() }
+  let free = () => {}
+  const hold = (of: RegExp) => (held = { of, till: new Promise<void>(go => (free = go)) })
+  await page.route(/\/api\//, async route => {
+    if (route.request().method() === 'GET' && held.of.test(route.request().url())) await held.till
+    await route.fallback()
+  })
   await page.setViewportSize({ width: 1800, height: 1000 })
   const name = `ready still ${Date.now()}`
-  await asking(page, `which greeting, ${name}`, chat => chat.getByRole('form', { name: 'Orchestrator asks' }))
-  const open = async () => {
+  const id = await asking(page, `which greeting, ${name}`, chat =>
+    chat.getByRole('form', { name: 'Orchestrator asks' }),
+  )
+  const { project_id } = (await (await page.request.get(`/api/conversations/${id}`)).json()).conversation
+  const said = page.locator('.wk-since-said')
+  /** Where the answer box stands with the read held back, then with it there: the sentence, and all it counts. */
+  const places = async (of: RegExp, last: string | null) => {
+    hold(of)
     await page.reload()
+    // (Leaving the page is a look: the one told of is put back before Work is opened.)
+    await page.evaluate(
+      ([key, at]) => (at ? localStorage.setItem(key!, at) : localStorage.removeItem(key!)),
+      [`koloni-work-seen-${project_id}`, last],
+    )
     await rail(page, 'Work').click()
-    const card = await waitingCard(page, new RegExp(name))
-    const box = card.getByRole('textbox')
+    const box = (await waitingCard(page, new RegExp(name))).getByRole('textbox')
+    if (last) {
+      await expect(page.getByText(/^Since you last looked, /)).toBeVisible()
+      await expect(said).toHaveText('')
+    } else await expect(said).toHaveCount(0)
+    await page.evaluate(async () => void (await document.fonts.ready))
+    const before = await box.boundingBox()
+    free()
     await expect(page.getByRole('region', { name: 'At work now' }).getByRole('listitem').first()).toBeVisible()
-    return (await box.boundingBox())!
+    if (last) await expect(said).toHaveText(new RegExp(`${count} agents? (is|are) at work\\.$`))
+    expect(await box.boundingBox()).toEqual(before)
+    return before
   }
-  const alone = await open()
-  count = 12
-  expect(await open()).toEqual(alone)
+  const WORK = /\/work(\?.*)?$/
+  const DECIDED = /\/decisions\?/
+  const looked = new Date(Date.now() - 6_000_000).toISOString()
+  for (const width of [1800, 390]) {
+    await page.setViewportSize({ width, height: 1000 })
+    count = 1
+    const alone = await places(WORK, looked)
+    expect(await places(DECIDED, looked)).toEqual(alone)
+    count = 12
+    expect(await places(WORK, looked)).toEqual(alone)
+  }
+  await page.setViewportSize({ width: 1800, height: 1000 })
+  // The first look: there is no sentence, and no place kept for one.
+  await places(WORK, null)
 
   const now = page.getByRole('region', { name: 'At work now' })
   for (const [width, cells] of [

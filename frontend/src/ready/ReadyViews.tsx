@@ -1,4 +1,5 @@
 import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect } from 'react'
+import type { Work } from '../api/types'
 import { useApp } from '../state/store'
 import { AtWorkNow, type OpenWork, asks } from './AtWork'
 import { Decisions, type LoadDecisions, useDecisions } from './Decisions'
@@ -32,6 +33,12 @@ function useAsked(asked?: string | null, onAsked?: () => void) {
   })
 }
 
+/** What happened since the last look: '' until both the work and the decisions are read for it, and said where they cannot be. */
+function sinceOf(work: Work | null, fresh: number | null | undefined, failed: boolean): string {
+  if (!work || work.landed === null || fresh === undefined) return failed ? 'What happened could not be read.' : ''
+  return sinceSentence(work.landed, fresh, work.at_work.filter(agent => !asks(agent)).length)
+}
+
 /** (A card in its row under Finished: where its work went is what the row says next.) */
 const NOT_TOLD: Told = { sent: () => {}, done: () => {}, failed: () => {} }
 
@@ -47,19 +54,15 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
   const { work, error, reread } = useWork(projectId, last, shown, every, merges.map(item => item.key).join())
   const stopping = new Set(waits.items.map(item => item.key))
   const decisions = useDecisions(onDecisions, last)
+  const since = sinceOf(work, decisions.read?.fresh, !!(error || decisions.error))
   useAsked(asked, onAsked)
   return (
     <>
-      {last && work && work.landed !== null && decisions.read && (
+      {/* (Its place is kept from the start: nothing under it moves as it comes, or changes.) */}
+      {last && (
         <p className="wk-since">
-          <span>Since you last looked, {stamp(last)}</span>{' '}
-          {sinceSentence(work.landed, decisions.read.fresh, work.at_work.filter(agent => !asks(agent)).length)}
+          <span>Since you last looked, {stamp(last)}</span> <span className="wk-since-said">{since}</span>
         </p>
-      )}
-      {error && (
-        <div role="alert" className="alert">
-          The work could not be read: {error}
-        </div>
       )}
       <div className="wk-cols">
         <div className="wk-col">
@@ -88,6 +91,11 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
               onOpen={onOpen}
               onStopped={reread}
             />
+          )}
+          {error && (
+            <div role="alert" className="alert wk-unreadable">
+              The work could not be read: {error}
+            </div>
           )}
           <Decisions
             log={decisions.read?.shown ?? null}

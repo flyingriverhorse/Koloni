@@ -208,16 +208,17 @@ export function BacklogPage(props: Props) {
   const work = onWork && ((words: string) => void act(at, PANEL, words, () => onWork(words)))
   const cards = cardsOf(listed, known, filter, kept)
   const all = cardsOf(listed, known, 'all', NONE_KEPT)
+  const unread = error && (
+    <div role="alert" className="alert">
+      The To-do list could not be read: {error}
+    </div>
+  )
 
   return (
     <section className="todo-half" aria-label="To-do">
       <div className="wk-todo">
         <div className="wk-todo-list">
-          {error && (
-            <div role="alert" className="alert">
-              The To-do list could not be read: {error}
-            </div>
-          )}
+          {!backlog && unread}
           <Waiting backlog={backlog} onDecide={onDecide} onChange={onChange} />
           <TodoHead
             listed={listed}
@@ -226,7 +227,7 @@ export function BacklogPage(props: Props) {
             onFilter={show}
             onNewStory={() => open({ at: 'new-story', to: 'todo-story-title' })}
           />
-          <p role="status" className="wk-told">
+          <p role="status" className="wk-told wk-told-kept">
             {told}
           </p>
           {Object.entries(errors).map(
@@ -254,6 +255,8 @@ export function BacklogPage(props: Props) {
               onCloseStory={story => void onStory(story, { closed: true }, HEAD)}
             />
           </Cards>
+          {/* (A later reading that failed is said under the list: over it, it would move the rows.) */}
+          {backlog && unread}
           <Declined backlog={backlog} onDecide={onDecide} />
           <TodoNotes />
         </div>

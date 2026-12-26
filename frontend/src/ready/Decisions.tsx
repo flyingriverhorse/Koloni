@@ -22,10 +22,10 @@ const LINK: Record<Decision['link']['kind'], string> = {
 export type LoadDecisions = (since: string | null, unseen?: boolean) => Promise<DecisionLog>
 
 /** What is read of the log: `shown` - what waits for your OK first, of any age, then the rest of the week -, and how many
- *  were made since you last looked (null: not known). */
+ *  were made since you last looked (null: more than is known; undefined: read with no last look). */
 interface Read {
   shown: DecisionLog
-  fresh: number | null
+  fresh?: number | null
 }
 
 /** How many of a log's rows are from `since` on; null where it has more than it gives, all of them from then on. */
@@ -60,7 +60,10 @@ export function useDecisions(onLoad: LoadDecisions, last: string | null) {
         if (!live) return
         const first = new Set(unseen.rows.map(row => row.id))
         const rows = [...unseen.rows, ...log.rows.filter(row => !first.has(row.id))]
-        setRead({ shown: { ...log, rows, more: log.more || unseen.more }, fresh: last && madeSince(log, last) })
+        setRead({
+          shown: { ...log, rows, more: log.more || unseen.more },
+          fresh: last ? madeSince(log, last) : undefined,
+        })
         setError(null)
       },
       err => live && setError(errorText(err)),

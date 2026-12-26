@@ -393,6 +393,30 @@ test('since you last looked: nothing at the first visit; then from the moment th
   expect(again).not.toBe('2026-10-01T00:00:00.000Z')
 })
 
+test('the sentence’s place is there before it is read, and says nothing yet; what could not be read is said, under who is at work', async () => {
+  localStorage.setItem('koloni-work-seen-p', '2026-10-01T22:00:00.000Z')
+  server({ landed: 2 })
+  let read = (_: typeof EMPTY) => {}
+  const later = () => new Promise<typeof EMPTY>(done => (read = done))
+  const { container, unmount } = render(<Shown onDecisions={(_, unseen) => (unseen ? later() : noDecisions())} />)
+  const said = () => container.querySelector('.wk-since-said')
+  expect(said()).toBeEmptyDOMElement()
+  await screen.findByText('No agent is at work')
+  expect(said()).toBeEmptyDOMElement() // (the work alone does not say it)
+  await act(async () => read(EMPTY))
+  expect(said()).toHaveTextContent('2 pieces of work went into the project.')
+  unmount()
+  localStorage.setItem('koloni-work-seen-p', '2026-10-01T22:00:00.000Z')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Promise.reject(new Error('down'))),
+  )
+  const failed = render(<Shown />)
+  const alert = await screen.findByText(/^The work could not be read/)
+  expect(alert.closest('.wk-cols')).not.toBeNull()
+  expect(failed.container.querySelector('.wk-since-said')).toHaveTextContent('What happened could not be read.')
+})
+
 test('a look ends as the window goes out of sight or Settings lies over it, not as it is closed later', async () => {
   const hidden = vi.spyOn(document, 'hidden', 'get')
   onTestFinished(() => hidden.mockRestore())

@@ -46,15 +46,33 @@
   display: none;
 }
 
+/* Its place is kept before it is read: the lines its longest takes at this width.
+   shortcut: counted for numbers of three digits; one more line if a longer one is ever seen. */
 .wk-since {
-  max-width: 70ch;
   margin: 0 0 14px;
   font-size: 18px;
   font-weight: var(--weight-title);
   line-height: 1.4;
 }
 
-.wk-since > span {
+.wk-since > .wk-since-said {
+  display: block;
+  min-height: calc(var(--lines, 1) * 1.4em);
+}
+
+@container work (max-width: 860px) {
+  .wk-since {
+    --lines: 2;
+  }
+}
+
+@container work (max-width: 440px) {
+  .wk-since {
+    --lines: 3;
+  }
+}
+
+.wk-since > span:first-child {
   display: block;
   color: var(--muted);
   font-size: var(--text-body);
@@ -94,6 +112,10 @@
 
   .wk-atwork {
     flex: none;
+    order: 1;
+  }
+
+  .wk-unreadable {
     order: 1;
   }
 
@@ -235,6 +257,22 @@
 
 .wk-told:empty {
   display: none;
+}
+
+/* (Over a card or a list, its line is kept: what is under it does not move as it is said.) */
+.wk-told-kept,
+.wk-told-kept:empty {
+  display: block;
+  min-height: 1.4em;
+  line-height: 1.4;
+}
+
+.wk-now > .wk-told-kept {
+  margin: -14px 0 6px;
+}
+
+.wk-todo-list > .wk-told-kept {
+  margin: -10px 0;
 }
 
 .wk-refused {
@@ -1594,6 +1632,12 @@
 @media (max-width: 640px) {
   .work-top {
     padding: 14px 14px 0;
+  }
+
+  /* (A row of its own: beside the tabs it would drop to one only once To-do's count is read, and move the page.) */
+  .work-top > .muted {
+    flex-basis: 100%;
+    margin-left: 0;
   }
 
   .ready-left,

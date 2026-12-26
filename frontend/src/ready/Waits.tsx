@@ -341,7 +341,7 @@ export function WaitsForYou({ waits, openChat, work, asked, onStopped }: Props) 
         )}
       </div>
       <div className="wk-now" {...guard.on} aria-busy={guard.settling}>
-        <p role="status" className="wk-told">
+        <p role="status" className="wk-told wk-told-kept">
           {done ?? gone.kept}
         </p>
         {guard.refused && (
