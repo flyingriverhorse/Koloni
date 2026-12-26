@@ -214,9 +214,10 @@ export function ModelsPage({
 }: Props) {
   const unkept = limitUnkept(prices)
   // The provider whose window is open (picked from Ctrl+K, or clicked); 'new' while one is added. `setup:` before its
-  // id (a chat's Open Setup): on its Connection, at its Setup.
+  // id (a chat's Open Setup): on its Connection, at its Setup. `model:<provider id>:<model id>` (a chat's See in
+  // Models; a model's id may hold ":" itself): that provider.
   const atSetup = !!picked?.startsWith('setup:')
-  const [opened, setOpened] = useState<string | null>(picked?.replace(/^setup:/, '') ?? null)
+  const [opened, setOpened] = useState<string | null>(picked?.replace(/^setup:|^model:([^:]*):.*/, '$1') ?? null)
   const current = providers.find(p => p.id === opened) ?? null
   const creating = opened === 'new'
   const shown = creating || current !== null

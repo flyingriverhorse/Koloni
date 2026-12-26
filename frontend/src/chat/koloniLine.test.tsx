@@ -156,18 +156,18 @@ test.each([
   },
 )
 
-test('note_model: the line says what was noted on which model; See in Models opens a provider that lists it, Undo takes it back', async () => {
+test('note_model: the line says what was noted on which model; See in Models opens that model, Undo takes it back', async () => {
   const asked = vi.fn(async () => new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', asked)
   const loadProviders = vi.fn().mockResolvedValue(undefined)
   const lists = (id: string, name: string) => ({ id, models: [{ name }] }) as Provider
-  useApp.setState({ loadProviders, providers: [lists('p1', 'haiku-4'), lists('p2', 'haiku')] })
+  useApp.setState({ loadProviders, providers: [lists('p1', 'haiku'), lists('p2', 'haiku:4b')] })
   const onModels = vi.fn()
-  const said = 'Noted on haiku (Claude Code): "never for a refactor"'
+  const said = 'Noted on haiku:4b (Local): "never for a refactor", from your words "Never let haiku refactor."'
   const { rerender } = render(<KoloniLine message={line(said)} onModels={onModels} />)
   expect(screen.getByRole('note')).toHaveTextContent(`${said} · See in Models · Undo`)
   await userEvent.click(screen.getByRole('button', { name: 'See in Models' }))
-  expect(onModels).toHaveBeenCalledWith('p2')
+  expect(onModels).toHaveBeenCalledWith('model:p2:haiku:4b')
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
   await waitFor(() =>
     expect(asked).toHaveBeenCalledWith('/api/tiers/notes/m1/undo', expect.objectContaining({ method: 'POST' })),

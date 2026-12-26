@@ -515,6 +515,15 @@ test('Setup: a saved path with nothing at it says that, and offers no installer'
   expect(within(setup()).queryByRole('link')).toBeNull()
 })
 
+test.each(['c1', 'model:c1:gpt-6', 'model:c1:qwen3:4b'])(
+  'a chat’s See in Models opens the provider: %s',
+  async picked => {
+    const none = { onCreate: vi.fn(), onSave: vi.fn(), onDelete: vi.fn(), onTest: vi.fn() }
+    render(<ModelsPage providers={[codex]} picked={picked} {...none} />)
+    expect(await screen.findByRole('tab', { name: 'Models' })).toHaveAttribute('aria-selected', 'true')
+  },
+)
+
 test('Setup: a chat’s Open Setup opens the provider on its Connection, at the box', async () => {
   render(
     <ModelsPage

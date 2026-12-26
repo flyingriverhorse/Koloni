@@ -18,8 +18,8 @@ const NOTED = 'Noted on '
 interface Props {
   message: Message
   onShowGit?: () => void
-  /** Open a provider's window on the Models page, by its id. */
-  onModels?: (providerId: string) => void
+  /** Open the Models page at a model of a provider: `model:<provider id>:<model id>`. */
+  onModels?: (at: string) => void
 }
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
@@ -75,8 +75,10 @@ const WAYS = [
 function WayBackLine({ message, way, onModels }: Props & { way: (typeof WAYS)[number] }) {
   const { busy, error, ask } = useAsk()
   const noted = way.said === NOTED
-  // The first provider that lists the model the line names: where See opens.
-  const at = useApp(s => s.providers).find(p => p.models.some(m => message.content.startsWith(`${NOTED}${m.name} (`)))
+  // The model the line names, on the first provider that lists it: where See opens.
+  const at = useApp(s => s.providers)
+    .flatMap(p => p.models.map(m => ({ id: p.id, name: m.name })))
+    .find(m => message.content.startsWith(`${NOTED}${m.name} (`))
   const done = message.content.endsWith(way.done)
   return (
     <p className="msg msg-from muted" role="note">
@@ -85,7 +87,7 @@ function WayBackLine({ message, way, onModels }: Props & { way: (typeof WAYS)[nu
         {onModels && at && (
           <>
             {' · '}
-            <button type="button" className="usage-open" onClick={() => onModels(at.id)}>
+            <button type="button" className="usage-open" onClick={() => onModels(`model:${at.id}:${at.name}`)}>
               See in Models
             </button>
           </>
