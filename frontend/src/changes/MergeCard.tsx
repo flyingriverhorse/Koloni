@@ -277,6 +277,9 @@ function branchNote(branch: Branch, name: string) {
   )
 }
 
+/** Whether Discard loses work: a file not in the project yet, or a copy whose files could not be read. */
+const nowhereElse = ({ files }: Merge) => files.length === 0 || files.some(file => file.state !== 'applied')
+
 interface Props {
   merge: Merge
   /** The agent whose changes these are. */
@@ -489,6 +492,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
       approve={approve}
       others={approve ? others : []}
       reject="Discard"
+      sure={nowhereElse(merge) ? `Discard ${name}'s work? It is nowhere else, and cannot be brought back.` : undefined}
       onDecide={decision =>
         decision !== 'approve'
           ? onDecide(decision)

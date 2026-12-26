@@ -167,7 +167,7 @@ the project's branch. In an answer that writes a plan nothing is changed, so the
 | **Open pull request** | Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's `origin` is on GitHub. |
 | **Put in uncommitted** | Writes its changes into your folder with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
 | **Keep this branch after merging** | Keeps the branch after **Merge** or **Open pull request**. |
-| **Discard** | Deletes the worktree and the branch. |
+| **Discard** | Deletes the worktree and the branch. It asks once more first while they hold work that is not in your project. |
 
 Each button acts only on what the card showed. Where the branch moved since, nothing is done on that click: the card is
 shown again as it is now, and your next click decides.
@@ -379,7 +379,7 @@ comes from before 0.2.0, or from a worktree KOLONİ could not read. Only your cl
 
 - **Take in** writes every file your project did not change since. It never writes over a change of yours. The rest stands
   under **Copy by hand**, with the card's folder: copy what you want from there. You choose no side and pick no files.
-- **Discard** deletes the card's folder, and its branch if it had one. What Take in took before stays in your project.
+- **Discard** deletes the card's folder, and its branch if it had one. It asks once more first. What Take in took before stays in your project.
 - **Commit it yourself.** What Take in wrote is in your folder, not committed.
 
 Where a file moved since you looked, the card is shown again and your next click decides. A file that cannot be written

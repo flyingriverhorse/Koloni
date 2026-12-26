@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, contrasts, openFreshConversation, repoProject, shot } from './helpers'
+import { agentFold, branchOf, contrasts, discard, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -57,7 +57,7 @@ async function inTheWay(page: Page) {
  * koloni/coder-… holds now").
  */
 async function discarded(chat: Locator) {
-  await chat.getByRole('button', { name: 'Discard' }).click()
+  await discard(chat)
   await expect(chat.getByRole('button', { name: 'Discard' })).toHaveCount(0, { timeout: 15_000 })
 }
 
@@ -119,10 +119,11 @@ test('Stop keeps the work: what each Coder changed is committed on its branch an
   await page.waitForTimeout(400) // the canvas moves its view over a fifth of a second
   await shot(page, '19c-kept')
   // Leave nothing waiting for the specs after this one: Discard each.
-  const discard = chat.getByRole('button', { name: 'Discard' })
-  for (let left = await discard.count(); left > 0; left = await discard.count()) {
-    await discard.first().click()
-    await expect(discard).toHaveCount(left - 1, { timeout: 15_000 })
+  const waits = chat.getByRole('button', { name: 'Discard', exact: true })
+  for (let left = await waits.count(); left > 0; left = await waits.count()) {
+    await waits.first().click()
+    await chat.getByRole('button', { name: 'Discard it' }).click()
+    await expect(waits).toHaveCount(left - 1, { timeout: 15_000 })
   }
 })
 
@@ -174,6 +175,13 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByRole('note', { name: 'Taken back out' })).toBeVisible({ timeout: 15_000 })
     expect(big()).toBe('mine\n')
     await shot(page, `k48-undone-${theme}`)
+    // K38: Discard asks once more, on the card; "Keep it" keeps it.
+    await chat.getByRole('button', { name: 'Discard', exact: true }).click()
+    const sure = chat.getByRole('alertdialog')
+    await expect(sure).toContainText("Discard Coder's work? It is nowhere else, and cannot be brought back.")
+    expect((await sure.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `k38-discard-asks-${theme}`)
+    await sure.getByRole('button', { name: 'Keep it' }).click()
     await discarded(chat)
     expect(big()).toBe('mine\n')
   })

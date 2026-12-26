@@ -619,6 +619,12 @@ export async function answerAsk(scope: Locator, choice = 'Leave it') {
   await card.getByRole('button', { name: 'Submit' }).click()
 }
 
+/** A card's Discard, and its yes: work that is nowhere else is asked about once more. */
+export async function discard(card: Locator) {
+  await card.getByRole('button', { name: 'Discard', exact: true }).click()
+  await card.getByRole('button', { name: 'Discard it' }).click()
+}
+
 /** Opens Workspace at the change of the open chat's last answer, as a user does once it is over: the answer's
  * "details ▸", then "View changes" - which opens Workspace at that file (never closes it, as its button would if it had
  * just opened by itself). (0.2.1's k-yol-kartsiz: an agent's write runs at once - its turn holds nothing to wait on.) */
