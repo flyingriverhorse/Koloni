@@ -1430,13 +1430,15 @@ class LoopMixin:
         message_id: str,
         requests: list[ToolCallRequest],
     ) -> None:
-        """Record every requested call first, then run them in order. Sub-agents asked
+        """Record every requested call first, then run them in order - agree_first before all: where
+        its plan goes on the card, no change asked for beside it is made. Sub-agents asked
         for one after another are opened together and work at the same time. A model's id named
         as KOLONİ's own calls are (`koloni_...`, `cli_...`) is recorded as one of its own
         (`provider_call_id`), whatever client gave it: KOLONİ trusts those by their names."""
         requests = [replace(one, id=provider_call_id(one.id)) for one in requests]
         created = self._record_calls(ctx, message_id, requests)
         calls = [(made[0], request) for made, request in zip(created, requests, strict=True)]
+        calls.sort(key=lambda one: one[1].name != "agree_first")
         at = 0
         while at < len(calls):
             group = [calls[at]]

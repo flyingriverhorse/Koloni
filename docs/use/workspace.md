@@ -201,7 +201,8 @@ agent's changes into your folder. Nothing is staged or committed, and what you s
   changed one of them since, nothing is written and the card names the file.
 - **A file you had changed too** then holds what the agent made of your version. The card names it, and your version is kept.
 - **Undo** on the same card gives every file back as it was, and the work waits on its card as before. If one of the
-  files changed since, nothing is taken out: the card names it, and the folder where the earlier versions are kept.
+  files changed since, nothing is taken out: the card names it, and the folder where the earlier versions are kept. A mode
+  (`chmod`) you gave one of them since stays.
 - **If you committed meanwhile**, Undo still works in your folder. Your commit keeps the changes, and the card says so.
 - **The branch stays** while the work is in like this, for Undo. Delete it with git when you no longer want that.
 - **The next agent** begins from your folder with that work in it. An agent that began earlier and changed the same file is
@@ -209,7 +210,9 @@ agent's changes into your folder. Nothing is staged or committed, and what you s
 - **If KOLONİ is closed half way through**, the next start gives your files back. If you saved one of them meanwhile, all stay
   as they are, and the card says so and where the earlier versions are.
 - **Some files only a merge brings in**: links, submodules, a rename of upper and lower case alone, a file that takes a folder's
-  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). On Windows a file cannot be marked
+  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). Where such a filter is set up on your
+  computer, that holds for work that changes a `.gitattributes` too. A file with a second name elsewhere (a hard link) is never written or
+  deleted. On Windows a file cannot be marked
   as a program: the card says so.
 
 The Orchestrator can do it too, on its own judgement: its `take_in` is told of this way where a merge waits for uncommitted changes.

@@ -1082,7 +1082,7 @@ def test_the_past_is_cut_before_any_source_is_read(mem, monkeypatch):
                     origin="agent",
                     status="rejected",
                     source_kind="file",
-                    source_path="notes.md",
+                    source_path=f"old{n}.md",
                     source_start=3,
                     source_end=4,
                     source_hash="0" * 64,
@@ -1966,7 +1966,8 @@ def test_a_native_cli_is_given_the_core_and_what_it_read_itself_is_marked_not_se
         row = session.get_one(Memory, note["id"])
         row.source_path = "FOUND.md"
         session.commit()
-        assert kept._last_change(session, row)["agent_name"] == "Lead"
+        shown = kept.out(session, str(project_dir), row)
+        assert shown["last_change"]["agent_name"] == "Lead"
 
 
 def test_a_fact_the_user_writes_can_rest_on_file_lines_and_is_not_given_once_they_change(mem):

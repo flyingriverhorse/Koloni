@@ -236,6 +236,83 @@ def test_one_cut_off_half_way_goes_back_before_the_next(begun, repo, tmp_path, m
     assert folder(repo) == was
 
 
+class Killed(BaseException):
+    """KOLONİ is gone, in the middle of a write."""
+
+
+def killed_in(monkeypatch, path, least):
+    """KOLONİ dies with `least` bytes of `path` written."""
+    real = Workspace._write_bytes
+
+    def write(ws, target, data):
+        if target.name == path:
+            target.write_bytes(data[:least])
+            raise Killed
+        real(ws, target, data)
+
+    return monkeypatch.setattr(Workspace, "_write_bytes", write)
+
+
+@pytest.mark.parametrize("least", [0, 5])
+@pytest.mark.parametrize("undo", [False, True])
+def test_a_file_koloni_died_writing_is_its_own_not_the_users(
+    begun, repo, tmp_path, monkeypatch, undo, least
+):
+    for name in ("a.txt", "bin.dat"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    look, was = committed(begun, tmp_path), folder(repo)
+    if undo:
+        _files, kept = put(begun, look, tmp_path)
+    with monkeypatch.context() as patch, pytest.raises(Killed):
+        killed_in(patch, "bin.dat", least)
+        git.take_off(repo, kept) if undo else put(begun, look, tmp_path)
+    assert len((repo / "bin.dat").read_bytes()) == least
+    if undo:
+        assert git.take_off(repo, kept) == ["a.txt", "bin.dat"]
+    assert git.half_back(repo, tmp_path / "runtime" / "put-in" / "card") == ""
+    assert folder(repo) == was
+    _files, kept = put(begun, look, tmp_path)
+    # Only what KOLONİ was writing: the user's own cut of a file that was whole stays theirs.
+    (repo / "bin.dat").write_bytes(b"the agent")
+    with pytest.raises(git.Refused, match=r"^bin\.dat changed since it was put in"):
+        git.take_off(repo, kept)
+
+
+def test_what_the_user_wrote_over_a_half_written_file_stays(begun, repo, tmp_path, monkeypatch):
+    (begun.root / "bin.dat").write_bytes(b"the agent's\n")
+    look = committed(begun, tmp_path)
+    with monkeypatch.context() as patch, pytest.raises(Killed):
+        killed_in(patch, "bin.dat", 5)
+        put(begun, look, tmp_path)
+    (repo / "bin.dat").write_bytes(b"the user's\n")
+    with pytest.raises(git.Refused, match=r"broke off half way: bin\.dat changed since"):
+        put(begun, look, tmp_path)
+    assert (repo / "bin.dat").read_bytes() == b"the user's\n"
+
+
+def test_an_undo_of_a_half_written_file_that_breaks_off_leaves_it_whole(
+    begun, repo, tmp_path, monkeypatch
+):
+    for name in ("a.txt", "bin.dat"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    look, was = committed(begun, tmp_path), folder(repo)
+    with monkeypatch.context() as patch, pytest.raises(Killed):
+        killed_in(patch, "bin.dat", 5)
+        put(begun, look, tmp_path)
+    kept, wrote = tmp_path / "runtime" / "put-in" / "card", git._write
+
+    def write(ws, path, data, new):
+        if path == "bin.dat" and refuses:
+            refuses.pop()
+            raise PermissionError(13, "held by another program")
+        wrote(ws, path, data, new)
+
+    refuses = [1]
+    monkeypatch.setattr(git, "_write", write)
+    assert "nothing was taken back" in git.half_back(repo, kept)
+    assert git.half_back(repo, kept) == "" and folder(repo) == was
+
+
 def test_undo_only_where_every_file_is_as_it_was_put_in(begun, repo, tmp_path):
     (begun.root / "a.txt").write_bytes(b"the agent's\n")
     (begun.root / "made.txt").write_bytes(b"new\n")
@@ -263,6 +340,30 @@ def test_a_hard_link_is_not_written_through(begun, repo, tmp_path):
     with pytest.raises(git.Refused, match="hard link"):
         put(begun, look, tmp_path)
     assert b"mine, not committed" in other.read_bytes()
+
+
+def test_a_hard_link_is_not_deleted_either(begun, repo, tmp_path):
+    """Undo would make another file, no more the same as its other name."""
+    other = tmp_path / "elsewhere.txt"
+    os.link(repo / "a.txt", other)
+    (begun.root / "a.txt").unlink()
+    look = committed(begun, tmp_path)
+    with pytest.raises(git.Refused, match="hard link"):
+        put(begun, look, tmp_path)
+    assert os.path.samefile(repo / "a.txt", other)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps no executable bit")
+def test_nor_is_its_executable_bit(begun, repo, tmp_path):
+    other = tmp_path / "elsewhere.txt"
+    os.link(repo / "a.txt", other)
+    run(begun.root, "update-index", "--chmod=+x", "a.txt")
+    run(begun.root, "commit", "-q", "-m", "runs")
+    look = git.branch_look(repo, begun.branch, begun.start, begun.snapshot_sha)
+    was = other.stat().st_mode
+    with pytest.raises(git.Refused, match="hard link"):
+        put(begun, look, tmp_path)
+    assert other.stat().st_mode == was
 
 
 def test_a_branch_from_the_last_commit(repo, tmp_path):
@@ -356,7 +457,40 @@ def test_a_file_made_between_the_look_and_the_write_is_not_written_over(
     assert (repo / "made.txt").read_bytes() == b"the user's, just now\n"
 
 
-def test_undo_looks_again_right_before_it_writes(begun, repo, tmp_path, monkeypatch):
+@pytest.mark.parametrize("how", ["saved", "refused"])
+def test_an_undo_that_breaks_off_takes_nothing_back(begun, repo, tmp_path, monkeypatch, how):
+    """The user saves the last file while Undo writes the first ones; or the disk refuses it."""
+    for name in ("a.txt", "bin.dat", "z.txt"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    (begun.root / "b").mkdir()
+    (begun.root / "b" / "made.txt").write_bytes(b"new\n")
+    (begun.root / "gone.txt").unlink()
+    look, wrote = committed(begun, tmp_path), git._write
+    _files, kept = put(begun, look, tmp_path)
+    was, saved = folder(repo), {"z.txt": b"saved by the user\n"} if how == "saved" else {}
+
+    def write(ws, path, data, new):
+        if path == "z.txt":
+            raise PermissionError(13, "held by another program")
+        wrote(ws, path, data, new)
+        if saved and path == "gone.txt":
+            (repo / "z.txt").write_bytes(saved["z.txt"])
+
+    with monkeypatch.context() as patch:
+        patch.setattr(git, "_write", write)
+        with pytest.raises(git.Refused, match="nothing was taken back") as refused:
+            git.take_off(repo, kept)
+    assert saved == {} or str(refused.value).startswith("z.txt changed as it was taken back")
+    assert folder(repo) == was | saved
+    (repo / "z.txt").write_bytes(b"the agent's\n")
+    git.take_off(repo, kept)
+    assert not (repo / "b").exists() and (repo / "gone.txt").read_bytes() == b"to go\n"
+    assert (repo / "bin.dat").read_bytes() == bytes(range(256))
+
+
+def test_an_undo_that_breaks_off_leaves_what_was_saved_meanwhile(
+    begun, repo, tmp_path, monkeypatch
+):
     for name in ("a.txt", "bin.dat"):
         (begun.root / name).write_bytes(b"the agent's\n")
     look, wrote = committed(begun, tmp_path), git._write
@@ -364,12 +498,29 @@ def test_undo_looks_again_right_before_it_writes(begun, repo, tmp_path, monkeypa
 
     def write(ws, path, data, new):
         wrote(ws, path, data, new)
-        (repo / "bin.dat").write_bytes(b"saved by the user\n")
+        for name in ("a.txt", "bin.dat"):
+            (repo / name).write_bytes(b"saved by the user\n")
 
     monkeypatch.setattr(git, "_write", write)
-    with pytest.raises(git.Refused, match=r"bin\.dat changed as it was taken back"):
+    with pytest.raises(git.Refused, match=r"a\.txt changed meanwhile too and stays"):
         git.take_off(repo, kept)
+    assert (repo / "a.txt").read_bytes() == b"saved by the user\n"
     assert (repo / "bin.dat").read_bytes() == b"saved by the user\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps no such mode")
+def test_a_mode_the_user_set_after_the_put_in_stays(begun, repo, tmp_path):
+    for name in ("a.txt", "bin.dat"):
+        (begun.root / name).write_bytes(b"the agent's\n")
+    (begun.root / "bin.dat").chmod(0o755)
+    look = committed(begun, tmp_path)
+    was = (repo / "bin.dat").stat().st_mode
+    _files, kept = put(begun, look, tmp_path)
+    (repo / "a.txt").chmod(0o600)
+    git.take_off(repo, kept)
+    assert b"mine, not committed" in (repo / "a.txt").read_bytes()
+    assert (repo / "a.txt").stat().st_mode & 0o777 == 0o600
+    assert (repo / "bin.dat").stat().st_mode == was
 
 
 def test_a_folder_of_the_users_where_the_agent_made_a_file(begun, repo, tmp_path):
@@ -428,3 +579,40 @@ def test_a_file_a_filter_writes_is_a_merges(repo, tmp_path):
     (repo / "f.big").write_bytes(b"as the filter writes it\n")
     why = git.on_top_why(repo, since, look["tip"], ["f.big"], tmp_path / "s")
     assert why.startswith("f.big: only a merge brings it in")
+
+
+@pytest.mark.parametrize("name", ["x.big", "new.big"])
+def test_work_that_changes_which_files_a_filter_writes_is_a_merges(repo, tmp_path, name):
+    """The folder's attributes do not know the filter yet: git's own form of it would land there."""
+    for one in ("clean", "smudge"):
+        run(repo, "config", f"filter.big.{one}", "")
+    (repo / "x.big").write_bytes(b"as it is\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-q", "-m", "x")
+    since = run(repo, "rev-parse", "HEAD")
+    copy = copies.make_branch(repo, tmp_path / "runtime", "agent1", "Work")
+    (copy.root / ".gitattributes").write_bytes(b"*.big filter=big\n")
+    (copy.root / name).write_bytes(b"the agent's\n")
+    look = committed(copy, tmp_path)
+    was = folder(repo)
+    with pytest.raises(git.Refused, match=r"^\.gitattributes changed, .* only a merge brings"):
+        put(copy, {**look, "since": since}, tmp_path)
+    assert folder(repo) == was
+    for one in ("clean", "smudge"):  # (no filter is set up here: attributes are a file as any)
+        run(repo, "config", "--unset", f"filter.big.{one}")
+    assert not git.on_top_why(repo, since, look["tip"], list(look["files"]), tmp_path / "s")
+
+
+def test_a_new_file_a_filter_writes_is_a_merges_too(repo, tmp_path):
+    """Else the folder gets what git keeps of it, as Git LFS's pointer, in the file's stead."""
+    for name in ("clean", "smudge"):
+        run(repo, "config", f"filter.big.{name}", "false")
+    (repo / ".gitattributes").write_bytes(b"*.big filter=big\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-q", "-m", "attributes")
+    since = run(repo, "rev-parse", "HEAD")
+    copy = copies.make_branch(repo, tmp_path / "runtime", "agent1", "Work")
+    (copy.root / "new.big").write_bytes(b"the agent's\n")
+    look = committed(copy, tmp_path)
+    why = git.on_top_why(repo, since, look["tip"], ["new.big"], tmp_path / "s")
+    assert why.startswith("new.big: only a merge brings it in")

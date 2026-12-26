@@ -12,17 +12,48 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 ROUND_RESULT = "Evolve round "
 
 
+def _last(output: str) -> str:
+    """The last non-empty line of `output`, "" for none."""
+    return next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
+
+
 def score_of(output: str) -> float | None:
     """The score a measure command printed: its last non-empty line, a single number from 0 to
     100. Anything else - words, a sign, a percent, a number out of range - is no score."""
-    last = next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
+    last = _last(output)
     if not _NUMBER.fullmatch(last):
         return None
     score = float(last)
     return score if score <= 100 else None
 
 
+# Why a candidate that finished has no score, in KOLONİ's own words: said in the chat as they are,
+# and no others are (`chat_candidates._unscored`) - never what the command printed, the judge's
+# sentence, nor a system's error.
 NO_MEASURE = "no measure command"
+NO_NUMBER = "no number"
+OUT_OF_RANGE = "its number is not from 0 to 100"
+NO_COPY = "it has no copy of its own"
+NOTHING = "there was nothing to measure"
+WEB_OFF = "web access is off on the Tools page and the measure command needs it"
+JUDGED = "KOLONİ's judge refused the measure command as risky"
+CAPPED = (
+    "KOLONİ's judge had refused too many commands of this answer to look at the measure command"
+)
+CHANGED = "what the measure command names changed after KOLONİ's judge looked at it"
+LIMITED = "KOLONİ's own limits do not let the measure command run"
+TIMED_OUT = "the measure command reached the time limit for a command, set in Settings"
+STOPPED_BY_USER = "the user stopped the measure command"
+STOPPED = "the measure command was stopped before its end"
+NOT_STARTED = "the measure command could not be started"
+SAID_WHY = (NO_MEASURE, NO_NUMBER, NO_COPY, NOTHING, WEB_OFF, JUDGED, CAPPED, CHANGED, LIMITED) + (
+    *(OUT_OF_RANGE, TIMED_OUT, STOPPED_BY_USER, STOPPED, NOT_STARTED),
+)
+
+
+def why_no_score(output: str) -> str:
+    """Why `score_of` finds none in the output of a command that ended well."""
+    return OUT_OF_RANGE if _NUMBER.fullmatch(_last(output).removeprefix("-")) else NO_NUMBER
 
 
 def number(score: float | None) -> str:

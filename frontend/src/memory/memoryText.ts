@@ -194,23 +194,9 @@ type Proof = NonNullable<MemoryRecord['proof']>
 export const proofFiles = (proof: Proof) =>
   proof.files.join(', ') + (proof.more_files ? ` and ${proof.more_files} more` : '')
 
-/** The last test run before a sentence was learned, and how it ended; null for none. */
-export function proofTest(proof: Proof): string | null {
-  if (!proof.test) return null
-  if (proof.exit_code === null) return `${proof.test}, how it ended is not known`
-  return `${proof.test}, ${proof.exit_code === 0 ? 'passed' : `failed (exit code ${proof.exit_code})`}`
-}
-
-/** KOLONİ's own record of the answer a sentence was learned in; the model wrote none of it. */
-export function proofSaid(proof: Proof): string {
-  const files = proofFiles(proof)
-  return [
-    proof.test && `last test run before it: ${proof.test} (exit code ${proof.exit_code ?? 'not known'})`,
-    files && `changed in that answer: ${files}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
+/** How the last test run before a sentence was learned ended. */
+export const testEnded = ({ exit_code }: Proof): string =>
+  exit_code === null ? 'how it ended is not known' : exit_code === 0 ? 'passed' : `failed (exit code ${exit_code})`
 
 /** Whether a record has every word of what was typed: in its text, what stands behind it, its subject, kind, file or writer. */
 export function matches(record: MemoryRecord, query: string): boolean {

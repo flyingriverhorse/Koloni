@@ -422,6 +422,7 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     created_at: '2026-10-05T10:00:00Z',
     last_change: null,
     not_in_project: false,
+    ways: [],
     opened: 0,
     connected: [],
     ...over,

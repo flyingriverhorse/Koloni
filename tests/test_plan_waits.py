@@ -322,10 +322,10 @@ def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_rea
     # (the second round wrote nothing, so no score tells it: the evolve is over, never silent)
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 60)
     settled(client, cid, 60)
-    # The answer that reads the round has round_why from its first step on.
+    # The answer that reads the round has round_why, and what is asked of it, from its first step on.
     at = next(at for at, sent in enumerate(model.calls) if "Yours to decide" in str(sent))
     (spawn,) = [t for t in model.tool_args[at] if t["function"]["name"] == "spawn_agent"]
     assert "round_why" in spawn["function"]["parameters"]["properties"]
-    assert "\nNow: " in spawn["function"]["description"]
+    assert str(model.calls[at]).count("/evolve waits for your word after round 1 of 3") == 1
     orders = [one for one in said(client, cid) if "order of the 2" in one]
     assert len(orders) == 1 + goes_on, said(client, cid)

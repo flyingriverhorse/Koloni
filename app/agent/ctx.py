@@ -148,8 +148,12 @@ class Ctx:
 
 
 class _GateRefused(ToolError):
-    """KOLONİ's own run of a project command that did not run.
-    A gate keeps it from running unasked, or the user declined it on its card (`_run_in_copy`)."""
+    """KOLONİ's own run of a project command that a gate kept from running (`_run_in_copy`):
+    `record`, the judge's or the code limit's that did."""
+
+    def __init__(self, said: str, record: dict):
+        super().__init__(said)
+        self.record = record
 
 
 class _NobodyToAsk(ToolError):

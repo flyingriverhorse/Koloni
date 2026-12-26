@@ -82,7 +82,11 @@ For a big job whose result is not clear, the Orchestrator is told to ask you onc
 never to put a plan or a document in your way unasked.
 
 **Once a plan waits on its card**, the answer that wrote it can only read: KOLONİ refuses its own tools that write, run or open an
-agent. The card's buttons come when the answer ends.
+agent. It may still read what a running command printed, git's status, a web page or the page open in the browser. The card's
+buttons come when the answer ends.
+
+A change asked for in the same step as the plan waits too. With an Orchestrator that runs in a CLI (Claude Code, Codex, GitHub
+Copilot, agy) this holds only for what it asks for after the plan: what it sent before is made.
 
 **While a plan waits, no answer starts by itself**, with Plan first too. An agent's report, the end of GitHub's checks or of a long
 command is kept, and the chat says "Reports wait: a plan waits for your word."
