@@ -37,9 +37,11 @@ export const nearOf = (limits: Limits, at = Date.now()): Window[] =>
 export const stepsDown = (w: Window) =>
   w.name === null || ['five_hour', 'seven_day', 'premium requests', 'AI credits'].includes(w.name)
 
-/** What the bell's note says of a window near its limit. */
-export const nearWords = (provider: string, w: Window) =>
-  `${provider} is near its limit: ${Math.max(0, 100 - Math.round(w.used_percent!))}% left of ${windowName(w)}${w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''}`
+/** What the bell's note says of a window near its limit, or at it. */
+export function nearWords(provider: string, w: Window): string {
+  const left = Math.max(0, 100 - Math.round(w.used_percent!))
+  return `${provider} is ${left ? 'near' : 'at'} its limit: ${left}% left of ${windowName(w)}${w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''}`
+}
 
 /** A plan's window as Usage names it: "Week", "5 hours", "Fable this week", "AI credits". */
 export function limitName(w: Window): string {

@@ -595,6 +595,7 @@ test('Memory search and Usage', async ({ page, request }) => {
     const { spent } = await (await request.get('/api/budget')).json()
     expect((await budget(Math.max(Math.ceil(spent * 3), 1))).ok()).toBe(true)
     await withProviders(page, async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' }) // (the honey at its level, not running in)
       await page.reload()
       await rail(page, 'Usage').click()
       await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'This month' }).click()

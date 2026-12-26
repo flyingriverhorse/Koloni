@@ -130,14 +130,13 @@ export function TodayView({ currentId, onLoad, onWords, onOpenTurn }: Props) {
             Say it in words
           </button>{' '}
           <span className="muted">
-            <span id="day-words-note">
-              A model sums up the day, once: a request you pay for, on the Usage page as KOLONİ itself. It is sent the
-              numbers above, the conversations’ titles, the changed files’ paths (the first 20) and the agents’ names.
-              With no fast model, the Orchestrator’s own model writes it, in {writtenIn(currentId, day)}.
-            </span>{' '}
+            <span id="day-words-note">One paid request; a model sums up the day.</span>{' '}
             <Hint id="day-words-more">
-              A fast model writes this summary: the first one the Orchestrator may pick. To have one, give a model the
-              fast tier on the Models page and turn on “Agents may use” for it. The answer shows which model wrote it.
+              It shows here as KOLONİ itself. The model is sent the numbers above, the conversations’ titles, the
+              changed files’ paths (the first 20) and the agents’ names. With no fast model, the Orchestrator’s own
+              model writes it, in {writtenIn(currentId, day)}. A fast model writes this summary: the first one the
+              Orchestrator may pick. To have one, give a model the fast tier on the Models page and turn on “Agents may
+              use” for it. The answer shows which model wrote it.
             </Hint>
           </span>
         </p>

@@ -95,24 +95,25 @@ export function dayWords(row: Usage['by_day'][number] | undefined, by: By, plans
   return tokensOf(row) === null ? 'nothing reported' : `${tokensShortly(row)} tokens`
 }
 
-const listed = new Intl.ListFormat('en', { type: 'conjunction' })
-
-/** The plan with the least left, for the page's sentence. Where a plan's main limit is not known it says that instead: the
- *  least of the others could be more than what is left there. Null: no plan, or none read yet. */
+/** The plan with the least left of those read, for the page's sentence, and how many were not read: they could have less.
+ *  Null: no plan, or none asked yet. */
 export function plansSaid(plans: Plan[]): string | null {
   // (A provider switched off runs nothing: what is left there is on the shelf alone.)
-  const read = plans.filter(plan => plan.told !== undefined && plan.provider.enabled !== false)
-  const dark = read.filter(plan => plan.levels[0]?.left == null).map(plan => plan.provider.name)
-  if (dark.length) return `What is left of ${listed.format(dark)} is not known.`
+  const asked = plans.filter(plan => plan.told !== undefined && plan.provider.enabled !== false)
+  if (!asked.length) return null
+  const read = asked.filter(plan => plan.levels.some(level => level.left !== null))
   const least = read
     .flatMap(({ provider, levels }) => levels.map(level => ({ provider, ...level })))
     .filter(level => level.left !== null)
     .sort((a, b) => a.left! - b.left!)[0]
-  if (!least) return null
+  if (!least) return 'What is left of your plans is not known.'
   const what = `${least.left}% of ${windowName(least.w)}`
-  return read.length === 1
-    ? `${least.provider.name} has ${what} left.`
-    : `${least.provider.name} has the least left: ${what}.`
+  const said =
+    read.length === 1
+      ? `${least.provider.name} has ${what} left.`
+      : `${least.provider.name} has the least left: ${what}.`
+  const unread = asked.length - read.length
+  return unread ? `${said} ${unread === 1 ? '1 plan was' : `${unread} plans were`} not read.` : said
 }
 
 /**

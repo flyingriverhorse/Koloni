@@ -3,6 +3,7 @@ import type { Budget, CataloguePrice, Limits, Price, Provider } from '../api/typ
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { modelName } from '../shell/modelName'
+import { cents } from '../shell/tokens'
 import { Bar } from './Bar'
 import { inNearest, several, SEVERAL } from './budgetText'
 import { money } from './cost'
@@ -22,7 +23,7 @@ import {
 import type { Plan, Window } from './plans'
 import { PriceForm } from './PriceForm'
 import { short, tokensOf } from './usageText'
-import { budgetLeft, capital, type Open, plain, toGo } from './view'
+import { budgetLeft, capital, type Open, toGo } from './view'
 import type { Spent } from './Where'
 
 /** The top of a reading: what it is of, and a line under it. */
@@ -46,7 +47,7 @@ const unknownWords = (w: Window) =>
 /** What is said under a limit's bar. */
 const limitNotes = (w: Window, left: number | null, at: number) =>
   [
-    left === null ? unknownWords(w) : w.used_percent! >= NEAR_AT && 'Near its limit.',
+    left === null ? unknownWords(w) : left === 0 ? 'Used up.' : w.used_percent! >= NEAR_AT && 'Near its limit.',
     typeof w.remaining === 'number' &&
       typeof w.limit === 'number' &&
       `${amount(w.remaining)} of ${amount(w.limit)} left.`,
@@ -229,19 +230,18 @@ export function BudgetReading({ budget, onSettings }: { budget: Budget; onSettin
 
 function MonthReading({ budget, month }: { budget: Budget; month: NonNullable<ReturnType<typeof budgetLeft>> }) {
   const unpriced = budget.unpriced_runs
-  const { left, of, spent, currency } = month
+  const { left, of, whole, spent, currency } = month
   return (
     <>
       <Title under="All of KOLONİ, every project">
         {left < 0
-          ? `Over this month’s budget by ${budget.at_least ? 'at least ' : ''}${plain(-left)} ${currency}`
-          : `${budget.at_least ? 'At most ' : ''}${plain(left)} ${currency} left this month`}
+          ? `Over this month’s budget by ${budget.at_least ? 'at least ' : ''}${cents(-left)} ${currency}`
+          : `${budget.at_least ? 'At most ' : ''}${cents(left)} ${currency} left this month`}
       </Title>
       <div className="usage-limit">
         <p>
           <span>
-            {money({ amount: spent, currency, at_least: budget.at_least })} spent of {of.toLocaleString('en-US')}{' '}
-            {currency}
+            {money({ amount: spent, currency, at_least: budget.at_least })} spent of {whole}
           </span>
         </p>
         <Bar label="Monthly budget left" value={(left / of) * 100} hot={budget.warn} />

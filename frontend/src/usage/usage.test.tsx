@@ -128,7 +128,7 @@ test('three tables say what was reported: what is not known is "–", never a ze
     '3',
     '1,200,000',
     '4,500',
-    '≈ 1.2346 USD',
+    '≈ 1.23 USD',
   ])
   // A model server's id is shown by its file's name; a part that is not known says so.
   const local = models.getByRole('row', { name: /qwen.* · Local/ })
@@ -158,7 +158,7 @@ test('three tables say what was reported: what is not known is "–", never a ze
   expect(onOpen).toHaveBeenCalledWith('c2')
 
   const starts = within(await tableOf('Who started it'))
-  expect(cells(starts.getByRole('row', { name: /^You/ }))).toEqual(['3', '5', '1,200,800', '4,500', '≥ 1.2346 USD'])
+  expect(cells(starts.getByRole('row', { name: /^You/ }))).toEqual(['3', '5', '1,200,800', '4,500', '≥ 1.23 USD'])
   expect(cells(starts.getByRole('row', { name: /^A trigger, with nobody watching/ }))).toEqual([
     '1',
     '1',
@@ -373,9 +373,9 @@ test('the summary is worded by the period its reading is of: another period chos
     .mockResolvedValueOnce(usage)
     .mockReturnValue(new Promise<Usage>(() => {}))
   render(<UsagePage project={project} projects={[project]} onLoad={onLoad} onOpen={vi.fn()} />)
-  expect(await screen.findByText('Today about 1.2346 USD was spent.')).toBeInTheDocument()
+  expect(await screen.findByText('Today about 1.23 USD was spent.')).toBeInTheDocument()
   await choose('7 days')
-  expect(screen.getByText('Today about 1.2346 USD was spent.')).toBeInTheDocument()
+  expect(screen.getByText('Today about 1.23 USD was spent.')).toBeInTheDocument()
   expect(screen.queryByText(/^In the last 7 days/)).toBeNull()
 })
 
@@ -472,7 +472,7 @@ test('what was read again from a cache and written to it is told on a row where 
   // nobody said: no line at all, and never a zero
   expect(models.getByRole('row', { name: /Copilot/ })).not.toHaveTextContent(/cache/)
   // the numbers sent are as they were: the cache is told beside them, not as a column
-  expect(cells(models.getByRole('row', { name: /Paid/ }))).toEqual(['2', '3', '1,200,000', '4,500', '≈ 1.2346 USD'])
+  expect(cells(models.getByRole('row', { name: /Paid/ }))).toEqual(['2', '3', '1,200,000', '4,500', '≈ 1.23 USD'])
   const talks = within(await tableOf('Chats'))
   expect(
     within(talks.getByRole('row', { name: /Fix greeting/ })).getByText(
@@ -595,7 +595,7 @@ test('the boxes on top add up the rows by model: "≥" with how many rows are no
   expect(box('Tokens sent')).toEqual(['≥ 1.2M', '2 of 3 models not fully known'])
   expect(box('Tokens written')).toEqual(['≥ 5k', '2 of 3 models not fully known'])
   // Only what has a price is costed: the rows without one are not unknown, they are left out.
-  expect(box('Cost')).toEqual(['≈ 1.2346 USD', 'of what has a price'])
+  expect(box('Cost')).toEqual(['≈ 1.23 USD', 'of what has a price'])
   expect(document.querySelector('.usage-facts')).not.toHaveTextContent(/\b0\b/)
 })
 

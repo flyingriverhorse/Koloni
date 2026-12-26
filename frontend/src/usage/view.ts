@@ -1,4 +1,5 @@
 import type { Budget } from '../api/types'
+import { cents } from '../shell/tokens'
 import { daysLeft } from './budgetText'
 
 /** What the page's reading place shows: one thing at a time. `id` tells two of a kind apart; the rest is what names it
@@ -14,15 +15,13 @@ export const same = (a: View, b: View) => a.of === b.of && a.id === b.id
 /** Opens a view: `from` is what was pressed, which "‹ Summary" gives the focus back to. */
 export type Open = (view: View, from: HTMLElement) => void
 
-/** An amount as a sentence says it: two decimals, thousands set apart. */
-export const plain = (amount: number) =>
-  amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
 /** This month's budget as money left: null where none is set, or its spend is not one amount. */
 export function budgetLeft(budget: Budget | null | undefined) {
   if (!budget || budget.budget == null || budget.spent == null) return null
   const left = budget.budget - budget.spent
-  return { of: budget.budget, left, spent: budget.spent, currency: budget.currency ?? '' }
+  const currency = budget.currency ?? ''
+  const whole = Number.isInteger(budget.budget) ? budget.budget.toLocaleString('en-US') : cents(budget.budget)
+  return { of: budget.budget, whole: `${whole} ${currency}`, left, spent: budget.spent, currency }
 }
 
 export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)

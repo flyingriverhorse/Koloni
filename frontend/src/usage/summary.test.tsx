@@ -105,15 +105,17 @@ const limits = (windows: Limits['windows'], over: Partial<Limits> = {}): Limits 
   ...over,
 })
 
-test('the plan with the least left is said only where every plan’s main limit is known; else which is not', () => {
+test('the plan with the least left is said of those read, then how many were not; with none read, that alone', () => {
   const three = [cli('a', 'Codex'), cli('b', 'Claude Code'), cli('c', 'agy')]
   const said = (told: Record<string, Limits | string>, providers = three) => plansSaid(plansOf(providers, told, AT))
   const full = { a: limits([window(18)]), b: limits([window(62.4), window(20, { minutes: 300 })]) }
   expect(said({ ...full, c: limits([window(1)]) })).toBe('Claude Code has the least left: 38% of the week.')
-  expect(said({ ...full, c: 'could not be read' })).toBe('What is left of agy is not known.')
-  expect(said({ a: limits([window(null, { stale: true })]), b: full.b, c: limits([], { unknown: 'no' }) })).toBe(
-    'What is left of Codex and agy is not known.',
+  expect(said({ ...full, c: 'could not be read' })).toBe(
+    'Claude Code has the least left: 38% of the week. 1 plan was not read.',
   )
+  const dark = { a: limits([window(null, { stale: true })]), c: limits([], { unknown: 'no' }) }
+  expect(said({ ...dark, b: full.b })).toBe('Claude Code has 38% of the week left. 2 plans were not read.')
+  expect(said({ ...dark, b: 'away' })).toBe('What is left of your plans is not known.')
   // one switched off runs nothing: it is not missed
   expect(said({ ...full, c: 'away' }, [three[0], three[1], cli('c', 'agy', { enabled: false })])).toBe(
     'Claude Code has the least left: 38% of the week.',
@@ -138,6 +140,8 @@ test('a plan’s main limit is the whole account’s longest; one of none has no
     ['seven_day_fable', 3],
   ])
   expect([three.near, three.past]).toEqual([true, false])
+  // used up is no longer near it
+  expect([plan([window(99.6)]).near, plan([window(100), window(95, { minutes: 300 })]).near]).toEqual([false, true])
   // one model's week does not send the plan's picks a tier lower
   expect(plan([window(97, { name: 'seven_day_fable' }), window(79.9)], 80).past).toBe(false)
   expect(plan([window(80)], 80).past).toBe(true)

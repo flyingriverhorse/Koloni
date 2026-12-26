@@ -37,6 +37,7 @@ test('what Copilot spent is told in AI credits where it said them, else in premi
 test('what Claude Code says it cost is its worth at list prices, never said as billed, and nothing where it said none', () => {
   const told = (list_cost: number | null) => spent({ nano_aiu: null, premium_requests: null, list_cost })
   expect(told(0.00180781)).toBe('worth ≈ 0.0018 USD at list prices')
+  expect(told(0.4667)).toBe('worth ≈ 0.47 USD at list prices')
   expect(told(1.5)).toBe('worth ≈ 1.50 USD at list prices')
   expect(told(0.00001)).toBe('worth < 0.0001 USD at list prices')
   expect(told(null)).toBeNull()

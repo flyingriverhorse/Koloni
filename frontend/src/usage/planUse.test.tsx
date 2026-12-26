@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Board, Limits, Provider } from '../api/types'
 import { NotificationBell } from '../shell/NotificationBell'
-import { leftNow, type Near } from './limitsText'
+import { leftNow, type Near, nearWords } from './limitsText'
 import { PlanUse } from './PlanUse'
 
 const provider = (id: string, name: string, kind: Provider['kind']) => ({ id, name, kind }) as Provider
@@ -163,6 +163,11 @@ test('a window at 90% or more is told as near its limit; a stale one, or one of 
       },
     ]),
   )
+})
+
+test('a window used up is at its limit, no longer near it', () => {
+  const week = { name: null, minutes: 10080, used_percent: 100, resets_at: null, stale: false }
+  expect(nearWords('Codex', week)).toBe('Codex is at its limit: 0% left of the week')
 })
 
 test('near its limit is said on the bell once for each time its window resets, and Open goes to Usage', async () => {

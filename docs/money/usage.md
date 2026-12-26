@@ -36,7 +36,7 @@ from the record.
 ![The Usage page for all projects this month: on the shelf a jar of honey for each plan and one for the monthly budget, the last 30 days under it, where it went by chat, and on the right the reading of the month](../images/usage.png)
 
 **What is left** is a shelf of jars, one for each plan and, with **All projects**, one for the monthly budget. The honey is
-what is left: a full jar is unused, an empty one is used up.
+what is left: a full jar is unused, an empty one is used up, and says when it refills.
 
 - A plan's large jar is its main limit, such as the week. The small ones beside it are its other limits, such as 5 hours.
 - A jar with no honey, a dashed line and **Not read, so no level** was not read, or too long ago to say. KOLONİ guesses no
@@ -56,8 +56,8 @@ what is left: a full jar is unused, an empty one is used up.
 it was read, a day's numbers, a chat with **Open chat**, a model with its price. **‹ Summary** goes back.
 
 The summary is of the period you choose (**Today**, **7 days**, **This month**, **30 days** or **All**), for **This project**
-or **All projects**: one sentence, then **Answers**, **Tokens sent**, **Tokens written** and **Cost**. With **This project**
-it also has:
+or **All projects**: a sentence or two (what was spent, which plan has the least left, and how many plans were not read), then
+**Answers**, **Tokens sent**, **Tokens written** and **Cost**. With **This project** it also has:
 
 - how many decisions were made for you, with **Open in Work** ([Decisions](../use/decisions.md));
 - for **Today**: **Failed**, **Files changed** and **Say it in words**.

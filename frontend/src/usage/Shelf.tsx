@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react'
 import type { Budget, Limits, Provider } from '../api/types'
+import { cents } from '../shell/tokens'
 import { apiLine, limitName, limitWord, onCredits, readAgo, balance, refills, stepsDown } from './limitsText'
 import { Jar, JarColours, type JarProps } from './Jar'
 import type { Plan } from './plans'
-import { budgetLeft, capital, type Open, plain, same, toGo, type View } from './view'
+import { budgetLeft, capital, type Open, same, toGo, type View } from './view'
 
 /** A plan or the budget on the shelf: its jars, and what is said under them. */
 interface Item {
@@ -29,11 +30,16 @@ function planLines({ told, levels, near, past }: Plan, at: number): Item['lines'
   if (told === undefined) return [{ text: 'Reading…' }]
   const main = levels[0]
   const credits = typeof told === 'object' && creditsLine(told)
+  const spent = levels.filter(level => level.left === 0)
   return [
     ...(main?.left == null ? [{ text: 'Not read, so no level', hot: true }] : []),
+    ...spent.map(({ w }) => ({
+      text: `${limitName(w)} used up${w.resets_at ? `, refills ${refills(w.resets_at, at)}` : ''}`,
+      hot: true,
+    })),
     ...(near ? [{ text: 'Near its limit', hot: true }] : []),
     ...(past ? [{ text: 'Picks go one tier lower', hot: true }] : []),
-    ...(main?.left != null && main.w.resets_at
+    ...(main?.left && main.w.resets_at
       ? [{ text: `${limitWord(main.w)}: refills ${refills(main.w.resets_at, at)}` }]
       : []),
     ...(credits ? [{ text: credits }] : []),
@@ -60,12 +66,11 @@ function planItem(plan: Plan, at: number): Item {
 }
 
 /** A month with a budget: the money left. A spend known only in part is the least it was: what is left is the most. */
-function monthItem(budget: Budget, { left, of, currency }: NonNullable<ReturnType<typeof budgetLeft>>): Item {
+function monthItem(budget: Budget, { left, of, whole, currency }: NonNullable<ReturnType<typeof budgetLeft>>): Item {
   const most = budget.at_least && left > 0
-  const whole = `${of.toLocaleString('en-US')} ${currency}`
-  const amount = left < 1000 ? plain(left) : Math.floor(left).toLocaleString('en-US')
+  const amount = left < 1000 ? cents(left) : Math.floor(left).toLocaleString('en-US')
   const over =
-    left < 0 ? `Over by ${budget.at_least ? 'at least ' : ''}${plain(-left)} ${currency}` : 'All of it is spent'
+    left < 0 ? `Over by ${budget.at_least ? 'at least ' : ''}${cents(-left)} ${currency}` : 'All of it is spent'
   return {
     view: { of: 'budget' },
     name: 'Monthly budget',
@@ -77,7 +82,7 @@ function monthItem(budget: Budget, { left, of, currency }: NonNullable<ReturnTyp
         word: `${currency.slice(0, 5)} left`,
       },
     ],
-    said: `${most ? 'at most ' : ''}${plain(Math.max(left, 0))} of ${whole} left`,
+    said: `${most ? 'at most ' : ''}${cents(Math.max(left, 0))} of ${whole} left`,
     lines: budget.over
       ? [{ text: over, hot: true }, { text: 'New work asks you first' }]
       : [...(budget.warn ? [{ text: 'Near its limit', hot: true }] : []), { text: `of ${whole}, ${toGo()}` }],

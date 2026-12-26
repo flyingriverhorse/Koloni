@@ -65,6 +65,16 @@ test('a plan is read here and its own limit set on Models: "Set its limit in Mod
   expect(onModels).toHaveBeenCalledWith('c')
 })
 
+test('a limit used up says so with when it refills, not "near its limit"', async () => {
+  const [week, ...rest] = codex.windows
+  show([codexCli], async () => ({ ...codex, windows: [{ ...week, used_percent: 100, resets_at: SOON }, ...rest] }))
+  await waitFor(async () => expect(await jar('Codex')).toHaveTextContent(`Week used up, refills ${day(SOON)}`))
+  expect(await jar('Codex')).not.toHaveTextContent('Near its limit')
+  expect(await jar('Codex')).not.toHaveTextContent('Week: refills')
+  const reading = await open('Codex')
+  expect(reading).toHaveTextContent(`Used up. Refills ${day(SOON)}.`)
+})
+
 test('each plan has jars of what is left, and what is not known now has no honey and says so', async () => {
   const told: Record<string, Limits> = {
     l: unknown(NO_PLAN),
@@ -105,10 +115,9 @@ test('each plan has jars of what is left, and what is not known now has no honey
     ['k', false],
     ['a', false],
   ])
-  // With a plan not known, no other is said to have the least left.
+  // A plan not read hides none that was: how many is said beside it.
   const reading = screen.getByRole('region', { name: 'Reading' })
-  expect(reading).toHaveTextContent('What is left of agy is not known.')
-  expect(reading).not.toHaveTextContent('least left')
+  expect(reading).toHaveTextContent('Claude Code has the least left: 1% of 5 hours. 1 plan was not read.')
 
   // Its reading: a bar for what is known now alone, why the other is not, the time it was read (89l) and from where.
   await open('Claude Code')
@@ -331,7 +340,7 @@ test('an API says its rate limits in its answers, and DeepSeek its balance when 
 test('what a plan’s credits do is said: beside it, unlimited, or in use since a limit was used up; none of none', async () => {
   const at = async (used: number, credits: Limits['credits']) => {
     const { unmount } = show([codexCli], async () => ({ ...codex, windows: [week(used)], credits }))
-    await screen.findByText(/^Week: refills/)
+    await screen.findByText(/^Week(:| used up,) refills/)
     const name = (await jar('Codex')).getAttribute('aria-label')!
     const reading = (await open('Codex')).textContent!
     unmount()
