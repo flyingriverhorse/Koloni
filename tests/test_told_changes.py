@@ -129,7 +129,8 @@ def test_a_new_file_and_two_edits_in_a_row_are_its_own(repo, answer, cli):  # no
     if cli == "codex":
         edits = [
             {"write": "words.py", "content": HEAD},
-            codex(HEAD, ONE, then=TWO),  # (the second is there before KOLONİ looks at the first)
+            # (the second is there before KOLONİ looks at the first: never ONE alone on the disk)
+            {**codex(HEAD, ONE), "content": TWO},
             codex(ONE, TWO),
         ]
     (staged, _), origins = answer(cli, edits, OWN, COMMIT)

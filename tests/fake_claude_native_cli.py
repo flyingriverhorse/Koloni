@@ -148,20 +148,25 @@ record = {
 lock = threading.Lock()
 
 
-def save() -> None:
+def put(path: Path, text: str) -> None:
     # (Whole or not at all: KOLONİ may end it as it writes - its run ends at the result its echo
-    # came before, C2 - and a record cut off there cannot be read. From a file of its own: two
+    # came before, C2 - and a record cut off there cannot be read; nor does a look of KOLONİ's meet
+    # a project's file empty, as it is opened to be written. From a file of its own: two
     # stand-ins of one plan - two Coders at once - write the same record, E14.)
     with lock:
         kept = Path(plan["record"])
         writing = kept.with_name(f"{kept.name}.{os.getpid()}.writing")
-        writing.write_text(json.dumps(record), encoding="utf-8")
+        writing.write_bytes(text.encode("utf-8"))
         for _ in range(100):
             try:
-                os.replace(writing, kept)
+                os.replace(writing, path)
                 return
             except PermissionError:  # (read, or replaced by the other stand-in, just then)
                 time.sleep(0.01)
+
+
+def save() -> None:
+    put(Path(plan["record"]), json.dumps(record))
 
 
 def emit(event: dict) -> None:
@@ -642,7 +647,7 @@ for number, action in enumerate(actions()):
             path = Path(action["write"][0])
             path = path if path.is_absolute() else cwd / path
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(action["write"][1], encoding="utf-8", newline="\n")
+            put(path, action["write"][1])
         if allowed and "delete" in action:
             (cwd / action["delete"]).unlink()
         if allowed and action.get("pause"):
