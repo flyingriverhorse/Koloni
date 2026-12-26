@@ -42,6 +42,11 @@ They are whole copies of the database, in `runtime/data/backups/`:
 | Before an upgrade | The update script makes one, and KOLONİ makes one before a new version changes the database | The last five of both together |
 | `daily-koloni-<date and time>.db` | At KOLONİ's first start of a day (by the date in UTC); none while it is left running | The last three |
 
+To free the space sooner, press **Delete old backups** in Settings › **Your data**: the newest stays, the others are
+deleted for good. It first checks that the newest is whole, and deletes nothing if it is not. It touches only the copies in
+this table, never another file you put in the folder. A copy dated later than now, from a clock that was wrong, is left
+alone.
+
 **They hold your API keys in plain text**, as the database does. Keep `runtime/` private.
 
 ## Export everything

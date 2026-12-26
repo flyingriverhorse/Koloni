@@ -410,6 +410,34 @@ test('a setting is found as Find a setting finds it, once, and opened at its row
   ).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('a page or a setting called so stands before the chats that have the word; with nothing typed the chats stand first', async ({
+  signal,
+}) => {
+  answers['/api/conversations'] = [listed('c1', 'Try the judge'), listed('c2', 'Export and settings')]
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const keys = live(signal)
+  const find = async (words: string) => {
+    await keys('{Control>}k{/Control}')
+    if (words) await keys(words, 'paste')
+    const names = within(palette()!)
+      .getAllByRole('option')
+      .map(one => one.querySelector('.palette-name')!.textContent!)
+    await keys('{Escape}')
+    return names
+  }
+  const judge = await find('judge')
+  expect(judge.slice(0, 3)).toEqual([
+    'When you’re asked › A judge looks at commands',
+    'When you’re asked › Judge model',
+    'Try the judge',
+  ])
+  expect((await find('export')).slice(0, 2)).toEqual(['Your data › Export everything', 'Export and settings'])
+  expect((await find('settings'))[0]).toBe('Settings')
+  const all = await find('')
+  expect(all.indexOf('Try the judge')).toBeLessThan(all.indexOf('How agents work'))
+})
+
 test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Settings is, on its first section', async () => {
   render(<App />)
   await screen.findByLabelText('Message')

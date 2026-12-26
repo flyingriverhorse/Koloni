@@ -42,6 +42,10 @@ const QUESTIONS: [string, string][] = [
   ['stopping commands that run too long', 'Longest command'],
   ['environment variables', 'Commands and secrets'],
   ['daily limit of a provider', 'A provider’s limits'],
+  ['judge', 'A judge looks at commands'],
+  ['export', 'Export everything'],
+  ['where are my files kept', 'Where your files are kept'],
+  ['delete old backups', 'Delete old backups'],
 ]
 
 const find = (question: string, project = true) => {

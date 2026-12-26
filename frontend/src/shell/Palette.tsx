@@ -25,6 +25,12 @@ interface Props {
  * name only, a setting by what it does too; "Search in messages" takes the words to the memory's search. Arrows move, Enter
  * goes, Esc closes; either way the focus goes back to where it was when it opened.
  */
+/** What is named so: the pages and the settings, then the chats and the rest. */
+const inOrder = (named: Place[]) =>
+  ['Page', 'Setting', ''].flatMap(kind =>
+    named.filter(one => (one.kind === 'Page' || one.kind === 'Setting' ? one.kind : '') === kind),
+  )
+
 export function Palette({ places, onFind, onOpen, onSearch }: Props) {
   const [open, setOpen] = useState(false)
   const [words, setWords] = useState('')
@@ -70,9 +76,12 @@ export function Palette({ places, onFind, onOpen, onSearch }: Props) {
   const wanted = fold(words.trim())
   const named = places.filter(place => [place.name, ...(place.also ?? [])].some(name => fold(name).includes(wanted)))
   const found = (wanted && onFind?.(words)) || []
+  const more = found.filter(one => !named.some(({ name }) => name === one.name))
+  // (By its own name, not its section's, which stands before it.)
+  const called = more.filter(({ name }) => fold(name.split(' › ').at(-1)!).includes(wanted))
   const shown: Place[] = [
-    ...named,
-    ...found.filter(one => !named.some(({ name }) => name === one.name)),
+    ...(wanted ? inOrder([...named, ...called]) : named),
+    ...more.filter(one => !called.includes(one)),
     {
       kind: 'Search',
       name: wanted ? `Search in messages: “${words.trim()}”` : 'Search in messages',

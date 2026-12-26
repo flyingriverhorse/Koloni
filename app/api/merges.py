@@ -3,6 +3,9 @@ user's approve and reject. Taking changes in is the user's to decide, on the app
 request that does not say where it is from is not taken for the user. (0.2.0: no side choice, no
 Take in of some files, no resolve, no commit step - a card is Take in all or Discard.)"""
 
+import asyncio
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -10,7 +13,7 @@ from app import git
 from app.agent import as_shown, not_as_seen
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Compare, Merge, Run
-from app.shapes.schemas import MergeChoices, MergeOut
+from app.shapes.schemas import DiscardAllIn, DiscardedAllOut, MergeChoices, MergeOut
 from app.shapes.serialize import merge_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
@@ -18,6 +21,8 @@ from app.shapes.serialize import merge_out
 router = APIRouter(
     prefix="/api/merges", tags=["merges"], dependencies=[Depends(require_own_origin)]
 )
+
+log = logging.getLogger(__name__)
 
 DECISION_TIMEOUT = 5.0
 NOT_AS_SEEN = "{files} changed since you looked: nothing was taken in. Check the card again"
@@ -151,3 +156,31 @@ async def look(merge_id: str, request: Request, session: Session = Depends(get_s
 async def reject(merge_id: str, request: Request, session: Session = Depends(get_session)):
     """Throw the card's changes away."""
     return await _decide(merge_id, "reject", request, session)
+
+
+@router.post("/discard-all", response_model=DiscardedAllOut)
+async def discard_all(
+    body: DiscardAllIn, request: Request, session: Session = Depends(get_session)
+):
+    """Discard the kept copies the user was asked about (Settings › Your data), one after another,
+    each as its own Discard does. One that is at work, or refused, stays with why; the others go
+    on. One that is no kept copy any more is passed over."""
+    discarded, left = 0, []
+    for merge_id in dict.fromkeys(body.merge_ids):
+        await asyncio.sleep(0)  # (each deletes a folder on the event loop: others get their turn)
+        session.rollback()  # (each is read as it is now)
+        merge = session.get(Merge, merge_id)
+        if merge is None or merge.status != "interrupted" or not merge.kept_in:
+            continue
+        try:
+            if (why := request.app.state.runner.not_now(merge_id)) is None:
+                await _decide(merge_id, "reject", request, session)
+                discarded += 1
+        except HTTPException as exc:
+            why = str(exc.detail)
+        except Exception:
+            log.exception("kept copy %s was not discarded", merge_id)
+            why = "it could not be discarded: KOLONİ's log says why"
+        if why is not None:
+            left.append({"merge_id": merge_id, "why": why})
+    return {"discarded": discarded, "left": left}

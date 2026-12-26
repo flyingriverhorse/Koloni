@@ -305,10 +305,17 @@ Each browser needs KOLONİ's link once. After that the plain address and a bookm
 
 - The picture on the right shows how much space the database, backups, working copies and logs take, and what goes in an
   export.
+- **Old backups** is there when KOLONİ has more than one [backup of its own database](backup-and-update.md#backups-koloni-makes-by-itself).
+  **Delete old backups** asks once, with how many there are, their size and the date of the newest, which stays. The
+  others are deleted for good. Nothing is deleted if the newest is damaged, or if the backups changed while it asked: then
+  it asks again.
 - **Work kept for your word** lists the working copies that wait for you, with their chat, agent and date. **Open chat**
   goes to the chat. **Discard** asks first, then deletes
   that copy. Where the copy's folder is a link, only the link goes. KOLONİ never deletes one by itself, and warns you
   above 1 GB.
+- **Discard all** deletes every copy in that list for good, after asking once. A copy that came since stays, and so does one
+  whose agent is at work, one being taken in, and one that cannot be discarded now: the page says how many are left and
+  why.
 - **Places KOLONİ's own file tools never open**, closed until you open it, lists what is always blocked at Full auto. You cannot change it here. A file
   step in the system's folders on the list goes to Full auto's judge. At Full access only KOLONİ's own places stay closed,
   and a CLI run Native goes by its own check, not by this list

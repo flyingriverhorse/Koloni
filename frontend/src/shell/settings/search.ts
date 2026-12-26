@@ -34,10 +34,15 @@ const part = (section: AppSection, name: string, find: string, folded = false): 
 const COMMANDS = part('agents', 'Slash commands', 'own command shortcut /', true)
 
 const PARTS: Elsewhere[] = [
+  {
+    ...part('data', 'Where your files are kept', 'file folder place stored saved data disk space size big'),
+    says: 'KOLONİ’s own data is in its runtime folder on this computer; your projects stay in their own folders.',
+  },
+  part('data', 'Delete old backups', 'backup remove clean disk space'),
   part('data', 'Export everything', 'backup zip save copy secrets keys move computer'),
   part('data', 'Restore from a file', 'backup import zip'),
   part('data', 'The link to KOLONİ', 'key browser copy new address phone'),
-  part('data', 'Work kept for your word', 'copies discard disk space'),
+  part('data', 'Work kept for your word', 'copies discard all delete disk space'),
   part('data', 'Always blocked', 'places never open secret folders files', true),
   COMMANDS,
   part('voice', 'What it needs', 'download voice speech model reads aloud writes down'),

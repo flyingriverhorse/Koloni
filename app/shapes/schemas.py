@@ -190,12 +190,41 @@ class KeptCopyOut(BaseModel):
     kept_at: datetime
 
 
+class OldBackupsOut(BaseModel):
+    """What Delete old backups deletes: how many of KOLONİ's own copies of the database, and their
+    MB; when the newest was made, which stays; and the mark of this list, which is sent back."""
+
+    count: int
+    mb: float
+    kept_at: datetime
+    mark: str
+
+
+class DeleteBackupsIn(BaseModel):
+    """The mark of the list the user was asked about: no file is ever named."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mark: str = Field(max_length=64)
+
+
+class BackupsDeletedOut(BaseModel):
+    """How it went: how many are gone, and how many could not be deleted (open in another program).
+    `refused`, and nothing was deleted: the list is not the one asked about, or the one that would
+    stay is no sound KOLONİ database."""
+
+    deleted: int = 0
+    left: int = 0
+    refused: Literal["changed", "not_sound"] | None = None
+
+
 class StorageOut(BaseModel):
     """What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
     backups (each migration's and update's, and the daily ones: counted apart from
     `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
     the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
-    and `kept_mb` what they take (of `copies_mb`)."""
+    and `kept_mb` what they take (of `copies_mb`). `old_backups`: None where there is no backup but
+    the newest."""
 
     db_mb: float | None
     backups_mb: float | None
@@ -203,6 +232,7 @@ class StorageOut(BaseModel):
     logs_mb: float | None
     kept: list[KeptCopyOut] = []
     kept_mb: float | None = None
+    old_backups: OldBackupsOut | None = None
 
 
 class HealthOut(BaseModel):
@@ -1177,6 +1207,27 @@ class MergeBranchOut(BaseModel):
     not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
     on_top: str | None = Field(None, exclude_if=lambda value: value is None)
     taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
+
+
+class DiscardAllIn(BaseModel):
+    """The kept copies the user was asked about, by their cards: no other is discarded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    merge_ids: list[str] = Field(min_length=1, max_length=100_000)
+
+
+class NotDiscardedOut(BaseModel):
+    merge_id: str
+    why: str
+
+
+class DiscardedAllOut(BaseModel):
+    """How many kept copies are gone, and each that stays with why. One that was decided meanwhile
+    is neither."""
+
+    discarded: int
+    left: list[NotDiscardedOut]
 
 
 class MergeChoices(BaseModel):

@@ -9,7 +9,7 @@ It finds:
 - **Conversations**, by title.
 - **Roles**, **Models** and **Tool servers**.
 - **Settings**: each section, and each setting inside one, in plain words as in [Find a setting](../settings.md#find-a-setting):
-  `judge`, `budget`, `export`. Some are also found by an old name.
+  `judge`, `budget`, `export`. One of that name stands before your chats. Some are also found by an old name.
 - **Project**: the [Project page](project-page.md) and its parts (**Project › Runs without asking**), while a chat with a
   folder is open.
 - **Help**: **Show the first steps**.

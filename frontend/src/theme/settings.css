@@ -570,6 +570,10 @@
   color: var(--text);
 }
 
+.st-card > :is(.confirm-box, .st-told, .alert) {
+  margin: 8px 0 12px;
+}
+
 .st-unread {
   display: flex;
   flex-wrap: wrap;

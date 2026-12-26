@@ -95,15 +95,12 @@ function useData(shown: boolean) {
   const [storage, setStorage] = useState<Storage | null>(null)
   const [shared, setShared] = useState<Folders | null>(null)
   const [sharedError, setSharedError] = useState<string | null>(null)
-  const count = useCallback(
-    () =>
-      void api.get<Storage>('/storage').then(
-        read => setStorage(read),
-        () => setStorage(null),
-      ),
-    [],
-  )
-  useEffect(count, [count, shown])
+  const count = useCallback(async () => {
+    const read = await api.get<Storage>('/storage').catch(() => null)
+    setStorage(read)
+    return read
+  }, [])
+  useEffect(() => void count(), [count, shown])
   useEffect(() => {
     api.get<Folders>('/folders').then(setShared, err => setSharedError(errorText(err)))
   }, [])
