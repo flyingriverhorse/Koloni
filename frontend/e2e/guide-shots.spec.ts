@@ -730,12 +730,14 @@ test('Work › Decided for you: a decision the Orchestrator noted, with OK and C
   const row = decided.getByRole('listitem').filter({ hasText: 'Use SQLite for the cart' })
   await expect(row).toContainText('Decided: Use SQLite for the cart', { timeout: 20_000 })
   await expect(row).toContainText('Orchestrator')
+  // (Opened: its reason, its chat, Change.)
+  await row.getByRole('button', { expanded: false }).click()
   await expect(row.getByRole('button', { name: 'Change' })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 540 })
   await picture(page, 'ready-decided')
   // (Seen: the top bar's "decided" is not in the pictures after this one.)
-  await row.getByRole('button', { name: 'OK' }).click()
-  await expect(row.getByRole('button', { name: 'OK' })).toHaveCount(0)
+  await row.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(row.getByRole('button', { name: 'OK', exact: true })).toHaveCount(0)
 })
 
 test('the Tools page: its servers - one watched, one trusted, one turned off, one not started, one whose trust a reading took back; KOLONİ’s tools; skills', async ({

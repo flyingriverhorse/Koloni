@@ -6,20 +6,25 @@ project.
 ## The page { #the-page }
 
 **Work** has two tabs: **Agents’ work** and [To-do](../automation/todo.md). It opens on the tab you showed last, and after a reload
-on **Agents’ work**. From top to bottom:
+on **Agents’ work**.
 
-1. **What stops you.** A question, a plan or spec to approve, a secret an agent needs, work that waits on its branch. Each has a
-   honey edge. With nothing waiting, this part is not there. Work on a branch comes here once its chat is at rest: while an
-   answer or an agent works there, the Orchestrator may take it in itself.
-2. **Since you last looked.** One sentence: how much work went into the project, how many decisions were made, how many agents are at
-   work now. Under it is **Decided for you**, the new ones first and marked **new**, with **OK** and **Change**
-   ([Decisions](decisions.md)).
-3. **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches, with **Open**, and
-   **Stop** on what can be stopped. An agent a CLI opened by itself has none.
-4. **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. A row says what the job
-   was: the name the Orchestrator gave it, or the first line of its task; for the Orchestrator's own work, what you asked. Work that is still
-   on its branch comes first, however old. Click a row for the report, the files, **Open its window** and **Open chat**; it stays in the list while it is open. **Merge**
-   and **Discard** are there only while the work is on its branch.
+At the top is one sentence on what happened **since you last looked**: how much work went into the project, how many decisions were
+made, how many agents are at work now. Under it are four parts:
+
+- **Waits for you now.** One card at a time, large: a question, a plan or design to approve, a secret an agent needs, a file change,
+  work that waits on its branch. The small cells at its top are all that wait, one each; click one to see its card. Work on a branch
+  comes here once its chat is at rest: while an answer or an agent works there, the Orchestrator may take it in itself.
+- **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches. Click one to open it;
+  **Stop** is on what can be stopped (an agent a CLI opened by itself has none). GitHub’s checks fill by how many are done. An agent
+  says no progress: KOLONİ does not know it. The page shows four, seven or ten by its width, and **Show all** the rest.
+- **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. A row says what the job
+  was: the name the Orchestrator gave it, or the first line of its task; for the Orchestrator's own work, what you asked. Work that is still
+  on its branch comes first, however old. Click a row for the report, the files, **Open its window** and **Open chat**; it stays in the list while it is open.
+- **Decided for you.** What was decided without asking you, the new ones first and marked **new**, with **OK**
+  ([Decisions](decisions.md)).
+
+On a wide window they are two columns: what waits and what finished at the left, who is at work and what was decided at the right.
+A longer list at the right does not move the card you are answering.
 
 ??? note "What the page counts as your last look"
 
@@ -33,14 +38,19 @@ on **Agents’ work**. From top to bottom:
 
 1. **See that something waits.** The number on **Work** counts what stops you, and nothing else. In a chat, the line under the
    message box says how many wait in other chats: "2 more wait elsewhere". Click it to go to **Work**.
-2. **Read the card.** Its title says what is asked. One sentence says what and why. **Details** holds the longer notes. A warning
-   about what something runs, sends or spends is never folded.
+2. **Read the card.** Over its title it says who asks, since when, and in which chat. One sentence says what and why.
+   **Details** holds the longer notes. A warning about what something runs, sends or spends is never folded.
 3. **Press its button**, or type your answer. **Open chat** takes you to the chat first, if you want to read more.
-4. **Work on its branch** is one line at the top. **Show it below** goes to its card, in its row under **Finished**.
+4. **The next card comes**, and a line says what was done with the last one.
 
-<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box leads to them, one is answered from there, and Open chat answers the other in its chat"></video>
+What you type stays as the page is read again, as another card comes, and when sending it failed. Did the question go on without you
+while you typed? Your words are then in its chat's message box, and the page says so.
 
-*Recorded before 0.2.3: the cards are now at the top of Work.*
+!!! note "“The card changed while you were pressing: nothing was done.”"
+    A press counts only for the card you saw. If the card changed, or another took its place under your pointer, KOLONİ does
+    nothing and says this. Read the card, and press again.
+
+<video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box leads to them, one is answered from there and the other's card comes, and Open chat answers it in its chat"></video>
 
 The same act has the same word on every card:
 
@@ -52,7 +62,7 @@ The same act has the same word on every card:
 | **Approve** / **Reject** | Says yes or no to a proposal |
 | **Not now** | Leaves a suggestion out |
 
-A card with a honey edge asks you something. A card with a grey edge only tells you something, and nothing waits on it.
+In a chat, a card with a honey edge asks you something. A card with a grey edge only tells you something, and nothing waits on it.
 
 ## The kinds of card
 
@@ -69,8 +79,8 @@ A card with a honey edge asks you something. A card with a grey edge only tells 
 
 To-do and Memory have their own, on their own pages:
 
-- **To-do**, over the list: a proposed task (**Add to To-do**, **Edit**, **Not wanted**), a "done?" (**Done**, **Not yet**) or a proposed change
-  (**Change**, **Reject**). A task the Orchestrator adds itself does not wait: it is on To-do at once, and a row of
+- **To-do**, over the list: a proposed task (**Add to To-do**, **Edit**, **Not wanted**) or a proposed change (**Change**, **Reject**).
+  A task an agent says is done has **Done** on its own row. A task the Orchestrator adds itself does not wait: it is on To-do at once, and a row of
   [Decided for you](decisions.md). See [Follow-up tasks](../automation/todo.md#follow-up-tasks).
 - **Memory**: a suggested preference. What an agent learned waits for nothing ([Memory](../memory.md#who-writes-what)).
 

@@ -11,10 +11,10 @@ Nothing is written into your project.
 1. Open **Work** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk · Notes** tabs opens it too.
 2. Look at the ones marked **new** first: you have not said **OK** to them. They come first, however old. After them come the others
    of this week, since Monday.
-3. Read the row: when, who, which chat, what was decided, and the reason in quotes.
-4. Press **OK** if it is fine, or **Change** if it is not.
+3. Read the row: what was decided, who decided it and when. Click it for the reason in quotes, the chat, and the way to it.
+4. Press **OK** on the row if it is fine. Not fine? Open the row and press **Change**.
 
-![Decided for you on Work, one row marked new - Orchestrator, the chat Keep the cart between visits, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change; under it At work now, and Finished](../images/ready-decided.png)
+![Decided for you on Work, one row marked new and opened: Decided: "Use SQLite for the cart", Orchestrator, OK; under it the chat Keep the cart between visits, the reason "One user and no server to run: a file is enough.", The chat and Change](../images/ready-decided.png)
 
 **The question**, **The command**, **The agent** and **The chat** open the chat it happened in. **The task** opens the task on
 [To-do](../automation/todo.md).
