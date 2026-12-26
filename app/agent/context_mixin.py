@@ -553,6 +553,7 @@ class _Said:
     run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
+    wish: str = ""  # after the first of them, "" once said (`_wish_told`)
     opens: dict[str, str] = field(default_factory=dict)  # each turn's first row
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
@@ -1206,6 +1207,7 @@ class ContextMixin:
             notes_of,
             run_of=run_of,
             to_say=to_say,
+            wish="" if quiet else self._wish_told(ctx, has),
             opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
@@ -1213,6 +1215,7 @@ class ContextMixin:
             h, rows, calls, records, nudged, started_by, speech, carried
         )
         self._history_walk_end(h, records, nudged, turn_before)
+        messages[0]["content"] += h.wish  # (nobody wrote in this turn)
         self._history_now(h, quiet)
         if first:
             self._handed[ctx.agent_id] = (
@@ -1778,7 +1781,8 @@ class ContextMixin:
         if row.role == "user" and len(messages) > before:
             messages[-1] = words = _ById(messages[-1])
             if row.run_id == ctx.run_id:
-                words["content"] += h.to_say
+                words["content"] += h.to_say + h.wish
+                h.wish = ""
             words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})

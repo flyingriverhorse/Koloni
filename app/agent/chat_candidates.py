@@ -58,7 +58,11 @@ NO_GIT = (
     "each candidate works on a git branch of its own"
 )
 
-# What the Orchestrator is told on spawn_agent while the wish is open (`told`).
+# How what the wish asks (`told`) is said in the answer (`ChatRowsMixin._wish_told`), not on
+# spawn_agent: live (26 Dec 2026), Claude Code loads that tool's description once it reaches for it,
+# so haiku opened none, 2 of 2; with the words after the message it opened two.
+THIS_ANSWER = "(KOLONİ, for this answer only: {said}.)"
+# What the Orchestrator is told while the wish is open (`told`).
 WISH_TOLD = (
     "the user asked for {how} in this message: pick the role the task needs and open {count} of "
     "it at once with spawn_agent - each does the whole task its own way, on a branch of its own, "
@@ -72,7 +76,7 @@ EVOLVE_HOW = (
 )
 ONE_ROUND = "/evolve - one round only: the project has no measure command"
 COUNT_USERS = "{n} (the user's number)"
-# With Plan first on (`Wish.plans`): what spawn_agent says, and KOLONİ's fact once they are back.
+# With Plan first on (`Wish.plans`): what it is told, and KOLONİ's fact once they are back.
 PLANS_TOLD = (
     "the user asked for /candidates in this message, with Plan first on: open {count} agents of "
     "the role the task needs at once with spawn_agent - each reads the project and answers with "
@@ -355,12 +359,10 @@ def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
 
 
 def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
-    """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent says
-    what the wish asks now (`told`) - a CLI's too, over the bridge -, and takes `round_why` where an
-    `/evolve` waits for the Orchestrator's word on another round."""
-    said, wish = told(runner, ctx), of_run(runner, ctx.run_id)
+    """`_at_work_offered`'s part in a turn whose message asked for candidates: spawn_agent takes
+    `round_why` where an `/evolve` waits for the Orchestrator's word on another round."""
+    wish = of_run(runner, ctx.run_id)
     for spawn in (one for one in schemas if one["name"] == "spawn_agent"):
-        spawn["description"] += f"\nNow: {said}." if said else ""
         if wish is not None and wish.deciding:
             spawn["parameters"]["properties"]["round_why"] = ROUND_WHY
 
@@ -428,8 +430,8 @@ def _shown(runner: "AgentRunner", wish: Wish, agent: str) -> str:
 
 
 def _said(runner: "AgentRunner", agent: str) -> str:
-    """KOLONİ's words on a candidate's measure: its score, or why none - KOLONİ's own (`_unscored`) -
-    and its evidence (`candidates.said`), or that there is none (`NO_EVIDENCE`): only a candidate
+    """KOLONİ's words on a candidate's measure: its score, or why none (`_unscored`), and its
+    evidence (`candidates.said`), or that there is none (`NO_EVIDENCE`): only a candidate
     that finished is said so."""
     scored = runner._scored.get(agent) or {}
     score = (

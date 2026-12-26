@@ -15,7 +15,7 @@ from app.api.conversations import requeued
 from app.db.models import Message, Role, Run
 from app.teams import candidates
 from tests.conftest import Gate
-from tests.test_candidates_chat import OWN, chat, offered, sent, spawns
+from tests.test_candidates_chat import OWN, chat, sent, spawns
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
@@ -44,8 +44,9 @@ def planners(role, n=2):
 
 
 def last_told(model) -> str:
-    """What the Orchestrator's spawn_agent said at its last step ("" where none was offered)."""
-    return (offered(model)[-1] or ({}, ""))[1]
+    """What the Orchestrator was told at its last step, with the user's newest words."""
+    lead = [sent for sent in model.calls if "Your name here is" not in str(sent[0]["content"])][-1]
+    return [one["content"] for one in lead if one["role"] == "user"][-1]
 
 
 def opened(snap, run_id):

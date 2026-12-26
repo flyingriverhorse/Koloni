@@ -53,10 +53,20 @@ class ChatRowsMixin:
         return self._wish_turns.get(ctx.cid) == ctx.run_id
 
     def _wish_open(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether spawn_agent's `ways` is this agent's: the Orchestrator at its own work, in a turn
-        whose message asked for candidates (`_wish_turn`) - never a sub-agent, an answer, a
-        discussion, nor another turn."""
+        """Whether the wish is this agent's: the Orchestrator at its own work, in a turn whose
+        message asked for candidates (`_wish_turn`) - never a sub-agent, an answer, a discussion,
+        nor another turn."""
         return self._wish_turn(ctx) and self._at_work_open(ctx)
+
+    def _wish_told(self: "AgentRunner", ctx: Ctx, has: set[str]) -> str:
+        """What the wish asks of this answer now, in its own words (`chat_candidates.told`): after
+        the user's words of the turn, where a CLI's session takes notice (`_to_say`), or - nobody
+        wrote, a report woke it - at the end of its instructions. "" for any other agent. Read
+        anew at each step: it changes as they are opened and as a round ends."""
+        if "spawn_agent" not in has or not self._wish_open(ctx):
+            return ""
+        said = chat_candidates.told(self, ctx)
+        return f"\n\n{chat_candidates.THIS_ANSWER.format(said=said)}" if said else ""
 
     def _wish_read(self: "AgentRunner", ctx: Ctx) -> None:
         """Before an answer's tools are made: where it is about to read the round of an `/evolve`
