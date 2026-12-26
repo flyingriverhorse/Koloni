@@ -107,7 +107,10 @@ def test_he_goes_on_before_an_answer_was_read_and_one_answer_covers_both(
     assert second["run"]["id"] == first["run"]["id"] and second["queued_why"] is None
     gate.release()
     wait_run(client, cid, first["run"]["id"])
-    assert model.calls_of["Lead"][1][-1]["content"] == f"and list it{NOTE}\n\n{GOES_ON_HERE}"
+    # (its answer did not begin with "spoken": it is told here to end with what to say aloud)
+    told = model.calls_of["Lead"][1][-1]["content"]
+    asks = "(KOLONİ, for this answer only"
+    assert told.startswith(f"and list it{NOTE}\n\n{GOES_ON_HERE}\n\n{asks}")
     assert timeline(client, cid)[-1] == ("and list it", False, True)
     # Its turn just over, its answer not read: a turn of its own, told the same.
     third = client.post(path, json=more).json()
