@@ -105,6 +105,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: the line under an answer that says what is in the project ("In the project: cart.py: +12 −3 in all") counts a file whole where an agent's branch was merged and the Orchestrator then changed the same file. It gave only the last change before.
 - **Agents**: an agent and the Orchestrator are told that your uncommitted work, which the agent's branch begins with, is yours and no leak, and the branch's first commit says it too. Before, an Orchestrator could have it removed there, and it then went from your folder too, or told you that putting the branch in commits it. ([docs](use/workspace.md#what-the-branch-starts-from)).
 - **Docs**: a guide built anew in KOLONİ is shown at once. Before, the browser went on showing the old page until you reloaded it by force.
+- **Install**: `KOLONI_HOST=::1` is refused at the start, in a plain sentence that names the two that work. The guide said it could be used, but the page never opened there ([docs](reference/environment.md#where-and-how-koloni-runs)).
 
 ### Security
 
