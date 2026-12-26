@@ -54,9 +54,7 @@ def _log(
         since, until = (None if at is None else decisions.utc(at) for at in (since, until))
     except OverflowError:
         raise HTTPException(422, "since and until must be times UTC can hold") from None
-    # shortcut: with no project a card's answer has no Change here (its redo is a project's
-    # route); give it one if it is asked for. A noted decision has its own.
-    return decisions.of(session, project_id, since, until, unseen, undo=project_id is not None)
+    return decisions.of(session, project_id, since, until, unseen)
 
 
 plain_router = APIRouter(prefix="/api/decisions", tags=["decisions"])

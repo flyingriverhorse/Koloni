@@ -64,8 +64,8 @@ def test_a_noted_decision_is_a_row_of_decided_for_you_and_changes_nothing(
 def test_those_of_a_chat_with_no_project_are_read_and_seen_too(make_client, wait_run, project_dir):
     """K35: the log was a project's alone: a chat taken out of its folder, or one with none whose
     Orchestrator answered for the user before 0.2.1, kept rows that no page showed."""
-    client, _model, cid, run_id = setup(
-        make_client, project_dir, {"Lead": [step(note("n1")), text("done")]}
+    client, model, cid, run_id = setup(
+        make_client, project_dir, {"Lead": [step(note("n1")), text("done"), text("again")]}
     )
     snap = wait_run(client, cid, run_id)
     pid = snap["conversation"]["project_id"]
@@ -74,7 +74,7 @@ def test_those_of_a_chat_with_no_project_are_read_and_seen_too(make_client, wait
     assert client.get(f"/api/projects/{pid}/decisions").json()["rows"] == []
     with client.app.state.session_factory() as session:
         lead = snap["agents"][0]["id"]
-        kept = {"question": "Which?", "options": ["a"], "status": "answered", "answer": "a"}
+        kept = {"question": "Which?", "options": ["a", "b"], "status": "answered", "answer": "a"}
         session.add(Question(run_id=run_id, agent_id=lead, leave=False, lead_why="it fits", **kept))
         session.commit()
 
@@ -85,15 +85,31 @@ def test_those_of_a_chat_with_no_project_are_read_and_seen_too(make_client, wait
         }
 
     found = unseen()
-    # (the card's answer has no Change and redo here: that one is a project's)
     assert {kind: row[:2] for kind, row in found.items()} == {
         "noted": (cid, "change"),
-        "answer": (cid, "none"),
+        "answer": (cid, "change_and_redo"),
     }
     assert client.post(f"/api/decisions/{found['noted'][2]}/ok").status_code == 204
-    assert client.post(f"/api/questions/{found['answer'][2]}/ok").status_code in (200, 204)
+    of_project = f"/api/projects/{pid}/decisions/{found['answer'][2]}/redo"
+    assert client.post(of_project, json={"answer": "b"}).status_code == 404
+    again = client.post(f"/api/decisions/{found['answer'][2]}/redo", json={"answer": "b"})
+    assert again.status_code == 204, again.text
+    newest = client.get(f"/api/conversations/{cid}").json()["runs"][-1]["id"]
+    assert wait_run(client, cid, newest)["runs"][-1]["status"] == "completed"
+    assert "the user changed your answer" in str(model.calls[-1])
     assert unseen() == {}
-    assert len(client.get("/api/decisions").json()["rows"]) == 2  # (they stay in the log)
+    rows = client.get("/api/decisions").json()["rows"]
+    assert [row["kind"] for row in rows] == ["noted"]  # (it stays; the answer is the user's now)
+
+
+def test_the_orchestrator_of_a_chat_with_no_folder_notes_its_decision_too(make_client, wait_run):
+    client, _model = make_client([step(note("n1")), text("done")])
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"})
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert [c["status"] for c in snap["tool_calls"]] == ["succeeded"], snap["tool_calls"]
+    (row,) = client.get("/api/decisions").json()["rows"]
+    assert (row["kind"], row["conversation_id"], row["undo"]) == ("noted", cid, "change")
 
 
 def test_an_eleventh_note_in_a_turn_is_kept_too(make_client, wait_run, project_dir):

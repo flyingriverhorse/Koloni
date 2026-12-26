@@ -37,12 +37,14 @@ const WHO: Record<Decision['who'], string> = {
 export const whoOf = (row: Decision) =>
   row.who === 'your_words' && row.source === 'message' ? 'Your words' : WHO[row.who]
 
+/** Where a project's decisions are asked (null: those of the chats with none). */
+export const decisionsOf = (projectId: string | null) => `${projectId ? `/projects/${projectId}` : ''}/decisions`
+
 /** The project's decision log (null: of the chats with none) from a moment on - or, `unseen`, what waits for your OK, of any age (read only: nothing
  *  adds, changes or deletes a row). Throws ApiError. */
 export const readDecisions = (projectId: string | null, since: string | null, unseen = false) =>
   api.get<DecisionLog>(
-    `${projectId ? `/projects/${projectId}` : ''}/decisions?` +
-      (unseen ? 'unseen=true' : `since=${encodeURIComponent(since ?? '')}`),
+    `${decisionsOf(projectId)}?` + (unseen ? 'unseen=true' : `since=${encodeURIComponent(since ?? '')}`),
   )
 
 /** Monday's midnight here, of the week `now` is in. */

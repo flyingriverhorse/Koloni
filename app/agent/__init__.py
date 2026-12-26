@@ -3287,6 +3287,7 @@ class AgentRunner(
             "read_attachment",
             "recall_output",
             "close_role",
+            "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
             raise ToolError(f"{request.name} is not available: {NO_FOLDER}")
