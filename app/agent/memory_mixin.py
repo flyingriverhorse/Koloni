@@ -158,7 +158,7 @@ class MemoryMixin:
                         *(
                             (
                                 koloni.instructions(project.root_path, ctx.part),
-                                project_map.told(ctx.part, self._map_now(ctx)),
+                                project_map.told(ctx.part, self._map_now(ctx), chat=ctx.depth == 0),
                             )
                             if ctx.part
                             else ()
