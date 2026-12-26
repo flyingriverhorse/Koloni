@@ -81,6 +81,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
 - **Workspace**: a waiting card knows of a commit you made by hand. It said that your changes were in the way until you pressed Merge; now it looks again when you come back to the window.
 - **Chat**: a new list of one step no longer leaves the older, longer one on the screen. The newest list is the one that counts.
+- **Chats**: with many chats waiting for you, a chat you click opens without waiting for all of them to be read. While it loads the message box is already its own, and nothing you write goes to the chat before it.
 
 ### Security
 
