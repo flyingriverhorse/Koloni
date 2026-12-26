@@ -582,6 +582,7 @@ def test_with_a_guide_spawn_agent_takes_a_provider_and_a_model():
         "provider",
         "model",
         "why",
+        "user_named",
         "tier",
         "effort",
         "findings_from",

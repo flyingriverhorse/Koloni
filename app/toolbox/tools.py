@@ -12,6 +12,7 @@ from app.llm.providers import CLI_COMMANDS, TIERS
 from app.teams.roles import INSTRUCTIONS_FOR, title_of
 from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
+from app.toolbox.arguments import PICK_PROPERTIES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.computer_tools import fn as _fn
@@ -479,20 +480,7 @@ def spawn_schema(roles, team=()) -> dict:
     if team:
         # With nothing to choose from: no provider, model or tier. (The list of them is in the
         # instructions, `describe`: a CLI may load a tool's description late, or cut it.)
-        properties["provider"] = {
-            "type": "string",
-            "description": 'The provider of the model you choose, by its name under "Models for '
-            'sub-agents" in your instructions.',
-        }
-        properties["model"] = {
-            "type": "string",
-            "description": "The model you choose, by its name there.",
-        }
-        properties["why"] = {
-            "type": "string",
-            "description": "What in this job decided the model and effort: one sentence, at most "
-            "300 characters. The user reads it in the chat.",
-        }
+        properties |= PICK_PROPERTIES
         properties["tier"] = {
             "type": "string",
             "enum": list(TIERS),

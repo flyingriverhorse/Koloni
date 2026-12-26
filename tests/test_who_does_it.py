@@ -7,13 +7,12 @@ import pytest
 
 from app.agent import spawn_mixin
 from app.agent.context_mixin import AGAIN_PROMPT, TEAM_PROMPT
-from app.agent.open_here_mixin import OpenHereMixin
 from app.agent.tiers_mixin import USERS_WORD
 from app.db.models import Provider
 from app.llm.model_client import ModelUnavailable
 from app.llm.plan_left import plans_left
 from app.teams import team as teams
-from app.teams.team import describe, guide, named_by_user
+from app.teams.team import describe, guide
 from tests.kept_helpers import patch_role
 from tests.test_chat_flow import text
 from tests.test_provider_limits_picks import reading
@@ -91,7 +90,8 @@ def two_balanced(team, client):  # noqa: F811
 
 @pytest.mark.parametrize(
     ("said", "what"),
-    [("please check my greeting", None), ("Let deep do it.", "model"), ("Use Fast.", "provider")],
+    # (Its opener says so: the user may have named it messages ago, and a word is no wish.)
+    [("Let deep do it.", None), ("Good, start.", "model"), ("Go on.", "provider"), ("Go", "")],
 )
 def test_a_model_that_cannot_run_is_left_for_the_next_unless_the_user_named_it(
     team,  # noqa: F811
@@ -100,7 +100,8 @@ def test_a_model_that_cannot_run_is_left_for_the_next_unless_the_user_named_it(
     said,
     what,
 ):
-    lead = [asked(**DEEP), *([] if what else [text("by local")]), text("done")]
+    pick = {} if what is None else {"user_named": what}
+    lead = [asked(**DEEP, **pick), *([] if what else [text("by local")]), text("done")]
     client, _default, _fast = team(lead, [BUSY])
     two_balanced(team, client)
     cid, run_id = begin(client, project_dir, content=said)
@@ -116,20 +117,10 @@ def test_a_model_that_cannot_run_is_left_for_the_next_unless_the_user_named_it(
     assert agent["chosen_why"].startswith(f"{WHY} {moved}") and moved in told
 
 
-def test_a_model_named_for_one_job_is_not_the_users_for_the_next(team, wait_run, project_dir):  # noqa: F811
-    lead = [text("ok"), asked(**DEEP), text("by local"), text("done")]
-    client, _default, _fast = team(lead, [BUSY])
-    two_balanced(team, client)
-    cid, first = begin(client, project_dir, content="Let deep do it.")
-    wait_run(client, cid, first)
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "Now the greeting."})
-    snap = wait_run(client, cid, sent.json()["run"]["id"])
-    (_status, told), agent = results(snap)[-1], snap["agents"][-1]
-    assert agent["provider_name"] == "Local" and "Coder moved from Fast to Local" in told
-    # What counts is said since the message an answer goes back to.
-    with client.app.state.session_factory() as session:
-        assert OpenHereMixin._typed(session, first).startswith("Let deep do it.")
-        assert OpenHereMixin._typed(session, sent.json()["run"]["id"]) == "Now the greeting."
+def test_whose_word_a_pick_is_has_two_values(team, wait_run, project_dir):  # noqa: F811
+    client, _default, _fast = team([asked(**DEEP, user_named="me"), text("done")])
+    _snap, (status, told) = opened(client, wait_run, project_dir)
+    assert status == "failed" and "user_named is one of: model, provider" in told
 
 
 def test_providers_of_one_account_each_say_their_own_share(team):  # noqa: F811
@@ -155,7 +146,8 @@ def test_a_pick_past_its_providers_limit_is_passed_over_unless_it_is_the_users(
     monkeypatch,
     users,
 ):
-    client, _default, _fast = team([asked(**DEEP), text("by local"), text("done")])
+    pick = {"user_named": "model"} if users else {}
+    client, _default, _fast = team([asked(**DEEP, **pick), text("by local"), text("done")])
     _local, fast_id = two_balanced(team, client)
     over = "past its limit of 5 a day"
     for module in (teams, spawn_mixin):
@@ -163,8 +155,7 @@ def test_a_pick_past_its_providers_limit_is_passed_over_unless_it_is_the_users(
     monkeypatch.setattr(
         spawn_mixin, "past_its_limit", lambda _s, p: "too dear" if p.id == fast_id else None
     )
-    said = {"content": "Let deep do it."} if users else {}
-    cid, run_id = begin(client, project_dir, **said)
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     ((status, told),) = results(snap)
     if users:
@@ -237,23 +228,6 @@ def test_the_list_says_how_each_provider_is_paid():
     assert paid["Keyed"].endswith(", paid per token")
     assert paid["Planned"].endswith(", on a plan") and paid["Codex"].endswith(", on a plan")
     assert not paid["Codex there"].endswith(("plan", "token", "computer"))
-
-
-@pytest.mark.parametrize(
-    ("said", "found"),
-    [
-        ("use Astra for this", "model"),
-        ("bunu astraya ver", "model"),
-        ("gpt-6.3-astra", "model"),
-        ("Codex'e yaptır", "provider"),
-        ("ask My Codex", "provider"),
-        ("disastrous, fix it", None),
-        ("fix the greeting", None),
-    ],
-)
-def test_what_the_user_named_is_heard_in_their_words(said, found):
-    codex = Provider(name="My Codex", kind="codex_cli")
-    assert named_by_user(codex, "gpt-6.3-astra", said) == found
 
 
 def test_a_roles_own_model_named_again_by_the_orchestrator_stays_the_users(

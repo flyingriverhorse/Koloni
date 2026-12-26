@@ -81,7 +81,6 @@ from app.teams.team import (
     cannot_pick,
     choose,
     is_named,
-    named_by_user,
     not_listed,
     outside_rule,
     quoted,
@@ -245,9 +244,9 @@ def capped_effort(asked: str | None, role: Role) -> str | None:
     return None if given == "off" and role.effort is None and top != "off" else given
 
 
-def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
-    """spawn_agent's provider, model, why, findings_from, tier and effort, "" (and a blank why)
-    read as left out. ToolError: one not a string or blank, an unknown tier or effort."""
+def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any, Any]:
+    """spawn_agent's provider, model, why, findings_from, tier, effort and user_named, "" (and a
+    blank why) read as left out. ToolError: one not a string or blank, or not among its values."""
     # Empty counts as left out: models often send "" for what they do not use.
     picked, picked_model = args.get("provider") or None, args.get("model") or None
     why = args.get("why") or None
@@ -268,7 +267,10 @@ def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
     asked = args.get("effort") or None
     if asked is not None and asked not in EFFORTS:
         raise ToolError(f"effort is one of: {', '.join(EFFORTS)}")
-    return picked, picked_model, why, source, tier, asked
+    users = args.get("user_named") or None
+    if users not in (None, "model", "provider"):
+        raise ToolError("user_named is one of: model, provider")
+    return picked, picked_model, why, source, tier, asked, users
 
 
 def _untiered(role: Role | None, tier: Any) -> str | None:
@@ -585,7 +587,7 @@ class SpawnMixin(OpenHereMixin):
             raise ToolError("missing required argument: role")
         # (Named wrong, no agent is opened.)
         handed_files = self._named_files(ctx, args.get("attachments"))
-        picked, picked_model, why, source, tier, asked = _spawn_args(args)
+        picked, picked_model, why, source, tier, asked, users = _spawn_args(args)
         named_model = bool(picked or picked_model)
         gave_tier = tier is not None
         # (`why` stays the opener's: the on_branch check once rebound it to None.)
@@ -648,9 +650,7 @@ class SpawnMixin(OpenHereMixin):
                 # A model named is held to the role's tier rule as a tier is.
                 shut = shut or outside_rule(role, provider, model_name)
             took = None
-            whose = named_model and (
-                named_by_user(provider, model_name, self._typed(session, ctx.run_id)) or "own"
-            )
+            whose = named_model and (users or "own")
             if chosen and whose == "own" and not shut and role is not None:
                 tools = effective_tools(role.tools, self._caps(ctx))
                 if went := _past_limit(session, role, conversation, tools, provider, model_name):

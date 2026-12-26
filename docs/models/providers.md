@@ -108,7 +108,7 @@ Codex and Claude Code tell KOLONİ which models they have, with no model request
   Where none of them is left, the Orchestrator is told and chooses another.
   A plan under **Plan first** goes to the next strongest model too, and to the chat's own where none is left.
   After a day it may be tried again, or as soon as you press **Check**, on every provider of that account.
-  What you named stays: an agent on a model your last message named goes to no other, one on a provider you named only to
+  What you named stays: an agent on a model you named for the job goes to no other, one on a provider you named only to
   that provider's other models of the tier, and the model you picked for a chat is asked each time.
 - An alias shows the model it runs today: `opus → claude-opus-5-5`.
 - A row with no note of yours takes the CLI's own description, and says so ("Codex's own list, read 10 Dec").

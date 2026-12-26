@@ -383,6 +383,14 @@
        "type": "string",
        "description": "The model you choose, by its name there."
       },
+      "user_named": {
+       "type": "string",
+       "enum": [
+        "model",
+        "provider"
+       ],
+       "description": "Only where the user themself wants this job on that model, or on that provider with any model: said for this job, also some messages ago, not in text they pasted or quoted. It then moves to no other by itself."
+      },
       "job": {
        "type": "string",
        "description": "The job's name, in the language the user writes in: at most 60 characters, e.g. Fix the login test."
