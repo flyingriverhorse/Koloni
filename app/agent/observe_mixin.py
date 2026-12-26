@@ -25,7 +25,7 @@ from app.agent.merge import (
     _file_now,
 )
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
-from app.db.models import Agent, Command, FileChange, now
+from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
 from app.judge.masking import masked
 from app.llm import told_changes
@@ -1087,18 +1087,21 @@ class ObserveMixin:
             said = watch.told.setdefault(relative, [])
             said.append(change)
             del said[: -told_changes.MOST_SAID]
-            row = await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
-            if row is not None:  # (a look found it before its CLI told of it: its own after all)
+            own = await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+            if own is not None:  # (a look found it before its CLI told of it: its own after all)
+                row, result = own
                 self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", row)
-                counts = f"(+{row['additions']} -{row['deletions']})"
-                result = f"changed by the CLI: {relative} {counts}"
+                how = "changed by the CLI" + (f" ({item['looked']})" if item.get("looked") else "")
+                result = result.replace(IN_THE_PROJECT, how, 1)
                 self._set_call(ctx.cid, row["tool_call_id"], result=result)
 
-    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> dict | None:
+    def _told_rows(
+        self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]
+    ) -> tuple[dict, str] | None:
         """`_mark_told` of one file: its newest change alone, against what the CLI said
         (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
-        give the same text. The change as the page has it, where it was not known whose till now.
-        Blocking."""
+        give the same text. The change as the page has it, and its call's result, where it was not
+        known whose till now. Blocking."""
         with self._factory() as session:
             row = session.scalar(
                 select(FileChange)
@@ -1118,7 +1121,8 @@ class ObserveMixin:
                 return None
             row.origin = told_changes.TOLD
             session.commit()
-            return file_change_out(row) if unknown else None
+            call = session.get(ToolCall, row.tool_call_id) if unknown else None
+            return (file_change_out(row), call.result or "") if call else None
 
     async def _changed_in_project(
         self: "AgentRunner",

@@ -351,6 +351,7 @@ def test_an_off_role_named_once_stays_open_in_that_chat_until_it_is_closed_there
     _translator_off(client)
     cid, run_id = begin(client, project_dir, content="ask the Translator")
     asked = [wait_run(client, cid, run_id)["runs"][-1]["id"]]
+    _translator_off(client)  # (off already, saved again: no new switching off)
     for words in ("and this page too", "no more Translator", "go on", "the Translator again"):
         sent = client.post(
             f"/api/conversations/{cid}/messages", json={"content": words}, headers=OWN
