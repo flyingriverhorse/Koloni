@@ -107,6 +107,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Docs**: a guide built anew in KOLONİ is shown at once. Before, the browser went on showing the old page until you reloaded it by force.
 - **Install**: `KOLONI_HOST=::1` is refused at the start, in a plain sentence that names the two that work. The guide said it could be used, but the page never opened there ([docs](reference/environment.md#where-and-how-koloni-runs)).
 - **Tools**: on a Mac the agents' browser finds Chrome or Edge in the Applications folder, or in your own. Before, it said there was none unless one was on the PATH. Nobody has tried it on a Mac yet.
+- **Chat**: **End** in a talk no longer loses what you said last. The microphone closes at once, the line says **Writing down the last words**, and they are sent as the others were. Press **End** again not to wait ([docs](use/voice.md#talk)).
 
 ### Security
 

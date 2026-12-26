@@ -65,8 +65,11 @@ nothing is stopped. Press **Stop** to stop the work itself.
       voice from the speakers in this talk.
     - What may be your voice or KOLONİ's is put into the box and not sent. Send it if you said it.
     - A message that could not go (over the month's budget, say) is put into the box with the reason, and the talk ends.
-      Words that had not gone when the talk ends are put there too. What you had written in the box stays.
-    - Opening another chat ends the talk. One page listens at a time: Talk or Dictate in another page takes it over.
+      What you had written in the box stays.
+    - **End** closes the microphone at once. What you said before it is still written down and sent; its answer is not
+      read to you. Press **End** again not to wait: words not sent yet are then put into the box.
+    - Opening another chat ends the talk, and puts words that had not gone into the box. One page listens at a time: Talk or
+      Dictate in another page takes it over.
     - The Orchestrator is told that a message was spoken, so that it can ask back about a name or a number.
 
 ### Asking for a push aloud { #asking-for-a-push-aloud }
