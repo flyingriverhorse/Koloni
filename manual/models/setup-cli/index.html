@@ -1,0 +1,3673 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local agent workspace: a chat beside a canvas, real agents, evidence.">
+      
+      
+      
+        <link rel="canonical" href="https://koloni.skyulf.com/manual/models/setup-cli/">
+      
+      
+      
+      
+        <link rel="prev" href="../setup-local/">
+      
+      
+        <link rel="next" href="../copilot/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.svg">
+      <meta name="generator" content="zensical-0.1.7">
+    
+    
+      
+        <title>Set up a CLI - KOLONİ</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/koloni.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="KOLONİ" class="md-header__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            KOLONİ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Set up a CLI
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="KOLONİ" class="md-nav__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    KOLONİ
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ in 5 minutes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/why-koloni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why KOLONİ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Everyday use
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Everyday use
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/chat-and-canvas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chat and canvas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/chats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/talk-while-agents-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Talking while agents work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission levels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission rules in detail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions-judge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The judge and pushes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/ready/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work and approval cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branches and Take in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/source-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/plan-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plan first, Spec and plan
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Attachments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Voice
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/command-palette/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command palette (Ctrl+K)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/project-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Project page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agents
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Agents
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/which-way/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Which way to work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/step-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What stops an agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/discussions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Discussions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up an API provider
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../setup-local/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a local model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Steps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-setup-box" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Setup box
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How it runs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How it runs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-each-clis-own-check-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What each CLI's own check does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sign-in-for-claude-code-and-codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sign-in for Claude Code and Codex
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sign-in for Claude Code and Codex">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Several accounts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-claude-code-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your own Claude Code setup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-model-server-instead-of-a-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A model server instead of a plan
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sessions-in-your-own-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With My own, KOLONİ's chats are in your own history
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Codex
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#github-copilot-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        GitHub Copilot CLI
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#experimental-clis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Experimental CLIs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-on-from-the-last-turn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going on from the last answer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plan-meters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plan meters
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qoder-is-no-longer-supported" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Qoder is no longer supported
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../copilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Copilot on your GitHub account
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tiers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tiers and Agents may use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../subscription-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Subscription rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tools
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tools
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/built-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ's tools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/computer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MCP servers and trust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Memory
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Memory
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the project knows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sources to look things up in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work over time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Work over time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/todo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  To-do
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/overnight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving work running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/answering-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Answering for you
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and quota
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and quota
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage and budgets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keeping costs down
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backup-and-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and update
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting and FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/long-job/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving a long job running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Picking the best of several candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/mcp-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Adding an MCP server safely
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/teach-an-expert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teaching an expert
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/all-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every setting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skill format and .koloni/
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Environment variables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Folder layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/openapi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/upgrade-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security and privacy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Security and privacy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data and privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reporting a problem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/verify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tests and verify
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licenses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Steps
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-setup-box" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Setup box
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-it-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How it runs
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How it runs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-each-clis-own-check-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What each CLI's own check does
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sign-in-for-claude-code-and-codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Sign-in for Claude Code and Codex
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Sign-in for Claude Code and Codex">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#several-accounts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Several accounts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-claude-code-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your own Claude Code setup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-model-server-instead-of-a-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A model server instead of a plan
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sessions-in-your-own-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        With My own, KOLONİ's chats are in your own history
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#codex" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Codex
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#github-copilot-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        GitHub Copilot CLI
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#experimental-clis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Experimental CLIs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#going-on-from-the-last-turn" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Going on from the last answer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plan-meters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plan meters
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#qoder-is-no-longer-supported" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Qoder is no longer supported
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="set-up-a-cli">Set up a CLI<a class="headerlink" href="#set-up-a-cli" title="Permanent link">&para;</a></h1>
+<p>Use this page to add an agent CLI you already have, or are about to install: Claude Code, Codex, GitHub Copilot CLI
+or agy. It then runs in KOLONİ on your own plan with that vendor. KOLONİ never installs a CLI and never signs in for
+you. Read <a href="../subscription-rules/">Subscription rules</a> first.</p>
+<h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open <strong>Models</strong> and press <strong>Add a provider</strong>.</li>
+<li>Give it a <strong>Name</strong> and pick its <strong>Kind</strong>: <strong>Claude Code (CLI)</strong>, <strong>Codex (CLI)</strong>, <strong>GitHub Copilot CLI</strong> or, under
+   <strong>Experimental</strong>, <strong>agy (CLI)</strong>. Leave <strong>Path to the command</strong> empty: KOLONİ finds the CLI on your PATH.</li>
+<li>Leave <strong>How it runs</strong> at the choice marked "(recommended)", and press <strong>Add provider</strong>.</li>
+<li>The window goes on at the <strong>Setup</strong> box. It says what is still missing and gives the command to install it or
+   sign in. Run that command in your own terminal.</li>
+<li>Press <strong>Check again</strong> until the box says <strong>✓ Ready</strong>. For agy it never does, as KOLONİ cannot tell its sign-in: go on
+   once <strong>Installed</strong> has its <strong>✓</strong>.</li>
+<li>Press <strong>Test</strong>, then <strong>Try a real run</strong>. <strong>Test</strong> looks for the command and does not run it. <strong>Try a real run</strong> asks
+   the CLI one short question, on your plan.</li>
+</ol>
+<p>At its first start KOLONİ adds Claude Code and Codex by itself where they are installed. It never adds Copilot or agy.</p>
+<table>
+<thead>
+<tr>
+<th>CLI</th>
+<th>Command</th>
+<th>Sign in, in your own terminal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td><code>claude</code></td>
+<td><code>claude auth login</code></td>
+</tr>
+<tr>
+<td>Codex</td>
+<td><code>codex</code></td>
+<td><code>codex login</code></td>
+</tr>
+<tr>
+<td>GitHub Copilot CLI</td>
+<td><code>copilot</code></td>
+<td><code>gh auth login</code>, or a GitHub token</td>
+</tr>
+<tr>
+<td>agy</td>
+<td><code>agy</code></td>
+<td>agy's own sign-in</td>
+</tr>
+</tbody>
+</table>
+<p>Two more fields matter from the start:</p>
+<ul>
+<li><strong>Agents may use this provider</strong> is on for a new CLI account, so the Orchestrator may give it work. Turn it off if
+  only you should pick it (<a href="../tiers/#agents-may-use">Agents may use</a>).</li>
+<li><strong>At most this many agents at once</strong> is 3 for a CLI, because each agent spends your subscription.</li>
+</ul>
+<h2 id="the-setup-box">The Setup box<a class="headerlink" href="#the-setup-box" title="Permanent link">&para;</a></h2>
+<p>It is on a CLI provider's <strong>Connection</strong> tab. It has one row for <strong>Installed</strong> and one for <strong>Signed in</strong>, and says how
+many are done ("1 of 2 done").</p>
+<p><img alt="The Setup box at 1 of 2 done: Installed has its check mark; Signed in is missing, with the command claude auth login to copy, the link Sign-in docs, and Check again" src="../../images/cli-setup.png" /></p>
+<p><em>Claude Code is installed, but not signed in yet.</em></p>
+<table>
+<thead>
+<tr>
+<th>Mark</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>✓</strong></td>
+<td>Done.</td>
+</tr>
+<tr>
+<td><strong>!</strong></td>
+<td>Missing. The row gives the command to copy and a link to the vendor's guide. If nothing is at the <strong>Path to the command</strong> you saved, correct the path or clear it.</td>
+</tr>
+<tr>
+<td><strong>?</strong></td>
+<td>Not known: a change is not saved yet, or the CLI did not say. agy always shows this, because KOLONİ cannot tell its sign-in.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Check again</strong> looks for the CLI and asks it about its sign-in. It runs no model. On a model server of your own there
+is no sign-in row, as none is used.</p>
+<ul>
+<li><strong>Still "Not installed" right after you installed it?</strong> Restart KOLONİ, or write the command's full path in <strong>Path to
+  the command</strong>.</li>
+<li><strong>To see the steps again</strong>, click <strong>✓ Ready</strong>.</li>
+<li><strong>When an answer fails</strong> because the CLI is not installed or not signed in, <strong>Open Setup</strong> under the error opens this
+  box. The button may be missing for Copilot and agy, whose words for this KOLONİ has not tried.</li>
+</ul>
+<h2 id="how-it-runs">How it runs<a class="headerlink" href="#how-it-runs" title="Permanent link">&para;</a></h2>
+<p><strong>How it runs</strong> decides whose tools the CLI works with, and who checks its steps.</p>
+<p><img alt="How it runs on a provider's Connection tab: the choice at Native, and under it the two ways side by side with what each does" src="../../images/cli-how-it-runs.png" /></p>
+<p><em>The choice, with what each way does.</em></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>One session per agent, with KOLONİ's tools</strong></th>
+<th><strong>Native: its own tools, in the project</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tools</td>
+<td>KOLONİ's. The CLI's own are off.</td>
+<td>The CLI's own, as in your terminal. KOLONİ's team tools, browser, MCP servers and skills are added.</td>
+</tr>
+<tr>
+<td>At Full auto</td>
+<td>KOLONİ's judge looks at risky steps, while it is on.</td>
+<td>The CLI's own check looks at its own tools. KOLONİ's judge does not.</td>
+</tr>
+<tr>
+<td>At Full access</td>
+<td>No judge. KOLONİ's own limits still hold.</td>
+<td>No check. KOLONİ refuses only its own limits.</td>
+</tr>
+<tr>
+<td>A <code>git push</code></td>
+<td>One KOLONİ can read goes only where your own words ask for it, at Full auto. One inside a script is <a href="../../use/permissions/#two-keys-for-a-push">not seen as a push</a>.</td>
+<td>The CLI's own: its check decides. KOLONİ asks no question and does not scan what is pushed.</td>
+</tr>
+<tr>
+<td>Keys in a command's output</td>
+<td>KOLONİ masks those it knows before the model reads them.</td>
+<td>The model reads what the CLI gives it. KOLONİ masks only what it records and shows.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Which should I take?</strong> Native, for Claude Code, Codex and Copilot: a new provider starts there, and the CLI works as
+you know it. Take <strong>One session per agent</strong> when:</p>
+<ul>
+<li>the project's files are not yours to trust,</li>
+<li>you want KOLONİ's judge to look at risky steps, and KOLONİ to hold a push to your words, or</li>
+<li>the CLI runs on a model server of your own. A new one starts so, because the CLI's own check may not be there.</li>
+</ul>
+<p>Either way a role that only reads stays so. Change <strong>How it runs</strong> later on the <strong>Connection</strong> tab, then press <strong>Save</strong>. A provider you already have keeps the way it runs.</p>
+<h3 id="what-each-clis-own-check-does">What each CLI's own check does<a class="headerlink" href="#what-each-clis-own-check-does" title="Permanent link">&para;</a></h3>
+<p>This is what looks at a <strong>Native</strong> CLI in a Full auto chat. None of these checks is a wall. If the check is not there,
+the answer stops and says so.</p>
+<ul>
+<li><strong>Claude Code</strong>: its auto mode, a model of Claude's. KOLONİ sees each step first
+  (<a href="../../use/permissions/#claude-codes-own-check">more</a>).</li>
+<li><strong>Codex</strong>: its own sandbox and review. <strong>KOLONİ sees a step only after it ran</strong>, so KOLONİ's limits are told to Codex,
+  not enforced. On Windows, commands in Codex's older sandbox reach the internet with no review;
+  <a href="#codex">Windows' own sandbox</a> closes that. At Full access Codex asks KOLONİ before its commands and patches (a plain read may
+  run unasked) (<a href="../../use/permissions/#codexs-own-check">more</a>).</li>
+<li><strong>Copilot</strong>: its <code>assisted</code> mode, a model's look at each step. There is no sandbox: a command can read any file and
+  reach the internet unless that check refuses it. KOLONİ sees each step first
+  (<a href="../../use/permissions/#copilots-own-check">more</a>).</li>
+<li><strong>agy</strong>: its auto mode, with a sandbox for its commands. Its file tools are outside that sandbox. KOLONİ sees each
+  step first (<a href="../../use/permissions/#agys-own-check">more</a>).</li>
+</ul>
+<p>A chat's level is set in the chat. <strong>New chats start at</strong>, under <strong>How it runs</strong> of a saved Native provider, says where
+new chats on it begin: <strong>Same as Settings</strong>, <strong>Full auto</strong> or <strong>Full access</strong>.</p>
+<p><a href="../../diagrams/cli-modes.svg"><img alt="How CLIs are driven: one session per agent and one run per model step use KOLONİ's tools over its tool bridge; Native uses the CLI's own; what KOLONİ sees of each native CLI's own tools and who decides on them; sign-in folders, going on from the last answer, and compaction" src="../../diagrams/cli-modes.svg" /></a></p>
+<p><em>The ways a CLI runs, and who decides on its own tools. (<a href="../../diagrams/cli-modes.svg">full size</a>)</em></p>
+<details class="note">
+<summary>Other ways to run, and what was measured</summary>
+<ul>
+<li><strong>One run per model step, with KOLONİ's tools</strong> is offered for Claude Code only. It starts the CLI again for each
+  step. A Codex provider saved so runs as <strong>One session per agent</strong>.</li>
+<li><strong>Reads with its own tools; started without leave to write or run</strong> is kept by an agy provider that was saved so.
+  It is not offered to others.</li>
+<li>As a session, Codex's own patch tool and agy's own tools cannot be taken off their lists. KOLONİ refuses each use,
+  and they work with KOLONİ's tools instead (agy 1.4.9 or newer). Codex as a session on a model server of your own
+  is not yet measured.</li>
+<li>Where KOLONİ asks Codex with no tools at all (a judge's question, a knowledge guide's <strong>Try it</strong>), Codex may list
+  MCP resources with a tool of its own. KOLONİ answers that there are none, up to three times. Any other tool of its
+  own ends the session.</li>
+<li>The checks were measured on Claude Code 2.1.353, Codex 0.179.0 and Copilot 1.0.129 (Copilot on Windows only), not
+  on other versions.</li>
+<li>A Native CLI gets KOLONİ's <strong>Team</strong> tools (opening sub-agents, asking you, To-do, notes and memory), the
+  <a href="../../tools/built-in/">browser and Diagram pictures</a> where its role has them and the Tools page has them on,
+  <code>show</code>, its role's <a href="../../tools/mcp/#giving-a-server-to-roles">MCP servers</a> and
+  <a href="../../tools/skills/#giving-a-skill-to-roles">skills</a>. <strong>Notify you</strong> needs <strong>Show a desktop notification</strong> on and a
+  chat with a folder; at most 6 a minute for one chat.</li>
+</ul>
+</details>
+<h2 id="sign-in-for-claude-code-and-codex">Sign-in for Claude Code and Codex<a class="headerlink" href="#sign-in-for-claude-code-and-codex" title="Permanent link">&para;</a></h2>
+<p><strong>Sign-in</strong> has two choices:</p>
+<ul>
+<li><strong>My own</strong> uses the sign-in in your home folder (<code>~/.claude</code> or <code>~/.codex</code>), the one your terminal uses.</li>
+<li><strong>Its own for KOLONİ</strong> gives this provider a sign-in folder of its own.</li>
+</ul>
+<p>To use <strong>Its own for KOLONİ</strong>:</p>
+<ol>
+<li>Pick it under <strong>Sign-in</strong> and save the provider. Until you log in, the provider does not run.</li>
+<li>Copy the command from the <a href="#the-setup-box">Setup box</a> into a <strong>new</strong> terminal window. The command points that window
+   at this provider's folder, so close the window afterwards.</li>
+<li>Finish the login in your browser. Look first which account the browser is on.</li>
+<li>Press <strong>Check again</strong>.</li>
+</ol>
+<p>KOLONİ never sees the token. <strong>To sign in again, or with another account</strong>, in the box, gives the same command later.</p>
+<h3 id="several-accounts">Several accounts<a class="headerlink" href="#several-accounts" title="Permanent link">&para;</a></h3>
+<p>Add one provider for each account, each on <strong>Its own for KOLONİ</strong>. They run side by side, and you never switch accounts.
+For a second GitHub account, add a second Copilot provider with a token of that account. A token has not been tried on a
+real account yet, and KOLONİ takes the plan reading of two Copilot providers for one: when one is at its limit, the other
+is held back too.</p>
+<p><strong>Accounts are not used to get past a limit.</strong> When one account reaches its plan's limit, KOLONİ never moves its work to
+another account of the same CLI. It may move to another kind of provider.</p>
+<h3 id="your-own-claude-code-setup">Your own Claude Code setup<a class="headerlink" href="#your-own-claude-code-setup" title="Permanent link">&para;</a></h3>
+<p>A <strong>Native</strong> Claude Code provider has <strong>Use my own Claude Code setup</strong>. Off, it starts with only the project's own
+<code>.claude</code> settings, and none of your personal skills, plugins, hooks and MCP servers. On, it starts with your setup,
+which KOLONİ neither shows nor approves.</p>
+<p>Codex run <strong>Native</strong> has your own Codex skills and MCP servers switched off, and Copilot starts without your plugins and
+MCP servers. Give them through KOLONİ's <a href="../../tools/built-in/">Tools</a> page instead.</p>
+<h3 id="a-model-server-instead-of-a-plan">A model server instead of a plan<a class="headerlink" href="#a-model-server-instead-of-a-plan" title="Permanent link">&para;</a></h3>
+<p>Claude Code, Codex and Copilot can also <strong>Use a model server of your own instead (optional)</strong>: give the <strong>Model server
+address</strong> on this machine or your network. No sign-in and no plan are used then.</p>
+<h3 id="sessions-in-your-own-folder">With My own, KOLONİ's chats are in your own history<a class="headerlink" href="#sessions-in-your-own-folder" title="Permanent link">&para;</a></h3>
+<p>With <strong>My own</strong>, the sessions of KOLONİ's agents lie in your own <code>~/.claude</code> or <code>~/.codex</code>: your messages, and what the
+agents read and wrote. <code>claude --resume</code> and <code>codex resume</code> can list them.</p>
+<ul>
+<li><strong>KOLONİ never removes anything there</strong>, not even when you delete a chat, a project or the provider. The sessions stay
+  until you delete them, or the CLI clears old ones itself. To keep them apart, choose <strong>Its own for KOLONİ</strong>.</li>
+<li><strong>If you delete one</strong>, the next answer starts a new session, is sent the whole chat, and says so.</li>
+<li><strong>If you go on in one from a terminal, or sign in to another account</strong>, KOLONİ's next answer goes on in that session,
+  on that account, where the CLI takes it. Neither was tried.</li>
+<li>KOLONİ does not write its projects into your <code>~/.codex/config.toml</code> as trusted. It tells Codex so for the one run,
+  unless your own settings already say something of that folder or its repository.</li>
+</ul>
+<h2 id="codex">Codex<a class="headerlink" href="#codex" title="Permanent link">&para;</a></h2>
+<p><strong>Its sandbox.</strong> Run <strong>Native</strong>, Codex writes and runs commands in a sandbox of its own. On <strong>My own</strong> it stays as you
+set it up. With <strong>Its own for KOLONİ</strong>, or on a model server of your own:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 11, up to date (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later)</td>
+<td>Nothing. KOLONİ asks Codex for Windows' own sandbox. No administrator is needed. Two accounts at work at once, and an older Codex, were not tried.</td>
+</tr>
+<tr>
+<td>An older Windows</td>
+<td>Codex stops before it acts and says so. Update Windows, or set up Codex's older sandbox (below).</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Nothing, it is built in.</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>Install <code>bubblewrap</code> with your package manager.</td>
+</tr>
+</tbody>
+</table>
+<p>To set up the older Windows sandbox, open PowerShell as administrator and paste the command from the message. It looks
+like this, with the account's folder filled in:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">$env:CODEX_HOME</span><span class="p">=</span><span class="s1">'&lt;the folder&gt;'</span><span class="p">;</span> <span class="n">codex</span> <span class="n">sandbox</span> <span class="n">setup</span> <span class="p">-</span><span class="n">-elevated</span> <span class="p">-</span><span class="n">-current-user</span>
+</code></pre></div>
+<ul>
+<li>It is for that one account's folder. Setting up a second account, or your own Codex, can make the first one need it
+  again (read in Codex's source, not tried).</li>
+<li>The first command after it can take a minute or two.</li>
+<li>On a model server of your own, run the provider as <strong>One session per agent</strong> instead: its folder is a new one each time.</li>
+</ul>
+<p>Run as <strong>One session per agent</strong>, Codex needs no sandbox: its own tools are off (where Codex has no sandbox, tested with
+a stand-in only).</p>
+<details class="note">
+<summary>When Codex answers while a call is still running</summary>
+<p>Codex sometimes gives its final answer while one of KOLONİ's tools it called is still at work. The answer then waits
+for that call to end, and ends with a line saying so. A command has no time limit unless you set a <strong>Longest
+command</strong>. <strong>Stop</strong> ends the wait and the call. A question to you that is still open closes with the answer. The next
+answer starts a new thread and is sent the whole chat. Why Codex answers early is not known yet.</p>
+</details>
+<details class="note">
+<summary>Where Codex's threads are kept, and when they are removed</summary>
+<p>A thread is a file, <code>sessions/…/rollout-…-&lt;thread&gt;.jsonl</code>, in your own <code>~/.codex</code> with <strong>My own</strong>, or in
+<code>runtime/cli-homes/&lt;provider id&gt;/</code> with <strong>Its own for KOLONİ</strong>
+(<a href="../../security/privacy/#where-your-data-is">Data and privacy</a>). In that second folder KOLONİ removes the thread of
+another topic when an answer to your message starts in a new topic, with its chat or project, and at KOLONİ's start
+when no agent goes on in it. It also removes one whose answer failed or was stopped.</p>
+</details>
+<h2 id="github-copilot-cli">GitHub Copilot CLI<a class="headerlink" href="#github-copilot-cli" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Sign-in</strong>: leave <strong>API key</strong> empty to use your GitHub sign-in (<code>gh auth login</code>), or give a fine-grained GitHub token
+  with the Copilot Requests permission. A token has not been tried on a real account yet.</li>
+<li><strong>Model</strong>: pick one. <code>fusion</code> lets Copilot choose a model for each request; the answer shows which one it took
+  (<code>fusion → gpt-6-luna</code>). With no model, Copilot's default spent 7.12 AI credits on a short answer that <code>auto</code> gave for
+  0.18 (measured once, 7 Nov 2026).</li>
+<li><strong>Models your account has, Routing and credits</strong>: see <a href="../copilot/">Copilot on your GitHub account</a>.</li>
+<li><strong>Thinking</strong>: Off to Max. A level the model does not take gives no error, and <code>fusion</code> takes none.</li>
+<li><strong>Web</strong>: Copilot has no web search of its own. Run Native, it gets KOLONİ's <strong>Search the web</strong>, <strong>Web requests</strong> and
+  <strong>Read pages</strong> where its role has them and they are on. For <strong>Read pages</strong> of other agents it comes after Claude Code
+  and Codex, as each read is one premium request (<a href="../../tools/built-in/#reading-a-page">Reading a page</a>).</li>
+<li><strong>Your own model server</strong>: set <strong>Server type</strong>, <strong>Most prompt tokens</strong> and <strong>Most output tokens</strong>. <strong>Never connect to
+  GitHub</strong> then means no sign-in, no telemetry, no update check and no web tools.</li>
+</ul>
+<details class="note">
+<summary>Versions, and changes on models other than Claude</summary>
+<ul>
+<li>Copilot updates itself when you run it yourself, and KOLONİ then runs that version too.</li>
+<li>Native needs Copilot 1.0.114 or newer, with <a href="../../use/permissions/#copilots-own-check">the mode its level asks for</a>.
+  Without it, the answer stops before it acts and says to update Copilot or run it as a session. A Copilot that does
+  not say its version, or speaks a protocol KOLONİ does not know, runs as <strong>One session per agent</strong>; its card says
+  why.</li>
+<li>Models such as gpt-6-luna and mai-code-2-flash change files with <code>apply_patch</code>. Each file of a patch is held to
+  KOLONİ's limits and has its own row. If one file is refused, the whole patch is.</li>
+</ul>
+</details>
+<h2 id="experimental-clis">Experimental CLIs<a class="headerlink" href="#experimental-clis" title="Permanent link">&para;</a></h2>
+<p>agy is less measured than the rest. It is under <strong>Experimental</strong> in <strong>Kind</strong>, and its card is tagged <strong>Experimental</strong>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Google's terms</p>
+<p>The page says before you add it: "Google's terms forbid using Antigravity through another app; your Google account
+may be suspended." See <a href="../subscription-rules/">Subscription rules</a>.</p>
+</div>
+<p>A new agy starts at <strong>One session per agent</strong>; <strong>Native</strong> is offered too. <strong>Let agy search too</strong> (Settings › Memory and
+web) shows once you have an agy provider.</p>
+<p>agy works as the other CLIs do in most things:</p>
+<ul>
+<li>It <a href="#going-on-from-the-last-turn">goes on from its last answer</a>, run either way.</li>
+<li>Run <strong>Native</strong> it reads a word you send while it works in the same answer, and a
+  <a href="../../use/talk-while-agents-work/#commands-in-the-background">long command</a> goes on after its answer. Both need a recent
+  agy: the word, and going on from the last answer, 1.6.2 or newer.</li>
+<li>A model that agy lists once for each level is offered once, and you choose the
+  <a href="../../agents/roles/#how-hard-it-thinks">level</a> as for any model: Low, Medium, High or Xhigh. A name with its level that you
+  saved before keeps working, at that level.</li>
+</ul>
+<p>What stays different is under <a href="../../reference/known-limits/#agy">Known limits</a>.</p>
+<h2 id="going-on-from-the-last-turn">Going on from the last answer<a class="headerlink" href="#going-on-from-the-last-turn" title="Permanent link">&para;</a></h2>
+<p>Claude Code, Codex, Copilot and agy keep one session for a <a href="../../memory/#topics">topic</a>: each answer goes on in it and is
+sent only what is new. This holds run <strong>Native</strong> or as <strong>One session per agent</strong>, on either sign-in.</p>
+<ul>
+<li><strong>A new session starts</strong> with <strong>New topic</strong>, or when the model, folder, permission level, role setup or <strong>How it runs</strong>
+  changes. If the CLI cannot go on in the old one, it starts a new one, is sent the whole chat, and the record says so.</li>
+<li><strong>The CLI compacts its session itself</strong> when its window is nearly full. After that it knows the earlier messages only
+  from its own summary, and details can be lost. <strong>Summarise a long context at (%)</strong> does not apply to it. For agy this
+  was not measured.</li>
+<li><strong>Put a rule that must last</strong> in the project's <code>AGENTS.md</code>.</li>
+<li><strong>Press New topic for other work.</strong> It starts fresh, and costs less.</li>
+<li><strong>An answer that an agent's report wakes is a full run of the CLI on your plan</strong>
+  (<a href="../../use/talk-while-agents-work/#agents-in-the-background">Agents in the background</a>).</li>
+</ul>
+<p>Claude Code run <strong>One run per model step</strong>, and Claude Code or Codex on a model server of your own start each answer anew
+and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past <strong>Summarise a long context at
+(%)</strong> of the window set on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so
+set one on its role. One run per model step is never summarised: each step is sent a trimmed history.</p>
+<p><strong>When the context fills during an answer</strong>, and the Orchestrator was working alone, KOLONİ summarises its earlier work
+and starts the answer again, once, with a line in the chat. <strong>Stop</strong> stops that too. If it fills again, start a <strong>New
+topic</strong> or set a smaller context window on the role. In these cases nothing is started again:</p>
+<ul>
+<li>The Orchestrator had opened sub-agents. KOLONİ summarises after the failure: send your message again.</li>
+<li>One message is larger than its model takes. Send a shorter one, or use a model with a larger window.</li>
+<li>It was a plan's answer or a To-do task's.</li>
+<li>KOLONİ did not know the CLI's words for a full context. It knows Copilot's and Codex's, not Claude Code's or agy's.
+  Start a <strong>New topic</strong> and send the message again.</li>
+</ul>
+<details class="note">
+<summary>What was measured</summary>
+<ul>
+<li>On 22 Dec 2026 Claude Code (haiku), Codex and Copilot went on in one session over several answers, run either way.
+  Claude Code (either way) and Codex (as a session) did so past their own compaction and still knew the first
+  message's word and rule. Codex no longer knew details of files it had read. Copilot past its compaction is not
+  measured. A Codex thread grew to 166,000 of its 258,400 tokens without compacting.</li>
+<li>On 26 Dec 2026 agy 1.6.2 and 1.6.4 went on in their conversation in a new run and remembered it, on 1.6.2 with 11,276 of 15,916 input
+  tokens from the cache. How it shortens a conversation that fills its window is not measured.</li>
+<li>By Copilot's price list of 22 Dec 2026, some models cost more per token once a prompt passes a size:
+  claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as much for input past 272,000.
+  claude-sonnet-5.6 costs the same throughout.</li>
+<li>Copilot took 272,000 tokens of prompt for gpt-6-luna on the default context, where the catalogue says 1,050,000.
+  Run Native, Copilot says its own window and the agent keeps it where the role sets none. As a session, set the
+  role's window to what your context tier takes.</li>
+<li>One of Copilot's wordings for a full context was seen live (CLI 1.0.107). The others, and Codex's (0.179.0), were
+  read in their programs.</li>
+<li>The chat KOLONİ sends leaves out older tool outputs past about 240,000 characters, so only a chat with very long
+  messages reaches the summary.</li>
+</ul>
+</details>
+<p>How full the context is shows in the top bar and in the agent's details
+(<a href="../../money/usage/#what-each-cli-says">What each CLI says</a>).</p>
+<h2 id="plan-meters">Plan meters<a class="headerlink" href="#plan-meters" title="Permanent link">&para;</a></h2>
+<p>The provider's card and its <strong>Limits</strong> tab show what is left of your plan. <strong>Read now</strong> reads it again; for Claude Code
+that is one short request on your plan. See <a href="../../money/usage/#plan-meters">Plan meters</a>.</p>
+<p>For Claude Code, the <strong>Limits</strong> tab also offers <strong>Keep it fresh from your Claude Code sessions</strong>: a status line you add
+to your own Claude Code settings, so that your sessions report what is left. Its command carries a key of its own, and
+KOLONİ takes a reading only with that key and only from this machine. The key is on the command line, so another program
+on this machine can read it and send a reading too. KOLONİ refuses a reading that cannot be true, a newer reading of its
+own replaces it, and no reading holds Full auto's judge back (<a href="../../security/model/">Security model</a>).</p>
+<h2 id="qoder-is-no-longer-supported">Qoder is no longer supported<a class="headerlink" href="#qoder-is-no-longer-supported" title="Permanent link">&para;</a></h2>
+<p>KOLONİ does not run Qoder. A Qoder provider you added before stays on the Models page, switched off for good. A chat or
+role that still names it fails and says why. To clear it up:</p>
+<ol>
+<li>Pick another model for the chats and roles that used it.</li>
+<li>If it was your default provider, the first on the page, make another one the default. If it is your only provider, add
+   another first: the last one cannot be deleted.</li>
+<li>Open it and press <strong>Delete provider</strong>.</li>
+</ol>
+<p>See <a href="../../reference/cli/">CLIs</a> for what has been measured of each CLI.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Murat H. Unsal · AGPL-3.0-or-later
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      
+      
+    
+  </body>
+</html>

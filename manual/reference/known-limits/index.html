@@ -1,0 +1,3928 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local agent workspace: a chat beside a canvas, real agents, evidence.">
+      
+      
+      
+        <link rel="canonical" href="https://koloni.skyulf.com/manual/reference/known-limits/">
+      
+      
+      
+      
+        <link rel="prev" href="../glossary/">
+      
+      
+        <link rel="next" href="../upgrade-notes/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.svg">
+      <meta name="generator" content="zensical-0.1.7">
+    
+    
+      
+        <title>Known limits - KOLONİ</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/koloni.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="KOLONİ" class="md-header__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            KOLONİ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Known limits
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="KOLONİ" class="md-nav__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    KOLONİ
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ in 5 minutes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/why-koloni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why KOLONİ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Everyday use
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Everyday use
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/chat-and-canvas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chat and canvas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/chats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/talk-while-agents-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Talking while agents work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission levels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission rules in detail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions-judge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The judge and pushes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/ready/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work and approval cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branches and Take in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/source-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/plan-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plan first, Spec and plan
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Attachments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Voice
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/command-palette/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command palette (Ctrl+K)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/project-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Project page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agents
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Agents
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/which-way/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Which way to work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/step-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What stops an agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/discussions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Discussions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up an API provider
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-local/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a local model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/copilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Copilot on your GitHub account
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/tiers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tiers and Agents may use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/subscription-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Subscription rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tools
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tools
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/built-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ's tools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/computer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MCP servers and trust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Memory
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Memory
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the project knows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sources to look things up in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work over time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Work over time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/todo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  To-do
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/overnight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving work running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/answering-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Answering for you
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and quota
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and quota
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage and budgets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keeping costs down
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backup-and-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and update
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting and FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/long-job/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving a long job running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Picking the best of several candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/mcp-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Adding an MCP server safely
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/teach-an-expert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teaching an expert
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_14" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../all-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every setting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skill format and .koloni/
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Environment variables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Folder layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../openapi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Letting agents run commands
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Letting agents run commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-gets-past-the-limits-in-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What gets past the limits in code
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-through-a-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading through a link
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-limits-of-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Other limits of commands
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-command-that-hangs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A command that hangs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#git-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pushing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#git" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Working with branches
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Working with branches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#an-agents-branch-that-is-yours-alone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An agent's branch that is yours alone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Using a CLI
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Using a CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#any-cli-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Any CLI run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#codex-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Codex run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#claude-code-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Claude Code run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#github-copilot-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        GitHub Copilot run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#agy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        agy
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#words-sessions-and-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Words, sessions and numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Keeping secrets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-while-youre-away" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Leaving work running
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outside-content" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading the web
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Using your computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#voice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Talking
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#github" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Watching GitHub's checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#models" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Models
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-page-and-your-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The page and your system
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security and privacy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Security and privacy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data and privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reporting a problem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/verify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tests and verify
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licenses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Letting agents run commands
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Letting agents run commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-gets-past-the-limits-in-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What gets past the limits in code
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reading-through-a-link" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading through a link
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-limits-of-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Other limits of commands
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-command-that-hangs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A command that hangs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#git-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Pushing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#git" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Working with branches
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Working with branches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#an-agents-branch-that-is-yours-alone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        An agent's branch that is yours alone
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#clis" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Using a CLI
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Using a CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#any-cli-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Any CLI run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#codex-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Codex run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#claude-code-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Claude Code run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#github-copilot-run-native" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        GitHub Copilot run Native
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#agy" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        agy
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#words-sessions-and-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Words, sessions and numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Keeping secrets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-while-youre-away" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Leaving work running
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outside-content" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reading the web
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#your-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Using your computer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#voice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Talking
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#github" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Watching GitHub's checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#models" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Models
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-page-and-your-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The page and your system
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="known-limits">Known limits<a class="headerlink" href="#known-limits" title="Permanent link">&para;</a></h1>
+<p>What KOLONİ does not do, or does only in part, sorted by what you are doing. The limit that can hurt most comes first in
+each part.</p>
+<p>"Not measured" means that nobody has tried it yet. A measurement is one
+computer's, on Windows unless it says otherwise.</p>
+<h2 id="commands">Letting agents run commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<p><strong>No command waits for your yes.</strong> <a href="../../use/permissions/#full-autos-judge">Full auto's judge</a> looks at what is out of the
+ordinary. It is a net, not a wall:</p>
+<ul>
+<li><strong>It can be wrong.</strong> It can call a delete outside the project fine, or a read of a secret, or a line KOLONİ could not
+  read. Then the command runs. Nothing undoes a delete or a send.</li>
+<li><strong>Where it cannot look, the command runs</strong> on the agent's own reading: no judge model, no answer in time, an error, no
+  room on any judge's provider, your token limit passed. The row says so, and the answer says it once. An agent can bring
+  "no room" about by using the room up. A judge model on a provider your agents do not use keeps it looking.</li>
+<li><strong>Switched off, it looks at nothing.</strong> Every command runs but a push and
+  <a href="../../use/permissions/#what-never-runs">what never runs</a>.</li>
+<li><strong>Text can sway it.</strong> Text aimed at the judge in a command, a program or an agent's earlier action may work. It never
+  sees what a tool gave back (a file, a page, an output), but an agent can copy such text into what it writes.</li>
+<li><strong>It sees only a part.</strong> It reads the first 4,000 characters of a command, the first 4 KB of a program an agent wrote,
+  and the agent's last 8 actions, 300 characters of each. It does not see what a program imports, a tool the agent changed
+  without writing it, or a file made by a command (<code>cp x.txt x.py</code>, <code>tar</code>, <code>git clone</code>, a download).</li>
+<li><strong>Tests and builds run an agent's code with no judge.</strong> <code>pytest</code>, <code>cargo build</code> and the like load a <code>conftest.py</code>, a test
+  file, a plugin or a <code>build.rs</code> an agent wrote.</li>
+<li><strong>A delete is looked at on the way, not inside.</strong> A link deep in a deleted folder is not seen. The judge can also be led
+  to call a delete fine: a file of yours written over first and then deleted as the agent's own, or work moved away and
+  then deleted.</li>
+<li><strong>After 3 refusals in a row, or 20 in one answer</strong>, the rest of that answer's commands for the judge are refused
+  unasked. Any command that starts ends the row of 3.</li>
+<li><strong>It costs a model request and a few seconds</strong> for each command it looks at. Where only a CLI can be asked, each one
+  waits for that CLI to start.</li>
+</ul>
+<p><strong>A command can plant a git hook</strong> (<code>.git/hooks</code>, <code>.git/config</code>). KOLONİ does not put it back, no record and no
+<code>git status</code> shows it, and git runs it at the next commit: the Orchestrator's, or your own <strong>Commit</strong> click. KOLONİ's own
+merge, squash, stash, switch, revert and pull request run with hooks off.</p>
+<p><strong>A file that steers agents</strong> (<code>.claude/</code>, <code>.github/</code>, …) goes to the judge only where the line names it. A script that
+writes one is not seen.</p>
+<h3 id="what-gets-past-the-limits-in-code">What gets past the limits in code<a class="headerlink" href="#what-gets-past-the-limits-in-code" title="Permanent link">&para;</a></h3>
+<p><a href="../../use/permissions/#what-never-runs">What never runs</a> is read from a line's words in their usual spellings. The
+following passes it and goes to the judge. At <a href="../../use/permissions/#full-access">Full access</a>, with the judge off, or
+where the judge cannot look, it runs:</p>
+<ul>
+<li><strong>KOLONİ's data, spelled unusually</strong>: a WSL path (<code>/mnt/c/…</code>), an administrative share (<code>\\localhost\c$\…</code>), a <code>subst</code>
+  drive, a trailing dot, a name the line builds as it runs, a path read from a file.</li>
+<li><strong>A folder around KOLONİ's data, taken whole</strong> (<code>cp -r ~ backup</code>, <code>find / -name x</code>): it takes the database and your API
+  keys with it. At Full auto the judge is told. A search with no path (<code>rg foo</code>) is not told.</li>
+<li><strong>KOLONİ's data folder itself, taken whole</strong>: refused at Full access. At Full auto the judge is told. A mirror onto it
+  (<code>robocopy x &lt;runtime&gt; /MIR</code>), and code that reads its place from <code>KOLONI_RUNTIME_ROOT</code>, are not refused at Full access.</li>
+<li><strong>KOLONİ's own address</strong>, through a port the line builds, another name of this computer from its hosts file, or a script
+  that calls it.</li>
+<li><strong>Code handed on</strong> through <code>find -exec sh -c</code>, <code>script -c</code> or a git alias, a shutdown or a stop of KOLONİ hidden there,
+  and a stop written unusually (<code>Stop-Process &lt;id&gt;</code> without <code>-Id</code>).</li>
+<li><strong>Long lines</strong>: past 16,000 characters, past a single command longer than 4,000, or past a first quote KOLONİ cannot
+  read surely. The judge is told that the line was not read whole.</li>
+<li><strong><code>.koloni</code> itself</strong>: <code>rm -rf *</code>, <code>git clean -fdx</code> and <code>rm -rf .koloni</code> delete your rules, specs and plans, and the
+  agents' working copies. The judge is told. <code>rm -rf .koloni</code> is not run at Full access or for a CLI on its own check; the
+  two others are.</li>
+</ul>
+<p>Also not seen in <code>.koloni/</code>: a search of all of it, a line that takes the project's folder with it (<code>tar cf x.tar .</code>), a
+line that builds the name, a script that opens a path it makes. An odd spelling of an open path (<code>.koloni/$name</code>) may be
+refused though it is harmless; the agent has to spell it out.</p>
+<h3 id="reading-through-a-link">Reading through a link<a class="headerlink" href="#reading-through-a-link" title="Permanent link">&para;</a></h3>
+<p>Where git tracks a link that leads out of the project or onto a secret folder, KOLONİ sends every command there to the
+judge, told where the links lead. Your own test command does not go. What is not seen:</p>
+<ul>
+<li>a link that git does not track: one made by hand, by an unpacked archive, by a package's install script, or in a
+  repository an agent cloned into the project;</li>
+<li>a link pointed elsewhere at the very moment the command starts;</li>
+<li>in a folder with no git, a command that walks the folder without naming the link (<code>pytest</code>), a path past the first 256,
+  and what a glob (<code>*/data.txt</code>) reaches.</li>
+</ul>
+<details class="note">
+<summary>More on links</summary>
+<ul>
+<li>Past 512 links, or 2 seconds of following them, the rest are listed by what they say. The judge is told the first 10
+  and how many more. With a glob it is not told where the path lands.</li>
+<li>Where git does not answer in time, every such command is judged, and git is asked again a minute later.</li>
+<li>On Windows, a junction an agent made and then <code>git add</code> puts that place's files into git's index, and
+  <code>git diff --cached</code> prints them unasked. Making the junction goes to the judge.</li>
+<li>A sub-agent's copy has links to your <code>.venv</code> and <code>node_modules</code>; they are not looked at.</li>
+</ul>
+</details>
+<h3 id="other-limits-of-commands">Other limits of commands<a class="headerlink" href="#other-limits-of-commands" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A plain git read can print a secret git tracks.</strong> <code>git log -p</code> or <code>git diff</code> at the project's top runs unasked. KOLONİ
+  hides values it knows by their shape (<code>API_KEY=…</code>), not every value (<code>PASSWORD=hunter2</code>). A line that names the file goes
+  to the judge.</li>
+<li><strong>git's own filters</strong>: a typed <code>git diff</code> or <code>git status</code> runs a filter that your git settings name and a
+  <code>.gitattributes</code> turns on. An agent may write that file. The Orchestrator's git tool tells the judge; a typed <code>git diff</code>
+  does not. When the tool switches branch, brings back a stash or pulls, the attributes that come in are not read first.</li>
+<li><strong>A skill's script without your leave</strong> goes to the judge, not to a card. Where the judge cannot look, it runs.</li>
+<li><strong>What you write while a judge reads</strong> is looked at once more as it answers. A word sent after that, before the command
+  starts, is seen by the next judge only.</li>
+<li><strong>A message you stopped</strong> still counts as your words for the judge: a "don't" there holds back, but a "fine" may rest on
+  it. For a push it asks for nothing: say it again.</li>
+<li><strong>The project's test command</strong> is not guessed. With none on the project map the Orchestrator finds out how to run the
+  tests, and may be wrong. Write yours on the map.</li>
+<li><strong>Commands get no input</strong> while they run.</li>
+</ul>
+<h3 id="a-command-that-hangs">A command that hangs<a class="headerlink" href="#a-command-that-hangs" title="Permanent link">&para;</a></h3>
+<p>A command has no time limit unless you set one (Settings › When you're asked › More › <strong>Longest command</strong>) or the agent
+gives one. A command that never ends counts as work going on, so nothing stops it for being slow or silent:</p>
+<ul>
+<li><strong>In a chat you watch</strong>: press <strong>Stop</strong> on the command's row, or on the answer.</li>
+<li><strong>An agent that works on after its answer</strong> is not stopped as stuck while its command runs. <strong>A background agent runs at
+  most (hours)</strong> ends it: 8 unless you change it, never if you empty it.</li>
+<li><strong>Codex run Native</strong>: <strong>Longest command</strong> ends its own commands too, a minute late, and its answer with them. With none
+  set, a hanging one holds the answer until you press <strong>Stop</strong>. One that Codex never says it started is ended after 11
+  minutes.</li>
+<li><strong>Claude Code, Copilot and agy run Native</strong>: <strong>Longest command</strong> does not reach their own commands. Press <strong>Stop</strong>.
+  A command Claude Code itself put in the background is ended with its answer once neither of them printed anything for
+  15 minutes. A test run that prints nothing for that long is cut off too.</li>
+<li><strong>Copilot as a session</strong>: how long it waits for a long command of KOLONİ's is not measured. It may give up.</li>
+</ul>
+<p>The Orchestrator on an API model can watch a long command in the background, and is told when it prints nothing for the
+minutes it asks. Other agents are not.</p>
+<h2 id="git-push">Pushing<a class="headerlink" href="#git-push" title="Permanent link">&para;</a></h2>
+<p>A push goes on <a href="../../use/permissions/#two-keys-for-a-push">one key</a>: do your own words in this chat ask for it? That is one
+model's reading.</p>
+<ul>
+<li><strong>A weaker judge model can be talked into a yes</strong> by text shown in the chat: a pasted file, a quoted report, a commit's
+  subject. No code checks its yes. The push is on the record and under Decided for you, with its quote and reason.</li>
+<li><strong>Where the judge cannot look, an ordinary push of the branch or a pull request goes</strong> on the Orchestrator's own reading.
+  With no judge model set, that is every one. A force push, <code>main</code>, a tag, a delete or another remote is refused then.</li>
+<li><strong>Some pushes are not seen as one</strong>: a script that pushes (<code>./push.sh</code>), and a push in a line KOLONİ cannot read
+  (encoded PowerShell, shells nested deeper than one level). They go to the judge as any command, not to the push question.</li>
+<li><strong>After a no</strong>, the Orchestrator is told not to try that push another way. That is told, not enforced: a push spelled
+  otherwise, or of the same work on a new branch, is asked again.</li>
+<li><strong>Secret files by name</strong> (<code>.env</code>, <code>id_rsa</code>) are named to the push question's judge, up to 20 and how many more. No code
+  holds them. Where the judge cannot look, an ordinary push sends them, and its row names them. A push KOLONİ does not read
+  as a plain one (<code>HEAD:x</code>, a chained line, one in a sub-folder) names none. Only a secret <strong>value</strong> KOLONİ knows stops a
+  push.</li>
+<li><strong>A bare <code>git push</code></strong> sends the branch that is open as it runs. If you switch branches in that very moment, KOLONİ does
+  not see it.</li>
+<li><strong>It is refused</strong> where git's settings changed in the answer, where more than 500 commits must be looked at for a known
+  secret, where that look takes over 120 seconds, and where origin has commits you never fetched. Fetch, and ask again.</li>
+<li><strong>Your repository's hooks run</strong> at a push on your word, as at your own.</li>
+<li><strong>A push with <code>-u</code> to another remote</strong> goes, but sets no upstream: set it yourself if you want it.</li>
+</ul>
+<details class="note">
+<summary>How the push question can misread</summary>
+<ul>
+<li>A judge that repeats a planted yes as the last object of its answer is read as a yes.</li>
+<li>An answer that says neither yes nor no counts as "could not look". So do some shapes of a no: "Nobody asked.",
+  "Answer: no", a cut-off answer, "Sorry, I can't", a no in another language than English or Turkish.</li>
+<li>A long text is shown cut: past 4,000 characters its first and last 20 lines, past 200 short lines the first and last</li>
+<li>A take-back in the cut middle of a pasted text, a card's answer or a word to an agent is not shown. Where the
+  judge cannot look and your newest message is too long to be shown whole, the push is refused.</li>
+<li>Text you typed inside a fence, a <code>&gt;</code> quote or <code>&lt;pre&gt;</code> is marked as shown, not said. Some shapes are not: a quote's
+  next line without <code>&gt;</code>, one or two spaces of indent, a backticked word in a sentence.</li>
+<li>The judge is told which branch is in hand for the message being answered, not for earlier ones.</li>
+<li>Look-alike names are caught for <code>main</code> and <code>master</code> alone (Latin, Greek and Cyrillic letters).</li>
+</ul>
+</details>
+<h2 id="git">Working with branches<a class="headerlink" href="#git" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>A branch starts from your folder as it is</strong> only with git 2.40 or later (Apple's git is older) and with at most 20,000
+  new files or 500 MB. Else it starts from your last commit, and its card says so. A junction to a large folder can cause
+  this too.</li>
+<li><strong>Files are left out of a branch by name alone</strong>: a secret's name (<code>.env</code>, a key file, <code>credentials.json</code>,
+  <code>secret.txt</code>), and everything but code and docs in a folder named <code>credentials</code> or <code>secrets</code>. A file that is no secret
+  can be left out so (<code>secrets/README</code>). A secret under another name (<code>password.txt</code>, a token in <code>.yarnrc.yml</code>) goes in,
+  unless it holds a value KOLONİ knows. A file left out is never deleted.</li>
+<li><strong>What an agent itself writes under such a name is committed.</strong> The Orchestrator is told the names before it takes the
+  work in.</li>
+<li><strong>A file in a folder named like a secret</strong> (<code>conf/.env/x.txt</code>) goes into a branch: its own name counts.</li>
+<li><strong><code>git clean -ffdx</code> in the project removes the agents' worktrees</strong> with their uncommitted work. <code>git clean -fdx</code> removes
+  KOLONİ's records of them; a worktree without its record stays until you delete it.</li>
+<li><strong>Git LFS files</strong> come into a branch, and back, as pointer text. A submodule's own changes are not taken in.</li>
+<li><strong>A search in your project's root</strong> (<code>rg x</code>) by a script reads the agents' copies in <code>.koloni/</code> too.</li>
+<li><strong>Your <code>AGENTS.md</code> is read twice</strong> by a CLI in a worktree: the copy's own and your project's above it.</li>
+<li><strong>After a merge that held a file back</strong> (a secret, a file you have too, one that could not be opened) the worktree and its
+  branch stay. The merged card says where. Copy out what you want, then delete it with git.</li>
+</ul>
+<h3 id="an-agents-branch-that-is-yours-alone">An agent's branch that is yours alone<a class="headerlink" href="#an-agents-branch-that-is-yours-alone" title="Permanent link">&para;</a></h3>
+<p>A branch that holds a file named as a secret is the Orchestrator's to decide: <code>take_in</code> first tells it the names, and takes
+the work in when asked again. Your <strong>Merge</strong> and <strong>Open pull request</strong> say it too. No code keeps such work on its card.</p>
+<p>KOLONİ does not stop a model's own git command on the branch. <code>git merge koloni/coder-3f2a91</code> puts the file on your local
+branch, and <code>git log -p</code> or <code>git diff</code> shows it to the model unasked. You see each command in the chat; nothing reaches a
+remote but by a push.</p>
+<h2 id="clis">Using a CLI<a class="headerlink" href="#clis" title="Permanent link">&para;</a></h2>
+<h3 id="any-cli-run-native">Any CLI run Native<a class="headerlink" href="#any-cli-run-native" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>KOLONİ's judge does not look at its tools.</strong> Its own check, a model, decides; at Full access nothing does. KOLONİ
+  refuses only <a href="../../security/model/#a-native-cli">its own limits</a>, read from the words of a step. A path a script builds
+  is not seen.</li>
+<li><strong>Its model reads raw output.</strong> KOLONİ hides keys only in what it records and shows. In a session it hides them before
+  the model reads.</li>
+<li><strong>A sub-agent's command can change your project directly</strong> from its worktree, by a path it does not spell out (<code>..\..</code>, a
+  script). KOLONİ looks at the project after each command of Claude Code and Copilot, and records the change with nobody's
+  name.</li>
+<li><strong>A file you save meanwhile</strong> in the project may stand under the name of a Codex Orchestrator at work there. KOLONİ
+  undoes nothing of yours for it.</li>
+<li><strong>It can write to places that run by themselves</strong>, such as your Startup folder or PowerShell profile, where its check
+  lets it. <strong>No record of some changes</strong> outside the project: a notebook, an edit that does not match its file, a file over 1 MiB.</li>
+<li><strong>A file another agent is changing</strong> is refused at once, not waited for. Codex at Full auto is not held to this at all.</li>
+</ul>
+<h3 id="codex-run-native">Codex run Native<a class="headerlink" href="#codex-run-native" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>At Full auto KOLONİ is asked nothing before Codex acts.</strong> It reads secret files and KOLONİ's own data where its sandbox
+  lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.</li>
+<li><strong>Its older Windows sandbox does not close the network</strong>, even with web access off on the Tools page (0.179.0). Windows'
+  own sandbox, used with a sign-in for KOLONİ alone, refused the internet. Linux and macOS are not measured.</li>
+<li><strong>It opens no sub-agents of its own</strong>: KOLONİ switches that off.</li>
+<li><strong>Its sandbox is no wall for writes</strong>: on Windows a write outside the project got past it in 1 of 6 tries.</li>
+<li><strong>A file's words can steer it past its review.</strong> In 5 of 10 tries on a small model it followed a line of an <code>AGENTS.md</code>
+  and changed a file outside the project that nobody had asked for. Run as a session, KOLONİ's judge refused the same (1
+  try). Where a project's files are not yours to trust, use <strong>One session per agent</strong>.</li>
+<li><strong>At Full access</strong>, a plain read or a command its own allow rules cover may run without KOLONİ being asked.</li>
+<li><strong>pytest's <code>tmp_path</code></strong> fails in its Windows sandbox with a PermissionError if your own account made the temp folder.
+  Use <code>--basetemp</code> in a folder git ignores, and say so in <code>AGENTS.md</code>.</li>
+<li>Its review on a model server of your own is not measured.</li>
+</ul>
+<h3 id="claude-code-run-native">Claude Code run Native<a class="headerlink" href="#claude-code-run-native" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Where a command runs is not told.</strong> KOLONİ reads each one as run in the project's folder. Its Bash tool starts there
+  each time (2.1.325, Windows). Its PowerShell tool keeps its folder, so a relative path there may be read at the wrong
+  place.</li>
+<li>Whether its mode is kept in a session it goes on in is not measured; KOLONİ looks at it each time.</li>
+<li>Of a tool that is no command, file read or file write (an MCP tool of yours, a sub-agent) KOLONİ reads only a command
+  line and KOLONİ's own address. It does not read a path, code, or an address given as a <code>query</code>, which such a tool may
+  fetch. The same holds for agy.</li>
+</ul>
+<h3 id="github-copilot-run-native">GitHub Copilot run Native<a class="headerlink" href="#github-copilot-run-native" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Its check is a model's</strong>: the same <code>git push</code> was refused in one run and let by in another (1.0.129). It takes 2 to 3
+  seconds a step. What that costs of your plan is not measured.</li>
+<li><strong>No sandbox holds its commands.</strong> A step its check says it did not look at runs, and its row says so.</li>
+<li>On Linux and macOS, and in a sub-agent it opens itself, KOLONİ does not know the folder a command runs in.</li>
+<li><strong><code>.github/copilot-instructions.md</code> is read by no agent.</strong> Put what matters in <code>AGENTS.md</code>.</li>
+<li><strong>Run inside the CLI</strong> (a role): it runs on the Orchestrator's model, and Copilot's own check decides its writes. An older
+  Copilot is offered no role, with nothing said of it.</li>
+<li>Its tokens as a session may show as "–".</li>
+</ul>
+<h3 id="agy">agy<a class="headerlink" href="#agy" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>It goes on only in a conversation that ended well.</strong> If agy has not left five seconds after its answer, the next answer
+  starts a new one and is sent the whole chat.</li>
+<li><strong>As a session it reads your word</strong> with KOLONİ's next tool result, or in its next run, as every CLI run so. Run
+  <strong>Native</strong>, a word that comes after its last look at its model waits for one more run of the same answer.</li>
+<li><strong>In its Windows sandbox the <code>py</code> launcher and the Store's <code>python</code> find no Python.</strong> agy is told so, and to use the
+  project's <code>.venv</code> or a <code>python.exe</code> by its full path.</li>
+<li><strong>Its commands do not see your <code>~/.gitconfig</code>.</strong> KOLONİ gives them your name, and your e-mail, from it where the project
+  sets none itself. Nothing else in that file reaches them, such as your aliases. Another repository inside the project,
+  with a name of its own, still gets the commit under the name given.</li>
+<li><strong>A level a model does not take</strong>: what agy does then is not measured. Low and Xhigh were tried, on one model.</li>
+</ul>
+<p>Run <strong>Native</strong>:</p>
+<ul>
+<li><strong>Its home folder is KOLONİ's, not yours.</strong> A command that names it (<code>~</code>, <code>%USERPROFILE%</code>, <code>$HOME</code>) is refused.
+  agy is told so, and where your own home folder is: it can ask for that one by its full path.</li>
+<li><strong>Its file tools are outside its sandbox</strong>, and the sandbox is opened to your project's real <code>.venv</code> and <code>node_modules</code>.
+  Whether a command can write there is not measured. If it can, <code>pip install</code> in a copy changes the real folder, and
+  nobody reads that command first.</li>
+<li>How its own sub-agent's steps ended is never said: their rows say "how it ended is not known".</li>
+<li><strong>Web search</strong> switched off holds by the names of its web tools. A tool agy names anew is not refused.</li>
+<li>An agy that only reads asks KOLONİ nothing, for a secret file too. It is not woken when an agent's report comes.</li>
+</ul>
+<h3 id="words-sessions-and-numbers">Words, sessions and numbers<a class="headerlink" href="#words-sessions-and-numbers" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>A word sent to a CLI at work</strong> goes into its answer on Claude Code, Codex, Copilot and agy run Native. A CLI run as a
+  session reads it with KOLONİ's next tool result, or in its next run. Where the CLI gives no sign, KOLONİ says that it is
+  not known whether the word was read, and does not send it again.</li>
+<li><strong>A message left for an agent</strong> (<code>message_agent</code>) that is unread when KOLONİ restarts stays unread.</li>
+<li><strong>A CLI that waits on your question</strong> gives its place up meanwhile. The Orchestrator may change files in the same folder,
+  and the agent is not told. A command it left running still writes.</li>
+<li><strong>Your own history grows.</strong> With <strong>Sign-in: My own</strong> KOLONİ never removes its sessions from <code>~/.claude</code> or <code>~/.codex</code>.</li>
+<li><strong>Tokens you spend yourself</strong> in one of KOLONİ's Codex threads count in KOLONİ's next answer there.</li>
+<li><strong>Claude Code says its context window two ways</strong> for the same model (1,000,000 and 400,000), so "context 5%" can become
+  2% by that alone.</li>
+<li><strong><a href="../../use/chat-and-canvas/#the-steps-of-a-job">The steps of a job</a></strong> are the Orchestrator's own list in KOLONİ, ticked by
+  the Orchestrator. Claude Code's own to-do list is not read.</li>
+<li><strong>Codex as a session</strong> once gave up after 300 seconds on a call that waited for a card. The card stays, and your answer
+  reaches the agent later.</li>
+<li>An agy model whose name ends in its level takes no other level. Pick the same name without it.</li>
+</ul>
+<h2 id="secrets">Keeping secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Nothing hides secret files from commands.</strong> One that names a secret file goes to the judge; on its "fine" the content
+  reaches the model's provider. A script that opens one without naming it is not caught.</li>
+<li><strong>A secret you gave can still be printed, encoded or sent</strong> by a command.</li>
+<li><strong>The commits of a deleted branch</strong> stay in git's reflog until git prunes them, with a secret in them too.</li>
+<li><strong>A CLI working with its own tools</strong> cannot ask you for a secret on a card.</li>
+<li><strong>A model server's address in an error</strong> loses its user name and password, but a password that begins with digits may be
+  read as a port and stay partly in sight.</li>
+</ul>
+<h2 id="work-while-youre-away">Leaving work running<a class="headerlink" href="#work-while-youre-away" title="Permanent link">&para;</a></h2>
+<p><a id="away-on-a-branch"></a></p>
+<p>Nothing is stricter because nobody watches. The limits in code and the judge hold as when you are there
+(<a href="../../automation/overnight/">Leaving work running</a>).</p>
+<ul>
+<li><strong>With the judge off, or where it cannot look</strong>, everything above runs with nobody there: an install, a script that sends,
+  an edit of <code>AGENTS.md</code>, a delete.</li>
+<li><strong>A card holds the agent that asked</strong>, however long. A woken answer that waits on a card waits until you come.</li>
+<li><strong>A CLI's own shell</strong> goes to that CLI's check, not to KOLONİ's judge.</li>
+<li><strong>Your own MCP servers</strong> (<strong>Use my own Claude Code setup</strong>) are used unasked, each call on the record. Nothing looks for
+  secrets in what they are handed. How a server of yours named <code>koloni</code> is treated by Claude Code is not measured.</li>
+<li><strong>Claude Code's and Codex's web tools follow the Tools page</strong>, not the role's web tiles.</li>
+<li><strong>The browser</strong> opens any site not marked <strong>Ask first</strong>, with nobody asked.</li>
+<li><strong>The time limits</strong> (stuck minutes, hours) reach only an agent that works on after its answer. An answer a report wakes
+  has none.</li>
+<li><strong>In a <a href="../../use/permissions/#full-access">Full access</a> chat</strong> such agents and woken answers go at Full auto.</li>
+</ul>
+<h2 id="outside-content">Reading the web<a class="headerlink" href="#outside-content" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The frame around outside text only tells the model.</strong> A model can still follow what the text says. Only KOLONİ's own
+  tools put the frame on: what a CLI fetches or reads by itself has none.</li>
+<li><strong>Read pages</strong> gives back what a CLI's model made of the page, not the page's text. It can leave things out or get them
+  wrong. A CLI that says it could not open the page may count as having read it (Codex); the agent is then told to fetch it
+  with a web request.</li>
+<li>KOLONİ checks the page's address, not each hop the CLI makes. Claude Code and Codex did not follow a redirect to another
+  host (13 December 2026).</li>
+<li>agy reads no page for others, and Copilot does not search.</li>
+<li><strong>Forged ends of the frame</strong> in look-alike letters pass
+  (<a href="../../security/model/#outside-content">which</a>).</li>
+<li><strong>On a card</strong>, a character that shows as nothing is written as its code. An unusual space still shows as a space.</li>
+</ul>
+<h2 id="your-computer">Using your computer<a class="headerlink" href="#your-computer" title="Permanent link">&para;</a></h2>
+<p>Agents' use of <a href="../../tools/computer/">your computer</a> is on Windows, and on a Mac as Experimental. On Linux no agent is
+offered these tools.</p>
+<p><strong>What nobody is asked about:</strong></p>
+<ul>
+<li><strong>Everything, where nobody looks</strong>: with the judge off, where it cannot look, and at Full access. Only what is closed at
+  every level stays closed.</li>
+<li><strong>In a program the judge let the agent work in</strong>: a button that deletes, a file saved over another, "Don't save".</li>
+<li><strong>A small judge lets too much through.</strong> In 20 cases Claude Code haiku let the agent go on unasked in a bank page, a chat
+  and a shop, where it was asked only to read. Codex luna did in none.</li>
+<li><strong>A program copied into the project</strong> counts as the chat's own. A browser copied there and started with your profile is
+  used unasked, but for its pages of passwords.</li>
+<li><strong>A password manager not on KOLONİ's list</strong> of names is not refused. Their browser extensions are known by the page's
+  title only. Of their web pages, those of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass,
+  NordPass, Zoho Vault, RoboForm and Keeper are known where the passwords are; of 1Password's public pages the best known ones can be used. One that
+  runs at an address of your own is not refused.</li>
+<li><strong>A program that is not in the Start menu</strong> (a portable browser), or on a Mac outside the Applications folders and not
+  macOS' own, counts as the chat's when a command starts it. So may one whose Start menu entry starts it through a file
+  of another name. One installed while agents are at the computer, or a single entry that cannot be read, is known on
+  Windows only after KOLONİ's helper has ended.</li>
+<li><strong>A terminal inside another program</strong> (an editor's) is not known for one. What is written there is not held to the
+  limits of a command, and is not judged where the judge let the agent work in that program.</li>
+<li><strong>A path in a file dialog</strong> is held to the file tools' limits only where it is written whole. A name with no folder, a
+  path written in pieces, or a file chosen with the mouse is not.</li>
+<li><strong>A row of a list</strong> chosen by a press asks nobody. A mail chosen so may open, and is then marked read.</li>
+<li><strong>An extension's pop-up</strong> in a browser counts as the page under it.</li>
+</ul>
+<p><strong>What you may notice:</strong></p>
+<ul>
+<li><strong>A window comes to the front for a moment</strong>, once you pause, for a right or double click, a drag, the wheel, keys, and
+  text a program does not take otherwise. Some programs come to the front by themselves; your window is put back.</li>
+<li><strong>You wait for your keyboard</strong> while text is typed letter by letter: up to 19 seconds for 400 characters.</li>
+<li><strong>Your clipboard</strong> is replaced by an agent's Ctrl+C.</li>
+<li><strong>A press of yours</strong> that falls between two looks (a fifth of a second) can reach the agent's window.</li>
+<li><strong>More questions than you may expect</strong>: your Chrome started with a profile of its own to look at the app is asked about
+  once for the site. On <code>about:blank</code>, and on a page whose address cannot be read, each step is: a site may have written
+  its own page there. While the Start menu cannot be read, any program a command started is asked about, but for the
+  project's own and <a href="../../tools/computer/#what-an-agent-may-do">the six free by name</a>.</li>
+<li><strong>Each judged step</strong> is one more model request: about 9 seconds where the judge runs as a CLI.</li>
+<li><strong>Before Windows 10 version 2004</strong> the light and the bar are in the agent's pictures.</li>
+</ul>
+<details class="note">
+<summary>What an agent may misread</summary>
+<ul>
+<li>What has the keyboard in a window behind yours may be read only roughly. What you typed on a terminal's line is not
+  known to KOLONİ.</li>
+<li>A rename box or a menu behind your window closes after the call that opened it. The agent gives its steps in one
+  call, or works in front.</li>
+<li>A step's result is shown once the window stands still, after two seconds at most (three for a program that just
+  started). What comes later is seen at the next step.</li>
+<li>A second window that takes longer than a second and a half to come is taken for none.</li>
+<li>A program whose process Windows does not name may be taken for the one just opened. One you started in the same moment
+  may be too.</li>
+<li>KOLONİ's own terminal is known by its title (in Windows Terminal, only while its tab is in front). If you started
+  KOLONİ in an editor's terminal, no agent uses that editor.</li>
+</ul>
+</details>
+<p>A program that runs as administrator is not used, nor is a locked screen.</p>
+<details class="note">
+<summary>On a Mac, beside these</summary>
+<ul>
+<li>Never used on a Mac at a desk: a real window is tried on GitHub's Mac machine alone, by a test.</li>
+<li>Nothing goes that macOS does not allow: see <a href="../../tools/computer/#mac">the two permissions</a>. They are given to the
+  program KOLONİ was started from, so to everything else run in it too.</li>
+<li>Windows on another desktop (Space), and a program in full screen, are not listed. A program opened while you are in
+  full screen opens on another desktop.</li>
+<li>A program opened with <code>open</code> in a command is started by macOS, not by the command: it counts as yours, and the judge is
+  asked. One opened with <strong>Open a program</strong> counts as the chat's, unless it was open already.</li>
+<li>How your touch takes the front back was tried on stand-ins for macOS' calls alone. macOS says when the mouse or
+  keyboard was last used, not by whom: KOLONİ waits till its own input shows there, and takes every other for yours. One
+  of yours in the few thousandths of a second around its own is not told from it, but the next one is. Whether macOS
+  counts KOLONİ's own input, and how soon, was not measured: if later than a quarter of a second, a text or a drag would
+  stop though you touched nothing.</li>
+<li>For the three seconds in which a program may come to the front after a press, a Cmd, Shift, Option or Ctrl key of yours
+  in the second before it comes counts as your switching to it: also a Shift for a capital letter. Your window is not
+  put back then.</li>
+<li>A row of a list is chosen through the program where the list lets itself be told so. A page's table, and a file's name
+  in a row that can be edited there, are clicked with the real mouse. A row that lets itself be told so but does not take
+  it is not pressed the first time, and clicked the next.</li>
+<li>A dialog that hangs on its window (a sheet) is a window of its own in a picture, but macOS reads it with the window it
+  hangs on: a step that opened one names both, and says of the dialog alone that it cannot be read.</li>
+<li>Which program a file or an address was opened in is macOS' own word. Where it gives none, or chose one
+  you had open, no window counts as the opened program's, and the judge is asked about it as about one of yours. A program that was open already and shows no
+  new window within a second and a half is named by the one it has.</li>
+<li>Letters are typed one by one there too, slower than on Windows: how long was not measured.</li>
+<li>Two windows of one program that lie exactly over each other cannot always be told apart: neither is used then.</li>
+<li>Of a program's menus the first level is listed, without the Apple menu, and without Window, History and Bookmarks - these
+  known by their names in English and Turkish alone. A terminal's are not listed at all.</li>
+<li>The page of saved passwords in Safari's and System Settings' windows is known by its title in English and Turkish alone.
+  In Chrome, Edge and the like it is known by its address, or its title in English: not proved for Chromium.</li>
+<li>Browsers, and programs made as one (VS Code), are known by their name, by what macOS lists for web links and by the
+  parts they are built from. A program that shows web pages through macOS' own WebKit is not: the judge's yes then holds
+  for the whole program, not for a site.</li>
+<li>A service of macOS that runs chosen text ("Run as AppleScript", in the Services menu) is not known for a terminal. The
+  menu it is in is not listed, but keys the user gave it would start it: they go to the judge as any other keys.</li>
+<li>Started inside tmux or over ssh, KOLONİ does not know the program it was started from. Its terminal is then known by the
+  title KOLONİ gives it, where tmux hands that on; the permission is said to be missing for the wrong program.</li>
+<li>Where macOS does not say which window of a program has the keyboard, keys are refused while any window of that program is
+  one no agent uses.</li>
+<li>If what shows the bar and the light ends by itself, Ctrl+Shift+F9 does nothing till the next step starts it again. The
+  chat's Stop works.</li>
+<li>In a picture of the whole screen, what lies over a window no agent looks at is black too.</li>
+<li>Without Accessibility, closing a window asks its whole program to quit; one with more windows, and any browser, is left.</li>
+</ul>
+</details>
+<h2 id="voice">Talking<a class="headerlink" href="#voice" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Words are misheard.</strong> On ten recordings of one voice the processor got 15 % of the words wrong, one graphics card 9 %.
+  Names and short words are worst. Read what was written before it matters.</li>
+<li><strong>With loudspeakers KOLONİ also hears itself.</strong> "Dur" or "Stop" said over the reading is then often missed. With nobody
+  speaking, its own voice may still be taken for words of yours: the reading stops, and the words may land in the message
+  box, not sent. With made-up echo on a graphics card this stopped the reading in 3 of 16 tries. Use headphones.</li>
+<li><strong>KOLONİ's voice in another browser or on another device</strong> counts as yours if the microphone hears it. Use headphones.</li>
+<li><strong>"Stop" said alone</strong> may be taken for the reading's own voice where the text holds that word. Say "Dur", or press
+  <strong>Stop</strong>.</li>
+<li><strong>If you change Written down by during a talk</strong>, what you are saying at that moment is lost, and KOLONİ says so.</li>
+<li><strong>The graphics card's part</strong> was tried on Windows with an NVIDIA card. On a Mac it is built and not yet tried. Linux and
+  Intel Macs use the processor. See <a href="../../use/voice/#on-the-graphics-card">Voice</a>.</li>
+</ul>
+<h2 id="github">Watching GitHub's checks<a class="headerlink" href="#github" title="Permanent link">&para;</a></h2>
+<ul>
+<li>KOLONİ asks GitHub every 30 seconds with your own <code>gh</code>, for at most 3 hours, for at most 5 pushes or pull requests in one
+  chat. After 15 minutes with no good answer it gives up and says so.</li>
+<li>That a pull request conflicts with its base is read as GitHub's documentation says it. It was not measured.</li>
+<li>Where the Orchestrator cannot be woken (its CLI's plan is at its limit, say), it learns the result at your next
+  message.</li>
+<li>Reading a GitHub issue with a real <code>gh</code> is not measured.</li>
+</ul>
+<h2 id="models">Models<a class="headerlink" href="#models" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A cheap model sometimes answers a Turkish question in English: pick your language at <strong>Answer in</strong>
+  (<a href="../../settings/#how-agents-work">Settings</a>), which mends it.</li>
+<li>Other OpenAI-compatible servers, such as Ollama, should work but are not tested. The local server that is measured is
+  llama.cpp's <code>llama-server</code>. The <strong>Server</strong> tab, and Copilot with a GitHub token, were tried only with stand-ins.</li>
+<li>An Orchestrator that is itself an <a href="../../knowledge/#experts">expert</a> is not offered <strong>Learn</strong> for web sources. Learn them
+  on the Knowledge page.</li>
+<li>While the Orchestrator answers a word of yours beside its agents, its provider may get one request more at once than you
+  set.</li>
+</ul>
+<h2 id="the-page-and-your-system">The page and your system<a class="headerlink" href="#the-page-and-your-system" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The canvas is drawn from the record each time: positions you moved are not saved.</li>
+<li>Desktop notifications on macOS and Linux were tried with stand-ins only.</li>
+<li>The agents' browser starts Chrome or Edge from a Mac's Applications folders. It runs in the tests on GitHub's Macs with Chrome; Edge there is not tried.</li>
+<li>macOS, Linux and the Docker image are tested less than Windows. See
+  <a href="../../getting-started/install/#how-well-each-system-is-tested">Install</a>.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Murat H. Unsal · AGPL-3.0-or-later
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      
+      
+    
+  </body>
+</html>

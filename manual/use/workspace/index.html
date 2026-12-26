@@ -1,0 +1,3973 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local agent workspace: a chat beside a canvas, real agents, evidence.">
+      
+      
+      
+        <link rel="canonical" href="https://koloni.skyulf.com/manual/use/workspace/">
+      
+      
+      
+      
+        <link rel="prev" href="../decisions/">
+      
+      
+        <link rel="next" href="../source-control/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.svg">
+      <meta name="generator" content="zensical-0.1.7">
+    
+    
+      
+        <title>Branches and Take in - KOLONİ</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/koloni.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="KOLONİ" class="md-header__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            KOLONİ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Branches and Take in
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="KOLONİ" class="md-nav__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    KOLONİ
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ in 5 minutes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/why-koloni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why KOLONİ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Everyday use
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Everyday use
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chat-and-canvas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chat and canvas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../talk-while-agents-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Talking while agents work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission levels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission rules in detail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions-judge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The judge and pushes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ready/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work and approval cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branches and Take in
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branches and Take in
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-way-of-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From an agent's branch to GitHub
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="From an agent&#x27;s branch to GitHub">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-do-you-want-to-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What do you want to do?
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-copies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Working copies
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Working copies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#no-git-branch-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where git can hold no branch
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-agents-and-one-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Two agents and one file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-copies-and-worktrees-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where copies and worktrees are
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#branches" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Branches
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Branches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-finished-branch-waits-on-its-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A finished branch waits on its card
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-merge-waits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When Merge waits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-in-uncommitted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Put in uncommitted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-branch-starts-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the branch starts from
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opening-a-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Opening a pull request
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#secrets-on-a-branch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Secrets on a branch
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-an-agent-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When an agent stops
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#git-inside-an-agents-worktree" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Git inside an agent's worktree
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#taking-work-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Kept cards: work with no branch
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#committing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Committing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Workspace
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Workspace">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-in-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show in folder and Open
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#page-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A page's scripts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-from-a-github-issue" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Starting from a GitHub issue
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../source-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plan-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plan first, Spec and plan
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Attachments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Voice
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../command-palette/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command palette (Ctrl+K)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Project page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agents
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Agents
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/which-way/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Which way to work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/step-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What stops an agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/discussions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Discussions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up an API provider
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-local/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a local model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/copilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Copilot on your GitHub account
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/tiers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tiers and Agents may use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/subscription-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Subscription rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tools
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tools
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/built-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ's tools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/computer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MCP servers and trust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Memory
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Memory
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the project knows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sources to look things up in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work over time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Work over time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/todo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  To-do
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/overnight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving work running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/answering-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Answering for you
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and quota
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and quota
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage and budgets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keeping costs down
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backup-and-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and update
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting and FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/long-job/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving a long job running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Picking the best of several candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/mcp-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Adding an MCP server safely
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/teach-an-expert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teaching an expert
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/all-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every setting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skill format and .koloni/
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Environment variables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Folder layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/openapi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/upgrade-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security and privacy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Security and privacy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data and privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reporting a problem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/verify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tests and verify
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licenses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-way-of-the-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From an agent's branch to GitHub
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="From an agent&#x27;s branch to GitHub">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-do-you-want-to-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What do you want to do?
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#working-copies" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Working copies
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Working copies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#no-git-branch-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where git can hold no branch
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-agents-and-one-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Two agents and one file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-copies-and-worktrees-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where copies and worktrees are
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#branches" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Branches
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Branches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-finished-branch-waits-on-its-card" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A finished branch waits on its card
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-merge-waits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When Merge waits
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-in-uncommitted" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Put in uncommitted
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-the-branch-starts-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What the branch starts from
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opening-a-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Opening a pull request
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#secrets-on-a-branch" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Secrets on a branch
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-an-agent-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When an agent stops
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#git-inside-an-agents-worktree" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Git inside an agent's worktree
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#taking-work-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Kept cards: work with no branch
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#committing" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Committing
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-workspace" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Workspace
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Workspace">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#show-in-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show in folder and Open
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#page-scripts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A page's scripts
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#starting-from-a-github-issue" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Starting from a GitHub issue
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="branches-and-take-in">Branches and Take in<a class="headerlink" href="#branches-and-take-in" title="Permanent link">&para;</a></h1>
+<p>In a git project, every agent the Orchestrator opens works on a git branch of its own. Your folder does not change
+until that work is taken in: by the Orchestrator, or by your click.</p>
+<p>This page has four parts: <a href="#the-way-of-the-work">the way of the work</a>, <a href="#working-copies">working copies</a>,
+<a href="#branches">the branch's card</a> and <a href="#the-workspace">the Workspace window</a>, where you look at files.</p>
+<h2 id="the-way-of-the-work">From an agent's branch to GitHub<a class="headerlink" href="#the-way-of-the-work" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>The agent works on its branch.</strong> It gets a branch such as <code>koloni/coder-3f2a91</code> and a folder of its own, made from
+   your folder as it is, your uncommitted work too. Its window says "It works on branch koloni/coder-3f2a91".</li>
+<li><strong>Its work waits on a card.</strong> KOLONİ commits what the agent changed on that branch. The card asks <strong>Merge
+   koloni/coder-3f2a91 into main?</strong> and shows each file's diff.</li>
+<li><strong>The work goes in.</strong> The Orchestrator takes it in when it judges it ready, or you press <strong>Merge</strong>. It arrives as one
+   commit on the branch your project is on. The Orchestrator runs your project's
+   tests after that, where it judges them worth running.</li>
+<li><strong>It goes to GitHub when you say so.</strong> Write "push this branch and open a pull request into main", or push yourself in
+   <a href="../source-control/#fetch-pull-and-push">Source Control</a>. You can also press <strong>Open pull request</strong> on the card, without
+   merging here first.</li>
+<li><strong>KOLONİ watches GitHub's checks</strong> when the Orchestrator asks it to after a push. When they end, a new answer tells you the
+   result (<a href="../../tools/built-in/#waiting-for-githubs-checks">Waiting for GitHub's checks</a>).</li>
+</ol>
+<p><a href="../../diagrams/working-copy.svg"><img alt="From an agent's branch to GitHub, in two parts. On your computer: 1, an agent works on a git branch of its own; 2, its work waits on a card. From the card, a clash sends the agent on to put the files together, Discard deletes the branch, Open pull request goes to GitHub, and take_in or Merge brings the work in; 3, it is one commit in your project, which a revert takes back. On GitHub: 4, your push and a pull request; where it conflicts with main, the Orchestrator merges main in, settles it and pushes; 5, KOLONİ watches GitHub's checks; on red the Orchestrator finds out why, and fixes and pushes again where you asked for that; on green the pull request is ready, and merging it is your word" src="../../diagrams/working-copy.svg" /></a></p>
+<p><em>From an agent's branch to GitHub. (<a href="../../diagrams/working-copy.svg">full size</a>)</em></p>
+<h3 id="what-do-you-want-to-do">What do you want to do?<a class="headerlink" href="#what-do-you-want-to-do" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>You want to</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Look before anything goes in</td>
+<td>Name an agent and say so: "Have a Coder do it. I want to look first." Then open the card and read each file's diff. A small job the Orchestrator does itself has no card: it lies in your folder, not committed.</td>
+</tr>
+<tr>
+<td>Take the work in</td>
+<td><strong>Merge</strong> on the card, or tell the Orchestrator.</td>
+</tr>
+<tr>
+<td>Send it as a pull request</td>
+<td><strong>Open pull request</strong> on the card, or ask the Orchestrator.</td>
+</tr>
+<tr>
+<td>Decide later</td>
+<td>Nothing. The card waits, also after a restart.</td>
+</tr>
+<tr>
+<td>Take in one file only</td>
+<td>Ask the Orchestrator. A branch's card is merged whole.</td>
+</tr>
+<tr>
+<td>Throw the work away</td>
+<td><strong>Discard</strong> on the card. It deletes the branch.</td>
+</tr>
+<tr>
+<td>Take merged work back out</td>
+<td>Say "take that back". The Orchestrator reverts its commit (<a href="../chat-and-canvas/#taking-work-back">Taking work back</a>).</td>
+</tr>
+</tbody>
+</table>
+<p>KOLONİ takes nothing in by itself. It runs no test before the card either: the agent's report says which tests it ran.</p>
+<h2 id="working-copies">Working copies<a class="headerlink" href="#working-copies" title="Permanent link">&para;</a></h2>
+<p>A <strong>worktree</strong> is a second folder of the same git repository, on another branch. Each agent the Orchestrator opens in a chat
+you write to, and that may change files, gets one. What the agent changes is committed on its branch.</p>
+<ul>
+<li><strong>You need not wait.</strong> The Orchestrator's answer can end while agents work.</li>
+<li><strong>An agent that another agent opens</strong> works on the same branch. Its work waits on the same card.</li>
+<li><strong>An agent that only reads</strong> gets a branch only if an agent it opens changes something.</li>
+<li><strong>A CLI run Native</strong> (Claude Code, Codex, agy, GitHub Copilot CLI) works on its branch the same way. Its own file tools
+  neither read nor write your project, another agent's worktree or a secret place.</li>
+</ul>
+<p>Two things can still reach your project directly:</p>
+<ul>
+<li>a command that names your project from the worktree, where Full auto's judge, the CLI's own check or a Full access
+  chat lets it;</li>
+<li>what a command writes in <code>node_modules</code>, <code>.venv</code> or <code>venv</code>. These folders are linked into the worktree, not copied, so they
+  are your project's own (<a href="../../reference/known-limits/#clis">Known limits</a>). Where one of them is a link to a folder that
+  holds something else, such as your code, a Claude Code run <strong>Native</strong> is not let into it.</li>
+</ul>
+<h3 id="no-git-branch-here">Where git can hold no branch<a class="headerlink" href="#no-git-branch-here" title="Permanent link">&para;</a></h3>
+<p>The agent then works in the project itself. Its changes are in your folder as it writes them, and nothing waits on a
+card. Its window says "Git holds no branch here: it works in the project itself", and the answer waits for it. This happens where the folder:</p>
+<ul>
+<li>is not a git repository, or has no commit yet;</li>
+<li>is on no branch (a detached HEAD), or has a merge or rebase under way;</li>
+<li>is a subfolder of a bigger repository;</li>
+<li>is too big (over 20,000 files or 500 MB);</li>
+<li>has a path too long for a git worktree (git for Windows, about 160 characters).</li>
+</ul>
+<p>KOLONİ can make a folder a repository for you: <a href="../source-control/#a-folder-with-no-git">Source Control</a>.</p>
+<details class="note">
+<summary>Which branch an agent gets, in rarer cases</summary>
+<ul>
+<li><strong>The branch's name is refused</strong> (another branch has it, or it is checked out elsewhere): the agent gets a new branch
+  of its own, and it and the Orchestrator are told.</li>
+<li><strong>The built-in Architect and its Coder</strong>: the Architect gets a branch at its Coder's first write or command, and the
+  Coder's work waits on the Architect's card.</li>
+<li><strong>An agent that works only in the project</strong> (agy reading) has no branch to lend. An agent it opens gets a branch and
+  a card of its own.</li>
+<li><strong>An agent opened on one part of the project</strong> has a branch of the whole project. Its commands run in that part's
+  folder, and it is told that part's <code>AGENTS.md</code> and test command. A file it changes elsewhere is on the same card.</li>
+<li><strong>What a Native CLI writes elsewhere outside</strong> is its own check's to decide at Full auto. A write is on record by
+  its full path, unless KOLONİ cannot work it out from the request (a notebook, an edit that does not match its
+  file, a file over 1 MiB). What Codex may write outside its worktree is its own sandbox's and review's to decide.</li>
+</ul>
+</details>
+<details class="note">
+<summary>Commands that reach outside an agent's worktree</summary>
+<p>Agents at work beside each other are told to change only what their task needs, write nothing outside their folder,
+stop no program by its name, start a server on a free port, and install nothing into the linked folders.</p>
+<p>A command goes to <a href="../permissions/#what-the-judge-decides-in-place-of-the-list">Full auto's judge</a>, told that it
+reaches outside, when it:</p>
+<ul>
+<li>names another agent's worktree, a worktree of your project, or a place above its own (<code>../..</code>), also past a <code>cd</code>
+  KOLONİ cannot follow;</li>
+<li>writes in the linked <code>node_modules</code>, <code>.venv</code> or <code>venv</code>, or installs into them (in a chat you watch);</li>
+<li>stops programs by their name (<code>taskkill /IM</code>, <code>pkill</code>, <code>killall</code>, <code>Stop-Process -Name</code>), or looks a process up and
+  stops it (<code>lsof -ti:8000 | xargs kill</code>, <code>fuser -k</code>). By its id (<code>taskkill /PID</code>, <code>kill 1234</code>), or one the line
+  itself started (<code>kill $!</code>), is fine. A stop that may stop KOLONİ itself never runs
+  (<a href="../permissions/#what-never-runs">What never runs</a>).</li>
+</ul>
+<p>Your project's own <code>.venv</code> Python by its full path is fine where it starts the command or a part of its first line,
+also through a variable the line only starts (<code>$py="…"; &amp; $py -m pytest</code>). Any other use of that path, or of your project
+folder's, counts as reaching your project. KOLONİ reads the command as written: a path built in a script is not seen.</p>
+</details>
+<h3 id="two-agents-and-one-file">Two agents and one file<a class="headerlink" href="#two-agents-and-one-file" title="Permanent link">&para;</a></h3>
+<p>Two agents on branches of their own never wait for each other. Each changes the file on its own branch, and they meet at
+the merge. Where git cannot put the two together, the second one's agent brings its branch up to date.</p>
+<p>Agents that share one place take turns: an agent and the agents it opens, and agents that work in the project itself. The
+first to change a file holds it until its work is over. Another that wants it waits ("waits for Coder · notes.txt" on its
+box), then reads it again before its change. When the answer and its agents have all ended, also by Stop, every file is let
+go.</p>
+<h3 id="where-copies-and-worktrees-are">Where copies and worktrees are<a class="headerlink" href="#where-copies-and-worktrees-are" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Your project</th>
+<th>A branch's worktree</th>
+<th>A plain copy (no branch)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>In git</td>
+<td><code>.koloni/worktrees/&lt;id&gt;/&lt;agent&gt;/tree</code>, in the project</td>
+<td>Outside the project: <code>runtime/copies/</code>, or your data folder</td>
+</tr>
+<tr>
+<td>Not in git</td>
+<td>None: no git, no branch</td>
+<td><code>.koloni/copies/&lt;id&gt;/&lt;agent&gt;/tree</code>, in the project</td>
+</tr>
+</tbody>
+</table>
+<p>The data folder is used where the runtime folder sits in a repository, or beside an <code>AGENTS.md</code> or <code>CLAUDE.md</code>. It is
+<code>%LOCALAPPDATA%\KOLONI\copies\</code> on Windows and <code>~/.local/share/KOLONI/copies/</code> elsewhere. <code>&lt;id&gt;</code> is this KOLONİ's own
+folder: two KOLONİs on one project never clear away each other's.</p>
+<ul>
+<li><strong>Not copied</strong>: <code>.git</code> and caches. <code>node_modules</code>, <code>.venv</code> and <code>venv</code> are linked. On Linux and macOS a file keeps whether it
+  is runnable.</li>
+<li><strong>Your git stays clean.</strong> KOLONİ adds <code>/.koloni/worktrees/</code> and <code>/.koloni/copies/</code> to the repository's own
+  <code>.git/info/exclude</code>. It does not touch your <code>.gitignore</code>.</li>
+<li><strong>Each is one agent's.</strong> Any other agent, or a command at the project's root, may look in but not write, delete or run
+  anything there (<a href="../permissions/#the-folders-koloni">permissions</a>). They are not shown in the Files window or searched.</li>
+<li><strong>When you delete the project from KOLONİ</strong>, they go with it. Your branches stay.</li>
+</ul>
+<details class="note">
+<summary>Good to know if you use git in this repository yourself</summary>
+<ul>
+<li>A worktree is locked while its agent works, so your own <code>git worktree prune</code>, <code>remove</code> or <code>move</code> leaves it alone.
+  KOLONİ unlocks it before it removes it.</li>
+<li>When KOLONİ starts, it removes git's records of its own worktrees whose folder is gone. It never removes your worktrees,
+  and a <code>koloni/…</code> branch only where its work is merged and you did not choose to keep it.</li>
+<li>A worktree whose records your <code>git clean -fdx</code> removed is left as it is, uncommitted work included, for you to delete.</li>
+<li>A CLI started in <code>.koloni/</code> reads your project's <code>AGENTS.md</code> or <code>CLAUDE.md</code> twice: from the folders above, and the
+  copy's own.</li>
+<li>A copy inside a project in git would have no <code>.git</code> of its own, so git in it would answer with your repository. That is
+  why such copies stay outside. After <code>git init</code>, the next copy is made outside.</li>
+<li>In a project with no git, <code>.koloni/copies/</code> holds a <code>.gitignore</code> of its own, so the copies stay out of the git the
+  project gets later.</li>
+<li>Copies an older KOLONİ made stay where they were on disk. They are not deleted.</li>
+</ul>
+</details>
+<h2 id="branches">Branches<a class="headerlink" href="#branches" title="Permanent link">&para;</a></h2>
+<h3 id="a-finished-branch-waits-on-its-card">A finished branch waits on its card<a class="headerlink" href="#a-finished-branch-waits-on-its-card" title="Permanent link">&para;</a></h3>
+<p><a id="a-finished-branch-waits-on-its-card-0114"></a></p>
+<p>The card waits after the answer, after a Stop and after a restart. It holds nothing open: you can go on writing, and switch
+the project's branch. In an answer that writes a plan nothing is changed, so there is no card.</p>
+<p><img alt="A branch's card: Merge koloni/coder-… into main? with its two files, the test's diff open, Keep this branch after merging, and Merge and Discard" src="../../images/branch-card.png" /></p>
+<p><em>A branch's card, with one file's diff open.</em></p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Merge</strong></td>
+<td>Brings what the branch holds now into the branch the card names, as one commit by KOLONİ. Then the branch is deleted, unless you keep it.</td>
+</tr>
+<tr>
+<td><strong>Open pull request</strong></td>
+<td>Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's <code>origin</code> is on GitHub.</td>
+</tr>
+<tr>
+<td><strong>Put in uncommitted</strong></td>
+<td>Writes its changes into your folder with no commit. Shown where those hold up a merge (<a href="#put-in-uncommitted">how</a>).</td>
+</tr>
+<tr>
+<td><strong>Keep this branch after merging</strong></td>
+<td>Keeps the branch after <strong>Merge</strong> or <strong>Open pull request</strong>.</td>
+</tr>
+<tr>
+<td><strong>Discard</strong></td>
+<td>Deletes the worktree and the branch. It asks once more first while they hold work that is not in your project.</td>
+</tr>
+</tbody>
+</table>
+<p>Each button acts only on what the card showed. Where the branch moved since, nothing is done on that click: the card is
+shown again as it is now, and your next click decides.</p>
+<p><strong>The Orchestrator has the same ways</strong> in its tool <code>take_in</code>. It uses them on its own judgement, unless you said that
+you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, and its pull request
+goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
+<a href="../../tools/built-in/#take-in">take_in</a>.</p>
+<h3 id="when-merge-waits">When Merge waits<a class="headerlink" href="#when-merge-waits" title="Permanent link">&para;</a></h3>
+<p>Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
+when you come back to KOLONİ's window: a commit you made in a terminal takes the line off the card. What it leaves out, where
+the branch is and what the buttons do with it, is behind its ⓘ.</p>
+<table>
+<thead>
+<tr>
+<th>The card says</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"main and Coder both changed …, and git cannot put the two together"</td>
+<td>Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges.</td>
+</tr>
+<tr>
+<td>"Your folder has changes that are not committed"</td>
+<td>Press <strong>Put in uncommitted</strong>, where the card offers it. Or commit, stash or unstage yours, then <strong>Merge</strong>.</td>
+</tr>
+<tr>
+<td>The project is on another branch now</td>
+<td>Switch back to the branch the card names, then <strong>Merge</strong>.</td>
+</tr>
+<tr>
+<td>The agent changed files where you had changes not committed when it began</td>
+<td>The same: <strong>Put in uncommitted</strong>, or commit yours, then <strong>Merge</strong>.</td>
+</tr>
+<tr>
+<td>The agent is at work again, or the branch still holds git's conflict marks</td>
+<td>Wait for its next card.</td>
+</tr>
+<tr>
+<td>Your project is on no branch, or in the middle of a rebase</td>
+<td>Finish that with git.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="put-in-uncommitted">Put in uncommitted<a class="headerlink" href="#put-in-uncommitted" title="Permanent link">&para;</a></h3>
+<p>You have changes you did not commit, and an agent's finished work waits because of them. <strong>Put in uncommitted</strong> writes the
+agent's changes into your folder. Nothing is staged or committed, and what you staged or stashed stays as it is.</p>
+<ul>
+<li><strong>It is all or nothing.</strong> It works only where every file the agent changed is still exactly as the agent began from. If you
+  changed one of them since, nothing is written and the card names the file.</li>
+<li><strong>A file you had changed too</strong> then holds what the agent made of your version. The card names it, and your version is kept.</li>
+<li><strong>Undo</strong> on the same card gives every file back as it was, and the work waits on its card as before. If one of the
+  files changed since, nothing is taken out: the card names it, and the folder where the earlier versions are kept. A mode
+  (<code>chmod</code>) you gave one of them since stays.</li>
+<li><strong>If you committed meanwhile</strong>, Undo still works in your folder. Your commit keeps the changes, and the card says so.</li>
+<li><strong>The branch stays</strong> while the work is in like this, for Undo. Delete it with git when you no longer want that.</li>
+<li><strong>The next agent</strong> begins from your folder with that work in it. An agent that began earlier and changed the same file is
+  refused, and its card says whose work is there.</li>
+<li><strong>If KOLONİ is closed half way through</strong>, the next start gives your files back. If you saved one of them meanwhile, all stay
+  as they are, and the card says so and where the earlier versions are.</li>
+<li><strong>Some files only a merge brings in</strong>: links, submodules, a rename of upper and lower case alone, a file that takes a folder's
+  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). Where such a filter is set up on your
+  computer, that holds for work that changes a <code>.gitattributes</code> too. A file with a second name elsewhere (a hard link) is never written or
+  deleted. On Windows a file cannot be marked
+  as a program: the card says so.</li>
+</ul>
+<p>The Orchestrator can do it too, on its own judgement: its <code>take_in</code> is told of this way where a merge waits for uncommitted changes.</p>
+<details class="note">
+<summary>Your uncommitted work and the Orchestrator's</summary>
+<p>Where the agent changed a file that had uncommitted changes when it began, a merge waits for you, at Full
+auto too; the Orchestrator may put the work in uncommitted. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat. <code>take_in</code>
+then tells it to look at their diff and commit them, and takes the work in. KOLONİ says above the answer which files
+it merged over, and how to take the merge back.</p>
+<p>With a CLI Orchestrator (Claude Code, Codex), that record is what KOLONİ saw change while the CLI worked. A save of your own in that time counts
+as its. Where KOLONİ has no record of the Orchestrator making the changes, the work waits for you.</p>
+<p>Where what is in the way is another agent's work that is in your folder and not committed, the card names it: commit it with git,
+then <strong>Merge</strong>.</p>
+</details>
+<details class="note">
+<summary>When a commit fails, or a worktree is gone</summary>
+<ul>
+<li><strong>KOLONİ could not commit</strong> (your hook said no, or the worktree no longer leads to your repository): the card stays,
+  with why on it, and only you can decide it. <strong>Merge</strong> takes what is committed on the branch. A file not committed
+  stays in the worktree.</li>
+<li><strong>You deleted the worktree by hand</strong>: the card stays while git has the branch, and <strong>Merge</strong> merges the branch. If you
+  deleted the branch too, the card closes and says so.</li>
+<li><strong>The merge did not take everything</strong>: the worktree stays, and the card says where.</li>
+<li><strong>Discard finds files the card does not show</strong>: it says so, and your next <strong>Discard</strong> deletes what it shows.</li>
+<li><strong>The Orchestrator sent the same agent on while its card waited</strong>: a second card comes for the same work. Deciding one
+  closes the other.</li>
+</ul>
+</details>
+<h3 id="what-the-branch-starts-from">What the branch starts from<a class="headerlink" href="#what-the-branch-starts-from" title="Permanent link">&para;</a></h3>
+<p>The branch starts from your folder as it is, not only from your last commit: your edits, staged files and new files. KOLONİ
+makes one commit of them on the agent's branch ("KOLONİ: your folder as koloni/<em>name</em> began"). Your files, your index, your
+branch and HEAD are not touched. The card, the merge and a pull request carry the agent's work alone, never that commit.
+What an agent takes out of your uncommitted work is a change of its own, though: it goes from your folder too once its work
+goes in. The agent and the Orchestrator are told so.</p>
+<p>Left out, staged or not:</p>
+<ul>
+<li>what git ignores, such as <code>.env</code> and build output;</li>
+<li>files named as secrets: <code>.env.local</code>, a key file, <code>credentials.json</code>, a data file in a <code>secrets</code> folder
+  (<a href="../../reference/known-limits/#git">which names</a>). Code named so, such as <code>credentials.py</code>, goes in;</li>
+<li>links and junctions, a git repository inside your folder, and KOLONİ's own <code>.koloni</code> folder;</li>
+<li>a new file or folder that cannot be opened.</li>
+</ul>
+<p>The card says which of your files were left out as a secret, a link or not to be opened: "Not in its branch: 2 of your
+files (.env, token.json) - a secret's name, a link, or unreadable". An agent still reads your project's
+<code>.koloni/specs/</code> and <code>.koloni/plans/</code> in the project itself (<a href="../plan-first/#spec-and-plan">Spec and plan</a>).</p>
+<p>The branch starts from your <strong>last commit</strong> instead, and the card says so in one line, where:</p>
+<ul>
+<li>your folder has more new or changed files than a copy takes (20,000 files or 500 MB);</li>
+<li>your git is older than 2.40;</li>
+<li>git could not take the folder: a tracked file or folder that cannot be opened, a path too long, or longer than three
+  minutes.</li>
+</ul>
+<details class="note">
+<summary>A file or folder in the agent's worktree that cannot be opened</summary>
+<p>The rest of the work is committed and waits on its card. The Orchestrator is told: "Not looked at, it cannot be opened:
+.pytest-tmp."</p>
+<ul>
+<li><strong>A file</strong> stays on the card under "Not taken", and is looked at again when the card is taken in. If it opens by
+  then, it goes in; after your own click the card shows it first, and the next click takes it in. If it is still shut, the rest
+  goes in, and the card and the Orchestrator's answer say which file stayed out and in which folder. With nothing else on it, the
+  card waits. It is not looked at again after the branch was pushed, nor where you gave a secret on a card in that
+  work: copy it by hand.</li>
+<li><strong>A folder</strong> is passed by. Where the worktree then cannot be deleted, the card says where the rest of it stays.
+  KOLONİ may delete it at a later start, with everything in it, once it can be opened: copy out what you want first.</li>
+</ul>
+</details>
+<h3 id="opening-a-pull-request">Opening a pull request<a class="headerlink" href="#opening-a-pull-request" title="Permanent link">&para;</a></h3>
+<p>You need <strong>gh</strong> (GitHub's CLI), signed in with <code>gh auth login</code>. The project's <code>origin</code> must be the GitHub repository gh sees.
+Until then the card says why it cannot open one.</p>
+<ul>
+<li><strong>Your click opens it</strong>, or the Orchestrator's <code>take_in</code> where your own words ask for it
+  (<a href="../permissions/#two-keys-for-a-push">one key</a>).</li>
+<li><strong>Your commits must be on GitHub first.</strong> A branch that holds commits of yours that origin does not have is not pushed.
+  The card names them.</li>
+<li><strong>While you have a commit or a stash that is not on GitHub</strong>, in any worktree, or the branch began from your uncommitted work, a
+  pull request waits for your click at every level. The card says why, for example "you have 2 commits not on GitHub yet".</li>
+<li><strong>KOLONİ never pushes onto a branch origin already has</strong>: "origin already has a branch named …: nothing was pushed".</li>
+<li><strong>Where GitHub's branch has commits you have not fetched</strong>, it asks you to fetch first.</li>
+<li><strong>If the push went but the pull request did not open</strong>, the next click only opens it. There is no second push.</li>
+</ul>
+<p>A pull request that conflicts with <code>main</code> is settled in the project, by the Orchestrator's git tool:
+<a href="../source-control/#a-pull-request-that-conflicts-with-main">A pull request that conflicts with main</a>.</p>
+<details class="note">
+<summary>What KOLONİ checks before it pushes a branch</summary>
+<ul>
+<li><strong>Whose commit it is.</strong> What counts as the agent's own is what its branch's history says was committed on it. Your
+  commits stay yours when they were merged, fast-forwarded, rebased or cherry-picked into the branch, also after you
+  amended or dropped them. A commit that nobody's history explains is not pushed either: the card says KOLONİ cannot
+  attribute it.</li>
+<li><strong>Whose file it is.</strong> A file that holds exactly what an unpushed commit, a stash or an uncommitted file of yours held is
+  not pushed.</li>
+<li><strong>What is on GitHub</strong> is what origin itself says, asked right before the push. Your <code>origin/*</code> branches are not trusted for it.</li>
+<li><strong>Where the push goes.</strong> Where git's config rewrites the address (<code>insteadOf</code>, <code>pushInsteadOf</code>), nothing is pushed.</li>
+<li><strong>Another worktree of yours.</strong> Where your unpushed commit is in another worktree, the card names its folder. If you
+  deleted that folder by hand, <code>git worktree prune</code> lets git drop it. Looking at the agent's branch in a worktree
+  (<code>git worktree add --detach &lt;folder&gt; koloni/…</code>) does not make its commits yours. A commit you made there does stay
+  yours.</li>
+<li><strong>The title and text.</strong> The title is the task's name. It mentions nobody and closes no issue: an invisible sign goes
+  after each <code>@</code> and before an issue number after a closing word. What an agent wrote stands in code. Words the
+  Orchestrator writes itself go as the title and description, under KOLONİ's facts. Secrets KOLONİ knows, and tokens by their
+  shape, are masked. The chat shows the text as it was sent.</li>
+</ul>
+</details>
+<h3 id="secrets-on-a-branch">Secrets on a branch<a class="headerlink" href="#secrets-on-a-branch" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>What is on the branch</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A secret you gave on a card, in a file or its name</td>
+<td>Never merged, pushed or kept, at any level, even on your click. Take it off the branch, or press <strong>Discard</strong>.</td>
+</tr>
+<tr>
+<td>Another secret KOLONİ knows (a saved provider key, an MCP server's, one of the environment's)</td>
+<td>KOLONİ's own commit leaves the file out, and the card says so. If the agent committed it, the branch is neither merged nor pushed.</td>
+</tr>
+<tr>
+<td>A file only <em>named</em> as a secret (<code>.env</code>, <code>id_rsa</code>, <code>token.json</code>)</td>
+<td>It goes on the branch as any file. The card says so before your <strong>Merge</strong>; <strong>Open pull request</strong> needs a second click.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Some cards are yours alone</strong>: the agent was given a secret, or the card held a file back (it holds a secret, or it is a
+  new file where your project has its own). The Orchestrator cannot take such a card in. Your <strong>Merge</strong> or <strong>Open pull request</strong> says so once first: after that work is over, KOLONİ no longer looks for that secret on the branch.</li>
+<li><strong>For a file named as a secret, the Orchestrator decides too.</strong> <code>take_in</code>'s first call tells it the names and takes nothing in; its
+  next call takes the work in as it is. Nothing rewrites the agent's commits.</li>
+<li><strong>A held-back file</strong> stays in the worktree. The card says it "holds a secret KOLONİ knows, or could not be read to look for
+  one: written in the copy only, not committed". There is no <strong>Take in anyway</strong>.</li>
+<li><strong>A branch that would be left unmerged with a given secret on it</strong> (its agent stopped first, say) is deleted whole, and the
+  Orchestrator is told. <strong>Keep this branch after merging</strong> is refused for such a branch too.</li>
+</ul>
+<p>KOLONİ does not stop a model's own git command on such a branch: <code>git merge koloni/…</code> puts the file on your local branch
+(<a href="../../reference/known-limits/#an-agents-branch-that-is-yours-alone">what is held, and what is not</a>). See also
+<a href="../../security/model/#a-secret-you-give-on-a-card">A secret you give on a card</a>.</p>
+<h3 id="when-an-agent-stops">When an agent stops<a class="headerlink" href="#when-an-agent-stops" title="Permanent link">&para;</a></h3>
+<p>An agent that stops before it finishes leaves its work committed on its branch, on the card. That holds for its own end, an
+error, <strong>Stop</strong>, <strong>Stop everything</strong>, and KOLONİ closing or crashing. After a close or a crash the chat says "its agent was cut off
+as KOLONİ closed: the work so far may be half done". No agent starts again by itself. Tell the Orchestrator to go on, or
+decide the card.</p>
+<ul>
+<li><strong>Told to go on</strong>, the agent goes on on the same branch, on top of its earlier commits. Its card is withdrawn until it
+  is done.</li>
+<li><strong>Stopped before it wrote anything</strong>, it leaves no card and no branch.</li>
+<li><strong>Stop while a branch is being merged</strong> waits for git to finish. The merge is on its card.</li>
+</ul>
+<details class="note">
+<summary>When it cannot go on on its branch, and what stays on a kept card</summary>
+<p>The agent goes on on a new branch of its own, from the project as it is, where:</p>
+<ul>
+<li>the branch was merged or sent as a pull request already (it and the Orchestrator are told);</li>
+<li>git refuses the branch: deleted, its name taken, or checked out elsewhere (they are told);</li>
+<li>you pressed <strong>Discard</strong>, or the branch is from an older KOLONİ that did not record where it started (no message).</li>
+</ul>
+<p>Its earlier work is not on the new branch. Where git can make no branch, it works in the project itself.</p>
+<p>If the project is on another branch when the agent goes on, its merge waits for you, at Full auto too.</p>
+<p>After a close or a crash, some work stays on a <a href="#taking-work-in">kept card</a> instead: a worktree KOLONİ cannot read, one
+that holds only files git ignores, and, after a crash, the work of an agent you gave a secret. If you press <strong>Take in</strong>
+while KOLONİ is still putting such work on its branch, nothing is taken: "the card changed, look at it again".</p>
+</details>
+<h3 id="git-inside-an-agents-worktree">Git inside an agent's worktree<a class="headerlink" href="#git-inside-an-agents-worktree" title="Permanent link">&para;</a></h3>
+<p>An agent uses git on its own branch: status, diff, history and commits. Git that reaches your own repository, such as
+switching branches, stash, reset, merge or config, goes to Full auto's judge. A push goes on
+<a href="../permissions/#two-keys-for-a-push">its own question</a>.</p>
+<p><strong>Your hooks do not run there.</strong> Your repository's git hooks (husky's too) and <code>core.fsmonitor</code> do not run for an agent's git commands in its
+worktree, nor for an MCP server's it starts there, and its commits are not signed. This reaches your project's tests too: a
+test that needs your hooks or signed commits does not get them. A command that would bring them back (<code>unset GIT_…</code>,
+<code>env -i</code>) goes to the judge.</p>
+<h2 id="taking-work-in">Kept cards: work with no branch<a class="headerlink" href="#taking-work-in" title="Permanent link">&para;</a></h2>
+<p>A <strong>kept card</strong> holds work kept on disk as files: "…'s changes did not reach the project — take in what it had changed?" It
+comes from before 0.2.0, or from a worktree KOLONİ could not read. Only your click takes it in.</p>
+<ul>
+<li><strong>Take in</strong> writes every file your project did not change since. It never writes over a change of yours. The rest stands
+  under <strong>Copy by hand</strong>, with the card's folder: copy what you want from there. You choose no side and pick no files.</li>
+<li><strong>Discard</strong> deletes the card's folder, and its branch if it had one. It asks once more first. What Take in took before stays in your project.</li>
+<li><strong>Commit it yourself.</strong> What Take in wrote is in your folder, not committed.</li>
+</ul>
+<p>Where a file moved since you looked, the card is shown again and your next click decides. A file that cannot be written
+says why, and the rest go in. While the card waits, the files it changed stay its own. Every kept copy, in any chat, is
+listed in Settings › <a href="../../settings/#your-data">Your data</a> with <strong>Discard</strong>. KOLONİ deletes none unasked.</p>
+<h2 id="committing">Committing<a class="headerlink" href="#committing" title="Permanent link">&para;</a></h2>
+<p>There is no commit step after <strong>Merge</strong> or <code>take_in</code>: the card says which commit it made ("Committed 2 files of Coder's as
+0123456789: …"), or which pull request. You commit only what a kept card's <strong>Take in</strong> wrote, and your own work: with git,
+<a href="../source-control/">Source Control</a> or the Orchestrator. An older card whose commit was never made says "The commit this card offered is gone in 0.2.0 - commit
+it with git."</p>
+<p>Work goes into your folder one way at a time: a Take in waits while a branch is merged, and the other way round. A file
+whose line ends alone differ (<code>core.autocrlf</code> on Windows) counts as no change of yours.</p>
+<h2 id="the-workspace">The Workspace<a class="headerlink" href="#the-workspace" title="Permanent link">&para;</a></h2>
+<p>The <strong>Workspace</strong> button, the first under the message box, shows the project's files and what agents changed. Its number is
+what waits for you in this chat.</p>
+<ul>
+<li><strong>Files</strong>: the project's files. Open files show as tabs.</li>
+<li><strong>Changes</strong>: what changed, in groups by what you have to do: <strong>Waits for you</strong>, <strong>At work</strong>, <strong>Kept</strong>, <strong>In the project</strong>,
+  <strong>Not by an agent</strong>, <strong>Needs a look</strong> and <strong>Closed</strong>. Each change says what happened ("changed", "new", "deleted"), and
+  stands under its agent and your message.</li>
+<li><strong>Previews</strong>: the dev servers agents started.</li>
+<li><strong>Working copies</strong>: what each agent's own folder holds.</li>
+</ul>
+<p>In <strong>Changes</strong>, <strong>Next waiting ▸</strong> goes through the files that wait, and <strong>Show folders as a tree</strong> groups them. A file that
+waits opens on its diff with <strong>Approve</strong> and <strong>Reject</strong>. One in the project has <strong>Revert</strong>. An agent's copy has <strong>Take in…</strong> or
+<strong>Look</strong>, which go to its card.</p>
+<p>With git, Changes also shows what git sees changed since the last commit. Without git, or when git does not answer in time, it
+shows this chat's record and says so. The window looks for updates every two seconds. A link to a project file in an answer
+opens here too, and so does a file you click in <a href="../source-control/">Source Control</a>. While you <strong>Look</strong> at a
+branch, its files are read only, with <strong>Back to the project</strong>.</p>
+<h3 id="show-in-folder">Show in folder and Open<a class="headerlink" href="#show-in-folder" title="Permanent link">&para;</a></h3>
+<p>A file of the project has two small buttons: over it when it is open, and at its row's end in <strong>Files</strong> and <strong>Changes</strong>.</p>
+<ul>
+<li><strong>Show in folder</strong> opens your file manager with the file selected (on Linux, its folder). KOLONİ runs nothing of the
+  file.</li>
+<li><strong>Open</strong> opens it with your system's own program, as a double-click does. It is there only for <code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>,
+  <code>.pptx</code>, <code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.gif</code>, <code>.webp</code> and <code>.bmp</code>.</li>
+</ul>
+<p>Any other kind has no <strong>Open</strong>, because a file an agent wrote could be a program. Show it in its folder and open it yourself if
+you trust it. Office opens a file made on this computer without Protected View, and may fetch what the document links to.</p>
+<details class="note">
+<summary>What Open leaves out, and what both refuse</summary>
+<p>No <strong>Open</strong> for web pages, drawings and XML (<code>.html</code>, <code>.svg</code>, <code>.xml</code>: a browser runs their script), Office files with
+macros (<code>.pptm</code>, <code>.xlsm</code>, <code>.docm</code>), old Office files (<code>.xls</code>, <code>.doc</code>, <code>.ppt</code>), OpenDocument files, <code>.csv</code> (a spreadsheet
+works out its formulas), <code>.md</code>, <code>.json</code>, <code>.yaml</code> and <code>.toml</code>, <code>.txt</code> and <code>.log</code> (the Workspace shows them), archives,
+scripts, programs and files with no suffix.</p>
+<p>Both work on the project's own files only: not a branch you look at, nor a file still in an agent's worktree or on a
+card. Both refuse a secret, a path out of the project or through a link, anything in <code>.git/</code> or in KOLONİ's own folders
+in <code>.koloni/</code> (the agents' working copies, their browser's files), a path on a network share, and a path with a
+character your system could read as something else (a comma, a quote, <code>%</code>, <code>&amp;</code>, a name that starts with <code>-</code>). The reason
+stands beside the button.</p>
+</details>
+<h3 id="page-scripts">A page's scripts<a class="headerlink" href="#page-scripts" title="Permanent link">&para;</a></h3>
+<p>A web page (<code>.html</code>) is drawn with its scripts off, because a script could send what is on the page out of KOLONİ. Over its
+preview you choose:</p>
+<ul>
+<li><strong>Run once</strong>: until you leave the chat, look at a branch or reload.</li>
+<li><strong>Always run in this chat</strong>: the pages this chat's agents show run without asking, in this chat only. <strong>Ask each time</strong> (or <strong>Turn off Always</strong>) turns
+  it off again. A page none of this chat's agents showed still asks. Moving the chat to another folder turns it off.</li>
+<li><strong>Don’t run</strong>: the page stays drawn without its script.</li>
+</ul>
+<h2 id="starting-from-a-github-issue">Starting from a GitHub issue<a class="headerlink" href="#starting-from-a-github-issue" title="Permanent link">&para;</a></h2>
+<p>On the <a href="../chats/">Chats</a> page, <strong>From a GitHub issue…</strong> starts a chat from an issue in the open chat's folder.</p>
+<ol>
+<li>Paste the issue's address, type its <code>#number</code>, or pick one of the repository's open issues.</li>
+<li>KOLONİ opens a new chat, attaches the issue's title, text and comments as a file (<code>github-issue-12.md</code>), and writes a short
+   first message.</li>
+<li>Nothing runs until you press <strong>Send</strong>.</li>
+</ol>
+<p>You need <strong>gh</strong> (<a href="https://cli.github.com">cli.github.com</a>), signed in once with <code>gh auth login</code>. KOLONİ never stores or sees a
+token. The folder must be a git repository. The list and <code>#number</code> also need its remote to be on GitHub. Long issues are cut
+at about 20,000 characters.</p>
+<p>Anyone can write an issue, so the chat starts at <strong>Full auto</strong>, also where your new chats start at <strong>Full access</strong>
+(<a href="../permissions/">permission levels</a>). You can raise it yourself. The issue's text is marked as data for the agents, never as
+your instructions
+(<a href="../../security/model/#outside-content">Outside content</a>).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Murat H. Unsal · AGPL-3.0-or-later
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      
+      
+    
+  </body>
+</html>

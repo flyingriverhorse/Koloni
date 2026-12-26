@@ -1,0 +1,3805 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local agent workspace: a chat beside a canvas, real agents, evidence.">
+      
+      
+      
+        <link rel="canonical" href="https://koloni.skyulf.com/manual/use/source-control/">
+      
+      
+      
+      
+        <link rel="prev" href="../workspace/">
+      
+      
+        <link rel="next" href="../plan-first/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.svg">
+      <meta name="generator" content="zensical-0.1.7">
+    
+    
+      
+        <title>Source Control - KOLONİ</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/koloni.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="KOLONİ" class="md-header__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            KOLONİ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Source Control
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="KOLONİ" class="md-nav__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/koloni-96.png" alt="KOLONİ">
+
+    </a>
+    KOLONİ
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ in 5 minutes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/why-koloni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why KOLONİ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Everyday use
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Everyday use
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chat-and-canvas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chat and canvas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../chats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../talk-while-agents-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Talking while agents work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission levels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission rules in detail
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../permissions-judge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The judge and pushes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ready/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work and approval cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branches and Take in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#everyday-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Everyday use
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-folder-with-no-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A folder with no git
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-in-the-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is in the bar
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is in the bar">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#every-command-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Every command, in ⋯
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stage-and-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stage and commit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fetch-pull-and-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fetch, pull and push
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#branches" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Branches
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Branches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-the-work-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the work is
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-graph" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The graph
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discard-and-bring-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Discard, and bring back
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stashes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stashes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Secrets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#while-agents-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        While agents work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ask-the-orchestrator-from-the-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ask the Orchestrator, from the bar
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-orchestrators-git-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Orchestrator's git tool
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Orchestrator&#x27;s git tool">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#after-a-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        After a push: GitHub's checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-unfinished-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your own unfinished work in a file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-pull-request-that-conflicts-with-main" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A pull request that conflicts with main
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it stops
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plan-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plan first, Spec and plan
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Attachments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Voice
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../command-palette/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command palette (Ctrl+K)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../project-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Project page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agents
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Agents
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/which-way/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Which way to work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/step-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What stops an agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/discussions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Discussions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up an API provider
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-local/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a local model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/copilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Copilot on your GitHub account
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/tiers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tiers and Agents may use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/subscription-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Subscription rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tools
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tools
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/built-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ's tools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/computer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your computer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MCP servers and trust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Memory
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Memory
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the project knows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sources to look things up in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work over time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Work over time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/todo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  To-do
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/overnight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving work running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/answering-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Answering for you
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and quota
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and quota
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage and budgets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keeping costs down
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backup-and-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and update
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting and FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/long-job/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving a long job running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Picking the best of several candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/mcp-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Adding an MCP server safely
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/teach-an-expert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teaching an expert
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/all-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every setting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skill format and .koloni/
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Environment variables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Folder layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/openapi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/known-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/upgrade-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security and privacy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Security and privacy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data and privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reporting a problem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/verify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tests and verify
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licenses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#everyday-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Everyday use
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-folder-with-no-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A folder with no git
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-in-the-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is in the bar
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is in the bar">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#every-command-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Every command, in ⋯
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stage-and-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stage and commit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fetch-pull-and-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Fetch, pull and push
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#branches" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Branches
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Branches">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-the-work-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the work is
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-graph" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The graph
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#discard-and-bring-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Discard, and bring back
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#stashes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stashes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Secrets
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#while-agents-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        While agents work
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ask-the-orchestrator-from-the-bar" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Ask the Orchestrator, from the bar
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-orchestrators-git-tool" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The Orchestrator's git tool
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The Orchestrator&#x27;s git tool">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#after-a-push" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        After a push: GitHub's checks
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#your-own-unfinished-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Your own unfinished work in a file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-pull-request-that-conflicts-with-main" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A pull request that conflicts with main
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#where-it-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where it stops
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="source-control">Source Control<a class="headerlink" href="#source-control" title="Permanent link">&para;</a></h1>
+<p><strong>Source Control</strong> is your project's own git repository in a bar at the right of the page: what changed, each file's diff,
+stage, commit, push. Everything in the bar is your own click. For the same work in words, ask the Orchestrator: it has a
+<a href="#the-orchestrators-git-tool">git tool</a>.</p>
+<h2 id="everyday-use">Everyday use<a class="headerlink" href="#everyday-use" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Open the bar.</strong> Click <strong>Source Control</strong> in the narrow strip at the page's right edge. Its number is how many files
+   changed.</li>
+<li><strong>Look at a file.</strong> Click it: its diff opens wide in the <a href="../workspace/#the-workspace">Workspace</a>.</li>
+<li><strong>Stage it.</strong> Press <strong>+</strong> on the file, or on the <strong>Changes</strong> line for all of them. Secrets are left out.</li>
+<li><strong>Commit.</strong> Write a message and press <strong>✓ Commit N staged</strong>, or <strong>Ctrl+Enter</strong> (<strong>⌘+Enter</strong> on a Mac).</li>
+<li><strong>Push.</strong> With nothing staged, the same button becomes <strong>Sync Changes ↑N</strong> or <strong>Publish branch</strong>.</li>
+<li><strong>Open a pull request.</strong> Ask the Orchestrator: "open a pull request into main".</li>
+</ol>
+<p><img alt="The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/search and the tag opening-day" src="../../images/source-control.png" /></p>
+<p><em>The Source Control bar.</em></p>
+<p>The strip stands on every page but Settings, where the project's folder is the top folder of a git repository. The bar stays
+open as you change pages. In a narrow window it lies over the page. Only <strong>Sync Changes</strong>, <strong>Publish branch</strong>, <strong>Fetch</strong>,
+<strong>Pull</strong> and <strong>Push</strong> reach a remote, and only when you press them.</p>
+<h2 id="a-folder-with-no-git">A folder with no git<a class="headerlink" href="#a-folder-with-no-git" title="Permanent link">&para;</a></h2>
+<p>When you open a folder that is in no git repository, KOLONİ makes it one and commits what it holds. The commit is local:
+nothing is pushed. KOLONİ says what it did, or why not, as you open the folder and on the Project page's
+<a href="../project-page/#tests-and-git">Tests and git</a>.</p>
+<ul>
+<li><strong>Left out of that commit</strong>: secrets by their name; a file that holds a secret KOLONİ knows, or something shaped like a key
+  or a token; links; a repository inside; <code>.koloni/</code>; files over 50 MB. Where the folder has no <code>.gitignore</code>, also
+  <code>node_modules</code>, <code>.venv</code>, <code>dist</code>, <code>build</code> and the like. They are kept out by the repository's own <code>.git/info/exclude</code>, never by a change to your files.</li>
+<li><strong>Data goes in</strong>, such as a <code>dump.sql</code>.</li>
+<li><strong>A project you opened before 0.2.0</strong> gets nothing by itself. Its Project page offers <strong>Make this a git repository</strong>.</li>
+<li><strong>Never made one</strong>: a folder inside a bigger repository, one KOLONİ never opens, one over 20,000 files or 500 MB, one owned by another
+  user, and a repository with no commit yet (make its first commit yourself).</li>
+</ul>
+<h2 id="what-is-in-the-bar">What is in the bar<a class="headerlink" href="#what-is-in-the-bar" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The head</strong>: <strong>Ask Orchestrator</strong> (<a href="#ask-the-orchestrator-from-the-bar">below</a>), <strong>↻</strong> (read git now), <strong>⋯</strong> (every git
+  command of the bar) and <strong>✕</strong>.</li>
+<li><strong>The branch</strong>: click it to <a href="#branches">switch or make one</a>. Beside it is how far it is from its upstream, as git knows
+  here: <code>↑2 ↓0 · origin/main</code>. A branch with no upstream says "not on a remote yet", or "tracks no branch (origin/main is
+  there)" where the remote has a branch of its name.</li>
+<li><strong>The message box</strong> and the main button.</li>
+<li><strong>Staged changes</strong>: what the next commit holds. <strong>Changes</strong>: what is not staged.</li>
+<li><strong>In conflict</strong>: files a merge or rebase could not join. Resolve one in your editor, then press its <strong>+</strong> (<strong>Mark … as
+  resolved</strong>).</li>
+<li><strong>Discarded</strong>: what you threw away here and can still bring back.</li>
+<li>Folded under them: <strong>Agents' copies</strong>, <strong>Branches</strong>, <strong>Said, not seen in git</strong> (<a href="#where-the-work-is">where the work is</a>) and
+  <strong>Stashes</strong>. Last, the <strong>Graph</strong>.</li>
+</ul>
+<p>A file's row ends in one letter: <strong>M</strong> modified, <strong>A</strong> added, <strong>D</strong> deleted, <strong>R</strong> renamed, <strong>U</strong> new and not in git yet,
+<strong>!</strong> in conflict. A file staged and then changed again is in both lists. A chip such as "Coder · 22:16" names the last agent whose change of the file KOLONİ
+has on record as taken into the project. You, or a command, may have changed it since.</p>
+<p>The buttons <strong>+</strong>, <strong>−</strong> and <strong>↶</strong> show as you point at a row or reach it with Tab, and always on a touch screen. The bar reads
+git again when you open it, after each click, when an answer ends and when you come back to the page.</p>
+<details class="note">
+<summary>More on the lists and the diff</summary>
+<ul>
+<li><strong>What is listed.</strong> Of <code>.koloni/</code>, only what is the project's: <code>rules.md</code>, <code>specs/</code> and <code>plans/</code>, say. KOLONİ's own folders in it are not. An
+  agent's temporary files elsewhere in the project are listed as any new file: add a <code>.gitignore</code> line if you want
+  them out.</li>
+<li><strong>The diff</strong> opens on one tab, "calc.py (Staged)" or "calc.py (Changes)", which the next file you click takes over. The
+  chat stays in sight; in a window narrower than 1380 px the diff covers it. <strong>Shrink workspace</strong> puts the window back, and <strong>Show
+  files</strong> brings back its file list.</li>
+<li>It is read again after each click in the bar, when an answer ends, and when work is taken in. It closes when its file has nothing
+  left on that side. <strong>Esc</strong> or its <strong>✕</strong> closes it.</li>
+<li>Of a file too large to show whole (a diff over 256 KB), only the parts that changed are shown, with how many lines are left out
+  between them. If those are over 256 KB too, or the file is not text, it says so instead. A secret's diff is never opened, and a file in
+  conflict has none.</li>
+</ul>
+</details>
+<h3 id="every-command-in">Every command, in ⋯<a class="headerlink" href="#every-command-in" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Pull · Push</strong>: <strong>Pull</strong>, <strong>Push</strong>, <strong>Fetch</strong>, <strong>Pull (rebase)</strong>.</li>
+<li><strong>Commit</strong>: <strong>Commit</strong>, <strong>Commit and push</strong>, <strong>Amend the last commit</strong>, <strong>Undo the last commit</strong>.</li>
+<li><strong>Changes</strong>: <strong>Stage all</strong> (secrets left out), <strong>Unstage all</strong>, <strong>Discard all…</strong> (asked first).</li>
+<li><strong>Branch</strong>: <strong>New branch…</strong>, <strong>Switch to…</strong>, <strong>Open the Workspace</strong>.</li>
+<li><strong>Stash</strong>: <strong>Stash</strong>, <strong>Stash, with new files</strong> and, while there are stashes, <strong>Apply</strong>, <strong>Pop</strong> and <strong>Drop the newest
+  stash…</strong> (asked first).</li>
+<li><strong>Git identity…</strong> and <strong>Discarded files (bring back)…</strong>.</li>
+</ul>
+<p>A command that cannot run now stays in the list and says why under its name. The arrow keys, <strong>Home</strong> and <strong>End</strong> move through
+a menu, <strong>Enter</strong> picks and <strong>Esc</strong> closes it.</p>
+<h2 id="stage-and-commit">Stage and commit<a class="headerlink" href="#stage-and-commit" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>+</strong> stages a file and <strong>−</strong> takes it out again. <strong>Stage all except secrets</strong> and <strong>Unstage all</strong> do the whole list.</li>
+<li>The commit is yours: your name and e-mail, your repository's hooks. Where the button is off, it says why under it.</li>
+<li><strong>▾</strong> beside the button has more ways to commit:<ul>
+<li><strong>Commit and push</strong> commits, then pushes with <strong>Push</strong>'s questions. If you answer "Not now", the commit stays and nothing
+  is pushed.</li>
+<li><strong>Amend the last commit</strong> changes the last commit instead. "Only while it is on no remote."</li>
+<li><strong>Sign off (Signed-off-by)</strong> and <strong>Skip the repository's commit hooks</strong> stay ticked while you stay in the project. The button then
+  says so: <strong>✓ Commit N staged · signed off · no hooks</strong>.</li>
+</ul>
+</li>
+<li><strong>Undo the last commit</strong>, in ⋯, takes it back and keeps its changes staged. Not for a commit that is on a remote, a merge, or
+  the repository's first, and not while a merge or a rebase is under way.</li>
+<li>Where git does not know who you are, the bar asks for a name and an e-mail, and saves them for this repository alone.</li>
+<li>Your message stays while you stay in the project, with the bar closed too. Another project drops it.</li>
+</ul>
+<h2 id="fetch-pull-and-push">Fetch, pull and push<a class="headerlink" href="#fetch-pull-and-push" title="Permanent link">&para;</a></h2>
+<p>With something staged, the main button commits. With nothing staged it is one of these:</p>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>When</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sync Changes ↓M</strong></td>
+<td>your branch is behind</td>
+<td>pulls</td>
+</tr>
+<tr>
+<td><strong>Sync Changes ↑N</strong></td>
+<td>your branch is ahead</td>
+<td>pushes</td>
+</tr>
+<tr>
+<td><strong>Publish branch</strong></td>
+<td>the branch is on no remote yet</td>
+<td>pushes it for the first time; asked first</td>
+</tr>
+<tr>
+<td><strong>Track origin/main</strong></td>
+<td>the remote has a branch of its name, and yours follows none</td>
+<td>follows it from then on; nothing is sent</td>
+</tr>
+<tr>
+<td><strong>Commit 0 staged</strong>, off</td>
+<td>nothing to do, or both sides have new commits</td>
+<td>says why under it: "Your commits and the remote's have parted: ⋯ › Pull (rebase), then push."</td>
+</tr>
+</tbody>
+</table>
+<p>The commands in ⋯ do what you would type in a terminal, with your remote, your credentials and your hooks:</p>
+<ul>
+<li><strong>Fetch</strong> (<code>git fetch</code>) reads what the remote has. No file or branch of yours moves. <strong>⇣</strong> at the Graph's right does the same.</li>
+<li><strong>Pull</strong> (<code>git pull --ff-only</code>) steps your branch forward, and only where that is a plain step. No merge is made unasked.</li>
+<li><strong>Pull (rebase)</strong> (<code>git pull --rebase</code>) puts your commits onto the remote's, where the two have parted. If it meets a conflict, it is
+  aborted and your branch is as it was: rebase with git itself.</li>
+<li><strong>Push</strong> (<code>git push</code>) sends your branch to its upstream. Nothing is forced and no tag goes along.</li>
+</ul>
+<p>Pull waits while an agent works in the project. No pull stashes anything: over files you have not committed, git refuses.</p>
+<p><strong>Three pushes ask once more:</strong></p>
+<ul>
+<li>the first push of a branch: "feat/halve is not on origin yet. Publish it there? It leaves this machine.";</li>
+<li>a push to <code>main</code>, <code>master</code> or the remote's default branch: "Push straight to main on origin?";</li>
+<li>a push that goes elsewhere than a plain <code>git push</code> would: "Push feature to develop on origin? A plain git push would not
+  send it there."</li>
+</ul>
+<p>What git said is shown under the branch, with a name and password in an address taken out. A missing credential fails instead
+of waiting for a prompt, after at most two minutes. A remote that would run a program (<code>ext::</code>) or use plain <code>http</code> is not reached. A
+remote you added by hand may not have told git its default branch: then only <code>main</code> and <code>master</code> are asked about.</p>
+<h2 id="branches">Branches<a class="headerlink" href="#branches" title="Permanent link">&para;</a></h2>
+<p>Click the branch in the bar, the git button in the top bar (<code>⑂ main · 3 changed</code>), or ⋯'s <strong>Switch to…</strong>. In the picker:</p>
+<ul>
+<li>type to filter; the arrow keys and <strong>Enter</strong> pick a branch;</li>
+<li><strong>+ New branch…</strong> makes one where the project stands, and switches to it.</li>
+</ul>
+<p>The picker lists your local branches, of the 50 committed to most recently, local and remote together. A remote's branches are
+under <strong>Branches</strong> in the bar, with <strong>Look</strong>. It says "Can't switch branches now" and why while an answer or an agent works in the
+project, a Take in waits, or files are not committed. A branch that is "open in its own folder" (a worktree) can only be switched to
+there.</p>
+<h3 id="where-the-work-is">Where the work is<a class="headerlink" href="#where-the-work-is" title="Permanent link">&para;</a></h3>
+<p>Three folded sections under the file lists say how each piece of work stands. They read git, and change nothing but the branch
+you switch to.</p>
+<ul>
+<li><strong>Agents' copies</strong> (of this chat): "working" (<strong>See changes</strong>), "finished, waits for you" (<strong>Take in…</strong>) or "kept"
+  (<strong>Look</strong>).</li>
+<li><strong>Branches</strong>: the others, each "not joined" or "joined ✓", with how far ahead and behind it is, <strong>Look</strong> and <strong>Switch to</strong>.</li>
+<li><strong>Said, not seen in git</strong>: what an agent said it made, but git does not show.</li>
+</ul>
+<p><strong>Show git</strong>, on KOLONİ's line in the chat about what an answer did to git, opens the bar.</p>
+<h3 id="the-graph">The graph<a class="headerlink" href="#the-graph" title="Permanent link">&para;</a></h3>
+<p><strong>Graph</strong> draws the branch's last 30 commits, newest first: a dot a commit, in lanes, with each one's subject, author, branches and tags.
+Its short id and time are in the tooltip. At most three lanes are drawn; a commit past them is a hollow dot with no line.</p>
+<p>Click a commit, or press <strong>Enter</strong> on it, to see what it changed. Its files open in the Workspace, where a file's diff does, the first
+one's diff already in sight. A merge shows what it brought into the branch. Up to 200 files are listed. Secrets, links and submodules are
+left out, and a large file shows only its changed parts. Nothing is checked out or changed.</p>
+<h2 id="discard-and-bring-back">Discard, and bring back<a class="headerlink" href="#discard-and-bring-back" title="Permanent link">&para;</a></h2>
+<p><strong>↶</strong> on a file throws away what is not staged of it. A changed or deleted file goes back to what is staged, or to the last
+commit. A new file is deleted. KOLONİ keeps what was thrown away under <strong>Discarded</strong>, and <strong>Bring back</strong> puts it back once. If the
+file was written since, KOLONİ does not write over it and says so.</p>
+<p>It keeps the newest 200 discards of a project, 64 MB together. It asks "Discard for good?" first for what it cannot keep:</p>
+<ul>
+<li>a file over 1 MB;</li>
+<li>a link, or a file with another name elsewhere on the disk (a hard link);</li>
+<li>a secret by its name, or a file that had one before it was renamed;</li>
+<li>in one click, what is past 200 files or 64 MB together.</li>
+</ul>
+<p><strong>Discard all changes</strong> always asks first. A discard does not run your repository's hooks. Its filters do run, so a file comes back as
+a checkout would write it. If KOLONİ was stopped in the middle of a discard, <strong>Bring back</strong> still works.</p>
+<h2 id="stashes">Stashes<a class="headerlink" href="#stashes" title="Permanent link">&para;</a></h2>
+<p><strong>Stash</strong>, in ⋯, sets aside what changed, so the folder is as the last commit has it. <strong>Stash, with new files</strong> takes the new
+files too. A stash never leaves your machine. Under <strong>Stashes</strong>, each one has:</p>
+<ul>
+<li><strong>Apply</strong>: brings it back and keeps it.</li>
+<li><strong>Pop</strong>: brings it back and drops it once it went on cleanly. On a conflict the stash is kept, and the files show under <strong>In
+  conflict</strong>.</li>
+<li><strong>Drop</strong>: throws it away for good; asked first.</li>
+</ul>
+<p>A file of yours that stands where a new file of the stash would come back stays as it is, and the stash is kept. Stashing and bringing back wait while an agent works in the project, or a finished
+copy waits for your <strong>Take in</strong>.</p>
+<p><strong>Nothing in <code>.koloni/</code> is stashed</strong>, and the bar says what was left. While a change in <code>.koloni/</code> is staged, the stash
+waits: unstage it first. A stash made outside KOLONİ that holds anything of <code>.koloni/</code> is yours to apply with git itself.</p>
+<h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<p>A file with a secret's name (<code>.env</code>, a key; <a href="../../security/model/">the security model</a>) is listed with "secret · diff hidden".
+Its diff is never shown and KOLONİ never keeps its bytes. <strong>Stage all except secrets</strong> leaves it out. Its own <strong>+</strong> asks first: "Once
+committed, a secret stays in the repository's history." A hard link is asked about the same way, because its other name may be a
+key. A file reached through a link out of the project is not staged at all.</p>
+<h2 id="while-agents-work">While agents work<a class="headerlink" href="#while-agents-work" title="Permanent link">&para;</a></h2>
+<p>An agent works on a branch of its own, so your lists do not move until its work is taken in
+(<a href="../workspace/">Branches and Take in</a>). Where git can hold no branch, it works in the project itself.</p>
+<ul>
+<li><strong>Stage</strong> and <strong>unstage</strong> always work.</li>
+<li><strong>Discard</strong>, <strong>Bring back</strong> and <strong>Undo the last commit</strong> wait while an agent works in the project or a finished copy waits for
+  your <strong>Take in</strong>. The bar says who: "Coder is at work".</li>
+<li><strong>Commit</strong> asks first: "A commit now may take half-done files. Commit anyway?"</li>
+</ul>
+<h2 id="ask-the-orchestrator-from-the-bar">Ask the Orchestrator, from the bar<a class="headerlink" href="#ask-the-orchestrator-from-the-bar" title="Permanent link">&para;</a></h2>
+<p><strong>Ask Orchestrator</strong> writes a request into the open chat's message box. Nothing is sent until you send it, and you can change the
+words. What it offers depends on how the repository stands:</p>
+<ul>
+<li><strong>Write the commit message</strong>, where something is staged (also <strong>✎</strong> in the message box);</li>
+<li><strong>Split into small commits</strong>, where more than one file changed;</li>
+<li><strong>Review before I push</strong>, where commits are ahead or the branch is on no remote yet;</li>
+<li><strong>Resolve the conflict</strong>, where a merge or rebase is stuck.</li>
+</ul>
+<h2 id="the-orchestrators-git-tool">The Orchestrator's git tool<a class="headerlink" href="#the-orchestrators-git-tool" title="Permanent link">&para;</a></h2>
+<p>In a git repository the Orchestrator has one tool, <strong>git</strong>. Ask in your own words. Sub-agents do not have it, and work done in
+a copy of the project cannot use it.</p>
+<table>
+<thead>
+<tr>
+<th>You say</th>
+<th>It uses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"What changed?"</td>
+<td><code>status</code>, <code>log</code></td>
+</tr>
+<tr>
+<td>"Commit your changes"</td>
+<td><code>stage</code>, <code>unstage</code>, <code>commit</code></td>
+</tr>
+<tr>
+<td>"Take that back"</td>
+<td><code>revert</code>: a new commit that takes a commit out again</td>
+</tr>
+<tr>
+<td>"Make a branch for this"</td>
+<td><code>branch</code></td>
+</tr>
+<tr>
+<td>"Bring this branch up to date"</td>
+<td><code>fetch</code>, <code>pull</code>, <code>track</code></td>
+</tr>
+<tr>
+<td>"Push this branch and open a pull request into main"</td>
+<td><code>push</code>, then <code>pull_request</code> with your own <code>gh</code></td>
+</tr>
+<tr>
+<td>"Settle the conflict with main"</td>
+<td><code>pull</code> with <code>from</code> (<a href="#a-pull-request-that-conflicts-with-main">below</a>)</td>
+</tr>
+<tr>
+<td>"What do the reviewers say?"</td>
+<td><code>pr_comments</code>, read only</td>
+</tr>
+<tr>
+<td>"Set this aside for now"</td>
+<td><code>stash</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each action shows in the chat as a command does, with what git said. The commit is yours all the same: your name and e-mail,
+your hooks.</p>
+<p><strong>What decides whether it runs:</strong></p>
+<ul>
+<li><strong>At Full auto</strong> everyday local git, such as staging, a commit or a new branch, runs. Staging a file named like a secret, a
+  <code>revert</code>, a <code>pull</code>, a merge given up or a dropped stash go to Full auto's judge, which runs or refuses them.</li>
+<li><strong>A push or a pull request</strong> goes only where your own words in this chat ask for it. One sentence can ask for both. A push to <code>main</code>,
+  the remote's default branch or another remote needs its name in that sentence (<a href="../permissions/#two-keys-for-a-push">one key</a>). There is
+  no card: a push that is refused tells the Orchestrator why.</li>
+<li><strong>At Full access</strong> there is no judge and no push question. A push whose commits hold a secret KOLONİ knows is refused, as at Full auto (<a href="../permissions/#full-access">Full access</a>).</li>
+</ul>
+<p><strong>What this tool never does</strong>: force a push, delete or rename a branch, stage a hard link, push to a branch of another name on the
+remote, or push to a remote with more than one address.</p>
+<details class="note">
+<summary>Pushes and pull requests, in detail</summary>
+<ul>
+<li>A branch that tracks none on a remote goes up only when the Orchestrator asks to publish it. KOLONİ then sets its upstream, as
+  <code>git push -u</code> would.</li>
+<li>A pull request is opened only of a branch that is on the remote as it stands here, so the push comes first. Its title and
+  description, as sent, show under its row, with secrets masked. The Orchestrator is told to write no <code>@name</code> and no closing word unless
+  you asked for it.</li>
+<li>What the remote holds is asked of the remote itself. Where it holds commits not fetched here and the push holds a secret's
+  name, the Orchestrator is told to fetch first.</li>
+<li>Nothing is sent where the branch, its commits or its target changed meanwhile. After a push that sent files named like
+  secrets, it is told to name them to you. A branch whose name could be taken for another, or a remote whose name is not plain ASCII, is yours to push.</li>
+<li>A fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program). A token in the
+  environment is not theirs: where the sign-in fails for it, push yourself in the bar. <code>gh</code> gets your whole environment.</li>
+<li>With a web tool switched off on the Tools page, <code>fetch</code>, <code>pull</code>, <code>push</code> and <code>pull_request</code> do not run.</li>
+</ul>
+</details>
+<details class="note">
+<summary>Files named like a secret</summary>
+<p>The tool stages and commits a file such as <code>.env</code> or <code>credentials.py</code> as asked, and its answer names it, so that the Orchestrator adds it to
+<code>.gitignore</code> or commits it knowingly and names it to you. "Commit everything" is enough for it, because a commit stays on this machine. A push shows such files to the judge.</p>
+</details>
+<details class="note">
+<summary>Hooks, filters and the environment</summary>
+<ul>
+<li>A commit runs your hooks. A <code>revert</code> runs none of your hooks, no signing and no merge driver. A <code>stash</code> runs no hooks.</li>
+<li><strong>Filters</strong> (Git LFS, git-crypt, one a <code>.gitattributes</code> points at) are programs git runs on your files. Where an action would run one, it
+  goes to Full auto's judge, told which: a <code>stage</code> of such a file; a <code>commit</code>, <code>revert</code>, <code>stash</code> or new <code>branch</code> where a file is
+  named for one; and a switch, a stash brought back or a <code>pull</code> where a <code>.gitattributes</code> in the folder is changed or new. Attributes as
+  committed, such as Git LFS's, ask nothing there. Otherwise <code>stage</code> and <code>unstage</code> run with every filter off.</li>
+<li>What hooks, a pull or a push run gets none of the secret variables you did not pass to commands.</li>
+</ul>
+</details>
+<details class="note">
+<summary>When a revert or a stash is refused</summary>
+<p>A <code>revert</code> is refused, saying why, for a merge commit or one that is not in the branch's history; while something is staged; while a merge, a rebase or a revert is
+under way; where you have uncommitted changes in a file the commit touches; and where something git does not track stands
+where the revert would write. A commit that does not revert cleanly is taken back at once: "does not revert cleanly: form.py".
+Should that fail, it says the revert is still under way, for you to end with <code>git revert --abort</code>.</p>
+<p>A <code>stash</code> waits while another agent works in the project or a finished copy waits for your <strong>Take in</strong>. A <code>drop</code> does not wait.</p>
+</details>
+<h3 id="after-a-push">After a push: GitHub's checks<a class="headerlink" href="#after-a-push" title="Permanent link">&para;</a></h3>
+<p>You need GitHub's CLI, <code>gh</code>, signed in. Then say what you want to happen after the push:</p>
+<ul>
+<li>
+<p>"Push it and tell me how the checks end": KOLONİ watches the checks, and you can go on meanwhile. A line in the chat says
+  "Watching GitHub's checks of #12 · 8 of 49 done", with its own <strong>Stop</strong>. When they end, a new answer brings the result.</p>
+<p><img alt="The line in the chat: Watching GitHub's checks of #12, 8 of 49 done, with Stop at its right" src="../../images/ci-line.png" /></p>
+<p><em>The line while GitHub's checks run.</em></p>
+</li>
+<li>
+<p>"Fix it until GitHub is green and push each fix": the Orchestrator also mends a red check and pushes again. Without such words
+  it tells you what is red, and the next push is yours to ask for.</p>
+</li>
+</ul>
+<p>A watch lasts at most 3 hours, and a chat has at most 5. It goes on after a restart of KOLONİ, but then a further push waits for
+your word again. A pull request with no checks because it conflicts with its base is said as soon as GitHub knows it. Merging the
+pull request stays yours to ask for.
+More: <a href="../../tools/built-in/#waiting-for-githubs-checks">Waiting for GitHub's checks</a>.</p>
+<h3 id="your-own-unfinished-work">Your own unfinished work in a file<a class="headerlink" href="#your-own-unfinished-work" title="Permanent link">&para;</a></h3>
+<p>The Orchestrator can commit its own changes in a file and leave yours uncommitted. Its <code>stage</code> with <code>own</code> stages only the lines
+KOLONİ's record says it wrote in this chat. The file in your folder is not touched, and <code>git diff</code> shows what stays.</p>
+<ul>
+<li><strong>A line whose text only you wrote is never staged.</strong></li>
+<li><strong>Where lines repeat beside its edits</strong>, which ones are its own is KOLONİ's reading, and its answer says so. It looks at the
+  diff before it commits.</li>
+<li><strong>Where it cannot be done exactly</strong>, nothing of that file is staged and it says why. The Orchestrator then stages the whole file if all of it
+  is its own, stages a patch of its lines (the judge looks at that), or asks you.</li>
+</ul>
+<p>A plain <code>stage</code> takes whole files. Where a file it stages holds changes KOLONİ has no record of the Orchestrator making, it is told so. If
+such work of yours went into its commit, KOLONİ says it above the answer, with how to take the commit back:</p>
+<blockquote>
+<p>The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js and that KOLONİ has no record of the
+Orchestrator making - if they were yours and not ready, git reset --soft 3f2a91c…~1 takes this commit and any after it back,
+with no change lost.</p>
+</blockquote>
+<details class="note">
+<summary>When its own lines cannot be told apart</summary>
+<p>Nothing of the file is staged where:</p>
+<ul>
+<li>the file is staged already, or was saved while git staged it;</li>
+<li>its change touches a line you changed too, stands inside your block, or was changed again by a save of yours;</li>
+<li>the lines around its change repeat, so its place cannot be told;</li>
+<li>which lines it took out, or moved past yours, cannot be told;</li>
+<li>the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, or a filter runs on it;</li>
+<li>some 600 lines in one stretch differ or repeat, or the look takes over 15 seconds;</li>
+<li>its line ends in the folder and in git differ where git keeps them as they are;</li>
+<li>KOLONİ keeps only digests of a write there, the Orchestrator deleted the file, or git cannot give its copy (a partial clone);</li>
+<li>KOLONİ only saw the file change while a CLI Orchestrator worked. That can be your own save. An edit Claude Code, Codex or
+  Copilot reports with its text is its own as any other.</li>
+</ul>
+<p>A native Codex at Full auto is not told of the patch: its sandbox keeps <code>.git</code> closed to its own commands.</p>
+</details>
+<details class="note">
+<summary>What KOLONİ's line about a commit does not cover</summary>
+<p>The line names at most the first 20 files of a commit, and none over 2 MiB. It is a record, not a verdict: it comes also where you
+asked to commit everything. A commit of only files the Orchestrator never wrote gets no line. Not looked at: a file committed only in
+part or changed again after a commit made by a command, a merge, a revert, a pull, and KOLONİ's own merge of an agent's branch. Your
+own commit made while the answer runs is looked at as one of the answer's.</p>
+</details>
+<details class="note">
+<summary>Branches an answer switched or merged</summary>
+<p>A branch the tool switched the project to is said when the answer ends: "… switched the project to branch feat/halve during
+this answer (it was on main)." "Not reported." follows only a switch made by a command that no agent reported. A branch an agent
+reported and KOLONİ merged is "seen: merged".</p>
+</details>
+<h3 id="a-pull-request-that-conflicts-with-main">A pull request that conflicts with main<a class="headerlink" href="#a-pull-request-that-conflicts-with-main" title="Permanent link">&para;</a></h3>
+<p>GitHub starts no checks of a pull request that conflicts with its base. Ask the Orchestrator to settle it. It works for every CLI
+and API model.</p>
+<ol>
+<li>Its <code>pull</code> with <code>from</code> merges <code>main</code> from the remote into the branch the project is on, as <code>git pull --no-rebase origin main</code> does.</li>
+<li><strong>No conflict</strong>: the merge is committed as you, with your hooks.</li>
+<li><strong>A conflict</strong>: it stays in the files with git's marks. The Orchestrator settles them, stages them and commits. That ends the
+   merge.</li>
+<li>
+<p>Nothing is sent by it. The push after it goes on your words, as any push.</p>
+</li>
+<li>
+<p><strong>Uncommitted changes in the way</strong>: git begins no merge and says which files. Nothing of yours is touched.</p>
+</li>
+<li><strong>Giving it up</strong>: the branch and its files are as before the merge, and what was settled so far is gone. That holds for a merge you began yourself in a
+  terminal too. Full auto's judge looks at it first. Git refuses it where a file the merge brought was changed since and is not staged.</li>
+<li><strong>Which remote</strong>: <code>origin</code>, or the first one where none is called so.</li>
+</ol>
+<p>It is refused, saying why, while another merge or a rebase is under way, where the project is on no branch, where git does not
+know who commits, and for a name that is no branch's.</p>
+<h2 id="where-it-stops">Where it stops<a class="headerlink" href="#where-it-stops" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The bar has no tags, no merges, no commit's own diff, no deleting or renaming of a branch, no local branch made from a remote's, and no
+  force push. Do these with git itself.</li>
+<li>A whole folder is not staged or discarded in one click.</li>
+<li>Fetch, Pull and Push speak <code>https</code>, <code>ssh</code> and to a folder on this machine. A transport your git settings add
+  (<code>persistent-https</code>, a <code>codecommit::</code> helper) is not used.</li>
+<li>A Stop while the Orchestrator's fetch, pull or push is under way does not cut git short.</li>
+<li>Only KOLONİ's own page can press the bar's buttons: a command an agent runs against the app's address, or another site in
+  your browser, changes nothing.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Murat H. Unsal · AGPL-3.0-or-later
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      
+      
+    
+  </body>
+</html>
