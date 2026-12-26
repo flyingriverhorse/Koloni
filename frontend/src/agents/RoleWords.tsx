@@ -1,3 +1,4 @@
+import { titleOf } from './agentStatus'
 import type { RoleValues } from './roleValues'
 
 export type Words = Pick<RoleValues, 'name' | 'description' | 'instructions'>
@@ -22,7 +23,7 @@ export function RoleWords({
         <input
           id="role-name"
           className="input"
-          value={words.name}
+          value={fixedName ? titleOf(words.name) : words.name}
           readOnly={fixedName}
           title={fixedName ? 'KOLONİ’s own roles keep their name' : undefined}
           onChange={e => onType({ name: e.target.value })}
@@ -50,7 +51,7 @@ export function RoleWords({
           rows={9}
           value={words.instructions}
           placeholder="How an agent in this role should work"
-          aria-describedby="role-instructions-note role-instructions-example"
+          aria-describedby="role-instructions-note role-instructions-empty role-instructions-example"
           onChange={e => onType({ instructions: e.target.value })}
         />
         <span id="role-instructions-note" className="choice-note">
@@ -58,7 +59,7 @@ export function RoleWords({
           touch, how it knows it is done. Two or three sentences are enough.
         </span>
         {!words.instructions.trim() && (
-          <span className="choice-note" role="note">
+          <span id="role-instructions-empty" className="choice-note" role="note">
             {isLead
               ? 'No instructions: the one you talk to is told none. One that another agent opens is told What it does.'
               : 'No instructions: it is told What it does.'}

@@ -84,11 +84,13 @@ test('left empty, what it is told instead is said, true for the Orchestrator too
   const lead = role({ id: 'l', name: 'Lead', instructions: '' })
   show([lead, { ...documenter, instructions: '' }])
   await userEvent.click(screen.getByRole('tab', { name: 'Instructions' }))
+  expect(screen.getByLabelText('Name')).toHaveValue('Orchestrator')
   expect(screen.getByRole('note')).toHaveTextContent(
     'No instructions: the one you talk to is told none. One that another agent opens is told What it does.',
   )
   await userEvent.click(cell('Documenter'))
   expect(screen.getByRole('note')).toHaveTextContent('No instructions: it is told What it does.')
+  expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveAccessibleDescription(/it is told What it does\./)
   await userEvent.type(screen.getByRole('textbox', { name: 'Instructions' }), 'Short.')
   expect(screen.queryByRole('note')).toBeNull()
 })
