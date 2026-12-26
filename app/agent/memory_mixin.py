@@ -349,7 +349,7 @@ class MemoryMixin:
             named = [kept.one_line(rows[one].about or rows[one].text) for one in ids if one in rows]
         if named:
             said = ", ".join(quoted(one) for one in named)
-            self._koloni_line(ctx.cid, ctx.run_id, f"From memory: {said}", {"memory": ids})
+            self._koloni_line(ctx.cid, ctx.run_id, f"{learned.FROM_MEMORY}{said}", {"memory": ids})
 
     async def _look_up(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """One look-up for the agent: recall looks in what the agent holds - the project's memory

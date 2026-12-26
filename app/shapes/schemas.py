@@ -2973,6 +2973,14 @@ class MemoryProof(BaseModel):
     more_files: int
 
 
+class MemoryConnection(BaseModel):
+    """Another sentence in effect that shares something with one (`learned.connected`): they rest on
+    the same file, were learned in the same chat, or were checked with the same test command."""
+
+    id: str
+    why: Literal["file", "chat", "test"]
+
+
 class MemoryOut(BaseModel):
     """One record of a project's memory, with how its source stands now."""
 
@@ -2985,6 +2993,8 @@ class MemoryOut(BaseModel):
     detail: str | None = None  # (what was tried, and when it holds)
     kind: Literal["tried", "works"] | None = None
     proof: MemoryProof | None = None
+    opened: int = 0  # (in how many answers an Orchestrator looked it up; on the Memory page)
+    connected: list[MemoryConnection] = []  # (the nearest first; on the Memory page)
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
     # what was said in a turn and looked at nothing itself - `noted_by` says which model
     # (as it was asked for); null for every other record. None made since 0.2.0 but
@@ -3003,7 +3013,8 @@ class MemoryOut(BaseModel):
     # stands once somewhere else in the file (`found_at`) - which may be a copy; it is
     # given to nobody until the user confirms it. "none": no file behind it.
     # "elsewhere": a linked project's record - its file is not here, nobody looked.
-    source_state: Literal["unchanged", "changed", "moved", "none", "elsewhere"]
+    # "confirmed": changed, and the user said that the record is still true (`checked_how`: when).
+    source_state: Literal["unchanged", "changed", "moved", "confirmed", "none", "elsewhere"]
     # The name of the linked project a found record is from; null for this project's.
     from_project: str | None = None
     found_at: MemoryFoundAt | None
@@ -3043,6 +3054,8 @@ class MemoryOut(BaseModel):
     unattended: bool
     created_at: datetime
     last_change: MemoryLastChange | None
+    # Its lines are an agent's work not taken into the project yet: nothing for the user to look at.
+    not_in_project: bool = False
 
 
 class MemoryDecision(BaseModel):
@@ -3069,10 +3082,10 @@ class MemoryDecision(BaseModel):
 
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
-    proposals: list[MemoryOut]  # (none since 0.2.3)
     journal: list[MemoryOut]
-    # What is no longer in effect, newest first.
+    # What is no longer in effect, newest first, as many as asked for; and how many there are.
     past: list[MemoryOut]
+    past_total: int
     # Lines suggested for the user's preferences (the Orchestrator's; until 0.2.0 also the
     # summariser's), waiting for the user.
     suggestions: list[MemoryOut] = []

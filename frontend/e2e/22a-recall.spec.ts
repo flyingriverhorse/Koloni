@@ -11,7 +11,7 @@ test('what was said in an earlier turn is found from the Memory page, with whose
   await rail(page, 'Memory').click()
   const region = page.getByRole('region', { name: 'Search', exact: true })
   // spelled otherwise: capitals and letters with marks do not hide a word
-  await region.getByLabel('Search everything this project remembers').fill('zeppelin KAYSERİ')
+  await page.getByLabel('Search what KOLONİ knows here').fill('zeppelin KAYSERİ')
   await region.getByRole('button', { name: 'Search deeper' }).click()
   const said = region.getByRole('list', { name: 'In earlier messages' }).getByRole('listitem')
   await expect(said).toHaveCount(2)
@@ -19,7 +19,7 @@ test('what was said in an earlier turn is found from the Memory page, with whose
   await expect(said.filter({ hasText: /^“The ZEPPELIN hangar is in Kayseri\.”/ })).toContainText('Orchestrator ·')
   await expect(region.getByText('Nothing on record speaks to “zeppelin KAYSERİ”.')).toBeVisible()
 
-  await region.getByLabel('Search everything this project remembers').fill('unicorn')
+  await page.getByLabel('Search what KOLONİ knows here').fill('unicorn')
   await region.getByRole('button', { name: 'Search deeper' }).click()
   await expect(region.getByText('Nothing said in earlier messages speaks to “unicorn”.')).toBeVisible()
 })

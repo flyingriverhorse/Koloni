@@ -12,7 +12,7 @@ choose, in one chat on your own computer, and shows what they did.
 | **What really happened** | The canvas is drawn from KOLONİ's record, not from what a model says: agents, commands and how they ended, files and their diffs. What KOLONİ does not know is shown as unknown. |
 | **A second look** | At **Full auto** a second model looks first at what leaves the ordinary, and refuses what it finds risky. A CLI run **Native** goes by [its own check](../models/setup-cli.md#how-it-runs), its `git push` too. |
 | **Pushes on your word** | Except for a CLI run **Native** and in a [Full access](../use/permissions.md#full-access) chat, a push goes only where you asked for it. |
-| **Memory with sources** | A fact points to lines of files. If its source changed, it is not used until you look. |
+| **Memory with sources** | A learned sentence can point to lines of a file. If they changed, no agent is given it at the start until you look. |
 | **Work that goes on** | Say "do these two, I'm going": the agents work on, and each report wakes the Orchestrator. |
 | **Local** | KOLONİ listens on `127.0.0.1` only, keeps its data in a folder on your computer, and sends no telemetry. |
 

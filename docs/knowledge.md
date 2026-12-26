@@ -3,7 +3,7 @@
 A knowledge is a source that KOLONİ reads once and turns into a short guide: a documentation site, a repository, a
 folder, a topic. Agents then look things up in it. **A role uses a knowledge only if you give it to the role.**
 
-Open **Memory** on the left rail and press its second tab, **Sources to look things up in**. What the project itself
+Open **Memory** on the left rail and press its last tab, **Sources**. What the project itself
 remembers is on the first tab ([Memory](memory.md)).
 
 ## Adding knowledge

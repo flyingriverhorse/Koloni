@@ -809,9 +809,8 @@ test('the memory is read when asked for, and again when it changes - not before 
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       asked.push(`${init?.method ?? 'GET'} ${url}`)
-      if (url.endsWith('/memory'))
-        return new Response(JSON.stringify({ core, proposals: [], journal: [], past: [] }), { status: 200 })
-      if (url.endsWith('/approve'))
+      if (url.endsWith('/memory')) return new Response(JSON.stringify({ core, journal: [], past: [] }), { status: 200 })
+      if (url.endsWith('/confirm'))
         return new Response(JSON.stringify({ detail: 'source changed since it was noted: check again' }), {
           status: 409,
         })
@@ -837,7 +836,7 @@ test('the memory is read when asked for, and again when it changes - not before 
   await vi.waitFor(() => expect(useApp.getState().memory?.core).toHaveLength(2))
 
   // a refused decision throws the server's reason and changes nothing
-  await expect(useApp.getState().approveMemory('n1')).rejects.toMatchObject({
+  await expect(useApp.getState().confirmMemory('n1')).rejects.toMatchObject({
     status: 409,
     detail: 'source changed since it was noted: check again',
   })

@@ -237,7 +237,7 @@ def native() -> None:  # noqa: C901
             listed = koloni("tools/list", {})["result"]["tools"]
             record["tools"] = [t["name"] for t in listed]
             record["tools_take"] = {
-                t["name"]: sorted(t["inputSchema"]["properties"]) for t in listed
+                t["name"]: sorted(t["inputSchema"].get("properties", {})) for t in listed
             }
         number = next(numbers)
         assert bridge.stdin is not None and bridge.stdout is not None
