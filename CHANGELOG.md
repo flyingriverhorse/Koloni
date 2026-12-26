@@ -93,6 +93,7 @@ How to write an entry (every release looks the same):
 - **Chat**: `/evolve` in a project with no measure command says in the chat, as it starts, that it runs one round and why ([docs](docs/use/candidates.md#in-words)).
 - **Chat**: a chat started with **From a GitHub issue…** begins at **Full auto**, also where Settings or its provider starts new chats at **Full access**: anyone can write an issue. You can raise it yourself ([docs](docs/use/workspace.md#starting-from-a-github-issue)).
 - **Work**: decisions taken for you in a chat with no folder are listed under **Decided for you** when such a chat is open, with **OK**, and **Change** on what the Orchestrator noted itself. They were kept, and no page showed them; and the Orchestrator can note one there now, which was refused ([docs](docs/use/decisions.md#look-through-them)).
+- **Models**: an answer of an API or a server of your own whose connection closed in the middle now fails, and what came stays in the chat. It counted as a whole answer ([docs](docs/troubleshooting.md#when-a-turn-fails)).
 
 ### Removed
 

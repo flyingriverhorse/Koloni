@@ -184,6 +184,8 @@ class NoAnswer(ModelUnavailable):
     """No answer in a CLI's output, and no reason of its own there: its stderr may hold one."""
 
 
+# A stream that stopped with no word of its end (no finish_reason, no [DONE]).
+CUT_OFF = "the model server's connection closed before the answer was over"
 # The statuses of a short failure of the server's (a timeout, overloaded, a gateway's).
 SHORT_STATUS = frozenset({408, 500, 502, 503, 504, 529})
 # A 429 is asked again only where it says to wait this long at most; a longer one is a limit.
@@ -534,6 +536,7 @@ class OpenAICompatClient:
         calls: dict[int, dict] = {}
         usage: dict = {}
         cut = False
+        ended, says_ends = False, False  # the answer's end was said; its server says one
         try:
             async with (
                 self._client(None) as http,
@@ -565,6 +568,7 @@ class OpenAICompatClient:
                         continue
                     data = line[5:].strip()
                     if data == "[DONE]":
+                        ended = True
                         break
                     chunk = json.loads(data)
                     if chunk.get("error"):
@@ -574,7 +578,10 @@ class OpenAICompatClient:
                         message = error.get("message") if isinstance(error, dict) else error
                         raise ModelUnavailable(f"model server reported an error: {message}")
                     usage = chunk.get("usage") or usage
+                    ended = ended or bool(chunk.get("usage") and not chunk.get("choices"))
                     for choice in chunk.get("choices") or []:
+                        says_ends = says_ends or "finish_reason" in choice
+                        ended = ended or bool(choice.get("finish_reason"))
                         cut = cut or choice.get("finish_reason") == "length"
                         delta = choice.get("delta") or {}
                         if delta.get("reasoning_content") and on_thinking:
@@ -615,6 +622,12 @@ class OpenAICompatClient:
             raise unavailable(_describe(exc), exc) from exc
         except ValueError as exc:
             raise ModelUnavailable(f"model server sent an unreadable stream: {exc}") from exc
+        # shortcut: a stream with no finish_reason at all (some local servers) reads as whole even
+        # where it was cut; tell those by [DONE] once a server is seen to send that alone.
+        if says_ends and not ended:
+            broken = ModelUnavailable(CUT_OFF)
+            broken.retry_in = 1.0  # (a dropped connection, as `brief` has it)
+            raise broken
         # A server that keeps a cache by itself says what of the prompt it read from it.
         details = usage.get("prompt_tokens_details")
         cached = details.get("cached_tokens") if isinstance(details, dict) else None

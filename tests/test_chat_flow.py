@@ -285,6 +285,37 @@ def test_a_short_failure_of_a_real_client_is_asked_again_through_the_agent(
     assert "Overloaded" in snap["agents"][0]["retry_note"] and len(asked) == 2
 
 
+def test_an_answer_whose_connection_only_stops_fails_and_keeps_what_came(
+    settings_env, wait_run, project_dir
+):
+    import httpx2
+
+    from app.llm.model_client import CUT_OFF, OpenAICompatClient
+
+    half = {"choices": [{"delta": {"content": "Half a"}, "finish_reason": None}]}
+
+    def handler(request):
+        if request.url.path.endswith("/props"):
+            return httpx2.Response(404)
+        if request.method == "GET":
+            return httpx2.Response(200, json={"data": [{"id": "m"}]})
+        if not json.loads(request.content).get("stream"):
+            return httpx2.Response(200, json={"choices": [{"message": {}}]})
+        return httpx2.Response(200, text=f"data: {json.dumps(half)}\n\n")
+
+    client = on_a_real_client(
+        settings_env,
+        OpenAICompatClient(
+            "https://api.acme.test/v1", model_id="m", transport=httpx2.MockTransport(handler)
+        ),
+    )
+    cid, run_id = start(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    client.__exit__(None, None, None)
+    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", CUT_OFF)
+    assert [m["content"] for m in snap["messages"] if m["role"] == "assistant"] == ["Half a"]
+
+
 def test_which_failures_are_short():
     import asyncio
 
