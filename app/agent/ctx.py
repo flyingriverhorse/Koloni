@@ -353,6 +353,7 @@ class _Watch:
         # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
+        self.web_agent = False  # (whether it was given KOLONİ's `web-fetch`: `agents_line`)
 
     def under(self, use_id: str) -> str | None:
         """The call of the sub-agent this tool use was made in, if it was made in one."""

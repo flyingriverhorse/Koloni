@@ -1195,8 +1195,8 @@ def agents_given(argv):
     return json.loads(argv[argv.index("--agents") + 1]) if "--agents" in argv else None
 
 
-def offered(claude_app):
-    return sorted(agents_given(claude_app.record()["argv"]) or [])
+def offered(claude_app):  # (the roles; KOLONİ's `web-fetch` beside them: test_claude_web_fetch)
+    return sorted(set(agents_given(claude_app.record()["argv"]) or []) - {"web-fetch"})
 
 
 def turn(client, project_dir, provider, wait_run, cid=None, **conversation):
@@ -1463,7 +1463,7 @@ def test_roles_that_do_not_fit_its_command_line_are_not_offered_and_that_is_said
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert agents_given(claude_app.record()["argv"]) is None
+    assert list(agents_given(claude_app.record()["argv"]) or []) == ["web-fetch"]
     (note,) = [t for t in snap["tool_calls"] if t["name"] == "claude__agents"]
     assert note["status"] == "failed" and "not offered inside Claude Code" in note["result"]
     assert json.loads(note["arguments"]) == {"roles": ["Checker"]}

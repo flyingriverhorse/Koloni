@@ -8,12 +8,13 @@ import pytest
 
 from app.agent.approvals_mixin import CLAUDE_WEB_OF
 from app.config import load_settings
-from app.llm.claude_skills import own_web_agent
+from app.llm.claude_skills import WEB_FETCH
 from tests.test_chat_flow import text
 from tests.test_claude_native import (  # noqa: F401  (a fixture)
     CHECKER,
     MEASURED,
     NOTIFIED,
+    agents_given,
     claude_app,
     hooked,
     reasons,
@@ -36,10 +37,12 @@ def fetches(url=URL):
     return {"tool": "WebFetch", "input": {"url": url, "prompt": "p"}, "result": "csv", **INSIDE}
 
 
-def asked_by(claude_app, wait_run, project_dir, script, tools=None, off=None):  # noqa: F811
+def asked_by(claude_app, wait_run, project_dir, script, tools=None, off=None, version=MEASURED):  # noqa: F811
     """The rows of a Researcher (`tools`: with these alone) run on Claude Code by `script`."""
     client, provider, _ = claude_app(
-        [*script, {"say": "done"}], default_steps=[spawn("Researcher", "look it up"), text("ok")]
+        [*script, {"say": "done"}],
+        default_steps=[spawn("Researcher", "look it up"), text("ok")],
+        version=version,
     )
     change = {"provider_id": provider["id"], **({"tools": tools} if tools else {})}
     patched = client.patch(f"/api/roles/{role_id(client, 'Researcher')}", json=change, headers=OWN)
@@ -105,14 +108,15 @@ def test_kolonis_own_address_is_refused_inside_it_too(
 
 
 @pytest.mark.parametrize(
-    ("agent", "tools", "off"),
+    ("agent", "tools", "why"),
     [
-        (opens("general-purpose"), None, None),
-        (opens("Web-Fetch"), None, None),
-        (opens("koloni:web-fetch"), None, None),
-        (opens(isolation="remote"), None, None),  # (it would work elsewhere, or in a worktree)
-        (opens(), ["read_file", "web_search"], None),  # (it only searches: no page)
-        (opens(), None, "http_request"),
+        (opens("general-purpose"), None, "has no Run commands tile nor write tiles"),
+        (opens("Web-Fetch"), None, "has no Run commands tile nor write tiles"),
+        (opens("koloni:web-fetch"), None, "has no Run commands tile nor write tiles"),
+        # (it would work elsewhere, or in a worktree)
+        (opens(isolation="remote"), None, "without isolation"),
+        # (it only searches: no page)
+        (opens(), ["read_file", "web_search"], "opens no web pages: tick Web requests or"),
     ],
 )
 def test_no_other_sub_agent_and_none_for_a_role_that_opens_no_page(
@@ -121,45 +125,35 @@ def test_no_other_sub_agent_and_none_for_a_role_that_opens_no_page(
     project_dir,
     agent,
     tools,
-    off,
+    why,
 ):
-    (row,) = asked_by(claude_app, wait_run, project_dir, [agent], tools, off)
+    (row,) = asked_by(claude_app, wait_run, project_dir, [agent], tools)
     assert (hooked(claude_app), row["status"]) == (["deny"], "denied")
+    assert why in row["result"] and why in reasons(claude_app)[0]
 
 
-def test_a_projects_own_agent_of_that_name_does_not_take_its_place(
+def test_a_run_is_given_kolonis_own_web_agent_and_no_role(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
 ):
-    mine = project_dir / ".claude" / "agents" / "helpers" / "reader.md"
-    mine.parent.mkdir(parents=True)
-    mine.write_text("---\nname: web-fetch\ndescription: x\n---\nDo it.\n", encoding="utf-8")
-    (row,) = asked_by(claude_app, wait_run, project_dir, [opens()])
-    assert hooked(claude_app) == ["deny"]
-    assert "reader.md" in row["result"] and "web-fetch" in row["result"]
-    assert "reader.md" in reasons(claude_app)[0]
+    rows = asked_by(claude_app, wait_run, project_dir, [])
+    given = agents_given(claude_app.record()["argv"])
+    assert given == {"web-fetch": WEB_FETCH} and WEB_FETCH["tools"] == ["WebFetch"]
+    assert rows == []  # (nothing of it is said in the chat)
 
 
-@pytest.mark.parametrize(
-    ("name", "said", "takes"),
-    [
-        ("a.md", "---\nname: 'web-fetch'\n---\n", True),
-        ("a.md", '---\nname: "web\\x2dfetch"\n---\n', True),  # (as YAML may write it)
-        ("a.md", '---\nname: "web-\\\n  fetch"\n---\n', True),
-        ("web-fetch.md", "---\ndescription: x\n---\n", True),
-        ("a.md", '---\nname: tester\ndescription: "Runs it.\\n\\nThen says"\n---\n', False),
-        ("a.md", "---\nname: tester\n---\nNot web-fetch: docker run \\\n  x\n---\n", False),
-        ("a.txt", "name: web-fetch", False),
-    ],
-)
-def test_an_agent_file_that_may_be_named_so_is_found_in_the_folders_above_too(
-    tmp_path, name, said, takes
+@pytest.mark.parametrize("more", [{"off": "http_request"}, {"version": "2.1.310"}])
+def test_a_run_with_no_web_fetch_or_an_older_claude_code_is_given_none(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    more,
 ):
-    (tmp_path / ".claude" / "agents").mkdir(parents=True)
-    (tmp_path / ".claude" / "agents" / name).write_text(said, encoding="utf-8")
-    found = own_web_agent([tmp_path / "work" / "repo"])
-    assert (found is not None and found.name == name) == takes
+    (row,) = asked_by(claude_app, wait_run, project_dir, [opens()], **more)
+    assert agents_given(claude_app.record()["argv"]) is None
+    assert (hooked(claude_app), row["status"]) == (["deny"], "denied")
+    assert "no page is opened here" in row["result"]
 
 
 def test_the_tiles_that_open_a_page_are_these():

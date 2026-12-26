@@ -28,7 +28,7 @@ from typing import Any
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
-from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -1102,25 +1102,22 @@ class CodexNativeClient(CliStepClient):
             if claude and report_schema:
                 # (Compact, and with nothing a .cmd shim's interpreter acts on: `_fits`.)
                 arguments += ["--json-schema", json.dumps(report_schema, separators=(",", ":"))]
-            if inside and claude:  # (after the schema: `_fits` below measures the whole line)
-                agents = ["--agents", json.dumps(inside)]
-                try:
-                    # Before it, a tool of one is not known to name its role to the hook: it
-                    # would be held to its Lead's rights only.
-                    if not await self._from(INSIDE_FROM):  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
-                        raise OwnStop(
-                            f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}"
-                        )
-                    self._fits([*command, *self._leveled([*arguments, *agents], effort)], shim)
-                    arguments = [*arguments, *agents]
-                except OwnStop as exc:
-                    # shortcut: a line too long for Windows, or one its .cmd cannot take,
-                    # offers none of them (they are opened as KOLONİ's agents); pass them in
-                    # a file if Claude Code is measured to take one.
-                    await on_item(
-                        "completed",
-                        {"type": "inside_not_given", "names": list(inside), "why": str(exc)},
-                    )
+            web = not {"fetch", "agents"} & set(withheld)
+            if claude and (inside or web):  # (after the schema: `_fits` measures the whole line)
+                # Before it, a tool of one is not known to name its role to the hook: it
+                # would be held to its Lead's rights only.
+                known = await self._from(INSIDE_FROM)  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
+                arguments += await agents_line(
+                    inside or {},
+                    web,
+                    ""
+                    if known
+                    else f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}",
+                    lambda more: self._fits(
+                        [*command, *self._leveled([*arguments, *more], effort)], shim
+                    ),
+                    on_item,
+                )
             # (Codex's level goes in turn/start.)
             argv = [*command, *(arguments if codex else self._leveled(arguments, effort))]
             # (With the secret variables the user passes: `_start` gives it the rest.)
