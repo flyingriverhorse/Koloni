@@ -8,9 +8,13 @@ import json
 import subprocess
 import sys
 
-from app.llm import agy_hook, agy_own
+import pytest
+
+from app.llm import agy_home, agy_hook, agy_own
+from app.llm.agy_home import git_identity
 from app.llm.agy_words import Words
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
+from app.llm.model_agy import AgyClient
 from tests.conftest import scaled
 from tests.test_agy_agent import agy_app, start  # noqa: F401  (a fixture)
 from tests.test_agy_session import koloni
@@ -154,3 +158,61 @@ def test_the_hook_that_brings_words_never_stops_agy_and_the_one_on_tools_still_d
     assert hook("words") == (0, {})
     code, said = hook()
     assert code == 1 and said["decision"] == "deny"
+
+
+# --- the user's name for git -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("named", ["in the user's own settings", "in the project", "nowhere"])
+def test_its_commit_carries_the_users_name_and_nothing_else_of_their_settings(
+    tmp_path, project_dir, monkeypatch, named
+):
+    theirs = tmp_path / "gitconfig"
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(theirs))
+    who = "" if named == "nowhere" else "[user]\n\tname = Ada\n\temail = ada@example.com\n"
+    theirs.write_text(f'{who}[http]\n\textraheader = "x: tok"\n', encoding="utf-8")
+    assert git_identity(project_dir) == {}  # (no repository)
+    git = ["git", "-C", str(project_dir)]
+    subprocess.run([*git, "init", "-q"], check=True, timeout=scaled(20))
+    if named == "in the project":  # (agy's git reads that by itself)
+        subprocess.run([*git, "config", "user.name", "Bo"], check=True, timeout=scaled(20))
+    ada = {"NAME": "Ada", "EMAIL": "ada@example.com"}
+    wanted = {f"GIT_{by}_{key}": ada[key] for by in ("AUTHOR", "COMMITTER") for key in ada}
+    assert git_identity(project_dir) == (wanted if named.endswith("own settings") else {})
+
+
+def test_agy_is_started_with_that_name_in_the_project(
+    agy_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    monkeypatch.setattr(agy_home, "git_identity", lambda root: {"GIT_AUTHOR_NAME": root.name})
+    client, provider, _ = agy_app([{"say": "Done."}], mode="native")
+    cid, run_id = start(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    assert agy_app.record()["env"]["GIT_AUTHOR_NAME"] == project_dir.name
+
+
+# --- its models, once each with their levels -------------------------------------------------
+
+
+def test_a_model_it_lists_once_a_level_is_offered_once_and_takes_the_level_chosen(
+    agy_app,  # noqa: F811
+):
+    levels = ("low", "medium", "high")
+    names = [f"gemini-4-hydrogen-{level}" for level in levels]
+    listed = [*names, "gemini-3.1-pro-high", "claude-sonnet-4.6", "gemini-3.8-flash-medium"]
+    saved = {"models": [{"name": names[2]}]}
+    client, provider, _ = agy_app(
+        [], mode="native", provider=saved, models=[[name, name] for name in listed]
+    )
+    offered = client.get(f"/api/providers/{provider['id']}/models").json()["models"]
+    # (one saved with its level stays; one listed at a single level is taken as it is named)
+    alone = ["gemini-3.1-pro-high", "claude-sonnet-4.6", "gemini-3.8-flash-medium"]
+    assert sorted(offered) == sorted([names[2], "gemini-4-hydrogen", *alone])
+    cli = AgyClient(None, "gemini-4-hydrogen", reads=False)
+    assert asyncio.run(cli.info()).efforts == (*levels, "xhigh")
+    line = cli._leveled(cli._agy_arguments(), "high")
+    assert line[line.index("--effort") + 1] == "high"
+    assert AgyClient(None, names[2], reads=False).efforts == ()

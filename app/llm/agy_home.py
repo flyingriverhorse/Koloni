@@ -13,10 +13,12 @@ shortcut: how agy fits a long conversation into its model's window is not measur
 none that is kept); look at one that fills it."""
 
 import asyncio
+import contextlib
 import os
 import shutil
 from pathlib import Path
 
+from app import git
 from app.llm.kept_sessions import Acted, NotResumed
 from app.workspace.project_view import _is_link
 
@@ -90,3 +92,19 @@ class Talk(Acted):
                 self.whole = True
                 return
             await asyncio.sleep(0.05)
+
+
+def git_identity(root: Path) -> dict[str, str]:
+    """The user's name for git in the project, where only their own ~/.gitconfig says it: agy's
+    commands have this home as theirs, and its sandbox opens no other. The name and e-mail alone:
+    that file may hold a token, or name a program git would run."""
+    with contextlib.suppress(git.Refused, OSError):
+        program, _folder = git.repository(root)
+        here = git._in(root, program, "config", "--local", "--get", "user.name")[0] == 0
+        if not here and (who := git.identity(root)):
+            return {
+                f"GIT_{by}_{key.upper()}": value
+                for by in ("AUTHOR", "COMMITTER")
+                for key, value in who.items()
+            }
+    return {}

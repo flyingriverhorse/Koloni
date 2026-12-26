@@ -85,6 +85,7 @@ from app.llm.kept_sessions import (
     resumable,
 )
 from app.llm.model_cli import (
+    _LEVEL_IN_NAME,
     RESULT_TEXT,
     _brief,
     _dict,
@@ -227,13 +228,22 @@ EXITED = re.compile(r"(?:(?:Created|Completed) At: .*\n)*Command exited with cod
 def listed_models(printed: str) -> list[str]:
     """The model ids in what `agy models` prints: one `id<TAB>display name` on a line,
     the id made of letters, digits, ".", "-" and "_". Any other line (it says "Fetching
-    available models..." first; a warning may have a tab in it) is passed over."""
+    available models..." first; a warning may have a tab in it) is passed over. A model it
+    lists once for each level is given once, without: its level then goes by --effort (measured on
+    gemini-4-hydrogen, which it lists only so: low and xhigh taken, 1.6.2, 26 Dec 2026).
+    shortcut: held for every model listed at two levels or more; one that refuses its bare name or
+    a level says so as its run fails - list that one by its levels then."""
     names: list[str] = []
     for line in printed.splitlines():
         name, tab, shown = line.partition("\t")
         if tab and MODEL_ID.fullmatch(name) and shown.strip() and name not in names:
             names.append(name)
-    return names
+    bare = [_LEVEL_IN_NAME.sub("", name) for name in names]
+    return list(
+        dict.fromkeys(
+            one if bare.count(one) > 1 else name for name, one in zip(names, bare, strict=True)
+        )
+    )
 
 
 def _user_line(prompt: str) -> str:
@@ -573,6 +583,8 @@ class AgyClient(KeepsSessions, CodexNativeClient):
         env = {**self._inherited(pass_env), **(planted or {})}
         if git_env:
             env = {**env, **git_env(env)}
+        elif self.own_check:
+            env = {**await asyncio.to_thread(agy_home.git_identity, Path(root)), **env}
         # (An older agy, `cli_surface.checked`, is handed none: as a session it could do nothing.)
         if self.session and tools and not self.collaborates:
             raise OwnStop(NO_SESSION)
