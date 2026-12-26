@@ -3,7 +3,7 @@
 A provider is where your agents' models run: a CLI you already pay for, an API key, or a model server of your own. You
 add and change them on the **Models** page, from the left rail.
 
-![The Models page: a frame for Local, Claude Code, Codex and an API key, the two CLIs with a jar that shows what is left of the plan, and in each frame its models as cells; beside them the model that is open, with your word on it and its last jobs](../images/models.png)
+![The Models page: a frame for Claude Code, Codex and Local, the two CLIs with a jar that shows what is left of the plan, and in each frame its models as cells; beside them the model that is open, with your word on it](../images/models.png)
 
 *The Models page: a frame for each provider with its models, and beside them what you opened.*
 

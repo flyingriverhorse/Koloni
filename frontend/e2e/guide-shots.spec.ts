@@ -255,7 +255,17 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     await expect(page.getByRole('button', { name: /^Limits of Claude Code: 42% left this week/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Limits of Codex: 93% left this week/ })).toBeVisible()
     await expect(page.getByRole('button', { name: '⑂ main' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 700 })
+    // (Your word on two of them, as a user writes it.)
+    for (const [name, word] of [
+      ['haiku', 'Only small things.'],
+      ['gpt-6.2-astra', 'Give it the big coding jobs.'],
+    ]) {
+      await page.getByRole('button', { name, exact: true }).click()
+      await page.getByLabel(`Your word on ${name}`).fill(word)
+      await page.getByLabel(`Your word on ${name}`).blur()
+      await expect(page.getByRole('listitem').filter({ hasText: `You: ${word}` })).toBeVisible()
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await picture(page, 'models')
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
     // beside it, when you're away; More's rows - 0.2.1: no row of what it does with a risky command, which is refused,
@@ -298,6 +308,7 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
 
     const claude = await openProvider(page, 'Claude Code', 'Connection')
     await expect(claude.getByRole('group', { name: 'What each way does' })).toBeVisible()
+    await claude.locator('#provider-ways').scrollIntoViewIfNeeded()
     await cropped(
       page,
       'cli-how-it-runs',
