@@ -43,6 +43,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Install**: KOLONİ's link stays the same. After a restart an open tab goes on, and a bookmark of `http://127.0.0.1:8790` works; before, each start made a new link and both asked for it. Another browser needs the link once: **Copy the link** in Settings › **Your data** gives it to you, and the page that asks for it says so. **Make a new link** beside it ends the old one, for when someone else may have it. The key is now in a file in KOLONİ's runtime folder, as closed to agents as the database, and in no export or backup ([docs](docs/settings.md#the-link)).
 - **Memory**: nothing an agent writes waits for your **Approve** any more, and the box of what waited is gone from the Memory page. What still waited is under **History**, given to nobody, and **Take back** puts it among what was learned (migration 0249). An agent's sentence never replaces one of yours: it stands beside it ([docs](docs/reference/upgrade-notes.md#023)).
 - **Memory**: notes and facts are one list, **Learned**. What agents wrote is given to them as your own sentences are, where before only an agent that looked found it. Your old notes too: look them over once. **Export** has them as well.
 - **Memory**: **Correct** works on an agent's sentence too, and makes it yours; it takes the place of **Make it a fact**. **Still true** takes a sentence whose lines changed or whose file is gone, not only one whose lines moved. It leaves the old record in **History**, can be undone, and where the lines are not found the page says on which day you said so ([docs](docs/memory.md#sources-and-evidence)).
@@ -151,6 +152,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent's message that only looks like KOLONİ's record of a discussion now carries the note that it may hold an instruction, as any other message does.
 - **CLIs**: Codex, started only to search the web or read a page, is no longer given your computer's secret environment variables, only those of its own sign-in: the key a model provider of your Codex settings names among them.
 - **CLIs**: a **Native** Claude Code sub-agent is let into the project's package folders alone. A `.venv` or `node_modules` that is a link to a folder of another kind, your code for one, no longer opens that folder to it. A link to real packages works as before.
+- **Commands**: on Windows, a command could change KOLONİ's record of its local model server by adding a stream's name to the file's (`local-server.json::$DATA`). Such a command never runs, as with the plain name ([docs](docs/use/permissions-reference.md)).
 - **Tools**: the web pages of NordPass, Zoho Vault and RoboForm are known as password managers: no agent looks at one or uses it ([docs](docs/reference/known-limits.md#your-computer)).
 - **Workspace**: the diff of a file that took the place of a folder, or gave way to one, no longer brings the lines of the folder's files, a `.env` among them. It was so for a branch in 0.2.2; now no diff is shown there, and why is said.
 

@@ -16,7 +16,7 @@ its way, and where that ends. **KOLONİ has no sandbox of its own**: use it for 
 | **It sends something out**: a request, a push, a payment | A request that sends data goes to the judge. A push KOLONİ can read needs [your own words](../use/permissions.md#two-keys-for-a-push) in the chat. The judge is told that a payment is fine only on your words for that very payment | At Full access, and for the own push of a CLI run Native, no such question is asked. A push inside a script is not seen as a push. A plain page read (a GET) runs unasked. A send cannot be taken back |
 | **A web page, an issue or a file gives it orders** | Text from outside is [framed as data](#outside-content), and text that reads like orders is marked | A model can still follow it |
 | **It uses your programs** (Windows, Mac) | Full auto's judge is asked about programs that are not the one being built. KOLONİ's own page, the password managers it knows and the system's prompts are closed at every level | Where the judge cannot look or is off, and at Full access, the step runs. A program works with your rights and your sign-ins |
-| **Another program or site drives KOLONİ** | [The page key](#the-page-key), and changes only from KOLONİ's own page | A program running as you that goes after the key can find it |
+| **Another program or site drives KOLONİ** | [The page key](#the-page-key), and changes only from KOLONİ's own page | A program running as you that goes after the key can find it: it is in a file, as the API keys are |
 
 What you always have: **Stop**, the record of every step with what KOLONİ saw and what the judge refused, and git.
 
@@ -245,12 +245,19 @@ log), what a native CLI reads with its own tools, and files you attach yourself.
 ## The page key
 
 Every request to KOLONİ but the few below must carry the page key, and every one must come to `127.0.0.1` or `localhost`.
-So a command an agent runs cannot answer cards or change your settings. KOLONİ does not give agents the key: it takes it
-out of its own environment, hides
-it in output, and opens your browser with a one-time code. See [Install](../getting-started/install.md).
+So a command an agent runs cannot answer cards or change your settings. KOLONİ does not give agents the key: it hides it
+in output, and opens your browser with a one-time code. See [Install](../getting-started/install.md).
 
-It is no wall against a program running as you that deliberately goes after it, for example in your browser's files. Such
-a program can also say that it comes from KOLONİ's page.
+The key is made once and kept in the file `page/koloni.key` in KOLONİ's runtime folder, in plain text as the API keys
+there are, so that an open tab and a bookmark work after a restart. It is as closed to agents as the database: no file tool opens
+it, and a command that names it [never runs](../use/permissions-reference.md). It is in no export and no backup, and a
+restore leaves it. A fixed key you give in `KOLONI_PAGE_KEY` is used instead and is not written down.
+
+If someone else may have the link, press **Make a new link** in Settings › **Your data**
+([what it does](../settings.md#the-link)). The key does not change by itself.
+
+It is no wall against a program running as you that deliberately goes after it, for example in that file or in your
+browser's files. Such a program can also say that it comes from KOLONİ's page.
 
 **What opens without the key:**
 

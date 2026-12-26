@@ -5,7 +5,7 @@ origin at all (`require_origin`), and the others one that said the right origin 
 can say too (`curl -H "Origin: ..."`). An agent in Full auto could approve its own cards.
 
 Contract (`tasarim/specs/2026-10-24-dilim-94-sayfa-anahtari-design.md`):
-- Each start makes a key, held in memory only (`app.state.page_key`). Every `/api` request
+- The first start makes a key, kept since 26 Dec 2026 (`test_page_key_kept`). Every `/api` request
   carries it - the `X-KOLONI-Key` header, or `?key=` where a header cannot go (EventSource, a
   download link) - or is answered 401 before anything else is looked at.
 - What has a door of its own needs no page key: health, the status line, and what a frame
@@ -132,13 +132,6 @@ def test_what_has_a_door_of_its_own_needs_no_page_key(bare):
     assert client.post("/api/limits/claude-session", json={}).status_code == 403
     assert client.get("/api/conversations/nope/views/v/index.html").status_code == 404
     assert client.get("/api/projects/nope/raw/a.png").status_code == 404
-
-
-def test_each_start_makes_a_new_key(settings_env):
-    one = create_app(load_settings(settings_env)).state.page_key
-    two = create_app(load_settings(settings_env)).state.page_key
-    assert one != two
-    assert len(one) >= 32 and len(two) >= 32
 
 
 def test_a_key_given_for_tests_never_reaches_a_child(monkeypatch, settings_env):
