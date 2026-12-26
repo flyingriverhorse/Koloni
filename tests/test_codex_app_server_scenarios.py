@@ -23,8 +23,10 @@ from app.llm.model_native import (
 )
 from tests.conftest import scaled
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record
+from tests.test_chat_flow import text
 from tests.test_claude_native import nothing_was_asked
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
+from tests.test_spawn import role_id, spawn
 
 RUN = "item/commandExecution/requestApproval"
 PATCH = "item/fileChange/requestApproval"
@@ -145,33 +147,78 @@ def test_codexs_own_question_is_declined_and_it_is_told_to_ask_on_kolonis_card(
 # --- 6. What it did is on record as before; whose account it is, nowhere ---------------------
 
 
-def test_codexs_commentary_is_not_its_message(native_app, wait_run, project_dir):  # noqa: F811
-    """B-182 (live): a note to itself between its steps went into the chat."""
+def words(snap):
+    """What the chat's agents said, in order."""
+    return [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
+
+
+def test_codexs_words_between_its_steps_are_shown_where_it_said_them(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
     client, provider, _ = native_app(
         [
-            {"say": "Wait mixed languages oops commentary need", "phase": "commentary"},
-            {"say": "Done.", "phase": "final_answer"},
+            {"say": "I take it you want it clearer.", "phase": "commentary", "deltas": True},
+            {"run": "python hello.py", "output": "hi\n"},
+            {"say": "It runs; I sum up.", "phase": "commentary"},
+            {"say": "Done.", "phase": "final_answer", "deltas": True},
         ]
     )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
-    assert [
-        m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
-    ] == ["Done."]
-    # A turn that said nothing but commentary is not left empty: its last one is what it said.
-    native_app.rescript(
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # Its answer is a message of its own also with no step between: what reads the last one
+    # (a report, a plan, what is read aloud) has the answer alone.
+    assert words(snap) == ["I take it you want it clearer.", "It runs; I sum up.", "Done."]
+    (ran,) = snap["tool_calls"]
+    first = next(m for m in snap["messages"] if m["role"] == "assistant")
+    assert ran["message_id"] == first["id"]  # (its step under the words before it)
+
+
+@pytest.mark.parametrize("end", [[], [{"error": "it broke"}]], ids=["ended", "failed"])
+def test_a_turn_of_commentary_alone_keeps_it_once(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+    end,
+):
+    client, provider, _ = native_app(
         [
             {"say": "Looking at it.", "phase": "commentary"},
             {"say": "Reading hello.py.", "phase": "commentary"},
+            *end,
         ]
     )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
-    assert [
-        m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
-    ] == ["Reading hello.py."]
+    assert snap["runs"][0]["status"] == ("failed" if end else "completed")
+    assert words(snap) == ["Looking at it.\n\nReading hello.py."]
+
+
+def test_a_codex_sub_agents_report_is_its_answer_alone(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider, default = native_app(
+        [
+            {"say": "I will read it first.", "phase": "commentary"},
+            {"say": "It prints hi.", "phase": "final_answer"},
+        ],
+        default_steps=[spawn("Coder", "What does it print?"), text("It prints hi.")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    _lead, coder = snap["agents"]
+    assert (coder["status"], coder["report"]) == ("completed", "It prints hi.")
+    handed = default.calls[1][-1]["content"]
+    assert "It prints hi." in handed and "read it first" not in handed, handed
+    # (in its own window, as a Claude Code's words between its steps are)
+    assert "I will read it first." in [
+        m["content"] for m in snap["messages"] if m["agent_id"] == coder["id"]
+    ]
 
 
 def test_what_codex_does_is_on_record_and_its_account_is_nowhere(

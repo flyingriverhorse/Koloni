@@ -80,6 +80,9 @@ switched on in Settings › Notifications.
 
 - **An answer** has a small head (who answered, with which model, when), its steps and its words. Click the name in the
   head for the Orchestrator's window.
+- **How it understood you.** Where your request leaves open what should come out ("clean this up"), the Orchestrator
+  is told to begin with a sentence or two on how it took it, and it goes on without waiting for a yes. If it took it
+  wrong, put it right with [Send now](talk-while-agents-work.md#send-now-and-after-this-turn) while it works.
 - **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on

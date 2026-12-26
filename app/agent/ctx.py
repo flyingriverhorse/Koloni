@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app.db.models import Conversation, Message
-from app.llm.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
+from app.llm.model_client import EFFORTS, Commentary, ModelClient, ModelInfo, OwnStop
 from app.llm.model_session import SessionStop
 from app.shapes.serialize import message_out
 from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
@@ -200,6 +200,7 @@ class _Transcript:
         self._theirs: object = None
         self._calls: str | None = None
         self._last_flush = time.monotonic()
+        self._between = False  # whether what it said last was between its steps (`Commentary`)
 
     def of(self, theirs: object) -> None:
         """What follows in a session's stream belongs to this message of the model."""
@@ -270,8 +271,13 @@ class _Transcript:
 
     async def on_text(self, text: str) -> None:
         """Add a streamed piece of text to the open message (one is opened if none is), tell the
-        page at once, and save it at most every `FLUSH_SECONDS`."""
+        page at once, and save it at most every `FLUSH_SECONDS`. An answer right after what was said
+        between its steps (`Commentary`) is a message of its own: the last one is read as it."""
         runner, ctx = self._runner, self._ctx
+        if self._between and not isinstance(text, Commentary):
+            self.end()
+            text = text.lstrip()  # (the blank line between them: it begins here)
+        self._between = isinstance(text, Commentary)
         message_id = self._open or self._begin()
         content = joined(runner._live[message_id][1], text)
         runner._live[message_id] = (ctx.cid, content)

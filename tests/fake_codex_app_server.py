@@ -70,6 +70,7 @@ def native() -> None:  # noqa: C901
     each answer it got to a request of its own ("answers"). Steps of the script:
 
         {"say": "text"}                                  an agent message ("phase": its phase)
+                                                         ("deltas": told piece by piece first)
                                                          ("diff": an update's, as it says it;
                                                          "saved": what the user saves there
                                                          right before it writes, "then": what
@@ -455,6 +456,9 @@ def native() -> None:  # noqa: C901
     for number, action in enumerate(script):
         item_id = f"item_{number}"
         if "say" in action:
+            for piece in action["say"].split() if action.get("deltas") else ():
+                params = {**ids, "itemId": item_id, "delta": piece}
+                say({"method": "item/agentMessage/delta", "params": params})
             item(
                 "completed",
                 {

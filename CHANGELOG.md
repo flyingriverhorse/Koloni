@@ -8,7 +8,13 @@ How to write an entry (every release looks the same):
 - One version heading: `## [X.Y.Z] - YYYY-MM-DD`. Unreleased work goes under `## [Unreleased]` and
   moves under the version when it is tagged. Versions follow Semantic Versioning (semver.org).
 - Inside a version, only these sections, always in this order, and only the ones that have entries:
-  ### Added · ### Changed · ### Fixed · ### Security · ### Removed · ### Deprecated
+  ### Added · 
+- **Chat**: for a request that leaves open what should come out, such as "clean this up", the Orchestrator begins with a sentence or two on how it understood it and goes on without waiting, so you can put it right while it works ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
+
+### Changed · ### Fixed · 
+- **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
+
+### Security · ### Removed · ### Deprecated
 - One line per entry: `- **Area**: what the user can now do or will notice, in plain words.`
   Area is the page or part the user knows: Canvas, Chat, Chats, Work, To-do, Agents, Models, Tools,
   Memory, Knowledge, Usage, Settings, Permissions, CLIs, Workspace, API, Install, Docs.

@@ -35,6 +35,14 @@ def provider_call_id(given: str | None) -> str:
     return f"call_{uuid.uuid4().hex[:8]}"
 
 
+class Commentary(str):
+    """What a model said between its steps, on its way to who reads its words: not its answer.
+    shortcut: of Codex's app-server alone. Its `exec` (a step, a search) was not looked at for the
+    phase: its last message is its answer; read the phase there if that is ever commentary."""
+
+    __slots__ = ()
+
+
 @dataclass(frozen=True)
 class ToolCallRequest:
     """One tool call a model asked for: its id, name and `arguments` (raw JSON text as it was

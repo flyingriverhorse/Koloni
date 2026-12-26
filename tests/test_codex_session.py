@@ -3,6 +3,7 @@ KOLONİ's whole tool set over the bridge. Its patch tool, which no flag switches
 declined and it is told to write with KOLONİ's tools; it is held as the other session CLIs
 are, not as a CLI with tools of its own."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -21,7 +22,7 @@ from app.llm.model_native import (
     CodexNativeClient,
     CodexSessionClient,
 )
-from app.llm.providers import mode_of, works_with_own_tools
+from app.llm.providers import ask_once, mode_of, works_with_own_tools
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -316,3 +317,55 @@ def test_its_own_sub_agent_item_ends_the_session_as_the_b415_scenario_says():
     from tests.test_b415 import STOPPED  # (B-415, live: begun with multi_agent switched off)
 
     assert CodexSessionClient()._unwanted({"type": "collabAgentToolCall"}, False) == STOPPED
+
+
+def test_as_a_session_too_its_words_between_its_steps_are_shown_and_its_answer_stands_alone(
+    codex_session, wait_run, project_dir
+):
+    client, provider = codex_session(
+        [
+            {"say": "I take it you want it read.", "phase": "commentary"},
+            {"koloni": "read_file", "args": {"path": "hello.py"}},
+            {"say": "Read; I sum up.", "phase": "commentary"},
+            {"say": "It prints hi.", "phase": "final_answer"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    said = [m for m in snap["messages"] if m["role"] == "assistant"]
+    assert [m["content"] for m in said] == [
+        "I take it you want it read.",
+        "Read; I sum up.",
+        "It prints hi.",
+    ]
+    assert [c["message_id"] for c in snap["tool_calls"]] == [said[0]["id"]]
+
+
+@pytest.mark.parametrize(
+    "script, answer",
+    [
+        (
+            [
+                {"say": "I weigh it first.", "phase": "commentary"},
+                {"say": '{"ok": true}', "phase": "final_answer"},
+            ],
+            '{"ok": true}',
+        ),
+        ([{"say": "No danger here.", "phase": "commentary"}], "No danger here."),
+        ([{"say": "Two"}, {"say": "parts."}], "Two\n\nparts."),  # (a Codex that names no phase)
+    ],
+    ids=["answer", "commentary-alone", "no-phase"],
+)
+def test_asked_once_as_a_judge_is_it_gives_its_answer_without_its_commentary(
+    tmp_path, script, answer
+):
+    plan = tmp_path / "plan.json"
+    plan.write_text(
+        json.dumps({"record": str(tmp_path / "record.json"), "script": script}), encoding="utf-8"
+    )
+    env = {"FAKE_CLI_PLAN": str(plan), "CODEX_HOME": str(tmp_path)}
+    client = CodexSessionClient(launcher=FAKE, timeout=30, env=env)
+    asked = [{"role": "user", "content": "Safe?"}]
+    said, _result = asyncio.run(ask_once(client, "gpt-6-luna", asked))
+    assert said == answer
