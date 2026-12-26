@@ -5,6 +5,7 @@ times. What changes in the project beside a CLI started with no write tool of it
 to be its (`cards._no_own_writes`)."""
 
 import asyncio
+from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any, cast
@@ -196,9 +197,11 @@ def test_who_holds_a_file_is_not_told_that_a_cli_beside_it_changed_it():
         _ctxs={"coder": "its ctx"},
         _send=lambda _ctx, _to, said, **more: sent.append((said, more["koloni"])),
         _name_of=lambda _id: "Coder",
+        # (the holder's own last change left something else there)
+        _factory=lambda: nullcontext(SimpleNamespace(scalar=lambda _asked: "its own")),
     )
     ctx = SimpleNamespace(folder=".", agent_id="reviewer", name="Reviewer")
-    said = ObserveMixin._changed_under(cast(Any, runner), cast(Any, ctx), "README.md")
+    said = ObserveMixin._changed_under(cast(Any, runner), cast(Any, ctx), "README.md", "now")
     assert said == "; changed while Coder held it"
     ((told, by_koloni),) = sent
     assert "Reviewer" not in told and "by whom is not known" in told and by_koloni
