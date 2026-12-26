@@ -372,6 +372,29 @@ test('what End left to send stays in its own chat when the user opens another', 
   expect(useApp.getState().drafts).toEqual({ c: 'Then push.' })
 })
 
+test.each([
+  ['another chat is opened', true],
+  ['the user stays', false],
+])('Talk pressed again while what End left is on its way, then %s: the rest goes nowhere else', async (_, goes) => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages') && !server.messages().length) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  await userEvent.click(button())
+  await settle()
+  if (goes) show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  expect(server.messages().map(body => body.content)).toEqual(goes ? ['Run it.'] : ['Run it.', 'Then push.'])
+  expect(useApp.getState().drafts).toEqual(goes ? { c: 'Then push.' } : {})
+})
+
 test('an answer does not begin to be read over the user, who goes on: the next one covers both, and is read alone', async () => {
   await talk()
   await speak(saying('Run the test.'))

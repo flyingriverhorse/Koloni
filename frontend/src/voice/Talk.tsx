@@ -55,7 +55,7 @@ export function useTalk(p: With) {
   // A message is on its way: the first of a chat makes the chat, and the talk goes on in it.
   const sending = useRef(false)
   const scope = useRef(p.scope)
-  const left = useRef({ it: false }) // (whether the user went to another chat: each talk its own)
+  const visit = useRef(0) // (goes up as the user goes to another chat: a talk of the one before knows it by that)
 
   function end() {
     if (ending) return talk.current?.stop() // (pressed again: not waited for)
@@ -69,7 +69,7 @@ export function useTalk(p: With) {
     const made = scope.current === '' && sending.current
     scope.current = p.scope
     if (made) return
-    left.current.it = true
+    visit.current += 1
     talk.current?.stop()
   }, [p.scope])
   useEffect(() => () => talk.current?.stop(), [])
@@ -84,7 +84,8 @@ export function useTalk(p: With) {
     setSilent(false)
     setEnding(false)
     setOn(true)
-    const gone = (left.current = { it: false })
+    const chat = visit.current
+    const gone = () => visit.current !== chat
     useVoice.setState({ talking: true, failed: null })
     // What is said is sent one after the other; what did not go, or waited when the talk ended, is put into the box.
     let queue = Promise.resolve()
@@ -102,8 +103,8 @@ export function useTalk(p: With) {
     async function say(words: string, began: boolean, spokenIn: With, before: number) {
       if (before !== stops) return
       // (The box shown now is the chat's own, maybe just made - unless the user went to another meanwhile.)
-      const keep = (its: With, err?: unknown) => (gone.it ? its : now.current).onKeep(words, began, err)
-      if (over || gone.it) return keep(spokenIn)
+      const keep = (its: With, err?: unknown) => (gone() ? its : now.current).onKeep(words, began, err)
+      if (over || gone()) return keep(spokenIn)
       const here = now.current
       sending.current = true
       try {
@@ -160,7 +161,7 @@ export function useTalk(p: With) {
         // (What was heard and had not gone waits in the box.)
         const words = waits
         const its = then
-        if (words) queue = queue.then(() => (gone.it ? its : now.current).onKeep(words, true))
+        if (words) queue = queue.then(() => (gone() ? its : now.current).onKeep(words, true))
         reader.hold(false)
         talk.current = null
         setOn(false)
