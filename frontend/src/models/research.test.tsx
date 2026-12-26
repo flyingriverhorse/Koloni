@@ -35,6 +35,7 @@ const told = (over: Partial<ModelsWeb> = {}): ModelsWeb => ({
   running: null,
   error: null,
   missed: 0,
+  rest: 0,
   undo: false,
   ...over,
 })
@@ -65,12 +66,29 @@ test('Research starts on a click alone, says which model is read and who pays, a
   expect(await research()).toHaveAttribute('title', expect.stringContaining('a little of Claude Code’s plan'))
   expect(calls.research).not.toHaveBeenCalled()
   await userEvent.click(await research())
+  expect(calls.research).toHaveBeenCalledWith(false)
+  expect(screen.queryByRole('button', { name: /^or all/ })).not.toBeInTheDocument()
   expect(screen.getByText('Reading about opus, 1 of 2. Claude Code pays.')).toHaveAttribute('role', 'status')
   expect(cellOf('opus')).toHaveTextContent('Reading about it on the web…')
   expect(cellOf('haiku')).toHaveTextContent('You: small things')
   await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(calls.stop).toHaveBeenCalledTimes(1)
   expect(await research()).toBeEnabled()
+})
+
+test('after one that stopped, the button is for the rest, and a quiet one beside it for all of them', async () => {
+  const error = 'It looked up 6 of 10 models and stopped: you pressed Stop. What it found is kept.'
+  const calls = open(told({ models: 10, rest: 4, error }), {
+    research: vi.fn(async () => told({ models: 10, rest: 4 })),
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent(error)
+  const other = screen.getByRole('button', { name: 'Research the other 4' })
+  expect(other).toHaveAttribute('title', expect.stringContaining('the 4 models the last research left are'))
+  expect(screen.queryByRole('button', { name: 'Research my models' })).not.toBeInTheDocument()
+  await userEvent.click(other)
+  expect(calls.research).toHaveBeenLastCalledWith(true)
+  await userEvent.click(screen.getByRole('button', { name: 'or all 10' }))
+  expect(calls.research).toHaveBeenLastCalledWith(false)
 })
 
 test('one at work is read again until it ends, then what it found stands on the cells', async () => {

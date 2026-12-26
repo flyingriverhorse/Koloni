@@ -39,11 +39,12 @@ test('models.md is read and edited on the page, and a research shows its way, it
     running: null,
     error: null,
     missed: 0,
+    rest: 0,
     undo: false,
   }
   let now: object = told
   await page.route('**/api/models/web', route => route.fulfill({ json: now }))
-  await page.route('**/api/models/web/research', route => {
+  await page.route('**/api/models/web/research?rest=*', route => {
     now = { ...told, running: { name, at: 1, of: 1, payer: 'Codex' } }
     return route.fulfill({ json: now })
   })

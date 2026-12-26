@@ -440,6 +440,7 @@ test('the first steps are one path - a provider, a folder, a message: the first 
     why_not: null,
     running: null,
     missed: 0,
+    rest: 0,
     undo: false,
   }
   render(<App />)

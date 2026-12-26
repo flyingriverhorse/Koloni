@@ -2334,7 +2334,8 @@ export interface paths {
         get: operations["read_file_api_models_web_file_get"];
         /**
          * Write File
-         * @description The user's own edit of `models.md`; 409 where it changed since the page opened it.
+         * @description The user's own edit of `models.md`; 409 where it changed since the page opened it, or
+         *     is in an encoding that would lose letters.
          */
         put: operations["write_file_api_models_web_file_put"];
         post?: never;
@@ -2356,7 +2357,7 @@ export interface paths {
         /**
          * Start
          * @description Look the models up, in the background: the page reads how it goes. What it asks a model is on
-         *     Usage as "KOLONİ itself".
+         *     Usage as "KOLONİ itself". With `rest`, only those the last one left.
          */
         post: operations["start_api_models_web_research_post"];
         delete?: never;
@@ -2376,7 +2377,7 @@ export interface paths {
         put?: never;
         /**
          * Stop
-         * @description End the research at work: the file stays as it was.
+         * @description End the research at work: what it looked up until now is kept.
          */
         post: operations["stop_api_models_web_stop_post"];
         delete?: never;
@@ -9410,6 +9411,8 @@ export interface components {
             models: number;
             /** Payer */
             payer: string | null;
+            /** Rest */
+            rest: number;
             running: components["schemas"]["Researching"] | null;
             /** Says */
             says: components["schemas"]["WebSays"][];
@@ -15751,7 +15754,9 @@ export interface operations {
     };
     start_api_models_web_research_post: {
         parameters: {
-            query?: never;
+            query?: {
+                rest?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -15765,6 +15770,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

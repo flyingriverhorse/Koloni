@@ -67,15 +67,36 @@ function LastLooked({ told, failed }: { told: ModelsWeb; failed: string | null }
   )
 }
 
-/** Research my models: whose plan pays, or why it cannot start now. */
-function ResearchButton({ told, onClick }: { told: ModelsWeb; onClick: () => void }) {
-  const what = told.models === 1 ? 'the model open to agents is' : `the ${told.models} models open to agents are`
-  const title = `Looks up on the web what ${what} good at. It uses a little of ${told.payer}’s plan, the one with the most left.`
+/** Research my models, or the rest of them after one that stopped: whose plan pays, or why it cannot start now. */
+function ResearchButton({ told, onClick }: { told: ModelsWeb; onClick: (rest: boolean) => void }) {
+  const { models, rest, why_not } = told
+  const all = models === 1 ? 'the model open to agents is' : `the ${models} models open to agents are`
+  const titled = (what: string) =>
+    why_not ??
+    `Looks up on the web what ${what} good at. It uses a little of ${told.payer}’s plan, the one with the most left.`
+  const left = rest === 1 ? 'the model the last research left is' : `the ${rest} models the last research left are`
   return (
     <>
-      <button type="button" className="btn" disabled={!!told.why_not} title={told.why_not ?? title} onClick={onClick}>
-        Research my models
+      <button
+        type="button"
+        className="btn"
+        disabled={!!why_not}
+        title={titled(rest ? left : all)}
+        onClick={() => onClick(rest > 0)}
+      >
+        {rest ? `Research the other ${rest}` : 'Research my models'}
       </button>
+      {rest > 0 && rest < models && (
+        <button
+          type="button"
+          className="link-btn"
+          disabled={!!why_not}
+          title={titled(all)}
+          onClick={() => onClick(false)}
+        >
+          or all {models}
+        </button>
+      )}
       {told.why_not && <span className="muted">{told.why_not}</span>}
     </>
   )
@@ -129,7 +150,7 @@ export function ResearchLine({
       <button type="button" className="btn" onClick={onFile}>
         Read or edit it all
       </button>
-      <ResearchButton told={told} onClick={() => take(calls.research())} />
+      <ResearchButton told={told} onClick={rest => take(calls.research(rest))} />
       {confirm.shown()}
     </div>
   )

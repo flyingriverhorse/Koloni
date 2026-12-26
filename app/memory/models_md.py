@@ -75,6 +75,14 @@ class NotWritten(ValueError):
     """The file is in an encoding KOLONİ can only guess, or cannot be read: it stays as it is."""
 
 
+class NoAnswer(web.WebError):
+    """The search answered for none of `names`, one after the other."""
+
+    def __init__(self, names: list[str]) -> None:
+        super().__init__("the web search does not answer")
+        self.names = names
+
+
 @dataclass(frozen=True)
 class Says:
     """What the file has of one model. `text` None: nothing was found. `yours`: the user changed
@@ -287,30 +295,33 @@ async def research(
     ask: Ask,
     on_model: Callable[[int], None],
     on_kept: Callable[[], None],
+    backed: bool = False,
 ) -> int:
     """Look up each of `models` (its name, the model its alias runs), and keep each as it is found:
     one that is stopped or fails (`on_model`, called before each, may raise too), or a KOLONİ that
     is closed, has what was finished, and what was not stays as it was. Returns how many the search
-    gave no answer for: theirs stays too. `web.WebError`: it answered for none of some in a row."""
+    gave no answer for: theirs stays too. `NoAnswer`: it answered for none of some in a row.
+    `backed`: it goes on with one that stopped, and the file before that one is Undo's already."""
     yours = {name for name, one in says(load(runtime_root)).items() if one.yours}
-    missed = in_a_row = kept = 0
+    missed, silent = 0, []
     for at, (name, runs) in enumerate(models):
         on_model(at)
         if _heading(name) in yours:
             continue
         one = await look_up(name, runs, day, search, ask)
         if one is None:
-            missed, in_a_row = missed + 1, in_a_row + 1
-            if in_a_row == min(MISSED, len(models)):
-                raise web.WebError("the web search does not answer")
+            missed += 1
+            silent.append(name)
+            if len(silent) == min(MISSED, len(models)):
+                raise NoAnswer(silent)
             continue
-        in_a_row = 0
+        silent = []
         # (Read again: the user may have written in it meanwhile. Nothing is awaited from here.)
         now = to_write(runtime_root)
-        if not kept:
+        if not backed:
             save(runtime_root, now, BEFORE)
+            backed = True
         save(runtime_root, put(now, [one]))
-        kept += 1
         on_kept()
     return missed
 

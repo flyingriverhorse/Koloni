@@ -11,7 +11,8 @@ export const modelLately = (providerId: string, model: string) =>
 /** What the web says of the models (`models.md`), and Research my models: only on the user's click. */
 export const modelsWeb = {
   read: () => api.get<ModelsWeb>('/models/web'),
-  research: () => api.post<ModelsWeb>('/models/web/research'),
+  /** `rest`: only the models the last one left as it stopped. */
+  research: (rest: boolean) => api.post<ModelsWeb>(`/models/web/research?rest=${rest}`),
   stop: () => api.post<ModelsWeb>('/models/web/stop'),
   /** The file as it was before the last research. */
   undo: () => api.post<ModelsWeb>('/models/web/undo'),

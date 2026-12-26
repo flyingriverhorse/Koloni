@@ -3,6 +3,7 @@ up on their click alone, with Stop and Undo, and theirs to edit. The plan with t
 a key paid per token never does."""
 
 import asyncio
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -63,6 +64,23 @@ class Research:
     error: str | None = None
     missed: int = 0
     kept: int = 0  # how many it looked up, each in the file
+    left: list[str] = field(default_factory=list)  # whose turn did not come, where it stopped
+    # Undo's file is of before it, or of before the one it goes on with.
+    backed: bool = False
+    goes_on: bool = False  # it looks up what the last one left
+
+    def stopped(self, why: str, silent: Iterable[str] = ()) -> None:
+        """It ended before its end: how is said, and what is left is noted, `silent` with it."""
+        left = [one for at, one in enumerate(self.names) if at >= self.at or one in silent]
+        # (One that left all it began with is no beginning: the next is the full one.)
+        self.left = left if self.goes_on or left != self.names else []
+        why = why.rstrip(".")
+        self.error = f"It stopped, and nothing was changed: {why}."
+        if self.kept:
+            self.error = (
+                f"It looked up {self.kept} of {len(self.names)} models and stopped: {why}. "
+                "What it found is kept."
+            )
 
 
 class WebSays(BaseModel):
@@ -87,6 +105,8 @@ class ModelsWeb(BaseModel):
     says: list[WebSays]
     # How many models a research would look up, and whose plan would pay; or why it cannot start.
     models: int
+    # How many of them the last research left as it stopped: another can look up these alone.
+    rest: int
     payer: str | None
     why_not: str | None
     running: Researching | None
@@ -111,7 +131,11 @@ def _root(request: Request) -> Path:
 
 
 def _last(request: Request) -> Research | None:
-    return getattr(request.app.state, "models_research", None)
+    """The research at work or the last one; None once the user took all it kept out of the file."""
+    last: Research | None = getattr(request.app.state, "models_research", None)
+    if last and last.backed and last.task and last.task.done():
+        return last if models_md.says(models_md.load(_root(request))) else None
+    return last
 
 
 def _running(request: Request) -> Research | None:
@@ -129,6 +153,11 @@ def _models(session: Session) -> list[tuple[str, str]]:
             runs = (own_models.row_of(provider, name) or {}).get("resolved")
             found[name] = found.get(name) or (runs if runs and runs != name else "")
     return list(found.items())
+
+
+def _rest(last: Research | None, models: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Those of `models` that the last research left."""
+    return [one for one in models if last and one[0] in last.left]
 
 
 def payer(session: Session) -> tuple[Provider, str]:
@@ -192,7 +221,7 @@ def _may(session: Session, root: Path) -> tuple[Provider, str, list[tuple[str, s
 
 def _state(request: Request, session: Session) -> dict:
     root, last, running = _root(request), _last(request), _running(request)
-    paid, why = None, None
+    paid, why, models = None, None, _models(session)
     try:
         paid = shown_name(_may(session, root)[0].name)
     except ValueError as exc:
@@ -209,7 +238,8 @@ def _state(request: Request, session: Session) -> dict:
             }
             for one in models_md.says(models_md.load(root)).values()
         ],
-        "models": len(_models(session)),
+        "models": len(models),
+        "rest": len(_rest(last, models)),
         "payer": paid,
         "why_not": why,
         "running": running
@@ -313,9 +343,9 @@ def _ask(request: Request, session: Session, provider: Provider, model: str) -> 
 
 
 @router.post("/research", response_model=ModelsWeb, dependencies=OWN)
-async def start(request: Request, session: Session = Depends(get_session)):
+async def start(request: Request, rest: bool = False, session: Session = Depends(get_session)):
     """Look the models up, in the background: the page reads how it goes. What it asks a model is on
-    Usage as "KOLONİ itself"."""
+    Usage as "KOLONİ itself". With `rest`, only those the last one left."""
     if _running(request):
         raise HTTPException(409, "a research is at work already")
     root = _root(request)
@@ -323,11 +353,16 @@ async def start(request: Request, session: Session = Depends(get_session)):
         provider, model, models = _may(session, root)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
+    last = _last(request)
+    if rest and not (models := _rest(last, models)):
+        # (Pressed on a page older than a restart or an Undo: it gets the button of now.)
+        return _state(request, session)
     name, key = shown_name(provider.name), provider.api_key
     factory, payer_id = request.app.state.session_factory, provider.id
     search = _search(factory, session, provider)
     ask = _ask(request, session, provider, model)
-    research = Research(name, [one for one, _runs in models])
+    research = Research(name, [one for one, _runs in models], goes_on=rest)
+    research.backed = rest and last is not None and last.backed
 
     def on_model(at: int) -> None:
         research.at = at
@@ -335,34 +370,26 @@ async def start(request: Request, session: Session = Depends(get_session)):
 
     def on_kept() -> None:
         research.kept += 1
-
-    def stopped(why: str) -> str:
-        """How it ended before its end, and what is left to do."""
-        why = why.rstrip(".")
-        if not research.kept:
-            return f"It stopped, and nothing was changed: {why}."
-        return (
-            f"It looked up {research.kept} of {len(models)} models and stopped: {why}. What it "
-            "found is kept. To look up the rest, press Research my models again: it goes through "
-            "all of them."
-        )
+        research.backed = True
 
     async def run() -> None:
         day = datetime.now().astimezone().date().isoformat()
         try:
             research.missed = await models_md.research(
-                root, models, day, search, ask, on_model, on_kept
+                root, models, day, search, ask, on_model, on_kept, research.backed
             )
         except asyncio.CancelledError:
-            research.error = stopped("you pressed Stop")
+            research.stopped("you pressed Stop")
             raise
+        except models_md.NoAnswer as exc:
+            research.stopped(str(exc), exc.names)
         except (web.WebError, PlanSpent, models_md.NotWritten) as exc:
-            research.error = stopped(str(exc))
+            research.stopped(str(exc))
         except ModelUnavailable as exc:
             reason = str(exc).replace(key, "[key]") if key else str(exc)
-            research.error = stopped(f"{name} isn't answering ({reason})")
+            research.stopped(f"{name} isn't answering ({reason})")
         except Exception as exc:  # (its kind only: nothing of what was read is repeated)
-            research.error = stopped(f"an error of KOLONİ's own ({type(exc).__name__})")
+            research.stopped(f"an error of KOLONİ's own ({type(exc).__name__})")
 
     research.task = asyncio.get_running_loop().create_task(run())
     request.app.state.models_research = research

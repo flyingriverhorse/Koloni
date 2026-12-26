@@ -41,7 +41,8 @@ two short sentences on each, with its pages and the day.
 
 - It starts only when you press it, and stops with **Stop**. Each model is kept as it is looked up, so one that stops half
   way, by **Stop**, an error or the plan's limit, keeps what it finished; the others stay as they were. The page says how
-  many were looked up and why it stopped. Press **Research my models** again for the rest: it goes through all of them.
+  many were looked up and why it stopped. The button then reads **Research the other 4** and looks up only those that
+  were left; **or all 10** beside it goes over all of them. After KOLONİ restarts it is **Research my models** again.
 - **It runs on a plan, never on a key paid per token.** The plan of Claude Code, Codex or GitHub Copilot with the most left
   pays, and the page says which. A plan that is used up does not pay with its credits: before each model the page looks at
   the plan's last reading, and stops at its limit. If what is left of no plan is known now, press **Read now** first.
@@ -49,7 +50,8 @@ two short sentences on each, with its pages and the day.
   beside. What you write there stays, and so does an entry you change: the next research leaves it as it is.
   When a later research finds nothing on a model, the entry it had stays. Save the file as UTF-8 when you edit it in another
   program: where KOLONİ cannot tell its encoding, it writes nothing in it and says so.
-- **Undo** brings back the file as it was before the last research. What you wrote in it since goes too; it asks first.
+- **Undo** brings back the file as it was before the last research. Where you went on with the rest, that is before the
+  first of those rounds. What you wrote in it since goes too; it asks first.
 
 The Orchestrator reads what was found as a quotation from the web, after your own word. A web page can be wrong, or
 written to sell: that is why its pages stand beside it. It opens no model that is not open to agents.

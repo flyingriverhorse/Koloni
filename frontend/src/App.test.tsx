@@ -72,7 +72,16 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
     '/api/projects/p/work': { at_work: [], watches: [], finished: [], more: false, landed: null },
     '/api/board': { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/models/known': { models: [], stock_notes: [] },
-    '/api/models/web': { says: [], models: 0, payer: null, why_not: null, running: null, missed: 0, undo: false },
+    '/api/models/web': {
+      says: [],
+      models: 0,
+      rest: 0,
+      payer: null,
+      why_not: null,
+      running: null,
+      missed: 0,
+      undo: false,
+    },
     '/api/hold': {
       held: false,
       since: null,

@@ -93,6 +93,11 @@ def research(client):
     return press(client, "research")
 
 
+def go_on(client):
+    """Research the other N."""
+    return press(client, "research?rest=true").json()
+
+
 def ended(client):
     return until(lambda: (now := client.get(URL).json())["running"] is None and now)
 
@@ -186,10 +191,7 @@ def test_a_search_that_does_not_answer_is_not_nothing_found(app_of, found):
 
 
 def half(done, of, why):
-    return (
-        f"It looked up {done} of {of} models and stopped: {why}. What it found is kept. To look up "
-        "the rest, press Research my models again: it goes through all of them."
-    )
+    return f"It looked up {done} of {of} models and stopped: {why}. What it found is kept."
 
 
 @pytest.mark.parametrize("how", ["stopped", "failed"])
@@ -228,6 +230,94 @@ def test_one_that_stops_half_way_keeps_what_it_finished_and_undo_takes_it_back(a
     assert "nothing was changed" in ended(client)["error"] and models_md.load(root) == now
     assert press(client, "undo").json()["error"] is None
     assert models_md.load(root) == old
+
+
+def searched(found):
+    return [query.split()[0] for query in found["queries"]]
+
+
+def test_a_second_press_goes_on_with_the_rest_and_undo_is_of_before_the_first(app_of, found):
+    names = ["opus", "haiku", "fable", "sonnet"]
+    broke = ModelUnavailable("it broke")
+    client, model = app_of([text(SAID), broke], *names)
+    for name in names:
+        found["results"][name] = pages(name, "https://a.example/1", "https://a.example/2")
+    root = root_of(client)
+    models_md.save(root, "# mine\n")
+    assert client.get(URL).json()["rest"] == 0
+    research(client)
+    assert (ended(client)["rest"], searched(found)) == (3, names[:2])
+
+    # It stops too: the rest is shorter, and one that finishes nothing leaves it as it is.
+    model.steps[:] = [text(SAID), broke]
+    found["queries"].clear()
+    assert go_on(client)["running"] == {"name": "haiku", "at": 1, "of": 3, "payer": "Claude"}
+    told = ended(client)
+    assert (told["rest"], searched(found)) == (2, ["haiku", "fable"])
+    assert told["error"] == half(1, 3, "Claude isn't answering (it broke)")
+    model.steps[:] = [broke]
+    go_on(client)
+    assert (ended(client)["rest"], len(client.get(URL).json()["says"])) == (2, 2)
+
+    # One closed to agents since is not of the rest; one opened since waits for a full one.
+    with client.app.state.session_factory() as session:
+        claude = session.scalar(select(Provider).where(Provider.name == "Claude"))
+        claude.models = [
+            {**row, "agents": row["name"] != "fable"}
+            for row in [*claude.models, {"name": "newer", "tier": "fast"}]
+        ]
+        session.commit()
+    model.steps[:] = [text(SAID)]
+    found["queries"].clear()
+    go_on(client)
+    told = ended(client)
+    assert (told["rest"], told["models"], searched(found)) == (0, 4, ["sonnet"])
+    assert {one["name"] for one in told["says"]} == {"opus", "haiku", "sonnet"}
+    press(client, "undo")
+    assert models_md.load(root) == "# mine\n"
+
+
+def test_what_the_last_one_left_is_forgotten_after_undo_or_once_the_file_is_emptied(app_of, found):
+    client, model = app_of([], "opus", "haiku")
+    found["results"]["opus"] = found["results"]["haiku"] = pages("x", "https://a.example/1")
+
+    def stops_half_way():
+        model.steps[:] = [text(SAID.replace("1, 2", "1")), ModelUnavailable("it broke")]
+        research(client)
+        assert ended(client)["rest"] == 1
+
+    stops_half_way()
+    assert press(client, "undo").json()["rest"] == 0
+    # (A page from before the Undo: nothing is started, and it gets the button of now.)
+    found["queries"].clear()
+    told = go_on(client)
+    assert (told["running"], told["rest"], found["queries"]) == (None, 0, [])
+    stops_half_way()
+    was = client.get(f"{URL}/file").json()["text"]
+    client.put(f"{URL}/file", json={"text": "", "was": was}, headers=OWN)
+    told = client.get(URL).json()
+    assert (told["rest"], told["error"]) == (0, None)
+    # All of them, after one that stopped: a beginning of its own, for Undo too.
+    stops_half_way()
+    first = models_md.load(root_of(client))
+    stops_half_way()
+    press(client, "undo")
+    assert models_md.load(root_of(client)) == first
+
+
+def test_one_the_search_gave_no_answer_for_had_its_turn_unless_that_ended_it(app_of, found):
+    names = ["opus", "haiku", "fable", "sonnet", "extra"]
+    client, model = app_of([ModelUnavailable("it broke")], *names)
+    found["results"]["opus"] = web.WebError("down")
+    found["results"]["haiku"] = pages("haiku", "https://a.example/1")
+    research(client)
+    assert ended(client)["rest"] == 4  # (not opus)
+    model.steps[:] = [text(SAID.replace("1, 2", "1"))]
+    for name in names[2:]:
+        found["results"][name] = web.WebError("down")
+    go_on(client)
+    told = ended(client)
+    assert told["error"] == half(1, 4, "the web search does not answer") and told["rest"] == 3
 
 
 # --- who pays --------------------------------------------------------------------------
@@ -281,7 +371,12 @@ def test_a_research_stops_once_its_plan_is_at_its_limit(app_of, found):
     told = ended(client)
     assert told["error"] == half(1, 3, "Claude's plan is at its limit")
     assert [one["name"] for one in told["says"]] == ["opus"] and told["undo"] is True
-    assert [q.split()[0] for q in found["queries"]] == ["opus"]  # (haiku was not looked up)
+    assert searched(found) == ["opus"]  # (haiku was not looked up)
+    # Its plan has room again: only the two that were left are looked up.
+    assert told["rest"] == 2
+    reading(client, claude, 10, windows=[(None, 10080, 10)])
+    assert go_on(client)["running"]["of"] == 2
+    assert (ended(client)["rest"], searched(found)) == (0, ["opus", "haiku", "fable"])
 
 
 def test_a_codex_run_as_a_session_is_asked_as_a_step_in_its_read_only_sandbox(app_of, monkeypatch):
