@@ -51,7 +51,7 @@ short examples, pitfalls, each marked as official, from a single source, or unsu
 
 ## The sources part {#the-knowledge-page}
 
-![The Memory page's sources part: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
+![The Memory page's Sources tab: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
 
 Each knowledge is a card. Its topic opens **Guide**, **Pages**, **Settings** and **Copy** (to another project). The cell says how
 it stands:

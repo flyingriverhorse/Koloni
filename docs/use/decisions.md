@@ -14,7 +14,7 @@ Nothing is written into your project.
 3. Read the row: when, who, which chat, what was decided, and the reason in quotes.
 4. Press **OK** if it is fine, or **Change** if it is not.
 
-![Decided for you on Work, one row marked new - Orchestrator, the chat Keep the cart between visits, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change](../images/ready-decided.png)
+![Decided for you on Work, one row marked new - Orchestrator, the chat Keep the cart between visits, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change; under it At work now, and Finished](../images/ready-decided.png)
 
 **The question**, **The command**, **The agent** and **The chat** open the chat it happened in. **The task** opens the task on
 [To-do](../automation/todo.md).

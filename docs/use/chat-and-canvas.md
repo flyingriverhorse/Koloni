@@ -3,9 +3,9 @@
 The chat is where you talk to the Orchestrator. The canvas behind it draws each request from what was recorded: the
 agents, their tools, commands and the files they changed. Nothing on it is simulated.
 
-![The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
+![The main screen: the chat at the left, and on the canvas one request drawn from top to bottom: You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
 
-*An answer on the canvas, with the chat beside it.*
+*One request on the canvas, with the chat beside it.*
 
 [![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
