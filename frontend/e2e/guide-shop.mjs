@@ -131,6 +131,10 @@ const DISCOUNT = 'Take a discount code in the cart, with a test'
 const FASTER = 'Make find() in search.py read less. Measure it with measure.py'
 const read = path => ['read_file', { path }]
 const write = (path, content) => ['write_file', { path, content }]
+const learned = (file, about, text, detail) => [
+  'remember',
+  { text, about, file, start_line: 1, ...(detail && { detail }) },
+]
 const coder = (task, more) => ['spawn_agent', { role: 'Coder', task, ...more }]
 
 // How each candidate makes the search read less, and what it says of it.
@@ -170,6 +174,17 @@ def find(products, word):
   ],
 }
 
+/** The files the Memory picture's sentences rest on: a line each. */
+export const LEARNED_FROM = {
+  'api/payments.py': 'KEY = os.environ["CARD_KEY"]\n',
+  'api/orders.py': 'def number(day): ...\n',
+  'tests/test_pay.py': 'BANK = "http://127.0.0.1:9100"\n',
+  'import/products.py': 'rows = csv.DictReader(source)\n',
+  'db/001_products.sql': 'create table products (id integer primary key);\n',
+  'web/search.js': 'export const index = build()\n',
+  'web/colours.css': ':root { --honey: #e09a1c }\n',
+}
+
 /** What was asked -> the calls made, a list a step (or how the last message makes it), and what is said after them. */
 const SAID = {
   // --- the Orchestrator
@@ -191,6 +206,37 @@ Shall I have a Coder fix that?`,
       },
     ],
     'On it: the code by mail comes first.',
+  ],
+  'Why do payments fail here?': [
+    [
+      [read('api/payments.py'), read('tests/test_pay.py'), read('api/orders.py')],
+      [
+        learned('api/payments.py', 'card payments', 'Card payments fail until CARD_KEY is set; any value works here.'),
+        learned('tests/test_pay.py', 'pay tests', 'The pay tests need the fake bank running first.'),
+        learned('api/orders.py', 'order numbers', 'Orders are numbered anew each day, so a number alone names none.'),
+      ],
+    ],
+    'CARD_KEY was not set. It is now, and the pay tests pass.',
+  ],
+  'Import the new products': [
+    [
+      [read('import/products.py'), read('db/001_products.sql'), read('web/search.js')],
+      [
+        learned(
+          'import/products.py',
+          'product import',
+          'Another encoding did not help the product import; reading the header row first did.',
+          '1. Another encoding: the same test failed.\n2. Header row read first: the test passed.',
+        ),
+        learned(
+          'db/001_products.sql',
+          'product table',
+          'The import needs the product table made first: run db/001_products.sql.',
+        ),
+        learned('web/search.js', 'search index', 'New products are found only once the search index is built again.'),
+      ],
+    ],
+    'The new products are in, and the search finds them.',
   ],
   'The courier collects our parcels at 16:00': [[], 'Noted: the courier comes at 16:00.'],
   'Keep the cart between visits': [

@@ -192,7 +192,8 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
   on its branch, and its next card merges. Or merge it yourself with git, or **Discard** it.
 
 **"Your uncommitted changes are in the way (commit, stash or unstage them first): {files}"**
-: Commit, stash or unstage your changes to those files, then try again.
+: Press **Put in uncommitted** on the card, where it is offered: the agent's changes go in with no commit
+  ([how](use/workspace.md#put-in-uncommitted)). Or commit, stash or unstage your changes to those files, then try again.
 
 **"git's lock file is in the way: {file} - if no git is running in this repository now, delete that file (KOLONİ does not) and try again."**
 : A git that was cut off left the file behind, and every later commit fails. Look that no git command, editor or other

@@ -23,6 +23,8 @@ test('the closed chat’s line is the Lead’s answer, not KOLONİ’s line said
   expect(latestOf(convState({ runs: [run('r', 'completed')] }), said)).toBe('All done.')
   // (KOLONİ's line with no answer before it is still the newest.)
   expect(latestOf(convState({ runs: [run('r', 'failed')] }), [said[0], note])).toBe('Tester was not opened.')
+  const go = userMessage('r', 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\nAdd it')
+  expect(latestOf(convState({ runs: [run('r', 'failed')] }), [go])).toBe('Approved the plan')
   // (B-205: nor KOLONİ's line under it on where the work is.)
   const landed = {
     ...assistantMessage('l', 'r', 'In the project: a.py (+1 −0).'),

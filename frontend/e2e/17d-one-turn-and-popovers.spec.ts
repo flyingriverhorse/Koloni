@@ -104,7 +104,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await write.getByRole('button', { name: 'Add', exact: true }).click()
   const row = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
   await expect(row).toContainText(FACT)
-  await expect(row).toContainText('You wrote this today')
+  await expect(row).toContainText('You, today')
 
   // Turn 1 is about something else: the greeting. The Orchestrator is given the fact as it is given all of them; the
   // Reviewer, whose work does not name it, is not. It is the one row of Recent.

@@ -264,7 +264,7 @@ def test_the_tool_offers_nothing_it_refuses():
     assert "the recipe" not in said and "this turn" not in said
     # (0.2.1: a pull request and a discard are its own ways now - what it offers, it does)
     way = TAKE_IN_SCHEMA["function"]["parameters"]["properties"]["way"]
-    assert way["enum"] == ["merge", "pull_request", "discard"]
+    assert way["enum"] == ["merge", "uncommitted", "pull_request", "discard"]
 
 
 # --- 4: take_in in every turn but a plan's (K1) --------------------------------------------

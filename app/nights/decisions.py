@@ -1044,6 +1044,8 @@ def _taken_undo(merge: Merge) -> str:
         return "; ".join(filter(None, [kept, left and f"its folder stays in {left}"])) or "-"
     if (merge.commit or {}).get("state") == "pull_request":
         return "the pull request is on GitHub: close it there"
+    if (merge.commit or {}).get("state") == "put_in":
+        return "not committed: Undo on its card takes it back out"
     if not merge.branch:
         return "not committed: each change's own Revert under Changes takes it back"
     if sha := (merge.commit or {}).get("sha"):

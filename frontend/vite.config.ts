@@ -11,6 +11,8 @@ const typed = readFileSync(new URL('src/api/generated.ts', import.meta.url), 'ut
 const apiHash = createHash('sha256').update(typed).digest('hex').slice(0, 12)
 // elkjs (EPL-2.0) is not shipped: it, and mermaid's ELK layout module that alone imports it, are a stub.
 const noElk = fileURLToPath(new URL('./src/chat/no-elk.ts', import.meta.url))
+// The Memory page's hive is drawn with the website's bundle of three.js: one copy in the repository.
+const three = fileURLToPath(new URL('../pages/assets/three/three.js', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -19,9 +21,13 @@ export default defineConfig({
     alias: [
       { find: /^elkjs(\/.*)?$/, replacement: noElk },
       { find: /^\.\/elk-\w+\.mjs$/, replacement: noElk },
+      { find: /^three$/, replacement: three },
     ],
   },
-  server: { proxy: { '/api': 'http://127.0.0.1:8790', '/guide': 'http://127.0.0.1:8790' } },
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:8790', '/guide': 'http://127.0.0.1:8790' },
+    fs: { allow: ['.', three] },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],

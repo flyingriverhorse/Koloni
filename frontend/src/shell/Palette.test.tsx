@@ -517,11 +517,11 @@ test('Hide puts them away for good; Help shows them again', async () => {
   expect(await screen.findByRole('region', { name: 'First steps' })).toBeInTheDocument()
 })
 
-test('with no conversation, the Conversations page offers to start one', async () => {
+test('with no chat, the Chats page offers to start one', async () => {
   answers['/api/conversations'] = []
   render(<App />)
   await userEvent.click(await screen.findByRole('button', { name: 'Chats' }))
-  expect(screen.getByText(/No conversations yet/)).toBeInTheDocument()
+  expect(screen.getByText(/No chats yet/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
   await waitFor(() =>
     expect(vi.mocked(fetch)).toHaveBeenCalledWith(

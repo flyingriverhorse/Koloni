@@ -150,7 +150,9 @@ class PlanningMixin:
             wanted, moved = self._lead_model(session, t, would)
             lead = session.get_one(Agent, ctx.agent_id)
             had, paid = lead.chosen_why, None
-            if t.strongest and per_token(t.provider):  # (the chat's own is the user's pick)
+            if (
+                role and t.strongest and per_token(t.provider)
+            ):  # (the chat's own is the user's pick)
                 left = session.get(Provider, ctx.provider_id)
                 paid = self._paid_switch(role, left, t.provider) or lead.paid
         if (t.provider.id, wanted) in tried:

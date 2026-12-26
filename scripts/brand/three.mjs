@@ -1,6 +1,7 @@
-// The part of three.js (MIT) that pages/scene.js uses, as one minified module. From the repo root:
+// The part of three.js (MIT) that pages/scene.js and the Memory page (frontend/src/memory/hive) use, as one minified
+// module. From the repo root:
 //   node scripts/brand/three.mjs PATH/TO/node_modules/three
-// writes pages/assets/three/three.js and its LICENSE. A new name needed in scene.js goes into USED.
+// writes pages/assets/three/three.js and its LICENSE. A new name needed in either goes into USED.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'

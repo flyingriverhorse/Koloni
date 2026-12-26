@@ -256,6 +256,10 @@ the work is in, and takes it out again if they fail.
 The first holds a pull request and a discard too; the others do not. Nothing is merged while the agent is at work
 again, while uncommitted changes are in the way, or where the branch does not merge cleanly.
 
+**With no commit.** Where a merge waits for uncommitted changes, it may put the work into your folder with no
+commit: only where every file the agent changed is still as the agent began from. **Undo** on the card takes it out again
+([Put in uncommitted](../use/workspace.md#put-in-uncommitted)).
+
 A file only **named** like a secret (`.env`, a `.pem`) is no hold. The Orchestrator is told the names first, and its next call
 goes on. A lockfile at the project's root is no hold either; you are told that the agent's install may have emptied linked folders such
 as `node_modules`.
@@ -265,6 +269,7 @@ as `node_modules`.
     |---|---|
     | `MERGED 3f2a91c` | It is in, as that one commit |
     | `MERGED` with no commit | Your branch held all of it already |
+    | `PUT IN` | It is in your folder, with no commit |
     | `PULL REQUEST` | Pushed, and the pull request is open |
     | `PUSHED` | Pushed, but no pull request was opened. The next call opens it without a second push |
     | `DISCARDED` | Left out of the project. Its branch, or its folder, is kept |
@@ -287,7 +292,7 @@ as `node_modules`.
     code holds it to that.
 
 ??? note "Uncommitted changes in the way"
-    The answer says whose they are. The Orchestrator commits its own and tries again. In a file that holds both, it can
+    The answer says whose they are, and whether the work could go in with no commit. The Orchestrator commits its own and tries again. In a file that holds both, it can
     commit only its own lines ([how](../use/source-control.md#the-orchestrators-git-tool)). Yours are yours to commit
     first. Where KOLONİ cannot tell, it says so.
 

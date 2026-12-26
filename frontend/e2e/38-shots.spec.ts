@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()
     await snap('usage')
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
     await snap('memory')
   })
 }
@@ -162,7 +162,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Chats', exact: true })).toBeVisible()
     await snap('conversations')
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
     await snap('memory')
     // The turn that waits is answered, so what runs after finds nothing waiting.
     await rail(page, 'Canvas').click()

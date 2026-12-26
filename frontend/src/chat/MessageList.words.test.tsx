@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
-import { chosenPlan } from './planText'
+import { chosenPlan, shortWords } from './planText'
 
 const handlers = {
   onRemoveQueued: vi.fn(),
@@ -96,6 +96,8 @@ test.each([
   )
   const bubble = container.querySelector('.msg-user .msg-bubble')!
   expect(bubble.firstChild).toHaveProperty('nodeValue', said)
+  // (the canvas's You box, Recent and a change's heading say the same)
+  expect(shortWords(message.content)).toBe(said)
   const folded = bubble.querySelector('details')!
   expect(folded).not.toHaveAttribute('open')
   expect(folded).toHaveTextContent('Add the colours')

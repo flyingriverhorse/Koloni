@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { ApiError } from '../api/client'
+import { ApiError, api } from '../api/client'
 import type { Merge, MergeFile } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
@@ -439,6 +439,57 @@ test('G55: a waiting branch card whose files read "changed in your project since
   expect(within(screen.getByRole('group', { name: 'Files to take in' })).getByText('lines.txt')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {})
+})
+
+test('K48: work a merge holds for your uncommitted changes can be put in beside them, and taken out again', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: ['lines.txt'], note: null, pr_offered: true }
+  const waiting = merge({
+    status: 'interrupted',
+    kept_in: KEPT,
+    files: [file('lines.txt')],
+    branch: { ...branch, on_top: '' },
+    taken: { waits: true, by: null, said: null },
+  })
+  const { rerender } = render(<MergeCard merge={waiting} name="Coder" onDecide={onDecide} />)
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual([
+    'Merge',
+    'Put in uncommitted',
+    'Open pull request',
+    'Discard',
+  ])
+  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent('Undo gives yours back')
+  await userEvent.click(screen.getByRole('button', { name: 'Put in uncommitted' }))
+  expect(onDecide).toHaveBeenCalledWith('approve', {}, { way: 'uncommitted' })
+
+  // A file changed since the agent began: no such button, and which file.
+  const why = "lines.txt changed in the project's folder since the agent began"
+  rerender(<MergeCard merge={{ ...waiting, branch: { ...branch, on_top: why } }} name="Coder" onDecide={onDecide} />)
+  expect(screen.queryByRole('button', { name: 'Put in uncommitted' })).toBeNull()
+  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(why)
+
+  // In: said with Undo, which says why where it cannot.
+  const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'lines.txt changed since it was put in'))
+  const commit = { state: 'put_in' as const, message: '', sha: null, holds: null, asks: null, notes: ['Kept'] }
+  const put = {
+    ...waiting,
+    status: 'applied' as const,
+    kept_in: null,
+    files: [file('lines.txt', { state: 'applied' })],
+  }
+  rerender(<MergeCard merge={{ ...put, commit }} name="Coder" onDecide={onDecide} />)
+  expect(screen.getByRole('group', { name: "Coder's changes, put in uncommitted" })).toHaveTextContent(
+    "1 file of Coder's put into your folder with no commit.Kept.",
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(post).toHaveBeenCalledWith(`/merges/${waiting.id}/undo`)
+  post.mockRestore()
+  expect(await screen.findByRole('alert')).toHaveTextContent('lines.txt changed since it was put in')
+
+  // Taken out again: the card says so.
+  const out = { ...branch, dirty: [], taken_out: 'you took it back out (Undo)' }
+  rerender(<MergeCard merge={{ ...waiting, branch: out }} name="Coder" onDecide={onDecide} />)
+  expect(screen.getByRole('note', { name: 'Taken back out' })).toHaveTextContent('Not in your project')
 })
 
 test("W-1: whose Take in is in a branch's way is said under what is in the way; a branch from your last commit says so, in nobody's way", async () => {
