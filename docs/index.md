@@ -59,7 +59,7 @@ GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, 
 
 ![The main screen: the chat at the left; on the canvas your message, the Orchestrator and the Reviewer it opened](images/main-screen.png)
 
-*The chat, and beside it the canvas with the agents of one answer.*
+*The chat, and beside it the canvas with the agents of one request.*
 
 ## Before you start
 

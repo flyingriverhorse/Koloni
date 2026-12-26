@@ -964,7 +964,10 @@ def recover_interrupted(session_factory) -> int:
     """Settle work a previous process left open; nothing is ever re-run. The number of runs marked
     interrupted."""
     restarted = "interrupted: the server restarted before this tool call finished"
+    from app.agent.long_command_mixin import cut_off_said  # (it imports the agent's modules)
+
     with session_factory() as session:
+        cut_off_said(session)  # (before its calls and commands are closed here)
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         run_ids = [run.id for run in runs]
         for run in runs:
@@ -1248,7 +1251,8 @@ def _both(
     counts = [*(one.how for one in first), *stands, *(one.how for one in then)]
     lines = [one for one in counts if isinstance(one, tuple)]
     if len(lines) < len(counts):
-        return {path: counts[-1]}
+        # (part of it has no count - a branch's 31st file: the last one's alone is not the whole)
+        return {path: counts[-1] if isinstance(counts[-1], str) else None}
     return {path: (sum(plus for plus, _ in lines), sum(minus for _, minus in lines))}
 
 

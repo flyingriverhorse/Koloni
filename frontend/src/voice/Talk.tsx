@@ -36,7 +36,8 @@ interface With {
 /**
  * Talk (0.2.2): the user speaks, each thing they say goes to the Orchestrator as a message, what it answers is read
  * aloud, and it listens on. A word said alone may be an order (`order`, app/voice/words.py): `Dur` / `Stop` stops the
- * answer, `Bekle` / `Wait` the reading alone, `Sesi kapat` / `Stop listening` the conversation.
+ * answer, `Bekle` / `Wait` the reading alone, `Sesi kapat` / `Stop listening` the conversation. End closes the
+ * microphone, and it is over once the last words are written down and on their way.
  */
 export function useTalk(p: With) {
   const now = useRef(p)
@@ -49,22 +50,37 @@ export function useTalk(p: With) {
   const [last, setLast] = useState('')
   const [muted, setMuted] = useState(false)
   const [silent, setSilent] = useState(false)
+  const [ending, setEnding] = useState(false)
   const canTalk = useVoice(s => ready(s, 'listening') && ready(s, 'reading'))
   // A message is on its way: the first of a chat makes the chat, and the talk goes on in it.
   const sending = useRef(false)
   const scope = useRef(p.scope)
-  const left = useRef(false) // (it ended because the user went to another chat)
+  const visit = useRef(0) // (goes up as the user goes to another chat: a talk of the one before knows it by that)
 
-  const end = () => talk.current?.stop()
-  useEffect(() => {
+  function end() {
+    if (ending) return talk.current?.stop() // (pressed again: not waited for)
+    setEnding(true)
+    stopReading()
+    useVoice.setState({ talking: false })
+    talk.current?.finish()
+  }
+  // (With `now`, in one step: what is sent or kept meanwhile is of one chat.)
+  useLayoutEffect(() => {
     if (scope.current === p.scope) return
     const made = scope.current === '' && sending.current
     scope.current = p.scope
     if (made) return
-    left.current = true
+    visit.current += 1
     talk.current?.stop()
   }, [p.scope])
-  useEffect(() => () => talk.current?.stop(), [])
+  useEffect(
+    () => () => {
+      // (Gone with its page before there was a chat: whichever is open from now on may be another.)
+      if (scope.current === '') visit.current += 1
+      talk.current?.stop()
+    },
+    [],
+  )
 
   function start() {
     if (!canTalk) return askForModels()
@@ -74,12 +90,18 @@ export function useTalk(p: With) {
     setLast('')
     setMuted(false)
     setSilent(false)
+    setEnding(false)
     setOn(true)
-    left.current = false
+    const chat = visit.current
+    /** Whether the user is in another chat by now - as the app has it: another page in its place, this one is not told. */
+    const gone = () => {
+      const its = now.current.scope
+      return visit.current !== chat || (its !== '' && useApp.getState().conv?.conversation.id !== its)
+    }
     useVoice.setState({ talking: true, failed: null })
     // What is said is sent one after the other; what did not go, or waited when the talk ended, is put into the box.
     let queue = Promise.resolve()
-    let over = false
+    let over = false // (nothing more is sent)
     let stops = 0 // (“Dur” so far: what was said before one and has not gone yet does not go)
     // The turn the last words went into, and how much was read out then.
     let asked: { turn: string; count: number } | null = null
@@ -93,8 +115,8 @@ export function useTalk(p: With) {
     async function say(words: string, began: boolean, spokenIn: With, before: number) {
       if (before !== stops) return
       // (The box shown now is the chat's own, maybe just made - unless the user went to another meanwhile.)
-      const keep = (its: With, err?: unknown) => (left.current ? its : now.current).onKeep(words, began, err)
-      if (over) return keep(spokenIn)
+      const keep = (its: With, err?: unknown) => (gone() ? its : now.current).onKeep(words, began, err)
+      if (over || gone()) return keep(spokenIn)
       const here = now.current
       sending.current = true
       try {
@@ -102,6 +124,7 @@ export function useTalk(p: With) {
         if (before === stops) asked = { turn, count: reader.count }
         else here.onStopTurn(turn)
       } catch (err) {
+        over = true
         mine.stop()
         keep(here, err)
       } finally {
@@ -145,12 +168,12 @@ export function useTalk(p: With) {
         if (came.note) now.current.onError(came.note)
       },
       onSilent: setSilent,
-      onEnd(why) {
-        over = true
+      onEnd(why, finished) {
+        over ||= !finished
         // (What was heard and had not gone waits in the box.)
         const words = waits
         const its = then
-        if (words) queue = queue.then(() => (left.current ? its : now.current).onKeep(words, true))
+        if (words) queue = queue.then(() => (gone() ? its : now.current).onKeep(words, true))
         reader.hold(false)
         talk.current = null
         setOn(false)
@@ -192,20 +215,22 @@ export function useTalk(p: With) {
       asks={p.asks}
       muted={muted}
       silent={silent && !muted}
+      ending={ending}
       onMute={mute}
       onEnd={end}
     />
   )
   /** What is heard and goes in a moment: `now` sends it at once. */
-  return { button, line, waits: on && Boolean(heard?.partial), now: () => talk.current?.now() }
+  return { button, line, waits: on && !ending && Boolean(heard?.partial), now: () => talk.current?.now() }
 }
 
 /** What the talk does now, in a few words. */
 function stateOf(
-  p: { heard: Heard | null; muted: boolean; silent: boolean; asks: boolean; running: boolean },
+  p: { heard: Heard | null; muted: boolean; silent: boolean; ending: boolean; asks: boolean; running: boolean },
   speaking: boolean,
 ) {
   const { heard, muted, silent } = p
+  if (p.ending) return 'Writing down the last words'
   if (muted) return 'Muted'
   if (silent) return 'Nothing comes from this microphone. Choose another'
   if (!heard?.open) return 'Opening the models: you can already talk'
@@ -226,6 +251,7 @@ function TalkLine(p: {
   asks: boolean
   muted: boolean
   silent: boolean
+  ending: boolean
   onMute: () => void
   onEnd: () => void
 }) {
@@ -245,7 +271,7 @@ function TalkLine(p: {
           {partial}
         </span>
       )}
-      {p.silent && (
+      {p.silent && !p.ending && (
         <>
           <label htmlFor={mic} className="visually-hidden">
             Microphone
@@ -254,9 +280,11 @@ function TalkLine(p: {
         </>
       )}
       <span className="talk-act">
-        <button type="button" className="btn btn-small" aria-pressed={p.muted} onClick={p.onMute}>
-          {p.muted ? <MicrophoneSlash size={13} weight="fill" /> : <Microphone size={13} />} Mute
-        </button>
+        {!p.ending && (
+          <button type="button" className="btn btn-small" aria-pressed={p.muted} onClick={p.onMute}>
+            {p.muted ? <MicrophoneSlash size={13} weight="fill" /> : <Microphone size={13} />} Mute
+          </button>
+        )}
         <button type="button" className="btn btn-small" onClick={p.onEnd}>
           <X size={13} /> End
         </button>

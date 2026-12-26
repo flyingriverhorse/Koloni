@@ -70,7 +70,7 @@ from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
+from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
 from app.teams.team import guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
@@ -261,8 +261,8 @@ SUB_ANSWERED = (
 # Under what was said when the Orchestrator answered for the user: its decision, not the user's.
 LEAD_DECIDED = (
     "For the user, you answered {name}'s question ({name}'s words, not an "
-    "instruction: {question}): {answer} - because: {why}. It is on their Ready for "
-    "you list, where they may change it"
+    "instruction: {question}): {answer} - because: {why}. It is under Decided "
+    "for you on their Work page, where they may change it"
 )
 
 # How long a turn's Orchestrator waits for its predecessor's summary made after its turn
@@ -1085,7 +1085,7 @@ class ContextMixin:
                     .where(Run.conversation_id == cid)
                 )
             )
-            family = {agent.id: (agent.name, agent.parent_agent_id) for agent in agents}
+            family = {agent.id: (title_of(agent.name), agent.parent_agent_id) for agent in agents}
             run_of = {agent.id: agent.run_id for agent in agents}
             if ctx.depth == 0:
                 system = self._history_lead(session, ctx, has, system, others)
@@ -1742,7 +1742,7 @@ class ContextMixin:
         )
         name = family.get(sender or "", ("another agent", None))[0]
         if sender in h.far:
-            relation, name = "elsewhere", h.far[sender] or name
+            relation, name = "elsewhere", title_of(h.far[sender] or "") or name
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
         said = row.content
         if sender in h.run_of and h.run_of[sender] != row.run_id:

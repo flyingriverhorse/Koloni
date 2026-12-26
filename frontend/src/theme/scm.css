@@ -376,8 +376,56 @@
   flex: 0 1 auto;
 }
 
+/* (the whole row opens the commit: its subject's button reaches over it, under the chips and their titles) */
+.scm-commits li,
+.scm-commits .scm-ref {
+  position: relative;
+}
+
 .scm-commits .scm-subject {
   flex: 0 3 auto;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.scm-commits .scm-subject::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* (inside: the row cuts what is past its edges) */
+.scm-commits .scm-subject:focus-visible {
+  outline-offset: -2px;
+}
+
+.scm-commits li:hover {
+  background: var(--hover);
+}
+
+.scm-commits .scm-subject[aria-current='true'] {
+  color: var(--accent);
+}
+
+.scm-commit-files {
+  padding: 8px 14px;
+}
+
+.scm-commit-files > * {
+  margin: 0 0 8px;
+}
+
+.scm-commit-files .diff {
+  border: 1px solid var(--border);
+}
+
+.scm-commit-files details > div {
+  margin-top: 4px;
+  overflow-x: auto;
 }
 
 /* A branch or tag at a commit: a small outlined chip, coloured by its kind - a branch here, a remote's, a tag. */

@@ -547,6 +547,9 @@ class NativeMixin:
         except ModelUnavailable:
             self._settle_session(ctx)
             raise
+        except asyncio.CancelledError:
+            watch.stopped = self._cut_off_by(ctx)
+            raise
         finally:
             self._slow_off(ctx)
             with contextlib.suppress(Exception):

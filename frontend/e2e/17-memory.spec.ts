@@ -72,7 +72,7 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await openTurns(page)
   await expect(turns).toHaveCount(2)
   // (The fact went to the Lead - everyone's, at the top - and to the Reviewer.)
-  await expect(memoryNodes).toHaveText(['memory1 fact given', 'memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given', 'memory1 given'])
 
   // The sub-agent's own window says what it was given, with its source.
   let own = await openWindowOf(page, /^Reviewer$/)
@@ -129,7 +129,7 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await openTurns(page)
   await turns.nth(1).click()
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(2)
-  await expect(memoryNodes).toHaveText(['memory1 fact given', 'memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given', 'memory1 given'])
   await openTurns(page)
   await turns.last().click()
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(1)

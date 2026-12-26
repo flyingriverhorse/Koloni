@@ -22,8 +22,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
-  their changes. It can end while agents it opened work on. The canvas draws one answer at a time. **Stop** ends the
-  answer, not the agents it opened in the background. See [Chat and canvas](../use/chat-and-canvas.md).
+  their changes. It can end while agents it opened work on. The canvas draws one request at a time: your message, its
+  answer, the agents, and the answers their reports started. **Stop** ends the answer, not the agents it opened in the
+  background. See [Chat and canvas](../use/chat-and-canvas.md).
 
 **Background agent**
 : An agent the Orchestrator opened without waiting for it. It may work on after the answer that opened it has ended;
@@ -35,7 +36,7 @@ KOLONİ's own words, as they appear on screen.
 **Bell**
 : The top bar's **Recent notifications**, newest first, each with **Open**: something waits in another chat, an
   answer ended, the budget reached 80%. Its number counts the notes since you last opened it.
-  See [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
+  See [Chat and canvas](../use/chat-and-canvas.md#the-bell).
 
 **Branch (an agent's) and its card**
 : Each agent the Orchestrator opens works on a git branch of its own, `koloni/coder-3f2a91`, in a folder of its
@@ -237,7 +238,7 @@ KOLONİ's own words, as they appear on screen.
 **Stop everything**
 : The button in the top bar that stops every answer and agent in every chat and holds what starts by
   itself. While it holds, it reads **Held · Resume**. See
-  [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
+  [Chat and canvas](../use/chat-and-canvas.md#stopping).
 
 **Story**
 : On To-do, tasks and bugs that go on together. Its state comes from its tasks; it is done

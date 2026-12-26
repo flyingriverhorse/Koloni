@@ -1105,7 +1105,10 @@ def _users_turn(
             conversation_id=conversation.id, run_id=into, role="user", content=content
         )
         session.add(message)
-        return session.get_one(Run, into), message, into, ""
+        open_run = session.get_one(Run, into)
+        if body.spoken:  # (an answer begun in writing is said aloud from here on)
+            open_run.spoken = body.spoken.model_dump()
+        return open_run, message, into, ""
     run, message = new_turn(
         session,
         conversation.id,

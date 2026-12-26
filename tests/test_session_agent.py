@@ -167,7 +167,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "stop_command",
     ]
     document = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])
-    assert "You are the Orchestrator (the role 'Lead') agent" in document["instructions"]
+    assert "You are the Orchestrator agent" in document["instructions"]
     assert document["conversation"] == [{"role": "user", "content": "what does it print?"}]
 
 
@@ -804,7 +804,7 @@ def test_a_session_agent_messages_its_child(session_app, wait_run, project_dir):
         "Reviewer replied:\n\nThere are none.",
     ]
     assert default.calls[1][-1]["content"] == (
-        "Message from Lead (the agent you work for):\n\nAnd the tests?"
+        "Message from Orchestrator (the agent you work for):\n\nAnd the tests?"
     )
     assert [m["kind"] for m in snap["channel_messages"]] == ["task", "report", "message", "reply"]
     assert snap["agents"][1]["report"] == "There are none."
@@ -828,7 +828,10 @@ def test_a_session_sub_agent_takes_another_turn_on_a_message(session_app, wait_r
     assert default.calls[2][-1]["content"] == "Reviewer replied:\n\nLooks fine."
     # the second run of the CLI was given the whole of the Reviewer's conversation
     document = session_app.record()["stdin"]
-    assert "Message from Lead (the agent you work for)" in document and "Look again" in document
+    assert (
+        "Message from Orchestrator (the agent you work for)" in document
+        and "Look again" in document
+    )
     assert "Review hello.py" in document
 
 
@@ -1083,7 +1086,7 @@ def test_a_session_agent_speaks_in_a_discussion_with_reading_tools_only(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = session_app.record()
     assert seen["tools"] == ["list_dir", "read_file", "search", "remember", "recall"]
-    assert "You are in a discussion with Lead" in seen["stdin"]
+    assert "You are in a discussion with Orchestrator" in seen["stdin"]
     assert seen["results"][0]["isError"] is True  # the write was refused
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
     assert [(p["content"], p["passed"]) for p in snap["discussion_posts"]] == [

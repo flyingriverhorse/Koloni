@@ -324,6 +324,7 @@ class _Watch:
         # ended the commands it left in the background, where it did (`_observe`).
         self.spent: dict = {}
         self.cut = ""
+        self.stopped = ""  # what cut its CLI off (`_cut_off_by`): those commands ended with it
         self.looking = asyncio.Lock()
         # Whose work is being watched, and where it is written down.
         self.ctx: Ctx | None = None

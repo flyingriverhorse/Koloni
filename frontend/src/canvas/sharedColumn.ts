@@ -136,7 +136,7 @@ function rowsOf({ state, turn, notes, memory }: Used, anchor: string, all = fals
   const said =
     part &&
     [
-      part.facts.size && `${plural(part.facts.size, 'fact')} given`,
+      part.facts.size && `${part.facts.size} given`,
       part.lookups && plural(part.lookups, 'lookup'),
       part.written.length && `${part.written.length} written`,
     ]

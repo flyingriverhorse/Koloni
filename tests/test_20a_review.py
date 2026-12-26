@@ -207,6 +207,26 @@ def test_more_names_are_a_secrets(name):
     )
 
 
+HELD = ["auth", "oauth", "oauth_verifier", "authToken", "x-auth", "authorization", "Authorisation"]
+HELD += ["key", "api_key", "apikey", "accessKeyId", "keyId", "author_key", "keyword_token", "sig"]
+HELD += ["sign", "X-Amz-Signature", "designature", "codesig", "hassig"]
+
+
+@pytest.mark.parametrize("name", HELD)
+def test_a_real_secrets_name_is_held(name):
+    assert web.kept_url(f"https://example.com/?{name}=S1") == f"https://example.com/?{name}=***"
+
+
+PLAIN = ["author", "authors", "author_id", "authorName", "co_author", "keyword", "keywords[]"]
+PLAIN += ["searchKeyword", "assignee", "assigned_to", "design"]
+
+
+@pytest.mark.parametrize("name", PLAIN)
+def test_a_word_that_only_holds_a_secrets_letters_is_no_secret(name):
+    url = f"https://example.com/?{name}=ursula&page=2"
+    assert web.kept_url(url) == url
+
+
 # --- 6. an empty body is no body -------------------------------------------------------------
 
 

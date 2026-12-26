@@ -1438,7 +1438,7 @@ def _project_key(project: Path | str) -> str:
 
 def _handle_of(merge: Merge, agent: Agent) -> str:
     """A card's name in the list and in a take_in: its agent's, and its id's first characters."""
-    return f"{agent.name} #{merge.id[:HANDLE_LEN]}"
+    return f"{title_of(agent.name)} #{merge.id[:HANDLE_LEN]}"
 
 
 def _applied(merge: Merge) -> set[str]:
@@ -1448,7 +1448,7 @@ def _applied(merge: Merge) -> set[str]:
 
 def _is(agent: Agent, key: str) -> bool:
     """Whether an agent bears a name (`key`, casefolded): compared in Python, never in SQL."""
-    return agent.name.casefold() == key
+    return key in (agent.name.casefold(), title_of(agent.name).casefold())
 
 
 def _waiting(session, cid: str) -> list[tuple[Merge, Agent]]:

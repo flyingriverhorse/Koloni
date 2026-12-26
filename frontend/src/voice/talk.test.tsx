@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
@@ -282,13 +282,171 @@ test('in the wait the words stand there, not sent; Send or Enter with an empty b
   expect(server.messages().map(body => body.content)).toEqual(['Run the test and.', 'Then.'])
 })
 
-test('words that wait as the talk ends are put in the box', async () => {
+const pressEnd = () => userEvent.click(within(line()).getByRole('button', { name: 'End' }))
+/** The server's answer to the next sound comes only once this is called. */
+function heardLate() {
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/voice/hear')) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  return () => answer()
+}
+
+test('End closes the microphone at once; the last words, not written down yet, are, and are sent', async () => {
+  await talk()
+  await speak({ state: 'hearing', partial: 'run the' })
+  const answer = heardLate()
+  await pressEnd()
+  expect(mic.closed).toBe(1)
+  expect(line()).toHaveTextContent('Writing down the last words')
+  expect(within(line()).queryByRole('button', { name: 'Mute' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+  server.heard.push({ said: [...saying('Run the test.').said!, ...saying('Then list the files.').said!] })
+  answer()
+  await settle()
+  expect(sentWith('end')).toEqual(['false', 'true'])
+  expect(server.messages()).toEqual([
+    expect.objectContaining({ content: 'Run the test.', by_voice: true, now: true }),
+    expect.objectContaining({ content: 'Then list the files.', by_voice: true, now: true }),
+  ])
+  expect(screen.getByLabelText('Message')).toHaveValue('')
+  expect(talking()).toBe(false)
+  // Its answer is not read: the talk is over.
+  show(working())
+  show(working('completed', 'It passed.'))
+  await settle()
+  expect(server.read()).toEqual([])
+})
+
+test('after End, a word to stop still stops the answer', async () => {
+  await talk(working())
+  server.heard.push(saying('Dur.', false, 'stop'))
+  await pressEnd()
+  await settle()
+  expect(server.requests.filter(r => r.path === '/runs/r1/cancel')).toHaveLength(1)
+  expect(talking()).toBe(false)
+})
+
+test('End again does not wait: the words that wait are put in the box', async () => {
   await talk()
   await speak({ state: 'waiting', partial: 'run the test and' })
-  await userEvent.click(within(line()).getByRole('button', { name: 'End' }))
+  heardLate()
+  await pressEnd()
+  await pressEnd()
   await settle()
+  expect(talking()).toBe(false)
   expect(screen.getByLabelText('Message')).toHaveValue('run the test and')
   expect(server.messages()).toEqual([])
+})
+
+test('where the last words could not be written down, those heard so far are in the box, with why', async () => {
+  await talk()
+  await speak({ state: 'waiting', partial: 'run the test and' })
+  server.refuse['/voice/hear'] = { status: 503, detail: 'the speech process keeps ending' }
+  await pressEnd()
+  await settle()
+  expect(talking()).toBe(false)
+  expect(screen.getByLabelText('Message')).toHaveValue('run the test and')
+  expect(screen.getByRole('alert')).toHaveTextContent('the speech process keeps ending')
+  expect(server.messages()).toEqual([])
+})
+
+test('what End left to send stays in its own chat when the user opens another', async () => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages')) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  expect(talking()).toBe(false)
+  show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  expect(server.messages().map(body => body.content)).toEqual(['Run it.'])
+  expect(useApp.getState().drafts).toEqual({ c: 'Then push.' })
+})
+
+test.each([
+  ['another chat is opened', true],
+  ['the user stays', false],
+])('Talk pressed again while what End left is on its way, then %s: the rest goes nowhere else', async (_, goes) => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages') && !server.messages().length) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  await userEvent.click(button())
+  await settle()
+  if (goes) show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  expect(server.messages().map(body => body.content)).toEqual(goes ? ['Run it.'] : ['Run it.', 'Then push.'])
+  expect(useApp.getState().drafts).toEqual(goes ? { c: 'Then push.' } : {})
+})
+
+// (Another page in the chat's place, as Chats or Work is: the panel goes, and with it what tells it of another chat.)
+test.each([
+  ['Work, and stays with this chat: it goes there', false, false],
+  ['Chats, and opens another chat: it waits in the box of its own', true, false],
+  ['Chats, Talk pressed again before, and opens another chat: it waits in the box of its own', true, true],
+])('what End left to send, where the user goes to %s', async (_, goes, again) => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages') && !server.messages().length) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  if (again) {
+    await userEvent.click(button())
+    await settle()
+  }
+  cleanup()
+  if (goes) show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  const sent = server.requests.filter(one => one.path.endsWith('/messages')).map(one => one.path)
+  expect(sent).toEqual(Array(goes ? 1 : 2).fill('/conversations/c/messages'))
+  // Back in the chat, its box holds what was not sent.
+  show(opened)
+  render(<ChatPanel />)
+  await settle()
+  expect(screen.getByLabelText('Message')).toHaveValue(goes ? 'Then push.' : '')
+})
+
+test('left before its first message made the chat, what End left to send goes into no other', async () => {
+  let answer = () => {}
+  const send = vi.fn(async () => {
+    await new Promise<void>(resolve => (answer = resolve))
+    return null
+  })
+  useApp.setState({ conv: null, projectId: 'p', send })
+  render(<ChatPanel />)
+  await userEvent.click(button())
+  await settle()
+  server.heard.push({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await pressEnd()
+  await settle()
+  cleanup()
+  show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  answer()
+  await settle()
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(useApp.getState().drafts).toEqual({ 'new in p': 'Then push.' })
 })
 
 test('an answer does not begin to be read over the user, who goes on: the next one covers both, and is read alone', async () => {
@@ -397,9 +555,10 @@ test('Mute sends silence in the microphone’s place; End closes it', async () =
   await speak({}, 0, 9)
   expect(line()).not.toHaveTextContent('Nothing comes')
   await userEvent.click(within(line()).getByRole('button', { name: 'Mute' }))
-  await userEvent.click(within(line()).getByRole('button', { name: 'End' }))
-  expect(talking()).toBe(false)
+  await pressEnd()
   expect(mic.closed).toBe(1)
+  await settle()
+  expect(talking()).toBe(false)
   expect(useVoice.getState().talking).toBe(false)
 })
 

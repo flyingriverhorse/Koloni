@@ -8,6 +8,7 @@ quotes on one line (`app.teams.team.quoted`), so it cannot pass for anything els
 from datetime import datetime
 
 from app.judge import injection
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 
@@ -168,7 +169,7 @@ def who_wrote(post, names: dict) -> str:
     return (
         KOLONI
         if post.koloni
-        else names.get(post.agent_id, "another agent")
+        else title_of(names.get(post.agent_id, "another agent"))
         if post.agent_id
         else USER
     )

@@ -175,17 +175,27 @@ interface Room {
   cross: number
 }
 
-/** What stands beside a box, in the columns it stands in: each its own - going down, the files of a message in one. */
-const stacksOf = (nodes: GraphNode[], down: boolean) =>
-  nodes.reduce<GraphNode[][]>((stacks, node, i) => {
-    if (down && node.kind === 'attachment' && nodes[i - 1]?.kind === 'attachment') stacks[stacks.length - 1].push(node)
+/** A turn's message, its plan and its files, in the columns they stand in: each its own - going down, the files in one,
+ *  or under the message where fewer than five have room. */
+function headOf({ axis: { down }, columns }: Laying, own: GraphNode[]) {
+  const under = down && columns < PER_ROW
+  const order = under ? ['request', 'file', 'plan'] : ['request', 'plan', 'file']
+  const nodes = order.flatMap(part => own.filter(n => !n.parent && headPart(n) === part))
+  return nodes.reduce<GraphNode[][]>((stacks, node, i) => {
+    const last = nodes[i - 1] && headPart(nodes[i - 1])
+    if (down && headPart(node) === 'file' && (last === 'file' || (under && last === 'request')))
+      stacks[stacks.length - 1].push(node)
     else stacks.push([node])
     return stacks
   }, [])
+}
 const stackAlong = ({ axis, box }: Laying, stack: GraphNode[]) =>
-  stack.length * (axis.along(sizeOf(stack[0], box)) + IN_GAP) - IN_GAP
-const placeStack = ({ axis, positions }: Laying, stack: GraphNode[], main: number, cross: number) =>
-  stack.forEach((node, i) => (positions[node.id] = axis.at(main + i * (FILE_H + IN_GAP), cross)))
+  stack.reduce((sum, node) => sum + axis.along(sizeOf(node, box)) + IN_GAP, -IN_GAP)
+const placeStack = (laying: Laying, stack: GraphNode[], main: number, cross: number) =>
+  stack.forEach((node, i) => {
+    const over = i && stackAlong(laying, stack.slice(0, i)) + IN_GAP
+    laying.positions[node.id] = laying.axis.at(main + over, cross)
+  })
 
 /** Going down, how much wider an agent's cards beside it make its place. */
 const aside = ({ axis, cardsUnder, cardRoom }: Laying, one: GraphNode) =>
@@ -330,15 +340,13 @@ function moveBy({ positions, gutters }: Laying, ids: string[], by: Point) {
 }
 
 /**
- * A turn's message, its plan and its files (of `own`), side by side - going down, the files under each other -, and a
- * step on what the message started: `roots`. An approved plan a work turn carries out (`planned:`) stands before its
- * Lead. Returns where the turn starts now, and the height used by its trees and by its `head` where that stands beside them.
+ * A turn's message, its plan and its files (of `own`), side by side (`headOf`), and a step on what the message
+ * started: `roots`. An approved plan a work turn carries out (`planned:`) stands before its Lead. Returns where the turn starts now, and the height used by its trees and by its `head` where that stands beside them.
  */
 function placeTurn(laying: Laying, own: GraphNode[], roots: GraphNode[], top: number) {
   const { positions, box } = laying
   const { down, at, across, gap, side } = laying.axis
-  const parts = ['request', 'plan', 'file'].flatMap(part => own.filter(n => !n.parent && headPart(n) === part))
-  const head = stacksOf(parts, down)
+  const head = headOf(laying, own)
   const planned = own.find(n => n.id.startsWith('planned:'))
   const before = across(NODE) + side
   const start = (down ? 0 : top) + (planned ? before : 0)
@@ -624,11 +632,14 @@ function wayRound(s: Box, t: Box, columns: number[], all: Box[], lane?: number):
 function boxesOf(nodes: GraphNode[], edges: GraphEdge[], { positions, sizes }: Pick<Layout, 'positions' | 'sizes'>) {
   // (An agent and its cards beside it are one, your words and the files under them too: the lines go on from under those.)
   const cards = edges.filter(e => e.shared && positions[e.target])
+  const under = (n: GraphNode) => {
+    const message = n.parent ? undefined : messageOf(nodes, n)
+    return message && positions[message.id]?.x === positions[n.id]?.x ? message : undefined
+  }
   const rectOf = (n: GraphNode): Box => {
     const [at, corner] = [positions[n.id], n.parent ? positions[n.parent] : { x: 0, y: 0 }]
     const { width, height } = sizes[n.id] ?? sizeOf(n, () => NODE)
-    const files =
-      n.kind === 'request' ? nodes.filter(one => n.into && one.into === n.into && !one.parent && one !== n) : []
+    const files = n.kind === 'request' ? nodes.filter(one => under(one) === n) : []
     const card =
       Math.max(
         0,
@@ -642,7 +653,7 @@ function boxesOf(nodes: GraphNode[], edges: GraphEdge[], { positions, sizes }: P
     return { n, x: at.x + corner.x - line, y: at.y + corner.y, width: width + line, height: height + card, card }
   }
   const byId = new Map(nodes.filter(n => positions[n.id]).map(n => [n.id, rectOf(n)]))
-  return { byId, boxes: [...byId.values()].filter(b => !b.n.parent && (!b.n.into || b.n.kind === 'request')) }
+  return { byId, boxes: [...byId.values()].filter(b => !b.n.parent && !under(b.n)) }
 }
 
 /** The free columns between the boxes, and last the one left of all. */
@@ -991,6 +1002,12 @@ const headPart = ({ id, kind }: GraphNode) =>
         ? 'file'
         : null
 
+/** The message a file, or a box of them, was sent with. */
+const messageOf = (nodes: GraphNode[], file: GraphNode) =>
+  headPart(file) === 'file'
+    ? nodes.find(one => one.kind === 'request' && one.runId === file.runId && one.into === file.into)
+    : undefined
+
 /** How big a message, its plan, one of its files or their box is. */
 const sizeOf = (node: GraphNode, box: (group: GraphNode) => Size): Size =>
   node.kind === 'files' ? box(node) : node.kind === 'attachment' ? { width: NODE_W, height: FILE_H } : NODE
@@ -1061,8 +1078,7 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
   const cards = edges.filter(e => e.shared)
   const whose = new Map(cards.map(e => [e.target, e.source]))
   for (const n of nodes.filter(one => headPart(one) === 'file')) {
-    const message = nodes.find(one => one.kind === 'request' && one.runId === n.runId && one.into === n.into)
-    const by = n.parent ?? message?.id
+    const by = n.parent ?? messageOf(nodes, n)?.id
     if (by) whose.set(n.id, by)
   }
   const wentBy = (id: string | undefined): Point => {

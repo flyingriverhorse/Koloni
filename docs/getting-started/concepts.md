@@ -20,7 +20,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Answer**
 : The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and their changes.
-  The canvas draws one answer at a time, from what was recorded. (Before 0.2.0 this was called a *turn*.)
+  The canvas draws one request at a time, from what was recorded: your message, its answer, the agents, and the answers
+  their reports started. (Before 0.2.0 an answer was called a *turn*.)
 
 **Send now** and **After this answer**
 : While an answer runs, **Send now** puts your message into it. **After this answer** queues it for an answer of its own.

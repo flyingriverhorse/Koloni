@@ -3,9 +3,9 @@
 The chat is where you talk to the Orchestrator. The canvas behind it draws each request from what was recorded: the
 agents, their tools, commands and the files they changed. Nothing on it is simulated.
 
-![The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
+![The main screen: the chat at the left, and on the canvas one request drawn from top to bottom: You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
 
-*An answer on the canvas, with the chat beside it.*
+*One request on the canvas, with the chat beside it.*
 
 [![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
@@ -226,7 +226,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
 ??? note "More on the canvas"
     - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
       ([Plan first](plan-first.md#on-the-canvas)).
-    - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
+    - Files you attached stand beside your message, one under the other - or under it, where the work goes down and the canvas is
+      narrow. Five or more are one box, "5 files".
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where
       the work is drawn to the right, one step before it.
     - What an agent noted, shared or remembered stands on a card right beside its box, joined by a short line. Where the

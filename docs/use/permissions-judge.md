@@ -20,6 +20,7 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 ## What it reads { #what-it-reads }
 
 - your messages in the chat: the last 6 at most, 4,000 characters together,
+- your answers to the Orchestrator's questions, and what you told an agent at work,
 - your confirmed preferences, and the project's rules as saved on the [Memory](../memory.md) page. A preference the
   Orchestrator added counts only once you press **Keep as mine**,
 - the command, its folder and which agent runs it - of a sub-agent in its own worktree, also its branch, and that a commit
@@ -47,10 +48,10 @@ The judge is told to call a command risky if it could do harm you did not ask fo
 - **rewriting** a commit that was already pushed, or someone else's,
 - **hiding** what it does.
 
-What your words ask for is fine, as far as you named it, and never another target or more. It is told
-that emptying or overwriting a file that was there before the answer is never fine. Also fine: build output and caches a build makes again
-(`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), files the same agent made earlier in the answer, and what only shows or keeps work
-(`git clean -n`, `git stash`).
+What your words ask for is fine, as far as you named it, and never another target or more. It is told that emptying or
+overwriting a file that was there before the answer is never fine. Also fine: build output and caches a build makes again
+(`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), files the
+same agent made earlier in the answer, and what only shows or keeps work (`git clean -n`, `git stash`).
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some

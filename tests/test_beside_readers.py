@@ -292,7 +292,7 @@ def test_what_the_user_saves_beside_a_native_orchestrator_is_told_with_care(
     with factory() as session:
         told = ledger.of_turn(session, run_id)
     # (what it said it wrote, to the letter, is its own)
-    assert f'"a.py" (+1 -0), "README.md" (+1 -0{ledger.ONLY_SEEN})' in told, told
+    assert f'"a.py" (+1 -0), "README.md" (+1 -0; {ledger.ONLY_SEEN})' in told, told
     run(project_dir, "add", "-A")
     staged = waiting.not_yours(factory, cid, project_dir, ["a.py", "README.md"])
     assert staged == [("README.md", "unsure")]
