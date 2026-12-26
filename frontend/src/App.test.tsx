@@ -132,7 +132,9 @@ test('Changes stands at the right end of the canvas’s row while the project is
   }
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => answer(url, { '/api/projects': [project], '/api/projects/p/git': git })),
+    vi.fn(async (url: string) =>
+      answer(url, { '/api/projects': [project], '/api/projects/p/git': git, '/api/projects/p/map': { parts: [] } }),
+    ),
   )
   resetStoreForTests()
   render(<App />)
