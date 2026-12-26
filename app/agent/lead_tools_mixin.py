@@ -41,7 +41,7 @@ from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import LEAD, find_role, list_roles, names_said, title_of
+from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
@@ -61,13 +61,13 @@ from app.toolbox.tools_at_work import (
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
     NOTED,
-    OF_A_ROLE,
     OWN_SENTENCE,
     OWN_WORDS,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
     REPLACES,
+    ROLE_CLOSED_HERE,
     ROLE_OPEN_HERE,
     STANDING_MOST,
     STANDING_NOTED,
@@ -492,23 +492,17 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     # --- suggest_preference -------------------------------------------------
 
-    def _refuse_of_a_role(self: "AgentRunner", session, ctx: Ctx, did: str, words: str) -> None:
-        """ToolError, once an answer, where `words` to be kept are about a role that is off: one
-        they name that was named in this chat before, or any where close_role was called in this
-        answer ("do not use it any more"). Seen live: they were kept for every chat of the project
-        too. Called again, the model has judged them: kept."""
-        if did == "not_kept":
-            return
+    def _refuse_of_a_role(self: "AgentRunner", session, ctx: Ctx, did: str) -> None:
+        """ToolError, once, in an answer that closed a role (close_role): its words were kept for
+        every chat of the project too (seen live). Called again, the model has judged them: kept.
+        shortcut: a wish sent before close_role is kept (seen in the chat, with Undo)."""
         calls = select(ToolCall.id).where(ToolCall.run_id == ctx.run_id)
-        asked = calls.where(
-            ToolCall.name == "suggest_preference", ToolCall.result.contains(OF_A_ROLE)
-        )
-        if session.scalar(asked.limit(1)):
-            return
         shut = calls.where(ToolCall.name == "close_role", ToolCall.status == "succeeded")
-        here = self._said_in_chat(session, ctx.run_id)
-        if names_said(here, words) or session.scalar(shut.limit(1)):
-            raise ToolError(OF_A_ROLE)
+        asked = calls.where(
+            ToolCall.name == "suggest_preference", ToolCall.result.contains(ROLE_CLOSED_HERE)
+        )
+        if did != "not_kept" and session.scalar(shut) and not session.scalar(asked):
+            raise ToolError(ROLE_CLOSED_HERE)
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The suggest_preference tool: a line for the user's preferences or this project's rules
@@ -548,7 +542,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             if project is None or not session.get_one(Run, ctx.run_id).by_user:
                 raise ToolError(NOT_THEIRS)
             sentence, did, not_own, worded = _heard(session, ctx, quote, standing, scope)
-            self._refuse_of_a_role(session, ctx, did, sentence or quote)
+            self._refuse_of_a_role(session, ctx, did)
             line = args.get("line") if worded else sentence
             if sentence is None and (not isinstance(line, str) or not line.strip()):
                 line = quote.strip()  # (no line: its quote is the Orchestrator's wording shown)

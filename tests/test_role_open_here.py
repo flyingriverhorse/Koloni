@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.toolbox.tools_at_work import OF_A_ROLE, ROLE_OPEN_HERE
+from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_OPEN_HERE
 from tests.test_agents_page import OWN, _translator_off
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -76,7 +76,38 @@ def test_words_that_close_a_role_in_a_chat_are_no_wish_of_the_project_unless_it_
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": words}, headers=OWN)
     snap = wait_run(client, cid, sent.json()["run"]["id"])
     wishes = [c for c in snap["tool_calls"] if c["name"] == "suggest_preference"]
-    assert OF_A_ROLE in wishes[0]["result"]
+    assert ROLE_CLOSED_HERE in wishes[0]["result"]
     pid = snap["conversation"]["project_id"]
     read = client.get(f"/api/projects/{pid}/memory").json()["from_words"]
     assert [one["text"] for one in read] == ([words] if kept else []), wishes
+
+
+ENGLISH = "From now on always answer in English."
+
+
+@pytest.mark.parametrize(
+    "words, quote, closes",
+    [
+        ("From now on always have the Translator check the page.", None, False),
+        ("Always say on the page who the translator of the book is.", None, False),
+        (f"Do not use the Translator any more. {ENGLISH}", ENGLISH, False),
+        (f"Do not use the Translator any more. {ENGLISH}", ENGLISH, True),
+    ],
+)
+def test_an_ordinary_wish_is_kept_though_the_message_names_a_role_that_is_off(
+    make_client, wait_run, project_dir, words, quote, closes
+):
+    quote = quote or words
+    wish = {"line": quote, "quote": quote, "standing": True, "scope": "project"}
+    calls = [step(call("suggest_preference", wish, f"p{n}")) for n in range(2 if closes else 1)]
+    if closes:
+        calls.insert(0, step(call("close_role", {"role": "Translator"}, "x")))
+    client, _model = make_client({"Lead": [*calls, text("ok")]})
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content=words)
+    snap = wait_run(client, cid, run_id)
+    ended = [c["status"] for c in snap["tool_calls"] if c["name"] == "suggest_preference"]
+    assert ended == (["failed", "succeeded"] if closes else ["succeeded"]), snap["tool_calls"]
+    pid = snap["conversation"]["project_id"]
+    read = client.get(f"/api/projects/{pid}/memory").json()["from_words"]
+    assert [one["text"] for one in read] == [quote]

@@ -222,11 +222,10 @@ ROLE_OPEN_HERE = (
     "The role {role} is switched off, and open in this chat because the user named it: when they "
     "no longer want it here, call close_role."
 )
-# ...and what suggest_preference answers once in an answer to such words (`_refuse_of_a_role`).
-OF_A_ROLE = (
-    "not kept: this is about a role that is switched off, and close_role closes it in this chat, "
-    "which is enough. Only if the user plainly spoke of the whole project or of every chat, or of "
-    "something else, call suggest_preference again as you did."
+# ...and what suggest_preference answers once in an answer that closed one (`_refuse_of_a_role`).
+ROLE_CLOSED_HERE = (
+    "not kept yet: you closed a role in this answer. If these words say only that, it is done; "
+    "otherwise call suggest_preference again, and they are kept."
 )
 CLOSED_AGAIN = "{role} is closed in this chat again, until the user names it in a later message."
 
