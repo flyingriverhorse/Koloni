@@ -99,7 +99,9 @@ def test_a_second_wish_joined_to_the_first_and_undone_step_by_step(team, wait_ru
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": SAID, "pasted": []})
     snap = wait_run(client, cid, sent.json()["run"]["id"])
     lines = [m for m in snap["messages"] if m["role"] == "koloni"]
-    told_it = [c["result"] for c in snap["tool_calls"] if c["name"] == "note_model"]
+    # (The page gets the steps by their answer's id, which is random: the first answer's first.)
+    steps = sorted(snap["tool_calls"], key=lambda c: (c["run_id"] != run_id, c["seq"]))
+    told_it = [c["result"] for c in steps if c["name"] == "note_model"]
     assert [", in place of " in m["content"] for m in lines] == [False, True, True]
     assert ["It replaced" in result for result in told_it] == [False, True, True, False]
     assert told_it[3] == MODEL_NOTED_ALREADY
