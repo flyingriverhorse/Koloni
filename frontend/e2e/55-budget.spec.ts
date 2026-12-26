@@ -50,7 +50,7 @@ test('a monthly budget: set in Settings, a jar on Usage, beside the plans from 8
   await pill.click()
   const left = page.getByRole('dialog', { name: 'What is left' })
   await expect(left).toContainText(/KOLONİ has (at most )?1\d% of its monthly budget left\./)
-  await left.getByRole('button', { name: 'Open Usage' }).click()
+  await left.getByRole('button', { name: 'Open the budget' }).click()
   // (all of KOLONİ's: it opens Usage on All projects - never shown as one project's share)
   await expect(
     page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects', pressed: true }),

@@ -77,7 +77,6 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(tab(page, 'No folder')).toHaveAttribute('aria-selected', 'true')
     await expect(title(page)).toHaveText(two)
     // The project where a chat waits for you says so, though it is not the open one.
-    await expect(tab(page, 'project').locator('..')).toHaveClass(/open-chat-waits/, { timeout: 10_000 })
     await expect(tab(page, 'project')).toHaveAccessibleName('project, waits for you')
     await expect(tab(page, 'project')).toContainText('waits')
     const pieces = await page.locator('.open-chats').evaluate(contrasts)

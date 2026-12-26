@@ -27,7 +27,7 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   ).toBeVisible()
   // (In the state's panel: beside the state only while no other chat is at work or waits.)
   await page.locator('.topbar .now').click()
-  await expect(page.getByRole('dialog', { name: 'This answer' })).toContainText('120 in, 54 out')
+  await expect(page.getByRole('dialog', { name: 'What is going on' })).toContainText('120 in, 54 out')
   await page.keyboard.press('Escape')
   expect(hello()).toBe("print('hello')\n")
 

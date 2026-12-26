@@ -4,7 +4,17 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, type Page, test } from './fixtures'
-import { answerAsk, contrasts, e2eProject, openFreshConversation, OWN, rail, repoProject, shot } from './helpers'
+import {
+  answerAsk,
+  contrasts,
+  e2eProject,
+  openFreshConversation,
+  OWN,
+  projectTab,
+  rail,
+  repoProject,
+  shot,
+} from './helpers'
 import { OUTSIDE_DIR } from './paths.mjs'
 
 const bar = (page: Page) => page.locator('.topbar')
@@ -99,7 +109,7 @@ async function oneLine(page: Page, row: string, height: number) {
 
 /** No two buttons of a row lie over each other. */
 async function apart(page: Page, row: string) {
-  const boxes = await page.locator(`${row} button`).evaluateAll(all =>
+  const boxes = await page.locator(`${row} button:not(.open-chat-close)`).evaluateAll(all =>
     all
       .map(el => el.getBoundingClientRect())
       .filter(box => box.width > 0)
@@ -185,7 +195,7 @@ for (const theme of ['light', 'dark'] as const)
     await shot(page, `bar-usage-${theme}`)
     // "Go to it": the chat that asks, on the canvas.
     await state(page).click()
-    await page.getByRole('dialog', { name: 'This answer' }).getByRole('button', { name: 'Go to it' }).click()
+    await page.getByRole('dialog', { name: 'What is going on' }).getByRole('button', { name: 'Go to it' }).click()
     await answerAsk(page.getByRole('region', { name: 'Chat' }))
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
     // Never Done while a chat elsewhere waits: whose it is, is said.
@@ -251,17 +261,24 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
       await expect(open).toBeFocused()
     }
   }
-  const panel = page.getByRole('dialog', { name: 'This answer' })
+  const panel = page.getByRole('dialog', { name: 'What is going on' })
   const idleStop = panel.getByRole('button', { name: 'Stop everything' })
   for (const width of [...WIDTHS, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(idleStop).toBeInViewport({ ratio: 1 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
-  await panel.getByRole('button', { name: 'Stop everything' }).click()
-  await expect(panel).toContainText('Nothing is running now.')
-  await panel.getByRole('button', { name: 'Stop everything' }).click()
-  await expect(panel).toContainText('Everything is held')
+  // The one that stops does not come under the pointer of the press that asked for it.
+  const first = (await idleStop.boundingBox())!
+  await idleStop.click()
+  const asks = page.getByRole('dialog', { name: 'Stop everything' })
+  await expect(asks).toContainText('Nothing is running now.')
+  const second = (await asks.getByRole('button', { name: 'Stop everything' }).boundingBox())!
+  // (side by side, however long what stands over either is)
+  expect(second.x + second.width).toBeLessThan(first.x)
+  await shot(page, 'bar-panel-stop')
+  await asks.getByRole('button', { name: 'Stop everything' }).click()
+  await expect(page.getByRole('dialog', { name: 'Everything is held' })).toBeVisible()
   try {
     await page.keyboard.press('Escape')
     await expect(state(page)).toHaveAccessibleName(/^Held/)
@@ -273,6 +290,9 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
       await expect(async () => oneLine(page, '.topbar', 40)).toPass({ timeout: 10_000 })
     }
     await page.setViewportSize({ width: 390, height: 844 })
+    // (held is always in words: the state's, and Resume's)
+    await expect(resume.getByText('Resume')).toBeInViewport({ ratio: 1 })
+    await expect(state(page).getByText('Held').last()).toBeInViewport({ ratio: 1 })
     await shot(page, 'bar-held-390')
     await resume.click()
     await page.getByRole('dialog', { name: 'Everything is held' }).getByRole('button', { name: 'Resume' }).click()
@@ -286,6 +306,7 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
   // Changes: today's Source Control bar, under the canvas's row; its count is in its name.
   await page.setViewportSize({ width: 1440, height: 900 })
   const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
+  await expect(page.locator('.canvas-branch')).toHaveText('main')
   await changes.click()
   await expect(changes).toHaveAttribute('aria-pressed', 'true')
   const scm = (await page.locator('.scm').boundingBox())!
@@ -309,5 +330,100 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
     await page.setViewportSize({ width, height: 900 })
     await expect(idleStop).toBeInViewport({ ratio: 1 })
   }
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('a tab keeps its words whole and inside it - waits, Full access, the chat’s other folders -, and has its × on hover without growing', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await manyProjects(page, 6)
+  // (On the page only: a chat of every project runs at Full access.)
+  await page.route('**/api/conversations', async route => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const read = await (await route.fetch()).json()
+    await route.fulfill({ json: read.map((one: object) => ({ ...one, permission_mode: 'full_access' })) })
+  })
+  const id = await openFreshConversation(page)
+  const changed = await page.request.patch(`/api/conversations/${id}`, {
+    headers: OWN,
+    data: { read_in: [OUTSIDE_DIR] },
+  })
+  expect(changed.ok(), await changed.text()).toBe(true)
+  await page.reload()
+  const tab = projectTab(page)
+  await expect(tab).toHaveAccessibleName(/, and 1 more folder in this chat$/, { timeout: 20_000 })
+  const last = page.locator('[role="tab"]', { hasText: 'waits' })
+  for (const width of [...WIDTHS].reverse()) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(tab.locator('.level-full-access')).toBeInViewport({ ratio: 1 })
+    if (width > 560)
+      expect(await tab.locator('.open-chat-title').evaluate(el => el.scrollWidth - el.clientWidth), `${width}`).toBe(0)
+    // (on a phone the count of folders goes: it is in the tab's name and its panel)
+    await expect(tab.getByText('+1')).toBeVisible({ visible: width > 560 })
+    await expect(async () => {
+      await oneLine(page, '.open-chats', 44)
+      // Each word of a tab ends inside the tab, and no tab lies over the next.
+      const past = await page.locator('.open-chat').evaluateAll(all =>
+        all.flatMap(one => {
+          const box = one.getBoundingClientRect()
+          const next = one.nextElementSibling?.getBoundingClientRect().left ?? Infinity
+          const name = one.querySelector('.chat-name')?.getBoundingClientRect().left ?? Infinity
+          return [...one.querySelectorAll('[role="tab"] > :not(.open-chat-title)')]
+            .map(el => [el.textContent, el.getBoundingClientRect()] as const)
+            .filter(([, at]) => at.width > 0 && at.right > Math.min(box.right, next, name) + 0.5)
+            .map(([text, at]) => `${text}: ${at.right} past ${box.right}, ${next}, ${name}`)
+        }),
+      )
+      expect(past, `at ${width}`).toEqual([])
+    }).toPass({ timeout: 10_000 })
+    await shot(page, `bar-tags-${width}`)
+    if (width === 2540) await expect(last).toContainText('Full access')
+  }
+
+  // × on hover, and while the tab has the focus: the tab as wide as before; on one that is not open alone.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const other = page.locator('.open-chat:not(.open-chat-open)').first()
+  const close = other.locator('.open-chat-close')
+  await expect(close).toBeHidden()
+  const wide = (await other.boundingBox())!.width
+  await other.hover()
+  await expect(close).toBeVisible()
+  await shot(page, 'bar-tab-close')
+  expect((await other.boundingBox())!.width).toBe(wide)
+  await page.mouse.move(700, 600)
+  await expect(close).toBeHidden()
+  await tab.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(close).toBeVisible()
+  await expect(page.locator('.open-chat-open .open-chat-close')).toHaveCount(0)
+  const name = await other.getByRole('tab').getAttribute('aria-label')
+  await other.hover()
+  await close.click()
+  await expect(page.getByRole('tab', { name: name!, exact: true })).toHaveCount(0)
+  await expect(tab).toBeFocused()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+test('while the page loads, slowly, no tab of no project is shown', async ({ page }) => {
+  await openFreshConversation(page)
+  await expect(projectTab(page)).toHaveAccessibleName(/^project/)
+  // Every tab ever drawn, from the page's first moment.
+  await page.addInitScript(() => {
+    const seen = new Set<string>()
+    Object.assign(window, { tabsSeen: seen })
+    new MutationObserver(() => {
+      for (const one of document.querySelectorAll('.open-chats [role="tab"]')) seen.add(one.getAttribute('aria-label')!)
+    }).observe(document, { childList: true, subtree: true, attributes: true })
+  })
+  await page.route(/\/api\/(projects|conversations)/, async route => {
+    await new Promise(done => setTimeout(done, 400))
+    await route.fallback()
+  })
+  await page.reload()
+  await expect(projectTab(page)).toHaveAccessibleName(/^project/, { timeout: 20_000 })
+  const seen = await page.evaluate(() => [...(window as unknown as { tabsSeen: Set<string> }).tabsSeen])
+  expect(seen.filter(name => name.startsWith('No folder') || name.startsWith('A folder'))).toEqual([])
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

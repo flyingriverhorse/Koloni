@@ -32,7 +32,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     const trigger = page.locator('.topbar .now')
     await trigger.click()
-    const panel = page.getByRole('dialog', { name: 'This answer' })
+    const panel = page.getByRole('dialog', { name: 'What is going on' })
     await expect(panel).toBeFocused()
     const row = panel.getByRole('listitem').filter({ hasText: 'Orchestrator' })
     await expect(row).toContainText('12%')
