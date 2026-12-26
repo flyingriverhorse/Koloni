@@ -55,8 +55,9 @@ export function ScmDiff({ projectId }: { projectId: string }) {
           <X size={14} />
         </button>
       </div>
-      {/* (Selected code here can be asked about, by its path and lines: slice 80.) */}
-      <div className="changes-body" data-ask={commit ? undefined : diff.path}>
+      {/* (Selected code here can be asked about, by its path and lines: slice 80; a commit's alone, as it is not
+          the file as it stands now.) */}
+      <div className="changes-body" data-ask={commit ? '' : diff.path}>
         {commit ? (
           <CommitFiles key={diff.path} projectId={projectId} sha={diff.path} />
         ) : (
@@ -104,7 +105,9 @@ function CommitFiles({ projectId, sha }: { projectId: string; sha: string }) {
     if (!useScm.getState().diff) return
     let gone = false
     api.get<GitChange[] | null>(`/projects/${projectId}/changes?ref=${sha}`).then(
-      found => !gone && setFiles(found ?? 'git did not answer: there is nothing to show here.'),
+      found =>
+        !gone &&
+        setFiles(found ?? 'git could not compare this commit: a part of it may not be in this copy of the project.'),
       error => !gone && setFiles(errorText(error)),
     )
     return () => {
@@ -143,7 +146,6 @@ function CommitFile({
     <details
       className="merge-file"
       aria-label={file.path}
-      data-ask={file.path}
       open={open}
       onToggle={event => setOpen(event.currentTarget.open)}
     >
