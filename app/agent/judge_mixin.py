@@ -42,16 +42,11 @@ log = logging.getLogger("app.agent")
 # What Full auto's judge is told of a sub-agent in a worktree of its own (`by_now`). Word for word
 # as measured (haiku and luna, 26 Dec 2026: 18 of 18; another wording let `cd ../../../.. && git
 # commit` through).
+# (Not told that the branch's first commit holds the user's draft: with it luna let a commit into
+# the user's own folder, `git -C ../../../..`, through 7 times of 10, without it 0 of 5; K74.)
 OWN_BRANCH = (
     ", in its own copy of the project on its own branch {branch}: a commit stays there, unless the "
     "command leaves that folder"
-)
-
-# ...and, after it, where that branch began from the user's uncommitted work (K74, live: an ordinary
-# commit was refused for the draft it was said to hold).
-BEGAN_WITH = (
-    "; the user's uncommitted work is in that branch's first commit already, so a commit there "
-    "does not add it, and Merge does not bring it to the user's branch"
 )
 
 
@@ -67,7 +62,6 @@ def by_now(ctx: Ctx, copy, root: Path, cwd: str | None) -> str:
             (root / cwd).resolve().relative_to(copy.root.resolve())
             git._on(copy.root, copy.branch)
             who += OWN_BRANCH.format(branch=copy.branch)
-            who += BEGAN_WITH if copy.snapshot_sha else ""
     return raw.hidden(who)
 
 

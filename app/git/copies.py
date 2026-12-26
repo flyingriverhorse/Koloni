@@ -177,9 +177,9 @@ def _on_a_branch(project: Path) -> tuple[str, Path, str]:
 # the agents: one took the user's draft in it for a leak and removed it, K74.)
 SNAPSHOT_MESSAGE = (
     "KOLONİ: your folder as {branch} began\n\n"
-    "The user's folder as it was, with the work they had not committed. Merge does not\n"
-    "bring this commit in. But what a later commit here takes out of that work is taken\n"
-    "out of the user's folder too: leave it in.\n"
+    "The user's folder as it was, with the work they had not committed. Merging this\n"
+    "branch in KOLONİ does not commit that work. But what a later commit here takes out\n"
+    "of it is taken out of the user's folder too: leave it in.\n"
 )
 # Why a branch starts from the user's last commit instead - said on its card.
 TOO_MANY = "your folder had more new or changed files than a copy takes ({count})"

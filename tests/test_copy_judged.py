@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent.judge_mixin import BEGAN_WITH, OWN_BRANCH, by_now
+from app.agent.judge_mixin import OWN_BRANCH, by_now
 from app.judge.risk_judge import NOT_RUN, REFUSED
 from app.shell.command_facts import IN_COPY, KOLONI_REACH, OUTSIDE
 from app.shell.commands import OUT_OF_COPY, SHARED_GIT, installs
@@ -246,20 +246,6 @@ def test_the_judge_is_told_a_sub_agents_own_branch_as_long_as_git_says_it_is_the
     for line in (commit, ours):
         assert told[line] == "sub-agent Coder" and judge.asked.count(line) == 2, judge.asked
     assert told["git commit --allow-empty -m two"] == "Orchestrator"
-
-
-@pytest.mark.judge
-def test_the_judge_is_told_whose_the_work_a_branch_began_with_is(
-    make_client, wait_run, repo, judge_first
-):
-    """K74 (live): a Coder's ordinary commit was refused for the user's draft on its branch."""
-    judge = judge_first(LineJudge(default="fine"))
-    commit = "git commit --allow-empty -m one"
-    client, cid, run_id = on_branch(
-        make_client, repo, [cmd(commit, "c"), text("A done")], wip={"notes.txt": "a draft\n"}
-    )
-    wait_run(client, cid, run_id, timeout=LONG)
-    assert by_of(judge) == ["sub-agent Coder" + OWN_BRANCH.format(branch="koloni/fix") + BEGAN_WITH]
 
 
 @pytest.mark.judge
