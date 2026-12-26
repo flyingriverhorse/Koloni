@@ -1230,6 +1230,7 @@ class AgentRunner(
         try:
             ctx, cid = self._lead_turn(run_id, t)
             self._starts_kept(cid)
+            self._one_round_said(run_id, cid)
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)

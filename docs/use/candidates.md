@@ -52,7 +52,7 @@ start another in that answer.
 
 - **It costs about as many times the quota as there are candidates**, and that does not come back. KOLONİ does not check that you
   asked: a model may misread you. **Stop** on a candidate's card ends that one.
-- **Evolve without a measure command has one round.** The Orchestrator may propose a command to you in words. Only you set it, on
+- **Evolve without a measure command has one round.** The chat says so as it starts. The Orchestrator may propose a command to you in words. Only you set it, on
   the Project page.
 - **Only an answer to a message of yours starts it**, or the work of a plan you approved. An answer an agent's report started, a
   sub-agent and a To-do task's work do not.
