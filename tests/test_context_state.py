@@ -25,7 +25,7 @@ from tests.test_chat_flow import text
 from tests.test_context_scenarios import ORIGIN, SUMMARISED, WORK, ran, sent, windowed  # noqa: F401
 from tests.test_model_facts import service
 from tests.test_parallel import until
-from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_spawn import begin, call, say_window, spawn, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import tiered
 
@@ -298,8 +298,7 @@ def test_the_summary_after_a_turn_goes_to_the_model_the_lead_ran_on(
         return await plain(model_id, messages, tools, on_delta, on_thinking)
 
     fast.stream_step = asked  # (a summary says how much it may write)
-    lead_role = f"/api/roles/{role_id(client, 'Lead')}"
-    assert client.patch(lead_role, json={"context_window": 1000}).status_code == 200
+    say_window(client, 1000, fast_id, "quick")
     cid, run_id = begin(
         client, project_dir, mode="full_auto", provider_id=fast_id, model_id="quick"
     )
@@ -500,18 +499,18 @@ def test_refused_for_its_size_again_once_summarised_the_turn_fails_once(
     _cid, snap = ran(client, wait_run, project_dir)
     assert snap["runs"][0]["status"] == "failed" and len(model.calls) == 5  # asked once more only
     assert "maximum context length" in snap["runs"][0]["error"]
-    assert agent_module.ROLE_WINDOW_LARGER not in snap["runs"][0]["error"]  # its role sets none
+    assert agent_module.SET_WINDOW_LARGER not in snap["runs"][0]["error"]  # none was said
 
 
-@pytest.mark.parametrize(("found", "said"), [(500, True), (None, True), (2000, False)])
-def test_refused_for_its_size_with_a_larger_window_in_its_role_says_so(
+@pytest.mark.parametrize(("found", "said"), [(None, True), (2000, False)])
+def test_refused_for_its_size_with_a_window_said_of_its_model_says_so(
     windowed,
     wait_run,
     project_dir,
     found,
     said,  # noqa: F811
 ):
-    """59 §3b: the window set in the role may be the model's real one no longer."""
+    """59 §3b: the window the user said of the model may not be its real one."""
 
     def refused():
         return ModelUnavailable("model server returned 400: maximum context length exceeded")
@@ -527,12 +526,11 @@ def test_refused_for_its_size_with_a_larger_window_in_its_role_says_so(
         ],
         window=found,
     )
-    lead = f"/api/roles/{role_id(client, 'Lead')}"
-    assert client.patch(lead, json={"context_window": 1000}).status_code == 200
+    say_window(client, 1000)
     _cid, snap = ran(client, wait_run, project_dir)
     error = snap["runs"][0]["error"]
     assert snap["runs"][0]["status"] == "failed" and "maximum context length" in error
-    assert (agent_module.ROLE_WINDOW_LARGER in error) is said
+    assert (agent_module.SET_WINDOW_LARGER in error) is said
 
 
 def test_a_finished_sub_agents_working_state_is_not_offered_for_correcting(

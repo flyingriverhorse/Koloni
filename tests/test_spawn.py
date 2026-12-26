@@ -130,6 +130,20 @@ def role_id(client, name):
     return next(r["id"] for r in client.get("/api/roles").json() if r["name"] == name)
 
 
+def say_window(client, window, provider_id=None, model=None):
+    """The user's number for how much a model reads (left out: the first provider's own)."""
+    provider = next(
+        p for p in client.get("/api/providers").json() if provider_id in (None, p["id"])
+    )
+    asked = {
+        "provider_id": provider["id"],
+        "model_id": model or provider["default_model"] or "",
+        "context_window": window,
+    }
+    said = client.put("/api/model-windows", json=asked, headers={"Origin": "http://127.0.0.1:8790"})
+    assert said.status_code == 204, said.text
+
+
 def reads_only(client, name="Reviewer"):
     """The role's tools with Run commands unticked: a role that only reads (the Reviewer was one
     as it came, before 0.2.1 gave it the tile)."""

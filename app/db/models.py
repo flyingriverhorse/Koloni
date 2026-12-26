@@ -1096,6 +1096,9 @@ class Provider(Base):
     # What KOLONİ learned sending a model an attachment: {model: {"image": true,
     # "video": false}} - taken, or refused. Not in `models`: the page saves those rows whole.
     tried_inputs: Mapped[dict | None] = mapped_column(JSON, default=None)
+    # How many tokens a model reads at most, as the user said it where nothing else does:
+    # {model: 32768}. Not in `models`: the page saves those rows whole.
+    windows: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copilot on GitHub's plan: what its account offered when last asked (`app.llm.copilot_offers`,
     # `Limits._offered`) - {"models": [...], "tiers": [...]}. None: not asked yet.
     offers: Mapped[dict | None] = mapped_column(JSON, default=None)
@@ -1180,7 +1183,8 @@ class Role(Base):
     # of them; None: the model's own, and no most.
     effort: Mapped[str | None] = mapped_column(String(8), default=None)
     max_effort: Mapped[str | None] = mapped_column(String(8), default=None)
-    # How many tokens its agents' model reads at most, as the user set it; None: as found.
+    # Read by nothing since 0.2.3 (emptied by migration 0253): how much an agent reads is its
+    # model's own (`Provider.windows` where only the user can say it).
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")

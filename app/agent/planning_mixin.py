@@ -13,7 +13,7 @@ from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Agent, Conversation, Provider, Run
-from app.llm.providers import mode_of
+from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import Would, would_run
@@ -188,6 +188,7 @@ class PlanningMixin:
             provider=t.provider.name,
             provider_id=t.provider.id,
             model_name=wanted,
+            context_window=window_said(t.provider, wanted),
         )
         return went
 

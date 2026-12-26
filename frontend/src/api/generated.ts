@@ -2279,6 +2279,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Windows
+         * @description How many tokens each model reads at most: `context_window` as its CLI, the catalogue or its
+         *     server says it (asked only where that runs nothing and costs nothing), null where none does;
+         *     and the user's own number for it (`said_by_you`), which counts only there.
+         */
+        get: operations["model_windows_api_model_windows_get"];
+        /**
+         * Say Window
+         * @description The user's own number for a model whose window nothing else says; null takes it away. For
+         *     every role and chat on that model, from the app's own page.
+         */
+        put: operations["say_window_api_model_windows_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open": {
         parameters: {
             query?: never;
@@ -9132,6 +9159,29 @@ export interface components {
             /** Unknown Agents */
             unknown_agents: number;
         };
+        /** ModelWindowIn */
+        ModelWindowIn: {
+            /** Context Window */
+            context_window: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /**
+         * ModelWindowOut
+         * @description How many tokens a model reads at most.
+         */
+        ModelWindowOut: {
+            /** Context Window */
+            context_window: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Said By You */
+            said_by_you: number | null;
+        };
         /**
          * MoveIn
          * @description Where a kept line goes: "project" (this project's rules) or "all" (Your preferences).
@@ -10098,8 +10148,6 @@ export interface components {
          * @description A new role. `knowledge` is refused: it is kept on the project's Knowledge page.
          */
         RoleIn: {
-            /** Context Window */
-            context_window?: number | null;
             /**
              * Description
              * @default
@@ -10149,6 +10197,8 @@ export interface components {
         };
         /** RoleJobOut */
         RoleJobOut: {
+            /** Chosen */
+            chosen: boolean;
             /** Chosen Why */
             chosen_why: string | null;
             /** Conversation Id */
@@ -10160,8 +10210,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Effort */
+            effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Id */
             id: string;
+            /** Job */
+            job: string | null;
             /** Model Id */
             model_id: string | null;
             /** Provider Name */
@@ -10242,8 +10296,6 @@ export interface components {
         RoleOut: {
             /** Builtin */
             builtin: boolean;
-            /** Context Window */
-            context_window: number | null;
             /**
              * Created At
              * Format: date-time
@@ -10304,8 +10356,6 @@ export interface components {
          * @description Changes to a role; a field left out is kept. `knowledge` is refused.
          */
         RolePatch: {
-            /** Context Window */
-            context_window?: number | null;
             /** Description */
             description?: string | null;
             /** Effort */
@@ -15322,6 +15372,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MergeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_windows_api_model_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelWindowOut"][];
+                };
+            };
+        };
+    };
+    say_window_api_model_windows_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelWindowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

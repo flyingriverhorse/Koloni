@@ -10,7 +10,7 @@ from app.llm.model_client import ModelUnavailable, NotInstalled
 from app.teams.team import would_run
 from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
-from tests.test_spawn import begin, reported, role_id, step
+from tests.test_spawn import begin, reported, role_id, say_window, step
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.test_tier_order_scenarios import both_strongest
 from tests.test_tier_scenarios import role_tier
@@ -211,6 +211,8 @@ def test_a_first_choice_that_fails_before_its_first_word_gives_the_sub_agent_to_
         ).status_code
         == 200
     )
+    say_window(client, 1000, local, "big-model")
+    say_window(client, 2000, fast_id, "deep")
     cid, run_id = begin(client, project_dir)
     reviewer = wait_run(client, cid, run_id)["agents"][1]
     moved = (
@@ -224,6 +226,7 @@ def test_a_first_choice_that_fails_before_its_first_word_gives_the_sub_agent_to_
     ) == ("Fast", "completed", "looked", moved)
     # (what the one it left said of its context is not where it runs now)
     assert (reviewer["cli_context_used"], reviewer["cli_context_window"]) == (None, None)
+    assert reviewer["context_window"] == 2000  # (it reads what the model it is on now reads)
     assert len(fast.calls) == 1 and reported(default.calls[-1][-1]["content"]).endswith(moved)
 
 

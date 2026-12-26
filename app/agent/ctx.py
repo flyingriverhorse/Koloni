@@ -125,7 +125,8 @@ class Ctx:
     # How hard its model is asked to think (of EFFORTS); None: the model's own. Sent
     # only to a model that says it takes that level.
     effort: str | None = None
-    # How many tokens its model reads at most, as its role sets it; None: as found.
+    # How many tokens its model reads at most, as the user said of that model (`Provider.windows`):
+    # used where the model itself does not say it. None: not said.
     context_window: int | None = None
     # The part of the project it works in, as the map has it ("core/"): its
     # commands run there unless they say, and it is told the part's AGENTS.md. None: the whole.

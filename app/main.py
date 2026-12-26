@@ -72,6 +72,7 @@ from app.api import (
     mcp_servers,
     memory,
     merges,
+    model_windows,
     own_commands,
     projects,
     providers,
@@ -562,6 +563,7 @@ def create_app(
         backup,
         knowledge_page,
         judge,
+        model_windows,
     ):
         app.include_router(module.router)
     app.include_router(providers.catalogue_router)

@@ -1,7 +1,7 @@
 """KOLONİ compacts a CLI lead whose next turn starts anew, sent the whole history (no session
 kept to go on in: agy, a CLI as a session, Claude Code on the user's own folder, one that fell
 back); one that goes on in its session compacts that itself (`Agent.compacts_itself`). Against
-its role's window, else the catalogue's for its model; and whatever its size after a turn that
+the catalogue's window for its model, else the one the user said of it; and whatever its size after a turn that
 was refused for its size."""
 
 import asyncio
@@ -27,7 +27,7 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_claude_native import FAKE, WRITE, hello, start
 from tests.test_claude_resume import fake  # noqa: F401
-from tests.test_spawn import role_id
+from tests.test_spawn import say_window
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 SUMMARY = "SUMMARY: the greeting was fixed"
@@ -57,15 +57,8 @@ def cli_chat(settings_env, project_dir, wait_run, fake):  # noqa: F811
             "/api/providers",
             json={"name": "CLI", "kind": "claude_cli", "mode": "native"},
         ).json()
-        if window:  # (None: its role sets none, as a new role's)
-            assert (
-                client.patch(
-                    f"/api/roles/{role_id(client, 'Lead')}",
-                    headers=ORIGIN,
-                    json={"context_window": window},
-                ).status_code
-                == 200
-            )
+        if window:  # (None: the user said none)
+            say_window(client, window, provider["id"])
         cid, run_id = start(client, project_dir, provider, "full_auto")
         wait_run(client, cid, run_id, timeout=30)
 
@@ -141,7 +134,7 @@ def catalogued(settings_env, window):
     )
 
 
-def test_with_no_window_on_its_role_it_is_compacted_against_the_catalogues(
+def test_with_no_window_said_of_it_it_is_compacted_against_the_catalogues(
     settings_env, cli_chat, fake
 ):  # noqa: F811
     catalogued(settings_env, 500)  # (its instructions alone fill that)

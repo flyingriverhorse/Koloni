@@ -33,6 +33,7 @@ from app.llm.providers import (
     list_providers,
     mode_of,
     own_request,
+    window_said,
 )
 from app.shapes.serialize import agent_out, run_out
 from app.teams.roles import find_role, shown_name, title_of
@@ -117,6 +118,7 @@ class TiersMixin:
             provider=provider.name,
             provider_id=provider.id,
             model_name=model,
+            context_window=window_said(provider, model),
         ), mode_of(provider)
 
     def _has_room(self: "AgentRunner", session, provider: Provider, project: Project) -> bool:
@@ -603,7 +605,12 @@ class TiersMixin:
         note += f" {paid}." if paid else ""
         model = _in_its_chat(ctx, self.providers.client(to, model_name))
         moved = replace(
-            child, model=model, provider=to.name, provider_id=to.id, model_name=model_name
+            child,
+            model=model,
+            provider=to.name,
+            provider_id=to.id,
+            model_name=model_name,
+            context_window=window_said(to, model_name),
         )
         self._ctxs[child.agent_id] = moved
         return moved, note

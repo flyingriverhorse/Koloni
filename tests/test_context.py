@@ -30,7 +30,7 @@ from tests.test_context_scenarios import (  # noqa: F401
     windowed,
 )
 from tests.test_parallel import until
-from tests.test_spawn import call, role_id, spawn, step
+from tests.test_spawn import call, say_window, spawn, step
 
 
 def said(role, content, *calls):
@@ -325,10 +325,20 @@ def test_a_cli_that_says_no_window_is_measured_against_none(
 ):
     client, model = windowed([*WORK, text("done")], window=None)
     model.compacts_itself = True
-    lead = f"/api/roles/{role_id(client, 'Lead')}"
-    assert client.patch(lead, json={"context_window": 1000}).status_code == 200
+    say_window(client, 1000)
     _cid, snap = ran(client, wait_run, project_dir)
     assert snap["agents"][0]["context_window"] is None and len(model.calls) == 3
+
+
+def test_what_the_model_says_itself_comes_before_the_number_said_of_it(
+    windowed,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, model = windowed([*WORK, text("done")], window=100_000)
+    say_window(client, 1000)
+    _cid, snap = ran(client, wait_run, project_dir)
+    assert snap["agents"][0]["context_window"] == 100_000 and len(model.calls) == 3
 
 
 @pytest.mark.anyio

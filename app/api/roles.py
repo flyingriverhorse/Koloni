@@ -69,9 +69,8 @@ from app.teams.team import (
 
 router = APIRouter(prefix="/api/roles", tags=["roles"])
 
-# (A reasoning level is one too: a higher one costs more, and is the user's to give. So is
-# a window: a larger one than the model's is refused by its server.)
-LIMITS = ("max_tokens", "effort", "max_effort", "context_window")
+# (A reasoning level is one too: a higher one costs more, and is the user's to give.)
+LIMITS = ("max_tokens", "effort", "max_effort")
 
 
 def clean_name(name: str, keep: str = "") -> str:
@@ -352,8 +351,11 @@ def jobs(role_id: str, session: Session = Depends(get_session)):
                 provider_name=agent.provider_name,
                 model_id=agent.model_id,
                 tier=agent.tier,
+                chosen=agent.chosen,
                 chosen_why=agent.chosen_why,
+                effort=agent.effort,
                 task=agent.task,
+                job=agent.job,
                 created_at=agent.created_at,
             )
             for agent, cid, title in rows
@@ -656,7 +658,7 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest
     role.pick_from, role.max_tokens = None, None
-    role.effort, role.max_effort, role.context_window = None, None, None
+    role.effort, role.max_effort = None, None
     role.mcp = []  # as it came: with no server of the user's
     role.skills = []  # nor any skill (built-in roles come with none)
     role.inside_cli = False
