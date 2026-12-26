@@ -55,7 +55,8 @@ Two things can still reach your project directly:
 - a command that names your project from the worktree, where Full auto's judge, the CLI's own check or a Full access
   chat lets it;
 - what a command writes in `node_modules`, `.venv` or `venv`. These folders are linked into the worktree, not copied, so they
-  are your project's own ([Known limits](../reference/known-limits.md#clis)).
+  are your project's own ([Known limits](../reference/known-limits.md#clis)). Where one of them is a link to a folder that
+  holds something else, such as your code, a Claude Code run **Native** is not let into it.
 
 ### Where git can hold no branch { #no-git-branch-here }
 
@@ -165,41 +166,69 @@ the project's branch. In an answer that writes a plan nothing is changed, so the
 |---|---|
 | **Merge** | Brings what the branch holds now into the branch the card names, as one commit by KOLONİ. Then the branch is deleted, unless you keep it. |
 | **Open pull request** | Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's `origin` is on GitHub. |
-| **Keep this branch after merging** | Keeps the branch after either of the two. |
-| **Discard** | Deletes the worktree and the branch. |
+| **Put in uncommitted** | Writes its changes into your folder with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
+| **Keep this branch after merging** | Keeps the branch after **Merge** or **Open pull request**. |
+| **Discard** | Deletes the worktree and the branch. It asks once more first while they hold work that is not in your project. |
 
 Each button acts only on what the card showed. Where the branch moved since, nothing is done on that click: the card is
 shown again as it is now, and your next click decides.
 
-**The Orchestrator has the same three ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
+**The Orchestrator has the same ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
 you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, and its pull request
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
 
 ### When Merge waits
 
-Nothing is merged while any of these stands. The project is left as it was, and the card says why.
+Nothing is merged while any of these stands. The project is left as it was, and the card says why. It looks again by itself
+when you come back to KOLONİ's window: a commit you made in a terminal takes the line off the card. What it leaves out, where
+the branch is and what the buttons do with it, is behind its ⓘ.
 
 | The card says | What to do |
 |---|---|
-| "Changed on both sides, and git does not put them together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
-| "Your uncommitted changes are in the way" | Commit, stash or unstage yours, then **Merge**. |
+| "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
+| "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
 | The project is on another branch now | Switch back to the branch the card names, then **Merge**. |
-| The agent changed lines you had not committed when it began | Commit yours, then **Merge**. No agent puts these together. |
+| The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Merge**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
 | Your project is on no branch, or in the middle of a rebase | Finish that with git. |
 
+### Put in uncommitted { #put-in-uncommitted }
+
+You have changes you did not commit, and an agent's finished work waits because of them. **Put in uncommitted** writes the
+agent's changes into your folder. Nothing is staged or committed, and what you staged or stashed stays as it is.
+
+- **It is all or nothing.** It works only where every file the agent changed is still exactly as the agent began from. If you
+  changed one of them since, nothing is written and the card names the file.
+- **A file you had changed too** then holds what the agent made of your version. The card names it, and your version is kept.
+- **Undo** on the same card gives every file back as it was, and the work waits on its card as before. If one of the
+  files changed since, nothing is taken out: the card names it, and the folder where the earlier versions are kept. A mode
+  (`chmod`) you gave one of them since stays.
+- **If you committed meanwhile**, Undo still works in your folder. Your commit keeps the changes, and the card says so.
+- **The branch stays** while the work is in like this, for Undo. Delete it with git when you no longer want that.
+- **The next agent** begins from your folder with that work in it. An agent that began earlier and changed the same file is
+  refused, and its card says whose work is there.
+- **If KOLONİ is closed half way through**, the next start gives your files back. If you saved one of them meanwhile, all stay
+  as they are, and the card says so and where the earlier versions are.
+- **Some files only a merge brings in**: links, submodules, a rename of upper and lower case alone, a file that takes a folder's
+  place or a folder that takes a file's, a file under a linked folder, and a file a git filter writes (Git LFS). Where such a filter is set up on your
+  computer, that holds for work that changes a `.gitattributes` too. A file with a second name elsewhere (a hard link) is never written or
+  deleted. On Windows a file cannot be marked
+  as a program: the card says so.
+
+The Orchestrator can do it too, on its own judgement: its `take_in` is told of this way where a merge waits for uncommitted changes.
+
 ??? note "Your uncommitted work and the Orchestrator's"
 
-    Where the agent changed a file that had uncommitted changes when it began, the card waits for your **Merge**, at Full
-    auto too. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat. `take_in`
+    Where the agent changed a file that had uncommitted changes when it began, a merge waits for you, at Full
+    auto too; the Orchestrator may put the work in uncommitted. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat. `take_in`
     then tells it to look at their diff and commit them, and takes the work in. KOLONİ says above the answer which files
     it merged over, and how to take the merge back.
 
     With a CLI Orchestrator (Claude Code, Codex), that record is what KOLONİ saw change while the CLI worked. A save of your own in that time counts
     as its. Where KOLONİ has no record of the Orchestrator making the changes, the work waits for you.
 
-    Where what is in the way is a kept card's work you took in and did not commit, the card names it: commit it with git,
+    Where what is in the way is another agent's work that is in your folder and not committed, the card names it: commit it with git,
     then **Merge**.
 
 ??? note "When a commit fails, or a worktree is gone"
@@ -219,6 +248,8 @@ Nothing is merged while any of these stands. The project is left as it was, and 
 The branch starts from your folder as it is, not only from your last commit: your edits, staged files and new files. KOLONİ
 makes one commit of them on the agent's branch ("KOLONİ: your folder as koloni/*name* began"). Your files, your index, your
 branch and HEAD are not touched. The card, the merge and a pull request carry the agent's work alone, never that commit.
+What an agent takes out of your uncommitted work is a change of its own, though: it goes from your folder too once its work
+goes in. The agent and the Orchestrator are told so.
 
 Left out, staged or not:
 
@@ -356,7 +387,7 @@ comes from before 0.2.0, or from a worktree KOLONİ could not read. Only your cl
 
 - **Take in** writes every file your project did not change since. It never writes over a change of yours. The rest stands
   under **Copy by hand**, with the card's folder: copy what you want from there. You choose no side and pick no files.
-- **Discard** deletes the card's folder, and its branch if it had one. What Take in took before stays in your project.
+- **Discard** deletes the card's folder, and its branch if it had one. It asks once more first. What Take in took before stays in your project.
 - **Commit it yourself.** What Take in wrote is in your folder, not committed.
 
 Where a file moved since you looked, the card is shown again and your next click decides. A file that cannot be written
@@ -442,5 +473,7 @@ You need **gh** ([cli.github.com](https://cli.github.com)), signed in once with 
 token. The folder must be a git repository. The list and `#number` also need its remote to be on GitHub. Long issues are cut
 at about 20,000 characters.
 
-Anyone can write an issue, so its text is marked as data for the agents, never as your instructions
+Anyone can write an issue, so the chat starts at **Full auto**, also where your new chats start at **Full access**
+([permission levels](permissions.md)). You can raise it yourself. The issue's text is marked as data for the agents, never as
+your instructions
 ([Outside content](../security/model.md#outside-content)).

@@ -153,17 +153,21 @@ def native() -> None:  # noqa: C901
 
     logged("start")
 
-    def save() -> None:
-        # Whole or not at all (as fake_copilot_headless.py): a reader never meets it half-written.
+    def put(path: Path, text: str) -> None:
+        # Whole or not at all (as fake_copilot_headless.py): a reader never meets it half-written,
+        # nor empty as it is opened to be written (a file of the project's too: KOLONİ looks).
         kept = Path(plan["record"])
         writing = kept.with_name(f"{kept.name}.{os.getpid()}.writing")
-        writing.write_text(json.dumps(record), encoding="utf-8")
+        writing.write_bytes(text.encode("utf-8"))
         for _ in range(100):
             try:
-                os.replace(writing, kept)
+                os.replace(writing, path)
                 return
             except PermissionError:  # (on Windows: read just then)
                 time.sleep(0.01)
+
+    def save() -> None:
+        put(Path(plan["record"]), json.dumps(record))
 
     def heard(steer: bool = False) -> dict:
         """KOLONİ's next line; a `turn/steer` is answered as it comes (89d, measured 25 Oct:
@@ -238,7 +242,7 @@ def native() -> None:  # noqa: C901
             listed = koloni("tools/list", {})["result"]["tools"]
             record["tools"] = [t["name"] for t in listed]
             record["tools_take"] = {
-                t["name"]: sorted(t["inputSchema"]["properties"]) for t in listed
+                t["name"]: sorted(t["inputSchema"].get("properties", {})) for t in listed
             }
         number = next(numbers)
         assert bridge.stdin is not None and bridge.stdout is not None
@@ -436,9 +440,9 @@ def native() -> None:  # noqa: C901
     # "later_script", once "later_when" is in what it is given. "task_scripts": {text: script},
     # a run whose input has the text follows that script (a sub-agent on Codex, by its task).
     script = plan.get("script", [])
-    asked = thread["params"].get("model")
-    if asked in plan.get("not_on_plan", []):  # (its words as seen live, 26 Dec 2026)
-        no = f"The '{asked}' model is not supported when using Codex with a ChatGPT account."
+    named = thread["params"].get("model")
+    if named in plan.get("not_on_plan", []):  # (its words as seen live, 26 Dec 2026)
+        no = f"The '{named}' model is not supported when using Codex with a ChatGPT account."
         script = [{"error": no}]
     elif "later_script" in plan and plan["later_when"] in record["stdin"]:
         script = plan["later_script"]
@@ -510,7 +514,7 @@ def native() -> None:  # noqa: C901
             )
             content = action.get("content", "")
             if "saved" in action:
-                target.write_bytes(action["saved"].encode("utf-8"))
+                put(target, action["saved"])
             kind = (
                 "delete"
                 if "delete" in action
@@ -556,9 +560,9 @@ def native() -> None:  # noqa: C901
                     path.unlink()
                 else:
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(content.encode("utf-8"))
+                    put(path, content)
             if "then" in action:
-                target.write_bytes(action["then"].encode("utf-8"))
+                put(target, action["then"])
             item("completed", {**body, "status": "completed"})
         elif "mcp" in action:
             call = action["mcp"]

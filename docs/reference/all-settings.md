@@ -74,7 +74,7 @@ In a chat with no folder, ⚙ beside the folder button opens **Runs without aski
 | **Tools** | KOLONİ's own tools on / off; each MCP server's trust, tools and roles; each skill's roles and scripts. See [KOLONİ's tools](../tools/built-in.md). |
 | **Memory** | Your preferences · This project's rules. See [Memory](../memory.md). |
 | **Knowledge** | Memory's sources part: each topic's sources, money limit, model and page cap. See [Sources](../knowledge.md). |
-| **Usage** | Prices. See [Usage and budgets](../money/usage.md). |
+| **Usage** | Each model's price. See [Usage and budgets](../money/usage.md#prices). |
 
 ## Before the start
 

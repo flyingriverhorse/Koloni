@@ -133,6 +133,7 @@ def after(text: str | None, change: dict) -> str | None:
         # Codex reads it reads by a command, and a look follows each.
         if "on" in change:
             return whole if change["on"] == sha256_text(text) else None
+        # shortcut: a new file a look met still empty reads as not known; take "" too if it is seen.
         return whole if how == "add" and text is None else None
     if text is None:
         return None
@@ -151,13 +152,16 @@ def after(text: str | None, change: dict) -> str | None:
 
 def is_told(before: str | None, now: str, said: list[dict]) -> bool:
     """Whether the last of what a CLI said of a file (`said`, oldest first), alone or with those
-    right before it, makes `now` of `before`: two edits one look saw as one are both its own."""
+    right before it, makes `now` of `before`: two edits one look saw as one are both its own. A new
+    file's line ends are its CLI's to choose (Copilot's patch on Windows says LF, writes CRLF)."""
     for start in range(len(said) - 1, -1, -1):
         text = before
         for change in said[start:]:
             text = after(text, change)
             if text is None:
                 break
-        if text is not None and text == now:
+        if text is not None and (
+            text == now or before is None and text == now.replace("\r\n", "\n")
+        ):
             return True
     return False

@@ -25,9 +25,11 @@ from pathlib import Path
 
 from app.executors.host import SUSPENDED, _job_for, no_cwd_search
 from app.executors.winjob import Job
+from app.llm.codex_logins import CODEX_LOGINS, provider_logins
 from app.llm.model_client import (
     ModelInfo,
     ModelUnavailable,
+    NoAnswer,
     NotInstalled,
     OpenAICompatClient,
     OwnStop,
@@ -418,6 +420,7 @@ def codex_skills_off(env: dict[str, str]) -> list[str]:
 # Only the CLI's event (`_limit_event`) says more.
 RESULT_TEXT = ("other", None)
 
+
 # Claude Code's own word for why a message failed: the Agent SDK's assistant `error`
 # (documented 24 Oct 2026; "authentication_failed" measured on 2.1.356, never signed in, 22 Dec
 # 2026). A field the model does not write, unlike its text.
@@ -740,7 +743,7 @@ class CliStepClient:
             answer, input_tokens, output_tokens = self._read(stdout)
         except ModelUnavailable as exc:
             failed = exc
-            if code != 0 and _brief(stderr):
+            if code != 0 and isinstance(exc, NoAnswer) and _brief(stderr):
                 # It gave up, whatever it printed first: its own words say why.
                 failed = ModelUnavailable(f"{self.label} exited with code {code}: {_brief(stderr)}")
             elif code != 0 and not stdout.strip():
@@ -1129,8 +1132,8 @@ class ClaudeCliClient(CliStepClient):
             # The message was cut off here: how much it had written is not known.
             return direct[0], _input_tokens(direct[1]), None
         result = next((e for e in reversed(_events(stdout)) if e.get("type") == "result"), None)
-        if result is None:
-            raise ModelUnavailable(f"{self.label} ended without an answer")
+        if result is None or (result.get("is_error") and not result.get("result")):
+            raise NoAnswer(f"{self.label} ended without an answer")
         if result.get("is_error"):
             reason = _reason(str(result.get("result")))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
@@ -1284,18 +1287,16 @@ class CodexCliClient(CliStepClient):
             item = _dict(event.get("item"))
             if kind in ("error", "turn.failed"):
                 error = _dict(event.get("error")) or event
-                failure = _reason(str(error.get("message")))
+                failure = _reason(str(error.get("message") or "")) or failure or ""  # ("": unsaid)
             # (An `error` item, as its startup's code-mode one, is no failure: `REFUSED`.)
             if kind == "item.completed" and item.get("type") == "agent_message":
                 answer = item.get("text")  # the last message is the answer
             if kind == "turn.completed" and isinstance(event.get("usage"), dict):
                 usage = event["usage"]
-        if failure or answer is None:
-            raise ModelUnavailable(
-                f"{self.label} reported an error: {failure}"
-                if failure
-                else f"{self.label} ended without an answer"
-            )
+        if failure:
+            raise ModelUnavailable(f"{self.label} reported an error: {failure}")
+        if answer is None or failure == "":
+            raise NoAnswer(f"{self.label} ended without an answer")
         sent, made = usage.get("input_tokens"), usage.get("output_tokens")
         return (
             answer,
@@ -1339,8 +1340,7 @@ class _Searches(CliStepClient):
         raise NotImplementedError
 
     def _stdin(self, prompt: str) -> str:
-        """What is written to the CLI's stdin to ask it: the prompt as it is."""
-        return prompt
+        return prompt  # (what is written to the CLI's stdin to ask it)
 
     async def _alone(self, prompt: str, prefix: str) -> str:
         """The CLI's output for `prompt`, run in an empty folder of its own (`prefix`): nothing of
@@ -1355,8 +1355,7 @@ class _Searches(CliStepClient):
                     [*command, *arguments], shim, self._stdin(prompt), workdir
                 )
         finally:
-            # A child of the CLI's can hold the folder a moment after it is stopped (Windows):
-            # tried again briefly, then left - it holds nothing of the project's.
+            # A child of the CLI's can hold it a moment longer (Windows): tried again, then left.
             for _ in range(SEARCH_REMOVE_TRIES):
                 shutil.rmtree(workdir, ignore_errors=True)
                 if not workdir.exists():
@@ -1377,13 +1376,14 @@ class _Searches(CliStepClient):
 
 
 class CodexSearch(_Searches, CodexCliClient):
-    """Codex started to search the web.
-    Measured on 10 Oct 2026: `codex --search exec`, read-only, answers a search without a key. With
-    its features left on, a query that asked for it had Codex run a command, read a file of this
-    machine and put a line of it into a result. So every feature a model step switches off is off
-    here too, but its code-mode host: with that off the search did not run (and Codex wrote a result
-    of its own making - `_searched`). The user's own MCP servers and skills are off, as for a model
-    step."""
+    """Codex started to search the web. Measured on 10 Oct 2026: `codex --search exec`, read-only,
+    answers a search without a key; with its features on, a query had Codex run a command and put a
+    line of a file here into a result. So all a model step switches off is off here too, but its
+    code-mode host (off, none ran: `_searched`), and so are the user's MCP servers and skills."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.logins = CODEX_LOGINS | provider_logins(_codex_config(self._env))
 
     def _arguments(self, workdir: Path) -> list[str]:
         arguments = [

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-type Asked = { text: string; yes: string; no: string; then?: () => void; back: HTMLElement | null }
+type Asked = { text: string; yes: string; no: string; onYes?: () => void; safe?: boolean; back: HTMLElement | null }
 
 /**
  * B-337: KOLONİ's own "are you sure?", in place of the browser's `window.confirm` - which
@@ -8,15 +8,16 @@ type Asked = { text: string; yes: string; no: string; then?: () => void; back: H
  * window it asks for (`shown(onYes)`), so a click on it is no click elsewhere; it takes the
  * focus, keeps Tab between its two buttons, Enter takes the one with the focus (the yes, first),
  * Esc is no. `cancel`: no, also for the caller's Esc or click elsewhere while it asks - the
- * focus goes back to where it was. `ask`'s `then`: what a yes does where `shown` is given
- * nothing (the yes of one action, asked from its handler); `no`: the no's words.
+ * focus goes back to where it was. `ask`'s `onYes`: what a yes does where `shown` is given
+ * nothing (the yes of one action, asked from its handler); `no`: the no's words; `safe`: the focus starts on the
+ * no, where the yes cannot be taken back. `shown`'s `off`: the yes cannot be given now.
  */
 export function useConfirm() {
   const [asked, setAsked] = useState<Asked | null>(null)
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
-  const ask = (text: string, yes: string, then?: () => void, no = 'Keep editing') =>
-    setAsked({ text, yes, no, then, back: document.activeElement as HTMLElement | null })
+  const ask = (text: string, yes: string, onYes?: () => void, no = 'Keep editing', safe = false) =>
+    setAsked({ text, yes, no, onYes, safe, back: document.activeElement as HTMLElement | null })
   const cancel = () => {
     setAsked(null)
     asked?.back?.focus()
@@ -34,7 +35,7 @@ export function useConfirm() {
       }
     }
   }
-  const shown = (onYes?: () => void): ReactNode =>
+  const shown = (onYes?: () => void, off = false): ReactNode =>
     asked && (
       <div
         ref={box}
@@ -49,15 +50,16 @@ export function useConfirm() {
           <button
             type="button"
             className="btn btn-primary"
-            autoFocus
+            autoFocus={!asked.safe}
+            disabled={off}
             onClick={() => {
               setAsked(null)
-              ;(onYes ?? asked.then)?.()
+              ;(onYes ?? asked.onYes)?.()
             }}
           >
             {asked.yes}
           </button>
-          <button type="button" className="btn" onClick={cancel}>
+          <button type="button" className="btn" autoFocus={asked.safe} onClick={cancel}>
             {asked.no}
           </button>
         </div>

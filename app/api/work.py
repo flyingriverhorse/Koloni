@@ -33,11 +33,27 @@ router = APIRouter(prefix="/api/projects", tags=["work"])
 DAYS = 7
 MOST = 50  # finished rows, the newest - and as many of those that wait
 REPORT_MOST = 2000  # characters of a report a row shows
+ASKED_READ = 2000  # characters of the user's message read for its first line
 SENT = "pull_request"  # (a merge's commit: its branch went to GitHub, nothing into the project)
 
 
+def _asked():
+    """What the user asked of an Orchestrator's answer: the first of its message (an answer KOLONİ
+    began on its own has none). NULL for any other agent, whose task says it."""
+    return (
+        select(func.substr(Message.content, 1, ASKED_READ))
+        .where(Message.run_id == Agent.run_id, Message.role == "user", Agent.depth == 0)
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+        .correlate(Agent)
+        .scalar_subquery()
+        .label("asked")
+    )
+
+
 def _title(task: str | None) -> str | None:
-    """What an agent was asked, by its task's first line with words in it."""
+    """What an agent was asked: the name its job was given, else its task's (or the user's
+    message's) first line with words in it."""
     lines = (line.strip() for line in (task or "").splitlines())
     return decisions.said(next((line for line in lines if line), None))
 
@@ -46,7 +62,7 @@ def _at_work(session: Session, project_id: str) -> list[dict]:
     """The agents at work, oldest first - an Orchestrator only where no agent of its answer is: it
     waits for them."""
     found = session.execute(
-        select(Agent, Conversation.id, Conversation.title, ToolCall)
+        select(Agent, Conversation.id, Conversation.title, ToolCall, _asked())
         .join(Run, Run.id == Agent.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .outerjoin(ToolCall, ToolCall.id == Agent.tool_call_id)
@@ -62,7 +78,7 @@ def _at_work(session: Session, project_id: str) -> list[dict]:
             "chat": decisions.said(title) or "",
             "name": decisions.said(agent.name or agent.role_name) or "",
             "depth": agent.depth,
-            "task": _title(agent.task),
+            "task": _title(agent.job or agent.task or asked),
             "status": agent.status,
             "model_id": agent.model_id,
             "started_at": agent.started_at,
@@ -71,7 +87,7 @@ def _at_work(session: Session, project_id: str) -> list[dict]:
             and call.name == "spawn_agent"
             and not call.provider_call_id.startswith(PROOF_CALL),
         }
-        for agent, cid, title, call in found
+        for agent, cid, title, call, asked in found
         if agent.depth or agent.run_id not in led
     ]
 
@@ -160,6 +176,8 @@ def _finished(session: Session, project_id: str) -> tuple[list[dict], bool, int]
             Agent.name,
             Agent.role_name,
             Agent.task,
+            Agent.job,
+            _asked(),
             Agent.status,
             ended.label("ended_at"),
             Conversation.id.label("cid"),
@@ -228,7 +246,7 @@ def _finished(session: Session, project_id: str) -> tuple[list[dict], bool, int]
                 "chat": decisions.said(agent.title) or "",
                 "name": decisions.said(agent.name or agent.role_name) or "",
                 "depth": agent.depth,
-                "task": _title(agent.task),
+                "task": _title(agent.job or agent.task or agent.asked),
                 "status": agent.status,
                 "ended_at": agent.ended_at,
                 "where": where,

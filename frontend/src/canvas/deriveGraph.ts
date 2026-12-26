@@ -8,7 +8,7 @@ import { waitLine } from '../claims/claims'
 import { discussionLine, nameIn, speakerOf } from '../discussion/discussionText'
 import { asksSecret, kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
-import { plannedBy } from '../chat/planText'
+import { plannedBy, shortWords } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
 import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
@@ -97,6 +97,8 @@ export interface AgentData extends GroupData {
   signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
   findings: { line: string; detail: string } | null
+  /** The short name its opener gave its job; none: not named. */
+  job?: string | null
   /** What it spent, where its provider counts so: "0.45 AI credits", "2 premium requests"; none: not counted. */
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
@@ -491,7 +493,7 @@ function requestNodes(
       runId: run.id,
       refId: words.id,
       data: {
-        text: words.content.slice(0, 140),
+        text: shortWords(words.content).slice(0, 140),
         time: words.created_at,
         queued: run.status === 'queued',
         trigger: words.role === 'trigger' ? (run.trigger_name ?? '') : null,
@@ -629,6 +631,7 @@ function agentNodes(
     signStopped: agent.status === 'failed' && !!agent.sign && !!agent.error?.includes(agent.sign.text),
     findings: findingsLine(agent.findings),
     inside: 0,
+    job: agent.job,
     summary: summaryOf(shown.length, commands.length, changes.length, subs.length),
     attention: asks(agent, state),
     finished: status in ENDED,

@@ -41,7 +41,7 @@ from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import LEAD, find_role
+from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
@@ -50,6 +50,7 @@ from app.toolbox.tools_at_work import (
     AGREE_PROMPT,
     ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
+    CLOSE_ROLE_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
     HEARD_FROM,
@@ -66,6 +67,8 @@ from app.toolbox.tools_at_work import (
     QUOTE_LEAST,
     READS_AS_ORDERS,
     REPLACES,
+    ROLE_CLOSED_HERE,
+    ROLE_OPEN_HERE,
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
@@ -136,6 +139,11 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
+        # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
+        # sent into that run is closed from the next one on; list them again if that is missed.
+        with self._factory() as session:
+            if self._said_in_chat(session, ctx.run_id):  # (closed again too: the same all through)
+                schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -155,6 +163,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return self._agree_first(ctx, args)
         if name == "try_ways":
             return await self._try_ways(ctx, args)
+        if name == "close_role":
+            return self._close_role(ctx, call_id, args)
         if name == "ask_advisor":
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":
@@ -186,9 +196,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """The steps an earlier answer of this request showed last, for one a report woke
-        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: a list of
-        one step is none, nor is one of an answer whose plan is on its card). The same at each step
-        of the answer. "" where none was shown, all are done or this answer has no update_plan."""
+        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the
+        newest, and one step is no list; none of an answer whose plan is on its card). The same at
+        each step of the answer. "" where none was shown, all are done or it has no update_plan."""
         if not self._at_work_open(ctx):
             return ""
         chain = session.scalars(select(Run).where(Run.id.in_(chain_of(session, ctx.run_id))))
@@ -203,10 +213,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
                 Agent.depth == 0,
             )
             .order_by(literal_column("tool_calls.rowid").desc())
-        )
-        lists = (json.loads(one)["steps"] for one in kept)
-        steps = next((one for one in lists if len(one) > 1), [])
-        if all(one["status"] == "completed" for one in steps):
+        ).first()
+        steps = json.loads(kept)["steps"] if kept else []
+        if len(steps) < 2 or all(one["status"] == "completed" for one in steps):
             return ""
         return STEPS_SO_FAR.format(
             steps="\n".join(f"- {one['step']} ({one['status']})" for one in steps)
@@ -473,7 +482,33 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         )
         return made
 
+    def _opened_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
+        """The roles that are off and open in this chat now, a line for each (`ROLE_OPEN_HERE`):
+        a CLI may read close_role's description only once it reaches for the tool (seen live:
+        native Claude Code said "I won't use it again" and closed nothing)."""
+        if "close_role" not in has:
+            return ""
+        names = self._named(session, ctx.run_id)
+        here = [role.name for role in list_roles(session) if role.name.casefold() in names]
+        return "\n".join(ROLE_OPEN_HERE.format(role=title_of(name)) for name in here)
+
     # --- suggest_preference -------------------------------------------------
+
+    def _refuse_of_a_role(self: "AgentRunner", session, ctx: Ctx, did: str) -> None:
+        """ToolError, once, in an answer that closed a role (close_role): its words were kept for
+        every chat of the project too (seen live). Called again, the model has judged them: kept.
+        shortcut: a wish sent before close_role is kept (seen in the chat, with Undo)."""
+        calls = select(ToolCall.id).where(ToolCall.run_id == ctx.run_id)
+        shut = calls.where(
+            ToolCall.name == "close_role",
+            ToolCall.origin == "koloni",
+            ToolCall.status == "succeeded",
+        )
+        asked = calls.where(
+            ToolCall.name == "suggest_preference", ToolCall.result.contains(ROLE_CLOSED_HERE)
+        )
+        if did != "not_kept" and session.scalar(shut) and not session.scalar(asked):
+            raise ToolError(ROLE_CLOSED_HERE)
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The suggest_preference tool: a line for the user's preferences or this project's rules
@@ -513,6 +548,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             if project is None or not session.get_one(Run, ctx.run_id).by_user:
                 raise ToolError(NOT_THEIRS)
             sentence, did, not_own, worded = _heard(session, ctx, quote, standing, scope)
+            self._refuse_of_a_role(session, ctx, did)
             line = args.get("line") if worded else sentence
             if sentence is None and (not isinstance(line, str) or not line.strip()):
                 line = quote.strip()  # (no line: its quote is the Orchestrator's wording shown)
@@ -521,7 +557,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
-            if preference_words.held(session, project, said):
+            if preference_words.held(session, project, said, scope):
                 return ALREADY_KEPT.format(line=quoted(said))
             noted_by = {
                 "provider_name": ctx.provider,

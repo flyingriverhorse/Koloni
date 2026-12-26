@@ -59,7 +59,7 @@ offered. If Copilot refuses a routing, KOLONİ says to pick another.
 
 ## Plan limits
 
-The provider's card, the top bar and **Plan limits** on the Usage page show two counters apart: **chat requests** and
+The provider's card, the top bar and its jars on the Usage page show two counters apart: **chat requests** and
 **premium requests**. Where Copilot bills your account by tokens, the second is your **AI credits**, such as "1,398 of
 1,500 AI credits left · resets 1 Jan". A plan with no premium requests says "none", never "100% used".
 

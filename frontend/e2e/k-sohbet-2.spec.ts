@@ -499,15 +499,16 @@ test('an older turn that ends with a card keeps its Copy and Read aloud under it
   await button.scrollIntoViewIfNeeded()
   await older.hover()
   await expect(button).toBeVisible()
-  const at = (await button.boundingBox())!
-  // (Its middle and near its right end - inside its round corners -, where the foot of the turn would lie.)
-  for (const [x, y] of [
-    [at.x + at.width - 6, at.y + at.height / 2],
-    [at.x + at.width / 2, at.y + at.height / 2],
-  ])
-    expect(
-      await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('button')?.textContent, [x, y]),
-    ).toBe('False alarm')
+  // (Its middle and near its right end - inside its round corners -, where the foot of the turn would lie. Its place and
+  // what lies there are read in one go: the page still moved between the two once, on CI.)
+  const lies = () =>
+    button.evaluate(node => {
+      const at = node.getBoundingClientRect()
+      return [at.right - 6, at.x + at.width / 2].map(
+        x => document.elementFromPoint(x, at.y + at.height / 2)?.closest('button')?.textContent,
+      )
+    })
+  await expect.poll(lies).toEqual(['False alarm', 'False alarm'])
   // The turn after it ends with its words: a real click on its Copy, which lies over their end, reaches it (it went to
   // the text under it before 0.2.2). The machine's clipboard is not touched.
   await page.evaluate(() => {

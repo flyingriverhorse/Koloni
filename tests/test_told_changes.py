@@ -129,7 +129,8 @@ def test_a_new_file_and_two_edits_in_a_row_are_its_own(repo, answer, cli):  # no
     if cli == "codex":
         edits = [
             {"write": "words.py", "content": HEAD},
-            codex(HEAD, ONE, then=TWO),  # (the second is there before KOLONİ looks at the first)
+            # (the second is there before KOLONİ looks at the first: never ONE alone on the disk)
+            {**codex(HEAD, ONE), "content": TWO},
             codex(ONE, TWO),
         ]
     (staged, _), origins = answer(cli, edits, OWN, COMMIT)
@@ -319,6 +320,15 @@ def test_two_edits_one_look_saw_as_one_are_both_its_own():
     assert not is_told("a\nb\n", "A\nB\n", [first])  # (the first's end: both on disk already)
     assert is_told("a\nb\n", "A\nB\n", [first, second])
     assert not is_told("a\nb\n", "A\nB\nu\n", [first, second])
+
+
+def test_a_new_file_written_with_windows_line_ends_is_its_own():
+    # (live, 25 Dec 2026: Copilot's apply_patch on Windows, every file it added)
+    made = {"kind": "add", "said": "a\nb\n"}
+    then = {"kind": "update", "said": "@@\n a\n-b\n+B\n"}
+    assert is_told(None, "a\r\nb\r\n", [made]) and is_told(None, "a\r\nB\r\n", [made, then])
+    assert not is_told(None, "a\r\nb\r\nu\r\n", [made])  # (the user's line in it)
+    assert not is_told("a\n", "a\r\nb\r\n", [made])
 
 
 def test_a_whole_text_is_its_own_only_over_the_text_it_was_put_over():

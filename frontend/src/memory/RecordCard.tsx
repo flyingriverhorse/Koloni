@@ -8,12 +8,14 @@ import {
   KIND_SAYS,
   moment,
   ordersSaid,
-  proofSaid,
+  proofFiles,
   sourceOf,
   triedSays,
   whereOf,
   whoWhen,
 } from './memoryText'
+import { TestRun } from './TestRun'
+import { Ways } from './Ways'
 
 /** Lines of a file as they are, under where they are. */
 function Lines({ label, text }: { label: string; text: string }) {
@@ -72,7 +74,15 @@ function Behind({ record }: { record: MemoryRecord }) {
           </div>
         </details>
       )}
-      {record.proof && <div className="memory-meta muted">{proofSaid(record.proof)}</div>}
+      <Ways ways={record.ways} />
+      {record.proof?.test && (
+        <div className="memory-meta muted">
+          <span>last test run before it:</span> <TestRun proof={record.proof} />
+        </div>
+      )}
+      {!!record.proof?.files.length && (
+        <div className="memory-meta muted">changed in that answer: {proofFiles(record.proof)}</div>
+      )}
     </>
   )
 }

@@ -4,7 +4,9 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { memoryRecord, projectMemory } from '../test-fixtures'
 import { MemoryPage } from './MemoryPage'
-import { ago, meter, proofTest, saidOf, sourceOf, whereOf } from './memoryText'
+import { ago, alsoSaid, learnedBy, meter, notGiven, sourceOf, testEnded, triedLines, whereOf } from './memoryText'
+import { TestRun } from './TestRun'
+import { Ways } from './Ways'
 
 const handlers = () => ({
   onReject: vi.fn().mockResolvedValue(undefined),
@@ -49,22 +51,37 @@ test('the words for a source, a test run and a day say what is known and no more
   expect(sourceOf({ source_state: 'none' })).toBe('no source')
   expect(meter(1240, 4000)).toBe('1 240 / 4 000 characters')
   const ran = { test: 'pytest -q', files: [], more_files: 0 }
-  expect(proofTest({ ...ran, exit_code: 0 })).toBe('pytest -q, passed')
-  expect(proofTest({ ...ran, exit_code: 2 })).toBe('pytest -q, failed (exit code 2)')
-  expect(proofTest({ ...ran, exit_code: null })).toBe('pytest -q, how it ended is not known')
+  expect(testEnded({ ...ran, exit_code: 0 })).toBe('passed')
+  expect(testEnded({ ...ran, exit_code: 2 })).toBe('failed (exit code 2)')
+  expect(testEnded({ ...ran, exit_code: null })).toBe('how it ended is not known')
   const now = new Date(2026, 9, 20, 0, 30).getTime()
   const before = (days: number) => ago(new Date(2026, 9, 20 - days, 23, 0).toISOString(), now)
   expect([0, 1, 5, 21].map(before)).toEqual(['today', 'yesterday', '5 days ago', '3 weeks ago'])
   expect(before(90)).toMatch(/^on .*2026/)
 })
 
-test('a sentence’s one line says whose it is, from when, how often it was opened - and why it is not given', () => {
+test('a long test command is one line that opens to the whole; a short one stands as it is', async () => {
+  const long = `cd shop &&\n${'export PORT=1 && '.repeat(9)}pytest -q`
+  const { container, rerender } = render(<TestRun proof={{ test: long, exit_code: 0, files: [], more_files: 0 }} />)
+  const whole = container.querySelector('pre')!
+  expect(whole).not.toBeVisible()
+  await userEvent.click(screen.getByText(/, passed/))
+  expect(whole).toBeVisible()
+  expect(whole.textContent).toBe(long)
+  rerender(<TestRun proof={{ test: 'pytest -q', exit_code: 1, files: [], more_files: 0 }} />)
+  expect(container).toHaveTextContent('pytest -q, failed (exit code 1)')
+  expect(container.querySelector('details')).toBeNull()
+})
+
+test('a sentence’s line says whose it is, from when, what you said of it - and why it is not given', () => {
   const now = new Date('2026-10-06T10:00:00Z').getTime()
-  const said = (over: object) => saidOf(memoryRecord('n', over), now)
+  const said = (over: object) => {
+    const record = memoryRecord('n', over)
+    return [learnedBy(record, now), ...alsoSaid(record, now)].join(', ')
+  }
   expect(said({})).toBe('Orchestrator learned this yesterday')
-  expect(said({ opened: 1 })).toBe('Orchestrator learned this yesterday, opened 1 time')
-  expect(said({ agent_name: 'Coder', tier: 'fact', opened: 3, unattended: true })).toBe(
-    'Coder learned this yesterday, kept by you, with nobody watching, opened 3 times',
+  expect(said({ agent_name: 'Coder', tier: 'fact', unattended: true })).toBe(
+    'Coder learned this yesterday, kept by you, with nobody watching',
   )
   expect(said({ origin: 'user', tier: 'fact' })).toBe('You wrote this yesterday')
   expect(said({ origin: 'user', tier: 'fact', decided_how: 'feedback' })).toBe('You said this at a card yesterday')
@@ -73,13 +90,25 @@ test('a sentence’s one line says whose it is, from when, how often it was open
     'Orchestrator learned this yesterday, still true, you said today',
   )
   const word = { ...stale, source_state: 'confirmed' as const, decided_how: 'restored' as const }
-  expect(saidOf({ ...word, checked_how: 'the user said on 2026-10-05 that it is still true' }, now)).toMatch(
+  expect(said({ ...word, checked_how: 'the user said on 2026-10-05 that it is still true' })).toMatch(
     /, you said on .*5.* that it is still true$/,
   )
-  expect(saidOf(stale, now)).toBe('config.ini changed since. Agents are not given this at the start until you look.')
-  expect(saidOf({ ...stale, not_in_project: true }, now)).toMatch(
+  expect(notGiven(stale)).toBe('config.ini changed since. Agents are not given this at the start until you look.')
+  expect(notGiven({ ...stale, not_in_project: true })).toMatch(
     /^It rests on an agent’s work that is not in the project/,
   )
+  expect(notGiven(memoryRecord('n'))).toBeNull()
+})
+
+test('what was tried is told a step a line, marked only where a line’s own last word says how it ended', () => {
+  const told =
+    '1. Another encoding: the same test failed.\n\n2. Header row first: the test passed.\n- Nothing else worked.\nTen files.'
+  expect(triedLines(told)).toEqual([
+    { text: 'Another encoding: the same test failed.', ended: 'bad' },
+    { text: 'Header row first: the test passed.', ended: 'ok' },
+    { text: 'Nothing else worked.', ended: null },
+    { text: 'Ten files.', ended: null },
+  ])
 })
 
 test('three tabs: how many sentences, what waits in your rules, which sources may be old; arrows go round; what is typed in one stays', async () => {
@@ -124,11 +153,11 @@ test('three tabs: how many sentences, what waits in your rules, which sources ma
 
 test('an empty memory says so in plain words, and one not read yet says that instead', () => {
   const { rerender } = render(<MemoryPage memory={projectMemory()} {...handlers()} />)
-  expect(screen.getByText('The comb is empty')).toBeInTheDocument()
+  expect(screen.getByText('Nothing learned yet')).toBeInTheDocument()
   expect(within(screen.getByRole('list', { name: 'What the project learned' })).queryAllByRole('listitem')).toEqual([])
   rerender(<MemoryPage memory={null} {...handlers()} />)
   expect(screen.getByText('Reading the project’s memory…')).toBeInTheDocument()
-  expect(screen.queryByText('The comb is empty')).toBeNull()
+  expect(screen.queryByText('Nothing learned yet')).toBeNull()
   expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
   rerender(<MemoryPage memory={null} error="Failed to fetch" {...handlers()} />)
   expect(screen.getByRole('alert')).toHaveTextContent('Failed to fetch')
@@ -214,7 +243,7 @@ test('History, under More: what was removed or replaced can be taken back, and t
   expect(screen.queryByText('The port is 8000.')).toBeNull()
   await more('History (128)')
   const history = screen.getByRole('region', { name: 'History' })
-  expect(screen.getByText(fact.text)).not.toBeVisible() // in the comb's place
+  expect(screen.getByText(fact.text)).not.toBeVisible() // in the hive's place
   const [first, second, turned, third] = within(history).getAllByRole('article')
   expect(first).toHaveTextContent('removed by you')
   expect(second).toHaveTextContent('replaced by an agent’s newer note')
@@ -242,7 +271,7 @@ test('History, under More: what was removed or replaced can be taken back, and t
   expect(h.onRestore).toHaveBeenCalledWith('f9')
   expect(await within(first).findByRole('alert')).toHaveTextContent('another sentence')
   // left and come back to: the refusal is still there
-  await userEvent.click(within(history).getByRole('button', { name: 'Back to the comb' }))
+  await userEvent.click(within(history).getByRole('button', { name: 'Back to the hive' }))
   expect(screen.getByText(fact.text)).toBeVisible()
   await more('History (128)')
   expect(within(history).getByRole('alert')).toBeVisible()
@@ -276,7 +305,36 @@ test('as you type the list is sifted, what else on the page has it is a link awa
   // typing again brings the list back
   await userEvent.clear(screen.getByLabelText(BOX))
   await userEvent.type(screen.getByLabelText(BOX), 'zebra')
-  expect(screen.getByText('Nothing learned about “zebra”')).toBeVisible()
+  expect(screen.getByText(/^Search again with another word/)).toBeVisible()
   expect(within(found).getByRole('status')).toHaveTextContent('0 sentences have “zebra”')
   expect(within(found).queryByRole('button')).toBeNull()
+})
+
+test('the ways behind a sentence: a place and a number only where one was measured, equal scores said, each round apart', () => {
+  const way = (over: object) => ({
+    ...{ round: 1, name: 'Coder', place: 1, score: 62, tied: false, why: null },
+    ...{ change: '1 file, +5 −1', branch: 'koloni/coder-1', ...over },
+  })
+  const none = { place: null, score: null, change: null, branch: null }
+  const items = () => screen.getAllByRole('listitem').map(one => one.textContent)
+  const { container, rerender } = render(
+    <Ways
+      ways={[
+        way({ tied: true }),
+        way({ name: 'Coder 2', place: 2, tied: true }),
+        way({ name: 'Coder 3', ...none, why: 'it failed' }),
+      ]}
+    />,
+  )
+  expect(items()).toEqual([
+    '1.Coder: score 62, the same as another1 file, +5 −1 · branch koloni/coder-1',
+    '2.Coder 2: score 62, the same as another1 file, +5 −1 · branch koloni/coder-1',
+    '–Coder 3: no score, it failed',
+  ])
+  rerender(<Ways ways={[way({}), way({ round: 2, name: 'Coder 4' })]} />)
+  expect(screen.getByRole('list', { name: 'Ways of round 2' })).toHaveTextContent('Coder 4')
+  rerender(<Ways ways={[way({ ...none, why: 'no measure command' })]} />)
+  expect(container).toHaveTextContent('None has a score, so KOLONİ puts none before another.')
+  rerender(<Ways ways={[]} />)
+  expect(container).toBeEmptyDOMElement()
 })

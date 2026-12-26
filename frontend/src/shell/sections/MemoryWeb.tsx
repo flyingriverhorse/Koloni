@@ -68,9 +68,9 @@ function OtherMemories({
         <h4>Also look in the memory of</h4>
       </Marked>
       <span className="choice-note">
-        An agent’s recall also finds their notes, facts and earlier messages, each tagged with the project and not
-        checked here: their files are not in this folder. Nothing of theirs is given to an agent at its start, and
-        nothing is written there.
+        An agent’s recall also finds their notes, learned sentences and earlier messages, each tagged with the project
+        and not checked here: their files are not in this folder. Nothing of theirs is given to an agent at its start,
+        and nothing is written there.
       </span>
       {otherProjects.length === 0 && <p className="muted">There is no other project yet.</p>}
       {many && (

@@ -13,6 +13,7 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
+from app.agent import chat_candidates
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
 from app.agent.words import (
     ANSWER_TOOLS,
@@ -32,7 +33,7 @@ from app.judge import injection
 from app.memory import earlier, knows, learned
 from app.shapes.serialize import message_out
 from app.teams import handoff
-from app.teams.roles import LEARN, LOOKUP, find_role
+from app.teams.roles import LEARN, LOOKUP, find_role, title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
@@ -300,11 +301,15 @@ class MemoryMixin:
                     checked_how=checked,
                 )
                 told = learned.told(session, note, ctx.folder)
+                # (KOLONİ's own facts of the candidates it speaks of, by code: `around.Around.ways`)
+                ways = chat_candidates.tried(self, session, ctx, asked.kind, asked.about_key)
+                told += chat_candidates.KEPT_TOLD if ways else ""
                 line = f"Learned: {quoted(note.text)}"
                 note_id = note.id
         except kept.Refused as exc:
             raise ToolError(str(exc)) from None
-        self._koloni_line(ctx.cid, ctx.run_id, line, {"memory": [note_id]})
+        said = {"memory": [note_id], **({"ways": ways} if ways else {})}
+        self._koloni_line(ctx.cid, ctx.run_id, line, said)
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
         announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
         return told
@@ -527,7 +532,7 @@ class MemoryMixin:
             # Read by it in its turn, with the note (`_from`): the user is told here -
             # but not of the word of the agent it works for.
             if not self._is_above(ctx.agent_id, target):
-                self._orders(target, "agent", f"a message from {ctx.name}", body)
+                self._orders(target, "agent", f"a message from {title_of(ctx.name)}", body)
         return inbound_id
 
     def _reply_turn_start(self: "AgentRunner", ctx: Ctx, target: Ctx, kind: str) -> None:
@@ -553,8 +558,8 @@ class MemoryMixin:
         if status == "completed":
             said = reply or "(it gave no answer)"
             self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said)
-            return "succeeded", f"{target.name} replied:\n\n{said}"
-        result = f"{target.name} could not reply: {self._told(target.agent_id, error)}"
+            return "succeeded", f"{title_of(target.name)} replied:\n\n{said}"
+        result = f"{title_of(target.name)} could not reply: {self._told(target.agent_id, error)}"
         if reply:
             result += f"\n\nWhat it said last:\n{reply}"
         if kind == "continue":

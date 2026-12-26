@@ -22,6 +22,7 @@ from app.extensions.skills import front as skill_front
 from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
+from app.shapes.schemas_memory import MemoryWay
 from app.shapes.schemas_models import ModelState
 from app.shapes.schemas_notes import CiWatchOut, QuestionNoteOut
 from app.shell.commands import held_back
@@ -55,7 +56,7 @@ class KoloniOut(BaseModel):
 WhenAway = Literal["waits", "lead"]
 # How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
 # pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
-FinishWay = Literal["merge", "pull_request"]
+FinishWay = Literal["merge", "pull_request", "uncommitted"]
 MAX_AWAY_MINUTES = 1440
 
 
@@ -1116,7 +1117,8 @@ class MergeCommitOut(BaseModel):
     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`)."""
+    is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
+    into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`)."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1125,7 +1127,7 @@ class MergeCommitOut(BaseModel):
             return {**data, "state": "not_offered", "message": COMMIT_GONE_ON_CARD}
         return data
 
-    state: Literal["offered", "committed", "not_offered", "pull_request"]
+    state: Literal["offered", "committed", "not_offered", "pull_request", "put_in"]
     message: str
     sha: str | None = None
     # "pull_request": the pull request's address; what was pushed is `sha`, as `pushed`; its body as
@@ -1152,7 +1154,9 @@ class MergeBranchOut(BaseModel):
     `taken_in`: whose Take in, in the folder and not committed, is among what is in
     the way; `started`: that the branch began from the user's last commit, not their folder as it
     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
-    said, never in the way (not in `note`, which the card counts so)."""
+    said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
+    changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
+    `taken_out`: that they were in so, and Undo took them out."""
 
     @model_validator(mode="before")
     @classmethod
@@ -1171,6 +1175,8 @@ class MergeBranchOut(BaseModel):
     taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
     started: str | None = Field(None, exclude_if=lambda value: value is None)
     not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
+    on_top: str | None = Field(None, exclude_if=lambda value: value is None)
+    taken_out: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeChoices(BaseModel):
@@ -1185,7 +1191,8 @@ class MergeChoices(BaseModel):
     # Of a branch's Merge: keep the branch after it ("Keep this branch after merging").
     keep_branch: bool = False
     # Open pull request on this card: the user's click, their consent to push this branch -
-    # nothing is saved to the project. Left out or "merge": Merge.
+    # nothing is saved to the project. "uncommitted": put into the folder with no commit. Left out
+    # or "merge": Merge.
     way: FinishWay | None = None
 
 
@@ -1309,6 +1316,7 @@ class AgentOut(Out):
     # The MCP servers (their names) it may use.
     mcp: list[str]
     task: str | None
+    job: str | None = None  # the short name its opener gave the job
     depth: int
     status: AgentStatus
     report: str | None
@@ -2959,7 +2967,7 @@ class MemoryLastChange(BaseModel):
 
 
 class MemoryProof(BaseModel):
-    """What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`)."""
+    """What KOLONİ has on record of the answer a sentence was learned in (`around.Around.proof`)."""
 
     test: str | None  # the last test command run before it, and how it exited
     exit_code: int | None
@@ -2987,6 +2995,7 @@ class MemoryOut(BaseModel):
     detail: str | None = None  # (what was tried, and when it holds)
     kind: Literal["tried", "works"] | None = None
     proof: MemoryProof | None = None
+    ways: list[MemoryWay] = []
     opened: int = 0  # (in how many answers an Orchestrator looked it up; on the Memory page)
     connected: list[MemoryConnection] = []  # (the nearest first; on the Memory page)
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given

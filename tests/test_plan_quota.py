@@ -19,6 +19,7 @@ import app.llm.plan_left
 from app.db.models import LimitReading, Provider
 from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
 from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
+from tests.conftest import scaled
 from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 
@@ -404,7 +405,7 @@ def test_the_plan_meters_look_starts_a_read_and_answers_at_once(make_client, mon
     # Looked at again and again, as the meter does every 5 seconds: nothing more is read.
     for one in (agy, copilot):
         client.get(f"/api/providers/{one}/limits")
-    assert asked == ["agy", "copilot"] and time.monotonic() - started < 30
+    assert asked == ["agy", "copilot"] and time.monotonic() - started < scaled(30)
 
 
 # --- 89l: said by Copilot's own headless client in a native run, no turn of its own ----------

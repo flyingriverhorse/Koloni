@@ -2,10 +2,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { dayAndTime, failureText } from '../agents/failure'
-import type { Limits, Provider } from '../api/types'
+import type { Limits, Project, Provider } from '../api/types'
 import { day } from '../memory/memoryText'
-import { asOf, limitsLine, NO_PLAN, readAgo } from './limitsText'
-import { PlanLimits } from './PlanLimits'
+import { apiLine, asOf, NO_PLAN, readAgo } from './limitsText'
+import { UsagePage } from './UsagePage'
 
 const provider = (id: string, name: string, kind: Provider['kind']) => ({ id, name, kind }) as Provider
 const SOON = '2099-10-13T14:00:00Z'
@@ -37,20 +37,45 @@ const unknown = (why: string): Limits => ({
   credits: null,
 })
 
-test('a plan is read here and its own limit set on Models: "Limit in Models →" opens its provider there', async () => {
-  const onModels = vi.fn()
+const show = (providers: Provider[], onLimits: (id: string, afresh: boolean) => Promise<Limits>, onModels = vi.fn()) =>
   render(
-    <PlanLimits
-      providers={[provider('c', 'Codex', 'codex_cli')]}
-      onLimits={vi.fn(async () => codex)}
+    <UsagePage
+      project={{ id: 'p', name: 'demo' } as Project}
+      projects={[]}
+      onLoad={vi.fn().mockResolvedValue({ by_model: [], by_conversation: [], by_start: [], by_day: [] })}
+      onOpen={vi.fn()}
+      providers={providers}
+      onLimits={onLimits}
       onModels={onModels}
     />,
   )
-  await userEvent.click(await screen.findByRole('button', { name: 'Limit Codex in Models' }))
+const jar = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}\\.`) })
+/** Presses a plan's jar and gives its reading. */
+async function open(name: string) {
+  await userEvent.click(await jar(name))
+  return screen.getByRole('region', { name: 'Reading' })
+}
+const codexCli = provider('c', 'Codex', 'codex_cli')
+
+test('a plan is read here and its own limit set on Models: "Set its limit in Models" opens its provider there', async () => {
+  const onModels = vi.fn()
+  show([codexCli], async () => codex, onModels)
+  const reading = await open('Codex')
+  await userEvent.click(within(reading).getByRole('button', { name: 'Set its limit in Models' }))
   expect(onModels).toHaveBeenCalledWith('c')
 })
 
-test('each CLI has a row with what it says of its plan, and what is not known says so', async () => {
+test('a limit used up says so with when it refills, not "near its limit"', async () => {
+  const [week, ...rest] = codex.windows
+  show([codexCli], async () => ({ ...codex, windows: [{ ...week, used_percent: 100, resets_at: SOON }, ...rest] }))
+  await waitFor(async () => expect(await jar('Codex')).toHaveTextContent(`Week used up, refills ${day(SOON)}`))
+  expect(await jar('Codex')).not.toHaveTextContent('Near its limit')
+  expect(await jar('Codex')).not.toHaveTextContent('Week: refills')
+  const reading = await open('Codex')
+  expect(reading).toHaveTextContent(`Used up. Refills ${day(SOON)}.`)
+})
+
+test('each plan has jars of what is left, and what is not known now has no honey and says so', async () => {
   const told: Record<string, Limits> = {
     l: unknown(NO_PLAN),
     c: codex,
@@ -58,173 +83,241 @@ test('each CLI has a row with what it says of its plan, and what is not known sa
     a: unknown('this CLI does not say what is left of its plan'),
   }
   const onLimits = vi.fn((id: string, _afresh: boolean) => Promise.resolve(told[id]))
-  const providers = [
-    provider('l', 'Local', 'openai_compat'),
-    provider('c', 'Codex', 'codex_cli'),
-    provider('k', 'Claude Code', 'claude_cli'),
-    provider('a', 'agy', 'agy_cli'),
-  ]
-  render(<PlanLimits providers={providers} onLimits={onLimits} />)
-  const rows = within(screen.getByRole('table', { name: 'Plan limits by provider' }))
-  expect(await rows.findByRole('row', { name: /^Codex/ })).toHaveTextContent(
-    `pro · 7% of the week used, resets ${dayAndTime(SOON)} · credits 1,234.56`,
+  show(
+    [
+      provider('l', 'Local', 'openai_compat'),
+      codexCli,
+      provider('k', 'Claude Code', 'claude_cli'),
+      provider('a', 'agy', 'agy_cli'),
+    ],
+    onLimits,
   )
-  expect(rows.getByRole('row', { name: /^Codex/ })).toHaveTextContent('read 3 min ago')
-  // A window that has reset since is not shown as it was, nor as a zero; one without a measured length goes by its name.
-  const own = rows.getByRole('row', { name: /^Claude Code/ })
-  expect(own).toHaveTextContent(
-    `99% of 5 hours used, resets ${dayAndTime(SOON)} · the another_window window: stale — it says again in its next run`,
+  const honey = (button: HTMLElement) =>
+    Array.from(button.querySelectorAll('svg'), one => one.querySelector('.jar-unread') === null)
+  await waitFor(async () => expect(await jar('Codex')).toHaveAccessibleName(/^Codex\. Week: 93% left\. /))
+  expect(await jar('Codex')).toHaveTextContent('93%Week')
+  expect(await jar('Codex')).toHaveTextContent('1,234.56 credits beside it')
+  expect(honey(await jar('Codex'))).toEqual([true])
+  // A window that has reset since has a dashed jar and a dash: not what it was, nor a zero. At 90% and more used it is said
+  // to be near its limit.
+  expect(await jar('Claude Code')).toHaveAccessibleName(
+    `Claude Code. 5 hours: 1% left, The another_window window: not known. Near its limit. 5 hours: refills ${day(SOON)}`,
   )
-  // and the time of day it was read (89l)
-  expect(own).toHaveTextContent(`read just now (${asOf(claude.read_at!)}), from its last run`)
-  // the time of day within a day; past that, the day too
-  const at = '2026-10-11T10:05:00Z'
-  const clock = new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  expect(asOf(at, Date.parse('2026-10-12T10:04:00Z'))).toBe(`as of ${clock}`)
-  expect(asOf(at, Date.parse('2026-10-12T10:05:00Z'))).toBe(`as of ${dayAndTime(at)}`)
-  // at 90% or more, the row says it is near its limit; a stale window or a quiet plan is not
-  expect(own).toHaveTextContent(`Claude Code is near its limit: 99% of 5 hours used, resets ${dayAndTime(SOON)}`)
-  expect(rows.getByRole('row', { name: /^Codex/ })).not.toHaveTextContent('near its limit')
-  // A bar for each window whose used share is known now: none for the stale one, none where nothing was read.
-  expect(
-    within(own)
-      .getAllByRole('meter')
-      .map(m => [m.getAttribute('aria-label'), m.getAttribute('aria-valuenow')]),
-  ).toEqual([['Claude Code: 5 hours used', '99']])
-  expect(
-    within(rows.getByRole('row', { name: /^Codex/ })).getByRole('meter', { name: 'Codex: the week used' }),
-  ).toHaveAttribute('aria-valuenow', '7')
-  expect(within(rows.getByRole('row', { name: /^agy/ })).queryByRole('meter')).not.toBeInTheDocument()
-  expect(rows.getByRole('row', { name: /^agy/ })).toHaveTextContent(
-    'not known — this CLI does not say what is left of its plan',
-  )
-  // A model server that says nothing of its limits has no row (73: an API's answers may say them). Opening the page asks nobody afresh.
-  expect(rows.queryByRole('row', { name: /^Local/ })).not.toBeInTheDocument()
+  expect(await jar('Claude Code')).toHaveTextContent('1%5 hours–Limit')
+  expect(honey(await jar('Claude Code'))).toEqual([true, false])
+  expect(await jar('agy')).toHaveAccessibleName('agy. Its CLI names no limit, so no level')
+  expect(honey(await jar('agy'))).toEqual([false])
+  // A model server that says nothing of its limits is not on the shelf. Opening the page asks nobody afresh.
+  expect(screen.queryByText('Local')).not.toBeInTheDocument()
   expect(onLimits.mock.calls).toEqual([
     ['l', false],
     ['c', false],
     ['k', false],
     ['a', false],
   ])
+  const reading = screen.getByRole('region', { name: 'Reading' })
+  expect(reading).toHaveTextContent('Claude Code has the least left: 1% of 5 hours.')
+  expect(reading).not.toHaveTextContent('not read')
+
+  // Its reading: a bar for what is known now alone, why the other is not, the time it was read (89l) and from where.
+  await open('Claude Code')
   expect(
-    screen.getByText(/These are the limits of the account the CLI on this machine is signed in to\./),
-  ).toBeInTheDocument()
-  expect(screen.getByText(/Claude Code is not asked here: its limits are read from its own runs/)).toBeInTheDocument()
+    within(reading)
+      .getAllByRole('meter')
+      .map(m => [m.getAttribute('aria-label'), m.getAttribute('aria-valuenow')]),
+  ).toEqual([['Claude Code: 5 hours left', '1']])
+  expect(reading).toHaveTextContent('Near its limit.')
+  expect(reading).toHaveTextContent('Not knownFilled again since it was read.')
+  expect(reading).toHaveTextContent(`Read just now (${asOf(claude.read_at!)}), from its last run`)
+  await open('Codex')
+  expect(reading).toHaveTextContent('Plan: pro. Read 3 min ago')
+  expect(reading).toHaveTextContent('Credits: 1,234.56.')
+  await open('agy')
+  expect(reading).toHaveTextContent('Not known: this CLI does not say what is left of its plan')
+  expect(within(reading).queryByRole('meter')).toBeNull()
+  // the time of day within a day; past that, the day too
+  const at = '2026-10-11T10:05:00Z'
+  const clock = new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  expect(asOf(at, Date.parse('2026-10-12T10:04:00Z'))).toBe(`as of ${clock}`)
+  expect(asOf(at, Date.parse('2026-10-12T10:05:00Z'))).toBe(`as of ${dayAndTime(at)}`)
 })
 
-test('a subscription’s bar has a line where its picks go a tier lower: past it the bar is orange and its row says so', async () => {
-  const week = (used: number) => ({ name: null, minutes: 10080, used_percent: used, resets_at: SOON, stale: false })
-  const stepped = { ...provider('c', 'Codex', 'codex_cli'), step_down_at: 80 }
-  const onRead = vi.fn()
-  const { unmount } = render(
-    <PlanLimits
-      providers={[stepped]}
-      onLimits={vi.fn().mockResolvedValue({ ...codex, windows: [week(84)] })}
-      onRead={onRead}
-    />,
+const week = (used: number | null, over: Partial<Limits['windows'][number]> = {}) => ({
+  name: null,
+  minutes: 10080,
+  used_percent: used,
+  resets_at: SOON,
+  stale: false,
+  ...over,
+})
+
+test('with reduced motion the honey stands at its level at once and nothing is drawn after; else it runs in', async () => {
+  const frame = vi.spyOn(window, 'requestAnimationFrame')
+  const matchMedia = vi.fn((query: string) => ({ matches: query.includes('reduce') }))
+  vi.stubGlobal('matchMedia', matchMedia)
+  try {
+    const { unmount } = show([codexCli], async () => codex)
+    await screen.findByText(/^Week: refills/)
+    const honey = async () => (await jar('Codex')).querySelector('svg g')!
+    expect(await honey()).toBeVisible()
+    expect((await honey()).querySelector('path')).toHaveAttribute('d', expect.stringMatching(/^M/))
+    await userEvent.hover(await jar('Codex'))
+    expect(frame).not.toHaveBeenCalled()
+    unmount()
+    matchMedia.mockReturnValue({ matches: false })
+    show([codexCli], async () => codex)
+    await waitFor(() => expect(frame).toHaveBeenCalled())
+  } finally {
+    vi.unstubAllGlobals()
+    frame.mockRestore()
+  }
+})
+
+test('a line shows where a plan’s picks go a tier lower: past it its jar and its reading say so', async () => {
+  const stepped = { ...codexCli, step_down_at: 80 }
+  const { unmount } = show([stepped], async () => ({ ...codex, windows: [week(84)] }))
+  await waitFor(async () =>
+    expect(await jar('Codex')).toHaveAccessibleName(/^Codex\. Week: 16% left\. Picks go one tier lower\./),
   )
-  const row = await screen.findByRole('row', { name: /^Codex/ })
-  const bar = within(row).getByRole('meter', { name: 'Codex: the week used' })
-  expect(bar).toHaveAttribute('aria-valuenow', '84')
+  expect((await jar('Codex')).querySelector('.jar-mark')).toBeInTheDocument()
+  const reading = await open('Codex')
+  const bar = within(reading).getByRole('meter', { name: 'Codex: Week left' })
+  expect(bar).toHaveAttribute('aria-valuenow', '16')
   expect(bar).toHaveClass('usage-bar-hot')
-  expect(bar.querySelector('.usage-bar-mark')).toHaveStyle({ left: '80%' })
-  expect(row).toHaveTextContent('Past 80%: a model picked by tier on it is one tier lower')
-  // what was read is told to the page, for its summary
-  expect(onRead).toHaveBeenLastCalledWith({ c: { ...codex, windows: [week(84)] } })
+  expect(bar.querySelector('.usage-bar-mark')).toHaveStyle({ left: '20%' })
+  expect(reading).toHaveTextContent('Under 20% left: a model picked by tier on this plan is one tier lower now.')
   unmount()
-  // Under it: the line, and where it is in words. A window no step down reads (one model's week) has no line.
-  const own = { name: 'seven_day_fable', minutes: 10080, used_percent: 85, resets_at: SOON, stale: false }
-  render(
-    <PlanLimits providers={[stepped]} onLimits={vi.fn().mockResolvedValue({ ...codex, windows: [week(40), own] })} />,
+  // Above it: the line, and what it is in words. A window no step down reads (one model's week) has no line.
+  show([stepped], async () => ({ ...codex, windows: [week(85, { name: 'seven_day_fable' }), week(40)] }))
+  await waitFor(async () =>
+    expect(await jar('Codex')).toHaveAccessibleName(/^Codex\. Week: 60% left, Fable this week: 15% left\./),
   )
-  const again = await screen.findByRole('row', { name: /^Codex/ })
+  expect(await jar('Codex')).not.toHaveAccessibleName(/tier lower/)
+  const again = await open('Codex')
   const [plain, fable] = within(again).getAllByRole('meter')
   expect(plain).not.toHaveClass('usage-bar-hot')
-  expect(plain.querySelector('.usage-bar-mark')).toHaveStyle({ left: '80%' })
+  expect(plain.querySelector('.usage-bar-mark')).toHaveStyle({ left: '20%' })
   expect(fable.querySelector('.usage-bar-mark')).toBeNull()
-  expect(again).toHaveTextContent('One tier lower from 80%')
-  expect(again).not.toHaveTextContent('Past 80%')
+  expect(again).toHaveTextContent('Under 20% left, at the line, a model picked by tier on this plan is one tier lower.')
 })
 
-test('a reading older than its window draws no tier line: it says nothing of now, as the server’s step down reads it', async () => {
-  const stepped = { ...provider('c', 'Codex', 'codex_cli'), step_down_at: 80 }
-  const week = { name: null, minutes: 10080, used_percent: 90, resets_at: SOON, stale: false }
-  const old = { ...codex, read_at: new Date(Date.now() - 8 * 86400000).toISOString(), windows: [week] }
-  render(<PlanLimits providers={[stepped]} onLimits={vi.fn().mockResolvedValue(old)} />)
-  const row = await screen.findByRole('row', { name: /^Codex/ })
-  expect(within(row).getByRole('meter', { name: 'Codex: the week used' }).querySelector('.usage-bar-mark')).toBeNull()
-  expect(row).not.toHaveTextContent(/tier lower/)
+test('a jar with no level says the real reason; only a plan whose reading failed or is missing was "not read"', async () => {
+  const none = { name: 'premium requests', minutes: null, limit: 0, remaining: 0 }
+  const told: Record<string, Limits> = {
+    a: unknown("Copilot's answer says nothing of a limited plan"),
+    b: { ...codex, credits: null, windows: [week(null, none)] },
+    c: { ...codex, credits: null, windows: [week(null, { stale: true })] },
+    d: unknown('not read yet'),
+    e: unknown('a model server does not say what is left of a plan'),
+  }
+  const copilot = (id: string, name: string) => provider(id, name, 'copilot_cli')
+  show(
+    [
+      copilot('a', 'Unlimited'),
+      copilot('b', 'Free'),
+      provider('c', 'Reset', 'codex_cli'),
+      provider('d', 'New', 'codex_cli'),
+      { ...provider('e', 'Own server', 'codex_cli'), base_url: 'http://localhost:1234/v1' },
+    ],
+    async id => told[id],
+  )
+  await waitFor(async () =>
+    expect(await jar('Unlimited')).toHaveAccessibleName('Unlimited. Its CLI names no limit, so no level'),
+  )
+  expect(await jar('Free')).toHaveAccessibleName('Free. Premium requests: none on your plan, so no level')
+  expect(await jar('Reset')).toHaveAccessibleName('Reset. Week: not known. Filled again since it was read, so no level')
+  expect(await jar('New')).toHaveAccessibleName('New. Not read, so no level')
+  // A CLI on a model server of your own is on no plan.
+  expect(screen.queryByRole('button', { name: /^Own server/ })).toBeNull()
 })
 
-test('opening the page reads nothing afresh; "Check now" does, and a reading that fails says why in its row', async () => {
+test('two limits of one name used up are each said', async () => {
+  const errors = vi.spyOn(console, 'error')
+  const group = { name: 'Gemini Models', resets_at: null }
+  show([provider('a', 'agy', 'agy_cli')], async () => ({ ...codex, windows: [week(100, group), week(100, group)] }))
+  await waitFor(async () => expect((await jar('agy')).textContent!.match(/used up/g)).toHaveLength(2))
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
+})
+
+test('a reading older than its window says nothing of now: no honey, no tier line, and why', async () => {
+  const read_at = new Date(Date.now() - 8 * 86400000).toISOString()
+  show([{ ...codexCli, step_down_at: 80 }], async () => ({ ...codex, read_at, windows: [week(90)] }))
+  await waitFor(async () =>
+    expect(await jar('Codex')).toHaveAccessibleName(
+      'Codex. Week: not known. Read too long ago to say, so no level. 1,234.56 credits beside it',
+    ),
+  )
+  expect((await jar('Codex')).querySelector('.jar-mark')).toBeNull()
+  const reading = await open('Codex')
+  expect(within(reading).queryByRole('meter')).toBeNull()
+  expect(reading).toHaveTextContent('Week Not known')
+  expect(reading).toHaveTextContent('Read too long ago to say.')
+})
+
+test('opening the page reads nothing afresh; "Check now" does, and a reading that fails says why', async () => {
   const onLimits = vi
     .fn()
     .mockResolvedValueOnce(unknown('not read yet'))
     .mockResolvedValueOnce(unknown('Codex did not answer within 15 seconds'))
     .mockRejectedValueOnce({ detail: 'the server is away' })
-    .mockResolvedValueOnce({ ...codex, windows: [{ ...codex.windows[0], stale: true, used_percent: null }] })
+    .mockResolvedValueOnce({ ...codex, windows: [week(null, { stale: true })] })
     .mockResolvedValueOnce({ ...codex, failed: 'Codex did not answer within 15 seconds' })
-  render(<PlanLimits providers={[provider('c', 'Codex', 'codex_cli')]} onLimits={onLimits} />)
-  const row = () => screen.getByRole('row', { name: /^Codex/ })
-  const check = () => userEvent.click(screen.getByRole('button', { name: 'Check now' }))
-  // A row never read says so, and how to have it read: the page does not start Codex by itself.
-  expect(await screen.findByText('not read yet — Check now')).toBeInTheDocument()
+  show([codexCli], onLimits)
+  const reading = await open('Codex')
+  // A plan never read says so, and how to have it read: the page does not start Codex by itself.
+  await waitFor(() => expect(reading).toHaveTextContent('Not read yet. Check now asks it.'))
   expect(onLimits.mock.calls).toEqual([['c', false]])
+  const check = () => userEvent.click(within(reading).getByRole('button', { name: 'Check now' }))
   await check()
-  expect(row()).toHaveTextContent('not known — Codex did not answer within 15 seconds')
+  await waitFor(() => expect(reading).toHaveTextContent('Not known: Codex did not answer within 15 seconds'))
   await check()
-  expect(row()).toHaveTextContent('could not be read: the server is away')
+  await waitFor(() => expect(reading).toHaveTextContent('Could not be read: the server is away'))
   await check()
-  expect(row()).toHaveTextContent('pro · the week: stale — check again · credits 1,234.56')
+  await waitFor(() => expect(reading).toHaveTextContent('Filled again since it was read.'))
   // A reading that fails after a good one leaves the good one, with its time, and says so beside it.
   await check()
-  expect(row()).toHaveTextContent('pro · 7% of the week used')
-  expect(row()).toHaveTextContent(
-    'could not be read just now: Codex did not answer within 15 seconds; last read 3 min ago',
+  await waitFor(() => expect(reading).toHaveTextContent('93% left'))
+  expect(reading).toHaveTextContent(
+    'Could not be read just now: Codex did not answer within 15 seconds. Last read 3 min ago',
   )
+  expect(await jar('Codex')).toHaveTextContent('Not read just now, last read 3 min ago')
   expect(onLimits.mock.calls.map(([, afresh]) => afresh)).toEqual([false, true, true, true, true])
 })
 
 test('"Check now" never reads Claude Code afresh: that runs a turn, which only its own Read now on the Models page does (87)', async () => {
   const onLimits = vi.fn((_id: string, _afresh: boolean) => Promise.resolve(unknown('not read yet')))
-  render(
-    <PlanLimits
-      providers={[provider('c', 'Codex', 'codex_cli'), provider('k', 'Claude Code', 'claude_cli')]}
-      onLimits={onLimits}
-    />,
-  )
+  show([codexCli, provider('k', 'Claude Code', 'claude_cli')], onLimits)
   await userEvent.click(await screen.findByRole('button', { name: 'Check now' }))
   await waitFor(() => expect(onLimits).toHaveBeenCalledTimes(4))
   expect(onLimits.mock.calls.slice(2)).toEqual([
     ['c', true],
     ['k', false],
   ])
-  // ...and its row says why, in sight: no Read now on Usage is deliberate
-  const why = 'Check now does not read it: that takes a Claude Code request. Read now on its Models card does.'
-  expect(await screen.findByRole('row', { name: /^Claude Code/ })).toHaveTextContent(why)
-  expect(screen.getByRole('row', { name: /^Codex/ })).not.toHaveTextContent(why)
+  // ...and its reading says why, with no button of its own there
+  const why = 'Check now does not ask Claude Code, because that takes a request on your plan.'
+  const reading = await open('Claude Code')
+  expect(reading).toHaveTextContent(why)
+  expect(within(reading).queryByRole('button', { name: 'Check now' })).toBeNull()
+  await open('Codex')
+  expect(reading).not.toHaveTextContent(why)
 })
 
-test('a row being read and a check under way say so in plain characters', async () => {
+test('a plan being read and a check under way say so', async () => {
   let answer = (_limits: Limits) => {}
-  const onLimits = vi.fn(() => new Promise<Limits>(resolve => (answer = resolve)))
-  render(<PlanLimits providers={[provider('c', 'Codex', 'codex_cli')]} onLimits={onLimits} />)
-  expect(screen.getByRole('row', { name: /^Codex/ })).toHaveTextContent('reading…')
+  show([codexCli], () => new Promise<Limits>(resolve => (answer = resolve)))
+  expect(await jar('Codex')).toHaveAccessibleName('Codex. Reading…')
   expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled()
   answer(unknown('not read yet'))
   expect(await screen.findByRole('button', { name: 'Check now' })).toBeEnabled()
-  // (the hint's words as written: curly quotes, KOLONİ's dotted İ - no mojibake)
-  const hint = document.querySelector('.memory-hint')!.textContent!
-  expect(hint).toContain('“Check now” asks Codex')
-  expect(hint).toContain('after KOLONİ restarts')
-  expect(hint).not.toMatch(/â€|Ä|Å/)
 })
 
-test('without a CLI, or an API that says anything, there is no section', async () => {
+test('without a plan, or an API that says anything, there is no shelf', async () => {
   const onLimits = vi.fn(() => Promise.resolve(unknown(NO_PLAN)))
-  const { container } = render(<PlanLimits providers={[provider('l', 'Local', 'openai_compat')]} onLimits={onLimits} />)
+  show([provider('l', 'Local', 'openai_compat')], onLimits)
+  await screen.findByText('No agent reported usage today.')
   await waitFor(() => expect(onLimits).toHaveBeenCalledWith('l', false))
-  expect(container).toBeEmptyDOMElement()
+  expect(screen.queryByRole('region', { name: 'What is left' })).toBeNull()
 })
 
 test('an API says its rate limits in its answers, and DeepSeek its balance when checked (73)', async () => {
@@ -252,66 +345,58 @@ test('an API says its rate limits in its answers, and DeepSeek its balance when 
   }
   const told: Record<string, Limits> = { a: api, d: balance, l: unknown(NO_PLAN) }
   const onLimits = vi.fn((id: string, _afresh: boolean) => Promise.resolve(told[id]))
-  render(
-    <PlanLimits
-      providers={[
-        provider('a', 'Claude API', 'anthropic'),
-        provider('d', 'DeepSeek', 'openai_compat'),
-        provider('l', 'Local', 'openai_compat'),
-      ]}
-      onLimits={onLimits}
-    />,
+  const onModels = vi.fn()
+  show(
+    [
+      provider('a', 'Claude API', 'anthropic'),
+      provider('d', 'DeepSeek', 'openai_compat'),
+      provider('l', 'Local', 'openai_compat'),
+    ],
+    onLimits,
+    onModels,
   )
   const at = new Date(SOON).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  expect(await screen.findByRole('row', { name: /^Claude API/ })).toHaveTextContent(
-    `requests 48/50 left this minute, resets ${at} · tokens: 8000 a minute, stale — it says again in its next run`,
+  const list = await screen.findByRole('list', { name: 'What the APIs say' })
+  // a model server that says nothing of itself has no line
+  const [first, second, ...more] = within(list).getAllByRole('listitem')
+  expect(more).toEqual([])
+  expect(first).toHaveTextContent(
+    `Claude API requests 48/50 left this minute, resets ${at} · tokens: 8000 a minute, stale — it says again in its next run, read just now`,
   )
-  expect(screen.getByRole('row', { name: /^DeepSeek/ })).toHaveTextContent('credits 110.00 CNY')
-  // a model server that says nothing of itself has no row
-  expect(screen.queryByRole('row', { name: /^Local/ })).toBeNull()
+  expect(second).toHaveTextContent('DeepSeek 110.00 CNY of balance left, read just now')
+  await userEvent.click(within(second).getByRole('button', { name: 'Set the limit of DeepSeek in Models' }))
+  expect(onModels).toHaveBeenCalledWith('d')
   // "Check now" asks the server for each: it asks DeepSeek, and no API a turn
   await userEvent.click(screen.getByRole('button', { name: 'Check now' }))
   await waitFor(() => expect(onLimits).toHaveBeenCalledTimes(6))
   expect(onLimits.mock.calls.slice(3).map(([, afresh]) => afresh)).toEqual([true, true, true])
   // only what was said: no limit said, no "of"
-  expect(limitsLine({ ...api, windows: [{ ...window, limit: null, minutes: null }] })).toBe(
+  expect(apiLine({ ...api, windows: [{ ...window, limit: null, minutes: null }] })).toBe(
     `requests 48 left now, resets ${at}`,
   )
+  expect(apiLine({ ...api, windows: [] })).toBe('not known')
 })
 
-test('a line says only what was said', () => {
-  expect(
-    limitsLine({ ...codex, plan: null, credits: { balance: null, has_credits: null, unlimited: true }, windows: [] }),
-  ).toBe('credits unlimited')
-  expect(
-    limitsLine({
-      ...codex,
-      credits: { balance: 'a lot', has_credits: true, unlimited: false },
-      windows: [{ name: null, minutes: 90, used_percent: 12.5, resets_at: null, stale: false }],
-    }),
-  ).toBe('pro · 12.5% of 90 minutes used · credits a lot')
-  // A window used up that credits carry on: how many are left, in the words of the plan's other faces.
-  const usedUp = { name: null, minutes: 90, used_percent: 100, resets_at: null, stale: false }
-  expect(
-    limitsLine({
-      ...codex,
-      credits: { balance: '15476.37', has_credits: true, unlimited: false },
-      windows: [usedUp],
-    }),
-  ).toBe('pro · 100% of 90 minutes used · on credits: 15,476.37 left')
-  expect(
-    limitsLine({ ...codex, credits: { balance: '0', has_credits: false, unlimited: false }, windows: [usedUp] }),
-  ).toBe('pro · 100% of 90 minutes used · credits 0')
-  expect(limitsLine({ ...codex, plan: null, credits: null, windows: [] })).toBe('not known')
-  // A window that has not reset, with when it does but not how much of it is used: not "stale".
-  expect(
-    limitsLine({ ...codex, plan: null, credits: null, windows: [{ ...codex.windows[0], used_percent: null }] }),
-  ).toBe(`the week: resets ${dayAndTime(SOON)}; how much is used was not said`)
-  // B-74: a window the last reading did not name says when it was read itself
-  const earlier = new Date(Date.now() - 6 * 60000).toISOString()
-  expect(
-    limitsLine({ ...codex, plan: null, credits: null, windows: [{ ...codex.windows[0], read_at: earlier }] }),
-  ).toMatch(/, read 6 min ago$/)
+test('what a plan’s credits do is said: beside it, unlimited, or in use since a limit was used up; none of none', async () => {
+  const at = async (used: number, credits: Limits['credits']) => {
+    const { unmount } = show([codexCli], async () => ({ ...codex, windows: [week(used)], credits }))
+    await screen.findByText(/^Week(:| used up,) refills/)
+    const name = (await jar('Codex')).getAttribute('aria-label')!
+    const reading = (await open('Codex')).textContent!
+    unmount()
+    return [name, reading]
+  }
+  const [free, freely] = await at(40, { balance: null, has_credits: null, unlimited: true })
+  expect(free).toContain('Unlimited credits beside it')
+  expect(freely).toContain('Its credits are unlimited.')
+  const [on, using] = await at(100, { balance: '15476.37', has_credits: true, unlimited: false })
+  expect(on).toContain('On credits: 15,476.37 left')
+  expect(using).toContain('It runs on credits: 15,476.37 left. A limit is used up, and what runs now spends them.')
+  const [none] = await at(100, { balance: '0', has_credits: false, unlimited: false })
+  expect(none).not.toMatch(/credits/i)
+})
+
+test('how long ago a reading was made is said in minutes, hours, days, then its date', () => {
   expect(readAgo('2026-10-11T10:00:00Z', Date.parse('2026-10-11T12:30:00Z'))).toBe('read 2 h ago')
   // A reading kept across restarts can be old: days, and past a week the day it was.
   expect(readAgo('2026-10-11T10:00:00Z', Date.parse('2026-10-12T09:59:00Z'))).toBe('read 23 h ago')

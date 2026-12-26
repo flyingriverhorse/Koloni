@@ -36,6 +36,8 @@ export interface SlashOn {
   setDraft: (text: string, typed?: boolean) => void
   compact: boolean
   running: boolean
+  /** The chat chosen is still read: no command acts on the one before. */
+  opening: boolean
   onStop: () => void
   /** The next message starts a new topic anyway (`noTopic`), or already will (`fresh`). */
   noTopic: boolean
@@ -250,7 +252,7 @@ export function useSlash(on: SlashOn) {
     head,
     text: draft.slice(head.length),
     shown,
-    menu: shown.length > 0,
+    menu: shown.length > 0 && !on.opening,
     active,
     choose,
     menuKey,

@@ -26,14 +26,14 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from sqlalchemy import inspect, or_, select
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
     Agent,
-    Conversation,
     FileChange,
     Flag,
     Memory,
@@ -45,10 +45,12 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.llm.told_changes import on_record
-from app.teams.roles import shown_name
+from app.teams.roles import shown_name, title_of
 from app.teams.team import quoted
 from app.workspace import Workspace, WorkspaceError, project_files, views
+
+if TYPE_CHECKING:
+    from app.memory.around import Around
 
 MAX_TEXT = 500
 MAX_SENTENCE = 300  # an agent's, which every answer may be given; it is told 200
@@ -549,7 +551,7 @@ def shown(record, who: str | None, state: State, elsewhere: str | None = None) -
         else (
             AUTO_BY.format(model=quoted(summariser(record.noted_by)))
             if record.origin == "auto"
-            else f"noted by the agent {quoted(shown_name(who))}"
+            else f"noted by the agent {quoted(title_of(who))}"
             if who
             else "noted by an agent"
         )
@@ -1259,12 +1261,16 @@ def briefing(
 
 
 def _said_on(session: Session, record: Memory) -> bool:
-    """Whether the record that took this one's place says the same: the user's Still true on it, or
-    another subject for it. Nothing was removed then."""
-    after = select(Memory.id).where(
-        Memory.supersedes_id == record.id, Memory.text == record.text, Memory.status == "active"
-    )
-    return session.scalar(after) is not None
+    """Whether what stands in this record's place now says the same, however many took it one after
+    the other: the user's Still true, another subject for it. Nothing was removed then."""
+    ids = [record.id]
+    while ids:
+        after = select(Memory.id, Memory.status, Memory.text).where(Memory.supersedes_id.in_(ids))
+        found = session.execute(after).all()
+        if any(status == "active" and text == record.text for _id, status, text in found):
+            return True
+        ids = [one for one, _status, _text in found]
+    return False
 
 
 def withdrawn(
@@ -1443,25 +1449,6 @@ def changed_in_turn(session: Session, root: str | Path, run_id: str, path: str) 
     return started is not None and changed_at >= started.timestamp()
 
 
-def _last_change(session: Session, record: Memory) -> dict | None:
-    """The last change an agent made to the file a record rests on, as far as on record."""
-    if record.source_kind != "file" or not record.source_path:
-        return None
-    rows = session.execute(
-        select(FileChange.path, FileChange.agent_id, Agent.name, FileChange.created_at)
-        .join(Run, Run.id == FileChange.run_id)
-        .join(Conversation, Conversation.id == Run.conversation_id)
-        .join(Agent, Agent.id == FileChange.agent_id)
-        .where(Conversation.project_id == record.project_id, FileChange.status == "applied")
-        .where(on_record())  # (nobody is named for the others)
-        .order_by(FileChange.created_at.desc())
-    )
-    for path, agent_id, name, at in rows:  # (whatever its case, as `changed_in_turn` tells it)
-        if path.casefold() == record.source_path.casefold():
-            return {"agent_id": agent_id, "agent_name": shown_name(name), "at": at}
-    return None
-
-
 def _excerpt(lines: list[str] | None, start: int | None, end: int | None) -> str | None:
     """Lines of a source as the user is shown them: as they are, cut to a size. None when
     there is nothing at that place to show."""
@@ -1477,32 +1464,6 @@ def _excerpt(lines: list[str] | None, start: int | None, end: int | None) -> str
     if len(text) > EXCERPT_CHARS:
         return text[:EXCERPT_CHARS] + "\n" + CUT
     return text + "\n" + CUT if len(block) > len(shown_) else text
-
-
-def _modified(session: Session, root: str | Path, record: Memory) -> tuple:
-    """When the file a record rests on was last changed on disk, and whether that was
-    while a turn of this project was running - agents were at work, and any of them, or a
-    command of theirs, may have written it. (None, None) when it cannot be told."""
-    if record.source_kind != "file" or not record.source_path:
-        return None, None
-    try:
-        at = datetime.fromtimestamp(
-            Workspace(root).resolve(record.source_path).stat().st_mtime, UTC
-        )
-    except (WorkspaceError, OSError, OverflowError, ValueError):
-        return None, None
-    in_turn = session.scalar(
-        select(Run.id)
-        .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(
-            Conversation.project_id == record.project_id,
-            Run.started_at.is_not(None),
-            Run.started_at <= at,
-            or_(Run.ended_at.is_(None), Run.ended_at >= at),
-        )
-        .limit(1)
-    )
-    return at, in_turn is not None
 
 
 def _not_in_project(
@@ -1533,25 +1494,34 @@ def _not_in_project(
     return not any(one["path"] == record.source_path for files in answered for one in files)
 
 
-def out(session: Session, root: str, record: Memory, elsewhere: str | None = None) -> dict:
+def out(
+    session: Session,
+    root: str,
+    record: Memory,
+    elsewhere: str | None = None,
+    around: "Around | None" = None,
+) -> dict:
     """A record for the API, with how its source stands now and the lines themselves: the user
     decides on what the file says, not on where it says it. `elsewhere`: the name of the linked
-    project it is from - its file is not read, it is not here."""
+    project it is from - its file is not read, it is not here. `around`: what KOLONİ has on record
+    around the sentences read with it (`app.memory.around`); None: around this one."""
+    from app.memory.around import Around  # (it imports this module)
+
+    around = around or Around(session, record.project_id, root, [record])
     if elsewhere is not None:
         lines, state, modified, in_turn = None, elsewhere_state(record), None, False
     else:
-        lines = _source_lines(root, record)
+        lines = around.lines(record)
         state = _state(record, lines)
-        modified, in_turn = _modified(session, root, record)
-    name = _names(session, [record]).get(record.agent_id or "")
-    from app.memory import learned  # (it imports this module)
-
+        modified, in_turn = around.modified(record)
+    name = around.names.get(record.agent_id or "")
     return {
         "from_project": elsewhere,
         **{column.name: getattr(record, column.name) for column in record.__table__.columns},
         "agent_name": shown_name(name) if name else None,
         "injection": orders(record),
-        "proof": learned.proof(session, record),
+        "proof": around.proof(record),
+        "ways": around.ways(record),
         "source": {
             "path": record.source_path,
             "start": record.source_start,
@@ -1571,7 +1541,7 @@ def out(session: Session, root: str, record: Memory, elsewhere: str | None = Non
         "excerpt": _excerpt(lines, record.source_start, record.source_end),
         "source_modified": modified,
         "modified_in_turn": in_turn,
-        "last_change": None if elsewhere is not None else _last_change(session, record),
+        "last_change": None if elsewhere is not None else around.last_change(record),
     }
 
 
@@ -1615,7 +1585,7 @@ def exported(session: Session, project: Project) -> str:
             else (
                 AUTO_BY.format(model=plain_markdown(summariser(fact.noted_by)))
                 if fact.origin == "auto"
-                else f"noted by the agent {plain_markdown(shown_name(name))}"
+                else f"noted by the agent {plain_markdown(title_of(name))}"
                 if name
                 else "noted by an agent"
             )
@@ -1712,6 +1682,7 @@ def overview(session: Session, project: Project, most_past: int = MAX_PAST) -> d
     preferences, what is no longer in effect (the newest `most_past`, and how many there are), and
     the user's rules."""
     from app.memory import learned  # (it imports this module)
+    from app.memory.around import Around  # (so does it)
 
     records = session.scalars(
         select(Memory).where(Memory.project_id == project.id).order_by(Memory.created_at, Memory.id)
@@ -1724,6 +1695,8 @@ def overview(session: Session, project: Project, most_past: int = MAX_PAST) -> d
         for r in reversed(records)
         if r.status in ("superseded", "rejected") and r.tier != "preference"
     ]
+    current = [r for r in records if r.status in ("active", "proposed")]
+    around = Around(session, project.id, project.root_path, [*current, *past[:most_past]])
     seen: dict[str, dict] = {}
     folder = rules_file(project.root_path)[0]
 
@@ -1732,7 +1705,7 @@ def overview(session: Session, project: Project, most_past: int = MAX_PAST) -> d
     def shown_(wanted: list[Memory]) -> list[dict]:
         for record in wanted:
             if record.id not in seen:
-                record_ = out(session, project.root_path, record)
+                record_ = out(session, project.root_path, record, around=around)
                 seen[record.id] = {**record_, "opened": opened[record.id]}
         return [seen[record.id] for record in wanted]
 

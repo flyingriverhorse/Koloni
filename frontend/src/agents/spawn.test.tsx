@@ -62,6 +62,12 @@ test('a two-answer card locks while deciding and shows why a decision failed', a
   expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
 })
 
+test('K29: a job its opener named is said by that name, not by the first line of its brief', () => {
+  render(<SpawnRow agent={{ ...coder, task: 'You are in C:/shop.', job: 'Add titleCase' }} onSelect={() => {}} />)
+  expect(screen.getByRole('button')).toHaveTextContent(/^Coder Add titleCase/)
+  expect(screen.getByRole('button')).not.toHaveTextContent('C:/shop')
+})
+
 test('B-363: a spawn row shows the task’s own words, not the folder line it opens with, nor KOLONİ’s opening', () => {
   const brief = 'Project folder: ./ (git repo, branch main; do not switch)\n\nWrite docs/setup.md for new users.'
   const { rerender } = render(<SpawnRow agent={{ ...coder, task: brief }} onSelect={() => {}} />)

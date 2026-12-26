@@ -53,7 +53,7 @@ can look at other sections and come back.
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Answer in** | The language agents write in. Pick one or type another. **Auto** is the language you write in. KOLONİ's own screens stay in English. | Auto |
+| **Answer in** | The language agents write in. Pick one or type another. **Auto** is the language you write in; if a cheap model still answers in another one, pick yours here. KOLONİ's own screens stay in English. | Auto |
 
 Whether the Orchestrator changes files itself is not set here: its role's Tools tiles say it. With **Run commands** still
 ticked, a command of its own can change files ([Roles](agents/roles.md#a-roles-panel)).

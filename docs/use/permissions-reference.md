@@ -220,6 +220,9 @@ until you tick **Run the scripts … without asking**.
 
 A step that was let through and then failed (a send that timed out) is still listed in Decided for you.
 
+For a program open on your computer the judge is asked in another way:
+[Your computer](../tools/computer.md#what-an-agent-may-do).
+
 ??? note "Refused in code, the judge not asked"
     - an address on this machine or its network, each redirect checked again
     - the web tools or desktop notices, while they are switched off
@@ -262,7 +265,7 @@ Whether you said to wait is the Orchestrator's reading. Measured on 11-12 Decemb
 haiku took nothing in against a stated wish in two runs of 80 cases; Codex's gpt-6-luna sometimes did. Today's text is
 not measured.
 
-**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `try_ways`, `stop_agent`, `ask_advisor`, `note_decision`) ask
+**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
 ([the git tool](source-control.md#the-orchestrators-git-tool)). A new role (`create_role`) is made at once and kept on the

@@ -29,6 +29,7 @@ from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
@@ -45,6 +46,7 @@ from app.llm.kept_sessions import (
     resumable,
     session_line,
 )
+from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
     CLAUDE_EXIT,
     RESULT_TEXT,
@@ -831,12 +833,7 @@ class CodexNativeClient(CliStepClient):
         if self.home is not None and SESSION_ID.fullmatch(str(number)):
             _drop_rollouts(self.home, str(number))
 
-    # Its own sign-in's secret variables (codex-rs/login/src/auth/manager.rs, Apache-2.0).
-    # shortcut: a model provider of the user's config.toml signs in by a variable it names
-    # (env_key), Bedrock by AWS's: those are held back; keep them once one is used.
-    logins: frozenset[str] | None = frozenset(
-        {"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
-    )
+    logins: frozenset[str] | None = CODEX_LOGINS
 
     def _translator(self) -> Callable[[dict], list[dict]]:
         """Turns one line of this CLI's stream into the events read below (Codex's own).
@@ -1035,7 +1032,7 @@ class CodexNativeClient(CliStepClient):
         if resume:
             call_tool, on_text = acted.noted(call_tool), acted.noted(on_text)
             on_item = acted.noted(on_item)
-        server = ToolServer(tools or [], call_tool)
+        server = ToolServer(marked(self.command, tools), call_tool)
         if on_end:
             on_end(server._end)
         workdir: Path | None = None
@@ -1143,7 +1140,7 @@ class CodexNativeClient(CliStepClient):
                 on: the one before may have served its bridge (its file gone, its key taken)."""
                 nonlocal server
                 await server.close()
-                server = ToolServer(tools or [], call_tool)
+                server = ToolServer(marked(self.command, tools), call_tool)
                 if on_end:
                     on_end(server._end)
                 await server.start()
@@ -2672,7 +2669,8 @@ class ClaudeNativeClient(CodexNativeClient):
     def _native_env(self, workdir: Path) -> dict[str, str]:
         # An approval, or a whole sub-agent, can take a long time. And each Bash call starts in
         # the project (`cwd_from`): KOLONİ's value, over the user's own.
-        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1"}
+        kept = {"CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1"}
+        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, **kept, **uncut()}
 
     def _native_arguments(
         self,
@@ -3011,8 +3009,10 @@ class ClaudeNativeClient(CodexNativeClient):
                             return
                         if _control_line(line, replies, answering, answer):
                             continue
-                        if stopped and line.get("subtype") == "task_notification":
-                            continue  # (cut off, whatever it says: "failed", 2.1.358)
+                        ends = ("task_notification", "background_tasks_changed")
+                        cut = stopped and line.get("subtype") in ends
+                        if cut and line.get("status") != "completed":
+                            continue  # (whatever it says: "failed", 2.1.358; one done was done)
                         resting = resting and line.get("type") != "assistant"
                         if file := output_file(line):
                             printing[file] = 0

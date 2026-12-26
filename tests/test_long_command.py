@@ -2,12 +2,14 @@
 KOLONİ tells it how it ended. (Live, 25 Dec 2026: luna's own ended with its answer, and the "I will
 report when it ends" it wrote never came.)"""
 
+import re
 import sys
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner, long_command_mixin
+from app.agent import AgentRunner, long_command_mixin, recover_interrupted
 from app.agent.ctx import Ctx
 from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks
@@ -20,6 +22,7 @@ from app.llm.model_native import (
     CopilotNativeClient,
 )
 from app.shapes.serialize import message_out
+from app.shell import command_runner
 from app.shell.commands import OutputMask
 from tests.keyed import OWN
 from tests.test_native_agent import native_app, start, wait_run  # noqa: F401  (fixtures)
@@ -102,7 +105,7 @@ def test_an_end_while_an_answer_is_at_work_is_read_there(
 ):
     client, provider, _ = native_app([slow(), {"await_steer": True}, {"say": "It passed."}])
     cid, run_id = start(client, project_dir, provider)
-    until_true(lambda: client.app.state.runner._long_commands, 30)
+    until(client, cid, lambda s: [c["status"] for c in s["tool_calls"]] == ["succeeded"], 30)
     slow.go()
     wait_run(client, cid, run_id)
     snap = settled(client, cid, 30)
@@ -178,6 +181,113 @@ def test_a_turn_koloni_stops_takes_its_long_command_with_it(
     assert notes(client, cid) == [] and woken_runs(client, cid) == []
 
 
+def restarted(client, cid):
+    """What KOLONİ says in the chat, to its user and its Orchestrator, after it started twice."""
+
+    async def starts():
+        client.app.state.runner.watch_ci_again()
+
+    for _start in range(2):
+        recover_interrupted(client.app.state.session_factory)
+        client.portal.call(starts)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    return [m["content"] for m in snap["messages"] if m["role"] in ("koloni", "agent")]
+
+
+@pytest.mark.parametrize("how", ["closed", "crashed", "crashed off Windows"])
+def test_one_koloni_closed_on_is_named_in_its_chat_once_at_the_next_start(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    monkeypatch,
+    how,
+):
+    client, provider, _ = native_app([slow(), {"say": "It runs."}])
+    cid, run_id, _command = begins(client, provider, project_dir, wait_run)
+    system = "linux" if how == "crashed off Windows" else "win32"
+    monkeypatch.setattr(long_command_mixin, "sys", SimpleNamespace(platform=system))
+    if how == "closed":
+        client.portal.call(client.app.state.runner.shutdown)
+    (line,) = restarted(client, cid)
+    assert line.startswith("KOLONİ closed while `") and "` was running" in line, line
+    # (nothing ends it there with a KOLONİ that crashed)
+    assert ("is not known" in line) == (how == "crashed off Windows"), line
+    assert woken_runs(client, cid) == []
+    with client.app.state.session_factory() as session:
+        (note,) = session.query(Message).filter_by(run_id=run_id, role="agent").all()
+        assert (note.content, note.delivered_at) == (line, None)
+
+
+def test_the_next_answer_reads_what_koloni_cut_off_and_no_start_says_it_again(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+):
+    client, provider, _ = native_app([slow(), {"say": "It runs."}])
+    cid, _run_id, _command = begins(client, provider, project_dir, wait_run)
+    (line,) = restarted(client, cid)
+    native_app.rescript([{"say": "It was cut off."}])
+    # (no report of an agent's: the list of chats counts none)
+    listed = {one["id"]: one["reports"] for one in client.get("/api/conversations").json()}
+    assert listed[cid] == 0
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
+    wait_run(client, cid, posted.json()["run"]["id"])
+    assert line.split("` was running")[1] in str(native_app.record())
+    assert restarted(client, cid) == [line]
+
+
+@pytest.mark.parametrize("days", [0, 30])
+def test_one_that_ended_as_koloni_went_is_told_at_the_next_start_but_not_weeks_later(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    monkeypatch,
+    days,
+):
+    client, provider, _ = native_app([slow(3), {"say": "It runs."}])
+    cid, _run_id, command = begins(client, provider, project_dir, wait_run)
+    with monkeypatch.context() as gone:
+        gone.setattr(AgentRunner, "_long_command_note", lambda *_a: [])
+        slow.go()
+        until_true(lambda: not client.app.state.runner._long_commands, 30)
+    with client.app.state.session_factory() as session:
+        row = session.get_one(Command, command["id"])
+        assert row.status == "exited"
+        row.ended_at -= timedelta(days=days)
+        session.commit()
+    said = restarted(client, cid)
+    assert len(said) == (0 if days else 1), said
+    assert woken_runs(client, cid) == []
+    if days:
+        return
+    assert "ended with exit code 3" in said[0]
+    (shown,) = re.findall(r'command_output\(id="(\w+)"\)', said[0])
+    native_app.rescript([{"koloni": "command_output", "args": {"id": shown}}, {"say": "Read."}])
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "how was it?"})
+    wait_run(client, cid, posted.json()["run"]["id"])
+    assert "41 checks passed" in str(native_app.record()["results"])
+
+
+@pytest.mark.parametrize("what", ["one the user stopped", "a server"])
+def test_no_other_is_named_at_the_next_start(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    what,
+):
+    step = slow() if what != "a server" else {**slow(), "koloni": "start_server"}
+    client, provider, _ = native_app([step, {"say": "It runs."}])
+    cid, _run_id, command = begins(client, provider, project_dir, wait_run)
+    if what != "a server":
+        client.post(f"/api/commands/{command['id']}/stop", headers=OWN)
+        until(client, cid, lambda s: s["commands"][0]["status"] == "killed", 30)
+    assert restarted(client, cid) == []
+
+
 async def _over(runner, run_id):  # (on the loop: as the canary's trip does)
     runner._over_budget(run_id, CANARY_STOPPED)
 
@@ -197,6 +307,52 @@ def test_an_answer_you_stop_names_the_command_that_goes_on(
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
     assert said.startswith("Still at work: `") and "`. What comes of it will start" in said, said
     assert snap["commands"][0]["status"] == "running"
+
+
+@pytest.fixture
+def first_words(monkeypatch):
+    """The call waits for the command's first words till it ends."""
+    monkeypatch.setattr(command_runner, "SERVE_QUIET", 600)
+    monkeypatch.setattr(command_runner, "SERVE_AT_MOST", 600)
+
+
+def test_an_answer_stopped_while_the_first_words_are_awaited_is_told_the_end_too(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    first_words,
+):
+    client, provider, _ = native_app([slow(), {"say": "never said"}])
+    cid, run_id = start(client, project_dir, provider)
+    until_true(lambda: client.app.state.runner.commands._serving, 30)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
+    snap = until(client, cid, lambda s: any(m["role"] == "koloni" for m in s["messages"]), 30)
+    assert snap["commands"][0]["status"] == "running"
+    native_app.rescript([{"say": "It ended."}])
+    slow.go()
+    assert woken_one(client, cid, 30).woken_by == run_id
+    ((note, _read),) = notes(client, cid)
+    assert "ended with exit code 0 after " in note
+
+
+def test_one_whose_first_words_are_awaited_ends_with_a_turn_koloni_stops(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    first_words,
+):
+    client, provider, _ = native_app([slow(), {"say": "never said"}])
+    cid, run_id = start(client, project_dir, provider)
+    runner = client.app.state.runner
+    until_true(lambda: runner.commands._serving, 30)
+    client.portal.call(_over, runner, run_id)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "failed"
+    snap = until(client, cid, lambda s: s["commands"][0]["status"] != "running", 30)
+    assert snap["commands"][0]["status"] == "killed"
+    assert notes(client, cid) == [] and woken_runs(client, cid) == []
 
 
 def test_a_secret_split_by_a_colour_is_hidden_in_what_is_told(

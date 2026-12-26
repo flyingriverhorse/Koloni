@@ -47,16 +47,18 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await learned.getByRole('button', { name: 'See' }).click()
   await expect(learned).toContainText('settings.txt:2-2')
 
-  // The Memory page has it in its list, and a cell in the comb; its row opened says what it rests on.
+  // The Memory page has it in its list, and a light in the hive; opened, it says what it rests on.
   await rail(page, 'Memory').click()
   const fact = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
   await expect(fact).toHaveCount(1)
-  await expect(fact).toContainText('Orchestrator learned this today')
+  await expect(fact).toContainText('Orchestrator, today')
   await expect(page.getByRole('tab', { name: /^Learned/ })).toHaveText('Learned 1')
+  const read = page.getByRole('region', { name: 'Read' })
   await fact.getByRole('button', { name: FACT }).click()
-  await expect(fact).toContainText('settings.txt:2-2')
-  await expect(fact).toContainText('read by the agent in the answer it was noted in')
-  await expect(fact.getByRole('button', { name: 'Still true' })).toHaveCount(0)
+  await expect(read).toContainText('Orchestrator learned this today, in the whole project')
+  await expect(read).toContainText('settings.txt:2-2')
+  await expect(read).toContainText('read by the agent in the answer it was noted in')
+  await expect(read.getByRole('button', { name: 'Still true' })).toHaveCount(0)
 
   // Turn 2: the lead opens a Reviewer. The request, and the task the lead writes, name the
   // fact's subject (the port), so both are given the fact when they start.
@@ -70,7 +72,7 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await openTurns(page)
   await expect(turns).toHaveCount(2)
   // (The fact went to the Lead - everyone's, at the top - and to the Reviewer.)
-  await expect(memoryNodes).toHaveText(['memory1 fact given', 'memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given', 'memory1 given'])
 
   // The sub-agent's own window says what it was given, with its source.
   let own = await openWindowOf(page, /^Reviewer$/)
@@ -109,7 +111,7 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await expect(fact.getByRole('button', { name: 'Still true' })).toBeVisible()
   // Opened, it shows the line as it reads now.
   await fact.getByRole('button', { name: FACT }).click()
-  await expect(fact.getByRole('group', { name: 'settings.txt:2-2 as it reads now' })).toContainText('port 9000')
+  await expect(read.getByRole('group', { name: 'settings.txt:2-2 as it reads now' })).toContainText('port 9000')
 
   // Turn 3, on the same subject: nobody is given it. The turn has no memory node, and its
   // Reviewer no such section.
@@ -127,7 +129,7 @@ test('an agent writes down what it learned from a file, the chat says so, later 
   await openTurns(page)
   await turns.nth(1).click()
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(2)
-  await expect(memoryNodes).toHaveText(['memory1 fact given', 'memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given', 'memory1 given'])
   await openTurns(page)
   await turns.last().click()
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(1)

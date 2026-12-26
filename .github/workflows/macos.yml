@@ -12,6 +12,7 @@ on:
       - '**'
       - '!docs/**'
       - '!pages/**'
+      - 'pages/assets/three/**'
       - 'docs/settings.md'
       - '!README.md'
       - '!SECURITY.md'

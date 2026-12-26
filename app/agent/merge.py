@@ -13,8 +13,10 @@ import re
 import shutil
 import time
 from collections.abc import Callable, Collection, Mapping
+from datetime import datetime
+from itertools import pairwise, zip_longest
 from pathlib import Path
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from sqlalchemy import and_, literal_column, or_, select
 
@@ -897,11 +899,20 @@ TAKEN_BACK_DAYS = 14
 def prune_commit_sides(runtime_root: Path, session) -> None:
     """Take away what was kept of taken files for their commit (copies of the project's files,
     kept before 0.2.0) where none will be offered by a kept card: gone, committed - or offered
-    before 0.2.0, which no card offers any more."""
+    before 0.2.0, which no card offers any more - and what is kept for the Undo of a card that is
+    gone (`on_top.folder_of`)."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)
             if (m and (m.commit or {}).get("state", m.status)) != "interrupted":
+                shutil.rmtree(folder, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        for folder in (runtime_root / "put-in").iterdir():
+            if folder.name.startswith("top-"):  # (a look's, maybe of a KOLONİ at work beside this)
+                gone = folder.stat().st_mtime < time.time() - 86400
+            else:
+                gone = session.get(Merge, folder.name) is None
+            if gone:
                 shutil.rmtree(folder, ignore_errors=True)
 
 
@@ -953,7 +964,10 @@ def recover_interrupted(session_factory) -> int:
     """Settle work a previous process left open; nothing is ever re-run. The number of runs marked
     interrupted."""
     restarted = "interrupted: the server restarted before this tool call finished"
+    from app.agent.long_command_mixin import cut_off_said  # (it imports the agent's modules)
+
     with session_factory() as session:
+        cut_off_said(session)  # (before its calls and commands are closed here)
         runs = session.scalars(select(Run).where(Run.status.not_in(TERMINAL))).all()
         run_ids = [run.id for run in runs]
         for run in runs:
@@ -1122,6 +1136,16 @@ def _named(paths: list[str]) -> str:
     return " and ".join([", ".join(shown[:-1]), shown[-1]] if shown[1:] else shown)
 
 
+def _text_left(change: FileChange) -> str | None:
+    """A file's text as a change left it; None: it deleted the file."""
+    return None if change.kind == "delete" else change.after_content
+
+
+def _net(before: str | None, after: str | None, path: str) -> tuple[int, int] | str:
+    """The lines (added, removed) between two texts of a file, or "deleted"."""
+    return "deleted" if after is None else unified_diff(before, after, path)[1:]
+
+
 def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | None]:
     """Each file the turn's own records put in the project: (added, removed) lines, "deleted",
     or "binary" (an attached file that is not text) - from its first record to its last, as
@@ -1133,16 +1157,103 @@ def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | Non
             ends.setdefault(change.path, [change, change])[1] = change
     went: dict[str, tuple[int, int] | str | None] = {}
     for path, (first, last) in ends.items():
-        after = None if last.kind == "delete" else last.after_content
+        after = _text_left(last)
         if first.before_content == after:
             continue
-        if after is None:
-            went[path] = "deleted"
-        elif last.after_from and sha256_text(after) != last.after_sha:  # (its text says what it is)
-            went[path] = "binary"
-        else:
-            went[path] = unified_diff(first.before_content, after, path)[1:]
+        # (binary: its text says what it is)
+        binary = after is not None and last.after_from and sha256_text(after) != last.after_sha
+        went[path] = "binary" if binary else _net(first.before_content, after, path)
     return went
+
+
+# How a file went into the project: its lines (added, removed), a word, or None - no count.
+type _How = tuple[int, int] | str | None
+
+
+class _Took(NamedTuple):
+    """A file a branch's merge took in: when, its text before and after (`_branch_sides`), its
+    count."""
+
+    at: datetime
+    sides: tuple[str | None, str | None] | None
+    how: _How
+
+
+def _as_merged(one: dict) -> _How:
+    """A file its merge took in, as the merge counts it. (No count is no sign of a binary: a
+    branch's 31st file, a mode-only change...)"""
+    if one["kind"] == "deleted":
+        return "deleted"
+    plus, minus = one.get("additions"), one.get("deletions")
+    return None if plus is None or minus is None else (plus, minus)
+
+
+def _branch_sides(session, merge: Merge, path: str, until) -> tuple[str | None, str | None] | None:
+    """What a file held where a merged branch began and at its end, by the records its merge closed
+    (`until`: when the next one did); None: none names the file."""
+    rows = session.scalars(
+        select(FileChange)
+        .where(
+            FileChange.agent_id.in_(_line_on_record(session, merge.agent_id)),
+            FileChange.path == path,
+            FileChange.status == "merged",
+            FileChange.decided_at >= merge.decided_at,
+            *([FileChange.decided_at < until] if until else []),
+        )
+        .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+    ).all()
+    return (rows[0].before_content, _text_left(rows[-1])) if rows else None
+
+
+def _with_branches(
+    session, went: dict[str, _How], changes: list[FileChange], merges
+) -> dict[str, _How]:
+    """`went` (the turn's own records, as they stand) where a branch's merge took in a file they
+    name too: what both put in the project (`_both`). A merge between two of a file's own records
+    is within their net change already."""
+    went, own = dict(went), dict[str, list[FileChange]]()
+    for change in changes:
+        if change.status == "applied":
+            own.setdefault(change.path, []).append(change)
+    branches = sorted((m for m in merges if m.branch and m.decided_at), key=lambda m: m.decided_at)
+    took: dict[str, list[_Took]] = {}
+    for merge, after in zip_longest(branches, branches[1:]):
+        for one in merge.files:
+            if one["state"] == "applied" and one["path"] in own:
+                sides = _branch_sides(session, merge, one["path"], after and after.decided_at)
+                took.setdefault(one["path"], []).append(
+                    _Took(merge.decided_at, sides, _as_merged(one))
+                )
+    for path, merged in took.items():
+        rows = own[path]
+        first = [one for one in merged if one.at <= rows[0].created_at]
+        then = [one for one in merged if one.at > rows[-1].created_at]
+        if (first or then) and went.get(path) != "binary":
+            stands = [went.pop(path)] if path in went else []
+            went |= _both(path, rows, first, stands, then)
+    return went
+
+
+def _both(
+    path: str, rows: list[FileChange], first: list[_Took], stands: list[_How], then: list[_Took]
+) -> dict[str, _How]:
+    """What a file's own records (`rows`; `stands`: their count, [] where none of it stands) and the
+    merges before and after them put in the project: the net change where each begins as the one
+    before it ended, else all of them added up. {}: nothing."""
+    was, now = rows[0].before_content, _text_left(rows[-1])
+    if not stands and not then:  # (put back to what the merge left: the merge's stands)
+        now = was
+    sides = [*(one.sides for one in first), (was, now), *(one.sides for one in then)]
+    known = [one for one in sides if one is not None]
+    if len(known) == len(sides) and all(a[1] == b[0] for a, b in pairwise(known)):
+        was, now = known[0][0], known[-1][1]
+        return {} if was == now else {path: _net(was, now, path)}
+    counts = [*(one.how for one in first), *stands, *(one.how for one in then)]
+    lines = [one for one in counts if isinstance(one, tuple)]
+    if len(lines) < len(counts):
+        # (part of it has no count - a branch's 31st file: the last one's alone is not the whole)
+        return {path: counts[-1] if isinstance(counts[-1], str) else None}
+    return {path: (sum(plus for plus, _ in lines), sum(minus for _, minus in lines))}
 
 
 # The states (`Agent.copy`) of an agent that got no copy: it works in the project itself.
@@ -1219,6 +1330,7 @@ def landed(session, run_id: str) -> str | None:
     # (what was found there beside an agent in its own copy is said apart: `told_changes.BESIDE`)
     changes, beside = apart(changes)
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
+    went = _with_branches(session, went, changes, merges)
     unknown = request_kept.as_on_disk(session, run_id, _went_in(beside))
     buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
@@ -1230,18 +1342,10 @@ def landed(session, run_id: str) -> str | None:
         waits = merge.status == "pending" or (merge.status == "interrupted" and merge.kept_in)
         branch = merge.branch and (merge.status == "pending" or (merge.taken or {}).get("waits"))
         for one in merge.files:
-            # (what went in, as its merge counts it - unless the turn's records give its net change)
+            # (what went in, as its merge counts it - unless the turn's own records name it too:
+            # `_with_branches`, and a copy's Take in, whose records give its net change)
             if one["state"] == "applied" and one["path"] not in recorded:
-                # (No count is no sign of a binary: a branch's 31st file, a mode-only change...)
-                went[one["path"]] = (
-                    "deleted"
-                    if one["kind"] == "deleted"
-                    else (
-                        (one["additions"], one["deletions"])
-                        if one.get("additions") is not None and one.get("deletions") is not None
-                        else None
-                    )
-                )
+                went[one["path"]] = _as_merged(one)
             # (Only what its card offers to take: not one refused, nor one left out of it.)
             elif (
                 waits

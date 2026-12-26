@@ -95,7 +95,6 @@ import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
 import { keyOf } from '../views/views'
-import { waitCount } from '../board/waiting'
 import { inScope } from '../ready/ready'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { forgetBroughtUp, toBringUp } from './bringUp'
@@ -103,6 +102,7 @@ import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstCh
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { settingsTold } from './settings'
 import { boardReadBegan, clearBoardBatch, initialChat, refreshBoardOnEvent } from './chatRefresh'
+import { forgetLine, inLine, waitingRows } from './readyReads'
 import { earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
 export type { BranchSaid }
@@ -379,6 +379,8 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Delete a kept skill: every role loses it. Throws ApiError. */
   deleteSkill(skillId: string): Promise<void>
   openConversation(id: string): Promise<void>
+  /** The chat whose record is on its way, for the latest open request: `conv` is still what was read before. */
+  chatOpening: string | null
   loadEarlier(): Promise<void> // (a long chat's older turns, a page more: `ConvState.older`; throws ApiError)
   /** The tabs over the canvas, one per project - its id, or 'none' - in their order (slice 86e); remembered in this browser. */
   tabs: string[]
@@ -489,7 +491,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
 
 let closeEvents: (() => void) | null = null
 let generation = 0
-let opening = false // a snapshot is on the way for the latest open request
 let boardAsked = 0 // each board advances independently, even when reads outlast the event interval
 let boardFloor = 0
 let everywhereFloor = 0
@@ -521,11 +522,11 @@ export function resetStoreForTests(): void {
   clearTimeout(retryTimer)
   generation += 1
   latestStartup = ++conversationsAsked
-  opening = false
   clearBoardBatch()
   boardFloor = everywhereFloor = ++boardAsked
   forgetBroughtUp()
   readyRows.clear()
+  forgetLine()
   providerSaves.clear()
   healthOf = undefined
   forgetFirstChat()
@@ -609,7 +610,7 @@ export const useApp = create<AppStore>()((set, get) => {
       () => {
         if (get().conv?.conversation.id !== id) return
         // Never overtake a click, even a refresh of this chat.
-        if (opening) return scheduleReconnect(id, attempt)
+        if (get().chatOpening) return scheduleReconnect(id, attempt)
         const lost = closeEvents
         get()
           .openConversation(id)
@@ -682,6 +683,7 @@ export const useApp = create<AppStore>()((set, get) => {
     categories: [],
     providers: [],
     conv: null,
+    chatOpening: null,
     health: null,
     inUse: null,
     connection: 'open',
@@ -751,18 +753,7 @@ export const useApp = create<AppStore>()((set, get) => {
       // shortcut: a chat whose only waiting cards are ones the Board does not count (a Project notes offer, a
       // night to start) is not read; they show in their own chat. Count them in app/api/board.py if missed.
       const all = get().cardsShown ? (get().everywhere?.conversations ?? []) : []
-      const rows = new Map(
-        all
-          .filter(c => c.conversation_id !== open && (waitCount(c) > 0 || c.merges_pending > 0))
-          .map(c => [
-            c.conversation_id,
-            JSON.stringify([
-              c.merges_pending,
-              [c.turn?.id, c.turn?.status, c.turn?.plan_waits],
-              c.agents.map(a => [a.id, a.status, a.changes_to_approve, a.questions]),
-            ]),
-          ]),
-      )
+      const rows = waitingRows(all, open)
       const of = new Map(all.map(c => [c.conversation_id, c]))
       // Only those shown (`scopeOf`, asked again at each): one skipped keeps no mark, so it is read once it is shown.
       const shown = (id: string) => get().cardsShown && inScope(of.get(id)?.project_id ?? null, scopeOf(get()))
@@ -776,18 +767,23 @@ export const useApp = create<AppStore>()((set, get) => {
           .map(async ([id, row]) => {
             const mark = fresh.has(id) ? `read ${++readyReads}` : row
             readyRows.set(id, mark)
-            // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
-            // cards are drawn from - 40 turns were megabytes a chat.
-            try {
-              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`))
-              // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
-              if (!shown(id)) readyRows.delete(id)
-              set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
-            } catch {
-              // (Not read again at every reading of the Board: when its row changes, or after a decision on it.)
-            } finally {
-              if (fresh.has(id) && readyRows.get(id) === mark) readyRows.delete(id)
-            }
+            await inLine(async () => {
+              // (Its turn come: a later read has taken its place, or its project is no longer shown.)
+              if (readyRows.get(id) !== mark) return
+              if (!shown(id)) return void readyRows.delete(id)
+              // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
+              // cards are drawn from - 40 turns were megabytes a chat.
+              try {
+                const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`))
+                // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
+                if (!shown(id)) readyRows.delete(id)
+                set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
+              } catch {
+                // (Not read again at every reading of the Board: when its row changes, or after a decision on it.)
+              } finally {
+                if (fresh.has(id) && readyRows.get(id) === mark) readyRows.delete(id)
+              }
+            })
           }),
       )
     },
@@ -1447,12 +1443,12 @@ export const useApp = create<AppStore>()((set, get) => {
       const sameAsOpen = get().conv?.conversation.id === id
       // Keep the current stream and any scheduled retry until the snapshot succeeds,
       // including when refreshing the same chat. A failed read leaves it live.
-      opening = true
+      set({ chatOpening: id })
       let snapshot: Snapshot
       try {
         snapshot = await api.get<Snapshot>(`/conversations/${id}?turns=${turnsOf(get().conv, sameAsOpen)}`)
       } finally {
-        if (mine === generation) opening = false
+        if (mine === generation) set({ chatOpening: null })
       }
       if (startup !== latestStartup) return
       // (Another chat opened meanwhile: this one - a new chat - is in the list all the same.)

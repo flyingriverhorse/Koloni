@@ -471,8 +471,8 @@ def spawn_schema(roles, team=()) -> dict:
             "description": "What the sub-agent should do, with "
             "everything it needs to know: the goal; what done looks like (a check it can "
             "run, or a question its report must answer); the files or part of the "
-            "project; what it must not touch; the shape of the report you want. Its first line "
-            "says the job in a few words (the user sees that line); the brief follows below it.",
+            "project; what it must not touch; the shape of the report you want. First line: the "
+            "job in a few words.",
         },
     }
     if team:
@@ -510,26 +510,31 @@ def spawn_schema(roles, team=()) -> dict:
     properties["effort"] = {
         "type": "string",
         "enum": list(EFFORTS),
-        "description": "Optional: how hard the sub-agent's model thinks on this task, lowest "
-        "first. Pick by the task: low for easy reading or summarizing, medium for normal code, "
-        "high for a hard bug or a design; say why in why. Never above the most the user gave its "
-        "role (with none: its role's own level, or high where it has none); a higher one is "
-        "lowered to that. off only where its role's own level is set. For a role on Auto (no level"
-        " of its own) give a level: left out, medium is used. Left out for another: its role's "
-        "own. A model without the level gets the nearest lower one it takes.",
+        "description": "Optional: how hard its model thinks, lowest first. Pick by the task: low "
+        "for easy reading or summaries, medium for normal code, high for a hard bug or a "
+        "design; say why in why. One above the most the user gave its role (with none: its "
+        "role's own, or high where it has none) is lowered to that. off only where its role's "
+        "own level is set. Left out: its role's own; medium for a role on Auto (no level of its "
+        "own): give one there. A model without the level gets the nearest lower one it takes.",
     }
     properties["findings_from"] = {
         "type": "string",
         "description": "Optional: the name of an agent of this turn - or of an earlier "
         "answer to the same message, or whose report came to you from one - whose report had "
-        "findings. The sub-agent is given, under your task, those for its role (all of them "
-        "if none is), a suggestion marked so.",
+        "findings. The sub-agent is given, under your task, those for its role (all if "
+        "none is), suggestions marked so.",
+    }
+    properties["job"] = {
+        "type": "string",
+        "description": "The job's name, in the language the user writes in: at most "
+        f"{MAX_JOB} characters, e.g. Fix the login test.",
     }
     # (`on_branch`, ON_BRANCH_PROPERTY: where the project can have one.)
     return _fn("spawn_agent", description, properties, ["role", "task"])
 
 
 MAX_TASK_SHOWN = 80
+MAX_JOB = 60  # characters of the name an opener gives a job (`Agent.job`)
 # What stands in for a model's name when a CLI ran on its own default and did not say.
 NOT_A_MODEL = frozenset(f"{command} default" for command in CLI_COMMANDS.values())
 
@@ -538,6 +543,11 @@ def _plain(text: str | None, limit: int) -> str | None:
     """Text as one printable line of at most `limit` characters; None when nothing is left."""
     shown = " ".join("".join(ch if ch.isprintable() else " " for ch in text or "").split())
     return (shown if len(shown) <= limit else shown[: limit - 3] + "...") or None
+
+
+def job_name(said: object) -> str | None:
+    """The name an opener gave a job, on one line and cut; None for none (or no text)."""
+    return _plain(said, MAX_JOB) if isinstance(said, str) else None
 
 
 def _task_line(task: str | None) -> str | None:
@@ -577,7 +587,7 @@ def who_line(
     facts = "; ".join(
         part for part in (where, status, f"task: {quoted(shown)}" if shown else None) if part
     )
-    return f"- {name} ({role} role): " + (f"{can}. {facts}" if can else facts)
+    return f"- {title_of(name)} ({title_of(role)} role): " + (f"{can}. {facts}" if can else facts)
 
 
 def discuss_schema(agents=()) -> dict:
@@ -1142,12 +1152,20 @@ WRITE_TOOLS = frozenset({"write_file", "edit_file"})
 
 
 def parse_arguments(raw: str) -> dict:
-    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error."""
+    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error, which
+    says where broken JSON breaks."""
     if not raw.strip():
         return {}
     try:
         value = json.loads(raw)
-    except ValueError:
+    except json.JSONDecodeError as exc:
+        # (7 characters, one fewer than the shortest secret: `raw.MIN_SECRET`)
+        near = json.dumps(raw[max(0, exc.pos - 4) : exc.pos + 3], ensure_ascii=False)
+        where = f"{exc.msg} at character {exc.pos + 1} of {len(raw)}, near"
+        if exc.pos >= len(raw.rstrip()):
+            where = "it ends too early, after"
+        raise ToolError(f"arguments must be a JSON object: {where} {near}") from None
+    except ValueError:  # (a number too long to read)
         value = None
     if not isinstance(value, dict):
         raise ToolError("arguments must be a JSON object")

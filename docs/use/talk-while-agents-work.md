@@ -205,7 +205,7 @@ What a **Native** Orchestrator does with a long command, by its CLI:
 A command Codex starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
 that may keep running in a chat, and is listed under **Previews** too, with **Stop**. If an answer is at work when the
 command ends, that answer reads the result, and no new one starts. A command that you, the Orchestrator, **Stop everything**
-or the end of KOLONİ stopped starts no answer. If KOLONİ itself stops the answer (its token limit, say), it stops the
+or the end of KOLONİ stopped starts no answer. At its next start KOLONİ says in the chat which command its end cut off, and the next answer is told so too. If KOLONİ itself stops the answer (its token limit, say), it stops the
 command too, and its watch of GitHub's checks.
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
@@ -268,6 +268,7 @@ data, with secrets masked.
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
 | **agree_first** | Puts its plan on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
 | **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
+| **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |

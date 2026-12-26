@@ -19,7 +19,8 @@ never stepped down.
 
 *A CLI's Limits tab.*
 
-On the Usage page, **Plan limits** marks this share with a line on the plan's bar. Past it, the bar turns orange.
+On the Usage page a line on the plan's jar marks this share. The jar shows what is **left**, so 80% of the plan is the line
+at 20% left. With the honey under it, the jar says "Picks go one tier lower".
 
 ## An API key
 

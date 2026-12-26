@@ -23,7 +23,7 @@ from app import levels
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import unshown_of, with_secrets
+from app.agent.judge_mixin import by_now, unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
 from app.db.judge_models import PICK, JudgedRead
@@ -377,7 +377,8 @@ def _named_file(root: Path, command: str, cwd: str) -> tuple[Path | None, bool]:
     package.json), its full path - the first that is a file in `root` -, and whether it is all
     of what the line runs (`_Files.exact`). (None, False): none found - and, never looked up, where
     `cwd` or the name is a share's or a device's (`far_or_device`: a share would be dialled)."""
-    words = [word.strip("'\"") for word in _words(command)]
+    # (`node x.js; npm test`: the `;` touches the name)
+    words = [word.rstrip(";").strip("'\"") for word in _words(command)]
     words = words[1:] if words[:1] in (["&"], ["."]) else words  # (PowerShell's call)
     names, exact = _files(words) if words else _NONE
     if any(map(far_or_device, [cwd, *names])):
@@ -1081,7 +1082,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         only reads, is ordinary or the user's own test command, and where git
         tracks no link here that leads away (`_risk_links`)."""
         unread: list[tuple[str, str]] = []
-        below, harm, reads = await asyncio.to_thread(_first_look, command, cwd, root, known, unread)
+        # (the git tool's commit without its message, which names nothing git touches; a file it
+        # stages by its own name, whose links are followed)
+        stage = risk_judge.tool_stage(command) if tool else ""
+        read = stage if stage.startswith("git commit ") else command
+        below, harm, reads = await asyncio.to_thread(_first_look, read, cwd, root, known, unread)
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1091,7 +1096,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
             off = {"kind": "risk", "verdict": "off", "why": why, "model": ""}
             return {**off, "looked": False, **_facts_of(facts)} if must else None
-        read = command_facts.read_cut(command)
+        read = command_facts.read_cut(read)
         links, led, pin = await asyncio.to_thread(
             _looked, "links", unread, ("", "", ""), self._risk_links, ctx, read, cwd, root, known
         )
@@ -1362,11 +1367,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`held`: `on_disk`, `leads_at`): the gate holds it to that as it runs
         (`command_runner._gate_open`). `listed`: a line judged only for the links git tracks,
         which runs where there is no judge model, as with the judge off."""
+        by = await asyncio.to_thread(by_now, ctx, self._copy_of(ctx), seen.root, seen.cwd)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
             said, digest, _leave = self._words_read(session, ctx, project)
-            full = (*key, digest) if key else None
+            full = (*key, digest, by) if key else None  # (`by`: its branch may have changed)
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None
             if isinstance(found, dict):
@@ -1389,7 +1395,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             {
                 "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
                 "where": raw.hidden(cwd) if cwd else "not known",
-                "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+                "by": by,
                 **({"links": raw.hidden(seen.links[:most])} if seen.links else {}),
                 **({"leads": raw.hidden(seen.leads[:most])} if seen.leads else {}),
                 **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),

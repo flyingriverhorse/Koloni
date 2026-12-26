@@ -20,7 +20,11 @@ needs them. Start with the smallest way that fits: each extra agent means more m
 
 Say the order in your message: "a spec first, then the build, then a review". To keep it for every message, write it in
 the project's `AGENTS.md` or in your preferences ([Memory](../memory.md)), for example "before a change, have the Spec
-writer write a spec for me to approve". The Orchestrator reads both each time.
+writer write a spec for me to approve". The Orchestrator reads both each time, but a cheap model may not keep to it.
+
+To make sure that other agents do the changes, take the tools for it from the Orchestrator: on the Agents page, on its
+**Tools** tab, untick **Write files**, **Edit files** and **Diagram pictures**. A command can change files too: untick
+**Run commands** as well if nothing may slip through ([What a role may do](roles.md#what-a-role-may-do)).
 
 A role you never want opened: switch it off on the Agents page ([Roles](roles.md#the-roles)).
 
@@ -38,8 +42,8 @@ engineer discuss it. Nothing changes. Set its token limit first.
 
 **"Make this function faster, and keep the fastest version."** `/evolve make this function faster`. Set a **Measure
 command** first ([Project page](../use/project-page.md#tests-and-git)): the last line it prints is a score from 0 to 100.
-Without one, Evolve runs a single round. It stops at a score of 80 or after four rounds. That can be a dozen agents or more, the most
-expensive way on this page ([Example](../examples/candidates.md)).
+Without one, Evolve runs a single round. After each round the Orchestrator looks at the scores and goes on or takes the best;
+four rounds is the most, unless you set another number. That can be a dozen agents or more, the most expensive way on this page ([Example](../examples/candidates.md)).
 
 **"Update the dependencies, tidy the docs, and add tests to the parser - I'm going out."** Say it as it is and go. Leave
 KOLONİ running ([Example](../examples/long-job.md)).

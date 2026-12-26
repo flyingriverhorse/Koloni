@@ -26,7 +26,7 @@ function PastRecord({ record, onRestore }: { record: MemoryRecord; onRestore: (i
   )
 }
 
-/** The last decisions, and what was removed or replaced: in the place of the comb while it is looked at. */
+/** The last decisions, and what was removed or replaced: in the place of the hive while it is looked at. */
 export function History({
   memory,
   onRestore,
@@ -46,7 +46,7 @@ export function History({
       <div className="memory-head">
         <h3>History</h3>
         <button type="button" className="btn btn-small" autoFocus onClick={onBack}>
-          Back to the comb
+          Back to the hive
         </button>
       </div>
       <p className="muted memory-hint">

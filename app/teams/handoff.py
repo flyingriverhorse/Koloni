@@ -32,7 +32,7 @@ from app.judge import injection
 from app.llm.model_native import CLAUDE_WRITES
 from app.llm.told_changes import on_record
 from app.teams.record import TURNED_DOWN
-from app.teams.roles import shown_name
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import in_trees
@@ -388,7 +388,7 @@ def block(session: Session, root: str, agent: Agent, title: str) -> str:
     it ended. At most BLOCK characters; cut with a pointer to the report itself."""
     told = parse(agent.report, failed=agent.status != "completed")
     at = agent.ended_at or agent.created_at
-    name = shown_name(agent.name)
+    name = title_of(agent.name)
     parts = [f"done: {quoted(_cut(told.done))}" if told.done else "done: not said"]
     if files := _files(session, root, agent):
         parts.append("files: " + ", ".join(files))
@@ -455,7 +455,7 @@ def earlier_on(
         at = agent.ended_at or agent.created_at
         tried += [
             f"- Tried: {quoted(done)} — did not work: {reason} "
-            f"({quoted(shown_name(agent.name))}, {at:%d %b %H:%M})"
+            f"({quoted(title_of(agent.name))}, {at:%d %b %H:%M})"
             for reason in why.get(agent.id, ())
         ]
     return injection.noted(

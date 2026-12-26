@@ -63,7 +63,7 @@ function listsOf(state: ConvState): Lists {
       .flatMap(one =>
         shows.filter(call => call.run_id === one.id && call.status === 'succeeded').sort((a, b) => a.seq - b.seq),
       )
-    const steps = stepsOf(mine.findLast(call => stepsOf(call)))
+    const steps = stepsOf(mine.at(-1)) // (the newest, where it is of one step too: K66)
     if (steps) lists.set(mine[0].id, { steps, runIds: answers.map(one => one.id), ...lookOf(state, steps, answers) })
   }
   const hidden = new Set(shows.map(call => call.id).filter(id => !lists.has(id)))

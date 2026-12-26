@@ -268,7 +268,7 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
         if asked is not None:
             raise ValueError(
                 f"the {title_of(role.name)} role runs on the conversation's model: that is "
-                "the user's rule"
+                "the user's rule. Leave tier out."
             )
         return None
     allowed = tier_range(role)
@@ -280,11 +280,11 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
     if role.tier:
         raise ValueError(
             f"the {title_of(role.name)} role always runs on the {role.tier} tier: that is "
-            "the user's rule"
+            "the user's rule. Leave tier out."
         )
     raise ValueError(
-        f"the {title_of(role.name)} role may be given {allowed[0]} to {allowed[-1]}: that is "
-        "the user's rule"
+        f"the {title_of(role.name)} role may be given {allowed[0]} to {allowed[-1]}: "
+        f"choose one of {', '.join(allowed)}, or leave tier out."
     )
 
 
@@ -773,17 +773,18 @@ def choose(entries: list[Entry], provider: str, model: str | None) -> tuple[Entr
 def settled(
     entries: list[Entry], provider: str | None, model: str | None, tier: str | None
 ) -> tuple[str | None, str | None, str | None]:
-    """spawn_agent's words of a model made one pick, where it was given more or less than a
-    provider with its model: the more exact word holds, and nothing is refused for the other.
-    Returns the provider, the model, and what was taken as its opener is told it (None: just what
+    """What spawn_agent is given of a model made one pick: the more exact word holds - a model
+    before a tier, a tier within the provider named - and nothing is refused for the other.
+    Returns the provider, the model, and what was taken, as its opener is told it (None: just what
     it named). ValueError: no provider of `entries` has the model."""
     if model is not None and provider is None:
         entry = next((e for e in entries if e.allows(model)), None)
         if entry is None:
             names = ", ".join(quoted(name) for e in entries for name in e.selectable())
-            can = f"You can choose: {names}" if names else "You can choose none"
-            raise ValueError(f"there is no model named {model} to choose. {can}.")
-        return entry.name, model, f"{model} was taken from {entry.name}."
+            can = f"You can choose: {names}." if names else "Leave provider and model out."
+            raise ValueError(f"there is no model named {model} to choose. {can}")
+        aside = f", not tier {tier}" if tier else ""
+        return entry.name, model, f"{model} was taken from {entry.name}{aside}."
     if tier is None or provider is None:
         return provider, model, None
     if model is not None:
@@ -793,7 +794,7 @@ def settled(
     places = dict(entry.places)
     names = [name for name, of in entry.tiers if of == tier]
     if not names:
-        return provider, None, f"{entry.name} has no {tier} model: its default was taken."
+        return provider, None, f"{entry.name} has no {tier} model: the tier was left aside."
     first = min(names, key=lambda name: places.get(name, len(places)))
     return provider, first, f"{entry.name}'s {tier} model was taken: {first}."
 

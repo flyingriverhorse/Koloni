@@ -574,6 +574,33 @@ def test_a_file_with_a_change_of_its_own_and_one_not_known_whose_is_counted_once
         )
 
 
+def test_what_is_known_to_be_its_own_in_a_file_is_said_apart_from_what_was_only_seen(factory):
+    def change(path, origin, before, after):
+        return FileChange(
+            run_id="r",
+            agent_id="t",
+            path=path,
+            kind="modify",
+            before_content=before,
+            after_content=after,
+            after_sha=after,
+            status="applied",
+            origin=origin,
+        )
+
+    with factory() as s:
+        s.add_all(
+            [change("a.py", "cli_told", "1\n", "2\n3\n"), change("a.py", "cli", "2\n3\n", "2\n")]
+            + [change("b.py", "cli", "", "3\n"), change("c.py", "cli_told", "", "4\n")]
+        )
+        s.commit()
+        assert ledger.of_turn(s, "r") == (
+            f'{ledger.HEAD}\n- files changed: "a.py" (+2 -1 its own, and +0 -1 only seen to change, '
+            "maybe the user's own save), \"b.py\" (+1 -0; only seen to change, maybe the user's own "
+            'save), "c.py" (+1 -0)'
+        )
+
+
 def test_a_change_two_clis_saw_is_nobodys_last_on_its_file_and_hides_no_older_one(factory):
     """The rule of the record (`told_changes.apart`), a turn at a time: the pair names nobody; the
     same text in another turn is that turn's own."""

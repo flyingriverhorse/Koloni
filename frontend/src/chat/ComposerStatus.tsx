@@ -4,8 +4,13 @@ import { LiveFacts } from '../agents/LiveFacts'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatStatus, statusOf } from './statusLine'
 
+/** While the chat chosen is read: here, and in its empty box. */
+export const OPENING = 'Opening the chat…'
+
 interface Props {
   conv: ConvState | null
+  /** The chat chosen is still on its way: said, and the model shown is not to be pressed. */
+  opening?: boolean
   /** The closed chat's small box: no line. */
   compact: boolean
   running: boolean
@@ -19,13 +24,13 @@ interface Props {
  * for how long, the tokens written and the tier, with Stop; or that it waits for your answer; and how many messages are
  * queued. Its clock ticks every second, so it is no live region: a screen reader reads it when it comes to it.
  */
-export function ComposerStatus({ conv, compact, running, onStop, model }: Props) {
+export function ComposerStatus({ conv, opening = false, compact, running, onStop, model }: Props) {
   if (compact) return null
   const status = statusOf(conv)
   return (
-    <div className={`composer-status composer-status-${status.tone}`}>
-      <span className="composer-status-dot" aria-hidden />
-      <Said status={status} />
+    <div className={`composer-status composer-status-${status.tone}`} inert={opening}>
+      {!opening && <span className="composer-status-dot" aria-hidden />}
+      {opening ? <span className="composer-status-what">{OPENING}</span> : <Said status={status} />}
       {status.queued > 0 && <span className="composer-status-queued"> · {status.queued} queued</span>}
       {/* (In every tone, in one place: a model's window open as a turn starts stays open, and /model always finds it.) */}
       {model}

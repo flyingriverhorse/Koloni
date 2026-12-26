@@ -6,7 +6,7 @@ and what it has left. Click a card to open its window.
 
 ![The Models page: a card each for Local, Claude Code, Codex and an API key, the two CLIs with what is left of the week's plan; Add a provider; and the Strongest, Balanced and Fast tiers with their models](../images/models.png)
 
-*The Models page with one provider, a model server on this machine.*
+*The Models page: a card for each provider, and the three tiers under them.*
 
 ## Which way do I add my model?
 
@@ -105,7 +105,10 @@ Codex and Claude Code tell KOLONİ which models they have, with no model request
 - **●** means the CLI lists the model, **!** "not offered by the provider now" that it does not. A listed model may still
   not run on your account: only a request to it shows that. When Codex refuses one so, KOLONİ switches it off
   ("Not on your plan"), the agent goes to the next model of its list or tier, and no other agent begins with it.
-  **Check** lets it be tried again, on every provider of that account.
+  A plan under **Plan first** goes to the next strongest model too, and to the chat's own where none is left.
+  After a day it may be tried again, or as soon as you press **Check**, on every provider of that account.
+  Two things stay yours: an agent opened on a provider or a model you or the Orchestrator named goes only to that
+  provider's other models of the tier, and the model you picked for a chat is asked each time.
 - An alias shows the model it runs today: `opus → claude-opus-5-5`.
 - A row with no note of yours takes the CLI's own description, and says so ("Codex's own list, read 10 Dec").
 - **Thinking** shows the levels the CLI gives. A run sends the nearest level the model takes.
@@ -152,7 +155,7 @@ on the [Agents page](../agents/roles.md).
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the card and the top bar show how much of the plan is used. **Read now** on the
+For Claude Code, Codex, agy and Copilot, the card and the top bar show how much of the plan is left. **Read now** on the
 card reads it again; for Claude Code that is one short request. See [Plan meters](../money/usage.md#plan-meters).
 
 !!! warning "A used-up plan with credits goes on spending"

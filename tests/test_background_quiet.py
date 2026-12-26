@@ -339,8 +339,12 @@ def test_a_failure_inside_the_watch_does_not_end_the_turn(
     assert said_in(model.calls_of["Lead"][-1], "ended (succeeded)") == 1
 
 
-def test_a_watch_is_not_armed_again_once_its_turns_door_is_shut(make_client, wait_run, project_dir):
+def test_a_watch_is_not_armed_again_once_its_turns_door_is_shut(
+    make_client, wait_run, project_dir, monkeypatch
+):
     """Its turn ending (`_shut_door`) as a note is sent: no watch more, whatever comes."""
+    # (no note before the door is shut, however slow the machine: one more would be armed)
+    monkeypatch.setattr(at_work_mixin, "MINUTE", 600.0)
     more, end = Gate(), Gate()
     executor = ScriptedExecutor([Script(["a\n"], later=[(more, "b\n")], hold=end)])
     words = [text(f"heard {n}") for n in range(4)]
@@ -349,6 +353,7 @@ def test_a_watch_is_not_armed_again_once_its_turns_door_is_shut(make_client, wai
     cid, run_id = begin(client, project_dir, mode="full_auto")
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["running"])
     runner._door_shut.add(run_id)  # (as its turn's end would)
+    monkeypatch.setattr(at_work_mixin, "MINUTE", MINUTE)
     wait_for(lambda: notes(client, run_id))
     wait_for(lambda: not runner._quiet)  # (its spell over, and none armed after it)
     more.release()

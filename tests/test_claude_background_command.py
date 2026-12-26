@@ -9,6 +9,7 @@ import shutil
 import tempfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -183,9 +184,12 @@ def test_a_cli_that_says_nothing_of_a_background_command_ends_as_before(
     assert [c["status"] for c in snap["commands"]] == ["exited"]
 
 
+@pytest.mark.parametrize("by_itself", [False, True])
 def test_you_can_write_and_stop_while_a_command_in_the_background_holds_the_answer(
-    claude_app, wait_run, project_dir
+    claude_app, wait_run, project_dir, by_itself
 ):
+    # (measured: one it cuts off as its input closes, it says to have failed)
+    over = command_over() if by_itself else command_over("failed", "failed with exit code 1")
     client, provider, _ = claude_app(
         [
             SERVE,
@@ -198,11 +202,7 @@ def test_you_can_write_and_stop_while_a_command_in_the_background_holds_the_answ
             {"hang": True},
         ],
         version="2.1.358",
-        # (measured: one it cuts off as its input closes, it says to have failed)
-        on_interrupt=[
-            {"type": "system", **one["system"]}
-            for one in command_over("failed", "failed with exit code 1")
-        ],
+        on_interrupt=[{"type": "system", **one["system"]} for one in over],
     )
     cid, run_id = started(client, project_dir, provider)
     until(client, cid, lambda s: "The server runs." in said_of(s), 20)
@@ -212,8 +212,37 @@ def test_you_can_write_and_stop_while_a_command_in_the_background_holds_the_answ
     assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "cancelled"
-    assert snap["commands"][0]["status"] == "unknown"
+    (command,) = snap["commands"]
+    (call,) = [one for one in snap["tool_calls"] if one["name"] == "run_command"]
+    if by_itself:  # (over before the Stop, and said after it)
+        assert (command["status"], command["exit_code"]) == ("exited", 0)
+        assert call["status"] == "succeeded"
+    else:
+        assert command["status"] == "killed"
+        assert (call["status"], call["result"]) == ("interrupted", "stopped by the user")
     assert snap["runs"][0]["input_tokens"] == 400  # (of its two turns that ended)
+
+
+def test_a_cli_cut_off_with_no_stop_on_record_names_nobody(claude_app):
+    client, _provider, _ = claude_app([])
+    ctx = SimpleNamespace(run_id="r", agent_id="a")
+    assert client.app.state.runner._cut_off_by(ctx) == "its CLI was stopped"
+
+
+def test_a_command_in_the_background_says_koloni_closed_where_that_ended_it(
+    claude_app, project_dir
+):
+    client, provider, _ = claude_app(
+        [SERVE, *in_background(), {"say": "The server runs."}, FIRST, {"hang": True}],
+        version="2.1.358",
+    )
+    cid, _run_id = started(client, project_dir, provider)
+    until(client, cid, lambda s: "The server runs." in said_of(s), 20)
+    client.portal.call(client.app.state.runner.shutdown)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [one["status"] for one in snap["commands"]] == ["killed"]
+    (call,) = [one for one in snap["tool_calls"] if one["name"] == "run_command"]
+    assert call["result"] == "KOLONİ closed while it ran"
 
 
 def test_you_can_write_while_a_sub_agent_of_its_own_works_in_the_background(

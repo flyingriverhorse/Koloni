@@ -43,8 +43,10 @@ from app.teams.discussion import (
 from app.teams.roles import (
     closed,
     effective_tools,
+    find_role,
     list_roles,
     named_role,
+    on_record_as,
     title_of,
 )
 from app.teams.team import Would, would_run
@@ -87,7 +89,7 @@ class DiscussionsMixin:
                     (
                         p.round,
                         p.kind,
-                        names.get(p.agent_id, "You") if p.agent_id else "You",
+                        title_of(names.get(p.agent_id, "You")) if p.agent_id else "You",
                         p.content,
                     )
                     for p in posts
@@ -99,7 +101,7 @@ class DiscussionsMixin:
         """What a speaker reads when its turn comes: the topic and all that was said."""
         talk, members, said = self._posts(ctx.discussion or "")
         others = [
-            self._ctxs[agent_id].name
+            title_of(self._ctxs[agent_id].name)
             for agent_id in members
             if agent_id != ctx.agent_id and agent_id in self._ctxs
         ]
@@ -197,6 +199,9 @@ class DiscussionsMixin:
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
             for name in invited:
+                # (an agent or a role of the user's own by that title first: as `named_role`)
+                if name.casefold() not in here and find_role(session, name) is None:
+                    name = on_record_as(name)
                 if name.casefold() == ctx.name.casefold():
                     raise ToolError("leave yourself out of `with`: you take part yourself")
                 known = here.get(name.casefold())
@@ -324,7 +329,7 @@ class DiscussionsMixin:
             # sub-agents before long.
             self._discuss_later.setdefault(known.agent_id, set()).add(ctx.agent_id)
             raise ToolError(
-                f"{known.name} cannot join now: only an agent that has finished "
+                f"{title_of(known.name)} cannot join now: only an agent that has finished "
                 "or is waiting can. You are told when it is waiting."
             )
 
@@ -340,7 +345,7 @@ class DiscussionsMixin:
         """`_discuss`: the role a new member is invited in - one there is, and may be opened."""
         role = named_role(session, name)
         if role is None:
-            agents = ", ".join(c.name for c in here.values() if c is not ctx)
+            agents = ", ".join(title_of(c.name) for c in here.values() if c is not ctx)
             raise ToolError(
                 f"{name} is neither an agent of this turn nor a role. "
                 f"Agents: {agents or 'none yet'}. Roles: {role_names}."
@@ -532,7 +537,7 @@ class DiscussionsMixin:
         for member, new in members:
             if member is ctx:
                 continue  # it gets the same as the result of its call
-            self._send(ctx, member, kept, delivered=True)
+            self._send(ctx, member, kept, delivered=True, by_koloni=True)
             if new and member.agent_id in left:
                 # Opened for the discussion and dropped out of it: that is not "done".
                 self._set_agent(

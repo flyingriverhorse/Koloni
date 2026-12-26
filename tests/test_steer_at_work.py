@@ -35,7 +35,9 @@ QUOTED = '"use blue"'
 ECHOES = "2.1.332"  # (C2: the stand-in Claude Code's version, from which it echoes a line)
 
 
-LEADS = AGENT_STEERED.format(message='Message from Lead (the agent you work for):\n\n"use blue"')
+LEADS = AGENT_STEERED.format(
+    message='Message from Orchestrator (the agent you work for):\n\n"use blue"'
+)
 
 
 def at_work(client, cid, name="Coder"):

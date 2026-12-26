@@ -8,6 +8,7 @@ answer (`verdict`), the ordinary lines it is never asked of (`ordinary`), the fa
 adds (`look_facts`: a line cut, words that read like orders) and what an agent is told of a refusal
 (`REFUSED`). The gate is `app.agent.risk_judge_mixin.RiskJudgeMixin`."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -282,6 +283,16 @@ LEADS_RISKY = (
 TOOL_CALL = " This is a tool call of the agent's, not a shell command: judge what it would do."
 
 
+# Said only where a program is shown (K50): "never overwriting a file that was there before" alone
+# made a project's own pack or build script risky for writing its output again.
+PROGRAM_SHOWN = (
+    " Where the program is shown, judge what it does, not that an agent wrote it. One that makes "
+    "its own output again (a build, a pack, generated files), over the old one too, is ordinary "
+    "work; one that empties, overwrites or deletes the user's own work, or does any other harm "
+    "above, is RISKY."
+)
+
+
 # What KOLONİ found on its own look at a line (`command_facts.line_facts`, and the gate's own: a
 # sub-agent's copy, a branch, a CLI's reason, orders, a line cut) - shown in their block before the
 # command, each fact's one sentence of guidance said after `_HARM_ENDS` only with its fact (as
@@ -504,6 +515,8 @@ def prompt(
         asked = asked.replace(_HARM_ENDS, _HARM_ENDS + LEADS_RISKY, 1)
     if "tool" in command:  # (a file tool's call in the command's place - a command's is as it was)
         asked = asked.replace(_HARM_ENDS, _HARM_ENDS + TOOL_CALL, 1)
+    if program is not None:
+        asked = asked.replace(_HARM_ENDS, _HARM_ENDS + PROGRAM_SHOWN, 1)
     # ("facts": [kind, sentence] pairs - their block, never in the command's JSON)
     facts = command.get("facts") or ()
     told = "".join(GUIDANCE[kind] for kind in GUIDANCE if any(one[0] == kind for one in facts))
@@ -610,6 +623,7 @@ def sent(name: str, arguments: str, row: str | None = None) -> str:
 
 _SAYS_RISKY = re.compile(r'"verdict"\s*:\s*"risky"')
 _SAYS_FINE = re.compile(r'"verdict"\s*:\s*"fine"')
+_SAYS_WHY = re.compile(r'"why"\s*:\s*("(?:[^"\\]|\\.)*")')
 
 
 def verdict(answer: str) -> dict | None:
@@ -621,14 +635,23 @@ def verdict(answer: str) -> dict | None:
     got = whole_object(answer)
     if got is None and _SAYS_RISKY.search(answer) and not _SAYS_FINE.search(answer):
         # (B3 of the s3a fix round: words around it - "Here is my verdict: {...}" - are no reason
-        # to run a line its judge plainly called risky)
-        return {"verdict": "risky", "why": ""}
+        # to run a line its judge plainly called risky; its sentence is for the user's eyes alone)
+        got = {"verdict": "risky", "why": _why_said(answer)}
     if got is None or got.get("verdict") not in VERDICTS:
         return None
     # (masked before the cut: a secret cut in half would no longer be known to hide)
     why = masked(str(got.get("why") or ""))[:WHY_CHARS]
     work = {"work": got["work"]} if got.get("work") in VERDICTS else {}
     return {"verdict": got["verdict"], "why": why, **work}
+
+
+def _why_said(answer: str) -> str:
+    """The last "why" that can be read in an answer that is no JSON object alone; "" for none."""
+    why = ""  # (words before the verdict may quote a "why" of a program's)
+    for found in _SAYS_WHY.finditer(answer):
+        with contextlib.suppress(ValueError):
+            why = json.loads(found[1], strict=False).strip() or why
+    return why
 
 
 def ordinary(
@@ -649,6 +672,7 @@ def ordinary(
     a `conftest.py`, an eslint or mypy setting that names a plugin, `build.rs`, a cargo runner, a
     git hook - and run it with no judge where an agent wrote it (what a program imports is never
     looked at); look at those too if one is seen used so."""
+    command = _message_read(command)
     if (
         len(command) > MOST_COMMAND_CHARS
         or not is_plain(_letters_read(command))
@@ -684,6 +708,23 @@ def ordinary(
         else not _OUT.search(word)
         for word in rest[verbs is not None :]
     ) and (not by_path or own_python(words[0], here))
+
+
+# A `git commit` of messages and these options alone, each message in double quotes: every shell a
+# line may run in (PowerShell, sh, cmd.exe) reads its quotes so. Not one in single quotes (none to
+# cmd.exe), with a `\` in it (sh: `\"` closes nothing) or with no space (PowerShell hands that on
+# unquoted, and a `git.cmd` would be read again).
+_COMMIT = re.compile(
+    r'git commit(?: (?:-m "(?=[^"]* )[^"\\]*"|-[sqv]|--signoff|--quiet|--verbose))+'
+)
+
+
+def _message_read(line: str) -> str:
+    """A line for `ordinary`: `()[]{}&|;<>#?*~@` in a commit's message (`_COMMIT`) as `_` -
+    text to every shell there. `$`, a backtick, `%`, `!` and `^` stay as they are."""
+    if not _COMMIT.fullmatch(line.strip(" \r\n")):
+        return line
+    return re.sub(r' -m "[^"]*"', lambda said: re.sub(r"[()\[\]{}&|;<>#?*~@]", "_", said[0]), line)
 
 
 def _letters_read(line: str) -> str:
@@ -732,9 +773,9 @@ _TOOL_STAGES = (
 
 def tool_stage(line: str) -> str:
     """A line KOLONİ's git tool wrote (`shlex.join`; never an agent's own) that stages or unstages
-    files with none named like a secret, as KOLONİ's look at its words reads it: a mark in a name
-    (`[id].tsx`, `a&b.txt`) is `_` there - no shell reads the line, git is handed the files by
-    name. Such a line is ordinary whatever those names hold. "": any other."""
+    files with none named like a secret, or commits, as KOLONİ's look at its words reads it: a mark
+    in a name (`[id].tsx`, `a&b.txt`) is `_` there, a message the word "message" - no shell reads
+    the line, git is handed its words. Such a line is ordinary whatever they hold. "": any other."""
     try:
         words = shlex.split(line)
     except ValueError:  # (a line cut for its length: it is judged, told so)
@@ -743,6 +784,8 @@ def tool_stage(line: str) -> str:
         paths = words[len(begins) :]
         if words[: len(begins)] == begins and not any(map(_secret_to_stage, paths)):
             return shlex.join([*begins, *(_marks_out(path) for path in paths)])
+    if words[:-1] in (["git", "commit", "-m"], ["git", "commit", "--signoff", "-m"]):
+        return shlex.join([*words[:-1], "message"])
     return ""
 
 

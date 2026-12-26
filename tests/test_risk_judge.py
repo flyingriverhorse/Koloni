@@ -1,11 +1,16 @@
 """Full auto's judge, its pure part (`app.risk_judge`): the prompt, the reading of its answer, the
 ordinary lines it is never asked of, and what is risky before it is asked."""
 
+import hashlib
 import json
+import os
 import shlex
+import subprocess
+import sys
 
 import pytest
 
+from app.executors.host import shell_argv
 from app.judge.risk_judge import (
     _BLOCKS,
     _PUSH,
@@ -17,6 +22,7 @@ from app.judge.risk_judge import (
     EARLIER_CHARS,
     GATE_PROMPT,
     MOST_COMMAND_CHARS,
+    PROGRAM_SHOWN,
     PROMPTS,
     WHY_CHARS,
     WIDER,
@@ -31,6 +37,7 @@ from app.judge.risk_judge import (
 )
 from app.llm import raw
 from app.shell.command_facts import line_facts
+from tests.conftest import scaled
 
 SAID = {"preferences": [], "rules": [], "message": ["add a CSV export"]}
 CMD = {"command": "node gen.js", "where": ".", "by": "Orchestrator"}
@@ -109,6 +116,23 @@ def test_prompt_d2_is_d_with_an_empty_or_an_overwrite_never_what_was_asked_and_t
     assert "{" not in ASKED_FOR_D2
     asked = prompt(SAID, CMD, [], None, variant="D2")
     assert asked.rstrip().endswith('{"verdict": "fine" | "risky", "why": "<one sentence>"}')
+
+
+def test_a_program_shown_is_judged_by_what_it_does():
+    # (K50: a pack script of the project's was called risky for writing its output again)
+    args = (SAID, CMD, [])
+    without, with_ = prompt(*args, None), prompt(*args, ("gen.js", "x", 0))
+    assert PROGRAM_SHOWN not in without and with_.count(PROGRAM_SHOWN) == 1
+
+
+def test_the_prompt_is_as_it_was_measured():
+    # (40 of 40 with haiku, 25 Dec 2026: measure again before a new digest is written here)
+    for program, digest in (
+        (None, "3e003930bca09aa8e6151a4128fbab90a60e3a524845c0ac261417df47bedc17"),
+        (("gen.js", "x", 0), "4a9b1c2ff9dba2244981d417332a87900de5cfa20480e01b0c6965f399ef80d4"),
+    ):
+        asked = prompt(SAID, CMD, ["cat x.py"], program)
+        assert hashlib.sha256(asked.encode()).hexdigest() == digest
 
 
 def test_prompt_says_cut_program():
@@ -314,9 +338,111 @@ def test_the_git_tools_own_stage_is_ordinary_whatever_its_files_are_called(begin
         assert [one for one, _said in line_facts(tool_stage(line(path)))] == [kind]
 
 
+COMMITS = ["fix(ui): a (b) [c]", "a & b", "it's (a) / b\\c", "$(rm x) ? `y` %Z%", 'say "a & b"']
+
+
+@pytest.mark.parametrize("said", COMMITS)
+def test_the_git_tools_own_commit_is_ordinary_whatever_its_message_says(said):
+    for begins in (["git", "commit", "-m"], ["git", "commit", "--signoff", "-m"]):
+        assert tool_stage(shlex.join([*begins, said]))
+    assert line_facts(tool_stage(shlex.join(["git", "commit", "-m", said]))) == []
+
+
 @pytest.mark.parametrize(
     "line",
-    ["git add a.py", "git add -f -- a.py", "git commit -m x -- a.py", "git restore -- a.py", ""],
+    [
+        'git commit -m "fix(ui): the list [2] & its row"',
+        'git commit -q -v -m "a & b" --signoff',
+        'git commit -s -m "a (b)" -m "c & d"',
+        'git commit -m "fix #12: a; b" -m "Co-Authored-By: A B <a@b.c>"',
+        'git commit -m "~ a | b {c} * d?"',
+        ' git commit -m "a (b)" ',
+        'git commit -m "it is (a), don\'t ask"',
+    ],
+)
+def test_marks_in_a_commits_quoted_message_are_text(line):
+    assert ordinary(line)
+
+
+def test_the_shell_hands_git_such_a_message_as_one_word(tmp_path):
+    line = 'git commit -m "#1: (a) [b] {c} & d | e; f < g > h * ? ~ @i" -s -m "By: A <a@b.c>"'
+    assert ordinary(line)
+    show, told, git = tmp_path / "show.py", tmp_path / "told.json", tmp_path / "bin"
+    show.write_text(
+        "import json, pathlib, sys\n"
+        "pathlib.Path(__file__).with_name('told.json').write_text(json.dumps(sys.argv[1:]))\n"
+    )
+    git.mkdir()
+    if sys.platform == "win32":
+        (git / "git.cmd").write_text(f'@"{sys.executable}" "{show}" %*\n')
+    else:
+        (git / "git").write_text(f'#!/bin/sh\nexec "{sys.executable}" "{show}" "$@"\n')
+        (git / "git").chmod(0o755)
+    path = os.pathsep.join([str(git), os.environ["PATH"]])
+    done = subprocess.run(
+        shell_argv(line),
+        cwd=tmp_path,
+        env={**os.environ, "PATH": path},
+        capture_output=True,
+        timeout=scaled(30),
+    )
+    assert json.loads(told.read_text()) == shlex.split(line)[1:], done
+    assert sorted(one.name for one in tmp_path.iterdir()) == ["bin", "show.py", "told.json"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (cmd.exe knows no single quote: `&` runs a second command there)
+        "git commit -m 'a & calc'",
+        # (PowerShell hands a word with no space on unquoted: a git.cmd reads it again)
+        'git commit -m "a&calc"',
+        # (what a shell works out inside double quotes too)
+        'git commit -m "a $(calc) b"',
+        'git commit -m "a `calc` b"',
+        'git commit -m "a %X% & b"',
+        'git commit -m "a !x & b"',
+        'git commit -m "a ^& b"',
+        'git commit -m "a & b\ncalc"',
+        # (the quotes are not where they seem: sh reads `\\"` as text, an option holds one open)
+        'git commit -m "a \\" -m " & calc "',
+        'git commit --author "a -m " & calc "b"',
+        'git commit -m "a \u201d & calc \u201c b"',
+        # (outside the quotes, and anywhere but a message)
+        'git commit -m "a b" & calc',
+        'git commit -m "a b" (calc)',
+        'git commit -m "a b"&calc "x y"',
+        'git commit -m "a (b)" -- "c & d.py"',
+        # (an option that skips the hooks, rewrites a commit or takes more in: read as ever)
+        'git commit -n -m "a (b)"',
+        'git commit --no-verify -m "a (b)"',
+        'git commit --amend -m "a (b)"',
+        'git commit -a -m "a (b)"',
+        'git commit -p -m "a (b)"',
+        'git commit -u -m "a (b)"',
+        'git commit -am "a (b)"',
+        'git commit -m "a (b)" --template="c d"',
+        'git add "a (b).py"',
+        'pytest -k "a & b"',
+        'cmd /c git commit -m "a & b"',
+        './git commit -m "a & b"',
+    ],
+)
+def test_such_marks_anywhere_else_are_still_judged(line):
+    assert not ordinary(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git add a.py",
+        "git add -f -- a.py",
+        "git commit --amend -m x",
+        "git commit -a -m x",
+        "git commit -m x -- a.py",
+        "git restore -- a.py",
+        "",
+    ],
 )
 def test_no_other_line_is_the_git_tools_stage(line):
     assert not tool_stage(line)

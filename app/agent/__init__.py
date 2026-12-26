@@ -60,7 +60,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, card_closed, lead_questions
+from app.agent import candidates_plans, card_closed, lead_questions, on_top
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -102,6 +102,7 @@ from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
     ASKED_OUTSIDE,
+    GIT_BEGAN,
     GIT_JUDGED,
     GIT_ON_BRANCH,
     GIT_UNREAD,
@@ -480,13 +481,6 @@ OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
 OLD_SIDE_TURN = (
     "a side of a comparison does not run since 0.1.12: choose a side, or discard the comparison"
 )
-# A CLI that would plan with tools of its own that act unasked, and cannot be started with
-# them off.
-NO_PLAN_ON = (
-    "{provider} cannot write a plan here: it works with its own tools, which write files and "
-    "run commands without asking, and cannot be started with them off. Choose another model "
-    "for this conversation, give a model the strongest tier, or turn Plan first off."
-)
 # A secret asked for by its variable's name: what the model is told - never its value.
 SECRET_NAME = re.compile(r"[A-Z_][A-Z0-9_]{0,99}")
 # What changes how a program runs, or which program runs - not a secret to be given.
@@ -594,8 +588,8 @@ BRANCH_SPECIAL = (
 # A branch that began from the user's folder as it was (`git.agents_share`): its agents changed
 # what the user had not committed then - the merge, or a pull request, waits for their commit.
 BRANCH_ON_YOURS = (
-    "the agent changed {files} where you had changes not committed when it began: "
-    "commit yours, then Merge - nothing is merged or sent over them"
+    "the agent changed {files} where you had changes not committed when it began: nothing is "
+    "merged or sent over them until you commit yours"
 )
 # ... and where its work changes what the user had not committed when it began - committed since:
 # never merged unasked (an agent that took the snapshot off its branch would take that back) - but
@@ -794,6 +788,7 @@ class AgentRunner(
         self._factory = session_factory
         with session_factory() as session:
             prune_commit_sides(settings.runtime_root, session)
+            on_top.settle(settings.runtime_root, session)
         self.bus = bus
         self.providers = providers
         self._tasks: dict[str, asyncio.Task] = {}
@@ -864,6 +859,9 @@ class AgentRunner(
         # sub-agent id -> the levels its model said it takes (`_run_child`), for a sub-agent
         # asked a level (`_spawn`); None until its model was asked.
         self._took: dict[str, tuple[str, ...] | None] = {}
+        # Sub-agents whose opener named a provider or a model: moved within that provider alone
+        # (`_moved_on`), until their work is over.
+        self._named_there: set[str] = set()
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
@@ -1017,6 +1015,10 @@ class AgentRunner(
         self._saving: dict[str, set[asyncio.Future]] = {}
         # The kept copies (by merge id) a decision is being carried out on right now.
         self._deciding: set[str] = set()
+        # merge id -> when its card was last looked at again, or is to be (`look_again`): one look
+        # at a time, so that a project's way in held by another is a merge's.
+        self._card_looks: dict[str, float] = {}
+        self._card_looking = asyncio.Lock()
         # merge id -> the wait of a live card on the user's word (`card_closed`). shortcut: since
         # K3b-2 no card is waited on (a turn's card is a kept one): always empty; it goes with
         # `card_closed`'s waits.
@@ -1236,6 +1238,7 @@ class AgentRunner(
         try:
             ctx, cid = self._lead_turn(run_id, t)
             self._starts_kept(cid)
+            self._one_round_said(run_id, cid)
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
@@ -1244,12 +1247,8 @@ class AgentRunner(
                 # reads any file.
                 ctx = self._ctxs[ctx.agent_id] = replace(ctx, mcp=())
                 self._set_agent(cid, ctx.agent_id, mcp=[])
-            if (
-                t.planning
-                and getattr(t.model, "native", False)
-                and not (getattr(t.model, "asks", False) or getattr(t.model, "reads", False))
-            ):
-                status, error = "failed", NO_PLAN_ON.format(provider=t.provider.name)
+            if t.planning:
+                ctx, status, error = await self._plan_written(ctx, t)
             else:
                 status, error = await self._attempt(ctx, again=_sends_again(t))
             # (Before its copies go; a Stop meanwhile ends the turn as stopped.)
@@ -1347,31 +1346,7 @@ class AgentRunner(
             # As the table of who uses what says it for the Lead: its tier too - in a To-do
             # task's turn too, which is its chat's.
             would = would_run(session, lead, conversation, tools=t.lead_tools)
-            t.provider, wanted = would.provider, would.model_id
-            # Why its tier's model is not the first: said on its row from the start.
-            # shortcut: the Lead's own move onto a provider paid per token is only shown on the
-            # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
-            moved = would.moved if would.source == "tier" else None
-            # A plan is written by the team guide's strongest model where there is one (one a
-            # pick could open with the plan's tools), else the conversation's own.
-            t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
-            if t.strongest:
-                t.provider = session.get_one(Provider, t.strongest[0].provider_id)
-                wanted, moved = t.strongest[1], stepped
-            t.model = self.providers.client(t.provider, wanted)
-            if (
-                t.planning
-                and getattr(t.model, "native", False)
-                and (
-                    not getattr(t.model, "asks", False)
-                    or getattr(t.model, "looks_by_running", False)
-                )
-            ):
-                # A CLI that cannot ask before its own tools act plans as it speaks in a
-                # discussion: with them off. (One that asks keeps them, and is told no -
-                # but not one that can only look by running commands: Codex.)
-                talker = getattr(t.model, "talker", None)
-                t.model = talker() if talker else t.model
+            wanted, moved = self._lead_model(session, t, would)
             self._slots[run_id] = asyncio.Semaphore(app_settings(session).spawn_max_parallel)
             # The lead of a topic's later turn goes on from the lead before it.
             before = topics.previous_lead(session, run)
@@ -1601,7 +1576,7 @@ class AgentRunner(
                 else set()
             )
             # (Where it is told it is not on it: after where it stopped - one opened from an
-            # earlier turn has no message of its own yet, and `_nudge` would put it last.)
+            # earlier turn has no message of its own yet for `_nudge` to put it after.)
             at = session.scalar(
                 select(Message.id)
                 .where(Message.agent_id == earlier, Message.role == "assistant")
@@ -1612,7 +1587,7 @@ class AgentRunner(
             return
         if "applied" in ways:
             why = (
-                f"its branch {branch} was merged, or sent as a pull request, already"
+                f"its branch {branch} was taken in, or sent as a pull request, already"
                 if mine
                 else f"its work went in from a copy since, not from its branch {branch}"
             )
@@ -1842,7 +1817,8 @@ class AgentRunner(
         said_of_git = NO_GIT
         if copy and copy.branch:
             looks = GIT_UNREAD if ctx.own_check else GIT_JUDGED
-            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks
+            began = GIT_BEGAN if copy.snapshot_sha else ""
+            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks + began
         return (
             "\n\n"
             + IN_A_COPY.format(
@@ -2143,6 +2119,9 @@ class AgentRunner(
                     if merged is not None and change.path not in merged:
                         change.status = "discarded"  # (P2: not in what git took)
                     change.decided_at = now()
+                if (merge.commit or {}).get("state") == on_top.PUT_IN:  # (what its Undo opens)
+                    closed_ids = [one.id for one in changes if one.status == "merged"]
+                    merge.commit = {**(merge.commit or {}), "changes": closed_ids}
             session.commit()
             applied = merge.status == "applied"
             payloads = [("merge.updated", merge_out(merge))] + [
@@ -2568,8 +2547,8 @@ class AgentRunner(
     def _taken_in(self, project_id: str, dirty: list[str]) -> str | None:
         """Where what stands in a branch's way (`dirty`) is another agent's work taken in from
         its copy and not committed: the newest card of the project's that took any of those
-        files in from a copy (not a branch), whose commit is not made - whose, and how to commit
-        it (`TAKEN_IN_FIRST`: with git - no card offers one since 0.2.0). None where none is
+        files in from a copy, or put them in with no commit, and none is made - whose, and how to
+        commit it (`TAKEN_IN_FIRST`: with git - no card offers one since 0.2.0). None where none is
         (the user's own edits). Of the latest `MOST_TAKEN_IN` cards."""
         if not dirty:
             return None
@@ -2586,7 +2565,9 @@ class AgentRunner(
         for merge, name in rows:
             # (In Python: a None put in a JSON column may be stored as JSON null.)
             commit = merge.commit or {}
-            if merge.branch or commit.get("state") == "committed":
+            if commit.get("state") == "committed" or (
+                merge.branch and commit.get("state") != on_top.PUT_IN
+            ):
                 continue
             if files := sorted(
                 {one["path"] for one in merge.files if one.get("state") == "applied"} & set(dirty)
@@ -2618,7 +2599,7 @@ class AgentRunner(
             ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
-            raise _GateRefused(refused_by_rule(judged, command))
+            raise _GateRefused(refused_by_rule(judged, command), judged)
         args = {"command": command, "cwd": "."}
         status, said = await self.commands.run(
             ctx.run_id, ctx.cid, ctx.agent_id, ws, call_id, args, judgement=judged
@@ -2638,6 +2619,8 @@ class AgentRunner(
             )
             if ran is None:
                 return None, "", said, None
+            if ran.status == "refused":  # (what it names moved since it was looked at: K3)
+                raise _GateRefused(said, ran.judged or {})
             return (
                 ran.exit_code if ran.status == "exited" else None,
                 ran.output or "",
@@ -3319,6 +3302,8 @@ class AgentRunner(
             "use_skill",
             "read_attachment",
             "recall_output",
+            "close_role",
+            "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
             raise ToolError(f"{request.name} is not available: {NO_FOLDER}")
@@ -3328,7 +3313,7 @@ class AgentRunner(
                 "it again, in smaller parts if it was long"
             )
         args = parse_arguments(request.arguments)
-        self._review_refuses(ctx, request.name)  # (a plan's candidate only reads)
+        self._review_refuses(ctx, request.name, args)  # (a plan's candidate only reads)
         # The turn's canary, looked for before anything is asked or run. (Its output is not
         # looked at: reading the environment is no sending out, and the key is hidden there as any
         # secret is.)

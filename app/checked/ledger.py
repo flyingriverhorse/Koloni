@@ -139,7 +139,7 @@ def not_known_whose(session: Session, run_id: str) -> set[str]:
 
 
 # On a file KOLONİ only saw change (`_only_seen`), beside its counts.
-ONLY_SEEN = "; only seen to change, maybe the user's own save"
+ONLY_SEEN = "only seen to change, maybe the user's own save"
 
 
 def _only_seen(change: FileChange) -> bool:
@@ -152,7 +152,7 @@ def _only_seen(change: FileChange) -> bool:
 def _files_changed(session: Session, run_id: str, whose) -> list[str]:
     """`of_turn`'s lines of the files changed (`whose`: a condition on the change's agent), those
     not known whose apart (`told_changes.BESIDE`), those only seen to change marked
-    (`ONLY_SEEN`)."""
+    (`ONLY_SEEN`) - of a file with a change known to be its own too, that part alone."""
     own, beside = apart(
         session.scalars(
             select(FileChange)
@@ -160,20 +160,23 @@ def _files_changed(session: Session, run_id: str, whose) -> list[str]:
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         )
     )
-    changed: dict[str, list[int]] = {}
-    marked = {change.path for change in own if _only_seen(change)}
+    changed: dict[str, dict[bool, list[int]]] = {}  # its counts, by whether only seen
     for change in own:
         if in_trees(change.path):
             continue
         _, added, removed = unified_diff(
             change.before_content, change.after_content or "", change.path, context=0
         )
-        counted = changed.setdefault(change.path, [0, 0])
+        counted = changed.setdefault(change.path, {}).setdefault(_only_seen(change), [0, 0])
         counted[0], counted[1] = counted[0] + added, counted[1] + removed
-    said = [
-        f"{_quoted(path)} (+{plus} -{minus}{ONLY_SEEN if path in marked else ''})"
-        for path, (plus, minus) in changed.items()
-    ]
+
+    def counts(sides: dict[bool, list[int]]) -> str:
+        lines = {seen: f"+{plus} -{minus}" for seen, (plus, minus) in sides.items()}
+        if len(lines) == 2:
+            return f"{lines[False]} its own, and {lines[True]} {ONLY_SEEN}"
+        return lines.get(False) or f"{lines[True]}; {ONLY_SEEN}"
+
+    said = [f"{_quoted(path)} ({counts(sides)})" for path, sides in changed.items()]
     # (a file with a change of its own is counted there, once: as `merge.landed` says it)
     unknown = list(dict.fromkeys(_quoted(one.path) for one in beside if one.path not in changed))
     lines = ["- files changed: " + _listed(said)] if said else []

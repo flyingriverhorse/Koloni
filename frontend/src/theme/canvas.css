@@ -314,6 +314,14 @@
   border-radius: 10px;
   background: var(--surface);
   font-size: var(--text-note);
+  container: shared-block / inline-size;
+}
+
+/* Under its agent it is too narrow for what was noted: its kind alone, the rest on hover. */
+@container shared-block (max-width: 100px) {
+  .shared-said {
+    display: none;
+  }
 }
 
 .shared-who {
@@ -591,6 +599,29 @@ button.shared-row:hover,
 .node-now .status::before {
   flex: none;
   align-self: center;
+}
+
+/* Its work over and its job named: its counts behind its state give way in the same way, a sign before it keeps its room. */
+.node-did {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.node-did .status {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.node-did .status::before {
+  flex: none;
+  align-self: center;
+}
+
+.node-did .live-facts {
+  color: var(--muted);
 }
 
 .node-live-what {

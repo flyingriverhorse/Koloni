@@ -152,7 +152,9 @@ def test_a_sub_agent_in_its_worktree_goes_the_same_way(judging, wait_run, own_gi
     assert len(prompts) == (1 if linked == "tracked" else 0), prompts
     if prompts:
         seen = told(prompts[0])
-        assert seen["by"] == "sub-agent Coder" and seen["leads"].startswith('"out/data.txt"')
+        assert seen["by"].startswith("sub-agent Coder, in its own copy") and seen[
+            "leads"
+        ].startswith('"out/data.txt"')
         assert seen["links"].startswith(OUT)
 
 

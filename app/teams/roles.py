@@ -626,10 +626,16 @@ ORCHESTRATOR = "Orchestrator"
 def title_of(role_name: str) -> str:
     """A role's name in sentences and on screen.
     The Lead role is the Orchestrator, any other its name as `shown_name` gives it. Its name on
-    record and in the API stays "Lead"; an agent may name it by either (`named_role`).
+    record and in the API stays "Lead"; an agent, told it by its title alone, may name it by either
+    (`named_role`, `on_record_as`).
     shortcut: a role of the user's own named "Orchestrator" reads as the Lead does, and is the
     one meant by it; refuse that name in `check_name` if a user is seen to make one."""
     return ORCHESTRATOR if role_name == LEAD else shown_name(role_name)
+
+
+def on_record_as(name: str) -> str:
+    """The name on record of an agent named by an agent: the top agent's title is "Lead" there."""
+    return LEAD if name.casefold() == ORCHESTRATOR.casefold() else name
 
 
 def check_name(name: object, keep: str = "") -> str:
@@ -782,15 +788,15 @@ def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
 
 def closed(role: Role, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
-    be. It is off - unless the user names it in the turn's own message or in their answer to the
-    Orchestrator's own question (`named`: `names_said`).
+    be. It is off - unless the user named it in this chat, in a message or in their answer to the
+    Orchestrator's own question (`named`: `SpawnMixin._named`).
     The Lead always may."""
     if role.builtin and role.name in ALWAYS or role.name.casefold() in named:
         return None
     if not role.enabled:
         return (
-            f"the {role.name} role is off: it is opened only when the user names it in "
-            "their message or in their answer to a question of yours"
+            f"the {role.name} role is off: it is opened only in a chat where the user "
+            "named it, in a message or in their answer to a question of yours"
         )
     return None
 

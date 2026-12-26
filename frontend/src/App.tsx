@@ -415,7 +415,7 @@ export function App() {
   }, [view])
   // (One for the project: Decisions reads again only for another period.)
   const decisionsOf = useCallback(
-    (from: string | null, unseen?: boolean) => readDecisions(projectId ?? '', from, unseen),
+    (from: string | null, unseen?: boolean) => readDecisions(projectId, from, unseen),
     [projectId],
   )
   // B-150: the browser's Back (and Forward) opens the chat that was open before (`openConversation` keeps each in its history).
@@ -906,7 +906,7 @@ export function App() {
       onDelete={useApp.getState().deleteConversations}
       currentId={conv?.conversation.id ?? null}
       onRefresh={useApp.getState().loadConversations}
-      // (What waits for your word: each chat's on its row, all of them counted in Now.)
+      // (What waits for your word: each chat's own is said in its cell.)
       waiting={waiting.items}
       readChats={[...(conv ? [conv.conversation.id] : []), ...Object.keys(readyChats)]}
       onReady={() => openWork()}

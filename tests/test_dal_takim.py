@@ -2507,7 +2507,7 @@ def test_told_to_go_on_after_its_branch_was_merged_an_agent_gets_a_new_branch_an
         told(models[0])[-2:]
         == [
             [
-                "You are not going on on your branch: its branch koloni/fix was merged, or sent as a pull "
+                "You are not going on on your branch: its branch koloni/fix was taken in, or sent as a pull "
                 "request, already. You work from the project as it is now: read each file "
                 "again before you change it."
             ]

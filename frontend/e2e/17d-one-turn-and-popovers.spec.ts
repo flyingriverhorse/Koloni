@@ -104,7 +104,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await write.getByRole('button', { name: 'Add', exact: true }).click()
   const row = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
   await expect(row).toContainText(FACT)
-  await expect(row).toContainText('You wrote this today')
+  await expect(row).toContainText('You, today')
 
   // Turn 1 is about something else: the greeting. The Orchestrator is given the fact as it is given all of them; the
   // Reviewer, whose work does not name it, is not. It is the one row of Recent.
@@ -115,7 +115,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(work).toContainText('1 agent')
   expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   await expect(agents).toHaveCount(2)
-  await expect(memoryNodes).toHaveText(['memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given'])
   await openTurns(page)
   await expect(turns).toHaveCount(1)
   await expect(turns).toContainText('review the greeting')
@@ -133,7 +133,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(turns.first()).toHaveAttribute('aria-current', 'true')
   await expect(requests).toHaveText(['review the port of hello.py'])
   await expect(agents).toHaveCount(2)
-  await expect(memoryNodes).toHaveText(['memory1 fact given', 'memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given', 'memory1 given'])
   const ownLines = page.locator('.react-flow__edge')
   await expect(ownLines).toHaveCount(4)
   await expect.poll(() => overlapping(page)).toEqual([])
@@ -146,7 +146,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(turns.first()).not.toHaveAttribute('aria-current', 'true')
   await expect(requests).toHaveText(['review the greeting'])
   await expect(agents).toHaveCount(2)
-  await expect(memoryNodes).toHaveText(['memory1 fact given'])
+  await expect(memoryNodes).toHaveText(['memory1 given'])
   await expect(ownLines).toHaveCount(3)
   await expect.poll(() => overlapping(page)).toEqual([])
   // It is fitted: the whole turn is in sight.

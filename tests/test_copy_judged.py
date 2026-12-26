@@ -4,13 +4,22 @@ file of the project's own - goes to the judge with the copy's fact, whatever the
 its "fine" runs it, its "risky" refuses it. A write into another agent's copy is never run.
 (Moved out of tests/test_coordination.py, at its size.)"""
 
+import json
+from types import SimpleNamespace
+
 import pytest
 
+from app.agent.judge_mixin import OWN_BRANCH, by_now
 from app.judge.risk_judge import NOT_RUN, REFUSED
 from app.shell.command_facts import IN_COPY, KOLONI_REACH, OUTSIDE
 from app.shell.commands import OUT_OF_COPY, SHARED_GIT, installs
 from tests.fakes import Script, ScriptedExecutor
-from tests.judged_helpers import judge_first, looked  # noqa: F401  (a fixture)
+from tests.judged_helpers import (  # noqa: F401  (a fixture)
+    COMMAND_HEAD,
+    LineJudge,
+    judge_first,
+    looked,
+)
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, agent, git_project
@@ -178,10 +187,6 @@ def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_is_judged_with_its_fact(
 ):
     """Finding 2, agent level: the user's stash is theirs - not taken from the worktree unjudged
     (0.2.1: no card - the judge is told so; here its "risky" leaves it)."""
-    import json
-
-    from tests.judged_helpers import LineJudge
-
     (repo / "a.txt").write_text("one\nmine, stashed\n")
     run(repo, "stash", "-q")
     judge = judge_first(LineJudge(default="risky"))
@@ -197,3 +202,58 @@ def test_at_full_auto_a_stash_pop_in_a_branchs_worktree_is_judged_with_its_fact(
     (fact,) = judge.facts["git stash pop"]
     assert SHARED_GIT.startswith(json.loads(fact)), fact
     assert run(repo, "stash", "list") != ""  # (still the user's)
+
+
+def by_of(judge) -> list[str]:
+    """Who ran each line, as the judge was told."""
+    prompts = [str(sent[0]["content"]) for sent in judge.calls]
+    return [
+        json.loads(one.split(COMMAND_HEAD, 1)[1].splitlines()[0])["by"]
+        for one in prompts
+        if COMMAND_HEAD in one
+    ]
+
+
+@pytest.mark.judge
+def test_the_judge_is_told_a_sub_agents_own_branch_as_long_as_git_says_it_is_there(
+    make_client, wait_run, repo, judge_first
+):
+    """K71 (live): "leave it on its card" made the Coder's commit on its own branch risky."""
+    judge = judge_first(LineJudge(default="fine"))
+    commit = "git commit --allow-empty -m one"
+    ours = "node tool.cjs"  # (an agent's program, whose "fine" is kept for the answer)
+    lines = (commit, ours, "git switch -c elsewhere", commit, ours)
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [
+            step(call("write_file", {"path": "tool.cjs", "content": "1\n"}, "w")),
+            *(cmd(line, f"c{n}") for n, line in enumerate(lines)),
+            text("A done"),
+        ],
+        then=[cmd("git commit --allow-empty -m two", "l")],
+    )
+    wait_run(client, cid, run_id, timeout=LONG)
+    told = dict(zip(judge.asked, by_of(judge), strict=True))
+    own = "sub-agent Coder" + OWN_BRANCH.format(branch="koloni/fix")
+    first, *_rest = by_of(judge)
+    assert own == (
+        "sub-agent Coder, in its own copy of the project on its own branch koloni/fix: a commit "
+        "stays there, unless the command leaves that folder"
+    )
+    assert first == own
+    # (the same lines again, its branch left: asked anew, and told no more than its role)
+    for line in (commit, ours):
+        assert told[line] == "sub-agent Coder" and judge.asked.count(line) == 2, judge.asked
+    assert told["git commit --allow-empty -m two"] == "Orchestrator"
+
+
+@pytest.mark.judge
+def test_a_copy_made_of_files_is_no_branch_to_the_judge(tmp_path):
+    ctx = SimpleNamespace(depth=1, role="Coder")
+    copy = SimpleNamespace(branch=None, root=tmp_path)
+    assert by_now(ctx, copy, tmp_path, ".") == "sub-agent Coder"
+    # one git cannot say the branch of, and a line that starts elsewhere
+    copy.branch = "koloni/fix"
+    assert by_now(ctx, copy, tmp_path, ".") == "sub-agent Coder"
+    assert by_now(ctx, copy, tmp_path, None) == "sub-agent Coder"

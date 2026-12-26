@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, openTurns, rail, say, settled, shot } from './helpers'
+import { OWN, answerAsk, openFreshConversation, openTurns, rail, say, settled, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()
     await snap('usage')
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
     await snap('memory')
   })
 }
@@ -139,7 +139,7 @@ for (const theme of ['light', 'dark'] as const) {
       (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { title: LONG_NAME } })).ok(),
     ).toBe(true)
     await rail(page, 'Usage').click()
-    await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Where it went' })).toBeVisible()
     await snap('usage')
     // A smaller window: the tables scroll in their own box, the page does not scroll sideways.
     await page.setViewportSize({ width: 1024, height: 768 })
@@ -151,7 +151,8 @@ for (const theme of ['light', 'dark'] as const) {
     await snap('usage-1024')
     await page.setViewportSize({ width: 1440, height: 900 })
     await rail(page, 'Canvas').click()
-    await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+    // (An edit alone waits on no card since 0.2.1: the fake Orchestrator asks before it changes .github/AGENTS.md.)
+    await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({
       timeout: 20_000,
@@ -161,11 +162,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Chats', exact: true })).toBeVisible()
     await snap('conversations')
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
     await snap('memory')
     // The turn that waits is answered, so what runs after finds nothing waiting.
     await rail(page, 'Canvas').click()
-    await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-    await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+    await answerAsk(page.getByRole('region', { name: 'Chat' }))
+    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
   })
 }

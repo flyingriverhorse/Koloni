@@ -135,7 +135,7 @@ def test_the_desktop_is_told_once_a_month_for_all_of_koloni(
     client.patch("/api/settings", json={"monthly_budget": 12}, headers=OWN)  # 87.5%
     asyncio.run(client.app.state.runner._tell_budget(plain))  # as the turn's end does
     asyncio.run(client.app.state.runner._tell_budget(demo))
-    assert shown == [("KOLONİ", "KOLONİ has used 87% of its monthly budget")]
+    assert shown == [("KOLONİ", "KOLONİ has 13% of its monthly budget left")]
     with client.app.state.session_factory() as session:
         assert app_settings(session).budget_told is not None
 

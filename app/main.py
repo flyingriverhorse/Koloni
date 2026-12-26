@@ -567,6 +567,7 @@ def create_app(
     app.include_router(providers.catalogue_router)
     app.include_router(providers.session_router)
     app.include_router(judge.advisor_router)  # (the Advisor model)
+    app.include_router(decisions.plain_router)  # (the log of the chats with no project)
     app.include_router(decisions.noted_router)  # (OK and Change on a noted decision)
     app.include_router(source_control.router)  # (Source Control)
     app.include_router(settings_api.router)  # (the app's settings)
@@ -619,6 +620,8 @@ GUIDE_HEADERS = (
         ),
     ),
     (b"x-content-type-options", b"nosniff"),
+    # (A guide built anew keeps its files' names: the browser asks each time, 304 where unchanged.)
+    (b"cache-control", b"no-cache"),
 )
 
 
@@ -770,7 +773,8 @@ def log_config(runtime_root: Path) -> dict:
 
 
 # The addresses that are this machine only; anything else (0.0.0.0, ::) is the network's.
-LOOPBACK = ("127.0.0.1", "::1", "localhost")
+# (Not ::1: the page's link, its Host and its Origin are 127.0.0.1's or localhost's.)
+LOOPBACK = ("127.0.0.1", "localhost")
 
 
 def bind_allowed(host: str, environ: Mapping[str, str] = os.environ) -> bool:
@@ -850,6 +854,8 @@ def run() -> None:
     not_dumpable()  # (first: before any child is started)
     settings = load_settings()
     if not bind_allowed(settings.host):
+        if settings.host == "::1":
+            sys.exit("KOLONİ does not open at ::1: set KOLONI_HOST to 127.0.0.1 or localhost.")
         sys.exit(
             f"KOLONİ serves your keys and files with no TLS: bind to this machine "
             f"(KOLONI_HOST={settings.host} is not), or run the image."

@@ -264,7 +264,8 @@ remote but by a push.
 - **Tokens you spend yourself** in one of KOLONİ's Codex threads count in KOLONİ's next answer there.
 - **Claude Code says its context window two ways** for the same model (1,000,000 and 400,000), so "context 5%" can become
   2% by that alone.
-- **The plan's step over the chat** comes from the Orchestrator's plan in KOLONİ. Claude Code's own to-do list is not read.
+- **[The steps of a job](../use/chat-and-canvas.md#the-steps-of-a-job)** are the Orchestrator's own list in KOLONİ, ticked by
+  the Orchestrator. Claude Code's own to-do list is not read.
 - **Codex as a session** once gave up after 300 seconds on a call that waited for a card. The card stays, and your answer
   reaches the agent later.
 - An agy model whose name ends in its level takes no other level.
@@ -327,8 +328,8 @@ offered these tools.
 - **A program copied into the project** counts as the chat's own. A browser copied there and started with your profile is
   used unasked, but for its pages of passwords.
 - **A password manager not on KOLONİ's list** of names is not refused. Their browser extensions are known by the page's
-  title only. Of their web pages, those of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass
-  and Keeper are known where the passwords are; of 1Password's public pages the best known ones can be used. One that
+  title only. Of their web pages, those of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass,
+  NordPass, Zoho Vault, RoboForm and Keeper are known where the passwords are; of 1Password's public pages the best known ones can be used. One that
   runs at an address of your own is not refused.
 - **A program that is not in the Start menu** (a portable browser), or on a Mac outside the Applications folders and not
   macOS' own, counts as the chat's when a command starts it. So may one whose Start menu entry starts it through a file
@@ -441,6 +442,8 @@ A program that runs as administrator is not used, nor is a locked screen.
 
 ## Models
 
+- A cheap model sometimes answers a Turkish question in English: pick your language at **Answer in**
+  ([Settings](../settings.md#how-agents-work)), which mends it.
 - Other OpenAI-compatible servers, such as Ollama, should work but are not tested. The local server that is measured is
   llama.cpp's `llama-server`. The **Server** tab, and Copilot with a GitHub token, were tried only with stand-ins.
 - An Orchestrator that is itself an [expert](../knowledge.md#experts) is not offered **Learn** for web sources. Learn them
@@ -452,5 +455,6 @@ A program that runs as administrator is not used, nor is a locked screen.
 
 - The canvas is drawn from the record each time: positions you moved are not saved.
 - Desktop notifications on macOS and Linux were tried with stand-ins only.
+- The agents' browser starts Chrome or Edge from a Mac's Applications folders. It runs in the tests on GitHub's Macs with Chrome; Edge there is not tried.
 - macOS, Linux and the Docker image are tested less than Windows. See
   [Install](../getting-started/install.md#how-well-each-system-is-tested).

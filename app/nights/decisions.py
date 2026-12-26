@@ -255,7 +255,7 @@ def card_undo(
     return ("none", why) if why else ("change_and_redo", None)
 
 
-def _cards(session: Session, project_id: str, window: Window, undo: bool) -> list[Later]:
+def _cards(session: Session, project_id: str | None, window: Window, undo: bool) -> list[Later]:
     """The cards the Orchestrator answered for the user - a sub-agent to open among them. `undo`:
     what still undoes an answer is asked (`card_undo`)."""
     at = func.coalesce(Question.answered_at, Question.created_at)
@@ -345,7 +345,7 @@ def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | 
     )
 
 
-def _commands(session: Session, project_id: str, window: Window) -> tuple[list[Later], int]:
+def _commands(session: Session, project_id: str | None, window: Window) -> tuple[list[Later], int]:
     """The commands the judges decided - and how many the judge found fine. The judge's "risky"
     is no row: the user was asked - its card waits for them or they decided it -, nor its "refuse"
     (its row in the chat says it, and the answer: 0.2.1). A record of the check of the user's
@@ -665,7 +665,7 @@ def _task_undo(task: BacklogTask, added: bool) -> str | None:
     return None if task.status == "proposed" else "you added it since"
 
 
-def _tasks(session: Session, project_id: str, window: Window) -> list[Later]:
+def _tasks(session: Session, project_id: str | None, window: Window) -> list[Later]:
     """The Scout's proposals the Orchestrator took onto the To-do list, or turned down, at Full
     auto. shortcut: `po` keeps no time of the Orchestrator's word; the proposal's own (the same
     turn's end) stands for it - keep the word's time in `po` if the two are seen to differ."""
@@ -713,7 +713,7 @@ def _task(task: BacklogTask) -> Decision:
 
 
 def _todo(
-    session: Session, project_id: str, since: datetime | None, until: datetime | None
+    session: Session, project_id: str | None, since: datetime | None, until: datetime | None
 ) -> list[Later]:
     """The To-do tasks the Orchestrator - or a sub-agent with the tools - added, changed or marked
     done with add_task and change_task (0.2.0; kept on the task, `backlog._logged`): no OK and no
@@ -782,15 +782,16 @@ def unseen_count(session: Session, project_id: str) -> int:
 
 def of(
     session: Session,
-    project_id: str,
+    project_id: str | None,
     since: datetime | None = None,
     until: datetime | None = None,
     unseen: bool = False,
     undo: bool = True,
     every: bool = False,
 ) -> DecisionLog:
-    """What was decided for the user in project `project_id` at or after `since` and before
-    `until` (each where given; a time with no zone is UTC's), newest first - the newest `MOST`
+    """What was decided for the user in project `project_id` (None: in the chats with none) at or
+    after `since` and before `until` (each where given; a time with no zone is UTC's), newest
+    first - the newest `MOST`
     (`every`: all), `more` where there were more. `unseen`: only those that wait for your OK. `undo`
     False: what still undoes an answer is not asked - "none", no reason (a count, which shows no
     undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
@@ -820,7 +821,7 @@ def of(
     )
 
 
-def _noted(session: Session, project_id: str, window: Window) -> list[Later]:
+def _noted(session: Session, project_id: str | None, window: Window) -> list[Later]:
     """The decisions the Orchestrator noted for the user (note_decision): its words, masked and
     cut as every row's; your OK on them, and Change - your own words to it (`app.api.decisions`)."""
     found = session.execute(
@@ -900,7 +901,7 @@ DONE, REVERTED = "it was done", "it was reverted"
 BY_HAND = "it is a CLI's settings file, changed back by hand"  # (`changes.NOT_HERE`: no Revert)
 
 
-def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
+def _reads(session: Session, project_id: str | None, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
     and the judge's sentence - each with no OK (seen None), nothing to undo but a write's change
     (`_read_undo`). And a candidate
@@ -1008,7 +1009,7 @@ def _read_row(
     )
 
 
-def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
+def _taken_in(session: Session, project_id: str | None, window: Window) -> list[Later]:
     """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.2.0):
     who, on which words of the user's - its own, masked and cut as every row's -, or on its own
     judgement. No OK (nothing to say OK to: it is in, and git's revert takes it out)."""
@@ -1043,6 +1044,8 @@ def _taken_undo(merge: Merge) -> str:
         return "; ".join(filter(None, [kept, left and f"its folder stays in {left}"])) or "-"
     if (merge.commit or {}).get("state") == "pull_request":
         return "the pull request is on GitHub: close it there"
+    if (merge.commit or {}).get("state") == "put_in":
+        return "not committed: Undo on its card takes it back out"
     if not merge.branch:
         return "not committed: each change's own Revert under Changes takes it back"
     if sha := (merge.commit or {}).get("sha"):

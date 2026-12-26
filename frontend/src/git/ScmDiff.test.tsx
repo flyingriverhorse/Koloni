@@ -2,11 +2,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import type { GitStatus } from '../api/types'
+import type { GitState, GitStatus } from '../api/types'
 import { useApp } from '../state/store'
 import { convState, fileChange, run } from '../test-fixtures'
 import { FilesWindow } from '../views/FilesWindow'
-import { SCM_DIFF, useScm } from './scm'
+import { SCM_DIFF, keepDiff, useScm } from './scm'
 import { SourceControl } from './SourceControl'
 
 type Props = Parameters<typeof FilesWindow>[0]
@@ -215,4 +215,49 @@ it("is closed as the project changes under it - a chat moved to another: nothing
   await waitFor(() => expect(useScm.getState().diff).toBeNull())
   expect(get.mock.calls.filter(([path]) => String(path).startsWith('/projects/q/changes/diff'))).toEqual([])
   expect(within(tabs()).queryByRole('tab')).toBeNull()
+})
+
+/** A commit of the Graph open in the Workspace, its files as the server lists them (or refuses). */
+const SHA = 'ab12cd3'.padEnd(40, '0')
+function openCommit(files: { path: string; status: string }[] | null) {
+  get.mockImplementation(async (path: string) => {
+    if (path.includes('/changes/diff?path=big.py')) throw new Error('too large to show: over 256 KB')
+    if (path.includes('/changes/diff')) return { diff: `@@ -1 +1 @@\n-old line\n+new line of ${path}` } as never
+    return (path.endsWith(`/changes?ref=${SHA}`) ? files : null) as never
+  })
+  useScm.setState({ diff: { path: SHA, side: 'commit', subject: 'Add halve(x)', by: null } })
+  render(<FilesWindow {...props()} />)
+}
+
+it('shows a commit of the Graph: its files, the first one’s diff open, another’s read as it is opened', async () => {
+  openCommit([
+    { path: 'src/calc.py', status: 'M' },
+    { path: 'big.py', status: 'A' },
+  ])
+  expect(screen.getByRole('tab', { name: 'ab12cd3 (Commit)' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByText('ab12cd3').closest('p')).toHaveTextContent(/^ab12cd3 · Add halve\(x\)$/)
+  expect(await screen.findByText(/new line of/)).toBeInTheDocument()
+  expect(get).toHaveBeenCalledWith(`/projects/p/changes/diff?path=src%2Fcalc.py&ref=${SHA}`)
+  expect(reads()).toBe(1)
+  // (Asked about, its lines are quoted alone: they are not those of the file as it is now.)
+  expect(screen.getByText(/new line of/).closest('[data-ask]')).toHaveAttribute('data-ask', '')
+  await userEvent.click(screen.getByText('big.py'))
+  expect(await screen.findByText('too large to show: over 256 KB')).toBeInTheDocument()
+  // A read of git leaves it open: a commit has no side to run out of.
+  act(() => keepDiff({ staged: [], changed: [], untracked: [] } as unknown as GitState))
+  expect(useScm.getState().diff?.path).toBe(SHA)
+})
+
+it.each([
+  ['no file to show', [], /No file to show/],
+  ['a part not in this copy', null, /git could not compare this commit/],
+])('says so of a commit with %s', async (_, files, said) => {
+  openCommit(files)
+  expect(await screen.findByText(said)).toBeInTheDocument()
+})
+
+it('lists the first 200 files of a commit, and says how many more it has', async () => {
+  openCommit(Array.from({ length: 203 }, (_, n) => ({ path: `f${n}.py`, status: 'A' })))
+  expect(await screen.findByText('and 3 more files, not listed here')).toBeInTheDocument()
+  expect(screen.getAllByRole('group')).toHaveLength(200)
 })

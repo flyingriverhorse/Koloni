@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { contrasts, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, discard, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -244,11 +244,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   // A branch switched while the turn works is said in the chat at its end, with the way to the map.
   git('switch', '-q', '-c', 'fix-login')
   // (Each Coder's branch was made from main, and its card merges into main: both are discarded here.)
-  await chat.getByRole('button', { name: 'Discard' }).click()
+  await discard(chat)
   await expect(chat.getByText(/^Merge koloni\/coder-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
     timeout: 40_000,
   })
-  await chat.getByRole('button', { name: 'Discard' }).click()
+  await discard(chat)
   const said = chat.locator('.git-said')
   await expect(said).toContainText(
     'The project was switched to branch fix-login during this answer (it was on main). Not reported.',

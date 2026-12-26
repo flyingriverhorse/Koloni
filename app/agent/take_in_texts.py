@@ -12,10 +12,13 @@ from app.toolbox.tools_at_work import PR_WORDS
 TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Decide work that waits: take it into the project, send it as a pull request, or discard it. "
+    "The user's uncommitted work in the same file is no reason to discard: way uncommitted puts "
+    "the agent's changes in beside it, with no commit. "
     "An agent's finished work does not go in by itself: it "
     "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
     "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
-    "into the project's branch here as one commit. way pull_request pushes its branch to origin "
+    "into the project's branch here as one commit. way uncommitted writes only where each file it "
+    "changed is still what its agent began from. way pull_request pushes its branch to origin "
     "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
     "merged here, the branch stays here unless its commits hold a secret KOLONİ knows, and the "
     "push goes only where the user's words in this chat ask for a pull request or a push of "
@@ -34,9 +37,9 @@ TAKE_IN_SCHEMA = _fn(
     "alone, it "
     "waits for the user on its card. KOLONİ does the work and records that you decided, which "
     "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
-    "made), PULL REQUEST (with its address), PUSHED (sent, no pull request opened yet), "
-    "DISCARDED (with where the work is now), ALREADY IN, ALREADY DONE or DECIDED (on its card "
-    "meanwhile), or WAITS: <why> - then "
+    "made), PUT IN (with no commit), PULL REQUEST (with its address), PUSHED (sent, no pull "
+    "request opened yet), DISCARDED (with where the work is now), ALREADY IN, ALREADY DONE or "
+    "DECIDED (on its card meanwhile), or WAITS: <why> - then "
     "nothing was done with it: tell the user so.",
     {
         "agent": {
@@ -53,8 +56,8 @@ TAKE_IN_SCHEMA = _fn(
         },
         "way": {
             "type": "string",
-            "enum": ["merge", "pull_request", "discard"],
-            "description": "Optional: merge (the default), pull_request or discard.",
+            "enum": ["merge", "uncommitted", "pull_request", "discard"],
+            "description": "Optional: merge (the default), uncommitted, pull_request or discard.",
         },
         "message": {
             "type": "string",
@@ -63,7 +66,8 @@ TAKE_IN_SCHEMA = _fn(
             "and body (the rest), which KOLONİ puts under the agent, its branch and the files "
             "changed. Where the user gave a message, theirs - but for invisible signs and a "
             "secret KOLONİ masks; else one line that says what the work does. Left out, KOLONİ "
-            "writes one from the task. A discard makes neither and does not read it. " + PR_WORDS,
+            "writes one from the task. Not read for uncommitted or discard, which make neither. "
+            + PR_WORDS,
         },
     },
     ["agent"],
@@ -137,6 +141,14 @@ STEERS_FACT = "It changes a file that steers agents: {files}."
 NAMED_FACT = (
     "It holds files named like secrets: {files} - take_in names them to you once before it takes "
     "the work in."
+)
+# ...where its branch began from the user's uncommitted work (`git.SNAPSHOT_MESSAGE`; K74, live: an
+# Orchestrator took the user's draft there for a leak and had it removed - from their folder too).
+BEGAN_FACT = (
+    "Its branch's first commit holds the user's own uncommitted work: no leak. Merging the "
+    "branch, with take_in or from its card, does NOT commit that work: it stays uncommitted in the "
+    "user's folder, and there is nothing to ask them about it. But what is taken out of it there "
+    "goes from the user's folder too."
 )
 # After MERGED, where it brought in a lockfile at the project root (`waiting.ROOT_LOCKS`): once a
 # hold (`merge.ROOT_LOCK_ASKED`, measured 29 Oct: `npm ci` / `uv venv` in a copy empty the
@@ -282,7 +294,25 @@ CONFLICTED = (
     "then take it in"
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"
-IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
+IN_THE_WAY = (
+    "the user's uncommitted changes are in the way ({files}): a merge waits until they are "
+    "committed"
+)
+# K48: beside why a merge waits for uncommitted changes, whether way uncommitted would put the work
+# in now (`on_top.told`), and what is left where it would not.
+TOP_MAY = (
+    ". It can still go in: its agent began from those very changes. Call take_in with way "
+    "uncommitted - nothing is committed, and Undo on its card gives each file back as it is now"
+)
+TOP_CANNOT = (
+    ". Nor can way uncommitted put it in: {why}. Either those changes are committed first and "
+    "take_in is called again, or the two are put together by hand"
+)
+# ...and its answer.
+TOP_IN = (
+    "PUT IN, with no commit: {files} - the agent's changes are in the project's folder. Nothing "
+    "was staged or committed; tell the user so. Undo on its card gives each file back as it was."
+)
 # G98 (live): its own edits of this chat, told as "the user's", and a model asked the user for leave
 # to commit its own change - said whose they are, by KOLONİ's record (`waiting.in_the_way`).
 # (One only seen to change while its CLI worked, maybe the user's own save: `IN_THE_WAY_UNSURE`.)

@@ -56,9 +56,12 @@ or had turned down, are there too. They keep the day of the offer, so older ones
 **Of an offer you added in part, the lines you left out are gone.** Which ones you had picked was never recorded, so they
 are not in History either. Those you added are in the Project notes as before.
 
-**The Memory page is new.** Facts and notes are one list now, under **Learned**, with a cell for each. Your preferences,
+**The Memory page is new.** Facts and notes are one list now, under **Learned**: a light each in a hive of the project’s folders. Your preferences,
 the project's rules and the Project notes are under **Your rules**; History and Export under **More**. Nothing was lost on
 the way ([Memory](../memory.md#the-page)).
+
+**The Ready for you panel is gone.** What waits for you is the first thing on **Work**, and the line under the message box
+leads there ([Work](../use/ready.md)).
 
 **A wish for one project** ("from now on in this project …") is kept at once, with **Undo**, as one for every project is.
 To be asked first, choose **Ask me first** under **New preferences from your words** ([Settings](../settings.md)).
@@ -348,7 +351,7 @@ does not show you what it chose. **Look at Settings once, at these first:**
   too. Lower it if the sum is more than you want to spend.
 - **More than one currency**: the numbers were added as they are, and the budget is held for each currency on its own.
   If any price of yours is not in USD, work at the catalogue's USD price is not held by the budget: give those models a
-  price of your own (Usage › **Prices**).
+  price of your own (Usage › **Set prices**).
 - **Longest command** has no limit now, also where you had 10 minutes. Set one under Settings › When you're asked ›
   **More** if you want one ([what stops a command that hangs](known-limits.md#a-command-that-hangs)).
 - **Show a desktop notification**, on in one project, is on in all. Agents may then show notices too.

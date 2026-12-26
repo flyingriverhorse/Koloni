@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 import app.toolbox.web
 from app.api.usage import money
-from app.db.models import Agent, Run
+from app.db.models import Agent, OwnRequest, Run
 from tests.test_chat_flow import text
 from tests.test_model_anthropic import client_for, found, hit, searched
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
@@ -268,6 +268,41 @@ def test_what_is_not_on_record_is_unknown_and_an_agent_never_started_is_not_coun
     assert (row["agents"], row["unknown_agents"]) == (2, 1)
     # nothing is made up from the size of the old agent's last step
     assert (row["input_tokens"], row["output_tokens"]) == (5, 13)
+
+
+def test_a_model_that_only_failed_and_said_nothing_gave_no_answer(
+    make_client, wait_run, project_dir
+):
+    client, model, pid, cid = began(make_client, project_dir, [text("a", 5, 3)])
+    run = turn(client, wait_run, cid)
+    with client.app.state.session_factory() as session:
+        lead = session.scalars(select(Agent)).one()
+        for model_id, status, sent in [
+            ("refused", "failed", None),
+            ("part", "failed", 7),
+            ("tells-no-tokens", "completed", None),
+            ("mixed", "failed", None),
+            ("mixed", "completed", None),
+        ]:
+            session.add(
+                Agent(
+                    run_id=run["id"],
+                    role_name="Any",
+                    tools=[],
+                    status=status,
+                    provider_name=lead.provider_name,
+                    model_id=model_id,
+                    input_tokens_total=sent,
+                    started_at=lead.started_at,
+                )
+            )
+        for model_id, cut in [("asked-in-vain", True), ("asked", False)]:
+            own = OwnRequest(project_id=pid, provider_name="Any", model_id=model_id, cut_short=cut)
+            session.add(own)
+        session.commit()
+    rows = usage(client, project_id=pid)["by_model"]
+    assert {row["model_id"] for row in rows if not row["answered"]} == {"refused", "asked-in-vain"}
+    assert len(rows) == 7
 
 
 def test_a_cost_is_a_models_own_and_rows_come_most_spent_first(make_client, wait_run, project_dir):

@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import exists, func, literal_column, or_, select, update
+from sqlalchemy import and_, exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
@@ -1172,6 +1172,13 @@ KOLONIS_END = or_(
 )
 
 
+# ...and of a command its own end cut off (`cut_off_said`): read by the next answer, waking none.
+KOLONIS_CUT = and_(
+    Message.blocks["command_id"].as_string().is_not(None),
+    Message.blocks["command_over"].as_string().is_(None),
+)
+
+
 def not_left():
     """A report no later Stop left for the user's next message (`leave_held`)."""
     stopped = aliased(Run)
@@ -1202,6 +1209,7 @@ def _waiting(query):
             or_(
                 Message.created_at > Run.ended_at,
                 KOLONIS_END,  # (also just before it did)
+                KOLONIS_CUT,
                 Message.from_agent_id.in_(
                     select(sender.id).where(
                         sender.run_id == Message.run_id,
@@ -1217,11 +1225,12 @@ def _waiting(query):
 
 def reports_waiting(session, ids: list[str]) -> dict[str, int]:
     """How many reports `_waiting_notes` finds in each chat of `ids`, in one query (the chat
-    list's: one query a chat made it slow); a chat with none is left out."""
+    list's: one query a chat made it slow); a chat with none is left out. A command cut off is no
+    report: the chat's own line says it."""
     return dict(
         session.execute(
             _waiting(select(Message.conversation_id, func.count()))
-            .where(Message.conversation_id.in_(ids))
+            .where(Message.conversation_id.in_(ids), ~KOLONIS_CUT)
             .group_by(Message.conversation_id)
         )
         .tuples()

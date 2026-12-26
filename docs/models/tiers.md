@@ -71,8 +71,9 @@ This holds for every agent KOLONİ starts. It does not hold for the chat's own m
 - **If no row is allowed**, the agent does not open, and the Orchestrator is told to have you turn on **Agents may use**.
 - **A model named that is off the list** is refused, and the Orchestrator is told what you can do. A role's **Try first**
   list passes over it and tries the next.
-- **A model and a tier named together**: the model counts. A provider and a tier: that provider's model of the tier. A
-  tier the role's own rule does not allow is passed over, and your rule holds.
+- **A model named together with a tier**: the model counts. A provider named with a tier: that provider's model of the
+  tier. A model named without its provider is looked for on the role's own provider first, then on those not past
+  their limit, a plan before a key paid per token. The Orchestrator is told which was taken.
 - **An agent that goes on with its work** keeps its model while that is still allowed. Otherwise it takes its tier's
   allowed model, or is refused and says why.
 

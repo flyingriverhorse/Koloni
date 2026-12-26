@@ -45,7 +45,7 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.llm import cli_surface, raw
+from app.llm import cli_surface, not_on_plan, raw
 from app.llm.limits import classify
 from app.llm.model_client import (
     ModelClient,
@@ -243,6 +243,7 @@ class LoopMixin:
         chosen_why: str | None = None,
         effort: str | None = None,
         paid: str | None = None,
+        job: str | None = None,
     ) -> Ctx:
         """Record a new agent and return the context its work is done in. `model_name`
         is the model it is to run on, where that is known before it has run. `continues`:
@@ -340,6 +341,7 @@ class LoopMixin:
                 tools=tools,
                 mcp=mcp,
                 task=task,
+                job=job,
                 depth=depth,
                 status=status,
                 started_at=now() if status == "running" else None,
@@ -527,6 +529,8 @@ class LoopMixin:
             # In here: the Orchestrator may wait for room in its project, and Stop ends that too.
             # (`_take`, not `_settle`: its first place, not one given up for a wait.)
             await self._take(ctx)
+            with self._factory() as session:
+                not_on_plan.again(session)  # (a refusal a day old: tried again)
             self._still_allowed(ctx)
             info = await self._model_of(ctx).info()
             self._update_run(run_id, cid, model_id=info.model_id)
@@ -916,7 +920,7 @@ class LoopMixin:
         self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them now)
         self._drop_heard(ctx.run_id, ids)
         return [
-            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{self._how_said(one)}"
+            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{self._how_said(ctx, one)}"
             for one in ids
             if one in said
         ]
@@ -1426,13 +1430,15 @@ class LoopMixin:
         message_id: str,
         requests: list[ToolCallRequest],
     ) -> None:
-        """Record every requested call first, then run them in order. Sub-agents asked
+        """Record every requested call first, then run them in order - agree_first before all: where
+        its plan goes on the card, no change asked for beside it is made. Sub-agents asked
         for one after another are opened together and work at the same time. A model's id named
         as KOLONİ's own calls are (`koloni_...`, `cli_...`) is recorded as one of its own
         (`provider_call_id`), whatever client gave it: KOLONİ trusts those by their names."""
         requests = [replace(one, id=provider_call_id(one.id)) for one in requests]
         created = self._record_calls(ctx, message_id, requests)
         calls = [(made[0], request) for made, request in zip(created, requests, strict=True)]
+        calls.sort(key=lambda one: one[1].name != "agree_first")
         at = 0
         while at < len(calls):
             group = [calls[at]]

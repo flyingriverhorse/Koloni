@@ -19,6 +19,8 @@ from app.llm.model_client import (
     Transient,
     _describe,
     count_of,
+    cut_off,
+    event_in,
     files_of,
     provider_call_id,
     unavailable,
@@ -62,6 +64,7 @@ THINKS = {
     "claude-opus-4-7": "adaptive",
     "claude-opus-4-6": "summarised",
     "claude-sonnet-5-5": "on",
+    "claude-sonnet-5-6": "on",
     "claude-sonnet-5": "adaptive",
     "claude-sonnet-4-6": "summarised",
     "claude-haiku-5": "on",
@@ -562,7 +565,8 @@ class AnthropicClient:
                     answering = True
                     if not line.startswith("data:"):
                         continue
-                    event = json.loads(line[5:].strip())
+                    if (event := await event_in(line[5:].strip(), lines)) is None:
+                        break  # (cut inside a line)
                     kind = event.get("type")
                     if kind == "error":
                         error = event.get("error") or {}
@@ -585,6 +589,8 @@ class AnthropicClient:
                         delta = event.get("delta") or {}
                         stop = delta.get("stop_reason") or stop
                         details = delta.get("stop_details") or details
+                    elif kind == "message_stop":
+                        stop = stop or kind  # (a gateway that gives no reason: it ended)
                     elif kind == "content_block_start":
                         last = event.get("index", 0)
                         block = event.get("content_block") or {}
@@ -621,6 +627,8 @@ class AnthropicClient:
             raise unavailable(_said(exc, self._key), exc) from exc
         except ValueError as exc:
             raise ModelUnavailable(f"model server sent an unreadable stream: {exc}") from exc
+        if stop is None:
+            raise cut_off()
         if stop == "refusal":
             # Not an empty answer: the turn fails, and says what happened.
             category = _word(details.get("category")) if isinstance(details, dict) else ""

@@ -40,7 +40,7 @@ export const asks = (agent: WorkAgent) => agent.status === 'waiting_approval' ||
 
 function AgentRow({ agent, onOpen, onStopped }: { agent: WorkAgent; onOpen: OpenWork; onStopped: () => void }) {
   const who = titleOf(agent.name)
-  // (An Orchestrator has no task of its own: its chat says what it is on.)
+  // (An Orchestrator's task is what you asked; an answer KOLONİ began has none: its chat says what it is on.)
   const under = [
     AGENT_STATUS[agent.status][0],
     agent.started_at && since(agent.started_at),
@@ -194,6 +194,7 @@ function DoneUnder({ done }: { done: WorkDone }) {
   return (
     <>
       {broke}
+      {done.depth === 0 && done.task && `“${done.chat}” · `}
       {done.files.length > 0 && (
         <>
           {files(done.files.length)}
@@ -214,7 +215,7 @@ function Report({ projectId, done }: { projectId: string; done: WorkDone }) {
   if (!said) return <p className="muted">Reading its report…</p>
   if (!said.report) return <p className="muted">It left no report.</p>
   return (
-    <div className="work-report">
+    <div className="work-report markdown">
       <span className="kicker">{lead ? 'Its answer' : 'Its report'}</span>
       <Markdown>{said.report}</Markdown>
       {said.cut && <p className="muted">The rest is in its {lead ? 'chat' : 'window'}.</p>}
@@ -280,12 +281,10 @@ function DoneBody({ projectId, done, card, onOpen }: DoneProps) {
   )
 }
 
-/** A finished piece of work: a line, which opens to the rest - open from the start where it waits for you. */
-function DoneRow({ waits, ...of }: DoneProps & { waits: boolean }) {
+/** A finished piece of work: a line, which opens to the rest. */
+function DoneRow({ waits, open, onPick, ...of }: DoneProps & { waits: boolean; open: boolean; onPick: () => void }) {
   const { done } = of
   const id = useId()
-  const [picked, setPicked] = useState<boolean | null>(null)
-  const open = picked ?? waits
   const who = titleOf(done.name)
   const what = done.task ?? `“${done.chat}”`
   const [word, tag, stands] = endOf(done, waits)
@@ -296,7 +295,7 @@ function DoneRow({ waits, ...of }: DoneProps & { waits: boolean }) {
         className="work-row work-fold"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setPicked(!open)}
+        onClick={onPick}
       >
         <Line
           stands={stands}
@@ -331,7 +330,10 @@ export function Finished(props: {
   const { finished, more, waiting_more: left } = props.work
   const id = useId()
   const [all, setAll] = useState(false)
+  const [picked, setPicked] = useState<Record<string, boolean>>({})
   const most = finished.filter(standing).length + MOST
+  // (One you opened stays, however many finish after it: it went out from under your eyes.)
+  const shown = finished.filter((done, i) => all || i < most || picked[done.agent_id])
   return (
     <section className="work-part" aria-labelledby={id}>
       <h3 id={id}>
@@ -341,20 +343,27 @@ export function Finished(props: {
         <p className="muted">No agent finished in the last 7 days.</p>
       ) : (
         <ul className="work-rows">
-          {finished.slice(0, all ? undefined : most).map(done => (
-            <DoneRow
-              key={done.agent_id}
-              projectId={projectId}
-              done={done}
-              waits={standing(done) && done.merge_id !== null && waits(done.merge_id)}
-              card={standing(done) && done.merge_id ? cardOf(done.merge_id) : null}
-              onOpen={onOpen}
-            />
-          ))}
+          {shown.map(done => {
+            const yours = standing(done) && done.merge_id !== null && waits(done.merge_id)
+            // (Open from the start where it waits for you.)
+            const open = picked[done.agent_id] ?? yours
+            return (
+              <DoneRow
+                key={done.agent_id}
+                projectId={projectId}
+                done={done}
+                waits={yours}
+                open={open}
+                onPick={() => setPicked(was => ({ ...was, [done.agent_id]: !open }))}
+                card={standing(done) && done.merge_id ? cardOf(done.merge_id) : null}
+                onOpen={onOpen}
+              />
+            )
+          })}
         </ul>
       )}
       {left > 0 && <p className="muted">And {left} more on their branches, in their chats.</p>}
-      {!all && finished.length > most && (
+      {finished.length > shown.length && (
         <button type="button" className="usage-open" onClick={() => setAll(true)}>
           Show all {finished.length}
           {more && ', the newest'}

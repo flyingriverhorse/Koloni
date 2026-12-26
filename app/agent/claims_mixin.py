@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.agent.ctx import Ctx
 from app.db.models import Agent, Conversation, Run
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.workspace import Workspace
 from app.workspace.claims import place
@@ -45,9 +46,10 @@ class ClaimsMixin:
         The agent may be of any conversation, since a file is the project's."""
         known = self._ctxs.get(agent_id)
         if known is not None:
-            return known.name
+            return title_of(known.name)
         with self._factory() as session:
-            return session.scalar(select(Agent.name).where(Agent.id == agent_id)) or "an agent"
+            name = session.scalar(select(Agent.name).where(Agent.id == agent_id))
+            return title_of(name) if name else "an agent"
 
     def _told_of(self: "AgentRunner", ctx: Ctx, agents: list[str]) -> str:
         """The agents an agent waited for, as it is told of them: their names joined by "and".
@@ -57,7 +59,7 @@ class ClaimsMixin:
         the file; one the record does not know is "an agent" of this conversation."""
         with self._factory() as session:
             known = {
-                agent_id: (name, cid, title)
+                agent_id: (title_of(name), cid, title)
                 for agent_id, name, cid, title in session.execute(
                     select(Agent.id, Agent.name, Conversation.id, Conversation.title)
                     .join(Run, Run.id == Agent.run_id)

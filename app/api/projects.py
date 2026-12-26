@@ -545,9 +545,9 @@ def project_changes(
     project_id: str, ref: str | None = None, session: Session = Depends(get_session)
 ):
     """What git says is changed, for the Changes tab (with `ref`, what that branch changed
-    since it left the project's branch). null where the project shows no git: the tab lists
-    KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
-    and 404 where git refuses."""
+    since it left the project's branch, or that commit, by its whole id). null where the project
+    shows no git: the tab lists KOLONİ's own record then. With `ref`, null where the project has
+    no commit to compare from, and 404 where git refuses."""
     root = _root(session, project_id)
     return _answer(project_files.changes_at, root, ref) if ref else git.changes(Path(root))
 
@@ -565,7 +565,7 @@ def project_change_diff(
     session: Session = Depends(get_session),
 ):
     """One file's diff. `side`: what is staged of the file, or what is not
-    staged yet; a branch (`ref`) has one side."""
+    staged yet; a branch or a commit (`ref`) has one side."""
     root = _root(session, project_id)
     return (
         _answer(project_files.diff_at, root, ref, path)

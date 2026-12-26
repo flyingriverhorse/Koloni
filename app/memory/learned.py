@@ -20,12 +20,9 @@ from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.checked.ledger import TESTS
 from app.db.models import (
     Agent,
-    Command,
     Conversation,
-    FileChange,
     Memory,
     Project,
     Run,
@@ -54,7 +51,6 @@ OPENS = (
 OPENS_ONE = "; recall {id} shows what was tried"  # after the line another agent is given
 MOST_REMOVED = 3  # of the sentences the user removed, as many as one answer names
 MOST_CONNECTED = 8  # of the sentences connected to one, as many as are named
-MOST_FILES = 5  # of the files an answer changed, as many as a record's evidence names
 
 
 def stands(root: str | Path, record: Memory, read: dict[str, list[str] | None]) -> bool:
@@ -250,7 +246,7 @@ def opened(session: Session, project_id: str, records: Sequence[Memory]) -> Coun
     id. One a search showed it is not counted, nor a sub-agent's look. A record that took another's
     place in the same words (the user's Still true) goes on with its count."""
     asked = session.execute(
-        select(ToolCall.run_id, ToolCall.arguments)
+        select(ToolCall.run_id, ToolCall.arguments, Agent.tools)
         .join(Agent, Agent.id == ToolCall.agent_id)
         .join(Run, Run.id == ToolCall.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -261,7 +257,9 @@ def opened(session: Session, project_id: str, records: Sequence[Memory]) -> Coun
             ToolCall.status == "succeeded",
         )
     )
-    looks = Counter(one for _run, one in {(run, _named(said)) for run, said in asked})
+    # (Without recall of its own its look went to a knowledge's pages: `_look_up`.)
+    read = {(run, _named(said)) for run, said, tools in asked if "recall" in tools}
+    looks = Counter(one for _run, one in read)
     held = {one.id: one for one in records}
     count: Counter[str] = Counter()
     for record in records:
@@ -315,11 +313,14 @@ def connected(held: dict[str, Held], one: str) -> list[tuple[str, Reason]]:
 def beside(session: Session, project: Project, record: Memory) -> str:
     """Under a sentence opened by its id: the ones connected to it, as the Memory page has them,
     that an agent is given too (`stands`), by id and subject, a line; "" for none."""
+    from app.memory.around import Around  # (they import the memory, which imports this module)
+
     read: dict[str, list[str] | None] = {}
     others = {one.id: one for one in in_effect(session, project.id)}
+    around = Around(session, project.id, project.root_path, list(others.values()))
     held: dict[str, Held] = {}
     for one in others.values():
-        path, test = one.source_path if one.source_kind == "file" else None, tested(session, one)
+        path, test = one.source_path if one.source_kind == "file" else None, around.tested(one)
         held[one.id] = (path, one.conversation_id, test.command if test else None)
     near = [
         (other, why)
@@ -341,44 +342,3 @@ def beside(session: Session, project: Project, record: Memory) -> str:
         for other, reason in near
     )
     return f"\n  connected to, each opened by its id: {said}"
-
-
-def tested(session: Session, record: Memory) -> Command | None:
-    """The last test an agent ran before it wrote a sentence, in that answer."""
-    if record.origin != "agent" or record.tier == "preference" or record.run_id is None:
-        return None
-    ran = session.scalars(
-        select(Command)
-        .where(
-            Command.run_id == record.run_id,
-            Command.status == "exited",
-            Command.created_at <= record.created_at,
-        )
-        .order_by(Command.created_at.desc())
-    )
-    return next((one for one in ran if TESTS.search(one.command)), None)
-
-
-def proof(session: Session, record: Memory) -> dict | None:
-    """What KOLONİ has on record of the answer an agent wrote a sentence in: the last test run
-    before it and the files changed. The model writes none of it. None where nothing is."""
-    if record.origin != "agent" or record.tier == "preference" or record.run_id is None:
-        return None
-    test = tested(session, record)
-    files = sorted(
-        set(
-            session.scalars(
-                select(FileChange.path).where(
-                    FileChange.run_id == record.run_id, FileChange.status == "applied"
-                )
-            )
-        )
-    )
-    if test is None and not files:
-        return None
-    return {
-        "test": test and test.command,
-        "exit_code": test and test.exit_code,
-        "files": files[:MOST_FILES],
-        "more_files": max(0, len(files) - MOST_FILES),
-    }
