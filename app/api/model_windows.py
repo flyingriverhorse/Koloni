@@ -1,5 +1,5 @@
-"""Routes for how much each model reads (its context window), as the Agents page shows it: what the
-catalogue or its server says, else the number the user said of it. A role has none of its
+"""Routes for how much each model reads (its context window), as the Agents page shows it: the
+number the user said of it, else what the catalogue or its server says. A role has none of its
 own: it reads what its model reads."""
 
 import asyncio
@@ -29,7 +29,7 @@ class ModelWindowOut(BaseModel):
     context_window: int | None
     # Where that is from, as the Models page names it ("server", "models.dev" ...).
     source: str | None = None
-    # The user's own number for it: what counts while `context_window` is None.
+    # The user's own number for it: where set, it counts instead of `context_window`.
     said_by_you: int | None
 
 
@@ -91,7 +91,7 @@ def _known(request: Request) -> list[tuple[ModelWindowOut, object]]:
 async def model_windows(request: Request):
     """How many tokens each model reads at most: `context_window` as the catalogue or its
     server says it (asked only where that runs nothing and costs nothing), null where neither does;
-    and the user's own number for it (`said_by_you`), which counts only there."""
+    and the user's own number for it (`said_by_you`), which goes before it."""
     # (Off the event loop; no connection is held while a server is asked.)
     found = await asyncio.to_thread(_known, request)
     asked = list(dict.fromkeys(client for _row, client in found if client is not None))
@@ -105,7 +105,7 @@ async def model_windows(request: Request):
 
 @router.put("", status_code=204, dependencies=[Depends(require_own_origin)])
 def say_window(body: ModelWindowIn, session: Session = Depends(get_session)):
-    """The user's own number for a model whose window nothing else says; null takes it away. For
+    """The user's own number for a model, used instead of what is found; null takes it away. For
     every role and chat on that model, from the app's own page."""
     provider = session.get(Provider, body.provider_id)
     if provider is None:
@@ -113,6 +113,8 @@ def say_window(body: ModelWindowIn, session: Session = Depends(get_session)):
     name = body.model_id.strip()
     if not name.isprintable() or dashed(name):
         raise HTTPException(422, "a model name is one line of printable text")
+    # (Kept where it is read: `window_said`.)
+    name = name or provider.default_model or ""
     kept = {k: v for k, v in (provider.windows or {}).items() if k != name}
     if body.context_window is not None:
         kept[name] = body.context_window

@@ -80,7 +80,8 @@ them in git, add those two folders to your `.gitignore` ([the document](../use/p
 
 **How much a role reads is its model's number now.** A role had a **Context window** you could set by hand; it has none any
 more. Where a role had such a number and one model of its own, the upgrade puts the number on that model, for every role
-and chat that runs on it, and it counts only while the model says none itself. Two roles on one model with different
+and chat that runs on it, and it goes on counting before the number the model says itself. You see it on **Agents** ›
+the role › **How much it reads** as **set by you**, and **Back to automatic** takes it away. Two roles on one model with different
 numbers: the smaller one is kept. The number of any other role is dropped, the Orchestrator's too, as it runs on more
 than one model. If you use a model server of your own that does not say its size, look once: **Agents** › the
 Orchestrator › **How much it reads** › **not known, set it** ([How much it reads](../agents/roles.md#how-much-it-reads)).

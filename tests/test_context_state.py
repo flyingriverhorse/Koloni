@@ -502,7 +502,7 @@ def test_refused_for_its_size_again_once_summarised_the_turn_fails_once(
     assert agent_module.SET_WINDOW_LARGER not in snap["runs"][0]["error"]  # none was said
 
 
-@pytest.mark.parametrize(("found", "said"), [(None, True), (2000, False)])
+@pytest.mark.parametrize(("found", "said"), [(None, True), (500, True), (2000, False)])
 def test_refused_for_its_size_with_a_window_said_of_its_model_says_so(
     windowed,
     wait_run,

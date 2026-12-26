@@ -330,15 +330,18 @@ def test_a_cli_that_says_no_window_is_measured_against_none(
     assert snap["agents"][0]["context_window"] is None and len(model.calls) == 3
 
 
-def test_what_the_model_says_itself_comes_before_the_number_said_of_it(
+@pytest.mark.parametrize(("said", "counts"), [(1000, 1000), (None, 100_000)])
+def test_the_number_the_user_said_comes_before_the_models_own(
     windowed,
     wait_run,
-    project_dir,  # noqa: F811
+    project_dir,
+    said,
+    counts,  # noqa: F811
 ):
-    client, model = windowed([*WORK, text("done")], window=100_000)
-    say_window(client, 1000)
+    client, _model = windowed([*WORK, text("done"), text("SUMMARY: hello")], window=100_000)
+    say_window(client, said)
     _cid, snap = ran(client, wait_run, project_dir)
-    assert snap["agents"][0]["context_window"] == 100_000 and len(model.calls) == 3
+    assert snap["agents"][0]["context_window"] == counts
 
 
 @pytest.mark.anyio

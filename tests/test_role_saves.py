@@ -88,3 +88,22 @@ def test_a_roles_latest_jobs_say_its_level_its_name_and_whether_its_model_was_ch
     said = {j["id"]: (j["chosen"], j["chosen_why"], j["effort"], j["job"]) for j in jobs}
     # (Nothing on record of the second: said as it is, not filled in.)
     assert said == {"told": (True, "small", "low", "Read it"), "untold": (False, None, None, None)}
+
+
+def test_a_number_said_with_no_model_named_is_the_defaults(client):
+    """Read under the provider's default model (`window_said`), so it is kept there too."""
+    model = "qwen"
+    made = {"name": "My server", "kind": "openai_compat", "base_url": "http://127.0.0.1:9/v1"}
+    answer = client.post("/api/providers", json={**made, "default_model": model})
+    assert answer.is_success, answer.text
+    provider = answer.json()
+    asked = {"provider_id": provider["id"], "model_id": " ", "context_window": 32768}
+    assert client.put("/api/model-windows", json=asked).status_code == 204
+
+    def said():
+        rows = client.get("/api/model-windows").json()
+        return {r["model_id"]: r["said_by_you"] for r in rows if r["provider_id"] == provider["id"]}
+
+    assert said() == {model: 32768}
+    assert client.put("/api/model-windows", json={**asked, "context_window": None}).is_success
+    assert said() == {model: None}

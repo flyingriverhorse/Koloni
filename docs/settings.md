@@ -85,7 +85,7 @@ What each chat you start from now on begins with. Chats you already have keep th
 
     Claude Code, Codex and Copilot, run **Native** or as **One session per agent**, compact their own session. A CLI run
     step by step is not summarised either. Any other CLI, and Claude Code or Codex on a model server of your own, is
-    summarised against its role's window, or the catalogue's for its model. See
+    summarised against the number you set for its model, or else the catalogue's. See
     [Set up a CLI](models/setup-cli.md#going-on-from-the-last-turn).
 
 ??? note "Advisor: what is counted"

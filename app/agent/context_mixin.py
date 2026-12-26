@@ -725,9 +725,9 @@ class ContextMixin:
         it. A CLI's Orchestrator only where its next turn starts anew, sent the whole history (none
         kept to go on in: `Agent.compacts_itself` - nor after a turn that failed, which leaves no
         session: `_cli_session`), measured by that history's size - what its CLI reports
-        counts its own instructions, cache and steps. Against the window its model said, else the
-        catalogue's (`_catalogued_window`), else the one the user said of it; with none only
-        Compact now compacts it, or a refusal for its size."""
+        counts its own instructions, cache and steps. Against the window the user said of its
+        model, else the one it said itself, else the catalogue's (`_catalogued_window`); with
+        none only Compact now compacts it, or a refusal for its size."""
         if not _koloni_compacts(ctx.model) or self._living.get(ctx.run_id):
             return None  # (agents of it at work past it hold its places: the next one compacts)
         cli = getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False)
@@ -738,9 +738,9 @@ class ContextMixin:
             # (The user's word for a CLI's model is only in its ctx: no step recorded it.)
             sent, window = (
                 lead.input_tokens,
-                lead.context_window
-                or (self._catalogued_window(session, ctx, lead.model_id) if cli else None)
-                or ctx.context_window,
+                ctx.context_window
+                or lead.context_window
+                or (self._catalogued_window(session, ctx, lead.model_id) if cli else None),
             )
             # What KOLONİ asks a model for a turn counts in what the turn may spend.
             limit = app_settings(session).turn_token_limit
@@ -831,7 +831,7 @@ class ContextMixin:
             ctx,
             info,
             self._history(ctx, None, quiet=True),
-            info.context_window or ctx.context_window,
+            ctx.context_window or info.context_window,
         )
         made = self._summaries.get(ctx.agent_id)
         if made is None or made is before or made.failed:

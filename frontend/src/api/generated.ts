@@ -2290,12 +2290,12 @@ export interface paths {
          * Model Windows
          * @description How many tokens each model reads at most: `context_window` as the catalogue or its
          *     server says it (asked only where that runs nothing and costs nothing), null where neither does;
-         *     and the user's own number for it (`said_by_you`), which counts only there.
+         *     and the user's own number for it (`said_by_you`), which goes before it.
          */
         get: operations["model_windows_api_model_windows_get"];
         /**
          * Say Window
-         * @description The user's own number for a model whose window nothing else says; null takes it away. For
+         * @description The user's own number for a model, used instead of what is found; null takes it away. For
          *     every role and chat on that model, from the app's own page.
          */
         put: operations["say_window_api_model_windows_put"];

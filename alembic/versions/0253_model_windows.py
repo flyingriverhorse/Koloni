@@ -2,8 +2,8 @@
 
 `providers` gets `windows`: how many tokens a model reads at most, as the user said it. A role's
 number set by hand goes to its model where the role has exactly one, set by the user (no list to try
-first); of two on one model the smaller. Whether the model says its own is only known when it is
-asked, so the number is kept either way and counts only while the model says none
+first); of two on one model the smaller. The number goes on counting there, before what the model
+says itself, as it did on its role; the Agents page shows it and can clear it
 (`app.llm.providers.window_said`). Then `roles.context_window` is emptied: the numbers of the other
 roles - on the chat's model, a tier or whichever the Orchestrator picks - belong to no one model.
 

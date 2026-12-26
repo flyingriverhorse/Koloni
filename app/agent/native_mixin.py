@@ -611,11 +611,11 @@ class NativeMixin:
 
     def _window_said(self: "AgentRunner", ctx: Ctx, window: int | None) -> None:
         """Keep on the agent's record the context window its CLI's session says it is held to
-        (Copilot's) - not the catalogue's, which may be far larger
-        (`_idle_after`): KOLONİ compacts the history against it once the session starts anew.
-        Nothing where the CLI said no window."""
+        (Copilot's), where the user said none of its model - not the catalogue's, which may be
+        far larger (`_idle_after`): KOLONİ compacts the history against it once the session
+        starts anew. Nothing where the CLI said no window."""
         if window:
-            self._set_agent(ctx.cid, ctx.agent_id, context_window=window)
+            self._set_agent(ctx.cid, ctx.agent_id, context_window=ctx.context_window or window)
 
     def _forget_unkept(
         self: "AgentRunner", kept: dict | None, left: dict | None, stored: dict | None

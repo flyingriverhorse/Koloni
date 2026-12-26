@@ -1,7 +1,7 @@
 """KOLONİ compacts a CLI lead whose next turn starts anew, sent the whole history (no session
 kept to go on in: agy, a CLI as a session, Claude Code on the user's own folder, one that fell
 back); one that goes on in its session compacts that itself (`Agent.compacts_itself`). Against
-the catalogue's window for its model, else the one the user said of it; and whatever its size after a turn that
+the window the user said of its model, else the catalogue's; and whatever its size after a turn that
 was refused for its size."""
 
 import asyncio
@@ -146,6 +146,16 @@ def test_with_no_window_said_of_it_it_is_compacted_against_the_catalogues(
     assert SUMMARY in told and "OLDWORD" not in told and "and the docs" in told
     # (Looked up after its turn only: the window on its record is still none of KOLONİ's.)
     assert leads[1]["context_window"] is None
+
+
+def test_the_number_the_user_said_comes_before_the_catalogues(settings_env, cli_chat, fake):  # noqa: F811
+    """Copilot's own way: the catalogue says far more than its session takes."""
+    catalogued(settings_env, 1_050_000)
+    turn = cli_chat(resumes=False, window=500)
+    turn("now the tests", "Tested.")
+    leads = turn("and the docs", "Documented.")
+    assert leads[1]["summary"] == SUMMARY, leads[1]["summary_note"]
+    assert "OLDWORD" not in fake.stdin()
 
 
 def test_with_no_window_known_anywhere_it_is_not(cli_chat, fake):  # noqa: F811

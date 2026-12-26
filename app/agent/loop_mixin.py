@@ -791,7 +791,7 @@ class LoopMixin:
             info = await self._model_of(ctx).info()
         ctx, info = await self._steps_surface(ctx, info)
         # (A CLI's too: one that starts anew is sent the history KOLONİ compacted.)
-        self._goes_on_from_summary(ctx, info.context_window or ctx.context_window)
+        self._goes_on_from_summary(ctx, ctx.context_window or info.context_window)
         if getattr(ctx.model, "native", False):
             self._hold_to_role(ctx)
             return await self._native_loop(ctx, info)
@@ -1082,7 +1082,7 @@ class LoopMixin:
         window = (
             None
             if compacts and not info.context_window
-            else (info.context_window or ctx.context_window)
+            else (ctx.context_window or info.context_window)
         )
         compactable = window is not None and not compacts
         self._set_agent(
@@ -1223,7 +1223,8 @@ class LoopMixin:
     def _model_step_larger(ctx: Ctx, info: ModelInfo, exc: ModelUnavailable) -> None:
         """`_model_step`, failed: where it was refused for its size, measured against the window
         the user said of its model, that may be why, and the failure says so."""
-        if ctx.context_window and not info.context_window and refused_for_size(exc):
+        larger = (ctx.context_window or 0) > (info.context_window or 0)
+        if larger and refused_for_size(exc):
             exc.args = (f"{exc}{SET_WINDOW_LARGER}",)
 
     def _model_step_more(
