@@ -1316,6 +1316,7 @@ class AgentOut(Out):
     # The MCP servers (their names) it may use.
     mcp: list[str]
     task: str | None
+    job: str | None = None  # the short name its opener gave the job
     depth: int
     status: AgentStatus
     report: str | None

@@ -601,6 +601,29 @@ button.shared-row:hover,
   align-self: center;
 }
 
+/* Its work over and its job named: its counts behind its state give way in the same way, a sign before it keeps its room. */
+.node-did {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.node-did .status {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.node-did .status::before {
+  flex: none;
+  align-self: center;
+}
+
+.node-did .live-facts {
+  color: var(--muted);
+}
+
 .node-live-what {
   min-width: 0;
   overflow: hidden;

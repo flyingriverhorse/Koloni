@@ -16,7 +16,8 @@ on **Agents’ work**. From top to bottom:
    ([Decisions](decisions.md)).
 3. **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches, with **Open**, and
    **Stop** on what can be stopped. An agent a CLI opened by itself has none.
-4. **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. Work that is still
+4. **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. A row says what the job
+   was: the name the Orchestrator gave it, or the first line of its task; for the Orchestrator's own work, what you asked. Work that is still
    on its branch comes first, however old. Click a row for the report, the files, **Open its window** and **Open chat**; it stays in the list while it is open. **Merge**
    and **Discard** are there only while the work is on its branch.
 

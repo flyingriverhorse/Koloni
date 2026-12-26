@@ -158,12 +158,17 @@ function inSight(view: View, stage: Size, rect: Rect, covers: Rect[]): boolean {
  */
 export function keepRow(view: View, stage: Size, node: Rect, row: Rect[], covers: Rect[]): { view: View; held: Rect } {
   // (Only across: how far down a card beside them reaches is no matter.)
-  const across = (boxes: Rect[]) => ({ ...boxes.reduce(around, node), y: node.y, height: node.height })
+  const across = (boxes: Rect[]) => ({
+    ...boxes.reduce((all, box) => around(all, box), node),
+    y: node.y,
+    height: node.height,
+  })
   const whole = across(row)
   if (inSight(view, stage, whole, covers)) return { view, held: whole }
   const zoomIn = (part: Rect) =>
     Math.min(view.zoom, (part.width - 2 * EDGE) / whole.width, (part.height - 2 * EDGE) / node.height)
-  const free = freeParts(stage, covers).reduce((best, part) => (zoomIn(part) > zoomIn(best) ? part : best))
+  const parts = freeParts(stage, covers)
+  const free = parts.reduce((best, part) => (zoomIn(part) > zoomIn(best) ? part : best), parts[0])
   const zoom = Math.min(view.zoom, Math.max(READ_ZOOM, zoomIn(free)))
   // (Smaller about the box picked: it stays under the pointer.)
   const by = view.zoom - zoom

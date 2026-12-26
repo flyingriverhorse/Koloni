@@ -278,6 +278,49 @@ def test_a_file_koloni_died_writing_is_its_own_not_the_users(
         git.take_off(repo, kept)
 
 
+def test_an_empty_file_the_user_makes_in_that_instant_is_not_deleted(
+    begun, repo, tmp_path, monkeypatch
+):
+    (begun.root / "made.txt").write_bytes(b"the agent's\n")
+    look, wrote = committed(begun, tmp_path), git._write
+
+    def write(ws, path, data, new):
+        (repo / path).touch()
+        wrote(ws, path, data, new)
+
+    monkeypatch.setattr(git, "_write", write)
+    with pytest.raises(git.Refused, match=r"made\.txt is empty: .* delete it if it is not yours$"):
+        put(begun, look, tmp_path)
+    assert (repo / "made.txt").read_bytes() == b""
+
+
+def test_a_new_file_koloni_died_making_is_said_till_it_is_deleted(
+    begun, repo, tmp_path, monkeypatch
+):
+    (begun.root / "made.txt").write_bytes(b"the agent's\n")
+    look, was = committed(begun, tmp_path), folder(repo)
+
+    def died(ws, path, _data, _new):
+        (ws.root / path).touch()
+        raise Killed
+
+    with monkeypatch.context() as patch, pytest.raises(Killed):
+        patch.setattr(git, "_write", died)
+        put(begun, look, tmp_path)
+    with pytest.raises(git.Refused, match=r"half way: .* delete it if it is not yours$"):
+        put(begun, look, tmp_path)
+    (repo / "made.txt").unlink()
+    _files, kept = put(begun, look, tmp_path)
+    # The user's own emptying of a file that was whole is theirs, and not said to be KOLONİ's.
+    (repo / "made.txt").write_bytes(b"")
+    with pytest.raises(git.Refused, match=r"^made\.txt changed since") as refused:
+        git.take_off(repo, kept)
+    assert "is empty" not in str(refused.value)
+    (repo / "made.txt").unlink()
+    git.take_off(repo, kept)
+    assert folder(repo) == was
+
+
 def test_what_the_user_wrote_over_a_half_written_file_stays(begun, repo, tmp_path, monkeypatch):
     (begun.root / "bin.dat").write_bytes(b"the agent's\n")
     look = committed(begun, tmp_path)

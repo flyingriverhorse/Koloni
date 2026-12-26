@@ -5049,6 +5049,8 @@ export interface components {
             id: string;
             /** Input Tokens */
             input_tokens: number | null;
+            /** Job */
+            job?: string | null;
             /** Last Event At */
             last_event_at: string | null;
             /** List Cost */
@@ -11416,8 +11418,9 @@ export interface components {
         };
         /**
          * WorkAgent
-         * @description An agent at work in one of the project's chats. `task` and `chat` are masked, on one line
-         *     and cut, as a decision's words are (`decisions.said`).
+         * @description An agent at work in one of the project's chats. `task` (its job's name, else its task's first
+         *     line; an Orchestrator's: the user's message's) and `chat` are masked, on one line and cut, as a
+         *     decision's words are (`decisions.said`).
          */
         WorkAgent: {
             /** Chat */

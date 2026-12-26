@@ -63,6 +63,11 @@ GIT_ON_BRANCH = (
 # ...and who looks at those: KOLONİ's judge, or, of a CLI on its own check, nobody of KOLONİ's.
 GIT_JUDGED = "goes to KOLONİ's judge every time."
 GIT_UNREAD = "is not read by KOLONİ's judge first: run it only where your task asks for it."
+# ...and, after those, where the branch began from the user's uncommitted work (`git._snapshot`).
+GIT_BEGAN = (
+    " The branch's first commit holds the user's own work, not committed yet. It is no leak: what "
+    "you take out of it goes from the user's folder too, so leave in what your task does not name."
+)
 # Said after `ALONGSIDE` to a CLI on its own check, whose file tools may (`_kept_from_a_copy`).
 ASKED_OUTSIDE = (
     " A file your task itself asks for outside the project, by its path, is the exception: write "

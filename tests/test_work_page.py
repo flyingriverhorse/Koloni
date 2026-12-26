@@ -61,6 +61,42 @@ def work(client, pid, **asked):
     return got.json()
 
 
+def test_a_row_says_what_the_job_was(client, tmp_path):
+    """K29: the name an agent's opener gave its job, not its brief's first line; an Orchestrator's
+    own row, what you asked. An answer KOLONİ began has no message: its chat says it."""
+    pid, cid = chat(client, tmp_path / "shop")
+    with client.app.state.session_factory() as session:
+        turn = Turn(session, cid)
+        brief = "Project folder: /shop\nAdd titleCase"
+        turn.agent("Coder", task=brief, job="Add titleCase with a test")
+        turn.agent("Tester", task=brief)
+        session.add(wrote(session.get_one(Agent, turn.lead), "a.py"))
+        asked = [f"\nAdd titleCase, the key is {SECRET}\nand a test", "also the docs"]
+        for n, said in enumerate(asked):
+            at = now() + timedelta(seconds=n)
+            session.add(
+                Message(
+                    conversation_id=cid, run_id=turn.run, role="user", content=said, created_at=at
+                )
+            )
+        by_itself = Turn(session, cid)
+        session.add(wrote(session.get_one(Agent, by_itself.lead), "b.py"))
+        busy = Turn(session, cid)
+        session.get_one(Agent, busy.lead).status = "running"
+        session.add(
+            Message(conversation_id=cid, run_id=busy.run, role="user", content="Tidy the docs")
+        )
+        session.commit()
+        lead, alone = turn.lead, by_itself.lead
+    told = work(client, pid)
+    done = {one["agent_id"]: one["task"] for one in told["finished"]}
+    assert done[lead].startswith("Add titleCase, the key is ") and SECRET not in done[lead]
+    assert done[alone] is None
+    named = {one["name"]: one["task"] for one in told["finished"] if one["depth"]}
+    assert named == {"Coder": "Add titleCase with a test", "Tester": "Project folder: /shop"}
+    assert [one["task"] for one in told["at_work"]] == ["Tidy the docs"]
+
+
 def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
     pid, cid = chat(client, tmp_path / "shop")
     branch = {"name": "koloni/coder", "into": "main", "conflicts": [], "dirty": [], "note": None}

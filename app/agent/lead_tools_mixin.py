@@ -139,6 +139,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
+        # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
+        # sent into that run is closed from the next one on; list them again if that is missed.
         with self._factory() as session:
             if self._said_in_chat(session, ctx.run_id):  # (closed again too: the same all through)
                 schemas.append(CLOSE_ROLE_SCHEMA)
@@ -497,7 +499,11 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         every chat of the project too (seen live). Called again, the model has judged them: kept.
         shortcut: a wish sent before close_role is kept (seen in the chat, with Undo)."""
         calls = select(ToolCall.id).where(ToolCall.run_id == ctx.run_id)
-        shut = calls.where(ToolCall.name == "close_role", ToolCall.status == "succeeded")
+        shut = calls.where(
+            ToolCall.name == "close_role",
+            ToolCall.origin == "koloni",
+            ToolCall.status == "succeeded",
+        )
         asked = calls.where(
             ToolCall.name == "suggest_preference", ToolCall.result.contains(ROLE_CLOSED_HERE)
         )

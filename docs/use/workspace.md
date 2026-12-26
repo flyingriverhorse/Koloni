@@ -247,6 +247,8 @@ The Orchestrator can do it too, on its own judgement: its `take_in` is told of t
 The branch starts from your folder as it is, not only from your last commit: your edits, staged files and new files. KOLONİ
 makes one commit of them on the agent's branch ("KOLONİ: your folder as koloni/*name* began"). Your files, your index, your
 branch and HEAD are not touched. The card, the merge and a pull request carry the agent's work alone, never that commit.
+What an agent takes out of your uncommitted work is a change of its own, though: it goes from your folder too once its work
+goes in. The agent and the Orchestrator are told so.
 
 Left out, staged or not:
 

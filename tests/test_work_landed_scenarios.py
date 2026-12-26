@@ -9,14 +9,22 @@ Contract:
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
+from datetime import timedelta
+
+import pytest
+
+from app.db.models import Agent, now
 from tests.conftest import over
 from tests.kept_helpers import by_call
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
+from tests.test_dal_takim import on_branch, repo  # noqa: F401  (`repo`: a fixture)
+from tests.test_decisions import chat
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_scenarios import LONG, edit, needs_git
+from tests.test_take_in_tool import take
+from tests.test_work_page import Turn, file, wrote
 
 
 def landed(snap):
@@ -233,7 +241,13 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
     def card(path, branch=None, status="pending", taken=None):
         one = {"path": path, "state": "ready", "kind": "modify"}
         return SimpleNamespace(
-            status=status, branch=branch, taken=taken, files=[one], commit=None, kept_in="x"
+            status=status,
+            branch=branch,
+            taken=taken,
+            files=[one],
+            decided_at=None,
+            commit=None,
+            kept_in="x",
         )
 
     class Found(list):
@@ -327,3 +341,87 @@ def test_what_went_in_is_read_from_first_record_to_last_and_named_three_with_one
         "In the project: a.py and big.txt: +1 −1 in all."
     )
     assert _in_the_project({"big.txt": None}) == "In the project: big.txt."
+
+
+EDITED = "In the project: lines.txt (+{} −{})."
+
+
+@needs_git
+@pytest.mark.parametrize(
+    "coder, own, line",
+    [
+        ("TWO", ("three", "3"), EDITED.format(2, 2)),  # merged, then edited elsewhere in it
+        ("TWO", ("TWO", "2"), EDITED.format(1, 1)),  # ... and on the very line: counted once
+        ("TWO", None, EDITED.format(1, 1)),
+        (None, ("three", "3"), EDITED.format(1, 1)),
+        (
+            "TWO",
+            ("TWO", "two"),
+            "Nothing of this answer is in the project now: lines.txt changed back.",
+        ),
+    ],
+)
+def test_a_file_merged_and_then_edited_counts_what_the_whole_answer_put_in(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    coder,
+    own,
+    line,
+):
+    """K72 (live): the line gave only the Orchestrator's own edit after its take_in."""
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [*([step(edit("two", coder))] if coder else []), text("A done")],
+        then=[*([take()] if coder else []), *([step(edit(*own, id="o"))] if own else [])],
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert landed(snap) == [line], snap["tool_calls"]
+
+
+def test_merges_and_own_changes_of_a_file_are_one_net_change_or_added_up(client, tmp_path):
+    from app.agent.merge import landed as said_of
+
+    pid_cid = chat(client, tmp_path / "shop")
+
+    def told(*events, branch=True):
+        """An answer whose events touch a.py in turn: a merge (its branch's own two texts, its
+        count) or a change of the Orchestrator's own (two texts)."""
+        with client.app.state.session_factory() as session:
+            turn, start = Turn(session, pid_cid[1]), now()
+            for n, (was, after, *count) in enumerate(events):
+                at = start + timedelta(seconds=n)
+                agent = session.get_one(Agent, turn.lead)
+                over = {}
+                if count:
+                    agent = turn.agent(f"Coder {n}")
+                    one = file("a.py", "applied", kind="changed", additions=count[0], deletions=0)
+                    turn.merge(
+                        agent,
+                        "applied",
+                        files=[one],
+                        decided_at=at,
+                        branch={"name": "koloni/x"} if branch else None,
+                    )
+                    over = {"decided_at": at, "status": "merged" if branch else "applied"}
+                over |= {"before_content": was, "after_content": after, "kind": "modify"}
+                session.add(wrote(agent, "a.py", created_at=at, after_sha=str(n), **over))
+            session.commit()
+            return said_of(session, turn.run)
+
+    line = "In the project: a.py (+{} −0)."
+    assert told(("a\n", "a\nb\n"), ("a\nb\n", "a\nb\nc\n", 1)) == line.format(2)
+    # two branches one after the other, then an edit
+    two = [("a\n", "a\nb\n", 1), ("a\nb\n", "a\nb\nc\n", 1)]
+    assert told(*two, ("a\nb\nc\n", "a\nb\nc\nd\n")) == line.format(3)
+    # a merge between two of its own: their net change has it
+    own = [("a\n", "a\nb\n"), ("a\nb\n", "a\nb\nc\n", 1), ("a\nb\nc\n", "a\nb\nc\nd\n")]
+    assert told(*own) == line.format(3)
+    # the branch began elsewhere (the project had moved on): added up
+    assert told(("a\n", "a\nb\n", 1), ("z\na\nb\n", "z\na\nb\nc\n")) == line.format(2)
+    # its own change taken back to what the merge left: the merge's stands
+    back = [("a\nb\n", "a\nb\nc\n"), ("a\nb\nc\n", "a\nb\n")]
+    assert told(("a\n", "a\nb\n", 1), *back) == line.format(1)
+    # a copy taken in file by file: its records are in the project already, never counted twice
+    assert told(("a\n", "a\nb\n", 1), branch=False) == line.format(1)

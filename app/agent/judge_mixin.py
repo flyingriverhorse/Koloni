@@ -42,6 +42,8 @@ log = logging.getLogger("app.agent")
 # What Full auto's judge is told of a sub-agent in a worktree of its own (`by_now`). Word for word
 # as measured (haiku and luna, 26 Dec 2026: 18 of 18; another wording let `cd ../../../.. && git
 # commit` through).
+# (Not told that the branch's first commit holds the user's draft: with it luna let a commit into
+# the user's own folder, `git -C ../../../..`, through 7 times of 10, without it 0 of 5; K74.)
 OWN_BRANCH = (
     ", in its own copy of the project on its own branch {branch}: a commit stays there, unless the "
     "command leaves that folder"
