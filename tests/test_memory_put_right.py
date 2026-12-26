@@ -12,7 +12,7 @@ from app.db.models import Memory, Merge, Project, now
 from app.memory import learned, preference_words
 from app.workspace import koloni
 from tests.test_chat_flow import text
-from tests.test_learned import chat, lines, memory, remember, result
+from tests.test_learned import ORIGIN, chat, lines, memory, remember, result
 from tests.test_memory import NOTES, by_one_with_a_copy, mem  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, step
 from tests.test_suggest_preference import added_line, one_call
@@ -269,6 +269,26 @@ def test_the_same_wish_said_in_another_chat_asks_nobody(make_client, wait_run, p
     assert status == "succeeded" and told.startswith("Already kept: "), told
     pid = client.get("/api/projects").json()[0]["id"]
     assert memory(client, pid)["suggestions"] == []
+
+
+def test_a_wish_for_every_project_is_kept_though_this_ones_rules_say_it(
+    make_client, wait_run, project_dir
+):
+    said = "From now on write commit messages in Turkish."
+    asked = {"quote": said, "standing": True, "scope": "all"}
+    client, _model = make_client(
+        {"Lead": [text("hello"), step(call("suggest_preference", asked, "p1")), text("ok")]}
+    )
+    client.headers["Origin"] = ORIGIN
+    cid, run_id = begin(client, project_dir, content="hello")
+    wait_run(client, cid, run_id)
+    pid = client.get("/api/projects").json()[0]["id"]
+    assert client.put(f"/api/projects/{pid}/rules", json={"rules": said}).status_code == 200
+    cid, run_id = begin(client, project_dir, content=said)
+    snap = wait_run(client, cid, run_id)
+    ((status, told),) = result(snap, "suggest_preference")
+    assert status == "succeeded" and not told.startswith("Already kept: "), told
+    assert memory(client, pid)["preferences"] == said
 
 
 def test_a_wish_is_held_already_only_where_it_would_go(mem):  # noqa: F811

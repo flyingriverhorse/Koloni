@@ -21,10 +21,10 @@ kept, who may write it, and how you put it right.
 
 ### The hive { #the-cells }
 
-An open cell is a folder of the project: the one that holds the file a sentence rests on. A sentence with no file is in
-**Whole project**. The more was learned about a folder, the higher the honey in its cell stands. An open cell with no honey has no
-sentences now. The closed cells mean nothing. The hive has room for 15 places; the folders with the fewest sentences
-then share the cell **Other folders**.
+An open cell is a folder of the project: the one that holds the file a sentence rests on. A sentence with no file, or
+with one at the project's top, is in **Whole project**. The more was learned about a folder, the higher the honey in its
+cell stands. An open cell with no honey has no sentences now. The closed cells mean nothing. The hive has room for 15
+places; the folders with the fewest sentences then share the cell **Other folders**.
 
 | Light | Meaning |
 |---|---|
@@ -33,8 +33,8 @@ then share the cell **Other folders**.
 | Red ring | The file it rests on changed. Agents are not given it at the start until you look |
 | Grey | It rests on an agent's work that is not in the project yet. Nothing for you to do |
 
-A cell shows 42 lights at most, and says "42 of 72" where it holds more. The list beside it has them all. A light never
-says that its sentence is right.
+A cell shows 42 lights at most; the number in it counts all its sentences, and the list beside it has them. While you
+search, the number says how many of them match: "2 of 7". A light never says that its sentence is right.
 
 | What you want | What to do |
 |---|---|
