@@ -102,6 +102,7 @@ from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
     ASKED_OUTSIDE,
+    GIT_BEGAN,
     GIT_JUDGED,
     GIT_ON_BRANCH,
     GIT_UNREAD,
@@ -1814,7 +1815,8 @@ class AgentRunner(
         said_of_git = NO_GIT
         if copy and copy.branch:
             looks = GIT_UNREAD if ctx.own_check else GIT_JUDGED
-            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks
+            began = GIT_BEGAN if copy.snapshot_sha else ""
+            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks + began
         return (
             "\n\n"
             + IN_A_COPY.format(

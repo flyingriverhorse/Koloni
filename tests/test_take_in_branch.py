@@ -770,7 +770,7 @@ def test_work_the_answers_stop_cut_short_says_its_agent_stopped_before_it_finish
     """The answer's own Stop while its agent works (not the user's Stop of that agent): its
     branch waits on its card, and a later turn's list says the agent did not finish - a fact the
     Orchestrator cannot know otherwise; the clause stays its own judgement (`MAY`)."""
-    from app.agent.take_in_texts import MAY
+    from app.agent.take_in_texts import BEGAN_FACT, MAY
     from app.agent.waiting import BY_USER_FACT, UNFINISHED_FACT
     from app.db.models import Merge
 
@@ -790,7 +790,10 @@ def test_work_the_answers_stop_cut_short_says_its_agent_stopped_before_it_finish
     model.by_agent["Lead"] = [text("noted")]
     again(client, cid, "what is left?", wait_run)
     told = model.calls_of["Lead"][-1][0]["content"]
-    assert f"; {UNFINISHED_FACT}. {MAY}" in told and BY_USER_FACT not in told, told[-1500:]
+    # (the project's check.py is not committed here: the branch began from it)
+    assert f"; {UNFINISHED_FACT}. {BEGAN_FACT} {MAY}" in told and BY_USER_FACT not in told, told[
+        -1500:
+    ]
 
 
 def test_a_stop_during_a_refused_finish_still_stops_the_answer(

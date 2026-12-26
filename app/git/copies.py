@@ -173,8 +173,14 @@ def _on_a_branch(project: Path) -> tuple[str, Path, str]:
 
 # A branch starts from the user's folder as it is - a commit of it, the branch's first, made
 # from an index of KOLONİ's own (`_snapshot`): what they changed, staged and made new is in it, what
-# git ignores is not. What its commit says, as `git log koloni/<name>` shows it.
-SNAPSHOT_MESSAGE = "KOLONİ: your folder as {branch} began"
+# git ignores is not. What its commit says, as `git log koloni/<name>` shows it. (Its body is for
+# the agents: one took the user's draft in it for a leak and removed it, K74.)
+SNAPSHOT_MESSAGE = (
+    "KOLONİ: your folder as {branch} began\n\n"
+    "The user's folder as it was, with the work they had not committed. Merge does not\n"
+    "bring this commit in. But what a later commit here takes out of that work is taken\n"
+    "out of the user's folder too: leave it in.\n"
+)
 # Why a branch starts from the user's last commit instead - said on its card.
 TOO_MANY = "your folder had more new or changed files than a copy takes ({count})"
 OLD_GIT = "git {version} cannot start a branch from your folder as it is - 2.40 or later can"

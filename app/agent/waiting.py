@@ -21,6 +21,7 @@ from app.agent.merge import _as_branch, _few, closed_gone
 from app.agent.not_applied import GONE_WHOLE as GONE_WHOLE
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
+    BEGAN_FACT,
     BRANCH_OVER_USERS_LEAD,
     BRANCH_USERS_LEAD,
     BRANCH_YOURS_LEAD,
@@ -835,13 +836,15 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     a branch's merge never takes unasked, its `special` (git's own reading of the tree, a link, a
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
     under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
-    judgement the model's. Blocking: a few paths followed in the project."""
+    judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
+    uncommitted work (the state's "snapshot"). Blocking: a few paths followed in the project."""
+    began = [BEGAN_FACT] if state.get("snapshot") else []
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
     if others or why:
-        return WAITS_FOR_USER
-    said = [STEERS_FACT.format(files=paths_said(steer))] if steer else []
+        return " ".join([*began, WAITS_FOR_USER])
+    said = began + ([STEERS_FACT.format(files=paths_said(steer))] if steer else [])
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
     return " ".join([*said, MAY])
