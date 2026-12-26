@@ -1,96 +1,78 @@
 import type { GitStash, GitState } from '../api/types'
-import type { Entry } from './ScmMenu'
+import type { Actions, Ask } from './repo'
 import { useScm, whyNot, type DraftWords } from './scm'
-import type { Actions, Ask } from './SourceControl'
+import { busyWhy, home, mainOf, rebaseWhy, type Main } from './words'
 
-/** How a commit is made from the bar: as it is or amending the last one - and pushed once it is made. */
-type How = { amend?: boolean; push?: boolean }
+const NONE: DraftWords = { message: '', amend: false, signoff: false, noHooks: false }
 
-/** The amend's rule, in sight before it is chosen (the server holds to it) - and why it is off where it is broken. */
-export const AMEND_RULE = 'Only while it is on no remote.'
+/** Why the last commit cannot be changed or undone: the remote has it already; undefined where it may be (the server holds to it). */
+export const sentWhy = (git: GitState) =>
+  git.born ? (git.upstream && git.ahead === 0 ? `${home(git)} has it already.` : undefined) : 'No commit yet.'
 
-/** Why the last commit cannot be amended now: the rule, where its upstream has it already; else as a commit. */
-const amendWhy = (git: GitState, message: string) =>
-  git.upstream && git.ahead === 0 ? AMEND_RULE : whyNot(git, message, true)
-
-const NONE: DraftWords = { message: '', signoff: false, noHooks: false }
-
-/** The choices ticked, in the words the main button and ⋯'s ways to commit say them: "signed off · no hooks". */
-export const tickedWords = (draft: DraftWords) =>
-  [draft.signoff && 'signed off', draft.noHooks && 'no hooks'].filter(Boolean).join(' · ')
+/** The choices ticked, in words, for under the main button: "Signed off, no hooks." */
+export function tickedWords({ signoff, noHooks }: DraftWords): string {
+  if (signoff) return noHooks ? 'Signed off, no hooks.' : 'Signed off.'
+  return noHooks ? 'No hooks.' : ''
+}
 
 /**
- * The message and the commit's two choices - sign-off and without the hooks: for every way of committing while they
- * are ticked - and the commit made with them. Kept in `useScm`, of this project, while the page is open: the bar closed
- * (in a narrow window a file's diff closes it) and opened again shows them. Once a commit is made the message is
- * emptied, the ticks stay; "and push" is the bar's own push, with its own questions (a "Not now" leaves the commit made).
+ * The message and how the commit is made, of this project, and the commit made so. Kept in `useScm` while KOLONİ is
+ * open: the same in both places, and as the project is left and come back to. Once a commit is made the message is
+ * emptied and "change the last one" unticked, the other two stay; "and push" is a push of its own, with its own
+ * questions (a "Not now" leaves the commit made).
  */
-export function useDraft(projectId: string, actions: Actions) {
-  const { message, signoff, noHooks } = useScm(s => (s.draft?.of === projectId ? s.draft : null)) ?? NONE
+export function useDraft(projectId: string, git: GitState | null | undefined, actions: Actions) {
+  const kept = useScm(s => s.drafts[projectId]) ?? NONE
+  // (asked for, and sent since: a commit of its own then, as the button says)
+  const words = { ...kept, amend: kept.amend && !!git && !sentWhy(git) }
   const put = (part: Partial<DraftWords>) =>
-    useScm.setState(s => ({ draft: { ...NONE, ...(s.draft?.of === projectId && s.draft), ...part, of: projectId } }))
-  const commit = (how: How = {}) =>
-    actions.commit({ message, amend: !!how.amend, signoff, hooks: !noHooks }, () => {
-      // (only the message committed: one written since - the commit on its way, or the page in another project and
-      // back - is not this commit's to empty)
-      const now = useScm.getState().draft
-      if (now?.of === projectId && now.message === message) put({ message: '' })
-      if (how.push) actions.sync('push')
+    useScm.setState(s => ({ drafts: { ...s.drafts, [projectId]: { ...NONE, ...s.drafts[projectId], ...part } } }))
+  const { message, amend, signoff, noHooks } = words
+  const commit = (push = false) =>
+    actions.commit({ message, amend, signoff, hooks: !noHooks }, () => {
+      // (only the message committed: one written since - the commit on its way - is not this commit's to empty)
+      if (useScm.getState().drafts[projectId]?.message === message) put({ message: '' })
+      put({ amend: false })
+      if (push) actions.sync('push')
     })
-  return {
-    message,
-    setMessage: (words: string) => put({ message: words }),
-    signoff,
-    setSignoff: (on: boolean) => put({ signoff: on }),
-    noHooks,
-    setNoHooks: (on: boolean) => put({ noHooks: on }),
-    commit,
-  }
+  return { words, put, commit }
 }
 
 export type Draft = ReturnType<typeof useDraft>
 
-/** The ways to commit, each with why it cannot be made now - for ▾ beside the main button, and ⋯'s Commit. */
-export function commitWays(git: GitState, actions: Actions, draft: Draft) {
-  const why = whyNot(git, draft.message)
-  // (what is ticked, under each way of committing: it is made so)
-  const ticked = tickedWords(draft) || undefined
-  return {
-    commit: { name: 'Commit', why, ticked, act: () => draft.commit() } as Entry,
-    push: { name: 'Commit and push', why, ticked, act: () => draft.commit({ push: true }) } as Entry,
-    amend: {
-      name: 'Amend the last commit',
-      why: amendWhy(git, draft.message),
-      rule: AMEND_RULE,
-      ticked,
-      act: () => draft.commit({ amend: true }),
-    } as Entry,
-    undo: {
-      name: 'Undo the last commit',
-      why: git.busy ?? undefined,
-      rule: 'Its changes stay staged; only one on no remote.',
-      act: actions.undoCommit,
-    } as Entry,
-    // (ticked: every commit made meanwhile)
-    signoff: {
-      name: 'Sign off (Signed-off-by)',
-      checked: draft.signoff,
-      act: () => draft.setSignoff(!draft.signoff),
-    } as Entry,
-    hooks: {
-      name: "Skip the repository's commit hooks",
-      checked: draft.noHooks,
-      act: () => draft.setNoHooks(!draft.noHooks),
-    } as Entry,
-  }
+/** The big button, as the draft makes it. */
+export const mainFor = (git: GitState, draft: Draft): Main => mainOf(git, draft.words.amend)
+
+/** What pressing the big button does, by what is next. */
+export function press(main: Main, actions: Actions, draft: Draft) {
+  if (main.act === 'commit' || main.act === 'finish') draft.commit()
+  else if (main.act === 'rebase') actions.sync('pull', { rebase: true })
+  else if (main.act === 'pull' || main.act === 'track') actions.sync(main.act)
+  else actions.sync('push')
 }
 
-/** Drop a stash - asked first: what it holds is gone for good. */
+/** Why a plain pull cannot be made now. */
+export function pullWhy(git: GitState): string | undefined {
+  if (!git.branch) return 'You are on no branch.'
+  if (!git.upstream)
+    return git.there ? `The branch does not follow ${git.there} yet.` : 'The branch is on no remote yet.'
+  return busyWhy(git)
+}
+
+/** Why yours cannot be put on top of what is there now. */
+export const onTopWhy = (git: GitState) =>
+  pullWhy(git) ??
+  (git.ahead && git.behind ? rebaseWhy(git) : 'Only one side has new commits: a plain pull or push does it.')
+
+/** Why a commit cannot be made now, as the draft has it. */
+export const commitWhy = (git: GitState, draft: Draft) => whyNot(git, draft.words.message, draft.words.amend)
+
+/** Delete what was set aside - asked first: what it holds is gone for good. */
 export function dropStash(one: GitStash, actions: Actions, ask: Ask) {
   ask(
-    `Drop the stash “${one.message}”? What it holds is gone for good.`,
-    'Drop it',
+    `Delete “${one.message}”? What it holds is nowhere else, and gone for good.`,
+    'Delete it',
     () => actions.stashDrop(one.sha),
-    'Keep',
+    'Keep it',
   )
 }

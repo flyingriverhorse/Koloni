@@ -16,15 +16,15 @@ interface Props {
   className: string
   title: string
   children: ReactNode
-  /** Asked to open from elsewhere (the bar's ⋯: Switch to…, New branch… - on its form where `naming`), once each. */
+  /** Asked to open from elsewhere (All commands' Switch branch and New branch - on its form where `naming`), once each. */
   asked?: { n: number; naming: boolean } | null
 }
 
 /**
- * The branch picker, as an editor has it (0.1.11): from the top bar's git button and from the bar's branch. A field
+ * The branch picker, as an editor has it (0.1.11): from the project's panel and from Source control's branch. A field
  * that filters, New branch, and the local branches - the one the project is on marked, a click or Enter switches to
  * another, and one that cannot be switched to says why. Arrows move, Esc or a click elsewhere closes; the rest of
- * what git knows is in the Source Control bar.
+ * what git knows is on Source control's full page.
  */
 export function BranchPicker({ projectId, git, className, title, children, asked }: Props) {
   // K-git-not: New branch, folded until its row is picked.

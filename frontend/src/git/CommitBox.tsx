@@ -1,154 +1,236 @@
-import { PencilSimple } from '@phosphor-icons/react'
-import { useId, type KeyboardEvent, type ReactNode } from 'react'
-import type { GitState } from '../api/types'
-import { commitWays, tickedWords, type Draft } from './commit'
+import { ArrowUp, CaretDown, PencilSimple } from '@phosphor-icons/react'
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
+import { api, errorText } from '../api/client'
+import { Act } from './Act'
+import { commitWhy, mainFor, press, sentWhy, tickedWords } from './commit'
+import type { Repo } from './repo'
+import { NO_MESSAGE, askOrchestrator, requests } from './scm'
 import { MenuButton } from './ScmMenu'
-import { OFF_WHY, askOrchestrator, mainOf, requests, whyNot } from './scm'
-import type { Actions } from './SourceControl'
+import { pushBeside, type Main } from './words'
 
 /**
- * The message - Ctrl+Enter (⌘+Enter) in it commits as the main button would - with ✎ at its right where something is
- * staged (the Orchestrator's "Write the commit message", into the chat's message box); under it the one main button.
+ * The message and the one big button, whatever is next: Commit, Pull, Pull yours on top, Publish, Follow or Push - with
+ * what it will do, or why it is off, in a sentence under it. The same words in both places. In the small window Push
+ * stands beside it while commits wait, and "Write it for me" under it; on the full page (`full`) those are in the strip
+ * and the card's head, and Options is here. Ctrl+Enter (⌘+Enter) in the message commits. Where git does not know who
+ * commits, that is asked first.
  */
-export function CommitBox({ git, actions, draft }: { git: GitState; actions: Actions; draft: Draft }) {
-  const why = whyNot(git, draft.message)
-  const ready = !actions.working && why === undefined
-  const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return
-    event.preventDefault()
-    // (ready: something staged, a message, someone to commit as - where the main button is Commit, and on)
-    if (ready) draft.commit()
+export function CommitBox({ repo, full = false }: { repo: Repo; full?: boolean }) {
+  const { git, draft } = repo
+  const main = mainFor(git, draft)
+  if (isCommit(main) && !git.identity) return <Identity repo={repo} />
+  return <Box repo={repo} main={main} full={full} />
+}
+
+const isCommit = (main: Main) => main.act === 'commit' || main.act === 'finish'
+
+/** Whether the big button can be pressed, and what that does: without a message, the message is asked for first. */
+function usePress(repo: Repo, main: Main) {
+  const { git, actions, draft } = repo
+  const [missing, setMissing] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const why = main.why ?? (isCommit(main) ? commitWhy(git, draft) : undefined)
+  // (a message is asked for as the button is pressed, not before: the box is right over it)
+  const off = why === NO_MESSAGE ? undefined : why
+  const go = () => {
+    if (off || actions.working) return
+    setMissing(why === NO_MESSAGE)
+    if (why === NO_MESSAGE) field.current?.focus()
+    else press(main, actions, draft)
   }
-  const write = requests(git).find(one => one.label === 'Write the commit message')
-  const ways = commitWays(git, actions, draft)
+  return { off, go, field, missing, setMissing }
+}
+
+function Box({ repo, main, full }: { repo: Repo; main: Main; full: boolean }) {
+  const { git, draft } = repo
+  const { off, go, field, missing, setMissing } = usePress(repo, main)
+  const note = useId()
+  const commits = isCommit(main)
+  const some = git.staged.length + git.changed.length + git.untracked.length > 0
+  const said = [off ?? main.say, commits && tickedWords(draft.words)].filter(Boolean).join(' ')
   return (
     <div className="scm-commit">
-      <div className="scm-message">
-        <textarea
-          className="input"
-          aria-label="Commit message"
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-          placeholder={`Message (Ctrl+Enter to commit${git.branch ? ` on "${git.branch}"` : ''})`}
-          rows={2}
-          maxLength={20000}
-          value={draft.message}
-          onChange={event => draft.setMessage(event.target.value)}
-          onKeyDown={onKey}
+      {(some || (commits && !off)) && (
+        <Message
+          field={field}
+          missing={missing}
+          words={draft.words.message}
+          onWords={message => {
+            setMissing(false)
+            draft.put({ message })
+          }}
+          onCommit={() => commits && go()}
         />
-        {write && (
-          <button
-            type="button"
-            className="icon-btn scm-pen"
-            aria-label="Let the Orchestrator write it from the staged diff"
-            title={`Writes into the chat's message box, for you to send: “${write.text}”`}
-            onClick={() => askOrchestrator(write.text)}
-          >
-            <PencilSimple size={14} />
-          </button>
-        )}
-      </div>
-      <MainButton git={git} actions={actions} why={why} ticked={tickedWords(draft)} onCommit={() => draft.commit()}>
-        <MenuButton
-          label="More ways to commit"
-          title="Commit and push · amend the last commit · sign off · skip the hooks"
-          className="btn scm-fill-btn scm-ways"
-          working={actions.working}
-          groups={[{ entries: [ways.push, ways.amend] }, { entries: [ways.signoff, ways.hooks] }]}
+      )}
+      <div className="scm-go">
+        <Act
+          className="btn scm-main"
+          why={off}
+          working={repo.actions.working}
+          title={main.form}
+          described={said ? note : undefined}
+          onClick={go}
         >
-          <span aria-hidden>▾</span>
-        </MenuButton>
-      </MainButton>
+          {main.label}
+        </Act>
+        {full ? <Options repo={repo} /> : <PushBeside repo={repo} main={main} />}
+      </div>
+      {said && (
+        <p id={note} className="scm-why">
+          {said}
+        </p>
+      )}
+      {!full && some && <WriteForMe repo={repo} />}
     </div>
   )
 }
 
-/**
- * The one main button, filled: Commit N staged (and what is ticked: "· signed off · no hooks"); with nothing staged,
- * Sync Changes where the branch is ahead or behind, Publish branch where it is on no remote and there is one - or Track
- * origin/x where it is there and only not tracked -; else Commit, off - why, under it: where the histories have parted, that. ▾ beside it (`children`): more ways to commit,
- * whichever it is.
- */
-function MainButton({
-  git,
-  actions,
-  why,
-  ticked,
+/** The message; pressed without one, that is said under it. */
+function Message({
+  field,
+  missing,
+  words,
+  onWords,
   onCommit,
-  children,
 }: {
-  git: GitState
-  actions: Actions
-  why: string | undefined
-  ticked: string
+  field: RefObject<HTMLTextAreaElement | null>
+  missing: boolean
+  words: string
+  onWords: (words: string) => void
   onCommit: () => void
-  children: ReactNode
 }) {
-  const reason = useId()
-  const main = mainOf(git)
-  const said = main === 'sync' || main === 'publish' ? undefined : main === 'commit' ? why : OFF_WHY[main]
+  const id = useId()
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return
+    event.preventDefault()
+    onCommit()
+  }
   return (
-    <>
-      <div className="scm-go">
-        {main !== 'sync' && main !== 'publish' && (
-          <button
-            type="button"
-            className="btn scm-fill-btn"
-            disabled={actions.working || said !== undefined}
-            aria-describedby={said !== undefined ? reason : undefined}
-            onClick={onCommit}
-          >
-            <span aria-hidden>✓ </span>Commit {git.staged.length} staged{ticked && ` · ${ticked}`}
-          </button>
-        )}
-        {main === 'sync' && <SyncChanges git={git} actions={actions} />}
-        {main === 'publish' && <PublishBranch git={git} actions={actions} />}
-        {children}
-      </div>
-      {said !== undefined && (
-        <small id={reason} className="muted scm-note">
-          {said}
-        </small>
+    <div className="scm-message">
+      <textarea
+        ref={field}
+        className="input"
+        aria-label="Commit message"
+        aria-keyshortcuts="Control+Enter Meta+Enter"
+        aria-describedby={missing ? id : undefined}
+        placeholder="What changed, and why"
+        rows={3}
+        maxLength={20000}
+        value={words}
+        onChange={event => onWords(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      {missing && (
+        <p id={id} role="alert" className="scm-why">
+          {NO_MESSAGE}
+        </p>
       )}
-    </>
+    </div>
   )
 }
 
-/** Publish branch - or, where the remote has a branch of its name already, Track origin/x: nothing is sent. */
-function PublishBranch({ git, actions }: { git: GitState; actions: Actions }) {
+/** Push, beside the big button while commits wait and it is not the big one itself. */
+function PushBeside({ repo: { git, actions }, main }: { repo: Repo; main: Main }) {
+  const beside = pushBeside(git, main)
+  if (!beside) return null
   return (
-    <button
-      type="button"
-      className="btn scm-fill-btn"
-      disabled={actions.working}
-      title={
-        git.there
-          ? `git branch --set-upstream-to=${git.there}: nothing is sent; Pull and Push go by it then`
-          : 'git push: the branch goes to the remote for the first time - asked first'
-      }
-      onClick={() => actions.sync(git.there ? 'track' : 'push')}
+    <Act
+      className="btn"
+      why={beside.why}
+      working={actions.working}
+      title="git push: what is committed already; your ticks stay"
+      onClick={() => actions.sync('push')}
     >
-      {git.there ? `Track ${git.there}` : 'Publish branch'}
-    </button>
+      <ArrowUp size={15} aria-hidden />
+      Push {beside.n}
+    </Act>
   )
 }
 
-/**
- * Sync Changes: one thing - where the branch is behind, the existing pull (a plain step forward; it waits while an
- * agent works in the project); where it is ahead, the existing push - each with its own questions. (Where it is both,
- * the histories have parted: no Sync - ⋯'s Pull (rebase) first.)
- */
-function SyncChanges({ git, actions }: { git: GitState; actions: Actions }) {
-  const behind = !!git.behind
-  const busy = behind ? git.busy : null
+/** "Write it for me": the Orchestrator's request, into the chat's message box for you to send; off with nothing ticked. */
+export function WriteForMe({ repo }: { repo: Repo }) {
+  const write = requests(repo.git).find(one => one.label === 'Write the commit message')
   return (
-    <button
-      type="button"
-      className="btn scm-fill-btn"
-      disabled={actions.working || !!busy}
-      title={busy ?? (behind ? 'git pull --ff-only: a plain step forward' : 'git push, with its questions')}
-      onClick={() => actions.sync(behind ? 'pull' : 'push')}
+    <Act
+      className="btn btn-small scm-write"
+      why={write ? undefined : 'Tick something first.'}
+      title={write && `Writes into the chat's message box, for you to send: “${write.text}”`}
+      onClick={() => write && askOrchestrator(write.text)}
     >
-      Sync Changes {behind ? `↓${git.behind}` : `↑${git.ahead}`}
-    </button>
+      <PencilSimple size={14} aria-hidden />
+      Write it for me
+    </Act>
+  )
+}
+
+/** The rarer ways to commit: pushed at once, the last commit changed instead, signed off, without the hooks. */
+function Options({ repo }: { repo: Repo }) {
+  const { git, actions, draft } = repo
+  const { amend, signoff, noHooks } = draft.words
+  return (
+    <MenuButton
+      label="Options"
+      title="Commit and push, change the last commit, sign off, skip the hooks"
+      className="btn"
+      working={actions.working}
+      groups={[
+        { entries: [{ name: 'Commit and push', why: commitWhy(git, draft), act: () => draft.commit(true) }] },
+        {
+          entries: [
+            {
+              name: 'Change the last commit instead',
+              checked: amend,
+              why: sentWhy(git),
+              rule: 'Your message takes the place of its own.',
+              act: () => draft.put({ amend: !amend }),
+            },
+            { name: 'Sign off (Signed-off-by)', checked: signoff, act: () => draft.put({ signoff: !signoff }) },
+            {
+              name: 'Skip the repository’s commit hooks',
+              checked: noHooks,
+              act: () => draft.put({ noHooks: !noHooks }),
+            },
+          ],
+        },
+      ]}
+    >
+      Options
+      <CaretDown size={13} aria-hidden />
+    </MenuButton>
+  )
+}
+
+/** Git does not know who commits here: a name and an e-mail, for this repository alone. */
+function Identity({ repo }: { repo: Repo }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    api
+      .put(`/projects/${repo.projectId}/git/identity`, { name, email })
+      .then(repo.reload, failed => setError(errorText(failed)))
+  }
+  return (
+    <form className="scm-identity" aria-label="Who commits" onSubmit={save}>
+      <p>Git does not know who commits here. This is saved for this repository alone.</p>
+      <label>
+        Your name
+        <input className="input" maxLength={200} value={name} onChange={event => setName(event.target.value)} />
+      </label>
+      <label>
+        Your e-mail
+        <input className="input" maxLength={200} value={email} onChange={event => setEmail(event.target.value)} />
+      </label>
+      <button type="submit" className="btn scm-main" disabled={!name.trim() || !email.trim()}>
+        Save
+      </button>
+      {error && (
+        <div role="alert" className="alert">
+          {error}
+        </div>
+      )}
+    </form>
   )
 }

@@ -227,7 +227,7 @@ def _parsed(listed: str) -> dict:
 
 
 def state(project: Path) -> dict | None:
-    """The repository as the Source Control bar shows it: the branch (None where HEAD is on none:
+    """The repository as Source control shows it: the branch (None where HEAD is on none:
     `detached`; `born` False where it has no commit yet - nothing to count against an upstream),
     its upstream and how far ahead and behind it is as git knows here (nothing is
     fetched), what the page calls its remote (`remote`: `_remote_name`), what is staged, changed,
@@ -235,9 +235,8 @@ def state(project: Path) -> dict | None:
     what is under way (a merge, a rebase), how many stashes (None: this git does not say), who the
     user is to git and whether the repository has any remote (`remotes`: `git remote` lists one),
     and the remote's branch of its name where it has no upstream though that is there (`there`).
-    Read only, in one
-    look's time, no program of the repository's run. None where the project is no repository's
-    top folder or git does not answer in time.
+    Read only, in one look's time, no program of the repository's run. None where the project is
+    no repository's top folder or git does not answer in time.
     shortcut: every row is sent, as `changes` sends them (100k untracked files: one list); cap
     both as `project_files.MOST_LISTED` caps a folder if that is seen."""
     try:

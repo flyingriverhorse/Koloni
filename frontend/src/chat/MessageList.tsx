@@ -99,7 +99,7 @@ interface Props {
   onDecideCompare?: (compareId: string, runId: string | null) => Promise<Compare>
   /** Show a message's work on the canvas: its turn. */
   onShowTurn?: (runId: string) => void
-  /** Open the Source Control bar, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
+  /** Open Source control's Branches, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
   onShowGit?: () => void
   /** Open a CLI's Setup on the Models page, by its provider's id: from an answer that failed as it is not signed in. */
   onSetup?: (providerId: string) => void

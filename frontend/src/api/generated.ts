@@ -7421,7 +7421,7 @@ export interface components {
         };
         /**
          * GitStateOut
-         * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
+         * @description The repository as Source control shows it (`git.state`). `born` False: the branch
          *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
          *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
          *     none does, there is nowhere to publish a branch to. `remote`: what the page calls the one the

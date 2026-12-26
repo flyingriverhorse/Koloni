@@ -2,17 +2,16 @@ import { useId, type FocusEvent, type KeyboardEvent, type ReactNode } from 'reac
 import { usePanel } from '../shell/usePanel'
 
 /**
- * An entry of a menu of the bar: a way to do something - off, with why, where it cannot be done now, the rule it holds
- * to under its name, and the choices it is made with (`ticked`: "signed off · no hooks") - or a choice that is ticked
- * or not (it stays ticked till it is clicked again).
+ * An entry of a menu: a way to do something, or a choice that is ticked or not (it stays ticked till it is clicked
+ * again) - off, with why, where it cannot be done now, and the rule it holds to under its name.
  */
 export type Entry =
-  | { name: string; act: () => void; why?: string; rule?: string; ticked?: string }
-  | { name: string; act: () => void; checked: boolean }
+  | { name: string; act: () => void; why?: string; rule?: string }
+  | { name: string; act: () => void; checked: boolean; why?: string; rule?: string }
 /** A menu's entries in groups, one under another - with a small heading where the group has one. */
 export type Group = { head?: string; entries: Entry[] }
 
-/** Why an entry that could be done is off: a request of the bar is on its way. */
+/** Why an entry that could be done is off: a request is on its way. */
 const WAIT = 'Wait for what is running to end.'
 
 /** Up and down move between a menu's entries (as memory/records.tsx's menus do), over the groups; Home and End to the ends. */
@@ -36,8 +35,8 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
 /**
  * A button that opens a menu (`usePanel`: Esc or a click elsewhere closes it, the focus back on the button) - one
  * flat list, its groups under small headings. An entry off stays in the list, says why under its name and does nothing
- * when picked; all are off while a request of the bar is on its way (`working`). The focus gone elsewhere (Tab) closes
- * it too: one menu of the bar open at a time.
+ * when picked; all are off while a request is on its way (`working`). The focus gone elsewhere (Tab) closes
+ * it too: one menu open at a time.
  */
 export function MenuButton({
   label,
@@ -110,43 +109,34 @@ export function MenuButton({
 
 /** One entry: a choice ticked or not (the menu stays open), or a way to do something (the menu closes first). */
 function MenuEntry({ id, entry, working, close }: { id: string; entry: Entry; working: boolean; close: () => void }) {
-  if ('checked' in entry)
-    return (
-      <button type="button" role="menuitemcheckbox" aria-checked={entry.checked} onClick={entry.act}>
-        <span aria-hidden className="scm-check">
-          {entry.checked ? '✓' : ''}
-        </span>
-        {entry.name}
-      </button>
-    )
-  const why = entry.why ?? (working ? WAIT : undefined)
+  const choice = 'checked' in entry ? { 'aria-checked': entry.checked } : null
+  const why = entry.why ?? (working && !choice ? WAIT : undefined)
   // (why it is off, and its rule, each once: the rule broken is the reason)
   const note = [...new Set([why, entry.rule])].filter(Boolean).join(' ')
-  const described = [note && id, entry.ticked && `${id}-t`].filter(Boolean).join(' ')
+  const pick = () => {
+    if (why !== undefined) return
+    if (!choice) close()
+    entry.act()
+  }
   return (
     <button
       type="button"
-      role="menuitem"
+      role={choice ? 'menuitemcheckbox' : 'menuitem'}
+      {...choice}
       aria-label={entry.name}
-      aria-describedby={described || undefined}
+      aria-describedby={note ? id : undefined}
       aria-disabled={why !== undefined || undefined}
-      onClick={() => {
-        if (why !== undefined) return
-        close()
-        entry.act()
-      }}
+      onClick={pick}
     >
-      {entry.name}
-      {note && (
-        <small id={id} className="muted">
-          {note}
-        </small>
+      {choice && (
+        <span aria-hidden className="scm-check">
+          {choice['aria-checked'] ? '✓' : ''}
+        </span>
       )}
-      {entry.ticked && (
-        <small id={`${id}-t`} className="muted">
-          {entry.ticked}
-        </small>
-      )}
+      <span>
+        {entry.name}
+        {note && <small id={id}>{note}</small>}
+      </span>
     </button>
   )
 }

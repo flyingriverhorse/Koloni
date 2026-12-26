@@ -1,0 +1,271 @@
+import { useEffect, useState } from 'react'
+import { api, errorText } from '../api/client'
+import type { GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
+import type { useConfirm } from '../shell/Confirm'
+import { useApp } from '../state/store'
+import type { Draft } from './commit'
+import { movedKey, names, unstaged, useGit, useScm } from './scm'
+
+export type Read = { git: GitState | null } | { failed: string } | null
+
+/** git's state for both places, and `reload`; `stamp` moves with each read asked for (an open diff is read again with it). */
+export function useGitState(projectId: string) {
+  const moved = useApp(s => movedKey(s.conv?.conversation.project_id === projectId ? s.conv : null))
+  // (the project went onto another branch: its files are others)
+  const switches = useApp(s => s.gitSwitches)
+  const [asked, setAsked] = useState(0)
+  const [read, setRead] = useState<Read>(null)
+  // What is shown beside this read - the button's count, the branches - is the page's one read of git: asked for again
+  // with each of these, but for a turn's end (it reads again there itself).
+  const reload = () => {
+    setAsked(n => n + 1)
+    useScm.getState().readAgain()
+  }
+  // (as it opens too: what was read at the last turn's end may have moved)
+  // (not before this project's first read is in: `GitStatus` is asking already)
+  useEffect(() => {
+    if (useScm.getState().gitOf === projectId) useScm.getState().readAgain()
+  }, [projectId])
+  useEffect(() => {
+    let gone = false
+    api.get<GitState | null>(`/projects/${projectId}/git/state`).then(
+      git => !gone && setRead({ git }),
+      error => !gone && setRead({ failed: errorText(error) }),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, moved, switches, asked])
+  // (A file changed outside KOLONİ: read as the user comes back to the page, at most every 2 s - as the Workspace does.)
+  useEffect(() => {
+    let last = Date.now()
+    const again = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 2000) return
+      last = Date.now()
+      setAsked(n => n + 1)
+      useScm.getState().readAgain()
+    }
+    window.addEventListener('focus', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('focus', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [])
+  return { read, stamp: `${moved} ${switches} ${asked}`, reload }
+}
+
+export type Ask = ReturnType<typeof useConfirm>['ask']
+// The most files one request names (`schemas_git.MOST_PATHS`): a longer list goes in pieces, one after another.
+const MOST_PATHS = 5000
+const pieces = (paths: string[]) =>
+  Array.from({ length: Math.ceil(paths.length / MOST_PATHS) }, (_, at) =>
+    paths.slice(at * MOST_PATHS, (at + 1) * MOST_PATHS),
+  )
+type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: boolean; anyway?: boolean }
+
+/**
+ * What the buttons do. Each is one request from the page (a list past `MOST_PATHS` files: a few, in a row);
+ * git is read again after it, whatever it answered.
+ * What the server will not do unasked comes back as an answer, not an error - a secret left out of a stage, a file a
+ * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes.
+ */
+export function useActions(projectId: string, reload: () => void, ask: Ask) {
+  // (how many requests are on their way: a push sent after a commit or a pull is sent before the first one's end)
+  const [working, setWorking] = useState(0)
+  const [said, setSaid] = useState<string | null>(null)
+  // (what git said of a fetch, a pull or a push that went well)
+  const [note, setNote] = useState<string | null>(null)
+  const doing = <T>(work: () => Promise<T>, then?: (answer: T) => void) => {
+    setWorking(n => n + 1)
+    setSaid(null)
+    setNote(null)
+    work()
+      .then(
+        answer => then?.(answer),
+        error => setSaid(errorText(error)),
+      )
+      .finally(() => {
+        setWorking(n => n - 1)
+        reload()
+      })
+  }
+  const send = <T>(path: string, body?: unknown, then?: (answer: T) => void) =>
+    doing(() => api.post<T>(`/projects/${projectId}/git/${path}`, body), then)
+  // A list of files, in pieces (`MOST_PATHS`): each answer, and the paths not sent - from the piece `stop` was true of.
+  const inPieces = async <T>(path: string, paths: string[], body: object, stop = (_answer: T) => false) => {
+    const answers: T[] = []
+    const all = pieces(paths)
+    for (const [at, piece] of all.entries()) {
+      answers.push(await api.post<T>(`/projects/${projectId}/git/${path}`, { paths: piece, ...body }))
+      if (stop(answers[at])) return { answers, rest: all.slice(at).flat() }
+    }
+    return { answers, rest: [] }
+  }
+  const stage = (paths: string[], secretsToo = false, then = '') =>
+    doing(
+      () => inPieces<{ left_out: string[] }>('stage', paths, { secrets_too: secretsToo }),
+      ({ answers }) => {
+        const left = answers.flatMap(one => one.left_out)
+        if (left.length === 0) return setNote(then || null)
+        ask(
+          `${names(left)} may hold a secret (by its name, or it is a hard link to a file elsewhere). Once committed, a secret stays in the repository's history. Put it in the commit anyway?`,
+          'Put it in anyway',
+          () => stage(left, true),
+          'Leave it out',
+        )
+      },
+    )
+  // (a piece with what cannot be kept touched nothing: it and the pieces after it wait for the one question)
+  const discard = (paths: string[], forGood = false) =>
+    doing(
+      () => inPieces<GitDiscarded>('discard', paths, { for_good: forGood }, done => done.not_kept.length > 0),
+      ({ answers, rest }) => {
+        const notKept = answers.flatMap(one => one.not_kept)
+        const stayed = answers.flatMap(one => one.stayed)
+        if (stayed.length > 0)
+          setSaid(`${names(stayed)} stayed as it is: written meanwhile, or held open by another program.`)
+        if (notKept.length > 0)
+          ask(
+            `KOLONİ cannot bring ${names(notKept)} back once thrown away (too big, a link, a secret, or more at once than it keeps). Throw away for good?`,
+            'Throw away for good',
+            () => discard(rest, true),
+            'Keep',
+          )
+      },
+    )
+  const commit = (body: CommitBody, done: () => void) =>
+    send<GitCommitted>('commit', body, answer => {
+      if (answer.commit) done()
+      else if (answer.busy)
+        ask(
+          `${answer.busy}. A commit now may take half-done files. Commit anyway?`,
+          'Commit anyway',
+          () => commit({ ...body, anyway: true }, done),
+          'Wait',
+        )
+    })
+  // A push asks once more for a branch that leaves the machine for the first time, and for main.
+  // (each yes is sent with the place it was asked about: it opens no other)
+  const sync = (
+    path: 'fetch' | 'pull' | 'push' | 'track',
+    body: Record<string, boolean | string | null | undefined> = {},
+  ) =>
+    send<GitSynced>(path, body, answer => {
+      const yes = (to: string) => () =>
+        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
+      if (answer.ask === 'publish' && answer.there)
+        ask(
+          `${answer.branch} does not follow ${answer.there}, though that is there. Follow it first? Push then goes to it.`,
+          `Follow ${answer.there}`,
+          () => sync('track'),
+          'Not now',
+        )
+      else if (answer.ask === 'publish')
+        ask(
+          `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this computer.`,
+          'Publish',
+          yes('publish'),
+          'Not now',
+        )
+      else if (answer.ask === 'elsewhere')
+        ask(
+          `Push ${answer.branch} to ${answer.to} on ${answer.remote}? A plain git push would not send it there.`,
+          'Push there',
+          yes('elsewhere'),
+          'Not now',
+        )
+      else if (answer.ask === 'protected')
+        ask(`Push straight to ${answer.to} on ${answer.remote}?`, `Push to ${answer.to}`, yes('protected'), 'Not now')
+      // (a look: what is new shows by itself, in the counts)
+      else setNote(path === 'fetch' ? 'Read again, as it is there now.' : answer.said || 'Done.')
+    })
+  return {
+    working: working > 0,
+    said,
+    note,
+    sync,
+    setSaid,
+    stage,
+    discard,
+    commit,
+    unstage: (paths: string[]) => doing(() => inPieces('unstage', paths, {})),
+    bringBack: (id: string) => send(`discards/${id}/undo`),
+    // Stashes: set aside (the new files too where asked), bring one back, drop one - each by the commit it is.
+    stash: (untracked: boolean) => send<GitSynced>('stash', { untracked }, answer => setNote(answer.said || null)),
+    stashApply: (sha: string, pop: boolean) =>
+      // (git says the whole folder's state here: what it comes to is enough)
+      send('stashes/apply', { sha, pop }, () => setNote(pop ? 'Brought back.' : 'Brought back, and kept here.')),
+    stashDrop: (sha: string) => send('stashes/drop', { sha }),
+    undoCommit: () => send('commit/undo'),
+  }
+}
+
+export type Actions = ReturnType<typeof useActions>
+
+/** The stashes, read while the repository says there are some - newest first. */
+export function useStashes(projectId: string, some: boolean, stamp: string) {
+  const [found, setFound] = useState<GitStash[]>([])
+  useEffect(() => {
+    if (!some) return setFound([])
+    let gone = false
+    api.get<GitStash[] | null>(`/projects/${projectId}/git/stashes`).then(
+      read => !gone && setFound(read ?? []),
+      () => !gone && setFound([]),
+    )
+    return () => {
+      gone = true
+    }
+  }, [projectId, some, stamp])
+  return found
+}
+
+/** The paths that take these files out of the next commit: a renamed one by both its names. */
+export function staged(entries: GitEntry[]): string[] {
+  return entries.flatMap(one => (one.was ? [one.path, one.was] : [one.path]))
+}
+
+/** What is done to the list as one: tick all but the secrets, untick all, throw all away (asked first). */
+export function changesOf(git: GitState, actions: Actions, ask: Ask) {
+  const rest = unstaged(git)
+  const toStage = rest.filter(one => !one.secret).map(one => one.path)
+  const secrets = rest.filter(one => one.secret).map(one => one.path)
+  return {
+    rest,
+    toStage,
+    stageAll: () =>
+      actions.stage(toStage, false, secrets.length ? `Left out, as it may hold a secret: ${names(secrets)}.` : ''),
+    unstageAll: () => actions.unstage(staged(git.staged)),
+    discardAll: () =>
+      ask(
+        `Throw away all ${rest.length} changes that are not ticked? KOLONİ keeps what it can, to bring back.`,
+        'Throw all away',
+        () => actions.discard(rest.map(one => one.path)),
+        'Keep',
+      ),
+  }
+}
+
+export type Changes = ReturnType<typeof changesOf>
+
+/** The remotes the top bar's read of git names (`origin` too): what tells a remote's branch from a local one. */
+export function useRemotes(projectId: string, git: GitState | null | undefined) {
+  const top = useGit(projectId)
+  const named = (top?.branches ?? []).filter(one => one.remote).map(one => one.name.split('/')[0])
+  return [...new Set(['origin', ...named, ...(git?.upstream ? [git.upstream.split('/')[0]] : [])])]
+}
+
+/** What both places are drawn from: git's state, what can be done with it, and the commit being written. */
+export interface Repo {
+  projectId: string
+  git: GitState
+  /** Moves with each read of git: an open diff, the commits and the stashes are read again with it. */
+  stamp: string
+  actions: Actions
+  changes: Changes
+  draft: Draft
+  stashes: GitStash[]
+  remotes: string[]
+  ask: Ask
+  reload: () => void
+}
