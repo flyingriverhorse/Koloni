@@ -71,7 +71,15 @@ test('by keyboard alone: a jar, a day and a chat open their reading, "‹ Summar
   await page.route('**/api/providers', async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     const real = await (await route.fetch()).json()
-    const plan = { ...real[0], id: 'jar21', name: 'Jar plan', kind: 'codex_cli', step_down_at: 80, position: 90 }
+    const plan = {
+      ...real[0],
+      id: 'jar21',
+      name: 'Jar plan',
+      kind: 'codex_cli',
+      base_url: null,
+      step_down_at: 80,
+      position: 90,
+    }
     await route.fulfill({ json: [...real, plan] })
   })
   await page.route('**/api/providers/jar21/limits', route =>
