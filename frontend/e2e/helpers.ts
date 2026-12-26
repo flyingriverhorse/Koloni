@@ -330,41 +330,43 @@ export async function closeProjectPage(page: Page) {
 /** Settings › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
 export async function voiceSettings(page: Page) {
   await appSettings(page, 'Voice')
-  return page.getByRole('region', { name: 'Voice' })
+  return page.getByRole('region', { name: 'Voice', exact: true })
 }
 
 /** Settings' sections, in their order (0.1.11: one list, no levels). */
 export type Section =
-  | 'How agents work'
-  | 'When you’re asked'
-  | 'Limits and money'
-  | 'Memory and web'
-  | 'Notifications'
-  | 'Voice'
-  | 'Your data'
+  'How agents work' | 'When you’re asked' | 'Limits and money' | 'Memory and web' | 'Voice' | 'Your data'
 
-/** Settings at a section, opened from ⚙ on the rail; what it shows: a section with a Save, its form. ⚙ again closes
- *  it. */
+/** Settings at a section, opened from ⚙ on the rail; that section. ⚙ again closes it. */
 export async function appSettings(page: Page, section: Section) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await page
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('button', { name: section, exact: true })
     .click()
-  // (the sections with a Save are forms of their own)
-  if (!['Voice', 'Your data'].includes(section)) return page.getByRole('form', { name: section })
-  // (The section shown: the others are hidden beside it.)
-  return page.locator('.settings-panel .role-editor > :not([hidden])')
+  return page.getByRole('region', { name: section, exact: true })
 }
 
-/** A section of Settings saved (`form` its name), and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page, form: Section) {
-  const settings = page.getByRole('form', { name: form })
-  await settings.getByRole('button', { name: 'Save' }).click()
-  // (the section's own Save's line: the last - a list saved row by row under More has its own)
-  await expect(settings.getByRole('status').last()).toHaveText('Saved')
+/** The settings of a section few need, opened where they are folded. */
+export async function rarelyNeeded(section: Locator) {
+  const fold = section.getByRole('button', { name: /^Rarely needed/ })
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click()
+}
+
+/** What was changed in Settings is saved (a field as it is left, the rest at once), and none of it was refused. */
+export async function settingsSaved(page: Page) {
+  const settings = page.getByRole('region', { name: 'Settings', exact: true })
+  await settings.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await expect(settings.getByText(/^Saved\. /)).toBeVisible()
+  await expect(settings).toHaveAttribute('aria-busy', 'false')
+  await expect(settings.getByText(/^Not saved/)).toHaveCount(0)
+}
+
+/** What was changed in Settings is saved, and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page) {
+  await settingsSaved(page)
   await page.getByRole('button', { name: 'Close settings' }).click()
-  await expect(settings).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Settings', exact: true })).toHaveCount(0)
 }
 
 /**

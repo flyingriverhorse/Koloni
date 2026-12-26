@@ -48,6 +48,8 @@ for (const theme of ['light', 'dark'] as const)
       await expect(there.getByRole('alert')).toHaveCount(0)
 
       await part.getByRole('button', { name: 'Make a new link' }).click()
+      // (It asks first: the old link and every other browser stop working.)
+      await part.getByRole('alertdialog').getByRole('button', { name: 'Make a new link' }).click()
       await expect(part.getByRole('alert')).toContainText('KOLONI_PAGE_KEY sets the link')
       await page.screenshot({ path: test.info().outputPath(`link-${theme}.png`) })
       await there.reload()

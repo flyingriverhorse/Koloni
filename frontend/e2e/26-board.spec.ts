@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { openFreshConversation, appSettings, putAppBack, shot } from './helpers'
+import { openFreshConversation, appSettings, putAppBack, rarelyNeeded, settingsSaved, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -40,12 +40,11 @@ test('two conversations of one project: the limit, and the file both want', asyn
   // KOLONİ lets one agent work at a time (all its chats together since 0.1.11).
   await openFreshConversation(page)
   const settings = await appSettings(page, 'Limits and money')
-  // (Under More limits since 0.1.10, closed until opened.)
-  await settings.getByText(/^More limits/).click()
-  await settings.getByLabel('At most this many agents at work').fill('1')
-  await settings.getByRole('button', { name: 'Save' }).click()
+  await rarelyNeeded(settings)
+  await settings.getByRole('textbox', { name: 'Agents at work, all chats together' }).fill('1')
+  await page.keyboard.press('Enter')
   // (Saved, the page stays and says so. ⚙ closes it.)
-  await expect(settings.getByRole('status')).toHaveText('Saved')
+  await settingsSaved(page)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await expect(settings).toHaveCount(0)
 

@@ -27,10 +27,8 @@ test('with one agent at a time the second waits for a free slot', async ({ page 
   const chat = page.getByRole('region', { name: 'Chat' })
   // (Every chat follows it: Settings › Limits and money - the app's since 0.1.11.)
   const settings = await appSettings(page, 'Limits and money')
-  // (Under More limits since 0.1.10, closed until opened.)
-  await settings.getByText(/^More limits/).click()
-  await settings.getByLabel('Agents at the same time').fill('1')
-  await saveSettings(page, 'Limits and money')
+  await settings.getByRole('textbox', { name: 'Agents at the same time' }).fill('1')
+  await saveSettings(page)
 
   await page.getByLabel('Message', { exact: true }).fill('have both files reviewed')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

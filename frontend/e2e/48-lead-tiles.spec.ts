@@ -30,10 +30,12 @@ test('the Orchestrator as it comes writes a small job itself; its write tiles un
   page,
 }) => {
   const itself = await openFreshConversation(page)
-  // (0.2.1: no "Who changes the files" any more - Settings › How agents work points to the tiles.)
+  // (0.2.1: no "Who changes the files" any more - Settings › How agents work points to the tiles, behind Answer in's ⓘ.)
   const settings = await appSettings(page, 'How agents work')
   await expect(settings.getByLabel('Who changes the files')).toHaveCount(0)
-  await expect(settings.getByText(/^Whether the Orchestrator changes files is its Tools tiles/)).toBeVisible()
+  await expect(settings.getByLabel('Answer in')).toHaveAccessibleDescription(
+    /Whether the Orchestrator changes files is not a setting here but its Tools tiles/,
+  )
   await page.getByRole('button', { name: 'Close settings' }).click()
   expect(await farewell(page, itself)).toEqual([['farewell.py', 'Lead']])
   tidy()

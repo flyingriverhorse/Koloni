@@ -3,7 +3,15 @@
 // they would answer (/api/voice/*) the test answers itself. The microphone is Chromium's own stand-in, which beeps:
 // its sound goes through the page's real path. Nothing is recorded.
 import { expect, test, type Page } from './fixtures'
-import { contrasts, openFreshConversation, settled, shot, voiceModels as standIns, voiceSettings } from './helpers'
+import {
+  contrasts,
+  openFreshConversation,
+  rarelyNeeded,
+  settled,
+  shot,
+  voiceModels as standIns,
+  voiceSettings,
+} from './helpers'
 
 test.use({
   permissions: ['microphone'],
@@ -70,7 +78,7 @@ test('what is said is written into the message box and not sent; Auto-read reads
   const voice = await standIns(page)
   await openFreshConversation(page)
   const chat = chatOf(page)
-  await (await voiceSettings(page)).getByLabel(/^Whole answer/).check()
+  await (await voiceSettings(page)).getByRole('radio', { name: 'The whole answer' }).click()
   await page.getByRole('button', { name: 'Close settings' }).click()
   const posted: string[] = []
   page.on('request', request => {
@@ -105,8 +113,9 @@ test('Auto-read of a short summary: the message asks for a line to say, it is ke
   const chat = chatOf(page)
   // (Voice is a section of Settings: this browser's.)
   const panel = await voiceSettings(page)
-  await expect(panel).toContainText('KOLONİ keeps no sound.')
-  await expect(panel.getByLabel(/^Summary/)).toBeChecked()
+  await expect(page.getByText('No sound leaves this computer, and KOLONİ keeps none.')).toBeVisible()
+  await expect(panel.getByRole('radio', { name: 'A summary' })).toBeChecked()
+  await rarelyNeeded(panel)
   await panel.getByLabel('How the Orchestrator speaks').fill('short and friendly')
   await page.getByRole('button', { name: 'Close settings' }).click()
   await chat.getByRole('button', { name: 'Auto-read' }).click()
@@ -133,15 +142,16 @@ test('Written down by: the panel says which writes, and why; the choice is KOLON
 }) => {
   const voice = await standIns(page, { here: false })
   await openFreshConversation(page)
-  const by = (await voiceSettings(page)).getByRole('group', { name: 'Written down by' })
-  const choice = by.getByRole('combobox', { name: 'Written down by' })
-  await expect(choice).toHaveValue('auto')
+  const panel = await voiceSettings(page)
+  await rarelyNeeded(panel)
+  const by = panel.locator('#set-row-writer')
+  await expect(by.getByRole('radio', { name: 'Automatic' })).toBeChecked()
   await expect(by.getByRole('status')).toHaveText(
     'The processor writes: what the graphics card needs is not downloaded.',
   )
   await by.getByRole('button', { name: 'Download: Writes down on the graphics card' }).click()
   await expect.poll(() => voice.asked).toContain('POST models/card')
-  await choice.selectOption('Processor')
+  await by.getByRole('radio', { name: 'Processor' }).click()
   await expect(by.getByRole('status')).toHaveText('The processor writes.')
   expect(voice.asked).toContain('PUT writer')
 })

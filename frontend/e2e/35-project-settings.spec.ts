@@ -1,11 +1,19 @@
 import { expect, test, type APIRequestContext, type Page } from './fixtures'
-import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, shot } from './helpers'
+import {
+  OWN,
+  appSettings,
+  contrasts,
+  openFreshConversation,
+  projectPage,
+  rail,
+  rarelyNeeded,
+  settingsSaved,
+  shot,
+} from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// (0.1.11: the sections that were This project's - in Settings' one list after How agents work and When you’re asked)
-// (When the work is done, the first of them, is gone since 0.2.0.)
-const SECTIONS = ['Limits and money', 'Memory and web', 'Notifications']
+const SECTIONS = ['How agents work', 'When you’re asked', 'Limits and money', 'Memory and web', 'Voice', 'Your data']
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
 async function putBack({ request }: { request: APIRequestContext }) {
@@ -63,7 +71,7 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   await page.getByLabel('Message', { exact: true }).fill('have both files reviewed slowly')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await gear.click()
-  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How agents work', exact: true })).toBeVisible()
   await expect(agents).toHaveCount(3, { timeout: 15_000 })
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 20_000 })
   await gear.click()
@@ -82,7 +90,7 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   await settled(page)
   const [before, where] = [await viewport(page), await lead.boundingBox()]
   await gear.click()
-  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How agents work', exact: true })).toBeVisible()
   await page.waitForTimeout(400) // (a move would take 200 ms)
   expect(await viewport(page)).toBe(before)
   await gear.click()
@@ -91,55 +99,69 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   expect(await lead.boundingBox()).toEqual(where)
 })
 
-test('a test key is planted until the box is cleared, and cleared it stays so', async ({ page }) => {
+test('a test key is planted until it is switched off, and off it stays so', async ({ page }) => {
   await openFreshConversation(page)
-  // (When you’re asked › More since 0.1.10; every project’s since 0.1.11)
+  // (When you’re asked, rarely needed; every project’s since 0.1.11)
   const settings = await appSettings(page, 'When you’re asked')
-  const planted = settings.getByLabel(/^Planted test key/)
-  await settings.getByRole('button', { name: /^More ·/ }).click()
+  const planted = settings.getByRole('switch', { name: /^Planted test key/ })
+  await rarelyNeeded(settings)
   await expect(planted).toBeChecked()
   await planted.uncheck()
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings.getByRole('status')).toHaveText('Saved')
+  await settingsSaved(page)
   await page.reload()
   await appSettings(page, 'When you’re asked')
-  // (Yours now: More says so before it is opened.)
-  await expect(settings.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 2 settings, 1 yours: no planted test key',
+  // (Yours now: the fold says so before it is opened.)
+  await expect(settings.getByRole('button', { name: /^Rarely needed/ })).toHaveAccessibleName(
+    'Rarely needed (2) Yours: Planted test key (canary), off',
   )
-  await settings.getByRole('button', { name: /^More ·/ }).click()
+  await rarelyNeeded(settings)
   await expect(planted).not.toBeChecked()
 })
 
+test('Full access asks first: Esc and the no leave the page as it was, and nothing is sent', async ({ page }) => {
+  await openFreshConversation(page)
+  const sent: string[] = []
+  page.on('request', r => r.method() === 'PATCH' && sent.push(r.url()))
+  const settings = await appSettings(page, 'How agents work')
+  const question = settings.getByRole('alertdialog', { name: 'Use Full access in every chat you start?' })
+  // (In the browser itself: its scrollIntoView gives a promise, which once emptied the whole page as the question went.)
+  await settings.getByRole('radio', { name: 'Full access' }).click()
+  await expect(question.getByRole('button', { name: 'Keep Full auto' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  await expect(settings.getByRole('radio', { name: 'Full auto' })).toBeFocused()
+  await settings.getByRole('radio', { name: 'Full access' }).click()
+  await question.getByRole('button', { name: 'Keep Full auto' }).click()
+  await expect(question).toHaveCount(0)
+  await expect(settings.getByRole('radio', { name: 'Full auto' })).toBeChecked()
+  expect(sent).toEqual([])
+})
+
 for (const theme of ['light', 'dark'] as const) {
-  test(`Settings is a page of sections, one list, opened and closed by ⚙ on the rail - This project's four in it now (${theme})`, async ({
+  test(`Settings is a page of sections, one list, opened and closed by ⚙ on the rail, each change saved at once (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     const gear = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' })
-    // (0.1.11: the list of sections and the one shown, each with a Save of its own)
-    const settings = page.getByRole('region', { name: 'Settings' })
+    const settings = page.getByRole('region', { name: 'Settings', exact: true })
+    const section = (name: string) => settings.getByRole('button', { name, exact: true })
     // A message being typed is still there when the page closes: the canvas was only hidden under it.
     await page.getByLabel('Message', { exact: true }).fill('a message not sent yet')
 
     await gear.click()
     await expect(settings).toBeVisible()
     await expect(page.getByLabel('Message', { exact: true })).toBeHidden()
-    for (const section of SECTIONS) {
-      const row = settings.getByRole('button', { name: new RegExp(`^${section}`) })
+    for (const name of SECTIONS) {
+      const row = section(name)
       await row.click()
       await expect(row).toHaveAttribute('aria-current', 'true')
-      await shot(page, `35-settings-${section.toLowerCase().replace(/’/g, '').replace(/ /g, '-')}-${theme}`)
+      await shot(page, `35-settings-${name.toLowerCase().replace(/’/g, '').replace(/ /g, '-')}-${theme}`)
     }
 
     // A short explanation behind ⓘ opens from its button over the page, inside the window however narrow it is; Esc closes it alone.
-    await settings.getByRole('button', { name: /^Limits and money/ }).click()
-    // (Its row is under More limits since 0.1.10, closed until opened.)
-    await settings
-      .getByRole('form', { name: 'Limits and money' })
-      .getByText(/^More limits/)
-      .click()
+    await section('Limits and money').click()
+    await rarelyNeeded(settings)
     const hint = settings.locator('.hint', { hasText: /waits for a slot/ })
     const bubble = hint.locator('.hint-bubble')
     await hint.getByRole('button', { name: 'About this' }).click()
@@ -158,54 +180,63 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(hint.getByRole('button', { name: 'About this' })).toBeFocused()
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    // A section's Save sends that section alone; another's change waits, marked.
-    await settings.getByRole('button', { name: /^Limits and money/ }).click()
-    await settings.getByLabel('Stop the work on a message over this many tokens').fill('5000')
-    await settings.getByRole('button', { name: /^Memory and web/ }).click()
-    await settings.getByLabel('Otherwise search with').selectOption('cli')
-    const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/settings$/.test(r.url()))
-    await settings.getByRole('button', { name: 'Save' }).click()
-    expect((await sent).postDataJSON()).toEqual({ search_order: 'cli' })
-    await expect(settings.getByRole('button', { name: /^Memory and web/ })).toHaveText('Memory and web')
-    await expect(settings.getByRole('status')).toHaveText('Saved')
-    // (Nothing changed in it now: no save bar.)
+    // Each change is sent alone, at once: a field as it is left for another section, then the control pressed there.
+    const sent: unknown[] = []
+    page.on('request', r => {
+      if (r.method() === 'PATCH' && /\/api\/settings$/.test(r.url())) sent.push(r.postDataJSON())
+    })
+    const tokens = settings.getByLabel('Tokens one message’s work may take')
+    await tokens.fill('5000')
+    await section('Memory and web').click()
+    await settings.getByRole('radio', { name: 'A CLI first' }).click()
+    await expect.poll(() => sent).toEqual([{ turn_token_limit: 5000 }, { search_order: 'cli' }])
+    await settingsSaved(page)
     await expect(settings.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
-    await expect(settings.getByRole('button', { name: /^Limits and money/ })).toHaveText('Limits and moneynot saved')
-    // (a state the row is described by, not a word of its name: "not saved" would be found as a Save button)
-    await expect(settings.getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleName('Limits and money')
-    await expect(settings.getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleDescription('not saved')
+    // Undo takes back the last one alone.
+    await settings.getByRole('button', { name: 'Undo' }).click()
+    await expect(settings.getByRole('radio', { name: 'The built-in first' })).toBeChecked()
+    await expect.poll(() => sent.at(-1)).toEqual({ search_order: 'builtin' })
+    // What cannot be saved is not sent: its row says the rule, its section that something waits.
+    await section('Limits and money').click()
+    await expect(tokens).toHaveValue(/^5,?000$/)
+    await tokens.fill('lots')
+    await page.keyboard.press('Enter')
+    await expect(settings.getByText('Not saved. A whole number above zero, or empty for no limit.')).toBeVisible()
+    await expect(section('Limits and money')).toHaveAccessibleDescription('Something is not saved')
+    expect(sent).toHaveLength(3)
     await shot(page, `35-settings-not-saved-${theme}`)
 
-    if (theme === 'dark') {
-      // Every piece of text of the page - the list with its marks, and each section - reads at 4.5 or more.
-      for (const section of SECTIONS) {
-        await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
-        // (what is folded under More too)
-        await settings
-          .locator('.set-more-rows')
-          .evaluateAll(rows => rows.forEach(row => ((row as HTMLElement).hidden = false)))
-        await settings
-          .locator('.hint-bubble')
-          .evaluateAll(hints => hints.forEach(hint => ((hint as HTMLElement).hidden = false)))
-        const pieces = await settings.evaluate(contrasts)
-        expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
-      }
+    // Every piece of text of the page - the list, each section with what is folded in it, its picture - reads at 4.5 or
+    // more, in both themes.
+    for (const name of SECTIONS) {
+      await section(name).click()
+      const fold = settings.locator('.st-fold[aria-expanded="false"]')
+      if (await fold.count()) await fold.click()
+      await settings
+        .locator('.hint-bubble')
+        .evaluateAll(hints => hints.forEach(hint => ((hint as HTMLElement).hidden = false)))
+      await settled(page)
+      await expect
+        .poll(async () => (await settings.evaluate(contrasts)).filter(piece => piece.ratio < 4.5), name)
+        .toEqual([])
     }
 
     // The keyboard goes down the list, and where it is shows.
-    await settings.getByRole('button', { name: /^Limits and money/ }).click()
+    await section('Limits and money').click()
     await page.keyboard.press('Tab')
-    const next = settings.getByRole('button', { name: /^Memory and web/ })
+    const next = section('Memory and web')
     await expect(next).toBeFocused()
     expect(await next.evaluate(row => getComputedStyle(row).outlineStyle)).toBe('solid')
 
-    // The same ⚙ closes it, throwing away what was not saved; the message is still being typed.
+    // The same ⚙ closes it, a field being typed in saved as it is left; the message is still being typed.
+    await tokens.fill('6000')
     await gear.click()
     await expect(settings).toHaveCount(0)
     await expect(page.getByLabel('Message', { exact: true })).toHaveValue('a message not sent yet')
+    await expect.poll(() => sent.at(-1)).toEqual({ turn_token_limit: 6000 })
     await gear.click()
-    await settings.getByRole('button', { name: /^Limits and money/ }).click()
-    await expect(settings.getByLabel('Stop the work on a message over this many tokens')).toHaveValue('')
+    await section('Limits and money').click()
+    await expect(tokens).toHaveValue(/^6,?000$/)
     // A page chosen on the rail closes it too.
     await rail(page, 'Work').click()
     await expect(settings).toHaveCount(0)
@@ -241,7 +272,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(region).toHaveAttribute('aria-modal', 'true')
     // (The chat stays as it is behind it; Settings is not opened.)
     await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
-    await expect(page.getByRole('form', { name: 'How agents work' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Settings', exact: true })).toHaveCount(0)
     for (const group of ['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
       await expect(form.getByRole('heading', { name: group, exact: true })).toBeVisible()
     await expect(form.getByRole('table', { name: 'Parts of this folder' })).toBeVisible()

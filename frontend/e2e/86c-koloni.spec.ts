@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, contrasts, openFreshConversation, projectPage, appSettings, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, projectPage, appSettings, settingsSaved, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const KOLONI = path.join(PROJECT_DIR, '.koloni')
@@ -25,9 +25,8 @@ test('the search order is the app’s: saved in Settings, never into .koloni/, a
 }) => {
   await openFreshConversation(page)
   const settings = await appSettings(page, 'Memory and web')
-  await settings.getByLabel('Otherwise search with').selectOption('cli')
-  await settings.getByRole('button', { name: 'Save' }).click()
-  await expect(settings.getByRole('status')).toHaveText('Saved')
+  await settings.getByRole('radio', { name: 'A CLI first' }).click()
+  await settingsSaved(page)
   expect(existsSync(KOLONI)).toBe(false)
   expect((await (await request.get('/api/settings')).json()).search_order).toBe('cli')
   await page.getByRole('button', { name: 'Close settings' }).click()
