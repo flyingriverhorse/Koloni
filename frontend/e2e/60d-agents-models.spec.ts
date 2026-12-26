@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { contrasts, editRole, openFreshConversation, OWN, rail, shot } from './helpers'
+import { contrasts, editRole, faintModels, openFreshConversation, OWN, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -94,25 +94,25 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `60d-agents-${theme}`)
     expect((await agents.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
-    // Models: the catalogue it reads, each provider's state, and the table of what is known of each model.
+    // Models: the catalogue it reads, each provider's state, and what is known of a model.
     await rail(page, 'Models').click()
     await expect(
-      page.getByRole('status').filter({ hasText: /^Catalogue: models\.dev, \d+ \w+ · \d+ services$/ }),
+      page.getByRole('status').filter({ hasText: /^Sizes and prices: models\.dev, \d+ \w+ · \d+ services$/ }),
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: new RegExp(`^${NAME}`) })).toContainText('not installed')
-    await page.getByRole('button', { name: new RegExp(`^${NAME}`) }).click()
-    const table = page.getByRole('table', { name: 'Models agents and you can pick' })
-    const haiku = table.getByRole('row').filter({ has: page.getByLabel('Tier of haiku') })
+    const frame = page.getByRole('region', { name: NAME, exact: true })
+    const haiku = frame.getByRole('listitem').filter({ has: page.getByLabel('Tier of haiku') })
+    await expect(haiku).toContainText('not installed')
     await expect(haiku.getByLabel('Tier of haiku')).toHaveValue('fast')
     await expect(haiku.getByRole('switch', { name: 'Agents may use haiku' })).toBeChecked()
-    await expect(haiku).toContainText('Low–Max')
-    await expect(haiku).toContainText('plan')
-    const models = page.locator('.provider-dialog')
+    await haiku.getByRole('button', { name: 'haiku' }).click()
+    await page.getByText('More: sizes, price, on or off, tier').click()
+    await expect(page.locator('.mp-facts')).toContainText('Thinking levelsLow, Medium, High')
+    await expect(page.locator('.mp-facts')).toContainText('Price if paid per token')
     await shot(page, `60d-models-${theme}`)
-    expect((await models.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    expect(await faintModels(page)).toEqual([])
     await page.setViewportSize({ width: 1024, height: 900 })
     await shot(page, `60d-models-1024-${theme}`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
-    expect((await models.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    expect(await faintModels(page)).toEqual([])
   })
 }

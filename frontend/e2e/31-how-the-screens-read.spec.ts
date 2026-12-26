@@ -3,8 +3,10 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '.
 import {
   contrasts,
   editRole,
+  faintModels,
   more,
   openFreshConversation,
+  openProvider,
   openTurns,
   OWN,
   rail,
@@ -133,7 +135,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
 
   // 3 again: the note under a provider's list of models.
   await rail(page, 'Models').click()
-  await page.getByRole('button', { name: /^Local/ }).click()
+  await openProvider(page, 'Local')
   await page.getByRole('tab', { name: 'Connection' }).click()
   await page.getByLabel('Never run a model that is not on this list').scrollIntoViewIfNeeded()
   await snap('3-models')
@@ -560,12 +562,13 @@ for (const theme of ['light', 'dark'] as const)
       expect(pieces).toBeGreaterThanOrEqual(30)
       await page.getByRole('button', { name: 'Close settings' }).click()
       await rail(page, 'Models').click()
-      await check(page.locator('.paged'), 10)
-      await page.getByRole('button', { name: /^Local/ }).click()
-      await check(page.locator('.provider-dialog'), 5)
+      expect(await faintModels(page)).toEqual([])
+      const beside = page.locator('.mp-reading')
+      await openProvider(page, 'Local')
+      await check(beside, 5)
       await page.getByRole('tab', { name: 'Connection' }).click()
       await expect(page.getByLabel('Never run a model that is not on this list')).toBeVisible()
-      await check(page.locator('.provider-dialog'), 20)
+      await check(beside, 20)
       // Slice 40: each mark beside a model, and the card of a CLI that is not there. (Made now and
       // read on a fresh page, so the rest of the walk is as it was.)
       for (const [name, kind, executable] of [
@@ -577,24 +580,22 @@ for (const theme of ['light', 'dark'] as const)
         )
       await page.reload()
       await rail(page, 'Models').click()
-      await page.getByRole('button', { name: /^Local/ }).click()
+      await openProvider(page, 'Local')
       await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-      await expect(page.getByRole('img', { name: 'Usable now' })).toBeVisible()
-      await expect(page.getByRole('img', { name: 'Cannot be used: not offered by the provider now' })).toHaveCount(2)
-      await check(page.locator('.provider-dialog'), 20)
+      await expect(beside.getByText('usable', { exact: true })).toBeVisible()
+      await expect(beside.getByText('not offered now')).toHaveCount(2)
+      await check(beside, 20)
       for (const [name, shown] of [
         ['Contrast Codex', page.getByRole('region', { name: 'Setup' }).getByText('Not installed')],
-        ['Contrast Claude', page.getByRole('img', { name: /^Not known if usable/ }).first()],
+        ['Contrast Claude', beside.getByText('not checked yet').first()],
       ] as const) {
-        await page.keyboard.press('Escape')
-        await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+        await openProvider(page, name)
         await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
         // (A CLI that is not there says how to install it on Connection, in Setup.)
         if (name === 'Contrast Codex') await page.getByRole('tab', { name: 'Connection' }).click()
         await expect(shown).toBeVisible()
-        await check(page.locator('.provider-dialog'), 20)
+        await check(beside, 20)
       }
-      await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Agents', exact: true }).click()
       await expect(page.getByRole('button', { name: /^Debugger/ })).toBeVisible()
       // A role that ran, so its record table (slice 38c) is read too: on the page's History, its jobs listed (0.1.0-ui).

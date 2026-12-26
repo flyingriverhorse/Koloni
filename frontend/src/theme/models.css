@@ -953,10 +953,14 @@
   }
 }
 
-/* (Two columns with little room: the number alone; its title says what it is.) */
-@container mp-frame (760px < width < 880px) {
-  .mp-context span {
-    display: none;
+/* (Two columns with little room, or a phone's one: the words reach further into the tips.) */
+@container mp-frame ((760px < width < 880px) or (width <= 480px)) {
+  .mp-comb .mp-cell {
+    padding: 0 26px 0 32px;
+  }
+
+  .mp-cell-foot {
+    gap: 6px;
   }
 }
 
@@ -1009,10 +1013,6 @@
 
   .mp-context span {
     display: none;
-  }
-
-  .mp-cell-foot {
-    gap: 7px;
   }
 }
 

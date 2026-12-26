@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { addProvider, OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -49,8 +49,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     // A provider not added yet, at a service's address: its models, and the name of its key.
     await rail(page, 'Models').click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    await page.getByLabel('Kind').selectOption('openai_compat')
+    await addProvider(page, 'Another service')
     await page.getByLabel('Address').fill('https://api.deepseek.com')
     await page.getByLabel('Address').blur()
     await expect(page.getByLabel('API key')).toHaveAttribute('placeholder', 'Your DEEPSEEK_API_KEY')
