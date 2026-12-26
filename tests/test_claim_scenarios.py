@@ -41,6 +41,11 @@ def write(path, content, id="w"):
     return call("write_file", {"path": path, "content": content}, id)
 
 
+def over(path, content, id="w"):
+    """The steps of a whole write over a file that is there: it is read first."""
+    return [step(call("read_file", {"path": path}, f"{id}-read")), step(write(path, content, id))]
+
+
 def two(task_a="do A", task_b="do B"):
     """One step that opens two Coders at once: "Coder" and "Coder 2"."""
     return step(

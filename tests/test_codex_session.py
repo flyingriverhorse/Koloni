@@ -86,6 +86,7 @@ def test_its_patch_is_declined_and_it_writes_with_kolonis_tool(
         [
             {"say": "I will change the greeting."},
             {"write": "hello.py", "content": "print('patched')\n"},
+            {"koloni": "read_file", "args": {"path": "hello.py"}},
             {"koloni": "write_file", "args": {"path": "hello.py", "content": "print('hello')\n"}},
             {"say": "Written."},
         ]
@@ -99,19 +100,18 @@ def test_its_patch_is_declined_and_it_writes_with_kolonis_tool(
     assert answers(seen) == [
         (PATCH, {"decision": "decline"}),
         (ASK_MCP, {"action": "accept", "content": {}}),
+        (ASK_MCP, {"action": "accept", "content": {}}),
     ]
     assert PATCH_REFUSED in seen["steers"][0]["input"][0]["text"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hello')\n"
     assert not (Path(seen["cwd"]) / "hello.py").exists()  # (nothing of its own patch)
     # On record as any session's call, under the words it said before it.
-    first, last = [m for m in snap["messages"] if m["role"] == "assistant"]
+    first, then, last = [m for m in snap["messages"] if m["role"] == "assistant"]
     assert (first["content"], last["content"]) == ("I will change the greeting.", "Written.")
-    (call,) = snap["tool_calls"]
-    assert (call["name"], call["status"], call["message_id"]) == (
-        "write_file",
-        "succeeded",
-        first["id"],
-    )
+    assert [(c["name"], c["status"], c["message_id"]) for c in snap["tool_calls"]] == [
+        ("read_file", "succeeded", first["id"]),
+        ("write_file", "succeeded", then["id"]),
+    ]
     agent = snap["agents"][0]
     assert (agent["input_tokens"], agent["output_tokens"]) == (4000, 120)
     # KOLONİ's whole tool set, not native's collaboration tools alone.

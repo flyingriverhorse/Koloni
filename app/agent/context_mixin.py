@@ -1215,6 +1215,7 @@ class ContextMixin:
             opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
+        self._plans_refused(ctx, rows, nudged)
         turn_before = self._history_walk(
             h, rows, calls, records, nudged, started_by, speech, carried
         )

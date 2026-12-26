@@ -123,7 +123,7 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
                 claims_spawn("Writer"),
                 text("done"),
             ],
-            "Writer": [step(write(AGENTS, "two")), text("B done")],
+            "Writer": [claims_read(AGENTS), step(write(AGENTS, "two")), text("B done")],
         },
     )
     judge = judge_on(client, TurnJudge(["fine", "risky"], hold={1}))

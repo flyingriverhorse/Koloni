@@ -18,7 +18,7 @@ from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import write
+from tests.test_claim_scenarios import over, write
 from tests.test_copy_later_scenarios import again
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -374,7 +374,7 @@ def test_a_worktree_folder_that_could_not_be_deleted_does_not_keep_the_agent_fro
     gets a branch and a worktree of a free name again - not the project ("git worktree add
     failed"). Its first branch is not deleted under the folder left: the next one is named anew."""
     monkeypatch.setattr(app.workspace.copies, "remove", lambda *given: None)
-    coder = [step(write("a.txt", "A")), text("A done"), step(write("b.txt", "B", "w2")), text("B")]
+    coder = [*over("a.txt", "A"), text("A done"), step(write("b.txt", "B", "w2")), text("B")]
     lead = [
         SPAWN,
         take(),
