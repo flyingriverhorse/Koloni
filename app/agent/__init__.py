@@ -470,9 +470,9 @@ PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
     f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
-    f"`{DETAILS}`, in English in every language: the files that will change, which role does which "
-    "part, cases, checks, risks. The page folds that part away. The work itself starts in a later "
-    "turn, once the user has approved the plan."
+    f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
+    "which role does which part, cases, checks, risks. The page folds that part away. The work "
+    "itself starts in a later turn, once the user has approved the plan."
 )
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).

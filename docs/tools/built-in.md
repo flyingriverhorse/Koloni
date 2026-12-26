@@ -123,22 +123,47 @@ Whatever an agent reads goes to the provider of its model, unless that model run
 
 ## The KOLONİ's tools tab
 
-![The KOLONİ's tools tab: the tools grouped as on a role's Tools tab - here Files, Commands, Web, Browser, Computer and Team -, each with its cell; the switchable ones with their switches](../images/tools-koloni.png)
+![The KOLONİ's tools tab: six pictures side by side - Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Look things up is open: its three tools are listed under it, two of them with a switch](../images/tools-koloni.png)
 
-It shows the same groups. A tool marked "by role" is given on a role's own tab. These have a switch here, for every
-agent at once, whatever a role says:
+### The pictures { #the-cells }
 
-| Switch | Off means |
+Six pictures show what agents can do with KOLONİ's own tools. Each says how many tools it has. Press one, and every tool
+in it is listed under the pictures. One is always open, **Files** at first.
+
+Which agents may use a tool is chosen on the **Agents** page. The link over the pictures opens it.
+
+| Picture | Groups of a role's **Tools** tab |
 |---|---|
-| **Search the web** | No web search, a CLI's own included |
-| **Web requests** | No request, and **Read pages** goes too |
-| **Read attached files** | No reading of the text of files you attach |
-| **Read earlier output again** | No second look at an output that was cut short |
-| **Diagram pictures** | No diagram pictures |
-| **Use this computer** (Windows, Mac) | None of the group **Computer** |
-| **Light at the screen's edges** (Windows, Mac) | No light. The bar with Stop still shows |
+| **Files** | Files |
+| **Run commands** | Commands |
+| **Look at your app** | Browser |
+| **Look things up** | Web |
+| **Use this computer** (Windows, Mac) | Computer, and [where it works](computer.md#behind-or-in-front) |
+| **Work together** | Team, To-do, Memory |
 
-**Where it works** (Windows, Mac) is a choice, not a switch: [Behind you, or in front](computer.md#behind-or-in-front).
+A picture says how many of its tools are switched off. It turns grey and says "Switched off for every agent" when all of
+them are. On a Mac, **Use this computer**
+says when a permission is missing.
+
+The search over the page opens the first picture that has the tool and marks it there. Each other picture that has a match
+says how many.
+
+A tool this page has no picture for stands under the list, in **Other tools**.
+
+### The switches
+
+Some tools have a switch at their row. Switched off, a tool is given to no agent, whatever its role says. A tool without a
+switch says **set by role**: you give it on the **Agents** page, role by role.
+
+| Switch | Picture | Off means |
+|---|---|---|
+| **Search the web** | Look things up | No web search, a CLI's own included |
+| **Web requests** | Look things up | No request, and **Read pages** goes too |
+| **Read attached files** | Files | No reading of the text of files you attach |
+| **Read earlier output again** | Run commands | No second look at an output that was cut short |
+| **Diagram pictures** | Files | No diagram pictures |
+| **Use this computer** (Windows, Mac) | Use this computer | None of the group **Computer** |
+| **Light at the screen's edges** (Windows, Mac) | Use this computer | No light. The bar with Stop still shows |
 
 While **Search the web** or **Web requests** is off, a command that KOLONİ sees would reach the internet (`curl`, `git
 clone`, an `https` address) is not run. Its row says "Not run: web access is off on the Tools page …".
@@ -146,17 +171,6 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
 !!! warning "Codex run Native at Full auto is only told"
     On Windows, with its older sandbox, its commands still reach the internet while the web is off here
     ([its own check](../use/permissions.md#codexs-own-check)).
-
-### The cells { #the-cells }
-
-Each tool and each server has a honeycomb cell. Its tooltip and the words beside it say the same as its colour.
-
-| Cell | Meaning |
-|---|---|
-| Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **judged first**: a tool of a server you have not trusted, or one you marked **Ask** |
-| Empty | **off: given to no agent** |
-| Red-orange, filled | **changed: trust taken back**: a new reading of the server found new or changed tools ([Trust](mcp.md#trust)) |
 
 ??? note "CLIs run Native"
     A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. Beside them it is given
@@ -204,7 +218,7 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done |
-| **agree_first** | Puts its plan on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
+| **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
 | **close_role** | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |

@@ -1,0 +1,1272 @@
+/* The Tools page: the scenes of KOLONİ's own tools, the meadow of servers and the shelf of skills, the panel of the one
+   open, and what else there is to add. */
+
+.tools-find {
+  flex: 1 1 220px;
+  max-width: 420px;
+  margin-left: auto;
+}
+
+.tools-page .conv-head {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+/* The meadow: sky over a far hill and the ground the flowers stand on. */
+.meadow {
+  position: relative;
+  flex: none;
+  min-height: 250px;
+  border-radius: var(--radius-lg);
+  background: var(--meadow-sky);
+  overflow: hidden;
+  --plant-size: 1;
+  --plant-wide: 150px;
+  --plant-high: 250px;
+  --bee-far: 1;
+}
+
+.meadow-land {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 250px;
+}
+
+.meadow-hill {
+  fill: var(--meadow-hill);
+}
+
+.meadow-ground {
+  fill: var(--meadow-ground);
+}
+
+/* Many, or more than the window is wide for: rows of them, on ground all the way down. */
+.meadow-beds {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(0px, 5vw, 76px);
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+
+.meadow-many {
+  --plant-size: 0.68;
+  --plant-wide: 112px;
+  --plant-high: 178px;
+  --bee-far: 0.45;
+  max-height: 500px;
+  background: linear-gradient(var(--meadow-sky) 120px, var(--meadow-ground) 120px) local;
+  overflow-y: auto;
+}
+
+.meadow-many .meadow-land {
+  height: 150px;
+}
+
+.meadow-many .meadow-beds {
+  gap: 0 clamp(0px, 1.5vw, 24px);
+  padding: 8px 8px 12px;
+}
+
+.meadow-none,
+.shelf-none {
+  position: absolute;
+  inset: 0 16px 40px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  color: var(--text-soft);
+  font-size: var(--text-body);
+  text-align: center;
+}
+
+.meadow-none b,
+.shelf-none b {
+  color: var(--text);
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+/* A plant is a button: its flower, and its name and state on the ground under it. */
+.plant {
+  position: relative;
+  display: block;
+  width: var(--plant-wide);
+  height: var(--plant-high);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plant:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--radius-lg);
+}
+
+.plant-drawn {
+  position: absolute;
+  left: calc(50% - 75px * var(--plant-size));
+  bottom: 54px;
+  width: calc(150px * var(--plant-size));
+  height: calc(190px * var(--plant-size));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.plant-label {
+  position: absolute;
+  inset: auto 0 10px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-height: 42px;
+  font-size: var(--text-body);
+  line-height: 1.3;
+}
+
+.plant-name,
+.plant-label small {
+  max-width: 100%;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--meadow-ground);
+  overflow-wrap: anywhere;
+}
+
+.plant-name {
+  font-weight: var(--weight-title);
+}
+
+.plant-label small {
+  color: var(--text-soft);
+  font-size: var(--text-note);
+}
+
+.plant-bad .plant-label small,
+.plant-changed .plant-label small {
+  color: var(--warn);
+  font-weight: var(--weight-strong);
+}
+
+.plant:hover .flower,
+.plant[aria-expanded='true'] .flower {
+  filter: brightness(1.12);
+}
+
+.plant[aria-expanded='true'] .plant-name {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+.plant-stem {
+  fill: none;
+  stroke: var(--meadow-stem);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.plant-leaf {
+  fill: var(--meadow-stem);
+}
+
+.plant-off .plant-stem {
+  stroke: var(--petal-off);
+}
+
+.plant-off .plant-leaf {
+  fill: var(--petal-off);
+}
+
+/* A flower's head by how it stands: open; a closed bud; off - hollow and grey; bad - hollow and orange (it hangs);
+   changed - every other petal hollow. */
+.petal {
+  transform: rotate(var(--turn)) scale(var(--wide, 1), var(--long, 1));
+  fill: none;
+  stroke: var(--petal);
+  stroke-width: 3;
+  transition: transform 0.7s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.flower circle {
+  fill: var(--petal);
+}
+
+.flower-open .petal,
+.flower-changed .petal {
+  fill: var(--petal);
+  stroke: var(--meadow-sky);
+  stroke-width: 1.5;
+}
+
+.flower-open circle,
+.flower-changed circle {
+  fill: var(--accent-fill);
+}
+
+.flower-changed .petal:nth-child(even) {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2.5;
+}
+
+.flower-changed circle {
+  fill: var(--warn);
+}
+
+.flower-bud {
+  --wide: 0.5;
+  --long: 0.62;
+}
+
+.flower-off,
+.flower-bad {
+  --wide: 0.42;
+  --long: 0.8;
+}
+
+.flower-off .petal {
+  stroke: var(--petal-off);
+}
+
+.flower-off circle {
+  fill: var(--petal-off);
+}
+
+.flower-bad .petal {
+  stroke: var(--warn);
+}
+
+.flower-bad circle {
+  fill: var(--warn);
+}
+
+/* One added a moment ago comes up out of the ground; its petals open once its tools are read. */
+.plant-grows {
+  transform-origin: 75px 190px;
+  animation: plant-grows 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes plant-grows {
+  from {
+    transform: scaleY(0.05);
+  }
+}
+
+/* The bee, from beside to the flower's head (`--head`, in the drawing) and back. */
+.plant-bee {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--plant-high) - 54px + (var(--head) - 190px) * var(--plant-size));
+  width: 26px;
+  height: 20px;
+  margin: -24px 0 0 -4px;
+  animation: bee-flies 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bee {
+  display: block;
+}
+
+.bee-body {
+  fill: var(--accent-fill);
+}
+
+.bee-stripes {
+  stroke: #1d1304;
+  stroke-width: 2.6;
+}
+
+.bee-wing {
+  fill: var(--text);
+  transform-origin: 13px 9px;
+}
+
+.plant-bee .bee-wing {
+  animation: bee-wings 0.14s linear infinite alternate;
+}
+
+@keyframes bee-flies {
+  0%,
+  100% {
+    transform: translate(calc(-150px * var(--bee-far)), -18px);
+  }
+  20% {
+    transform: translate(calc(-70px * var(--bee-far)), 16px);
+  }
+  42%,
+  60% {
+    transform: none;
+  }
+  80% {
+    transform: translate(calc(-80px * var(--bee-far)), -30px);
+  }
+}
+
+@keyframes bee-wings {
+  to {
+    transform: scaleY(0.5);
+  }
+}
+
+/* The scenes: line drawings side by side, each a button. */
+.tools-builtin {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scenes {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px;
+  border-radius: var(--radius-lg);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.scene {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px 13px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scene:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.scene > svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  margin-bottom: 6px;
+}
+
+.scene b {
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+/* That it opens: how many tools are in it, and the arrow to them. */
+.scene-count {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: auto;
+  padding-top: 7px;
+  color: var(--accent);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.scene:is(:hover, :focus-visible) .scene-count {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scene-count svg {
+  transition: transform 0.15s;
+}
+
+.scene:is(:hover, :focus-visible, [aria-selected='true']) .scene-count svg {
+  transform: translateY(2px);
+}
+
+.scene small {
+  color: var(--text-soft);
+  font-size: var(--text-note);
+  line-height: 1.35;
+}
+
+.scene .scene-lacks {
+  color: var(--warn);
+  font-weight: var(--weight-strong);
+}
+
+.scene[aria-selected='true'] b {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+/* (Switched off whole: grey, and its words say so.) */
+.scene-off > svg {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+
+.scene .ink,
+.scene .faint,
+.scene .lead,
+.scene .gone-line,
+.scene .on-lead {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene .ink-dotted {
+  stroke-dasharray: 3 6;
+}
+
+.scene .paper {
+  fill: var(--bg);
+}
+
+.scene .ink-dot {
+  fill: var(--border-strong);
+}
+
+.scene .faint {
+  stroke-width: 5;
+  opacity: 0.42;
+}
+
+.scene .faint-thin {
+  stroke-width: 3;
+}
+
+.scene .gone-line {
+  stroke: var(--warn);
+  stroke-width: 5;
+  opacity: 0.55;
+}
+
+.scene .lead {
+  stroke: var(--lead);
+  stroke-width: 5;
+}
+
+.scene .lead-thin {
+  stroke-width: 2.8;
+}
+
+.scene .lead-fill {
+  fill: var(--lead);
+}
+
+.scene .on-lead {
+  stroke: var(--bg);
+  stroke-width: 2.6;
+}
+
+.scene .pointer {
+  fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.scene text {
+  fill: var(--text);
+  font: 500 13px var(--mono);
+}
+
+.scene .pops,
+.scene .walks {
+  transform-box: fill-box;
+}
+
+/* Still until it is pointed at, focused or open; then it shows once what it is for - where motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .draws {
+    stroke-dasharray: 120;
+    animation: scene-draws 1s 0.15s ease-out both;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .pops > * {
+    animation: scene-pops 0.45s 0.1s ease-out both;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .pops-1 > * {
+    animation-delay: 0.26s;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .pops-2 > * {
+    animation-delay: 0.42s;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .pops-3 > * {
+    animation-delay: 0.58s;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .pops-5 > * {
+    animation-delay: 0.9s;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .walks {
+    animation: scene-walks 1s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .lights {
+    animation: scene-lights 0.3s 0.85s both;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .slides {
+    animation: scene-slides 1.1s cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+
+  .scene:is(:hover, :focus-visible, [aria-selected='true']) .types {
+    animation: scene-types 0.9s steps(8) both;
+  }
+}
+
+@keyframes scene-draws {
+  from {
+    stroke-dashoffset: 120;
+  }
+}
+
+@keyframes scene-pops {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+
+@keyframes scene-walks {
+  from {
+    transform: translate(58px, 34px);
+  }
+  70% {
+    transform: none;
+  }
+  82% {
+    transform: scale(0.9);
+  }
+}
+
+@keyframes scene-lights {
+  from {
+    opacity: 0.25;
+  }
+}
+
+@keyframes scene-slides {
+  from {
+    transform: translate(46px, 18px);
+  }
+}
+
+@keyframes scene-types {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* The list hangs on its scene: one ground, in the scene's colour, and no line between the two. */
+.scenes-over > .scenes {
+  position: relative;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.scene[aria-selected='true'],
+.scenes-over > .open-panel {
+  background: color-mix(in srgb, var(--lead) 13%, var(--surface));
+}
+
+.scene[aria-selected='true'] {
+  box-shadow: inset 0 3px var(--lead);
+}
+
+.scenes-over > .open-panel {
+  --border: color-mix(in srgb, var(--lead) 32%, var(--surface));
+  gap: 12px;
+  padding-top: 14px;
+  box-shadow: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.scene-can {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  column-gap: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* (Each tool has its own line on top.) */
+.scenes-over .open-panel-part:has(> ul:first-child) {
+  padding: 0;
+  border: 0;
+}
+
+.scene-can > li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.tools-builtin .open-panel b {
+  display: block;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.tool-switch {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tool-switch :is(.switch, .tool-by) {
+  flex: none;
+}
+
+.tool-by {
+  font-size: var(--text-note);
+}
+
+.tool-switch label {
+  cursor: pointer;
+}
+
+.tools-builtin mark {
+  padding: 1px 5px;
+  margin-left: -5px;
+  border-radius: 4px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+/* The shelf: rows of jars, each row on its board, whose edge has the words. */
+.shelf {
+  --jar: 1;
+  --jar-wide: 150px;
+  --row: 270px;
+  --edge: 60px;
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(0px, 2.4vw, 34px);
+  min-height: var(--row);
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+      var(--shelf-wall) calc(100% - var(--edge)),
+      var(--shelf-board) 0 calc(100% - var(--edge) + 10px),
+      var(--shelf-edge) 0
+    )
+    0 0 / 100% var(--row) local;
+  list-style: none;
+  overflow: hidden;
+}
+
+.shelf-many {
+  --jar: 0.76;
+  --jar-wide: 124px;
+  --row: 220px;
+  max-height: 550px;
+  gap: 0 clamp(0px, 1.4vw, 20px);
+  overflow-y: auto;
+}
+
+.shelf-none {
+  inset: 0 16px var(--edge);
+}
+
+.jar {
+  position: relative;
+  display: block;
+  width: var(--jar-wide);
+  height: var(--row);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--shelf-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.jar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--radius-lg);
+}
+
+/* (The glass ends 10 above the drawing's foot, and stands on the board.) */
+.jar-drawn {
+  position: absolute;
+  left: calc(50% - 65px * var(--jar));
+  bottom: calc(var(--edge) - 10px * var(--jar));
+  width: calc(130px * var(--jar));
+  height: calc(172px * var(--jar));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.jar-glass {
+  fill: var(--jar-glass);
+}
+
+.jar-rim {
+  fill: none;
+  stroke: var(--jar-rim);
+  stroke-width: 2;
+}
+
+.jar-shine {
+  fill: #ffffff47;
+}
+
+.jar-gleam {
+  fill: none;
+  stroke: #ffffff47;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.jar-lid {
+  fill: var(--jar-lid);
+}
+
+.jar-lid-shine {
+  stroke: #ffffff38;
+  stroke-width: 2;
+}
+
+.jar-paper {
+  fill: var(--jar-paper);
+}
+
+.jar-top {
+  transform-origin: 104px 34px;
+  transition: transform 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.jar:hover .jar-top {
+  transform: translateY(-4px);
+}
+
+.jar[aria-expanded='true'] .jar-top {
+  transform: translate(6px, -15px) rotate(16deg);
+}
+
+.jar[aria-expanded='true'] .jar-rim {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+/* Its name, on paper around the glass. */
+.jar-label {
+  position: absolute;
+  left: calc(50% - 50px * var(--jar));
+  bottom: calc(var(--edge) + 20px * var(--jar));
+  display: grid;
+  align-items: center;
+  width: calc(100px * var(--jar));
+  height: calc(62px * var(--jar));
+  padding: 0 3px;
+  background: var(--jar-paper);
+  color: var(--jar-ink);
+  font-size: var(--text-note);
+  font-weight: var(--weight-title);
+  line-height: 1.2;
+}
+
+.jar-label > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Under it, on the board's edge: who knows it, or how it stands. */
+.jar-edge {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: calc(var(--edge) - 10px);
+  font-size: var(--text-note);
+  line-height: 1.25;
+}
+
+.jar-edge > span {
+  padding: 0 4px;
+  background: var(--shelf-edge);
+}
+
+.jar[aria-expanded='true'] .jar-edge > span {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+/* One added a moment ago is filled; a role taught it a moment ago sends its bee. */
+.jar-poured {
+  transform-origin: 65px 162px;
+  animation: jar-poured 1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes jar-poured {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.jar-guest {
+  animation: jar-guest 0.6s ease-out;
+}
+
+@keyframes jar-guest {
+  from {
+    opacity: 0;
+    transform: translate(60px, -50px);
+  }
+}
+
+/* What is open, under the meadow or the shelf. */
+.open-panel {
+  flex: none;
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.open-panel-head {
+  scroll-margin: 20px 0 140px; /* (its first lines too: openInView) */
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+
+.open-panel-head > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.open-panel h3 {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.open-panel-head p {
+  margin: 2px 0 0;
+  font-size: var(--text-body);
+}
+
+.open-panel-acts {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+
+.open-panel .confirm-box,
+.open-panel > .provider-note {
+  margin: 0;
+}
+
+.open-panel-part {
+  align-items: center;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.open-panel h4 {
+  margin: 0 0 9px;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.skill-from {
+  overflow-wrap: anywhere;
+}
+
+.skill-read {
+  overflow-wrap: anywhere;
+}
+
+.skill-read p {
+  margin: 0 0 8px;
+  font-size: var(--text-note);
+}
+
+.skill-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.skill-role {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 13px 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skill-pill:hover {
+  border-color: var(--text);
+}
+
+.skill-pill:disabled {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+
+.skill-pill .bee {
+  flex: none;
+  width: 20px;
+  height: 16px;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.skill-pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+.skill-pill[aria-pressed='true'] .bee {
+  filter: none;
+  opacity: 1;
+}
+
+.skill-not {
+  color: var(--warn);
+}
+
+.skill-scripts legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.skill-scripts .choice {
+  display: inline-flex;
+  margin-right: 22px;
+}
+
+.skill-scripts .provider-note {
+  margin: 6px 0 0;
+}
+
+.server-runs {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.server-runs p {
+  margin: 0;
+}
+
+.server-runs-changed > p:first-child {
+  color: var(--warn);
+}
+
+.server-runs .tools-bar {
+  flex-wrap: wrap;
+}
+
+.server-who {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.server-roles {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.server-roles legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.server-roles-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.server-roles .provider-note {
+  margin: 8px 0 0;
+}
+
+.server-bar {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.server-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-body);
+}
+
+.server-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.server-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.server-command {
+  margin: 0;
+  font-size: var(--text-mono);
+  overflow-wrap: anywhere;
+}
+
+/* What else there is to add: a line each, two beside each other where there is room. */
+.what-else {
+  flex: none;
+  margin-top: 14px;
+}
+
+.what-else h3 {
+  margin: 0 0 2px;
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+.what-else > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  column-gap: 40px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-else > ul > li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  align-self: start;
+  gap: 0 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+/* (A skill shown whole before it is added takes the width.) */
+.what-else > ul > li:has(.cmd-approval) {
+  grid-column: 1 / -1;
+}
+
+.what-else-mark svg {
+  display: block;
+  width: 46px;
+  height: 46px;
+  overflow: visible;
+}
+
+.what-else > ul > li:hover .flower-bud {
+  --wide: 0.7;
+  --long: 0.85;
+}
+
+.what-else-text {
+  font-size: var(--text-body);
+}
+
+.what-else-text b {
+  display: block;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.what-else-under {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.what-else-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.ready-ask {
+  font-size: var(--text-body);
+}
+
+.ready-ask label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: var(--weight-strong);
+}
+
+.ready-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ready-ask-row .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ready-ask-notes p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.ready-ask-notes a {
+  color: var(--accent);
+}
+
+.ready-ask-notes .ready-care {
+  color: var(--warn);
+}
+
+@media (min-width: 1101px) {
+  .scene-name {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 1100px) {
+  .scenes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
+  .scene:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 760px) {
+  .scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scene:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .tools-page {
+    padding: 18px 14px;
+  }
+
+  .tools-find {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  /* (Smaller, three beside each other, the rest in rows under them.) */
+  .meadow {
+    --plant-size: 0.68;
+    --plant-wide: 108px;
+    --plant-high: 178px;
+    --bee-far: 0.45;
+    min-height: 200px;
+    background: linear-gradient(var(--meadow-sky) 120px, var(--meadow-ground) 120px) local;
+  }
+
+  .meadow-land {
+    height: 150px;
+  }
+
+  .meadow .meadow-beds {
+    gap: 0;
+    padding: 8px 0 12px;
+  }
+
+  .shelf {
+    --jar: 0.76;
+    --jar-wide: 108px;
+    --row: 220px;
+    gap: 0;
+    padding: 0;
+  }
+
+  .open-panel {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .petal,
+  .scene-count svg,
+  .jar-top {
+    transition: none;
+  }
+
+  .jar-poured,
+  .jar-guest,
+  .plant-grows,
+  .plant-bee,
+  .plant-bee .bee-wing {
+    animation: none;
+  }
+}

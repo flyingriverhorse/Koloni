@@ -520,7 +520,7 @@ function UserWords({ text, files }: { text: string; files: Attachment[] }) {
       {approved ? (
         <>
           <UserText>{approved.said}</UserText>
-          <PlanDetails title="The plan">{approved.plan}</PlanDetails>
+          <PlanDetails title={`The ${approved.what}`}>{approved.plan}</PlanDetails>
         </>
       ) : (
         text && <UserText>{text}</UserText>

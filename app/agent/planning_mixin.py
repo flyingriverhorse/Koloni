@@ -1,8 +1,8 @@
 """Agreeing on the work first because the user said so in words (0.2.3) - `PlanningMixin`: the
 agree_first tool of the Orchestrator at its own work. The model reads what the user wants, in any
-language; its plan then waits on the card a plan turn's does (`Run.plan`), or the chat's Spec and
-plan goes on (`Conversation.plan_first`). It turns nothing off: that is the user's. And which model
-writes a plan turn's plan (`_lead_model`)."""
+language; its plan - a design, where the chat has Spec and plan on - then waits on the card a plan
+turn's does (`Run.plan`), or the chat's Spec and plan goes on (`Conversation.plan_first`). It turns
+nothing off: that is the user's. And which model writes a plan turn's plan (`_lead_model`)."""
 
 from dataclasses import replace
 from datetime import date
@@ -93,14 +93,17 @@ class PlanningMixin:
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),
-        "spec" turns the chat's Spec and plan on (`_spec_on`). ToolError where it is not offered,
-        or `way` is neither."""
+        "spec" turns the chat's Spec and plan on (`_spec_on`) - where it is on already, a `plan`
+        with it is the design it asks for. ToolError where it is not offered, or `way` is
+        neither."""
         with self._factory() as session:
             if not self._agree_open(session, ctx):
                 raise ToolError(NOT_ASKED.format(tool="agree_first"))
-            if args.get("way") == "plan":
-                return self._plan_on_card(session, ctx, args.get("plan"), args.get("details"))
-            if args.get("way") == "spec":
+            design = session.get_one(Conversation, ctx.cid).plan_first == "spec"
+            way = args.get("way")
+            if way == "plan" or way == "spec" and design and args.get("plan"):
+                return self._plan_on_card(session, ctx, args, design)
+            if way == "spec":
                 return self._spec_on(session, ctx)
         raise ToolError("way: plan or spec")
 
@@ -188,10 +191,12 @@ class PlanningMixin:
         )
         return went
 
-    def _plan_on_card(self: "AgentRunner", session, ctx: Ctx, plan: object, details: object) -> str:
+    def _plan_on_card(self: "AgentRunner", session, ctx: Ctx, args: dict, design: bool) -> str:
         """This answer's plan, proposed as a plan turn's is (`_take_plan`), its `details` last under
-        `DETAILS` as there: approved or turned down by the same routes. The rest of the answer
-        changes nothing (`_plan_holds`)."""
+        `DETAILS` as there: approved or turned down by the same routes. `design`: on record as one,
+        so that its card stays one though the chat's choice changes. The rest of the answer changes
+        nothing (`_plan_holds`)."""
+        plan, details, name = (args.get(one) for one in ("plan", "details", "name"))
         text = plan.strip() if isinstance(plan, str) else ""
         if not text or len(text) > PLAN_MOST:
             raise ToolError(f"plan: the whole plan, at most {PLAN_MOST} characters")
@@ -209,6 +214,8 @@ class PlanningMixin:
             "model_id": run.model_id,
             "strongest": False,
             "why": None,
+            "design": design,
+            "name": name[:200] if isinstance(name, str) else None,  # (its document's)
         }
         session.commit()
         self._plan_waits.add(ctx.run_id)

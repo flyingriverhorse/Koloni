@@ -736,7 +736,7 @@ test('Work › Decided for you: a decision the Orchestrator noted, with OK and C
   await expect(row.getByRole('button', { name: 'OK' })).toHaveCount(0)
 })
 
-test('the Tools page: its cells, a server watched, one trusted and one whose trust a reading took back; KOLONİ’s tools; skills', async ({
+test('the Tools page: its servers - one watched, one trusted, one turned off, one not started, one whose trust a reading took back; KOLONİ’s tools; skills', async ({
   page,
   request,
 }) => {
@@ -798,6 +798,16 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
   expect((await trust(postgresId, { query: 'free', list_tables: 'free', describe: 'ask', vacuum: 'off' })).ok()).toBe(
     true,
   )
+  // One turned off, and one only added: nothing of it started.
+  const wiki = await serve('wiki', [tool('search', 'Searches the wiki')])
+  expect(
+    (await request.patch(`/api/mcp-servers/${wiki}`, { headers: OWN, data: { enabled: false, trusted: true } })).ok(),
+  ).toBe(true)
+  const context7 = await request.post('/api/mcp-servers', {
+    headers: OWN,
+    data: { name: 'context7', command: ['npx', '-y', '@upstash/context7-mcp@4.9.19'] },
+  })
+  ids.push(wiki, (await context7.json()).id)
   // Two skills, uploaded (a folder's path would name this machine's folders).
   const upload = (name: string, line: string, text: string) =>
     request.post('/api/skills', {
@@ -836,34 +846,36 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
       }),
     )
     await rail(page, 'Tools').click()
-    const head = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
-    await expect(head('browser-tools')).toHaveAttribute('aria-expanded', 'true')
-    await page.getByRole('button', { name: 'Read its tools' }).click()
-    await expect(head('browser-tools')).toContainText('trust taken back')
-    // every card closed: their heads, their cells and their trust
+    const head = (name: string) => page.getByRole('button', { name: new RegExp(`^${name} `) })
     await head('browser-tools').click()
+    await page.getByRole('button', { name: 'Read its tools' }).click()
+    await expect(head('browser-tools')).toContainText('Changed: look again')
     await page.getByRole('button', { name: 'See the difference' }).click()
     await expect(page.getByText(/^New: evaluate\./)).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Servers 2 watching' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 650 })
+    await page.setViewportSize({ width: 1280, height: 700 })
     await picture(page, 'tools-servers')
-    // the trusted one open: its tools, each with its three marks
+    // the trusted one's panel: its tools, each with its three marks
     await head('postgres').click()
-    const postgres = page.getByRole('listitem').filter({ has: head('postgres') })
-    await expect(postgres.getByRole('table', { name: 'Tools of postgres' })).toBeVisible()
+    await page.getByRole('button', { name: 'Choose which tools' }).click()
+    await expect(page.getByRole('table', { name: 'Tools of postgres' })).toBeVisible()
     // (Taller than the window: a window it fits in, so that the page's own scroll box does not cut it.)
     await page.setViewportSize({ width: 1280, height: 1400 })
-    await picture(postgres, 'tools-server-open')
+    await picture(page.locator('#tools-panel-servers .open-panel'), 'tools-server-open')
     await page.setViewportSize({ width: 1280, height: 800 })
 
     await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
     await expect(page.getByRole('region', { name: 'KOLONİ’s tools' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 1576 })
+    const scene = page.getByRole('tab', { name: /^Look things up/ })
+    await scene.click()
+    await scene.evaluate(it => Promise.all(it.getAnimations({ subtree: true }).map(one => one.finished)).then(() => {}))
+    await page.setViewportSize({ width: 1280, height: 930 })
     await picture(page, 'tools-koloni')
 
     await page.getByRole('tab', { name: /^Skills/ }).click()
-    await expect(page.getByRole('button', { name: /^systematic-debugging/ })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 512 })
+    await page.getByRole('button', { name: /^Release notes/ }).click()
+    await expect(page.getByRole('region', { name: /^Writes a CHANGELOG entry/ })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 890 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
@@ -994,8 +1006,9 @@ test('Tools › KOLONİ’s tools: the group Computer', async ({ page }) => {
   await openChat(page)
   await rail(page, 'Tools').click()
   await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
-  await page.setViewportSize({ width: 1280, height: 1520 })
-  const group = page.locator('.tools-group').filter({ hasText: 'Where it works' })
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.getByRole('tab', { name: /^Use this computer/ }).click()
+  const group = page.locator('.open-panel').filter({ hasText: 'Where it works' })
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(1)
   await picture(group, 'tools-computer')
 })

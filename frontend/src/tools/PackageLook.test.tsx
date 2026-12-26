@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { CodeSeen, PackageSeen } from '../api/types'
+import type { CodeSeen, McpServer, PackageSeen } from '../api/types'
 import { ToolsPage } from './ToolsPage'
 import { Seen } from './PackageLook'
 
@@ -22,7 +22,19 @@ const nothing: CodeSeen = {
 }
 const COMMAND = ['npx', '-y', '@upstash/context7-mcp@4.4.4']
 
+const unread = (command: string[]): McpServer => ({
+  id: 's1',
+  name: 'docs',
+  command,
+  env_names: [],
+  tools: [],
+  read_at: null,
+  read_error: null,
+  trusted: false,
+  enabled: true,
+})
 const handlers = () => ({
+  onAgents: vi.fn(),
   onAdd: vi.fn(),
   onSave: vi.fn(),
   onDelete: vi.fn(),
@@ -41,7 +53,7 @@ test('code in which nothing was seen is never called clean or safe: it says what
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('a card’s package is looked into on two clicks: its size asked first, then downloaded and read', async () => {
+test('a server’s package is looked into on two clicks: its size asked first, then downloaded and read', async () => {
   const seen: PackageSeen = {
     ...nothing,
     registry: 'npm',
@@ -71,8 +83,8 @@ test('a card’s package is looked into on two clicks: its size asked first, the
         }
       : seen,
   )
-  render(<ToolsPage servers={[]} roles={[]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Context7/ }))
+  render(<ToolsPage servers={[unread(COMMAND)]} roles={[]} picked="s1" {...handlers()} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Its setup' }))
   const card = screen.getByRole('region', { name: 'What does it do?' })
   // nothing is asked before the click
   expect(post).not.toHaveBeenCalled()
@@ -99,7 +111,7 @@ test('a card’s package is looked into on two clicks: its size asked first, the
 })
 
 test('a command that is not npx or uvx has nothing to look inside', async () => {
-  render(<ToolsPage servers={[]} roles={[]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: /^GitHub/ }))
+  render(<ToolsPage servers={[unread(['docker', 'run', 'x'])]} roles={[]} picked="s1" {...handlers()} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Its setup' }))
   expect(screen.queryByRole('region', { name: 'What does it do?' })).not.toBeInTheDocument()
 })

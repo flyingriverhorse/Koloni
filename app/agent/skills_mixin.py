@@ -95,9 +95,7 @@ def _script_shown(skill: Skill, script: str) -> tuple[str, str, int] | None:
 
 
 # How a skill gets a role once it is there: no tool of an agent's does it.
-GIVEN_BY_USER = (
-    'the user gives it to a role on the Tools page, tab Skills ("Roles that may use it")'
-)
+GIVEN_BY_USER = 'the user gives it to a role on the Tools page, tab Skills ("Who knows this")'
 # Told to the agent that added one for no role (`_add_skill`).
 FOR_NO_ROLE = (
     " No role has it yet, so no agent uses it, you included, in this chat or a later one: "

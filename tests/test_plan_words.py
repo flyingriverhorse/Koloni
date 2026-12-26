@@ -143,5 +143,7 @@ def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # 
         )
         assert typed == ("Add a CSV export.",)
         assert session.get_one(Run, work).by_user is False
+    (kept,) = (pushed / ".koloni" / "plans").glob("*.md")  # (nor does the plan's document)
+    assert push in kept.read_text(encoding="utf-8")
     for asked in asked_of(judge_model)[1]:  # (its words shown: the request, never the plan's)
         assert push not in asked, asked

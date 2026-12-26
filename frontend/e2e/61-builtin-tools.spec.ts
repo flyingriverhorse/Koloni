@@ -20,17 +20,41 @@ for (const theme of ['light', 'dark'] as const)
     await rail(page, 'Tools').click()
     await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
     const group = page.getByRole('region', { name: 'KOLONİ’s tools' })
-    const web = group.getByRole('switch', { name: 'Search the web' })
-    await expect(web).toBeChecked()
     await expect(group.getByRole('switch', { name: 'Read attached files' })).toBeChecked()
+    // Its switch is at its own row, in the list of its scene.
+    await group.getByRole('tab', { name: /^Look things up/ }).click()
+    const web = group.getByRole('tabpanel', { name: 'Look things up' }).getByRole('switch', { name: 'Search the web' })
+    await expect(web).toBeChecked()
     await web.click()
     await expect(web).not.toBeChecked()
+    await expect(group.getByRole('tab', { name: /^Look things up/ })).toContainText('3 tools · 1 off')
+    // In a narrow, low window the list is under all the scenes: it comes in sight.
+    await page.setViewportSize({ width: 420, height: 800 })
+    await group.getByRole('tab', { name: /^Files/ }).click()
+    await expect(group.getByRole('heading', { name: 'Files' })).toBeInViewport()
+    await group.getByRole('tab', { name: /^Look things up/ }).click()
+    await page.setViewportSize({ width: 1440, height: 900 })
     await shot(group, `61-builtin-${theme}`)
     await shot(page, `61-tools-page-${theme}`)
-    expect((await group.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    // The open scene and its list are on a ground of the scene's own colour: read on each.
+    for (const name of [/^Files/, /^Run/, /^Look at/, /^Look things/, /^Work/]) {
+      await group.getByRole('tab', { name }).click()
+      expect((await group.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    }
+
+    // With less motion asked for, a scene opened shows itself at once: nothing on the page moves.
+    const moves = () => page.evaluate(() => document.getAnimations().filter(one => one instanceof CSSAnimation).length)
+    await group.getByRole('tab', { name: /^Files/ }).click()
+    expect(await moves()).toBeGreaterThan(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    for (const name of [/^Files/, /^Run/, /^Look at/, /^Look things/, /^Work/]) {
+      await group.getByRole('tab', { name }).click()
+      expect(await moves()).toBe(0)
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
 
     // The role editor: the Lead's role still lists it, and its tile says it is off on the Tools page.
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await group.getByRole('button', { name: 'on the Agents page' }).click()
     await roleRow(page, 'Lead').click()
     const panel = page.getByRole('complementary', { name: 'Role Orchestrator' })
     await panel.getByRole('tab', { name: 'Tools' }).click()

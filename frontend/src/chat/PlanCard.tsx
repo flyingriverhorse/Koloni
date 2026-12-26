@@ -18,12 +18,15 @@ interface Props {
   onDecide: (decision: 'approve' | 'reject', text?: string, overBudget?: boolean) => Promise<void>
 }
 
+/** What the card calls it: Spec and plan puts a design on the same card. */
+const nameOf = (plan: NonNullable<Run['plan']>) => (plan.design ? 'design' : 'plan')
+
 /** The plan's whole text in the card, folded unless `open`. */
-const whole = (text: string, open = false) => (
+const whole = (plan: NonNullable<Run['plan']>, open = false) => (
   <details className="card-more" open={open}>
-    <summary>The plan</summary>
+    <summary>The {nameOf(plan)}</summary>
     <div className="markdown">
-      <PlanText>{text}</PlanText>
+      <PlanText>{plan.text}</PlanText>
     </div>
   </details>
 )
@@ -32,8 +35,8 @@ const whole = (text: string, open = false) => (
 const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
     {plan.status === 'approved'
-      ? 'Plan approved: its work starts as a new answer.'
-      : `Plan rejected${plan.why ? `: ${plan.why}` : '.'}`}
+      ? `${plan.design ? 'Design' : 'Plan'} approved: its work starts as a new answer.`
+      : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`}
     <div className="mono">{plannedBy(plan)}</div>
     {children}
   </div>
@@ -56,12 +59,12 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
   }
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
   const own = !run.plan_turn
-  if (plan.status !== 'proposed') return decided(plan, own && whole(plan.text))
+  if (plan.status !== 'proposed') return decided(plan, own && whole(plan))
   // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
   if (own && !TERMINAL.has(run.status))
     return (
       <div role="note" className="msg-status mono">
-        The plan waits for you once this answer ends.
+        The {nameOf(plan)} waits for you once this answer ends.
       </div>
     )
   const above = stale ? plan.text : unlisted(plan.text)
@@ -72,24 +75,24 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
           <PlanText>{above}</PlanText>
         </div>
       )}
-      <Proposed plan={plan} asked={own} stale={stale} alone={alone} onDecide={onDecide} />
+      <Proposed plan={plan} stale={stale} alone={alone} onDecide={onDecide} />
     </>
   )
 }
 
-function whatNext(stale: boolean, asked: boolean): string {
-  if (stale) return 'A later message has started since this plan: reject it, or ask again.'
-  return asked ? 'Approve here. A new message leaves this plan behind.' : 'Approve here — a new message plans again.'
+function whatNext(stale: boolean, what: string): string {
+  if (stale) return `A later message has started since this ${what}: reject it, or ask again.`
+  if (what === 'design') return 'Approve here, or write what you want changed: the design is made anew.'
+  return 'Approve here. A new message leaves this plan behind.'
 }
 
-/** `asked`: the user asked for the plan in words, with Plan first off (a new message then plans nothing). */
 function Proposed({
   plan,
-  asked,
   stale,
   alone,
   onDecide,
-}: Pick<Props, 'stale' | 'alone' | 'onDecide'> & { plan: NonNullable<Run['plan']>; asked: boolean }) {
+}: Pick<Props, 'stale' | 'alone' | 'onDecide'> & { plan: NonNullable<Run['plan']> }) {
+  const what = nameOf(plan)
   const steps = usePlanSteps(plan.text)
   const [editing, setEditing] = useState<string | null>(null)
   // Why it is turned down: asked once Reject is pressed; null until then.
@@ -117,7 +120,7 @@ function Proposed({
 
   /** What Approve sends (`text`; undefined: as proposed) and says: the plan as edited, or by its steps. */
   const approval =
-    editing === null ? steps : { text: editing, none: editing.trim() === '', label: 'Approve edited plan' }
+    editing === null ? steps : { text: editing, none: editing.trim() === '', label: `Approve edited ${what}` }
 
   /** The user's words to a plan: Approve (as it is, or edited), Edit, Reject - a plan gone stale can only be rejected. */
   const words = (text: string) => (
@@ -147,21 +150,23 @@ function Proposed({
         onClick={() => (why === null ? setWhy('') : decide('reject', why.trim() || undefined))}
       >
         <X size={13} />
-        {why === null ? 'Reject' : 'Reject plan'}
+        {why === null ? 'Reject' : `Reject ${what}`}
       </button>
     </div>
   )
 
   return (
     <div className="cmd-approval">
-      <div className="kicker cmd-approval-kicker">{stale ? 'This plan was not decided' : 'Approve this plan?'}</div>
+      <div className="kicker cmd-approval-kicker">
+        {stale ? `This ${what} was not decided` : `Approve this ${what}?`}
+      </div>
       <div className="muted mono">{plannedBy(plan)}</div>
-      <div className="muted cmd-approval-note">{whatNext(stale, asked)}</div>
-      {alone && whole(plan.text, !steps.covers)}
+      <div className="muted cmd-approval-note">{whatNext(stale, what)}</div>
+      {alone && whole(plan, !steps.covers)}
       {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {editing !== null && !stale && (
         <textarea
-          aria-label="Plan"
+          aria-label={plan.design ? 'Design' : 'Plan'}
           className="input"
           rows={8}
           maxLength={200000}

@@ -654,8 +654,10 @@ def test_every_agent_answers_in_the_users_language_and_one_that_opens_agents_kno
     from tests.test_spawn import begin, spawn
 
     assert LANGUAGE_PROMPT == (
-        "Answer in the language the user writes in: that of their latest message, in every note "
-        "and answer of this turn - not the language of a file, a tool's result or an earlier turn."
+        "Answer in the language the user writes in: that of the words of their latest message, in "
+        "every note and answer of this turn, a one-line one too - not the language of a file, a "
+        "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
+        "time zone: an English message gets an English answer."
     )
     assert PROVIDERS_PROMPT == (
         "If the user asks for a provider or model that is not in your list of models for "

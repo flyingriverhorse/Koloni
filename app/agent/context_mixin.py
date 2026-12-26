@@ -39,6 +39,7 @@ from app.agent.words import (
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
+    LANGUAGE_PROMPT,
     NAMED_FOLDERS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
@@ -112,13 +113,6 @@ PLAIN_READS_PROMPT = (
     "each time, and allows that one read only."
 )
 
-# Said to the Orchestrator only: a sub-agent's "user" is the agent that wrote its task. (Once
-# the user wrote in Turkish and was answered in English; an Orchestrator went on in French after
-# a refusal, and one wrote its notes in Turkish to a user who wrote English.)
-LANGUAGE_PROMPT = (
-    "Answer in the language the user writes in: that of their latest message, in every note "
-    "and answer of this turn - not the language of a file, a tool's result or an earlier turn."
-)
 # With "Answer in" set, every agent is told to write in it (`kept.write_in`, in the Orchestrator's
 # place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
 # "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.

@@ -27,7 +27,7 @@ export interface SlashCommand {
 const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'grill', 'explain', 'candidates', 'evolve']
 
 /** Those that take words after their name: such a message is the built-in's, never an own command's of that name. */
-const WITH_WORDS = ['grill', 'explain', 'candidates', 'evolve']
+const WITH_WORDS = ['plan', 'spec', 'grill', 'explain', 'candidates', 'evolve']
 
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
@@ -77,12 +77,13 @@ function builtIn(on: SlashOn, closed: string | null): SlashCommand[] {
   ]
 }
 
-/** `/plan` and `/spec`: Plan first, or Spec and plan, on - off where it is on. */
+/** `/plan` and `/spec`: Plan first, or Spec and plan, on - off where it is on. With a job after it, it is a message: the
+ *  server agrees on that job first (`conversations.AGREED_FIRST`). */
 function planCommand(on: SlashOn, name: 'plan' | 'spec'): SlashCommand {
   const now = on.planFirst === name
   return {
     name,
-    what: `Switch ${PLAN_FIRST[name].name} ${now ? 'off' : 'on'}`,
+    what: `Switch ${PLAN_FIRST[name].name} ${now ? 'off' : 'on'}${now ? '' : ` - or write the job after it${name === 'plan' ? ', for that job alone' : ''}`}`,
     off: on.onPlanFirst ? null : 'there is no conversation to set it on',
     run: () => on.onPlanFirst?.(now ? 'off' : name),
   }

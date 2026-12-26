@@ -728,6 +728,7 @@ export function App() {
       onRoleServers={useApp.getState().setRoleServers}
       builtin={builtinTools}
       onSwitchTool={useApp.getState().switchBuiltinTool}
+      onAgents={() => show('agents')}
       skills={skills}
       skillActions={{
         onPreviewSkill: useApp.getState().previewSkill,

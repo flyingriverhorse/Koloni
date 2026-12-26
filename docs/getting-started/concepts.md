@@ -64,7 +64,7 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Before the work starts**
 : A chat's choice in the permission level's menu. **Off** starts at once. **Plan first** shows you a plan to approve.
-  **Spec and plan** agrees a design with you first, and keeps both in files of the project. See
+  **Spec and plan** asks you what is open first, then shows you a design to approve. What you approve is kept in the project. See
   [Plan first](../use/plan-first.md).
 
 **Permission level**

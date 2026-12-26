@@ -358,6 +358,9 @@ def test_a_tool_the_user_marked_runs_unasked_at_every_level(
     cid, run_id = begin(client, project_dir, mode=mode)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["questions"] == [] and calls(snap)["fake__echo"][0] == "succeeded"
+    # (its flower on the Tools page: the last call on record, and who made it)
+    last = client.get(f"/api/mcp-servers/{made['id']}/last-use").json()
+    assert last["agent"] == "Lead" and last["at"] == snap["tool_calls"][0]["started_at"]
 
 
 def test_a_tool_marked_ask_is_judged_told_so(
@@ -484,15 +487,20 @@ def test_stop_ends_a_call_that_does_not_come_back_and_leaves_nothing_running(
     make_client, wait_run, project_dir, tmp_path
 ):
     client, _ = make_client([step(call("fake__hang", {})), text("never")])
-    _made, record, _ = server(client, tmp_path, free=True)
+    made, record, _ = server(client, tmp_path, free=True)
     give(client, "Lead", "fake")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     deadline = time.monotonic() + LONG
     while not events(record, "call") and time.monotonic() < deadline:
         time.sleep(0.05)
     assert [e["name"] for e in events(record, "call")] == ["hang"]
+    # (the Tools page's bee: who works with it, while the call is open and not after)
+    in_use = lambda: client.get("/api/mcp-servers/in-use").json()  # noqa: E731
+    last = lambda: client.get(f"/api/mcp-servers/{made['id']}/last-use").json()  # noqa: E731
+    assert in_use() == [{"server_id": made["id"], "agents": ["Lead"]}] and last() is None
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "cancelled"
     assert calls(snap)["fake__hang"][0] != "succeeded"
+    assert in_use() == []
     assert gone([e["pid"] for e in events(record, "start")])
