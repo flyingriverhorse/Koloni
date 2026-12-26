@@ -1375,6 +1375,7 @@ class ContextMixin:
             self._spec_told(session, ctx),  # (Spec and plan on)
             self._waiting_told(session, ctx),  # (earlier turns' work for take_in)
             self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)
+            self._opened_told(session, ctx, has),  # (roles that are off, open in this chat: K43)
             self._woken_told(session, ctx),  # (no message woke it: a report)
             others,
         ):

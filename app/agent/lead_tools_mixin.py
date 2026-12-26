@@ -41,7 +41,7 @@ from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import LEAD, find_role
+from app.teams.roles import LEAD, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
@@ -67,6 +67,7 @@ from app.toolbox.tools_at_work import (
     QUOTE_LEAST,
     READS_AS_ORDERS,
     REPLACES,
+    ROLE_OPEN_HERE,
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
@@ -478,6 +479,16 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             STANDING_NOTED.format(rows="; ".join(rows)) if rows else ""
         )
         return made
+
+    def _opened_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
+        """The roles that are off and open in this chat now, a line for each (`ROLE_OPEN_HERE`):
+        a CLI may read close_role's description only once it reaches for the tool (seen live:
+        native Claude Code said "I won't use it again" and closed nothing)."""
+        if "close_role" not in has:
+            return ""
+        names = self._named(session, ctx.run_id)
+        here = [role.name for role in list_roles(session) if role.name.casefold() in names]
+        return "\n".join(ROLE_OPEN_HERE.format(role=title_of(name)) for name in here)
 
     # --- suggest_preference -------------------------------------------------
 

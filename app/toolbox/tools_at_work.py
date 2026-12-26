@@ -216,6 +216,11 @@ CLOSE_ROLE_SCHEMA = _fn(
     {"role": {"type": "string", "description": "The role's name."}},
     ["role"],
 )
+# ...and said in the Orchestrator's instructions while one is open so (`_opened_told`).
+ROLE_OPEN_HERE = (
+    "The role {role} is switched off, and open in this chat because the user named it: when they "
+    "no longer want it here, call close_role."
+)
 CLOSED_AGAIN = "{role} is closed in this chat again, until the user names it in a later message."
 
 # A second model's advice (`LeadToolsMixin._ask_advisor`, `app.toolbox.advisor`).
