@@ -295,6 +295,7 @@ def test_a_wish_turns_candidates_are_held_to_the_roles_switch_on_the_work_path(
         ("It is long enough.", " - It is long enough"),
         ("word " * 60, " - " + "word " * 38 + "word…"),
         ("足" * 300, " - " + "足" * 199 + "…"),  # (no space to cut at)
+        ("see " + "x" * 300, " - see " + "x" * 195 + "…"),  # (nor one that keeps its most)
         (None, ""),
     ],
 )

@@ -116,6 +116,9 @@ def test_broken_arguments_say_where_they_break_and_show_no_secret_whole():
         "arguments must be a JSON object: Expecting ',' delimiter at character 17 of 28, near "
         r'"py\" \"te"'
     )
+    for raw in ('{"path": "a.py"', '{"path": "a.py" '):
+        with pytest.raises(ToolError, match="it ends too early, after .*py"):
+            parse_arguments(raw)
     secret = "Zq81"  # (shorter than any KOLONİ holds for one: `raw.MIN_SECRET`)
     for raw in (f'{{"a": {secret * 2}}}', f'{{"a": "b" {secret * 2}}}'):
         with pytest.raises(ToolError, match="near") as told:

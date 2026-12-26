@@ -1158,10 +1158,10 @@ def parse_arguments(raw: str) -> dict:
     except json.JSONDecodeError as exc:
         # (7 characters, one fewer than the shortest secret: `raw.MIN_SECRET`)
         near = json.dumps(raw[max(0, exc.pos - 4) : exc.pos + 3], ensure_ascii=False)
-        raise ToolError(
-            f"arguments must be a JSON object: {exc.msg} at character {exc.pos + 1} of {len(raw)}, "
-            f"near {near}"
-        ) from None
+        where = f"{exc.msg} at character {exc.pos + 1} of {len(raw)}, near"
+        if exc.pos >= len(raw.rstrip()):
+            where = "it ends too early, after"
+        raise ToolError(f"arguments must be a JSON object: {where} {near}") from None
     except ValueError:  # (a number too long to read)
         value = None
     if not isinstance(value, dict):

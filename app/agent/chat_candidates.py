@@ -431,8 +431,9 @@ def _why(said: object) -> str:
     from app.agent.waiting import cleaned  # (it imports the agent's modules)
 
     words = cleaned(said, WHY_MOST) if isinstance(said, str) else ""
-    if len(words) == WHY_MOST and words.endswith("…"):
-        words = words[: words.rfind(" ")].rstrip(" ,;:.") + "…" if " " in words else words
+    at = words.rfind(" ")
+    if len(words) == WHY_MOST and words.endswith("…") and at > WHY_MOST // 2:
+        words = words[:at].rstrip(" ,;:.") + "…"
     words = words.rstrip(" .")  # (the line's own ".")
     return f" - {words}" if words else ""
 
