@@ -78,6 +78,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Canvas**: with the work drawn to the right, what an agent noted stands under its box, on a line, where another box follows in its row. Before, it stood at the row's end with no line and looked like the last agent's ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Permissions**: in a line of several commands the judge is now shown every file an agent wrote that the line names. Before, `npm test; node tools/pack.cjs` was judged with none ([docs](use/permissions-judge.md)).
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
+- **Workspace**: a waiting card knows of a commit you made by hand. It said that your changes were in the way until you pressed Merge; now it looks again when you come back to the window.
 
 ### Security
 

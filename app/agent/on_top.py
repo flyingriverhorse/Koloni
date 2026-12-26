@@ -214,6 +214,51 @@ class OnTopMixin:
             merge.commit = {**(merge.commit or {}), "changes": closed}
             session.commit()
 
+    async def look_again(self: "AgentRunner", merge_id: str) -> None:
+        """A waiting card that something was in the way of, as git has it now: a commit of the
+        user's own by hand tells KOLONİ nothing (K60). Nothing is merged. The card stays as it is
+        where its branch is no longer as it shows it, or git does not say: its Merge says that."""
+        from app.agent import BRANCH_ON_YOURS  # (it imports this)
+
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            state, kept_in, waits = dict(merge.branch or {}), merge.kept_in, merge.taken
+            if merge.status != "interrupted" or not kept_in or not (waits or {}).get("waits"):
+                return
+            if not (state.get("dirty") or state.get("conflicts")):
+                return
+            run = session.get_one(Run, merge.run_id)
+            project = session.get_one(
+                Project, session.get_one(Conversation, run.conversation_id).project_id
+            )
+            project_id, root = project.id, Path(project.root_path)
+            agent = session.get_one(Agent, merge.agent_id)
+            ctx = Ctx(
+                *(run.id, run.conversation_id, str(root), agent.id, agent.role_name, ()),
+                agent.depth,
+            )
+        record = {**state, "branch": state.get("name"), "snapshot": state.get("snapshot")}
+        copy = _as_branch(copies.Copy(root, Path(kept_in), {}, {}, {}, git=True), record)
+        async with self._way_in(root):
+            look = await self._branch_look(copy)
+            top = await self._top_look(copy, look)
+        if look["tip"] is None or look["tip"] != state.get("tip"):
+            return
+        blocked, noted, _asks, said_too = self._merge_asks(copy, look, {}, [], project_id)
+        fresh = {**state, **{key: look[key] for key in ("conflicts", "dirty")}}
+        fresh |= {"taken_in": said_too["taken_in"], "on_top": top}
+        if blocked or look["drift"]:
+            fresh["on_top"] = None
+        if BRANCH_ON_YOURS.partition("}")[2] in (state.get("note") or ""):
+            fresh["note"] = noted
+        with (
+            self._factory() as session
+        ):  # (decided, or shown anew, while git was asked: that is it)
+            merge = session.get_one(Merge, merge_id)
+            as_it_was = merge.status == "interrupted" and dict(merge.branch or {}) == state
+        if as_it_was and merge_id not in self._deciding and fresh != state:
+            self._shown_again(ctx, merge_id, None, fresh)
+
     async def undo_put_in(self: "AgentRunner", merge_id: str) -> None:
         """The user's Undo of a card's work put in with no commit: each file as it was before, only
         where every one is still as it was put in (`git.take_off`), and the card waits again - its

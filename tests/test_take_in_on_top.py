@@ -339,6 +339,28 @@ def test_with_nothing_uncommitted_it_goes_in_the_same_way(make_client, wait_run,
     assert merges(snap)[0]["commit"]["state"] == "put_in"
 
 
+def test_a_card_looked_at_again_knows_of_a_commit_made_by_hand(make_client, wait_run, mine):
+    """K60: "Your uncommitted changes are in the way" stood until Merge was pressed."""
+    client, cid, snap = finished(make_client, wait_run, mine, [text("ok")])
+    (card,) = merges(snap)
+    assert "lines.txt" in card["branch"]["dirty"] and card["branch"]["on_top"] is not None
+    at = f"/api/merges/{card['id']}"
+    assert client.post(f"{at}/look").status_code == 204  # (nothing changed: the card as it was)
+    assert merges(snap_of(client, cid)) == [card]
+    git(mine, "commit", "-q", "-am", "by hand")
+    assert client.post(f"{at}/look").status_code == 204
+    (now,) = merges(snap_of(client, cid))
+    assert now["branch"]["dirty"] == [] and "on_top" not in now["branch"]
+    assert "until you commit yours" not in (now["branch"]["note"] or "")
+    assert now["files"] == card["files"] and now["status"] == "kept"
+    done = client.post(f"{at}/approve", json={})
+    assert done.status_code == 200, done.text
+    # decided since, and no such card
+    assert client.post(f"{at}/look").status_code == 204
+    assert merges(snap_of(client, cid))[0]["status"] == "applied"
+    assert client.post("/api/merges/none/look").status_code == 404
+
+
 def test_undo_refuses_where_a_file_is_not_as_it_was_put_in(make_client, wait_run, mine):
     client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
     (merge,) = merges(snap)
