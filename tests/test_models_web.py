@@ -218,6 +218,7 @@ def test_one_that_stops_half_way_keeps_what_it_finished_and_undo_takes_it_back(a
     else:
         told, why = ended(client), "Claude isn't answering (it broke)"
     assert told["error"] == half(1, 3, why) and told["undo"] is True
+    assert told["rest"] == 2
     said = {one["name"]: one["text"] for one in told["says"]}
     assert said["opus"].startswith("Strong at large refactors")
     assert (said["haiku"], said["fable"]) == ("Quick.", "Deep, I say.")
