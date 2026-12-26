@@ -4,10 +4,12 @@ Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), 
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
+from collections.abc import Collection
+
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
-from app.toolbox.tools import READ_TOOLS
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
@@ -45,6 +47,17 @@ GOES_ON_HERE = (
     "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
     "this answer cover both. If you have written the answer to that already, what you gave there "
     "to say aloud is read before this one's: say only the rest here.)"
+)
+
+# An open job the Orchestrator goes on with unasked: the user sees at its start how it was taken,
+# while there is time to put it right (the owner, 25 Dec 2026). To the Orchestrator only, and not
+# in a plan turn: there the plan waits for their word.
+AS_UNDERSTOOD = (
+    'When a request leaves open what the result should be ("clean this up", "improve the page") '
+    "and you go on without asking, your first words to the user, once, in the first answer to that "
+    "request, before you change anything or open an agent, are one or two sentences on how you "
+    "understood it: what they want, what for, and so what you will do. Then carry on without "
+    "waiting for a yes. A request that says what it wants, and a question, need none."
 )
 
 # Told to the Orchestrator only, after the user's words of a turn that asked for it
@@ -272,6 +285,31 @@ NAMED_FOLDERS = (
     "The user named these folders outside the project in a message: {folders}. You may read there; "
     "change something there only where the user asks for it. Give a path there in full (absolute)."
 )
+
+# Left out of SYSTEM_PROMPT for an agent with no writing tool: its role says to change no file.
+MAKES_CHANGES = ", and to make the\nchanges the user asks for"
+# What a CLI at work with its own tools is told of instead: it has no run_command. (26 Dec 2026,
+# live: in 2 of 33 runs gpt-6-luna said it had no such tool and ran nothing.)
+KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
+
+
+def runs_commands(model: object, tools: Collection[str]) -> bool:
+    """Whether an agent on `model` whose role has `tools` can run a command (an agy that only
+    reads can run none, whatever its role)."""
+    return "run_command" in tools and not getattr(model, "reads", False)
+
+
+def true_for(said: str, model: object, tools: Collection[str]) -> str:
+    """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
+    whether it changes files, whether it runs commands, and whose shell it has."""
+    if getattr(model, "reads", False) or not WRITE_TOOLS & set(tools):
+        said = said.replace(MAKES_CHANGES, "")
+    if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
+        return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
+    if getattr(model, "native", False):  # ({where} is KOLONİ's shell)
+        said = said.replace(KOLONIS_SHELL, OWN_SHELL).replace("{where} ", "")
+    return said
+
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
@@ -576,3 +614,15 @@ def linked_words(own_check: bool, linked: bool) -> str:
     check's (`Ctx.own_check`) or KOLONİ's judge's."""
     told = LINKED_IN + (UNREAD_THERE if own_check else JUDGED_THERE)
     return told + (RUN_LINKED + ("." if own_check else JUDGED_RUN) if linked else "")
+
+
+# Said to the Orchestrator only: a sub-agent's "user" is the agent that wrote its task. (Once
+# the user wrote in Turkish and was answered in English; an Orchestrator went on in French after
+# a refusal, and one wrote its notes in Turkish to a user who wrote English. 26 Dec 2026,
+# gpt-6-luna: 5 of 11 small English requests answered in Turkish or Latvian; 0 of 8 as it is now.)
+LANGUAGE_PROMPT = (
+    "Answer in the language the user writes in: that of the words of their latest message, in "
+    "every note and answer of this turn, a one-line one too - not the language of a file, a "
+    "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
+    "time zone: an English message gets an English answer."
+)

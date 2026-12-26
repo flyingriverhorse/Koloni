@@ -140,9 +140,12 @@ NEEDS_COMMANDS = (
 )
 NO_PASTE = (
     "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is dropped or "
-    "chosen in a menu there. Write the command itself, with run_command or computer_type"
+    "chosen in a menu there. Write the command itself"
 )
-NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
+NO_PUSH = (
+    "not done: KOLONİ cannot look at what goes out there. Run the push as a command, not on the "
+    "screen"
+)
 MAC_LEAVES = ("space", "tab", "q", "esc")
 NOT_THERE = "not written: {why}"
 
@@ -1199,7 +1202,7 @@ class ComputerMixin:
         itself. Gives the line with the step; None for a step that does nothing to it."""
         op, step = does
         if _pastes(op, step, one.kind):
-            raise ToolError(NO_PASTE)
+            raise ToolError(NO_PASTE if "run_command" in ctx.tools else NEEDS_COMMANDS)
         new = Line(did=[] if self._opened_here(ctx, one) else [BEFORE])
         was = self._desk.typed.get(one.window, new)
         # (a click on the terminal's own text may go to another pane of it)

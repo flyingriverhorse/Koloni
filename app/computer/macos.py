@@ -1327,7 +1327,7 @@ class MacOS(base.Backend):
             self._nap(0.2)
             if ran is not None and (code := ran.poll()):
                 raise ComputerError(
-                    f"{program} ended at once (exit code {code}): run_command shows what it says"
+                    f"{program} ended at once (exit code {code}): run it as a command to see why"
                 )
             came = self._came(shown)
             # (macOS names the program it opened, one that ran already too)

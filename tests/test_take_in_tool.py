@@ -740,7 +740,8 @@ RED = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done: 2 fa
 
 def test_take_in_has_no_although(make_client, wait_run, project_dir):
     """0.2.0: take_in asks for no reason - its schema has no `although`; a call that still sends
-    one is answered as one without it, and its card keeps no `although` or `tests`."""
+    one is taken in as one without it, told that there is none, and its card keeps no `although`
+    or `tests`."""
     from app.db.models import Merge
 
     named = set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"])
@@ -750,7 +751,8 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     client, _cid, snap = run(
         make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
     )
-    assert plain(result_of(model_of(client), "t")) == taken()
+    told = plain(result_of(model_of(client), "t"))
+    assert told.startswith(taken() + '\n[KOLONİ: take_in has no argument "although"; '), told
     (merge,) = snap["merges"]
     assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": None}
     assert merge["check"] is None

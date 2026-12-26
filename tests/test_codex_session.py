@@ -3,6 +3,7 @@ KOLONİ's whole tool set over the bridge. Its patch tool, which no flag switches
 declined and it is told to write with KOLONİ's tools; it is held as the other session CLIs
 are, not as a CLI with tools of its own."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -11,6 +12,8 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.cards import _needs_its_tools
+from app.agent.context_mixin import ASK_PROMPT
+from app.agent.words import AS_UNDERSTOOD
 from app.config import load_settings
 from app.db.models import Provider
 from app.llm.model_native import (
@@ -21,11 +24,12 @@ from app.llm.model_native import (
     CodexNativeClient,
     CodexSessionClient,
 )
-from app.llm.providers import mode_of, works_with_own_tools
+from app.llm.providers import ask_once, mode_of, works_with_own_tools
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
+from tests.test_asked_in_words import instructions
 from tests.test_native_agent import start
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
@@ -316,3 +320,94 @@ def test_its_own_sub_agent_item_ends_the_session_as_the_b415_scenario_says():
     from tests.test_b415 import STOPPED  # (B-415, live: begun with multi_agent switched off)
 
     assert CodexSessionClient()._unwanted({"type": "collabAgentToolCall"}, False) == STOPPED
+
+
+def test_as_a_session_too_its_words_between_its_steps_are_shown_and_its_answer_stands_alone(
+    codex_session, wait_run, project_dir
+):
+    client, provider = codex_session(
+        [
+            {"say": "I take it you want it read.", "phase": "commentary"},
+            {"koloni": "read_file", "args": {"path": "hello.py"}},
+            {"say": "Read; I sum up.", "phase": "commentary"},
+            {"say": "It prints hi.", "phase": "final_answer"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    said = [m for m in snap["messages"] if m["role"] == "assistant"]
+    assert [m["content"] for m in said] == [
+        "I take it you want it read.",
+        "Read; I sum up.",
+        "It prints hi.",
+    ]
+    assert [c["message_id"] for c in snap["tool_calls"]] == [said[0]["id"]]
+
+
+def test_its_plan_is_its_answer_not_the_commentary_after_it(codex_session, wait_run, project_dir):
+    client, provider = codex_session(
+        [
+            {"say": "1. Say hello.", "phase": "final_answer"},
+            {"say": "Plan written.", "phase": "commentary"},
+        ]
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    chosen = {"provider_id": provider["id"], "plan_first": True}
+    assert client.patch(f"/api/conversations/{cid}", json=chosen).status_code == 200
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "greet"}).json()
+    run = wait_run(client, cid, sent["run"]["id"])["runs"][0]
+    assert run["plan"] and run["plan"]["text"] == "1. Say hello.", run
+    # (The plan waits for the user's word: how it understood them is for work it goes on with.)
+    told = instructions(codex_session.record()["stdin"])
+    assert ASK_PROMPT in told and AS_UNDERSTOOD not in told, told
+
+
+def test_its_line_to_say_is_said_though_commentary_came_after_it(
+    codex_session, wait_run, project_dir
+):
+    client, provider = codex_session(
+        [
+            {"say": "It prints hi.\n\nSay: Hi it is.", "phase": "final_answer"},
+            {"say": "Wrapped up.", "phase": "commentary"},
+        ]
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]})
+    asked = {"content": "what?", "spoken": {}}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=asked).json()
+    snap = wait_run(client, cid, sent["run"]["id"])
+    said = [m for m in snap["messages"] if m["role"] == "assistant"]
+    assert [m["content"] for m in said] == ["It prints hi.", "Wrapped up."]
+    assert [m["spoken"] for m in said if m["spoken"]] == ["Hi it is."]
+
+
+@pytest.mark.parametrize(
+    "script, answer",
+    [
+        (
+            [
+                {"say": "I weigh it first.", "phase": "commentary"},
+                {"say": '{"ok": true}', "phase": "final_answer"},
+            ],
+            '{"ok": true}',
+        ),
+        ([{"say": "No danger here.", "phase": "commentary"}], "No danger here."),
+        ([{"say": "Two"}, {"say": "parts."}], "Two\n\nparts."),  # (a Codex that names no phase)
+    ],
+    ids=["answer", "commentary-alone", "no-phase"],
+)
+def test_asked_once_as_a_judge_is_it_gives_its_answer_without_its_commentary(
+    tmp_path, script, answer
+):
+    plan = tmp_path / "plan.json"
+    plan.write_text(
+        json.dumps({"record": str(tmp_path / "record.json"), "script": script}), encoding="utf-8"
+    )
+    env = {"FAKE_CLI_PLAN": str(plan), "CODEX_HOME": str(tmp_path)}
+    client = CodexSessionClient(launcher=FAKE, timeout=30, env=env)
+    asked = [{"role": "user", "content": "Safe?"}]
+    said, _result = asyncio.run(ask_once(client, "gpt-6-luna", asked))
+    assert said == answer

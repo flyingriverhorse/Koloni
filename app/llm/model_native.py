@@ -28,7 +28,7 @@ from typing import Any
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
-from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -74,7 +74,7 @@ from app.llm.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.model_session import (
     COPILOT_PREFIX,
     LET_GO,
@@ -1102,25 +1102,22 @@ class CodexNativeClient(CliStepClient):
             if claude and report_schema:
                 # (Compact, and with nothing a .cmd shim's interpreter acts on: `_fits`.)
                 arguments += ["--json-schema", json.dumps(report_schema, separators=(",", ":"))]
-            if inside and claude:  # (after the schema: `_fits` below measures the whole line)
-                agents = ["--agents", json.dumps(inside)]
-                try:
-                    # Before it, a tool of one is not known to name its role to the hook: it
-                    # would be held to its Lead's rights only.
-                    if not await self._from(INSIDE_FROM):  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
-                        raise OwnStop(
-                            f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}"
-                        )
-                    self._fits([*command, *self._leveled([*arguments, *agents], effort)], shim)
-                    arguments = [*arguments, *agents]
-                except OwnStop as exc:
-                    # shortcut: a line too long for Windows, or one its .cmd cannot take,
-                    # offers none of them (they are opened as KOLONİ's agents); pass them in
-                    # a file if Claude Code is measured to take one.
-                    await on_item(
-                        "completed",
-                        {"type": "inside_not_given", "names": list(inside), "why": str(exc)},
-                    )
+            web = not {"fetch", "agents"} & set(withheld)
+            if claude and (inside or web):  # (after the schema: `_fits` measures the whole line)
+                # Before it, a tool of one is not known to name its role to the hook: it
+                # would be held to its Lead's rights only.
+                known = await self._from(INSIDE_FROM)  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
+                arguments += await agents_line(
+                    inside or {},
+                    web,
+                    ""
+                    if known
+                    else f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}",
+                    lambda more: self._fits(
+                        [*command, *self._leveled([*arguments, *more], effort)], shim
+                    ),
+                    on_item,
+                )
             # (Codex's level goes in turn/start.)
             argv = [*command, *(arguments if codex else self._leveled(arguments, effort))]
             # (With the secret variables the user passes: `_start` gives it the rest.)
@@ -1480,13 +1477,13 @@ class CodexNativeClient(CliStepClient):
         phase = kind.split(".")[1]
         what = item.get("type")
         if what == "agent_message":
-            # Not its commentary - notes between its steps, which leaked one to itself
-            # live ("Wait mixed languages oops commentary need"): its answer is what it says.
-            # shortcut: the phase by Codex 0.164's strings (commentary, partial_answer,
-            # final_answer), not seen on a live item; check one before relying on it.
-            if phase == "completed" and item.get("text") and item.get("phase") != "commentary":
+            if phase == "completed" and item.get("text"):
                 # Two messages in a row are two paragraphs.
-                await on_text(("\n\n" if said else "") + str(item["text"]))
+                words = ("\n\n" if said else "") + str(item["text"])
+                # Codex names what it says between its steps (seen live on 26 Dec 2026, gpt-6-luna,
+                # Codex 0.179.0, Native: "commentary", plain sentences to the user, its answer
+                # "final_answer"): told as Claude Code's between its steps is, never as its answer.
+                await on_text(Commentary(words) if item.get("phase") == "commentary" else words)
                 return True
             return said
         if what == "mcp_tool_call" and item.get("server") == SERVER:
@@ -1560,9 +1557,6 @@ class CodexNativeClient(CliStepClient):
         allowed: dict[str, float] = {}
         commands: set[str] = set()  # (its items that are commands)
         said = False
-        # Whether it said anything but commentary, and its last commentary - what is
-        # shown of a turn that said nothing else (a preamble, then an error or a cut).
-        spoke, commentary = False, ""
         usage: dict | None = None
         failure: str | None = None
         unasked: str | None = None  # why it could not be started asking first
@@ -1640,7 +1634,7 @@ class CodexNativeClient(CliStepClient):
                 heard = time.monotonic()
 
         async def read() -> None:  # noqa: C901
-            nonlocal heard, said, usage, failure, turn_id, spoke, commentary, broke, window
+            nonlocal heard, said, usage, failure, turn_id, broke, window
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -1736,14 +1730,13 @@ class CodexNativeClient(CliStepClient):
                                 else:
                                     one = event["item"]
                                     if (
-                                        one.get("type") == "agent_message"
-                                        and one.get("phase") == "commentary"
+                                        one.get("phase") == "commentary"
+                                        and params.get("threadId") != thread_id
                                     ):
-                                        commentary = str(one.get("text") or "") or commentary
+                                        continue  # (one of its own agents', as Claude Code's)
                                     said = await self._heard(
                                         event["type"], one, said, busy, on_text, on_item
                                     )
-                                    spoke = spoke or said
                     if server.ended:
                         return
                 await process.wait()
@@ -1894,8 +1887,6 @@ class CodexNativeClient(CliStepClient):
                 stderr.cancel()
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)
-            if commentary and not spoke:  # pyrefly: ignore[redundant-condition]  # (set in `read`)
-                await on_text(commentary)
 
             # Read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
@@ -1906,7 +1897,7 @@ class CodexNativeClient(CliStepClient):
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
-                await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
+                await on_text(("\n\n" if said else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
             await server.let_go_done(waited)  # (nothing in line cut by the server closing)
             result = await self._turn_outcome(
                 broke, server, unasked, usage, failure, complaint, process
@@ -2412,6 +2403,8 @@ HOOK = "koloni_pre_tool_use"
 # The tool that starts one of its own sub-agents: Agent (measured on 2026-10-06), Task in
 # the init `tools` of 2.1.310.
 CLAUDE_AGENTS = ("Agent", "Task")
+# How such a one gives its report back (live on 2.1.358): it changes nothing, for any role.
+HANDS_BACK = "SubagentHandback"
 # Its tools never given: they act later or elsewhere (a worktree, a schedule, a remote
 # trigger, a push), ask the user themselves (KOLONİ's ask_user does; leaving its plan mode), or run
 # a workflow of its own whose steps are not known (2.1.310's init `tools`); nor those that reach its
@@ -3359,6 +3352,8 @@ class ClaudeNativeClient(CodexNativeClient):
             if tool in ours and not kind.startswith(INSIDE):
                 return own_check.says("allow")
             asked.add(use_id)
+            if tool == HANDS_BACK:
+                return {}
             # (Its StructuredOutput only hands back the report; what KOLONİ gave it is only read.)
             if not kind.startswith(INSIDE) and (
                 report_schema

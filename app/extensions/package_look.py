@@ -288,6 +288,20 @@ def _program(part: str) -> str:
     return re.sub(r"\.(cmd|exe)$", "", re.split(r"[\\/]", part)[-1].lower())
 
 
+def _launched(command: list[str]) -> tuple[str, list[str]]:
+    """The program a command starts (`_program`; through `cmd /c` too), and its arguments."""
+    if len(command) > 2 and _program(command[0]) == "cmd" and command[1].lower() == "/c":
+        command = command[2:]
+    return (_program(command[0]), command[1:]) if command else ("", [])
+
+
+def may_download(command: list[str]) -> bool:
+    """Whether a command may download what it runs before it starts (paste.ts downloadOf, with the
+    same launchers)."""
+    launcher, args = _launched(command)
+    return launcher in ("npx", "uvx") or launcher in ("docker", "podman") and args[:1] == ["run"]
+
+
 def package_of(command: list[str]) -> tuple[str, str, str | None] | None:
     """The package npx or uvx is given, as (registry, name, version), or None.
     It sees through `cmd /c` too, as paste.ts packageOf finds it. The version is None for the
@@ -297,10 +311,8 @@ def package_of(command: list[str]) -> tuple[str, str, str | None] | None:
     (PEP 503).
     shortcut: a registry named in the server's variables (npm_config_registry, UV_INDEX_URL) or
     in the user's .npmrc / uv settings is not seen: what is read is the public one's."""
-    if len(command) > 2 and _program(command[0]) == "cmd" and command[1].lower() == "/c":
-        command = command[2:]
-    launcher = _program(command[0]) if command else ""
-    spec = next((arg for arg in command[1:] if arg not in QUIET), None)
+    launcher, args = _launched(command)
+    spec = next((arg for arg in args if arg not in QUIET), None)
     if launcher not in ("npx", "uvx") or spec is None or spec.startswith("-"):
         return None
     if launcher == "npx":

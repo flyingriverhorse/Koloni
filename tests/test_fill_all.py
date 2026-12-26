@@ -182,7 +182,7 @@ def test_the_users_own_catalogue_is_read_after_koloni_s_and_a_broken_one_is_said
     )
     assert "tier" in client.get("/api/catalog").json()["local"]
     own.write_text(
-        json.dumps({"models": {"claude_cli": [{"name": "opus", "note": "x" * 121}]}}),
+        json.dumps({"models": {"claude_cli": [{"name": "opus", "note": "x" * 241}]}}),
         encoding="utf-8",
     )
     assert "characters" in client.get("/api/catalog").json()["local"]

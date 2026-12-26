@@ -27,8 +27,8 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | Role | What it is for |
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
-| **Planner** | Breaks a job into steps and says who does each |
-| **Researcher** | Finds things out in the code, and with its browser |
+| **Planner** | Breaks a job into steps and says which role does each |
+| **Researcher** | Finds things out in the code and on the web, with its own browser |
 | **Architect** | Designs how something should be built and weighs the options |
 | **Spec writer** ✎ | Makes a request precise: requirements and test scenarios |
 | **Hive keeper** | Turns a goal into To-do tasks, each with what makes it done, in order |
@@ -46,6 +46,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | **DevOps** ✎ ▶ | Looks after CI, Docker, build and deployment scripts |
 | **Dependency keeper** ✎ ▶ | Updates dependencies, checks licences and security notices |
 | **Database engineer** ✎ ▶ | The schema, migrations and queries |
+| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
 
 **Check**
 
@@ -55,7 +56,6 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems |
 | **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
-| **Performance engineer** ✎ ▶ | Measures where time or memory goes and removes the bottleneck |
 
 **Write**
 
@@ -81,8 +81,9 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
 after its name.
 
-On the page the roles are cards in categories: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
-category to move it. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
+On the page the roles are cards in categories: **Plan**, **Build**, **Data**, **ML**, **Ops**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
+category to move it. A role in **Check** ends its report with findings for the other roles; the others report in their own
+words. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
 
 ## A role's panel
 
@@ -91,7 +92,7 @@ Click a card to open the role's panel.
 | Tab | What it shows |
 |---|---|
 | **Overview** | Its category, what it may do, and its **Model** |
-| **Instructions** | What the role is told |
+| **Instructions** | What the role is told. Left empty, it is told what stands under **What it does** (not the Orchestrator) |
 | **Tools** | The tools it may use. Under them, its MCP servers and skills, which you change on the **Tools** page |
 | **Knowledge** | Which [knowledge](../knowledge.md#giving-knowledge-to-a-role) it uses, in **Full** or as a **Map** |
 
@@ -122,9 +123,9 @@ to default** brings a built-in role back; your own has **Delete role**.
 
 | Who picks it | What it means |
 |---|---|
-| **Orchestrator** | It picks a tier for each job, between **From** and **to**, and says why |
+| **Orchestrator** | It picks the model for each job, and says why ([how](../models/tiers.md#how-the-orchestrator-chooses)). Where it names none, the tier lists are tried between **From** and **to** |
 | **As the chat** | Whatever the chat's model picker says |
-| **One tier** | Always **Fast**, **Balanced** or **Strongest** |
+| **One tier** | Always **Fast**, **Balanced** or **Strongest**, also when you name a model in the chat |
 | **One model** | Always this model of this provider |
 
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**
@@ -139,13 +140,13 @@ is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ### How hard it thinks
 
-- **Auto**: the agent that opens it picks a level for each task, from Low up to the level marked **most** (High unless
+- **Auto**: the agent that opens it picks a level for each task together with the model, from Low up to the level marked **most** (High unless
   you move it). Without a pick, KOLONİ sends Medium.
 - **One fixed level**: every task gets the level you click.
 
 Struck levels are ones the model does not take; it gets the nearest lower one. The Orchestrator has no **most**, since nobody opens
-it: on **Auto** the chat's level, or the model's own, applies. The pick and its reason are under **Details** in the
-agent's window.
+it: on **Auto** the chat's level, or the model's own, applies. The pick stands on the agent's line in the chat, and under
+**Details** in its window.
 
 ??? note "Special cases"
     An agy model saved by a name that ends in its level, such as `gemini-3.8-flash-low`, is sent none: pick

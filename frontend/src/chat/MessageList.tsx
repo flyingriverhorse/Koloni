@@ -103,6 +103,8 @@ interface Props {
   onShowGit?: () => void
   /** Open a CLI's Setup on the Models page, by its provider's id: from an answer that failed as it is not signed in. */
   onSetup?: (providerId: string) => void
+  /** Open a provider's window on the Models page, by its id: from KOLONİ's line on a model's note. */
+  onModels?: (providerId: string) => void
 }
 
 /** A side of a comparison as its section names it: "provider · model", from its lead's record. */
@@ -140,7 +142,7 @@ const UNFOLDED = [
   /^Merged .+'s work over changes in /,
   /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
   /^Evolve ended after round \d+ of \d+/,
-  /^(Learned|From memory|Kept for this project|Added to your preferences): /, // (each with its way back or See)
+  /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -274,6 +276,7 @@ type Handlers = Required<
     | 'onShowTurn'
     | 'onShowGit'
     | 'onSetup'
+    | 'onModels'
   >
 >
 /** A call as the chat shows it (`callView`). */
@@ -683,6 +686,7 @@ export function MessageList({
   onShowTurn,
   onShowGit,
   onSetup,
+  onModels,
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
@@ -1125,7 +1129,7 @@ export function MessageList({
     if (KOLONI_LINES.has(message.role))
       return {
         folds: !UNFOLDED.some(line => line.test(message.content)),
-        node: <KoloniLine message={message} onShowGit={onShowGit} />,
+        node: <KoloniLine message={message} onShowGit={onShowGit} onModels={onModels} />,
       }
     if (!message.content || compare) return null
     return {

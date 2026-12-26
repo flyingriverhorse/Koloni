@@ -69,7 +69,7 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.browser_mixin import BrowserMixin
+from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import CandidatesMixin
@@ -307,6 +307,7 @@ from app.teams.roles import (
 from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
+from app.toolbox.arguments import unknown_arguments
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
     BACKLOG_TOOLS,
@@ -343,7 +344,7 @@ from app.workspace import (
     unified_diff,
     views,
 )
-from app.workspace.changes import DELETED_SHA, apply_change
+from app.workspace.changes import DELETED_SHA, apply_change, made_by
 from app.workspace.claims import Claims, place
 from app.workspace.project_view import standing as standing_files
 
@@ -848,9 +849,9 @@ class AgentRunner(
         # sub-agent id -> the levels its model said it takes (`_run_child`), for a sub-agent
         # asked a level (`_spawn`); None until its model was asked.
         self._took: dict[str, tuple[str, ...] | None] = {}
-        # Sub-agents whose opener named a provider or a model: moved within that provider alone
-        # (`_moved_on`), until their work is over.
-        self._named_there: set[str] = set()
+        # Sub-agents whose opener named a provider or a model -> whose word that was: the user's, of
+        # the "model" or the "provider", else its "own" (`_moved_on`), until their work is over.
+        self._named_there: dict[str, str] = {}
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
@@ -917,6 +918,8 @@ class AgentRunner(
         self._touched: dict[str, float] = {}
         # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
+        # run id -> what is left of the plans, as that lead was told it (`_plans_told`)
+        self._plans_left: dict[str, str] = {}
         # Whether a turn's agents are told whose tests are whose (`_checks_told`): once a turn.
         self._checks_said: dict[str, frozenset[str]] = {}
         # (run id, whose work: None for the whole turn) -> what a turn that is over did
@@ -1050,6 +1053,8 @@ class AgentRunner(
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
         # The report each agent last handed back in REPORT_SCHEMA, valid (`_found`).
         self._schema_reports: dict[str, dict] = {}
+        # Each agent's messages its CLI said between its steps (`Commentary`): never its report.
+        self._commentary: dict[str, set[str]] = {}
         # The agents stopped with their helpers (`_halt`: Stop on one, say): each stops at its next
         # step, saying why.
         self._halted: set[str] = set()
@@ -1897,7 +1902,7 @@ class AgentRunner(
             card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
-                    FileChange.agent_id.in_(self._line_of(owner)),
+                    *made_by(self._line_of(owner)),
                     FileChange.status == "in_copy",
                     *_made_in(copy),
                 )
@@ -2081,7 +2086,7 @@ class AgentRunner(
                 )
                 merge.kept_in = None
                 closed = select(FileChange).where(
-                    FileChange.agent_id.in_(_line_on_record(session, ctx.agent_id)),
+                    *made_by(_line_on_record(session, ctx.agent_id)),
                     FileChange.status == "in_copy",
                     *_made_in(None, self._copies.get(ctx.agent_id)),
                 )
@@ -2769,7 +2774,7 @@ class AgentRunner(
                 session.scalars(
                     select(FileChange)
                     .where(
-                        FileChange.agent_id.in_(self._line_of(ctx.agent_id)),
+                        *made_by(self._line_of(ctx.agent_id)),
                         FileChange.status == "in_copy",
                         FileChange.path == path,
                         *_made_in(copy, self._copies.get(ctx.agent_id)),
@@ -2958,8 +2963,10 @@ class AgentRunner(
             self._set_call(ctx.cid, call_id, arguments=read.arguments)  # (its row is read too)
         self._set_call(ctx.cid, call_id, status="running", started_at=now())
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
+        odd = ""
         try:
             args = self._refuse_call(ctx, call_id, request)
+            odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
             if request.name in READ_TOOLS:
                 output = _kept_framed(
@@ -3005,6 +3012,8 @@ class AgentRunner(
         if outside and self._orders(ctx, *outside, call_id=call_id):
             output = f"{injection.NOTE}\n{output}"
         output = self._counted(ctx, call_id, request, status, output)
+        if UNDER_STEP not in output:  # (the page reads its picture off the result's end)
+            output += odd
         # A secret given this turn is not read back another way either - out of a file a
         # command wrote it into. shortcut: hidden after a long line was cut
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.

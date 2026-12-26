@@ -108,7 +108,7 @@ def test_at_start_only_kolonis_own_stale_worktree_records_go(repo, runtime, tmp_
     run(repo, "worktree", "add", "-q", "-b", "mine", str(mine))
     shutil.rmtree(mine)  # (the user's own, its folder gone: theirs to prune)
     copies.remove(runtime, stale.name)
-    gone = git.forget_worktrees(repo, copies.folders(runtime), runtime / "no-hooks")
+    gone = git.forget_worktrees(repo, git.real_tops(copies.folders(runtime)), runtime / "no-hooks")
     assert [key(one) for one in gone] == [key(stale.root)]
     left = listed(repo)
     assert key(stale.root) not in left and key(mine) in left

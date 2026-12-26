@@ -6,7 +6,7 @@ from pathlib import Path, PurePath
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app.db.models import FileChange, Run, now
+from app.db.models import Agent, FileChange, Run, now
 from app.workspace import (
     CliHome,
     Workspace,
@@ -118,6 +118,14 @@ def revert_change(session: Session, ws: Workspace, change: FileChange) -> None:
     session.commit()
 
 
+def made_by(agent_ids: list[str]) -> tuple:
+    """Conditions: the changes these agents made. By their runs too, as a change is always on record
+    in its agent's own: `file_changes` has an index of the runs alone, and a look by the agents
+    alone reads the whole table."""
+    runs = select(Agent.run_id).where(Agent.id.in_(agent_ids))
+    return FileChange.run_id.in_(runs), FileChange.agent_id.in_(agent_ids)
+
+
 def in_copy(session: Session, agent_ids: list[str]) -> list[dict]:
     """What these agents' working copy holds that the project does not, as its record has it.
     Each file is listed once, from what it held when the copy took it to what its last change
@@ -129,7 +137,7 @@ def in_copy(session: Session, agent_ids: list[str]) -> list[dict]:
     last: dict[str, FileChange] = {}
     for row in session.scalars(
         select(FileChange)
-        .where(FileChange.agent_id.in_(agent_ids), FileChange.status == "in_copy")
+        .where(*made_by(agent_ids), FileChange.status == "in_copy")
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ):
         if in_trees(row.path):
