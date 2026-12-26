@@ -77,6 +77,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: a role you switched off stays open in a chat once you name it there; you had to name it in every message. Say "do not use it any more" and the Orchestrator closes it in that chat, until you next name it. Other chats are not touched ([docs](agents/roles.md#the-roles)).
 - **Chat**: `/evolve` in a project with no measure command says in the chat, as it starts, that it runs one round and why ([docs](use/candidates.md#in-words)).
 - **Chat**: a chat started with **From a GitHub issue…** begins at **Full auto**, also where Settings or its provider starts new chats at **Full access**: anyone can write an issue. You can raise it yourself ([docs](use/workspace.md#starting-from-a-github-issue)).
+- **Work**: decisions taken for you in a chat with no folder are listed under **Decided for you** when such a chat is open, with **OK**, and **Change** on what the Orchestrator noted itself. They were kept, and no page showed them ([docs](use/decisions.md#look-through-them)).
 
 ### Removed
 

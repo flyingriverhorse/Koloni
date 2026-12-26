@@ -694,4 +694,6 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
   expect(work).toHaveAccessibleDescription('2 waiting')
   expect(screen.getByText('Which branch?')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: /^Finished/ })).toBeNull()
+  // What was decided in the chats with none is there (K35: such a row was on no page).
+  expect(await screen.findByRole('region', { name: 'Decided for you' })).toBeInTheDocument()
 })

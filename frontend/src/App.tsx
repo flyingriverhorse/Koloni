@@ -415,7 +415,7 @@ export function App() {
   }, [view])
   // (One for the project: Decisions reads again only for another period.)
   const decisionsOf = useCallback(
-    (from: string | null, unseen?: boolean) => readDecisions(projectId ?? '', from, unseen),
+    (from: string | null, unseen?: boolean) => readDecisions(projectId, from, unseen),
     [projectId],
   )
   // B-150: the browser's Back (and Forward) opens the chat that was open before (`openConversation` keeps each in its history).

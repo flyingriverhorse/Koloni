@@ -275,12 +275,19 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
   )
 }
 
-/** The same in a chat with no project: what waits in every chat, and nothing of a project's. */
-function NoProject({ waits, openChat, asked, onAsked }: PageProps) {
+/** The same in a chat with no project: what waits in every chat, what was decided for you in those with none, and nothing of a project's. */
+function NoProject({ waits, openChat, onDecisions, asked, onAsked }: PageProps) {
+  const decisions = useDecisions(onDecisions, null)
   useAsked(asked, onAsked)
   return (
     <>
       <Stops waits={waits} below={() => false} openChat={openChat} />
+      <Decisions
+        log={decisions.read?.shown ?? null}
+        error={decisions.error}
+        onDone={decisions.reread}
+        onOpenChat={id => void openChat(id)}
+      />
       <p className="muted">Open a chat of a project to see its agents’ work here.</p>
     </>
   )

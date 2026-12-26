@@ -61,6 +61,41 @@ def test_a_noted_decision_is_a_row_of_decided_for_you_and_changes_nothing(
     assert snap["file_changes"] == [] and snap["commands"] == []
 
 
+def test_those_of_a_chat_with_no_project_are_read_and_seen_too(make_client, wait_run, project_dir):
+    """K35: the log was a project's alone: a chat taken out of its folder, or one with none whose
+    Orchestrator answered for the user before 0.2.1, kept rows that no page showed."""
+    client, _model, cid, run_id = setup(
+        make_client, project_dir, {"Lead": [step(note("n1")), text("done")]}
+    )
+    snap = wait_run(client, cid, run_id)
+    pid = snap["conversation"]["project_id"]
+    moved = client.patch(f"/api/conversations/{cid}", json={"project_id": None})
+    assert moved.status_code == 200, moved.text
+    assert client.get(f"/api/projects/{pid}/decisions").json()["rows"] == []
+    with client.app.state.session_factory() as session:
+        lead = snap["agents"][0]["id"]
+        kept = {"question": "Which?", "options": ["a"], "status": "answered", "answer": "a"}
+        session.add(Question(run_id=run_id, agent_id=lead, leave=False, lead_why="it fits", **kept))
+        session.commit()
+
+    def unseen():
+        rows = client.get("/api/decisions", params={"unseen": True}).json()["rows"]
+        return {
+            row["kind"]: (row["conversation_id"], row["undo"], row["link"]["id"]) for row in rows
+        }
+
+    found = unseen()
+    # (the card's answer has no Change and redo here: that one is a project's)
+    assert {kind: row[:2] for kind, row in found.items()} == {
+        "noted": (cid, "change"),
+        "answer": (cid, "none"),
+    }
+    assert client.post(f"/api/decisions/{found['noted'][2]}/ok").status_code == 204
+    assert client.post(f"/api/questions/{found['answer'][2]}/ok").status_code in (200, 204)
+    assert unseen() == {}
+    assert len(client.get("/api/decisions").json()["rows"]) == 2  # (they stay in the log)
+
+
 def test_an_eleventh_note_in_a_turn_is_kept_too(make_client, wait_run, project_dir):
     # (Refused once: "note_decision was used 10 times in this turn".)
     client, model, cid, run_id = setup(
