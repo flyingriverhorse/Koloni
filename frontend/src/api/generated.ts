@@ -1062,7 +1062,8 @@ export interface paths {
          * @description "From a GitHub issue…": an issue - its number in the project's repository or its
          *     address - read with the user's own gh, kept as a file of the next message. Anyone can write
          *     an issue: its text is framed as data (`web.framed`, as a fetched page is), and noted where it
-         *     reads like orders; its name holds its number alone, never its title.
+         *     reads like orders; its name holds its number alone, never its title. A chat at Full access goes
+         *     down to Full auto with it, however it came there: a new chat may start so by Settings.
          */
         post: operations["add_github_issue_api_conversations__conversation_id__attachments_github_issue_post"];
         delete?: never;
@@ -1207,6 +1208,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Plain
+         * @description The same of the chats with no project (`read`).
+         */
+        get: operations["read_plain_api_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/decisions/{decision_id}/change": {
         parameters: {
             query?: never;
@@ -1243,6 +1264,26 @@ export interface paths {
          * @description The user's OK on a noted decision: it stays in the log, seen.
          */
         post: operations["noted_ok_api_decisions__decision_id__ok_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decisions/{question_id}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo Plain
+         * @description The same on a card of a chat with no project (`redo`).
+         */
+        post: operations["redo_plain_api_decisions__question_id__redo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5008,6 +5049,8 @@ export interface components {
             id: string;
             /** Input Tokens */
             input_tokens: number | null;
+            /** Job */
+            job?: string | null;
             /** Last Event At */
             last_event_at: string | null;
             /** List Cost */
@@ -8465,6 +8508,11 @@ export interface components {
             tier: "note" | "fact" | "preference";
             /** Unattended */
             unattended: boolean;
+            /**
+             * Ways
+             * @default []
+             */
+            ways: components["schemas"]["MemoryWay"][];
         };
         /** MemoryPatch */
         MemoryPatch: {
@@ -8475,7 +8523,7 @@ export interface components {
         };
         /**
          * MemoryProof
-         * @description What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`).
+         * @description What KOLONİ has on record of the answer a sentence was learned in (`around.Around.proof`).
          */
         MemoryProof: {
             /** Exit Code */
@@ -8509,6 +8557,29 @@ export interface components {
             path: string;
             /** Start */
             start: number | null;
+        };
+        /**
+         * MemoryWay
+         * @description One way candidates tried a job, as KOLONİ measured it (`chat_candidates._ways`): under the
+         *     sentence the Orchestrator kept of them, and none of it in the model's words.
+         */
+        MemoryWay: {
+            /** Branch */
+            branch: string | null;
+            /** Change */
+            change: string | null;
+            /** Name */
+            name: string;
+            /** Place */
+            place: number | null;
+            /** Round */
+            round: number;
+            /** Score */
+            score: number | null;
+            /** Tied */
+            tied: boolean;
+            /** Why */
+            why: string | null;
         };
         /**
          * MergeBranchOut
@@ -11347,8 +11418,9 @@ export interface components {
         };
         /**
          * WorkAgent
-         * @description An agent at work in one of the project's chats. `task` and `chat` are masked, on one line
-         *     and cut, as a decision's words are (`decisions.said`).
+         * @description An agent at work in one of the project's chats. `task` (its job's name, else its task's first
+         *     line; an Orchestrator's: the user's message's) and `chat` are masked, on one line and cut, as a
+         *     decision's words are (`decisions.said`).
          */
         WorkAgent: {
             /** Chat */
@@ -13431,6 +13503,39 @@ export interface operations {
             };
         };
     };
+    read_plain_api_decisions_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+                until?: string | null;
+                unseen?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     noted_change_api_decisions__decision_id__change_post: {
         parameters: {
             query?: never;
@@ -13476,6 +13581,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_plain_api_decisions__question_id__redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

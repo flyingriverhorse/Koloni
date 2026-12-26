@@ -18,7 +18,7 @@ STEERED = (
 
 
 class _Session:
-    """The least of a session `_order` reads where an evolve waits for the Orchestrator's word."""
+    """The least of a session `_order` reads of the round's cards and turns: none."""
 
     def __enter__(self):
         return self
@@ -30,10 +30,10 @@ class _Session:
         return []
 
 
-def round_of(kind, scored, rounds=3):
+def round_of(kind, scored, rounds=3, **more):
     """`_order` of a round whose candidates (by name, in the order opened) all finished with
     `scored`: (score, changes - None: no evidence) each. What was said, the notes written, the
-    wish."""
+    wish (`more`: of the wish)."""
     lines, notes = [], []
     runner = SimpleNamespace(
         _scored={
@@ -46,7 +46,7 @@ def round_of(kind, scored, rounds=3):
         _wish_turns={},
         _factory=_Session,
     )
-    wish = chat_candidates.Wish("c", kind, 2, rounds=rounds, target=80)
+    wish = chat_candidates.Wish("c", kind, 2, rounds=rounds, target=80, **more)
     wish.opened, wish.done = list(scored), dict.fromkeys(scored, True)
     chat_candidates._wishes(runner)["r"] = wish
     said = chat_candidates._order(runner, wish, "r")

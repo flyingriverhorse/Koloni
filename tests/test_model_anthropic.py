@@ -6,7 +6,7 @@ import httpx2
 import pytest
 
 from app.llm.model_anthropic import AnthropicClient, to_anthropic
-from app.llm.model_client import ModelUnavailable
+from app.llm.model_client import CUT_OFF, ModelUnavailable
 from app.toolbox.tools import TOOL_SCHEMAS
 
 pytestmark = pytest.mark.anyio
@@ -168,7 +168,8 @@ async def test_no_tools_means_no_tools_field():
                     "type": "content_block_delta",
                     "index": 0,
                     "delta": {"type": "text_delta", "text": "hi"},
-                }
+                },
+                {"type": "message_stop"},
             ),
         )
 
@@ -275,7 +276,8 @@ def answering(seen):
                         "type": "content_block_delta",
                         "index": 0,
                         "delta": {"type": "text_delta", "text": "hi"},
-                    }
+                    },
+                    {"type": "message_stop"},
                 ),
             )
         return httpx2.Response(200, content=json.dumps({"id": "claude-sonnet-5-5"}))
@@ -903,3 +905,48 @@ async def test_a_call_id_named_as_kolonis_own_gets_one_of_its_own():
     assert ids[3] == "toolu_1" and len(set(ids)) == 4
     assert not any(one.casefold().startswith(("koloni_", "cli_")) for one in ids)
     assert [b["id"] for b in result.blocks["content"] if b["type"] == "tool_use"] == ids
+
+
+HALF = {
+    "type": "content_block_delta",
+    "index": 0,
+    "delta": {"type": "text_delta", "text": "Half a"},
+}
+CALL = {
+    "type": "content_block_start",
+    "index": 1,
+    "content_block": {"type": "tool_use", "id": "t1", "name": "run_command", "input": {}},
+}
+
+
+def ends(reason):
+    return {"type": "message_delta", "delta": {"stop_reason": reason}}
+
+
+@pytest.mark.parametrize("came", [events(HALF), events(HALF, CALL), events(HALF) + b'data: {"ty'])
+async def test_a_stream_that_only_stops_is_an_answer_cut_off(came):
+    """(a tool call cut after its name came back as run_command {} and could run)"""
+    client = client_for(lambda _request: httpx2.Response(200, content=came))
+    with pytest.raises(ModelUnavailable) as cut:
+        await collect(client, [{"role": "user", "content": "hi"}])
+    assert (str(cut.value), cut.value.retry_in) == (CUT_OFF, 1.0)
+
+
+@pytest.mark.parametrize(
+    "end",
+    [
+        *(ends(one) for one in ("end_turn", "tool_use", "max_tokens", "pause_turn")),
+        ends("stop_sequence"),
+        {"type": "message_stop"},  # (a gateway that gives no reason, and says that it ended)
+    ],
+)
+async def test_an_answer_that_said_its_end_is_whole(end):
+    client = client_for(lambda _request: httpx2.Response(200, content=events(HALF, end)))
+    result, _said, _thought = await collect(client, [{"role": "user", "content": "hi"}])
+    assert result.content.startswith("Half a")
+
+
+async def test_a_refusal_is_said_as_one_not_as_cut_off():
+    client = client_for(lambda _request: httpx2.Response(200, content=events(ends("refusal"))))
+    with pytest.raises(ModelUnavailable, match="declined to answer"):
+        await collect(client, [{"role": "user", "content": "hi"}])

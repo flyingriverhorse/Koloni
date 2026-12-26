@@ -147,11 +147,12 @@ def test_chat_candidates_are_branches_each_measured_on_its_card(make_client, wai
         )
     # Nothing goes in by itself.
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x"
-    # The Orchestrator was told what the wish asks of it, on spawn_agent.
+    # The Orchestrator was told what the wish asks of it, with the user's words.
     first = model.tool_args[0]
     spawn = next(t["function"] for t in first if t["function"]["name"] == "spawn_agent")
-    assert "the user asked for /candidates in this message" in spawn["description"]
-    assert "3 (the user's number)" in spawn["description"]
+    asked = model.calls[0][-1]["content"]
+    assert "the user asked for /candidates in this message" in asked
+    assert "3 (the user's number)" in asked
     assert "ways" not in spawn["parameters"]["properties"]
 
 
@@ -244,12 +245,13 @@ def test_evolve_with_no_measure_command_is_one_round(make_client, wait_run, proj
     set_settings(client, evolve_rounds=3)
     run_id = send(client, cid, "evolve", 2)
     wait_run(client, cid, run_id, 30)
-    first = model.tool_args[0]
-    spawn = next(t["function"] for t in first if t["function"]["name"] == "spawn_agent")
-    assert chat_candidates.ONE_ROUND in spawn["description"], spawn["description"]
+    asked = model.calls[0][-1]["content"]
+    assert chat_candidates.ONE_ROUND in asked, asked
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
+    # (K41: the model alone was told; said once, not again in the answers the reports woke)
+    assert said(client, cid).count(chat_candidates.ONE_ROUND_SAID) == 1
     lines = "\n".join(said(client, cid))
     assert "no score (no measure command)" in lines, lines
     assert "Evolve round 1 of 1 (/evolve)" in lines and chat_candidates.UNSCORED in lines, lines

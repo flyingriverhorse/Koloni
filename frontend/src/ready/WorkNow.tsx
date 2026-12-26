@@ -40,7 +40,7 @@ export const asks = (agent: WorkAgent) => agent.status === 'waiting_approval' ||
 
 function AgentRow({ agent, onOpen, onStopped }: { agent: WorkAgent; onOpen: OpenWork; onStopped: () => void }) {
   const who = titleOf(agent.name)
-  // (An Orchestrator has no task of its own: its chat says what it is on.)
+  // (An Orchestrator's task is what you asked; an answer KOLONİ began has none: its chat says what it is on.)
   const under = [
     AGENT_STATUS[agent.status][0],
     agent.started_at && since(agent.started_at),
@@ -194,6 +194,7 @@ function DoneUnder({ done }: { done: WorkDone }) {
   return (
     <>
       {broke}
+      {done.depth === 0 && done.task && `“${done.chat}” · `}
       {done.files.length > 0 && (
         <>
           {files(done.files.length)}

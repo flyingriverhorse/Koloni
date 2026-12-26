@@ -25,6 +25,7 @@ import contextlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, or_, select, update
@@ -708,14 +709,10 @@ def asks_below(runner: AgentRunner, ctx: Ctx, child_id: str) -> str:
     return ""
 
 
-def users_answers(session, runs: list[str]) -> str:
-    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
-    chain), as the push question reads them (`push_words._users_own`): what they chose or typed -
-    never the question, which the model wrote, an answer that went on unanswered, a sub-agent's
-    question or one the Orchestrator answered for them (`lead_why`), nor what they pasted of one
-    (`typed_said`, as of a message). One a line."""
+def answers_at(session, runs: list[str]) -> list[tuple[datetime | None, str]]:
+    """`users_answers`, each with when they gave it."""
     found = session.execute(
-        select(Question.answer, Question.pasted)
+        select(Question.answered_at, Question.answer, Question.pasted)
         .join(Agent, Agent.id == Question.agent_id)
         .where(
             Question.run_id.in_(runs),
@@ -724,4 +721,13 @@ def users_answers(session, runs: list[str]) -> str:
             _users_own(),
         )
     )
-    return "\n".join(typed_said(one, pasted or []) for one, pasted in found if one)
+    return [(at, typed_said(one, pasted or [])) for at, one, pasted in found if one]
+
+
+def users_answers(session, runs: list[str]) -> str:
+    """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
+    chain), as the push question reads them (`push_words._users_own`): what they chose or typed -
+    never the question, which the model wrote, an answer that went on unanswered, a sub-agent's
+    question or one the Orchestrator answered for them (`lead_why`), nor what they pasted of one
+    (`typed_said`, as of a message). One a line."""
+    return "\n".join(said for _at, said in answers_at(session, runs))

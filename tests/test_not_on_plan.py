@@ -2,6 +2,7 @@
 Codex fell on the same two): the next of the list is tried until one runs, and the next agent does
 not begin with it. The real clients against the stand-in Codex: no CLI and no network."""
 
+import json
 import os
 import time
 
@@ -14,6 +15,7 @@ from app.llm.model_native import CodexNativeClient
 from app.teams import team
 from tests.kept_helpers import CODEX, OWN, clis, spawn  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
+from tests.test_model_cli import FAKE as STEP
 from tests.test_spawn import begin, call, role_id, step
 
 pytestmark = pytest.mark.no_po
@@ -223,15 +225,15 @@ def test_a_refusal_is_over_after_a_day_and_one_try_settles_it(
     assert [on for on, _why in rows(client, codex_id).values()] == [None, None, False, None]
 
 
-def paid_api(client, *names, first=False):
-    """A provider paid per token that agents may use, with these balanced models."""
+def paid_api(client, *names, first=False, tier="balanced"):
+    """A provider paid per token that agents may use, with these models."""
     body = {
         "name": "Paid",
         "kind": "openai_compat",
         "base_url": "https://api.example.com/v1",
         "api_key": "k",
         "for_agents": True,
-        "models": [{"name": name, "tier": "balanced"} for name in names],
+        "models": [{"name": name, "tier": tier} for name in names],
     }
     made = client.post("/api/providers", json=body)
     assert made.status_code == 201, made.text
@@ -337,6 +339,82 @@ def test_the_chats_own_model_is_asked_each_time(codex, wait_run, project_dir):
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"})
     ended = wait_run(client, cid, sent.json()["run"]["id"])["runs"][-1]
     assert "gpt-6.1-sol is switched off. Turn it on" in ended["error"]
+
+
+@pytest.fixture
+def planner(codex, tmp_path):
+    """Codex's models as the strongest, `off` of them refused as `codex exec` says it, which is what
+    writes a plan; `asked` holds the ones asked for it."""
+
+    def make(off):
+        client, codex_id, _ = codex([text("The chat's own plan.")])
+        asked, providers = [], client.app.state.providers
+        build = providers.client
+
+        def client_for(provider, model, tries=False):
+            built = build(provider, model, tries)
+            if provider.name not in ("Codex", "Paid") or type(built).__name__ == "Refused":
+                return built
+            asked.append(model)
+            why = f"The '{model}' model is not supported when using Codex with a ChatGPT account."
+            told = (
+                {"mode": "reported_error", "message": why, "warns": "agents.enabled is old.\n"}
+                if model in off
+                else {"answer": {"text": f"The plan of {model}.", "tool_calls": []}}
+            )
+            plan = tmp_path / f"{model}.json"
+            plan.write_text(json.dumps({"record": str(tmp_path / "r.json"), **told}), "utf-8")
+            return CodexNativeClient(
+                None, model, timeout=30, launcher=STEP, env={"FAKE_CLI_PLAN": str(plan)}
+            )
+
+        providers.client = client_for
+        models = [{"name": name, "tier": "strongest"} for name in NAMES]
+        assert client.patch(f"/api/providers/{codex_id}", json={"models": models}).is_success
+        return client, codex_id, asked
+
+    return make
+
+
+def planned(client, wait_run, project_dir):
+    cid, run_id = begin(client, project_dir, plan_first=True)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    return snap["runs"][0], snap["agents"][0]
+
+
+def test_a_plan_is_written_by_the_next_strongest_model_the_account_has(
+    planner, wait_run, project_dir
+):
+    client, codex_id, asked = planner(OFF)
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["status"] == "completed", run["error"]
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The plan of gpt-6.1-terra.", True)
+    assert asked == [*OFF, "gpt-6.1-terra"]
+    assert (lead["provider_name"], lead["model_id"]) == ("Codex", "gpt-6.1-terra")
+    assert "Not on this account's plan: gpt-6.1-sol." in lead["chosen_why"]
+    shown = rows(client, codex_id)
+    assert {name: shown[name] for name in OFF} == dict.fromkeys(OFF, (False, WHY))
+
+
+def test_a_plan_that_goes_to_a_model_paid_per_token_says_so(planner, wait_run, project_dir):
+    client, _codex_id, asked = planner(NAMES)
+    paid_api(client, "p-1", tier="strongest")
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["status"] == "completed", run["error"]
+    assert (asked[-1], run["plan"]["strongest"]) == ("p-1", True)
+    assert (lead["provider_name"], lead["paid"]) == (
+        "Paid",
+        "Paid is paid per token, Codex is not",
+    )
+
+
+def test_with_no_strongest_model_left_the_chats_own_writes_the_plan(planner, wait_run, project_dir):
+    client, _codex_id, asked = planner(NAMES)
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["status"] == "completed", run["error"]
+    assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The chat's own plan.", False)
+    assert asked == list(NAMES) and lead["provider_name"] != "Codex"
+    assert lead["paid"] is None  # (the user's own pick)
 
 
 def test_check_keeps_what_the_user_changed_while_the_list_was_read(client, monkeypatch):

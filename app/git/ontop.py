@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app import git as core
-from app.workspace import Workspace, WorkspaceError
+from app.workspace import HARD_LINK, Workspace, WorkspaceError, has_other_names
 
 # Why nothing goes in: {files} as KOLONİ names a few.
 NOT_AS_BEGUN = "{files} changed in the project's folder since the agent began"
@@ -23,17 +23,30 @@ BY_MERGE = (
     "{files}: only a merge brings it in (a link or a file is on its way, or a git filter, as Git "
     "LFS's, writes it)"
 )
+ATTRIBUTES = (
+    "{files} changed, which says what files a git filter writes, as Git LFS's: only a merge brings "
+    "this work in"
+)
+ONE_OF_TWO = (
+    "{file} is a hard link: the same file has another name, and deleted here and put back it would "
+    "be a file of its own"
+)
 NOT_READ = "{files} could not be read or written: {why}"
 NOTHING_DONE = "{why}: nothing was put in"
 # ...a file that moved between two writes, or the disk refused one: what was written goes back.
 STAYS = "{why}. {files} changed meanwhile too and stays as it is now; what it held is in {folder}"
+# ...said after it, or after `NOT_AS_PUT`, of a file that was not there before (`_torn`).
+EMPTY = (
+    ". {files} is empty: KOLONİ may have been making it as it broke off - delete it if it is not "
+    "yours"
+)
 # Undo, where a file is no longer as it was put in.
 NOT_AS_PUT = "{files} changed since it was put in: nothing was taken back"
 KEPT_IN = "{why}. What the files held before is in {folder}"
 # ...and a put that broke off with KOLONİ, a file of it saved by the user since.
 HALF_IN = "an earlier try to put this in broke off half way: {why}"
 KEPT_GONE = "what the files held before is no longer kept: take it back by hand"
-UNDO_AGAIN = "{why}. Undo again goes on with the rest"
+NOT_BACK = "{why}: nothing was taken back"
 RECORD = "record.json"  # (in the folder a card's `put_on_top` keeps, beside the files' own bytes)
 
 
@@ -158,6 +171,10 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
     drivers = core._drivers(project, git, core.SHORT_SECONDS)
     named = core._filtered(project, git, list(entries)) if drivers else None
     filtered = {path for path, driver in (named or {}).items() if driver in drivers}
+    # (Which files a filter writes then, the folder does not know yet.)
+    said = [one for one in sorted(entries) if drivers and one.lower().endswith(".gitattributes")]
+    if said:
+        raise core.Refused(core.ATTRIBUTES.format(files=core._named(said)))
     by_merge: list[str] = []
     changed: list[str] = []
     stands: list[str] = []
@@ -172,6 +189,9 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
             place = core._place(ws, path)
             try:
                 was = core._held(place) if place else None
+                if place and path in filtered and path not in had and was is None:
+                    by_merge.append(path)  # (what git keeps of it is not the file)
+                    continue
                 out = (began / path).read_bytes() if path in had else None
                 stored = was is not None and was != out and core._stored(was, old)
                 if place is None or was != out and not stored:
@@ -213,9 +233,64 @@ def _write(ws: Workspace, path: str, data: bytes | None, new: bool) -> None:
         ws._write_bytes(ws.to_write(path), data)
 
 
+def _writing(path: str) -> str:
+    """How what a file is being given is named in `kept`, till it is whole there."""
+    return f"writing-{hashlib.sha256(path.encode()).hexdigest()[:16]}-"
+
+
+def _written(ws: Workspace, kept: Path, path: str, data: bytes | None, new: bool) -> None:
+    """`_write`, so that a file KOLONİ dies writing is known for its own (`_torn`). In place, not
+    another file put in its stead: that one loses its access rights, owner and streams, and Windows
+    refuses it where a program merely has the file open.
+    shortcut: a lost power may leave other bytes than the first of `data`: then it reads as the
+    user's change; flush each write if that is seen."""
+    if data is not None:
+        # (a name for each text: one half written keeps its own as Undo begins another)
+        name = core._writing(path) + hashlib.sha256(data).hexdigest()[:16]
+        (kept / name).write_bytes(data)
+    core._write(ws, path, data, new)
+    core._whole(kept, path)
+
+
+def _whole(kept: Path, path: str) -> None:
+    with contextlib.suppress(OSError):
+        for one in list(kept.glob(f"{core._writing(path)}*")):
+            one.unlink(missing_ok=True)
+
+
+def _torn(kept: Path, path: str, held: bytes | None, made: bool) -> bool:
+    """Whether a file holds only the first part of what KOLONİ was writing into it. An empty one
+    is no proof where there was none before (`made`): it may be the user's, and going back deletes
+    it. One that held something gets that back, which loses nothing."""
+    if held is None or made and not held:
+        return False
+    texts = kept.glob(f"{core._writing(path)}*")
+    return any(one.read_bytes().startswith(held) for one in texts)
+
+
+def _empty(ws: Workspace, kept: Path, made: list[str]) -> str:
+    """`EMPTY` of those of `made` - left as they are, no file before - that KOLONİ may have been
+    making; "" for none."""
+    empty = []
+    for path in made:
+        with contextlib.suppress(OSError):  # (one that cannot be read is named already)
+            if any(kept.glob(f"{core._writing(path)}*")) and core._held(ws.root / path) == b"":
+                empty.append(path)
+    return core.EMPTY.format(files=core._named(empty)) if empty else ""
+
+
 def _runs(place: Path, runs: bool) -> None:
     mode = stat.S_IMODE(place.stat().st_mode)
-    place.chmod(mode | (mode & 0o444) >> 2 if runs else mode & ~0o111)
+    core._set_mode(place, mode | (mode & 0o444) >> 2 if runs else mode & ~0o111)
+
+
+def _set_mode(place: Path, mode: int) -> None:
+    """Never of a file with another name (`HARD_LINK`): the other's would change too."""
+    if stat.S_IMODE(place.stat().st_mode) == mode:
+        return
+    if has_other_names(place):
+        raise WorkspaceError(f"{place.name}: {HARD_LINK}")
+    place.chmod(mode)
 
 
 def put_on_top(
@@ -232,25 +307,32 @@ def put_on_top(
     steps = core._steps(project, since, tip, paths, kept.parent)
     shutil.rmtree(kept, ignore_errors=True)
     ws, done = Workspace(project), []
+    record: dict = {"files": [], "folders": []}
     try:
-        core._keep(ws, steps, kept)
+        record = core._keep(ws, steps, kept)
         for step in steps:
             place = core._place(ws, step.path)
             if place is None or core._held(place) != step.was:
                 raise core.Refused(core.NOT_AS_BEGUN.format(files=step.path))
+            if step.now is None and has_other_names(place):
+                raise core.Refused(core.ONE_OF_TWO.format(file=step.path))
             done.append(step)
             if step.now != step.was:
-                core._write(ws, step.path, step.now, step.was is None)
+                core._written(ws, kept, step.path, step.now, step.was is None)
             if step.runs is not None and os.name != "nt":
                 core._runs(place, step.runs)
         if moved := [one.path for one in steps if core._held(ws.root / one.path) != one.now]:
             raise core.Refused(core.NOT_AS_BEGUN.format(files=core._named(moved)))
+        # (Each mode as the put left it: Undo tells one the user set since by it.)
+        put = [{**one, "put": core._mode(ws.root / one["path"])} for one in record["files"]]
+        core._write_record(kept, {**record, "files": put})
     except (core.Refused, WorkspaceError, OSError) as exc:
         why = core.NOTHING_DONE.format(why=exc)
-        if stays := core._put_back(ws, done, kept):
-            raise core.Refused(
-                core.STAYS.format(why=why, files=core._named(stays), folder=kept)
-            ) from None
+        modes = {one["path"]: one["mode"] for one in record["files"]}
+        stays = core._put_back(ws, done, modes, kept, why)
+        core._folders_gone(ws, record["folders"])
+        if stays:
+            raise core.Refused(stays) from None
         core.drop(kept)
         raise core.Refused(why) from None
     no_bit: list[str] = [step.path for step in steps if step.runs is not None and os.name == "nt"]
@@ -261,8 +343,8 @@ def _digest(data: bytes | None) -> str | None:
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 
-def _keep(ws: Workspace, steps: list[_Step], kept: Path) -> None:
-    """Write down what each file holds now, and which folders are not there yet."""
+def _keep(ws: Workspace, steps: list[_Step], kept: Path) -> dict:
+    """Write down what each file holds now, and which folders are not there yet: the record."""
     kept.mkdir(parents=True)
     files, folders = [], set()
     for at, step in enumerate(steps):
@@ -278,6 +360,7 @@ def _keep(ws: Workspace, steps: list[_Step], kept: Path) -> None:
         files.append({**one, "mode": mode, "kept": name})
     record = {"project": str(ws.root), "files": files, "folders": sorted(folders, reverse=True)}
     core._write_record(kept, record)
+    return record
 
 
 def _write_record(kept: Path, record: dict) -> None:
@@ -286,30 +369,40 @@ def _write_record(kept: Path, record: dict) -> None:
     (kept / "new").replace(kept / core.RECORD)
 
 
-def _put_back(ws: Workspace, done: list[_Step], kept: Path) -> list[str]:
-    """`put_on_top` broke off: each file it wrote - the last maybe in part - is again as it was.
-    The files someone else changed since, which stay."""
-    record, stays = json.loads((kept / core.RECORD).read_text("utf-8")) if done else {}, []
-    modes = {one["path"]: one["mode"] for one in record.get("files", ())}
+def _put_back(
+    ws: Workspace, done: list[_Step], modes: dict[str, int | None], kept: Path, why: str
+) -> str:
+    """A put, or its Undo, broke off (`why`): each file it wrote - the last maybe in part - is
+    again as it was. `STAYS` of the files someone else changed since; "" for none."""
+    stays = []
     for step in reversed(done):
         try:
             held = core._held(ws.root / step.path)
             if held != step.was:
-                ours = held == step.now or held and step.now and step.now.startswith(held)
-                if not ours and held != b"":  # (b"": emptied by the write that failed)
+                if held != step.now and not core._torn(kept, step.path, held, step.was is None):
                     stays.append(step.path)
                     continue
-                core._write(ws, step.path, step.was, held is None)
+                core._written(ws, kept, step.path, step.was, held is None)
             core._mode_back(ws.root / step.path, modes[step.path])
+            core._whole(kept, step.path)
         except (WorkspaceError, OSError):
             stays.append(step.path)
-    core._folders_gone(ws, record.get("folders", ()))
-    return stays
+    if not stays:
+        return ""
+    made = [step.path for step in done if step.was is None and step.path in stays]
+    said = core.STAYS.format(why=why, files=core._named(stays), folder=kept)
+    return said + core._empty(ws, kept, made)
+
+
+def _mode(place: Path) -> int | None:
+    """A file's mode; None: no file, or a system that keeps none."""
+    there = os.name != "nt" and os.path.lexists(place)
+    return stat.S_IMODE(place.stat().st_mode) if there else None
 
 
 def _mode_back(place: Path, mode: int | None) -> None:
     if mode is not None and os.name != "nt":
-        place.chmod(mode)
+        core._set_mode(place, mode)
 
 
 def _folders_gone(ws: Workspace, folders) -> None:
@@ -320,9 +413,10 @@ def _folders_gone(ws: Workspace, folders) -> None:
 
 def take_off(project: Path, kept: Path) -> list[str]:
     """`put_on_top` undone from what it kept: each file is again as it was, only where every one
-    is still as it was put in - or is as it was already (an undo that broke off). Returns the
-    files; `kept` is the caller's to `drop` once that is on record, and says till then that it is
-    undone: asked again, nothing is written. Refused, naming the files, with nothing changed."""
+    is still as it was put in - or is as it was already (an undo cut off with KOLONİ). A mode the
+    user set since stays. Returns the files; `kept` is the caller's to `drop` once that is on
+    record, and says till then that it is undone: asked again, nothing is written. Refused, naming
+    the files, with nothing changed: what was written goes back."""
     ws = Workspace(project)
     try:
         record = json.loads((kept / core.RECORD).read_text("utf-8"))
@@ -336,36 +430,56 @@ def take_off(project: Path, kept: Path) -> list[str]:
         _ = [(one["now"], one["mode"]) for one in record["files"]]  # (all there, before a write)
     except (OSError, ValueError, LookupError, TypeError, AttributeError):  # (gone, or odd)
         raise core.Refused(core.KEPT_GONE) from None
-    held, moved = {}, []
-    for one in record["files"]:
-        place = core._place(ws, one["path"])
-        try:
-            held[one["path"]] = core._digest(core._held(place)) if place else ""
-        except OSError as exc:
-            raise core.Refused(
-                core.NOT_READ.format(files=one["path"], why=exc.strerror or exc)
-            ) from None
-        if held[one["path"]] not in (one["now"], one["was"]):
-            moved.append(one["path"])
-    if moved:
-        why = core.NOT_AS_PUT.format(files=core._named(moved))
-        raise core.Refused(core.KEPT_IN.format(why=why, folder=kept))
-    for one, data in zip(record["files"], was, strict=True):
-        place = ws.root / one["path"]
-        try:
-            if core._digest(core._held(place)) != held[one["path"]]:
-                raise core.Refused(
-                    core.UNDO_AGAIN.format(why=f"{one['path']} changed as it was taken back")
-                )
-            if held[one["path"]] != one["was"]:
-                core._write(ws, one["path"], data, held[one["path"]] is None)
-            core._mode_back(place, one["mode"])
-        except (WorkspaceError, OSError) as exc:
-            raise core.Refused(core.UNDO_AGAIN.format(why=exc)) from None
+    held = core._as_put(ws, record["files"], kept)
+    done: list[core._Step] = []
+    modes: dict[str, int | None] = {}
+    try:
+        for one, data in zip(record["files"], was, strict=True):
+            path, place = one["path"], ws.root / one["path"]
+            now, mode = core._held(place), core._mode(place)
+            if core._digest(now) != held[path]:
+                raise core.Refused(f"{path} changed as it was taken back")
+            torn = held[path] not in (one["now"], one["was"])
+            done.append(core._Step(path, data if torn else now, data))  # (never torn again)
+            modes[path] = mode
+            if now != data:
+                core._written(ws, kept, path, data, now is None)
+            if mode in (None, one.get("put") or mode):  # (else the user's own since)
+                core._mode_back(place, one["mode"])
+    except (core.Refused, WorkspaceError, OSError) as exc:
+        why = core.NOT_BACK.format(why=exc)
+        stays = core._put_back(ws, done, modes, kept, why)
+        raise core.Refused(stays or core.KEPT_IN.format(why=why, folder=kept)) from None
     core._folders_gone(ws, folders)
     with contextlib.suppress(OSError):  # (the files are back already: nothing to refuse)
         core._write_record(kept, {**record, "undone": True})
     return paths
+
+
+def _as_put(ws: Workspace, files: list[dict], kept: Path) -> dict[str, str | None]:
+    """What each file of `kept`'s record holds now, as a digest: Refused, naming the files, where
+    one is neither as it was put in nor as it was before - nor half written by KOLONİ (`_torn`)."""
+    held, moved = {}, []
+    for one in files:
+        place = core._place(ws, one["path"])
+        try:
+            now = core._held(place) if place else None
+            held[one["path"]] = core._digest(now) if place else ""
+            torn = held[one["path"]] not in (one["now"], one["was"]) and core._torn(
+                kept, one["path"], now, one["was"] is None
+            )
+        except OSError as exc:
+            raise core.Refused(
+                core.NOT_READ.format(files=one["path"], why=exc.strerror or exc)
+            ) from None
+        if held[one["path"]] not in (one["now"], one["was"]) and not torn:
+            moved.append(one["path"])
+    if moved:
+        why = core.NOT_AS_PUT.format(files=core._named(moved))
+        made = [one["path"] for one in files if one["was"] is None and one["path"] in moved]
+        said = core.KEPT_IN.format(why=why, folder=kept) + core._empty(ws, kept, made)
+        raise core.Refused(said)
+    return held
 
 
 def drop(kept: Path) -> None:

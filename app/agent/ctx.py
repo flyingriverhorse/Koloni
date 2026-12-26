@@ -63,6 +63,11 @@ GIT_ON_BRANCH = (
 # ...and who looks at those: KOLONİ's judge, or, of a CLI on its own check, nobody of KOLONİ's.
 GIT_JUDGED = "goes to KOLONİ's judge every time."
 GIT_UNREAD = "is not read by KOLONİ's judge first: run it only where your task asks for it."
+# ...and, after those, where the branch began from the user's uncommitted work (`git._snapshot`).
+GIT_BEGAN = (
+    " The branch's first commit holds the user's own work, not committed yet. It is no leak: what "
+    "you take out of it goes from the user's folder too, so leave in what your task does not name."
+)
 # Said after `ALONGSIDE` to a CLI on its own check, whose file tools may (`_kept_from_a_copy`).
 ASKED_OUTSIDE = (
     " A file your task itself asks for outside the project, by its path, is the exception: write "
@@ -143,8 +148,12 @@ class Ctx:
 
 
 class _GateRefused(ToolError):
-    """KOLONİ's own run of a project command that did not run.
-    A gate keeps it from running unasked, or the user declined it on its card (`_run_in_copy`)."""
+    """KOLONİ's own run of a project command that a gate kept from running (`_run_in_copy`):
+    `record`, the judge's or the code limit's that did."""
+
+    def __init__(self, said: str, record: dict):
+        super().__init__(said)
+        self.record = record
 
 
 class _NobodyToAsk(ToolError):
@@ -301,6 +310,9 @@ class _Watch:
         # For an agent in a copy, the project as KOLONİ last saw it: what its CLI changes
         # there all the same, by a path outside its copy, is seen with what was before.
         self.project: ProjectView | None = None
+        # Another chat's agent that can write here was at work in the project beside it since its
+        # last look (`_beside_others`): what its CLI did not say it wrote may be that one's.
+        self.shared = False
         self.unasked: set[str] = set()  # its commands that ran unasked, by their row's id
         self.straight: set[str] = set()  # the project's files it was found to have changed
         # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).

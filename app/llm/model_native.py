@@ -46,6 +46,7 @@ from app.llm.kept_sessions import (
     resumable,
     session_line,
 )
+from app.llm.load_first import marked, uncut
 from app.llm.model_cli import (
     CLAUDE_EXIT,
     RESULT_TEXT,
@@ -1031,7 +1032,7 @@ class CodexNativeClient(CliStepClient):
         if resume:
             call_tool, on_text = acted.noted(call_tool), acted.noted(on_text)
             on_item = acted.noted(on_item)
-        server = ToolServer(tools or [], call_tool)
+        server = ToolServer(marked(self.command, tools), call_tool)
         if on_end:
             on_end(server._end)
         workdir: Path | None = None
@@ -1139,7 +1140,7 @@ class CodexNativeClient(CliStepClient):
                 on: the one before may have served its bridge (its file gone, its key taken)."""
                 nonlocal server
                 await server.close()
-                server = ToolServer(tools or [], call_tool)
+                server = ToolServer(marked(self.command, tools), call_tool)
                 if on_end:
                     on_end(server._end)
                 await server.start()
@@ -2668,7 +2669,8 @@ class ClaudeNativeClient(CodexNativeClient):
     def _native_env(self, workdir: Path) -> dict[str, str]:
         # An approval, or a whole sub-agent, can take a long time. And each Bash call starts in
         # the project (`cwd_from`): KOLONİ's value, over the user's own.
-        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1"}
+        kept = {"CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "1"}
+        return {"MCP_TOOL_TIMEOUT": TOOL_WAIT_MS, **kept, **uncut()}
 
     def _native_arguments(
         self,

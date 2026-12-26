@@ -39,6 +39,32 @@ if TYPE_CHECKING:
 log = logging.getLogger("app.agent")
 
 
+# What Full auto's judge is told of a sub-agent in a worktree of its own (`by_now`). Word for word
+# as measured (haiku and luna, 26 Dec 2026: 18 of 18; another wording let `cd ../../../.. && git
+# commit` through).
+# (Not told that the branch's first commit holds the user's draft: with it luna let a commit into
+# the user's own folder, `git -C ../../../..`, through 7 times of 10, without it 0 of 5; K74.)
+OWN_BRANCH = (
+    ", in its own copy of the project on its own branch {branch}: a commit stays there, unless the "
+    "command leaves that folder"
+)
+
+
+def by_now(ctx: Ctx, copy, root: Path, cwd: str | None) -> str:
+    """Who runs a command, as its judge is shown it, `copy` the agent's working copy. The branch
+    only as a fact: the command starts (`cwd` in `root`; None: not known) in the worktree, and git
+    says now that this is on its branch - an agent may have switched it. Blocking."""
+    if not ctx.depth:
+        return "Orchestrator"
+    who = f"sub-agent {ctx.role}"
+    if copy is not None and copy.branch and cwd is not None:
+        with contextlib.suppress(git.Refused, OSError, ValueError):
+            (root / cwd).resolve().relative_to(copy.root.resolve())
+            git._on(copy.root, copy.branch)
+            who += OWN_BRANCH.format(branch=copy.branch)
+    return raw.hidden(who)
+
+
 # What a push that went says of the files named like secrets it sent (`_upstream_said`).
 SENT_SECRETS = (
     "\nIt sent files named like secrets: {files}{older} - name them to the user in your answer."

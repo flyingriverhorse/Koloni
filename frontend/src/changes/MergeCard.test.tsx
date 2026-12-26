@@ -500,6 +500,25 @@ test('K48: work a merge holds for your uncommitted changes can be put in beside 
   expect(screen.getByRole('note', { name: 'Taken back out' })).toHaveTextContent('Not in your project')
 })
 
+test('why a Merge was refused goes from the card once what was in the way is gone', async () => {
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: ['lines.txt'], note: null }
+  const refused = vi.fn().mockRejectedValue(new Error('your uncommitted changes are in the way'))
+  const card = (dirty: string[]) => (
+    <MergeCard
+      merge={merge({ files: [file('lines.txt')], branch: { ...branch, dirty } })}
+      name="Coder"
+      onDecide={refused}
+    />
+  )
+  const { rerender } = render(card(['lines.txt']))
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('in the way')
+  rerender(card(['lines.txt'])) // (looked at again, and nothing changed)
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  rerender(card([]))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 test('K60: what is in the way is looked at again as the card comes into view and as the window gets the focus back', () => {
   const watched: ((entries: { isIntersecting: boolean }[]) => void)[] = []
   const off = vi.fn()

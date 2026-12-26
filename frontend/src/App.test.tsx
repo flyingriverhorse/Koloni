@@ -68,6 +68,7 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
     '/api/projects/p/board': { limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/projects/p/others-instructions': { paths: [], more: 0, partial: false },
     '/api/projects/p/decisions': { rows: [], judge_fine: 0, more: false },
+    '/api/decisions': { rows: [], judge_fine: 0, more: false },
     '/api/projects/p/work': { at_work: [], watches: [], finished: [], more: false, landed: null },
     '/api/board': { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/hold': {

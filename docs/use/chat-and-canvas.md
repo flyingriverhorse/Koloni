@@ -192,8 +192,8 @@ asking in this chat**.
 
 ## The canvas
 
-Every agent is a small box: its name and model, its state, and what it did, counted. While it works, the box says what it
-does now, for how long, and its tokens where they are known.
+Every agent is a small box: its name and model, its state, and its job's short name, where it was given one, with
+what it did, counted. While it works, the box says what it does now, for how long, and its tokens where they are known.
 
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
 report started, under that agent - or under all of those that started it. The work goes down: your message on top, the

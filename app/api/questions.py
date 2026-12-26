@@ -86,10 +86,25 @@ async def redo(
 ):
     """Change and redo (`app.redo`): the user's answer in place of the Orchestrator's on a card of
     the project's whose agent has finished, and a new turn of its chat that goes on with it."""
-    try:
-        redo_.redo(session, project_id, question_id, body.answer, request.app.state.runner)
-    except redo_.Refused as exc:
-        raise HTTPException(exc.status, str(exc)) from None
+    _redone(request, session, project_id, question_id, body.answer)
     state = request.app.state  # (a job's chat: its job is at work again)
     announce(state.session_factory, state.bus, project_id, "backlog.changed")
     return Response(status_code=204)
+
+
+@router.post("/decisions/{question_id}/redo", status_code=204)
+async def redo_plain(
+    question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
+):
+    """The same on a card of a chat with no project (`redo`)."""
+    _redone(request, session, None, question_id, body.answer)
+    return Response(status_code=204)
+
+
+def _redone(
+    request: Request, session: Session, project_id: str | None, question_id: str, answer: str
+) -> None:
+    try:
+        redo_.redo(session, project_id, question_id, answer, request.app.state.runner)
+    except redo_.Refused as exc:
+        raise HTTPException(exc.status, str(exc)) from None

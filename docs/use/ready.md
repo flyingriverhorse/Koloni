@@ -16,7 +16,8 @@ on **Agents’ work**. From top to bottom:
    ([Decisions](decisions.md)).
 3. **At work now.** Each agent at work, and [GitHub’s checks](source-control.md#after-a-push) KOLONİ watches, with **Open**, and
    **Stop** on what can be stopped. An agent a CLI opened by itself has none.
-4. **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. Work that is still
+4. **Finished.** What agents finished in the last 7 days, and what the Orchestrator wrote in the project itself. A row says what the job
+   was: the name the Orchestrator gave it, or the first line of its task; for the Orchestrator's own work, what you asked. Work that is still
    on its branch comes first, however old. Click a row for the report, the files, **Open its window** and **Open chat**; it stays in the list while it is open. **Merge**
    and **Discard** are there only while the work is on its branch.
 
@@ -169,7 +170,7 @@ Under an answer that changed files, KOLONİ says where the work is. The line com
 | "In the project: server.py (+1 −1)." | It is in your project |
 | "Not in the project yet: server.py waits on its card on Work - Merge puts it in." | It waits for you, or for the Orchestrator |
 | "Outside the project: C:\work\notes.md (+3 −0)." | A file elsewhere on your computer was written |
-| "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save |
+| "Changed in the project meanwhile, by whom is not known: my-notes.txt (+8 −0)." | A file changed during the answer and no record says an agent did it. It may be your own save, the work of another chat that was at work in the same folder, or a file one of this answer's own commands wrote meanwhile |
 | "Nothing reached the project." | No change came in |
 
 The line is written again when kept work is taken in or discarded later.

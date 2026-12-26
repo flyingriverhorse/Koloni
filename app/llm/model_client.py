@@ -180,6 +180,12 @@ class ModelUnavailable(Exception):
     picked_why: str | None = None
 
 
+class NoAnswer(ModelUnavailable):
+    """No answer in a CLI's output, and no reason of its own there: its stderr may hold one."""
+
+
+# A stream that stopped with no word of its end (no finish_reason, no [DONE]).
+CUT_OFF = "the model server's connection closed before the answer was over"
 # The statuses of a short failure of the server's (a timeout, overloaded, a gateway's).
 SHORT_STATUS = frozenset({408, 500, 502, 503, 504, 529})
 # A 429 is asked again only where it says to wait this long at most; a longer one is a limit.
@@ -206,6 +212,25 @@ def brief(exc: httpx2.HTTPError) -> float | None:
             return wait if wait is not None and wait <= SHORT_WAIT else None
         return 1.0 if status in SHORT_STATUS else None
     return 1.0 if isinstance(exc, httpx2.TransportError) else None
+
+
+def cut_off() -> ModelUnavailable:
+    """An answer whose connection closed before its end was said: as short as a dropped one."""
+    failed = ModelUnavailable(CUT_OFF)
+    failed.retry_in = 1.0
+    return failed
+
+
+async def event_in(data: str, lines) -> dict | None:
+    """A stream line's JSON; None where it is broken off as the last thing received (`lines` has no
+    more). ValueError for a garbled one with more after it."""
+    try:
+        return json.loads(data)
+    except ValueError:
+        with contextlib.suppress(TimeoutError):  # (a server that stalls after it: garbled)
+            if await asyncio.wait_for(anext(lines, None), 5) is None:
+                return None
+        raise
 
 
 def unavailable(text: str, exc: httpx2.HTTPError) -> ModelUnavailable:
@@ -530,6 +555,7 @@ class OpenAICompatClient:
         calls: dict[int, dict] = {}
         usage: dict = {}
         cut = False
+        ended, says_ends = False, False  # the answer's end was said; its server says one
         try:
             async with (
                 self._client(None) as http,
@@ -561,8 +587,11 @@ class OpenAICompatClient:
                         continue
                     data = line[5:].strip()
                     if data == "[DONE]":
+                        ended = True
                         break
-                    chunk = json.loads(data)
+                    if (chunk := await event_in(data, lines)) is None:
+                        says_ends = True  # (cut inside a line: no whole answer ends so)
+                        break
                     if chunk.get("error"):
                         # Servers report mid-stream failures (context overflow, a crashed
                         # slot) as a data chunk rather than an HTTP status.
@@ -570,7 +599,10 @@ class OpenAICompatClient:
                         message = error.get("message") if isinstance(error, dict) else error
                         raise ModelUnavailable(f"model server reported an error: {message}")
                     usage = chunk.get("usage") or usage
+                    ended = ended or bool(chunk.get("usage") and not chunk.get("choices"))
                     for choice in chunk.get("choices") or []:
+                        says_ends = says_ends or "finish_reason" in choice
+                        ended = ended or bool(choice.get("finish_reason"))
                         cut = cut or choice.get("finish_reason") == "length"
                         delta = choice.get("delta") or {}
                         if delta.get("reasoning_content") and on_thinking:
@@ -611,6 +643,12 @@ class OpenAICompatClient:
             raise unavailable(_describe(exc), exc) from exc
         except ValueError as exc:
             raise ModelUnavailable(f"model server sent an unreadable stream: {exc}") from exc
+        # shortcut: a stream with no finish_reason at all (some local servers) reads as whole even
+        # where it was cut between two lines - also in a tool call after its name, which goes on
+        # with {} (a tool that takes nothing looks the same); tell those by [DONE] once a server
+        # is seen to send that alone.
+        if says_ends and not ended:
+            raise cut_off()
         # A server that keeps a cache by itself says what of the prompt it read from it.
         details = usage.get("prompt_tokens_details")
         cached = details.get("cached_tokens") if isinstance(details, dict) else None

@@ -17,6 +17,8 @@ interface CardProps {
   sure?: string
   /** Neither answer can be given right now: the card itself says what it waits for. */
   off?: boolean
+  /** What the card says it waits for now: why an answer failed is shown only until this changes. */
+  waits?: string
   onDecide: (decision: CardDecision) => Promise<void>
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
@@ -32,13 +34,14 @@ export function DecisionCard({
   reject = 'Reject',
   sure,
   off = false,
+  waits,
   onDecide,
   children,
   more,
   others = [],
 }: CardProps) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ why: string; waits?: string } | null>(null)
   const confirm = useConfirm()
 
   async function decide(decision: CardDecision | (() => Promise<void>)) {
@@ -47,7 +50,7 @@ export function DecisionCard({
     try {
       await (typeof decision === 'function' ? decision() : onDecide(decision))
     } catch (err) {
-      setError(errorText(err))
+      setError({ why: errorText(err), waits }) // (`waits` as it was at the click)
     } finally {
       setBusy(false)
     }
@@ -95,9 +98,9 @@ export function DecisionCard({
       </div>
       {confirm.shown(undefined, busy || off)}
       {more && <CardMore>{more}</CardMore>}
-      {error && (
+      {error && error.waits === waits && (
         <div role="alert" className="alert">
-          {error}
+          {error.why}
         </div>
       )}
     </div>

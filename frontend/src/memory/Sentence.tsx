@@ -13,7 +13,6 @@ import {
   ordersSaid,
   placeSaid,
   proofFiles,
-  proofTest,
   rowId,
   rowSaid,
   sayId,
@@ -23,8 +22,10 @@ import {
 } from './memoryText'
 import { type connectedOf, glow, daysOld, kindOf } from './places'
 import { Evidence } from './RecordCard'
+import { TestRun } from './TestRun'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 import type { Draft } from './useDrafts'
+import { Ways } from './Ways'
 
 /** What can be done with a sentence; each that asks the server throws ApiError with its reason. */
 export interface Doing {
@@ -284,12 +285,12 @@ function Tried({ record }: { record: MemoryRecord }) {
 
 /** What stands behind a sentence: what was tried, KOLONİ's own record of that answer, its lines. */
 function Behind({ record }: { record: MemoryRecord }) {
-  const test = record.proof && proofTest(record.proof)
   return (
     <>
       <Tried record={record} />
+      <Ways ways={record.ways} />
       <dl className="sentence-more">
-        <Said name="Checked with">{test && <code>{test}</code>}</Said>
+        <Said name="Checked with">{record.proof?.test && <TestRun proof={record.proof} />}</Said>
         <Said name="Changed then">{record.proof && proofFiles(record.proof)}</Said>
         <Said name="Rests on">{record.source && <Lines record={record} />}</Said>
         <Said name="Subject">{record.about ?? 'none: another agent only finds it by looking it up'}</Said>

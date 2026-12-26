@@ -23,7 +23,7 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
       .split('\n')
       .map(words)
       .find(one => one.trim()) ?? ''
-  const firstLine = line.startsWith('KOLONİ opened you') ? '' : line
+  const firstLine = agent.job ?? (line.startsWith('KOLONİ opened you') ? '' : line)
   return (
     <div className="tool-row">
       <button

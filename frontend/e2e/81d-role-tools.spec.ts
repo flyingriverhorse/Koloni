@@ -41,8 +41,8 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('tab', { name: 'Tools' }).click()
     const coder = await one(request, 'Coder')
     await expect(panel.getByText(/^May use/)).toContainText(
-      // (36 until 0.1.10 took propose_trigger and open_room away; 37 until 0.2.1 took ask_folder away)
-      /^May use \d+ of 36 tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
+      // (36 until 0.1.10 took propose_trigger and open_room away; 37 until 0.2.1 took ask_folder away; on Windows the nine of the screen too)
+      /^May use \d+ of (?:36|45) tools · \d+ MCP servers? · \d+ (of \d+ )?skills?$/,
     )
     await expect(panel.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'true')
     // (0.2.1's k-yol-kartsiz: a write waits on no card - a step out of the ordinary goes to the judge)

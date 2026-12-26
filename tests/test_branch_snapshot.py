@@ -15,7 +15,8 @@ from app.agent import (
     FROM_HEAD,
     PR_SNAPSHOT,
 )
-from app.agent.take_in_texts import FROM_HEAD_FACT
+from app.agent.ctx import GIT_BEGAN
+from app.agent.take_in_texts import BEGAN_FACT, FROM_HEAD_FACT
 from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate
@@ -107,7 +108,9 @@ def test_a_branch_starts_from_the_folder_as_it_is_and_the_users_git_is_untouched
     index = (repo / ".git" / "index").read_bytes()  # (after the status above: it may refresh it)
     copy = copies.make_branch(repo, runtime, "agent1", "x")
     assert copy.snapshot_sha and copy.from_head is None and copy.start == ("main", head)
-    assert subject(repo, copy.snapshot_sha) == git.SNAPSHOT_MESSAGE.format(branch="koloni/x")
+    assert subject(repo, copy.snapshot_sha) == "KOLONİ: your folder as koloni/x began"
+    said = run(repo, "log", "-1", "--format=%b", copy.snapshot_sha)  # (what an agent reads there)
+    assert "the work they had not committed" in said and "leave it in" in said
     assert run(repo, "log", "-1", "--format=%ae", copy.snapshot_sha) == "koloni@localhost"
     assert run(repo, "rev-parse", f"{copy.snapshot_sha}^") == head
     assert run(copy.root, "rev-parse", "HEAD") == copy.snapshot_sha
@@ -548,6 +551,7 @@ def test_a_pull_request_never_carries_your_uncommitted_files(make_client, wait_r
     assert merge["commit"]["state"] == "pull_request", merge["branch"]
     pushed = run(bare, "rev-parse", "refs/heads/koloni/fix")
     assert run(bare, "log", "-1", "--format=%P", pushed) == run(repo, "rev-parse", "HEAD")
+    assert "had not committed" not in run(bare, "log", "--format=%B", pushed)
     assert run(bare, "diff", "--name-only", f"{pushed}^", pushed).split() == ["lines.txt"]
     assert run(bare, "show", f"{pushed}:a.txt") == "one\ntwo"  # (main's, not the user's edit)
     assert porcelain(repo) == [" M a.txt", "?? notes.txt"]
@@ -877,3 +881,26 @@ def test_a_merged_branch_goes_only_while_the_one_it_went_into_is_where_it_was_se
     run(repo, "reset", "-q", "--hard", seen)
     git.drop_branch(*gone, at=tip, held=("main", seen))
     assert not run(repo, "branch", "--list", copy.branch)
+
+
+@needs_merge_base
+@pytest.mark.parametrize("wip", [MINE, None])
+def test_both_agents_are_told_whose_the_work_in_the_branchs_first_commit_is(
+    make_client, wait_run, repo, wip
+):
+    """K74 (live): the Orchestrator took the user's draft in it for a leak and had the Coder remove
+    it - from the user's folder too. Said only where that commit is there; never on their branch."""
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent", "e")), text("A done")],
+        then=[take()],
+        wip=wip,
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    results = {one["name"]: one["result"] for one in snap["tool_calls"]}
+    assert (BEGAN_FACT in results["spawn_agent"]) is bool(wip), results["spawn_agent"]
+    assert (GIT_BEGAN in results["edit_file"]) is bool(wip), results["edit_file"]
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
+    assert "had not committed" not in run(repo, "log", "--format=%B", "main")

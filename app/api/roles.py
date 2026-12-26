@@ -172,6 +172,7 @@ def apply_place(session: Session, request: Request, role: Role, body) -> None:
         if role.builtin and role.name in roles.ALWAYS and not body.enabled:
             raise HTTPException(422, f"the {role.name} is always there: it cannot be off")
         role.enabled = body.enabled
+        role.off_at = None if body.enabled else now()
     # Its work then runs inside a Lead, not stoppable alone - the user's to say, too.
     if (
         "inside_cli" in sent

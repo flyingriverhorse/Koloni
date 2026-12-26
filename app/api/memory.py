@@ -15,6 +15,7 @@ from app.agent import announce_memory
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Memory, Message, Project
 from app.memory import earlier, learned, preference_words, project_notes
+from app.memory.around import Around
 from app.shapes.schemas import (
     MemoryIn,
     MemoryOut,
@@ -71,10 +72,9 @@ def read_memory(
     # One moment of the database for all of its queries: a decision may be made between two of them.
     session.execute(sql("BEGIN"))
     project = _project(session, project_id)
-    found = [
-        kept.out(session, project.root_path, one)
-        for one in preference_words.kept_lines(session, project)
-    ]
+    lines = preference_words.kept_lines(session, project)
+    around = Around(session, project.id, project.root_path, lines)
+    found = [kept.out(session, project.root_path, one, around=around) for one in lines]
     marked = preference_words.unconfirmed(session)
     return {
         **kept.overview(session, project, past),
@@ -91,10 +91,12 @@ def search_memory(project_id: str, q: str = "", session: Session = Depends(get_s
     project = _project(session, project_id)
     query = kept.one_line(q)[: kept.MAX_QUERY]
     also = kept.also(session, project)
+    records = kept.matching(session, project, query, also=also)
+    around = Around(session, project.id, project.root_path, records)
     return {
         "memory": [
-            kept.out(session, project.root_path, record, also.linked.get(record.project_id))
-            for record in kept.matching(session, project, query, also=also)
+            kept.out(session, project.root_path, one, also.linked.get(one.project_id), around)
+            for one in records
         ],
         "turns": earlier.found(session, project.id, query, also),
     }

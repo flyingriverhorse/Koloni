@@ -83,6 +83,77 @@
   min-width: 0;
 }
 
+/* The test run behind a sentence: a long command is one line, whole on a press. */
+.test-run {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.test-run > summary {
+  display: flex;
+  cursor: pointer;
+}
+
+.test-run > summary::before {
+  flex: none;
+  margin-right: 6px;
+  content: '▸';
+}
+
+.test-run[open] > summary::before {
+  content: '▾';
+}
+
+.test-run > summary code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.test-run > summary span {
+  flex: none;
+}
+
+.test-run > pre {
+  max-height: 220px;
+  font-size: var(--text-mono);
+  margin: 6px 0 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The ways candidates tried, under the sentence kept of them. */
+.ways h4 {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.ways ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ways li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.ways li .sentence-facts {
+  display: block;
+  margin: 0;
+}
+
+.way-place {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .memory-lines {
   display: flex;
   flex-direction: column;

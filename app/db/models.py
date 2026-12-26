@@ -552,6 +552,8 @@ class Agent(Base):
     # The MCP servers (their names) it may use, copied from the role in the same way.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     task: Mapped[str | None] = mapped_column(Text, default=None)  # None for the lead
+    # The short name its opener gave the job, for the user (`job_name`); None: it gave none.
+    job: Mapped[str | None] = mapped_column(String(60), default=None)
     depth: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="running")
     report: Mapped[str | None] = mapped_column(Text, default=None)
@@ -1164,6 +1166,9 @@ class Role(Base):
     kind: Mapped[str] = mapped_column(String(40), default="build", server_default="build")
     # Off: no agent opens it unless the user names it in the turn's message.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # When the user switched it off: a word of theirs before that opens it no more. None: it is on,
+    # comes switched off, or was off before 0.2.3 (any word of theirs counts).
+    off_at: Mapped[datetime | None] = mapped_column(default=None)
     # The providers (their ids) an agent may pick for a sub-agent of this role, out of the team
     # guide. None: every one in the guide; empty: none - the role runs on its own model.
     pick_from: Mapped[list | None] = mapped_column(JSON, default=None)
