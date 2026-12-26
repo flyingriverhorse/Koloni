@@ -181,8 +181,11 @@ do not wait: the Orchestrator takes them in on its own judgement, and the card m
 
 - **Secret files** (`.env`, keys): at Full auto a file tool's step on one goes to the judge, told that it is a secret. A
   native CLI's own tool goes to its own check. At Full access both go. KOLONİ's search skips them.
-- **Variables with secret names** are not passed to commands or CLIs unless you name them: [Project
-  page](../use/project-page.md#commands) › **Secret variables commands may see**.
+- **Variables with secret names** are not passed to commands, nor to a CLI that runs commands of its own, unless you name
+  them: [Project page](../use/project-page.md#commands) › **Secret variables commands may see**. Claude Code and Codex are
+  given those of their own sign-in all the same (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). A Codex started only to search the
+  web also gets the key of the model provider your Codex settings name. Claude Code run with KOLONİ's tools alone gets
+  every variable: it runs no command itself.
 - **In command output** the values KOLONİ knows show as `***`. A command can still encode or send a secret it was given.
 - **A new secret file** an agent writes goes in as any file. On a branch it is named to the Orchestrator and on the card.
   A file that holds a secret value KOLONİ knows is held.
@@ -228,7 +231,7 @@ inside the text is made harmless.
   a short list of phrases, not a classifier: words that steer without them pass it.
 - Only where such text would reach a judge is it refused: a preference the Orchestrator would suggest, or a read outside
   the project. For a command, the judge is told instead.
-- An agent's note, To-do task or notebook line that reads so is kept, marked, and handed on as data.
+- A sub-agent's message, an agent's note, To-do task or notebook line that reads so is kept, marked, and handed on as data.
 
 What is **not** framed: project files an agent reads, the later output of a command that keeps running (a dev server's
 log), what a native CLI reads with its own tools, and files you attach yourself.
