@@ -151,8 +151,8 @@ only today, is not kept. No card asks you. The chat says **Learned: …**, with 
 *What an agent learned, in the chat, unfolded with **See**.*
 
 - What was tried, when it holds and what would change it can stand behind the sentence.
-- KOLONİ adds its own record of that answer: the last test run before it with its exit code, and the files changed. The
-  agent does not write that part.
+- KOLONİ adds its own record of that answer: the last test run before it and how it ended, and the files changed. The
+  agent does not write that part. A long command stands on one line; press it to see the whole.
 - A newer sentence of an agent on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
   beside it.
 - When a new sentence is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's

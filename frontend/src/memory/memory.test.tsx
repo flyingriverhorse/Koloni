@@ -4,7 +4,8 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { memoryRecord, projectMemory } from '../test-fixtures'
 import { MemoryPage } from './MemoryPage'
-import { ago, alsoSaid, learnedBy, meter, notGiven, proofTest, sourceOf, triedLines, whereOf } from './memoryText'
+import { ago, alsoSaid, learnedBy, meter, notGiven, sourceOf, testEnded, triedLines, whereOf } from './memoryText'
+import { TestRun } from './TestRun'
 
 const handlers = () => ({
   onReject: vi.fn().mockResolvedValue(undefined),
@@ -49,13 +50,26 @@ test('the words for a source, a test run and a day say what is known and no more
   expect(sourceOf({ source_state: 'none' })).toBe('no source')
   expect(meter(1240, 4000)).toBe('1 240 / 4 000 characters')
   const ran = { test: 'pytest -q', files: [], more_files: 0 }
-  expect(proofTest({ ...ran, exit_code: 0 })).toBe('pytest -q, passed')
-  expect(proofTest({ ...ran, exit_code: 2 })).toBe('pytest -q, failed (exit code 2)')
-  expect(proofTest({ ...ran, exit_code: null })).toBe('pytest -q, how it ended is not known')
+  expect(testEnded({ ...ran, exit_code: 0 })).toBe('passed')
+  expect(testEnded({ ...ran, exit_code: 2 })).toBe('failed (exit code 2)')
+  expect(testEnded({ ...ran, exit_code: null })).toBe('how it ended is not known')
   const now = new Date(2026, 9, 20, 0, 30).getTime()
   const before = (days: number) => ago(new Date(2026, 9, 20 - days, 23, 0).toISOString(), now)
   expect([0, 1, 5, 21].map(before)).toEqual(['today', 'yesterday', '5 days ago', '3 weeks ago'])
   expect(before(90)).toMatch(/^on .*2026/)
+})
+
+test('a long test command is one line that opens to the whole; a short one stands as it is', async () => {
+  const long = `cd shop &&\n${'export PORT=1 && '.repeat(9)}pytest -q`
+  const { container, rerender } = render(<TestRun proof={{ test: long, exit_code: 0, files: [], more_files: 0 }} />)
+  const whole = container.querySelector('pre')!
+  expect(whole).not.toBeVisible()
+  await userEvent.click(screen.getByText(/, passed/))
+  expect(whole).toBeVisible()
+  expect(whole.textContent).toBe(long)
+  rerender(<TestRun proof={{ test: 'pytest -q', exit_code: 1, files: [], more_files: 0 }} />)
+  expect(container).toHaveTextContent('pytest -q, failed (exit code 1)')
+  expect(container.querySelector('details')).toBeNull()
 })
 
 test('a sentence’s line says whose it is, from when, what you said of it - and why it is not given', () => {
