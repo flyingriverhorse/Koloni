@@ -221,3 +221,16 @@ def test_the_list_says_how_each_provider_is_paid():
 def test_what_the_user_named_is_heard_in_their_words(said, found):
     codex = Provider(name="My Codex", kind="codex_cli")
     assert named_by_user(codex, "gpt-6.3-astra", said) == found
+
+
+def test_a_roles_own_model_named_again_by_the_orchestrator_stays_the_users(
+    team,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, _default, _fast = team([asked(**DEEP), text("done")], [BUSY])
+    _local, fast_id = two_balanced(team, client)
+    own = {"provider_id": fast_id, "model_id": "deep"}
+    assert patch_role(client, "Coder", **own).status_code == 200
+    snap, (status, _told) = opened(client, wait_run, project_dir)
+    assert (status, snap["agents"][1]["provider_name"]) == ("failed", "Fast")

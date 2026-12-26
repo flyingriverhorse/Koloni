@@ -2057,7 +2057,7 @@ def test_the_team_guide_says_how_agy_runs():
         "reads with its own tools; started without leave to write or run"
     ] * 2 + ["as a session, KOLONİ's tools", "with its own tools, on its own check"]
     assert describe(guide([row("reads")])).splitlines()[1] == (
-        '- "agy" (agy, reads with its own tools; started without leave to write or run). '
+        '- "agy" (agy, reads with its own tools; started without leave to write or run, on a plan). '
         "Default model: its own choice."
     )
     assert "changes nothing" not in describe(guide([row("reads")]))
