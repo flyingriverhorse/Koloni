@@ -45,6 +45,7 @@ from app.llm.kept_sessions import (
     resumable,
     session_line,
 )
+from app.llm.load_first import marked
 from app.llm.model_cli import (
     CLAUDE_EXIT,
     RESULT_TEXT,
@@ -1035,7 +1036,7 @@ class CodexNativeClient(CliStepClient):
         if resume:
             call_tool, on_text = acted.noted(call_tool), acted.noted(on_text)
             on_item = acted.noted(on_item)
-        server = ToolServer(tools or [], call_tool)
+        server = ToolServer(marked(self.command, tools), call_tool)
         if on_end:
             on_end(server._end)
         workdir: Path | None = None
@@ -1143,7 +1144,7 @@ class CodexNativeClient(CliStepClient):
                 on: the one before may have served its bridge (its file gone, its key taken)."""
                 nonlocal server
                 await server.close()
-                server = ToolServer(tools or [], call_tool)
+                server = ToolServer(marked(self.command, tools), call_tool)
                 if on_end:
                     on_end(server._end)
                 await server.start()

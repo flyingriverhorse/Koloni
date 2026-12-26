@@ -40,6 +40,7 @@ from app.llm.kept_sessions import (
     session_folder,
     session_line,
 )
+from app.llm.load_first import marked
 from app.llm.model_cli import (
     RESULT_TEXT,
     CliStepClient,
@@ -386,12 +387,13 @@ class ToolServer:
             raise
 
     def describe(self) -> list[dict]:
-        """The tools as MCP lists them: name, description and inputSchema."""
+        """The tools as MCP lists them: name, description and inputSchema (`load_first.MARK`)."""
         return [
             {
                 "name": tool["function"]["name"],
                 "description": tool["function"]["description"],
                 "inputSchema": tool["function"]["parameters"],
+                **tool.get("listed", {}),
             }
             for tool in self._tools
         ]
@@ -754,7 +756,7 @@ class CliSessionClient(CliStepClient):
             # (A tool server and a temporary folder for each run: its config, its bridge's key and
             # its pictures are never in the folder kept.)
             acted = Acted()
-            server = ToolServer(tools or [], acted.noted(call_tool))
+            server = ToolServer(marked(self.command, tools), acted.noted(call_tool))
             allowed = [PREFIX + tool["name"] for tool in server.describe()]
             workdir: Path | None = None
             try:
