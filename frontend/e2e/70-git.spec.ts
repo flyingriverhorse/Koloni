@@ -193,6 +193,8 @@ test('the project’s git in the top bar, its branch picker, where the work is o
   await expect(small).toHaveCount(0)
   await expect(inspector).toBeVisible()
   await expect(inspector).toContainText('Coder 2')
+  // (the focus on Changes, not lost with the page)
+  await expect(changes).toBeFocused()
   await page.setViewportSize({ width: 1440, height: 900 })
 
   // The agent window: its working copy so far, its diff in the Workspace.
@@ -260,6 +262,7 @@ test('the project’s git in the top bar, its branch picker, where the work is o
   await expect(chosen).toContainText(/To switch: \d+ files? changed, not saved in git/, READ)
   await chosen.getByRole('button', { name: 'Look at its files' }).click()
   await expect(map).toHaveCount(0)
+  await expect(page.locator('body')).not.toBeFocused()
   const looked = page.getByRole('region', { name: 'Workspace' })
   await expect(looked).toContainText('spike · read only')
   await looked.getByRole('treeitem', { name: 'spike.txt' }).click()
