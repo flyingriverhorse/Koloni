@@ -37,7 +37,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 | 🎙️ **Say it aloud** | [Talk](docs/use/voice.md) in Turkish or English, with speech models on this computer |
 | 🖥️ **Uses your programs** | On Windows, agents can [see and use the programs open on your computer](docs/tools/computer.md); on a Mac this is experimental |
 | 🔍 **See what happened** | [The canvas](docs/use/chat-and-canvas.md) shows every agent, command and changed file |
-| 📐 **Agree on it first** | [A plan, or a spec and a plan](docs/use/plan-first.md), before the work starts |
+| 📐 **Agree on it first** | [A plan you approve step by step](docs/use/plan-first.md), or a spec and a plan, before the work starts |
 | 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
 | 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules and preferences, and what agents learned: the next chat starts with it |
 | 📊 **Know what it costs** | [Usage](docs/money/usage.md) shows tokens, plan limits and your budget |
