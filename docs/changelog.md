@@ -75,6 +75,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Permissions**: a command Full auto's judge refused always says why on its row, also where the judge's model wrote more than it was asked for. Before, the row could say "it gave no reason".
 - **Permissions**: the judge is told that a program of the project's which only makes its own output again (a build, a pack) is ordinary work, also after an agent changed it. It had refused such a script for writing over its old output.
 - **Chat**: in a window as narrow as a phone's, the chat's text and **Send** are no longer cut at the right, and the top bar takes another line instead of going past the edge.
+- **Canvas**: with the work drawn to the right, what an agent noted stands under its box, on a line, where another box follows in its row. Before, it stood at the row's end with no line and looked like the last agent's ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Workspace**: **Discard** on the card of an agent's work asks once more before it deletes work that is nowhere else. One click was enough before, with no way back.
 
 ### Removed
