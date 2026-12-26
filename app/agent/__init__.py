@@ -865,11 +865,15 @@ class AgentRunner(
         # sub-agent id -> the levels its model said it takes (`_run_child`), for a sub-agent
         # asked a level (`_spawn`); None until its model was asked.
         self._took: dict[str, tuple[str, ...] | None] = {}
+        # Sub-agents whose opener named a provider or a model: moved within that provider alone
+        # (`_moved_on`), until their work is over.
+        self._named_there: set[str] = set()
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
-        # limit resets: put on its record with the error it belongs to (`_set_agent`).
-        self._failed: dict[str, tuple[str, str, datetime | None]] = {}
+        # limit resets: put on its record with the error it belongs to (`_set_agent`); and whether
+        # it said that its account does not have the model (`_refused`).
+        self._failed: dict[str, tuple[str, str, datetime | None, bool]] = {}
         # (conversation id, copy owner or None: the project) -> held by the one agent working
         # with tools of its own there (`_native_place`), and the watches kept on such agents
         self._native_turn: dict[tuple[str, str | None], asyncio.Lock] = {}
@@ -1356,7 +1360,7 @@ class AgentRunner(
             if t.strongest:
                 t.provider = session.get_one(Provider, t.strongest[0].provider_id)
                 wanted, moved = t.strongest[1], stepped
-            t.model = self.providers.client(t.provider, wanted)
+            t.model = self.providers.client(t.provider, wanted, tries=True)
             if (
                 t.planning
                 and getattr(t.model, "native", False)

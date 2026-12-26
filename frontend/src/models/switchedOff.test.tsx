@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Provider } from '../api/types'
@@ -71,7 +71,7 @@ test('a model is switched off and on beside "Agents may use"; one off is greyed 
 
 test('B-396: a model KOLONİ switched off as its CLI refused it says why; On sends no why back', async () => {
   const h = handlers()
-  const why = 'Copilot refused it: not available on your account'
+  const why = 'Not on your plan: Copilot refused it'
   render(
     <ModelsPage
       providers={[
@@ -98,6 +98,19 @@ test('B-396: a model KOLONİ switched off as its CLI refused it says why; On sen
   })
   // Another row KOLONİ switched off goes with its why, as this page saw it: one KOLONİ switched on since is kept on.
   expect(h.onSave.mock.lastCall![1].models[1]).toMatchObject({ name: 'kept', enabled: false, off_why: why })
+})
+
+test('Check reads the rows again: a model that was "Not on your plan" may be back', async () => {
+  const onAvailability = vi.fn().mockResolvedValue({ installed: true, models: [] })
+  const onProviders = vi.fn().mockResolvedValue(undefined)
+  render(
+    <ModelsPage providers={[provider({})]} {...handlers()} onAvailability={onAvailability} onProviders={onProviders} />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: /^Local/ }))
+  expect(onProviders).toHaveBeenCalledTimes(1) // (as the page opened)
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Local' })).getByRole('button', { name: 'Check' }))
+  expect(onAvailability).toHaveBeenLastCalledWith('p1', false, true)
+  await waitFor(() => expect(onProviders).toHaveBeenCalledTimes(2))
 })
 
 test('a long reason stands on a line of its own under the name: the name is never squeezed to a letter a line', async () => {

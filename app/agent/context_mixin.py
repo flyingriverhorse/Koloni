@@ -946,7 +946,7 @@ class ContextMixin:
             agent.role_name,
             tuple(agent.tools),
             agent.depth,
-            model=self.providers.client(provider, model_name),
+            model=self.providers.client(provider, model_name, tries=not agent.depth),
             provider=provider.name,
             name=agent.name,
             provider_id=provider.id,

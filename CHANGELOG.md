@@ -85,6 +85,8 @@ How to write an entry (every release looks the same):
 - **CLIs**: a command that GitHub Copilot run **Native** starts in the background stays running on its row, which then says how it ended, with its exit code. Before, the row said at once that it had succeeded, with no exit code.
 - **Agents**: when the Orchestrator opens an agent on a new branch, it is told so, and which finished work waits on other branches. Asked to have work repaired by the one who wrote it, it had opened a new agent on a new branch, which found nothing to repair there.
 - **Workspace**: an agent told to go on after its worktree folder was deleted no longer leaves its old card waiting beside the new one.
+- **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off for a day, or until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. An agent told which provider to use stays on it, and the model you picked for a chat is still asked each time. Before, an agent tried one other model and every next agent met the same refusal ([docs](docs/models/providers.md#codex-and-claude-codes-own-lists)).
+- **Chat**: opening an agent no longer fails, and is tried again, because the Orchestrator named a tier together with a provider or a model, or a model without its provider. The more exact word counts, a model on a plan is taken before the same one paid per token, and the Orchestrator is told which model was taken ([docs](docs/models/tiers.md#which-model-an-agent-gets)).
 
 ### Removed
 

@@ -481,8 +481,8 @@ def spawn_schema(roles, team=()) -> dict:
         }
         properties["model"] = {
             "type": "string",
-            "description": "Optional, only together with provider: one of that provider's "
-            "listed models. Left out, the provider's default model is used.",
+            "description": "Optional: one of the models listed above - of that provider, "
+            "where one is named. Left out, the provider's default model is used.",
         }
         properties["why"] = {
             "type": "string",
