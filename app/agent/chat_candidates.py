@@ -312,14 +312,14 @@ def reads(runner: "AgentRunner", session: Session, ctx: "Ctx", runs: set[str]) -
     and so are those its own agents' reports wake (`begins`)."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
-    wishes = _wishes(runner)
-    ordered = _ordered(runner).get(ctx.cid)
+    wishes, has = _wishes(runner), of_run(runner, ctx.run_id)
+    ordered = _ordered(runner).get(ctx.cid)  # (the same wish, maybe: `has` is looked up before)
     if ordered is not None and ordered.runs & runs:
         ordered.runs.add(ctx.run_id)
         ordered.heads.add(chain_of(session, ctx.run_id)[0])
     waits = (one for one in wishes.values() if one.deciding and one.runs & runs)
     wish = next(waits, None)
-    if wish is None or of_run(runner, ctx.run_id) is not None:
+    if wish is None or has is not None:
         return
     wishes[chain_of(session, ctx.run_id)[0]] = wish
     wish.runs.add(ctx.run_id)
