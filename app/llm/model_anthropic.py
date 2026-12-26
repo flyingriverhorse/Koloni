@@ -64,6 +64,7 @@ THINKS = {
     "claude-opus-4-7": "adaptive",
     "claude-opus-4-6": "summarised",
     "claude-sonnet-5-5": "on",
+    "claude-sonnet-5-6": "on",
     "claude-sonnet-5": "adaptive",
     "claude-sonnet-4-6": "summarised",
     "claude-haiku-5": "on",

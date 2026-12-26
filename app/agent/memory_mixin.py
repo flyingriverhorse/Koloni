@@ -33,7 +33,7 @@ from app.judge import injection
 from app.memory import earlier, knows, learned
 from app.shapes.serialize import message_out
 from app.teams import handoff
-from app.teams.roles import LEARN, LOOKUP, find_role
+from app.teams.roles import LEARN, LOOKUP, find_role, title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
@@ -532,7 +532,7 @@ class MemoryMixin:
             # Read by it in its turn, with the note (`_from`): the user is told here -
             # but not of the word of the agent it works for.
             if not self._is_above(ctx.agent_id, target):
-                self._orders(target, "agent", f"a message from {ctx.name}", body)
+                self._orders(target, "agent", f"a message from {title_of(ctx.name)}", body)
         return inbound_id
 
     def _reply_turn_start(self: "AgentRunner", ctx: Ctx, target: Ctx, kind: str) -> None:
@@ -558,8 +558,8 @@ class MemoryMixin:
         if status == "completed":
             said = reply or "(it gave no answer)"
             self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said)
-            return "succeeded", f"{target.name} replied:\n\n{said}"
-        result = f"{target.name} could not reply: {self._told(target.agent_id, error)}"
+            return "succeeded", f"{title_of(target.name)} replied:\n\n{said}"
+        result = f"{title_of(target.name)} could not reply: {self._told(target.agent_id, error)}"
         if reply:
             result += f"\n\nWhat it said last:\n{reply}"
         if kind == "continue":

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Agent, Compare, FileChange, Merge, Message, ToolCall
 from app.llm.told_changes import on_record
+from app.teams.roles import title_of
 
 DAYS = 30
 # The lead is given only the rows of at least this many agents: a smaller one misleads.
@@ -238,7 +239,7 @@ def for_lead(found: list[dict], skilled: list[dict] | None = None) -> str:
     """The rows of at least `GIVEN_FROM` agents, as the lead reads them; "" for none.
     `skilled`: the rows `by_skill`, said only where they are compared (`_lately`)."""
     lines = [
-        f"- {row['role_name']} on {row['provider_name'] or 'a provider not on record'} · "
+        f"- {title_of(row['role_name'])} on {row['provider_name'] or 'a provider not on record'} · "
         f"{row['model_id'] or 'a model not on record'}: {row['agents']} ran in the last "
         f"{DAYS} days - "
         + ", ".join(

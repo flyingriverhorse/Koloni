@@ -25,10 +25,8 @@ class ChatRowsMixin:
         return title_of(name)
 
     def _titled(self: "AgentRunner", session, cid: str, role: str, what: str) -> str:
-        """How an agent is told who it is - its title, the role's name where that differs, then
-        `what` ("Orchestrator (the role 'Lead') agent") - so it maps the tools' role names to it."""
-        title = self._title(session, cid, role)
-        return f"{title}" + (f" (the role {role!r})" if title != role else "") + f" {what}"
+        """How an agent is told who it is: its title, then `what` ("Orchestrator agent")."""
+        return f"{self._title(session, cid, role)} {what}"
 
     # --- the Candidates a message asked for -----------------------------------------------
 

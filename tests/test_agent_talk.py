@@ -1,13 +1,17 @@
 """Agents talk to each other: names, message_agent, the two kinds of reply turn."""
 
+import asyncio
 import json
 import sqlite3
 import time
+from types import SimpleNamespace
 
+import pytest
 from alembic import command
 
-from app.agent.take_in_mixin import NO_PLACE_TOLD
+from app.agent.take_in_mixin import NO_PLACE_TOLD, _handle_of, _is
 from app.llm.model_client import ModelUnavailable
+from app.toolbox.tools import ToolError
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
@@ -157,7 +161,10 @@ def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):
     assert [m["role"] for m in again] == ["system", "user", "assistant", "user"]
     assert again[1]["content"] == "Add a notes file"
     assert again[2]["content"] == "Nothing written yet."
-    assert again[3]["content"] == "Message from Lead (the agent you work for):\n\nNow write new.txt"
+    assert (
+        again[3]["content"]
+        == "Message from Orchestrator (the agent you work for):\n\nNow write new.txt"
+    )
     assert "write_file" in names(model.tool_args[3])
 
     lead, coder = snap["agents"]
@@ -188,7 +195,7 @@ def test_the_tool_lists_who_can_be_reached_and_is_absent_when_nobody_can(
     assert "- Coder (Coder role): it has finished" in described
     # The Coder, while it works, can write to the Lead that waits for it: a note for its next step.
     assert (
-        "- Lead (Lead role): it is at work"
+        "- Orchestrator (Orchestrator role): it is at work"
         in tool_named(model.tool_args[1], "message_agent")["description"]
     )
 
@@ -240,7 +247,7 @@ def test_a_child_messages_its_waiting_parent_who_acts_on_it_in_its_own_work(
     snap = wait_run(client, cid, run_id)
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
     told = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert all(one.startswith("noted: Lead is at work") for one in told), told
+    assert all(one.startswith("noted: Orchestrator is at work") for one in told), told
     # (its next step, once its call returned: both messages, in order - no turn of its between)
     after = json.dumps(model.calls_of["Lead"][1])
     assert after.index(first) < after.index(second)
@@ -303,7 +310,7 @@ def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_d
     snap = wait_run(client, cid, run_id)
     described = tool_named(model.tool_args[3], "message_agent")["description"]
     assert "- Coder (Coder role): it has finished: in one reply" in described
-    assert "- Lead (Lead role): it is at work" in described
+    assert "- Orchestrator (Orchestrator role): it is at work" in described
     assert names(model.tool_args[4]) == [*READ, "remember", "recall"]
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
     coder = snap["agents"][1]
@@ -334,6 +341,25 @@ def test_a_failed_answer_turn_leaves_the_finished_agent_alone(make_client, wait_
     assert asked["result"].startswith("Coder could not reply: model server unreachable: refused")
     assert [a["status"] for a in snap["agents"]] == ["completed", "completed", "completed"]
     assert snap["runs"][0]["status"] == "completed"
+
+
+def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypatch):
+    runner = make_client([])[0].app.state.runner
+    monkeypatch.setattr(runner, "_earlier", lambda _ctx: [])
+    ctx = SimpleNamespace(run_id="r", agent_id="c", cid="x", name="Coder")
+    with pytest.raises(ToolError, match="no agent named Orchestrator in this turn"):
+        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
+    lead = SimpleNamespace(run_id="r", agent_id="l", name="Lead")
+    monkeypatch.setitem(runner._ctxs, "l", lead)
+    monkeypatch.setattr(runner, "_message_why_not", lambda _known: "it was stopped")
+    with pytest.raises(ToolError, match="^Orchestrator cannot be messaged by you now"):
+        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
+
+
+def test_a_card_of_the_orchestrators_is_shown_and_found_by_its_title():
+    lead = SimpleNamespace(name="Lead")
+    assert _handle_of(SimpleNamespace(id="3f2a91bc"), lead) == "Orchestrator #3f2a91"
+    assert _is(lead, "orchestrator") and _is(lead, "lead") and not _is(lead, "coder")
 
 
 def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_dir):

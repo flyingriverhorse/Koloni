@@ -6,6 +6,7 @@ agent's where it holds any version an agent wrote of it, not only the newest
 (`planted.still_written`)."""
 
 import functools
+import json
 import os
 import sys
 
@@ -250,6 +251,23 @@ def test_the_projects_own_venv_runs_pytest_unjudged_and_one_elsewhere_is_judged(
     asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
     assert not [one for one in asked if f'"command": "{own}"' in one], asked
     assert [one for one in asked if f'"command": "{other}"' in one], asked
+
+
+def test_a_commit_runs_unjudged_with_marks_in_its_message_and_judged_with_them_outside(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    own, other = 'git commit -m "fix(ui): a [1] & b"', 'git commit -m "a b" & git status'
+    client, _lead, judge, _executor = judging(
+        [cmd(own, id="k1"), cmd(other, id="k2"), text("done")],
+        [said("fine")] * 3,
+        [Script([])] * 3,
+    )
+    _, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    asked = [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
+    assert len(asked) == 1 and f'"command": {json.dumps(other)}' in asked[0], asked
 
 
 def test_a_venv_an_agent_wrote_in_is_judged(judging, wait_run, project_dir):  # noqa: F811

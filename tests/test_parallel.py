@@ -416,7 +416,9 @@ def test_two_children_writing_to_the_waiting_parent_are_handed_both_at_its_next_
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
     told = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert len(told) == 2 and all(one.startswith("noted: Lead is at work") for one in told), told
+    assert len(told) == 2 and all(
+        one.startswith("noted: Orchestrator is at work") for one in told
+    ), told
     assert len(model.calls_of["Lead"]) == 2  # (no answer turn: its one next step reads both)
     seen = json.dumps(model.calls_of["Lead"][1])
     assert "q1 from the coder" in seen and "q2 from the tester" in seen
@@ -480,7 +482,7 @@ def test_a_continued_agent_can_ask_the_agent_that_continued_it(make_client, wait
     results = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
     # (the Lead waits on it: a note, F640)
     assert "Coder replied:\n\nsecond" + in_project("Coder") in results
-    assert any(one.startswith("noted: Lead is at work") for one in results), results
+    assert any(one.startswith("noted: Orchestrator is at work") for one in results), results
 
 
 def test_a_continued_agent_can_open_a_sub_agent(make_client, wait_run, project_dir):

@@ -20,6 +20,7 @@ from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
 from app.db.models import Agent, Flag, Message, Run, ToolCall
 from app.shell.commands import RECALL_HINT
+from app.teams.roles import on_record_as
 from app.workspace import attachments
 
 # (That line is skipped, in a Findings section a model writes it in too.)
@@ -419,7 +420,7 @@ def _reported_as(session, ctx: Ctx, runs: list[str], name: str) -> Agent | None:
 
 
 def _of_name(agents: Iterable[Agent], name: str) -> Agent | None:
-    said = " ".join(name.split()).casefold()
+    said = on_record_as(" ".join(name.split())).casefold()
     return next((agent for agent in agents if agent.name.casefold() == said), None)
 
 

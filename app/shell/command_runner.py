@@ -618,8 +618,9 @@ class CommandRunner:
         self.closed_ports: Callable[[], set[int]] = set
         # A turn's secrets the user gave on a card, by run id: name -> value.
         self.secrets: Callable[[str], dict[str, str]] = lambda _run_id: {}
-        # A call -> who is told where the command it starts keeps running (`_long_command_on`).
-        self.tells: dict[str, Callable[[str, asyncio.Future], None]] = {}
+        # A call -> who is told of the command it starts that keeps running (`_long_command_on`):
+        # its id, its life, and whether it went on past the call.
+        self.tells: dict[str, Callable[[str, asyncio.Future, asyncio.Future], None]] = {}
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
         self._closing = False
@@ -791,12 +792,17 @@ class CommandRunner:
         life = asyncio.ensure_future(self._through(cid, command_id, running, ws.root, None, heard))
         self._serving[command_id] = (cid, life)
         life.add_done_callback(lambda _: self._serving.pop(command_id, None))
-        status, said = await self._first_words(cid, command_id, life, heard, started)
-        # (not over: what is said above tells no end of it, and nothing came in between)
-        if (tell := self.tells.get(call_id)) is not None and not life.done():
-            tell(command_id, life)
-            said += TOLD
-        return status, said + note
+        if (tell := self.tells.get(call_id)) is None:
+            status, said = await self._first_words(cid, command_id, life, heard, started)
+            return status, said + note
+        goes_on, over = asyncio.get_running_loop().create_future(), False
+        tell(command_id, life, goes_on)  # (before its first words: a Stop now finds it)
+        try:
+            status, said = await self._first_words(cid, command_id, life, heard, started)
+            over = life.done()  # (its end is in what was just said)
+        finally:
+            goes_on.set_result(not over)
+        return status, said + ("" if over else TOLD) + note
 
     async def _through(
         self,

@@ -148,7 +148,10 @@ def test_two_conversations_that_want_one_file_are_named_on_the_board(
     )
     (conflict,) = board(client, pid)["conflicts"]
     assert conflict["path"] == "a.txt"
-    assert (conflict["holder"]["conversation_id"], conflict["holder"]["agent_name"]) == (a, "Lead")
+    assert (conflict["holder"]["conversation_id"], conflict["holder"]["agent_name"]) == (
+        a,
+        "Orchestrator",
+    )
     assert [(w["conversation_id"], w["agent_name"]) for w in conflict["waiting"]] == [(b, "Lead")]
     first.release()
     wait_run(client, a, run_a)

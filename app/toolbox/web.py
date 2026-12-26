@@ -1151,9 +1151,11 @@ async def _notify(name: str, text: str) -> None:
 
 # --- what is kept, and what a user may set -------------------------------------------------
 
-# A field named like this holds a secret, as far as a name can tell.
+# A field named like this holds a secret, as far as a name can tell - not `author=`, `keyword=`,
+# `assignee=` or `design=`, which only hold the letters of one (`authorization` is one).
 _SECRET = re.compile(
-    "token|key|secret|password|passwd|pass|pwd|auth|signature|sig|credential|session|jwt"
+    "token|key(?!word)|secret|password|passwd|pass|pwd|auth(?!or(?!i[sz]))|signature"
+    "|(?<!as)(?<!de)sig|sig(?!n)|credential|session|jwt"
     "|bearer|cookie",
     re.IGNORECASE,
 )

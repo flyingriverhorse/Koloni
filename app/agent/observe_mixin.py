@@ -24,7 +24,7 @@ from app.agent.merge import (
     _as_dict,
     _file_now,
 )
-from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
+from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
 from app.judge.masking import masked
@@ -60,6 +60,8 @@ NEVER_ENDED = "the CLI started this and never said how it ended: not known wheth
 NOT_SAID = "how it ended is not known: the CLI did not say"
 # ...of a command KOLONİ ended with its answer (`commands_cut`), and the chat's line of it.
 CUT_WITH_ANSWER = "KOLONİ ended it with the answer"
+CUT_WITH_KOLONI = "KOLONİ closed while it ran"
+CUT_WITH_CLI = "its CLI was stopped"
 CUT_LINE = (
     "KOLONİ ended the command {name} had left in the background, and the answer it kept open: "
     "nothing was printed or said for {minutes:.2g} minutes."
@@ -1210,17 +1212,32 @@ class ObserveMixin:
                 # (One approved that never ran was cut off by the turn's end.)
                 cut = row.started_at is None
                 state, said = ("interrupted", UNFINISHED) if cut else (how, why)
+                by = watch.cut
                 if not cut and row.output:  # (moved to the background: `_observe_command`)
                     unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
-                    state, said = "unknown", f"{unasked}{watch.cut or NOT_SAID}"
+                    by = watch.cut or watch.stopped
+                    state, said = "unknown", f"{unasked}{by or NOT_SAID}"
                 if row.status in ("proposed", "approved", "running"):
-                    row.status, row.ended_at = "killed" if watch.cut else state, now()
+                    row.status, row.ended_at = "killed" if by else state, now()
                     session.commit()
                 payload = command_event(row)
             self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
-            state = "interrupted" if watch.cut else state
+            state = "interrupted" if by else state
             self._set_call(ctx.cid, call_id, status=state, result=said, ended_at=now())
         watch.commands.clear()
+
+    def _cut_off_by(self: "AgentRunner", ctx: Ctx) -> str:
+        """What cut an agent's CLI off, as its commands left in the background are told to end.
+        shortcut: on Linux and macOS a command its CLI put in a session of its own may outlive it;
+        not measured - say only that the CLI was stopped there if one is seen to."""
+        if self._closing:
+            return CUT_WITH_KOLONI
+        if ctx.run_id in self._over:
+            return CUT_WITH_ANSWER
+        if stop := self._stop_of(ctx.agent_id):
+            return stop
+        # (its answer's own task is cancelled by the user's Stop alone, past the two above)
+        return STOPPED_BY.format(who="the user") if self._turn_ends(ctx) else CUT_WITH_CLI
 
     def _close_asked_change(
         self: "AgentRunner",
