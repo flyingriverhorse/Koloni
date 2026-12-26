@@ -3,8 +3,11 @@
 // the turn's start on the canvas. Approved as edited, the work turn carries the plan; turned
 // down, nothing more runs. The card reads at 4.5 in both themes. And (0.1.11) a new chat starts with
 // Plan first and the level Settings › How agents work › A new chat starts with says.
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
 import { appSettings, contrasts, level, openFreshConversation, putAppBack, saveSettings, shot } from './helpers'
+import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -183,6 +186,41 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByText('Who is it for?')).toBeVisible({ timeout: 20_000 })
     await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toHaveText(/^Full auto · spec$/)
   })
+
+test('/spec and a job: a question, the design on the card, anew for a word more, and its document once approved', async ({
+  page,
+}) => {
+  const specs = path.join(PROJECT_DIR, '.koloni', 'specs')
+  await openFreshConversation(page)
+  const chat = page.getByRole('region', { name: 'Chat' })
+  const box = chat.getByRole('textbox', { name: 'Message', exact: true })
+  await box.fill('/spec a night mode for the shop')
+  await page.keyboard.press('Enter')
+  await expect(chat.getByText('When shall it be dark? I would say in the evenings.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toHaveText(/^Full auto · spec$/)
+  const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this design?' })
+  for (const words of ['for the evenings, name it night', 'for the evenings, name it night, also a sound']) {
+    await box.fill(words)
+    await chat.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(card.getByRole('checkbox')).toHaveCount(2, { timeout: 20_000 })
+  }
+  await expect(chat.getByText('This design was not decided')).toBeVisible()
+  expect(existsSync(specs)).toBe(false)
+  await reads(card, 4)
+  if (process.env.KOLONI_SHOTS) await shot(page, 'design-card')
+  await card.getByRole('checkbox', { name: /^Add a switch/ }).uncheck()
+  await card.getByRole('button', { name: 'Approve 1 of 2 steps' }).click()
+  await expect(chat.getByText('Approved the design: 1 of 2 steps')).toBeVisible()
+  await expect(
+    chat.getByText(/The approved design is in the project: \.koloni\/specs\/.+-night-mode-for-the-shop\.md/),
+  ).toBeVisible()
+  await expect(chat.getByText('Done, as the approved plan said.')).toBeVisible({ timeout: 20_000 })
+  const [name] = readdirSync(specs)
+  const kept = readFileSync(path.join(specs, name), 'utf8')
+  rmSync(specs, { recursive: true })
+  expect(kept).toContain('- [ ] 1. Add the night colours\n- ~~2. Add a switch~~\n')
+  expect(kept).toContain('1. The switch turns it on, with a sound')
+})
 
 /** A new chat as the user starts one: Chats › New chat (in the open chat's folder), back on the canvas. */
 async function newChat(page: Page) {

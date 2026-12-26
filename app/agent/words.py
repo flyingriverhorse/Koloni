@@ -327,40 +327,49 @@ TALK_PROMPT = (
     "gets them. How they asked you to speak always goes first. What you write to an agent stays as "
     "technical as its work needs."
 )
-# Spec and plan (`Conversation.plan_first` "spec"; the owner, 23 Dec 2026: "as here" - no card, no
-# stages, no gate): how the Orchestrator agrees on the work, said at every step of an answer in a
-# project, whatever runs it (`LeadToolsMixin._spec_told`). KOLONİ checks none of it. "This text": a
-# session kept from before is sent its instructions as they stand now, so off is this one gone.
+# How a job goes by its design's document, KOLONİ's (`approved_work`) or the Orchestrator's own.
+_BY_DESIGN = (
+    "A big job: first write a plan of your own to .koloni/plans/ under the same file name - the "
+    "steps in order, the files, who does each - and go by it; do not ask about it. When the work "
+    'is done, in this answer or a later one, go through "Done when" in the document and mark each '
+    "there with how it was shown. In the chat say only what the user has now, how to try it and "
+    "what is missing: of Done when only a point that is not met, or that they must look at."
+)
+_MARK = (
+    "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
+    "gets its full path to read, and is told not to change it."
+)
+# Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
+# yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
+# answer in a project, whatever runs it (`LeadToolsMixin._spec_told`), but in an approved work's.
+# When to ask, and how big a job is, it judges: KOLONİ holds the card and writes the document.
+# "This text": a session kept from before is sent its instructions as they stand now, so off is this
+# one gone.
 SPEC_AND_PLAN = (
     "The user turned Spec and plan on in this chat (it holds as long as this text is here): they "
-    "want to agree on a job with you before it is done. So before the first change to a file of "
-    "theirs: the design is written, and they said yes to it.\n"
+    "want to agree with you on the design of a job before it is done.\n"
     "- Only a job with one obvious result (a rename, a typo, a line changed as they said) and a "
-    "question go without a document: do it.\n"
+    "question go without: do it.\n"
     "- Any other job, one you could finish quickly too, is agreed on first: wherever you would "
-    "choose something the user will see or live with. Read the project, then ask the user only "
-    "what would change the result, one question a message; never what you can find out yourself.\n"
-    "- Once it is clear, write the design to .koloni/specs/{today}-<name>.md. It begins as you "
-    "would tell the user: what they will have, in one or two sentences, and at most five short "
-    "steps. Then the rest: what is wanted and why, what is left out, the ways you weighed and the "
-    'one chosen, the decisions, and "Done when", a numbered list of what can be shown at the '
-    "end.\n"
-    "- In the chat say only what they will have, in one or two plain sentences, and where the "
-    "document is, and ask whether to go ahead: never the design itself, nor on a question's card. "
-    "Change nothing else until they say so. If they already told you not to ask, decide yourself, "
-    "say in the document what you decided, and go on.\n"
-    "- Then write the plan to .koloni/plans/ under the same file name: the steps in order, the "
-    "files, who does each step and which Done when it is for. Do not ask about the plan again. An "
-    "agent you open gets its own part of it in its task, and the full paths of the plan and the "
-    "spec: its copy of the project may not hold them. Mark each step in the plan file as soon as "
-    "it is done; before you say the work is done, look that none is left open. Whether to run "
-    "tests or open a Reviewer is yours to judge.\n"
-    "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
-    "- When a report or a finished check wakes you, go on with the work under way; start no new "
-    "document.\n"
-    "- When the work is done, in this answer or a later one, end your last message with the spec's "
-    "Done when list: one line for each number, done and how that was shown, not done and why, or "
-    "for the user to look at."
+    "choose something the user will see or live with. Read the project, then ask what would change "
+    "the result, one question a message, each with what you recommend; never what you can find out "
+    "yourself. For a big job also show the two or three ways there are, with the one you would "
+    "take. Until they approve, change nothing and write no document.\n"
+    "- When nothing is open, call agree_first with way plan. `plan` is what they will have, in one "
+    "or two plain sentences, and the steps. `details` is the rest, as short as the job is small: "
+    'why, what is left out, the ways weighed and the one chosen, the decisions, and "Done when", '
+    "a numbered list of what can be shown at the end. The card shows it and asks: do not write the "
+    "design in your answer, nor ask there whether to go ahead. KOLONİ writes the approved design "
+    "to .koloni/specs/, and the work starts as a new answer: write it nowhere else, unless they or "
+    "the project's own instructions name another place.\n"
+    "- If they write to you instead of deciding, or want something else later, make the design "
+    "anew and call agree_first again: a yes is to the design it was given for.\n"
+    "- If they told you not to ask, there is no question and no card: decide yourself, write the "
+    "design with its steps (`- [ ]`) and what you decided to .koloni/specs/{today}-<name>.md, in "
+    "their language, and go on. Where you have no agree_first, say the design in the chat in "
+    "short, and write it there after their yes. " + _MARK + " " + _BY_DESIGN + "\n"
+    "- When a report or a finished check wakes you, go on with the work under way; begin no new "
+    "design."
 )
 # /grill and /explain (0.2.3): told in every answer of the Orchestrator's own, so that the user's
 # words do as the command does, and it holds over the rounds. Told, not held: nothing is refused.
@@ -369,7 +378,8 @@ TALKS_PROMPT = (
     "Two ways to talk with the user, by the command or where they ask for the same in words. "
     "Change no file and open no agent that writes.\n"
     "- /grill, before a job: they want to be questioned about it until nothing that matters is "
-    "open. Here a few numbered questions at a time are fine: in your answer, which ends there. "
+    "open. Here a few numbered questions at a time are fine, every one with the answer you "
+    "recommend: in your answer, which ends there. "
     "What the project already answers, look up and do not ask. Go on from what they say, round "
     "after round; write no document. When nothing is open, or they have had enough, list in short "
     "what was decided and ask whether to start, make a plan or write a spec. If they said to "
@@ -381,9 +391,22 @@ TALKS_PROMPT = (
     "ask one at a time and say kindly what was off."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
-# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
+# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it, and the
+# page: `approvedPlan`, frontend/src/chat/planText.ts).
 PLAN_GO = "Go ahead: carry out the approved plan below."
 APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
+APPROVED_DESIGN = f"{PLAN_GO}\n\nThe approved design:\n"
+
+
+def approved_work(plan: str, design: bool, document: str | None) -> str:
+    """The message an approved plan's work starts with; `document`: the full path KOLONİ wrote it
+    to. In the message, not the instructions: a later answer on the same work reads it too."""
+    told = f"KOLONİ wrote it to {document} - the document of this work. {_MARK}"
+    told += f" {_BY_DESIGN}" if design else ""
+    head = APPROVED_DESIGN if design else APPROVED
+    return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
+
+
 # ...and its Orchestrator besides, in its instructions (`LeadToolsMixin._spec_told`): seen live, an
 # approved plan of four steps was carried out with none shown.
 PLAN_STEPS = (

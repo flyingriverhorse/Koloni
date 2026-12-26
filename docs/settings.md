@@ -22,7 +22,7 @@ To open it, press **Settings** (the gear) at the bottom of the left rail, or pre
 | **Memory and web** | Where a web search asks |
 | **Notifications** | Desktop notifications |
 | **Voice** | Reading aloud, dictation and talk |
-| **Your data** | Export, restore, and what KOLONİ's data takes |
+| **Your data** | Export, restore, what KOLONİ's data takes, and the link to KOLONİ |
 
 Settings that few people change are under a section's **More**, closed until you open it. Its button says how many there
 are and which are yours.
@@ -65,7 +65,7 @@ What each chat you start from now on begins with. Chats you already have keep th
 | Setting | What it does | At first |
 |---|---|---|
 | **Permission level** | **Full auto**: commands run, and a judge looks at the risky ones. **Full access**: no judge, no card and no push question; it asks you once to confirm, and is not offered while KOLONİ runs as administrator or root. See [Permissions](use/permissions.md#full-access). | Full auto |
-| **Before the work starts** | **Plan first** gives you a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan** first [agrees on a design with you](use/plan-first.md#spec-and-plan). | Off |
+| **Before the work starts** | **Plan first** gives you a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan** asks you what is open, then gives you a [design](use/plan-first.md#spec-and-plan) to approve. | Off |
 | **Model** | The provider and model a new chat runs on. | The first provider on the Models page |
 
 - A Native provider's own **New chats start at** (Models page) goes before **Permission level**.
@@ -276,6 +276,15 @@ For this browser only:
 4. If the file had no keys, give them again to the providers the page lists.
 
 Your data as it was is set aside, not deleted.
+
+### The link to KOLONİ { #the-link }
+
+Each browser needs KOLONİ's link once. After that the plain address and a bookmark work in it, also after a restart.
+
+- **Copy the link** puts it on the clipboard, to paste in another browser on this computer. Whoever has the link can use
+  KOLONİ on this computer. Where the browser refuses the clipboard, the link is shown selected, for you to copy.
+- **Make a new link** is for when someone else may have it. The old one stops working at once, and your other browsers ask
+  for the new one. This browser goes on, its other tabs too. The new link is also in KOLONİ's window.
 
 ### What it takes, and what stays closed
 

@@ -71,8 +71,12 @@ KOLONİ is open at http://127.0.0.1:8790/#key=…
 ```
 
 - **The link has a key.** The page sends it with every request, so that a command an agent runs cannot approve cards or
-  change your settings. Each start makes a new key. An old tab says "Open KOLONİ from the link in its window": paste the
-  new link there.
+  change your settings. The key stays the same: after a restart an open tab goes on, and so does a bookmark of
+  `http://127.0.0.1:8790`.
+- **Another browser** needs the link once. Copy it from the window, or in the browser where KOLONİ is open: Settings ›
+  **Your data** › **Copy the link**. After that the plain address works there too.
+- **A saved copy of the window's output** (a log file, `docker logs`) holds the link too: keep it private. **Make a new
+  link**, beside **Copy the link**, ends the old one.
 - **To stop**, press Ctrl+C in the window. A model server you started from the Models page and the agents' browsers stop
   with it.
 - **No page to open?** Without the `npm … run build` step KOLONİ serves only its API.
@@ -144,7 +148,8 @@ docker run -it --name koloni -p 127.0.0.1:8790:8790 \
 
 - **Keep `127.0.0.1:` in `-p`.** Without it, the page is open to your network.
 - **Never mount Docker's socket** into the container: whoever has the socket has full control of your computer.
-- **The link** with the key is printed at the start; `docker logs koloni` shows it again.
+- **The link** with the key is printed at the start; `docker logs koloni` shows it again, to anyone
+  who can read that log. **Make a new link** in Settings › **Your data** ends an old one.
 - **Your data** is in the `koloni-data` volume, with keys in plain text.
 - **Your projects** are the folders you mount under `/projects`. Open one with the folder button.
 

@@ -89,7 +89,7 @@ export const PLAN_FIRST: Record<PlanFirst, { name: string; short: string; says: 
   spec: {
     name: 'Spec and plan',
     short: 'spec',
-    says: 'All but a small, obvious job is talked over first: the agent writes a design and a plan in .koloni, and asks you before it starts',
+    says: 'All but a small, obvious job is talked over first: the agent asks what is open, then shows you a design to approve',
   },
 }
 

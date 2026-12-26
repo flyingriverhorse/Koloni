@@ -2301,6 +2301,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/open/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Link
+         * @description A new page key, for the page that asked: the old one, the code not used yet and the streams
+         *     opened on the old one end at once, and the window shows the new link. Refused where
+         *     KOLONI_PAGE_KEY gives the key (409), or where the new one cannot be kept (503): the old one
+         *     would be back at the next start. (No await: two of these never mix their keys.)
+         */
+        post: operations["new_link_api_open_new_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/own-commands": {
         parameters: {
             query?: never;
@@ -4541,8 +4564,9 @@ export interface paths {
         put?: never;
         /**
          * Approve Plan
-         * @description The plan, as it was or as the user edited it, is approved: the work starts in a new
-         *     turn of the same topic that carries it, with the conversation's own model and tools.
+         * @description The plan, as it was or as the user edited it, is approved: it is kept as a document of the
+         *     project (`plan_document`), and the work starts in a new turn of the same topic that carries
+         *     it, with the conversation's own model and tools.
          */
         post: operations["approve_plan_api_runs__run_id__plan_approve_post"];
         delete?: never;
@@ -9356,6 +9380,8 @@ export interface components {
         };
         /** PlanOut */
         PlanOut: {
+            /** Design */
+            design?: boolean | null;
             /** Model Id */
             model_id: string | null;
             /**
@@ -15339,6 +15365,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_link_api_open_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenOut"];
                 };
             };
         };

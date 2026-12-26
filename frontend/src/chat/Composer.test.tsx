@@ -601,6 +601,18 @@ test('/grill and /explain put their name in the box, sent as typed; with Plan fi
   expect(onSend).toHaveBeenCalledTimes(3)
 })
 
+test('/plan and /spec with a job after them are sent whole, and switch nothing here: the server reads them', async () => {
+  const [onSend, onPlanFirst] = [vi.fn().mockResolvedValue(true), vi.fn()]
+  render(<Composer {...props} onSend={onSend} onPlanFirst={onPlanFirst} />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  await userEvent.type(box, '/plan add an export{Enter}')
+  await userEvent.click(box)
+  await userEvent.paste('/spec a night mode')
+  await userEvent.keyboard('{Enter}')
+  expect(onSend.mock.calls.map(([sent]) => sent)).toEqual(['/plan add an export', '/spec a night mode'])
+  expect(onPlanFirst).not.toHaveBeenCalled()
+})
+
 test('/plan turns Plan first over, before a Planner role of the same start; without a conversation it is off', async () => {
   useApp.setState({ roles: roles('Planner') })
   const onPlanFirst = vi.fn()
@@ -614,7 +626,7 @@ test('/plan turns Plan first over, before a Planner role of the same start; with
   expect(box).toHaveValue('')
   // (/spec, from Plan first: Spec and plan in its place)
   await userEvent.type(box, '/spec')
-  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on')
+  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on - or write the job after it')
   await userEvent.keyboard('{Enter}')
   expect(onPlanFirst).toHaveBeenLastCalledWith('spec')
   rerender(<Composer {...props} />)

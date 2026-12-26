@@ -1,15 +1,19 @@
 """Routes for a run (a turn): Stop, sending a message again, writing on the turn's notebook,
 approving or rejecting its plan, and what it spent."""
 
+import asyncio
+import contextlib
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
-from app.agent import TERMINAL
+from app.agent import TERMINAL, plan_document
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
-from app.agent.words import APPROVED  # (the work turn's message: `chain.plan_work` reads it)
-from app.api.conversations import new_turn, queue_or_start, refuse_above_shown
+from app.agent.words import approved_work
+from app.api.conversations import new_turn, project_of, queue_or_start, refuse_above_shown
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.db.models import Agent, Conversation, Message, Run, now
@@ -23,6 +27,7 @@ from app.shapes.schemas import (
 from app.shapes.schemas_at_work import PostMessageOut, RunSpentOut
 from app.shapes.serialize import agent_out, conversation_out, message_out, run_out
 from app.toolbox.tools import ToolError
+from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -166,16 +171,15 @@ def later_turn(session: Session, run: Run) -> bool:
     return newest != run.id
 
 
-def start_work(session: Session, run: Run, plan: str, proposed: dict) -> tuple[Run, Message]:
-    """An approved plan's work (`approve_plan`; a plan the user picked of their candidates',
-    `candidates_plans`): `run`'s plan approved as `plan` (`proposed`: its record before), and the
-    work in a new turn of the same topic that carries it - running, or queued behind a turn not
-    over. Not committed."""
+def start_work(session: Session, run: Run, plan: str, document: str | None) -> tuple[Run, Message]:
+    """An approved plan's work (`approve_plan`): `run`'s plan approved as `plan`, and the work in a
+    new turn of the same topic that carries it, with its `document`'s full path - running, or
+    queued behind a turn not over. Not committed."""
+    proposed = run.plan or {}
     run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
     # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
-    work, message = new_turn(
-        session, run.conversation_id, run.topic_id, APPROVED + plan, users_click=True
-    )
+    told = approved_work(plan, bool(proposed.get("design")), document)
+    work, message = new_turn(session, run.conversation_id, run.topic_id, told, users_click=True)
     message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
     asked = session.scalar(
         select(Message)
@@ -198,14 +202,8 @@ def _proposed(session: Session, run_id: str) -> Run:
     return run
 
 
-# The decision is the user's, from the app's own page: an agent's command against the
-# app's address neither starts the work nor turns it down.
-@router.post("/{run_id}/plan/approve", dependencies=[Depends(require_own_origin)])
-async def approve_plan(
-    run_id: str, body: PlanApproveIn, request: Request, session: Session = Depends(get_session)
-):
-    """The plan, as it was or as the user edited it, is approved: the work starts in a new
-    turn of the same topic that carries it, with the conversation's own model and tools."""
+def _may_approve(session: Session, run_id: str, body: PlanApproveIn) -> tuple[Run, Conversation]:
+    """The turn whose plan can be approved now, and its chat; else 404 / 409."""
     run = _proposed(session, run_id)
     if later_turn(session, run):
         # The user wrote again instead: the work of an older plan would run beside, or
@@ -218,17 +216,48 @@ async def approve_plan(
     # The work spends as a message's turn does: held back the same way, the plan still
     # proposed.
     _over(session, conversation, body.over_budget)
-    proposed = run.plan or {}  # (never empty: `_proposed` saw a plan)
+    return run, conversation
+
+
+# The decision is the user's, from the app's own page: an agent's command against the
+# app's address neither starts the work nor turns it down.
+@router.post("/{run_id}/plan/approve", dependencies=[Depends(require_own_origin)])
+async def approve_plan(
+    run_id: str, body: PlanApproveIn, request: Request, session: Session = Depends(get_session)
+):
+    """The plan, as it was or as the user edited it, is approved: it is kept as a document of the
+    project (`plan_document`), and the work starts in a new turn of the same topic that carries
+    it, with the conversation's own model and tools."""
+    run, conversation = _may_approve(session, run_id, body)
+    runner, proposed = request.app.state.runner, run.plan or {}  # (never empty: `_proposed`)
     plan = (body.text or "").strip() or proposed["text"]
-    work, message = start_work(session, run, plan, proposed)
-    session.commit()
+    project = project_of(session, conversation)
+    path, line, root = None, None, project.root_path if project else ""
+    if root:
+        name, design = proposed.get("name") or typed_of(session, run_id), proposed.get("design")
+        session.rollback()  # (nothing read is held while the file is written)
+        path, line = await asyncio.to_thread(
+            plan_document.written, root, plan, name, bool(design), runner.given_spellings()
+        )
+    try:
+        if root:  # (a second click, a Reject or a message may have come meanwhile)
+            run, conversation = _may_approve(session, run_id, body)
+        work, message = start_work(session, run, plan, str(Path(root) / path) if path else None)
+        session.commit()
+    except Exception:
+        if path:  # (no work started: no document of it stays)
+            with contextlib.suppress(Refused, OSError):
+                await asyncio.to_thread(plan_document.take_back, root, path)
+        raise
     bus = request.app.state.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))
     bus.emit(run.conversation_id, work.id, "message.created", message_out(message))
     bus.emit(run.conversation_id, None, "conversation.updated", conversation_out(conversation))
+    if line:
+        runner._koloni_line(run.conversation_id, work.id, line)
     if work.status == "running":
-        request.app.state.runner.start(work.id)
+        runner.start(work.id)
     return {"run_id": work.id}
 
 

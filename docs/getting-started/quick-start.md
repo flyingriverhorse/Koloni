@@ -40,6 +40,7 @@ KOLONİ is open at http://127.0.0.1:8790/#key=…
 ```
 
 Keep that window open while you use KOLONİ; Ctrl+C in it stops KOLONİ. If no page opened, open the link yourself.
+You need the link once in each browser; after that `http://127.0.0.1:8790` is enough, also after a restart.
 For Docker, another port, or where your data goes, see [Install](install.md).
 
 The canvas now shows **First steps**: a provider, a folder, a message. The step you are on has a button.

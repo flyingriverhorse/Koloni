@@ -151,8 +151,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Page key**
 : A secret that the KOLONİ page sends with every request, so that a program on your machine cannot
-  approve cards or change settings in your place. It changes each time KOLONİ starts. Open KOLONİ
-  from the link in its window.
+  approve cards or change settings in your place. It is in the link in KOLONİ's window, which each browser
+  needs once. It stays the same until you make a [new link](../settings.md#the-link).
 
 **Part**
 : In the project map, a folder with its own project file (such as `pyproject.toml` or
@@ -229,8 +229,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Spec and plan**
 : The third choice under **Before the work starts**: for any job but a small, obvious one the Orchestrator first agrees
-  with you on a design, written in `.koloni/specs/`, then writes the plan and works by it. It asks in the chat, with no
-  card. See [Spec and plan](../use/plan-first.md#spec-and-plan).
+  with you on a design. It asks what is open, then the design waits on a card for your word. Approved, it is kept in
+  `.koloni/specs/`. See [Spec and plan](../use/plan-first.md#spec-and-plan).
 
 **Spoken**
 : The mark on a message you said with **Talk**. See [Voice](../use/voice.md).

@@ -5,6 +5,7 @@ themselves, and an agent's report wakes an answer of their chain. The plan's tex
 never the user's word for a push, a role, a preference or the level (`Run.by_user` stays false)."""
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -12,7 +13,7 @@ from app.agent.chain import plan_work
 from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.risk_judge_mixin import PUSH_NO
 from app.agent.spawn_mixin import SpawnMixin
-from app.api.runs import APPROVED
+from app.agent.words import APPROVED
 from app.db.models import Conversation, Question, Run
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
@@ -28,7 +29,7 @@ from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, origin_has
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import edit, lines, needs_git, start
+from tests.test_take_in_scenarios import edit, git, lines, needs_git, start
 from tests.test_take_in_tool import LONG, SPAWN, model_of, result_of, take
 from tests.test_wake_scenarios import settled, woken_one  # noqa: F401  (autouse)
 from tests.test_woken_push import PUSH, proposed, told
@@ -81,6 +82,45 @@ def test_an_approved_plans_work_waits_on_a_card_for_take_in(make_client, wait_ru
     assert merge["status"] == "applied" and merge["taken"]["by"] == "orchestrator"
     with client.app.state.session_factory() as session:  # (by the run, its woken answer too)
         assert plan_work(session, work) and plan_work(session, woken.id)
+
+
+@needs_git
+@pytest.mark.parametrize("committed", [False, True], ids=["new to git", "committed"])
+def test_work_is_taken_in_though_the_plans_document_was_ticked_meanwhile(
+    make_client, wait_run, project_dir, committed
+):
+    """New to git, the document is in no branch; committed, the agent's branch holds it unticked."""
+    before, gate = Gate(), Gate()
+    spawn = step(bg("Coder", "change line two", "s"))
+    lead = [text("1. Change line two\n2. Say done"), before.step(spawn), text("Coder is at work")]
+    client, _pid, cid, planned = start(
+        make_client,
+        project_dir,
+        [step(edit("two", "TWO-agent")), gate.step(text("Done: changed line two."))],
+        lead=[*lead, take(said="carry out the plan"), text("in"), text("x")],
+        repo=True,
+        plan_first=True,
+    )
+    wait_run(client, cid, planned)
+    work = approve(client, planned)
+    (kept,) = (project_dir / ".koloni" / "plans").glob("*.md")
+    if committed:
+        git(project_dir, "add", "-f", str(kept))
+        git(project_dir, "commit", "-m", "the plan")
+    before.release()
+    wait_run(client, cid, work, timeout=LONG)
+    gate.wait_partial()  # (its branch is made, its edit too)
+    listed = git(project_dir, "worktree", "list", "--porcelain").splitlines()
+    places = [Path(one[9:]) for one in listed if one.startswith("worktree ")]
+    assert (places[1] / ".koloni" / "plans" / kept.name).exists() is committed
+    ticked = kept.read_text(encoding="utf-8").replace("- [ ] 1.", "- [x] 1.")
+    assert "- [x] 1." in ticked
+    kept.write_text(ticked, encoding="utf-8", newline="\n")
+    gate.release()
+    assert woken_one(client, cid, 30).status == "completed"
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    assert lines(project_dir)[1] == "TWO-agent"
+    assert kept.read_text(encoding="utf-8") == ticked
 
 
 @needs_git
