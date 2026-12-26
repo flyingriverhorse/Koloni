@@ -83,7 +83,7 @@ test('an Anthropic provider’s Default model says it is needed, not what looks 
   render(<ModelsPage providers={[provider({}), api]} {...handlers()} />)
   await userEvent.click(screen.getByRole('button', { name: /^Claude-Subscription-API/ }))
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-  expect(screen.getByLabelText('Default model')).toHaveAttribute('placeholder', 'Needed, e.g. claude-sonnet-5-5')
+  expect(screen.getByLabelText('Default model')).toHaveAttribute('placeholder', 'Needed, e.g. claude-sonnet-5-6')
 })
 
 test('the picker does not offer “the provider’s default” where there is none', async () => {
