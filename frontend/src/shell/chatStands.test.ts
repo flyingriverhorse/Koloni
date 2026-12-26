@@ -68,7 +68,7 @@ test('a chat stands as its cell says: at work with who and on which branch; stuc
     '',
     'No answer yet',
   ])
-  // The Show filter goes by the same: the Board's standing, what waits left out of a chat that was read.
+  // The filter under the comb goes by the same: the Board's standing, what waits left out of a chat that was read.
   expect(standingFor(answered, false)).toBe('waits')
   expect(standingFor(answered, true)).toBe('completed')
   expect(standingFor(undefined, true)).toBeNull()

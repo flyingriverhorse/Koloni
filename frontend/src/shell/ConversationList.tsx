@@ -7,7 +7,18 @@ import { ProjectsChoice } from '../ready/ProjectsChoice'
 import { type ReadyItem, inScope } from '../ready/ready'
 import { Cell } from './Cell'
 import { ChatComb } from './ChatComb'
-import { type OnBoard, type SaidOf, isAway, lastAt, marksOf, nowSaid, placesOf, useWidth, walkRows } from './chatsNow'
+import {
+  type OnBoard,
+  type SaidOf,
+  isAway,
+  lastAt,
+  marksOf,
+  nowSaid,
+  placesOf,
+  useHeld,
+  useWidth,
+  walkRows,
+} from './chatsNow'
 import { Days, Fold, Rows, type RowsProps } from './ChatRows'
 import { type ChatStands, chatStands } from './chatStands'
 import { useConfirm } from './Confirm'
@@ -74,6 +85,21 @@ function useRefreshing(onRefresh: (() => Promise<void>) | undefined, onError: (s
       document.removeEventListener('visibilitychange', shown)
     }
   }, [onRefresh, onError])
+}
+
+/** A chat the Board names and the list does not have, just made elsewhere: the list is read again, once for each. */
+function useUnlisted(board: Board | null | undefined, listed: ListedConversation[], onRefresh?: () => Promise<void>) {
+  const asked = useRef(new Set<string>())
+  useEffect(() => {
+    if (!board || !onRefresh) return
+    const known = new Set(listed.map(c => c.id))
+    const fresh = board.conversations.filter(
+      c => !known.has(c.conversation_id) && !asked.current.has(c.conversation_id),
+    )
+    if (fresh.length === 0) return
+    for (const c of fresh) asked.current.add(c.conversation_id)
+    void onRefresh().catch(() => {}) // (the read by the clock is the next try)
+  }, [board, listed, onRefresh])
 }
 
 const Alert = ({ said }: { said: string | null }) =>
@@ -186,7 +212,8 @@ function noneSaid(inComb: number, searched: boolean, filtered: boolean, scoped: 
     : 'No chat has that in its name.'
 }
 
-/** What is done with several chats at once: those ticked are archived, or - archived ones only - deleted after a yes. */
+/** What is done with several chats at once: those ticked are archived, or - archived ones only - brought back, or deleted
+ *  after a yes. */
 function Picking({
   visible,
   picked,
@@ -206,8 +233,8 @@ function Picking({
   const chosen = visible.filter(c => picked.includes(c.id))
   const toArchive = chosen.filter(c => !c.archived_at)
   const toDelete = chosen.filter(c => c.archived_at)
-  async function archiveChosen() {
-    for (const c of toArchive) await onArchive(c, true)
+  async function archive(chats: ListedConversation[], away: boolean) {
+    for (const c of chats) await onArchive(c, away)
     onPicked(() => [])
   }
   const confirm = useConfirm()
@@ -247,9 +274,17 @@ function Picking({
           type="button"
           className="btn btn-small"
           disabled={toArchive.length === 0}
-          onClick={() => void archiveChosen()}
+          onClick={() => void archive(toArchive, true)}
         >
           Archive selected ({toArchive.length})
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          disabled={toDelete.length === 0}
+          onClick={() => void archive(toDelete, false)}
+        >
+          Unarchive selected ({toDelete.length})
         </button>
         {onDelete && (
           <>
@@ -303,10 +338,14 @@ export function ConversationList({
   const at = (c: ListedConversation) => lastAt(c, on)
   const words = query.trim().toLowerCase()
   const finding = words !== '' || show !== 'all'
-  const hit = (c: ListedConversation) => (show === 'all' || stands(c) === show) && c.title.toLowerCase().includes(words)
+  const named = (c: ListedConversation) => c.title.toLowerCase().includes(words)
+  const hit = (c: ListedConversation) => (show === 'all' || stands(c) === show) && named(c)
+  useUnlisted(board, every, onRefresh)
 
   const { box, width } = useWidth(1120)
-  const { now, comb, cells, kept, archived } = placesOf(conversations, said, on, width, hit, by)
+  const { held, hold } = useHeld()
+  const asked = { hit, by, held, selecting: picked !== null }
+  const { now, comb, cells, more, waits, kept, archived } = placesOf(conversations, said, on, width, asked)
 
   // Each folder's chats under its name (slice 86a): the open tab's folder first and open, the others closed (86e) - the
   // one used last first, the chats with no folder last; with no chat open, all of them open.
@@ -315,27 +354,33 @@ export function ConversationList({
   const here = current ? keyOf(current) : null
   const nameOf = (key: string) =>
     key === 'none' ? 'No folder' : (projects.find(p => p.id === key)?.name ?? 'A folder')
-  /** The folder's chat used last. */
+  /** The folder's chat used last: an archived one only where it has no other. */
   const lastOf = (key: string) =>
     conversations
-      .filter(c => keyOf(c) === key && !away(c))
-      .reduce<ListedConversation | undefined>((a, b) => (a && at(a) >= at(b) ? a : b), undefined)
-  const folders = [...new Set(kept.map(keyOf))].sort(
+      .filter(c => keyOf(c) === key)
+      .sort((a, b) => Number(away(a)) - Number(away(b)) || at(b) - at(a))
+      .at(0)
+  // (Nothing looked for: each folder has its heading, and there its Project page, also where none of its chats is under it.)
+  const folders = [...new Set((finding ? kept : conversations).map(keyOf))].sort(
     (a, b) =>
       Number(b === here) - Number(a === here) ||
       Number(a === 'none') - Number(b === 'none') ||
       at(lastOf(b)!) - at(lastOf(a)!),
   )
   // What was opened or closed by hand; while something is looked for, everything is open at first, and what is closed
-  // then is not closed after.
+  // then is not closed after, nor in the next search.
   const [folds, setFolds] = useState<Record<string, boolean>>({})
-  const foldOf = (key: string) => (finding ? `find:${key}` : key)
-  const spilled = new Set(now.slice(comb.drawn).map(keyOf))
+  const foldOf = (key: string) => (finding ? `find:${show}:${words}:${key}` : key)
+  const spilled = new Set(more.map(keyOf))
   const isOpen = (key: string) =>
     folds[foldOf(key)] ?? (finding || (key !== ARCHIVED && (here === null || key === here || spilled.has(key))))
   const toggle = (key: string) => setFolds(was => ({ ...was, [foldOf(key)]: !isOpen(key) }))
   // B-395: the rows on screen - not those under a closed folder.
-  const visible = [...kept.filter(c => scope !== null || isOpen(keyOf(c))), ...archived.filter(() => isOpen(ARCHIVED))]
+  const visible = [
+    ...waits,
+    ...kept.filter(c => scope !== null || isOpen(keyOf(c))),
+    ...archived.filter(() => isOpen(ARCHIVED)),
+  ]
 
   async function projectPage(id: string, name: string) {
     setRefused(null)
@@ -374,6 +419,7 @@ export function ConversationList({
     )
   }
 
+  const folderOf = scope === null ? (c: ListedConversation) => nameOf(keyOf(c)) : undefined
   const onPicked = (change: (was: string[]) => string[]) => setPicked(was => was && change(was))
   const rows: RowsProps = {
     said,
@@ -388,6 +434,8 @@ export function ConversationList({
     by === 'name' ? <Rows list={chats} {...rows} /> : <Days list={chats} level={level} {...rows} />
 
   function toMore() {
+    setShow('all')
+    setQuery('')
     list.current?.scrollIntoView?.({ block: 'start' })
     list.current?.focus({ preventScroll: true })
   }
@@ -405,7 +453,7 @@ export function ConversationList({
         <Filter
           show={show}
           onShow={setShow}
-          many={as => conversations.filter(c => stands(c) === as && !away(c)).length}
+          many={as => conversations.filter(c => stands(c) === as && !away(c) && named(c)).length}
         />
         <select
           className="input"
@@ -431,8 +479,18 @@ export function ConversationList({
           onRefused={setRefused}
         />
       )}
-      {kept.length + archived.length === 0 && (
-        <p className="muted">{noneSaid(cells.filter(hit).length, words !== '', show !== 'all', scope !== null)}</p>
+      {waits.length + kept.length + archived.length === 0 && (finding || scope !== null) && (
+        <p className="muted">
+          {noneSaid(cells.filter(c => c && hit(c)).length, words !== '', show !== 'all', scope !== null)}
+        </p>
+      )}
+      {waits.length > 0 && (
+        <section aria-labelledby="conv-waits">
+          <h3 id="conv-waits" className="conv-day">
+            Waiting for you
+          </h3>
+          <Rows list={waits} {...rows} folderOf={folderOf} />
+        </section>
       )}
       {scope !== null
         ? grouped(kept, 3)
@@ -448,7 +506,7 @@ export function ConversationList({
                 onToggle={() => toggle(key)}
                 aside={pageButton(key)}
               >
-                {grouped(chats, 4)}
+                {chats.length > 0 ? grouped(chats, 4) : <p className="muted">Its chats are above, or archived.</p>}
               </Fold>
             )
           })}
@@ -466,7 +524,7 @@ export function ConversationList({
       ? `No chats ${scope === null ? '' : 'in this project '}yet. Start the first one.`
       : nowSaid(now, said, !!board)
   const about = (c: ListedConversation) => {
-    const [as, lead, rest] = said.get(c.id)!
+    const [as, lead, rest] = said.get(c.id) ?? ['queued', '', '']
     const line = [as === 'running' && lead !== 'At work' ? `At work: ${lead}` : lead, rest].filter(Boolean).join(' · ')
     return [line, ...marksOf(c, as).map(([words]) => words)].join(', ')
   }
@@ -496,13 +554,16 @@ export function ConversationList({
       <Alert said={refused} />
       <Alert said={stale} />
       <ChatComb
-        chats={now}
+        cells={cells}
+        more={more.length}
         comb={comb}
+        held={held}
+        onHold={(what, as) => board && hold(what, as)}
         box={box}
         said={said}
         sentence={sentence}
         about={about}
-        folderOf={scope === null ? c => nameOf(keyOf(c)) : undefined}
+        folderOf={folderOf}
         newIn={newIn === 'none' ? 'no folder' : nameOf(newIn)}
         hit={hit}
         currentId={currentId}

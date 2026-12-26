@@ -1,8 +1,8 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useState } from 'react'
+import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useState } from 'react'
 import type { ListedConversation } from '../api/types'
-import { cellAt, hexagon } from '../memory/combLayout'
-import type { CombPlaces, SaidOf } from './chatsNow'
+import type { Held, SaidOf } from './chatsNow'
 import type { ChatStands } from './chatStands'
+import { type CombPlaces, cellAt, hexagon } from './combPlaces'
 
 /** The empty comb behind the cells, one past each edge, and the dashed one of "New chat". */
 function Wall({ comb, filled }: { comb: CombPlaces; filled: number }) {
@@ -23,18 +23,15 @@ function Wall({ comb, filled }: { comb: CombPlaces; filled: number }) {
   )
 }
 
-/** The cells fill column by column, `cellAt` reads row by row: its keys turned. */
-const TURNED: Record<string, string> = {
-  ArrowUp: 'ArrowLeft',
-  ArrowDown: 'ArrowRight',
-  ArrowLeft: 'ArrowUp',
-  ArrowRight: 'ArrowDown',
-}
-
 interface Props {
-  /** The chats of now, what needs you most first: as many as `comb` draws have a cell. */
-  chats: ListedConversation[]
+  /** The chat of each cell, what needs you most first; undefined: gone since the comb is held. */
+  cells: (ListedConversation | undefined)[]
+  /** How many of now's chats have no cell. */
+  more: number
   comb: CombPlaces
+  /** The comb as it stood when the pointer or the focus came in: it stands still while they are. */
+  held: Held | null
+  onHold: (what: 'pointer' | 'focus', as: Held | null) => void
   /** The comb's own width is measured on it. */
   box: RefObject<HTMLDivElement | null>
   said: SaidOf
@@ -60,18 +57,27 @@ interface Props {
 /**
  * The Chats page's comb: a cell for each chat that matters now - it waits for you, is at work, got stuck or was done
  * while you were away - and one for a new chat. A press opens the chat; what waits is answered on the Work page. The
- * comb is one stop of the Tab key, its cells reached by the arrows.
+ * comb is one stop of the Tab key, its cells reached by the arrows. While the pointer or the focus is in it, no cell moves.
  */
-export function ChatComb({ chats, comb, box, said, folderOf, currentId, ...props }: Props) {
+export function ChatComb({ cells, more, comb, held, onHold, box, said, folderOf, currentId, ...props }: Props) {
   const [at, setAt] = useState(0)
-  const more = chats.length - comb.drawn
-  const total = comb.drawn + (more > 0 ? 2 : 1)
+  const total = cells.length + (comb.more ? 2 : 1)
   const stop = Math.min(at, total - 1)
   const onKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const to = cellAt(TURNED[event.key] ?? event.key, index, total, comb.rows)
+    const to = cellAt(event.key, index, total, comb.rows)
     if (to === null) return
     event.preventDefault()
-    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.chat-cell')[to]?.focus()
+    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-at="${to}"]`)?.focus()
+  }
+  /** As it stands, for `onHold`; `on`: the comb. */
+  const standing = (on: HTMLElement): Held => ({
+    ids: cells.flatMap(c => (c ? [c.id] : [])),
+    comb,
+    head: on.querySelector('header')!.getBoundingClientRect().height,
+  })
+  // (A finger does not rest on a cell, and tells of no leaving: it holds nothing.)
+  const onPointer = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'touch') onHold('pointer', held ?? standing(event.currentTarget))
   }
   const cell = (
     index: number,
@@ -87,6 +93,7 @@ export function ChatComb({ chats, comb, box, said, folderOf, currentId, ...props
       <button
         key={chat?.id ?? stands}
         type="button"
+        data-at={index}
         className={`chat-cell chat-cell-${stands}${chat && !props.hit(chat) ? ' chat-cell-off' : ''}`}
         style={{ left: x - wide / 2, top: y - comb.r, width: wide, height: 2 * comb.r }}
         aria-label={stands === 'new' ? `New chat in ${props.newIn}` : label}
@@ -102,7 +109,8 @@ export function ChatComb({ chats, comb, box, said, folderOf, currentId, ...props
     )
   }
   const chatCell = (c: ListedConversation, index: number) => {
-    const [stands, , , word] = said.get(c.id)!
+    // (One that left the comb while it is held may have nothing said of it.)
+    const [stands, , , word] = said.get(c.id) ?? ['queued', '', '', '']
     const small = [c.id === currentId && 'open now', folderOf?.(c)].filter(Boolean).join(', ')
     return cell(
       index,
@@ -117,8 +125,24 @@ export function ChatComb({ chats, comb, box, said, folderOf, currentId, ...props
     )
   }
   return (
-    <section className="chat-comb" aria-label="Now">
-      <header>
+    <section
+      className="chat-comb"
+      aria-label="Now"
+      onPointerEnter={onPointer}
+      onPointerMove={onPointer}
+      onPointerLeave={() => onHold('pointer', null)}
+      onFocus={event => {
+        // (The keyboard's: a tap leaves the focus on what it touched.)
+        if (event.target.matches(':focus-visible')) onHold('focus', held ?? standing(event.currentTarget))
+      }}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onHold('focus', null)
+      }}
+    >
+      <header
+        style={held ? { height: held.head, overflow: 'hidden' } : undefined}
+        title={held ? props.sentence : undefined}
+      >
         <h3>{props.sentence}</h3>
         {props.onWork && (
           <button type="button" className="link-btn" onClick={props.onWork}>
@@ -128,10 +152,10 @@ export function ChatComb({ chats, comb, box, said, folderOf, currentId, ...props
       </header>
       <div ref={box} className="chat-comb-cells" style={{ height: comb.height }}>
         <Wall comb={comb} filled={total} />
-        {chats.slice(0, comb.drawn).map(chatCell)}
-        {more > 0 &&
+        {cells.map((c, index) => c && chatCell(c, index))}
+        {comb.more &&
           cell(
-            comb.drawn,
+            cells.length,
             'more',
             <>
               <b>{more} more</b> <span className="chat-cell-word">in the list below</span>

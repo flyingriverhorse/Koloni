@@ -255,3 +255,17 @@ test('an older turn’s hidden Copy and Read aloud take no room: a foot of only 
   expect(foot).not.toMatch(/visibility|display: none/)
   expect(base).toMatch(/\.turn-words-end:is\(:hover, :focus-within\) > \.turn-foot[^{]*\{[^}]*pointer-events: auto;/)
 })
+
+for (const [name, theme] of [
+  ['light', light],
+  ['dark', dark],
+] as const)
+  test(`what is written in the Chats page's comb reads on its ground and on honey, in the ${name} theme`, () => {
+    for (const [fg, bg] of [
+      ['--chats-ink', '--chats-honey'],
+      ['--chats-ink', '--chats-honey-deep'],
+      ['--accent', '--chats-ground'],
+      ['--text', '--chats-ground'],
+    ])
+      expect(ratio(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+  })

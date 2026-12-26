@@ -64,7 +64,7 @@ const goingOn = (on: BoardConversation) =>
   on.agents.length > 0 || (on.turn && !TERMINAL.has(on.turn.status)) ? 'working' : (on.turn?.status ?? null)
 
 /** How it stands as the Board says it (`standingOf`) - for a chat whose cards are read (`read`), what waits left out:
- *  the Work page lists that. A row's line and the Show filter both go by it. */
+ *  the Work page lists that. A row's line and the filter under the comb both go by it. */
 export function standingFor(on: BoardConversation | undefined, read: boolean) {
   const board = standingOf(on)
   return board === 'waits' && read && on ? goingOn(on) : board

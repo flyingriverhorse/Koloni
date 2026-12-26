@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Board, ListedConversation } from '../api/types'
 import { boardTurn, convState } from '../test-fixtures'
 import type { ChatStands } from './chatStands'
-import { type OnBoard, type SaidOf, chatsOfNow, combPlaces, dayOf, nowSaid, placesOf } from './chatsNow'
+import { type OnBoard, type SaidOf, chatsOfNow, dayOf, nowSaid, placesOf } from './chatsNow'
 
 type BoardConversation = Board['conversations'][number]
 type Status = NonNullable<BoardConversation['turn']>['status']
@@ -119,27 +119,54 @@ for (const many of [0, 1, 2, 12, 300])
   for (const width of [120, 260, 700, 1240, 1900])
     test(`${many} chats, ${width} px: each stands in one place only - in the comb, or in the list`, () => {
       const { chats, said, on } = page(Array.from({ length: many }, (_, at) => KINDS[at % KINDS.length](`c${at}`)))
-      const { now, cells, comb, kept, archived } = placesOf(chats, said, on, width)
-      expect([...cells, ...kept, ...archived].map(c => c.id).sort()).toEqual(ids(chats).sort())
+      const { cells: drawn, more: left, comb, waits, kept, archived } = placesOf(chats, said, on, width)
+      const cells = drawn as ListedConversation[]
+      expect(ids([...cells, ...waits, ...kept, ...archived]).sort()).toEqual(ids(chats).sort())
       // Its cells, "N more" where some have none, and "New chat" have places; four rows at most.
-      const more = now.length > cells.length ? 1 : 0
+      const more = left.length > 0 ? 1 : 0
+      expect(comb.more).toBe(left.length > 0)
       expect(cells.length + more + 1).toBeLessThanOrEqual(comb.per * comb.rows)
       expect(comb.rows).toBeLessThanOrEqual(4)
       // A filter takes from the list what does not match - it moves nothing between the two.
-      const waits = placesOf(chats, said, on, width, c => said.get(c.id)?.[0] === 'yours')
-      expect(ids(waits.cells)).toEqual(ids(cells))
-      expect(ids(waits.kept)).toEqual(ids(kept.filter(c => said.get(c.id)?.[0] === 'yours')))
+      const only = placesOf(chats, said, on, width, { hit: c => said.get(c.id)?.[0] === 'yours' })
+      expect(only.cells).toEqual(cells)
+      expect(only.waits).toEqual(waits)
+      expect([...only.kept, ...only.archived]).toEqual([])
     })
 
-test('two cells stand side by side on a phone, in smaller cells; none reaches past the edge', () => {
-  for (const width of [262, 300, 340, 1240]) {
-    const comb = combPlaces(30, width)
-    expect(comb.per).toBeGreaterThan(1)
-    const half = (comb.r * Math.sqrt(3)) / 2
-    expect(comb.at(0, 0).x - half).toBeGreaterThanOrEqual(0)
-    expect(comb.at(1, comb.per - 1).x + half).toBeLessThanOrEqual(width)
+test('two answers of one moment keep their order, and the last activity is an answer’s end where that is the later', () => {
+  const order = (all: Made[]) => {
+    const { chats, said, on } = page(all)
+    return ids(chatsOfNow(chats, said, on))
   }
-  expect(combPlaces(30, 300).r).toBeLessThan(combPlaces(30, 1240).r)
+  const [a, b] = [made('a', 'done', 1, { unseen: true }), made('b', 'done', 1, { unseen: true })]
+  expect(order([a, b])).toEqual(order([b, a]))
+  const answered = made('answered', 'done', 1)
+  answered.c.updated_at = hoursAgo(9)
+  const changed = made('changed', 'done', 5)
+  const { chats, said, on } = page([changed, answered])
+  expect(ids(placesOf(chats, said, on, 1200).kept)).toEqual(['answered', 'changed'])
+})
+
+test('held, the comb keeps its cells and places whatever becomes of its chats; what is new is in the list until it is let go', () => {
+  const before = page([
+    made('a', 'running', 1),
+    made('b', 'done', 1, { unseen: true }),
+    made('c', 'done', 2, { unseen: true }),
+  ])
+  const first = placesOf(before.chats, before.said, before.on, 1200)
+  const held = { ids: ids(first.cells as ListedConversation[]), comb: first.comb, head: 40 }
+  // a is over and seen, b waits, c is gone, and d waits: a chat made since.
+  const after = page([made('a', 'done', 0), made('b', 'yours', 1), made('d', 'yours', 0)])
+  const still = placesOf(after.chats, after.said, after.on, 1200, { held })
+  expect(still.cells.map(c => c?.id)).toEqual(['a', 'b', undefined])
+  expect(still.comb).toBe(first.comb)
+  expect(ids(still.waits)).toEqual(['d'])
+  expect(ids(still.more)).toEqual(['d'])
+  expect(still.kept).toEqual([])
+  const loose = placesOf(after.chats, after.said, after.on, 1200)
+  expect(loose.cells.map(c => c?.id)).toEqual(['d', 'b'])
+  expect(ids(loose.kept)).toEqual(['a'])
 })
 
 test('one sentence counts the comb; not read, it does not say that all is quiet', () => {

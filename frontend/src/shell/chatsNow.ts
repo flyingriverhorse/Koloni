@@ -1,9 +1,10 @@
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WAITS } from '../agents/agentStatus'
 import type { Board, ListedConversation } from '../api/types'
 import { count } from '../board/columns'
 import type { Stands } from '../ready/cells'
 import type { ChatSaid, ChatStands } from './chatStands'
+import { type CombPlaces, combPlaces } from './combPlaces'
 
 type BoardConversation = Board['conversations'][number]
 export type OnBoard = Map<string, BoardConversation>
@@ -59,79 +60,86 @@ export function nowSaid(now: ListedConversation[], said: SaidOf, read: boolean):
   return parts.join(' ') || 'All quiet. Nothing is at work, and nothing waits for you.'
 }
 
-const PAD = 14
-const MOST_ROWS = 4
-/** The cells' radii: the second where two of the first do not fit side by side (a phone). */
-const RADII = [75, 60]
-
-export interface CombPlaces {
-  /** How many of the chats have a cell: all, or as many as leave room for "N more"; "New chat" always has one. */
-  drawn: number
-  r: number
-  /** Cells side by side, and rows. They fill column by column, so that what needs you most is at the left. */
-  per: number
-  rows: number
-  height: number
-  /** The middle of a cell. */
-  at: (row: number, column: number) => { x: number; y: number }
-}
-
-/** A cell for each of `chats` and one for "New chat", in `width`. */
-export function combPlaces(chats: number, width: number): CombPlaces {
-  const fits = (r: number) => Math.max(1, Math.floor(width / (r * Math.sqrt(3)) - 0.5))
-  const r = RADII.find(one => fits(one) > 1) ?? RADII[RADII.length - 1]
-  const per = fits(r)
-  const rows = Math.min(MOST_ROWS, Math.ceil((chats + 1) / per))
-  const wide = r * Math.sqrt(3)
-  const left = (width - (per + 0.5) * wide) / 2
-  return {
-    drawn: chats < per * rows ? chats : per * rows - 2,
-    r,
-    per,
-    rows,
-    height: 2 * PAD + 2 * r + 1.5 * r * (rows - 1),
-    at: (row, column) => ({
-      x: left + (column + (row % 2 === 0 ? 0.5 : 1)) * wide,
-      y: PAD + r + row * r * 1.5,
-    }),
-  }
-}
-
 /** Its last activity: its own last change, or its last turn's end where that is later. */
 export function lastAt(c: ListedConversation, on: OnBoard): number {
   const ended = on.get(c.id)?.turn?.ended_at
   return Math.max(Date.parse(c.updated_at), ended ? Date.parse(ended) : 0)
 }
 
+/** The comb as it stood when the pointer or the keyboard's focus came into it. */
+export interface Held {
+  ids: string[]
+  comb: CombPlaces
+  /** How tall its heading was: more words in it would push the cells down. */
+  head: number
+}
+
+interface PlacesAsked {
+  hit?: (c: ListedConversation) => boolean
+  by?: 'date' | 'name'
+  held?: Held | null
+  selecting?: boolean
+}
+
 /**
- * Where each chat stands on the page, in one place only: in the comb, `width` wide - `now` past `comb.drawn` has no
- * cell -, else in the list, where `hit` lets it: under Archived, or not.
+ * Where each chat stands on the page, in one place only: in the comb, `width` wide - `more` of now's chats have no
+ * cell -, else in the list, where `hit` lets it: those that wait for you first, then the others, those archived last.
+ * `held`: the comb keeps its cells and their places - a chat that left it since, too; one that is gone altogether is
+ * undefined. `selecting`: the comb's chats have a row as well, to be ticked.
  */
 export function placesOf(
   chats: ListedConversation[],
   said: SaidOf,
   on: OnBoard,
   width: number,
-  hit: (c: ListedConversation) => boolean = () => true,
-  by: 'date' | 'name' = 'date',
+  { hit = () => true, by = 'date', held = null, selecting = false }: PlacesAsked = {},
 ) {
   const stands = (c: ListedConversation) => said.get(c.id)?.[0]
   const now = chatsOfNow(chats, said, on)
-  const comb = combPlaces(now.length, width)
-  const cells = now.slice(0, comb.drawn)
-  const inComb = new Set(cells.map(c => c.id))
+  const comb = held?.comb ?? combPlaces(now.length, width)
+  const cells = held ? held.ids.map(id => chats.find(c => c.id === id)) : now.slice(0, comb.drawn)
+  const inComb = new Set(cells.map(c => c?.id))
   const listed = chats
-    .filter(c => !inComb.has(c.id) && hit(c))
+    .filter(c => (selecting || !inComb.has(c.id)) && hit(c))
     .sort((a, b) => (by === 'name' ? a.title.localeCompare(b.title) : lastAt(b, on) - lastAt(a, on)))
-    // (One that waits for you and has no cell: first in its group.)
-    .sort((a, b) => Number(stands(b) === 'yours') - Number(stands(a) === 'yours'))
+  const others = listed.filter(c => stands(c) !== 'yours')
   return {
     now,
     comb,
     cells,
-    kept: listed.filter(c => !isAway(c, stands(c))),
-    archived: listed.filter(c => isAway(c, stands(c))),
+    more: now.filter(c => !inComb.has(c.id)),
+    waits: listed.filter(c => stands(c) === 'yours'),
+    kept: others.filter(c => !isAway(c, stands(c))),
+    archived: others.filter(c => isAway(c, stands(c))),
   }
+}
+
+/**
+ * The comb stands still while the mouse or the keyboard's focus is in it: no cell goes from under a click. Let go as
+ * both leave it, and as the window is left or changes its size: `hold` is told of the next move in it.
+ */
+export function useHeld() {
+  const [held, setHeld] = useState<Held | null>(null)
+  const inside = useRef({ pointer: false, focus: false })
+  useEffect(() => {
+    const letGo = () => {
+      inside.current = { pointer: false, focus: false }
+      setHeld(null)
+    }
+    window.addEventListener('blur', letGo)
+    window.addEventListener('resize', letGo)
+    return () => {
+      window.removeEventListener('blur', letGo)
+      window.removeEventListener('resize', letGo)
+    }
+  }, [])
+  /** The pointer or the focus came into the comb, which stands as `as`, or (null) left it. */
+  function hold(what: 'pointer' | 'focus', as: Held | null) {
+    inside.current[what] = !!as
+    const still = inside.current.pointer || inside.current.focus
+    setHeld(was => (still ? (was ?? as) : null))
+  }
+  return { held, hold }
 }
 
 type TaskStatus = NonNullable<ListedConversation['backlog_task']>['status']

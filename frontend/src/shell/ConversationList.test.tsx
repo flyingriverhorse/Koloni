@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Board, ListedConversation, Project, Run } from '../api/types'
@@ -624,9 +624,10 @@ test('the filter counts the chats by how they stand and says what the cells mean
   expect(names()).toEqual([])
   expect(screen.getByText('It is in the comb above.')).toBeInTheDocument()
   expect(dimmed()).toEqual(['Shipped'])
-  // the search and the filter together: nothing left
+  // the search and the filter together: nothing left, and the numbers are of what the search finds
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search conversations' }), 'Broke')
   expect(screen.getByText('None of them has that in its name.')).toBeInTheDocument()
+  expect(filter.getAllByRole('button').map(chip => chip.textContent)).toEqual(['All', '0 wait for you', '1 stuck'])
   await userEvent.clear(screen.getByRole('searchbox', { name: 'Search conversations' }))
   await userEvent.click(filter.getByRole('button', { name: '1 waits for you' }))
   expect(filter.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
@@ -925,7 +926,7 @@ test('a cell says the chat’s marks in its name: Full access, kept changes, rep
   )
   expect(cells()[0]).toMatch(/^Docs\. Done · not seen · .*, changes kept, 2 reports wait, Full access, A folder$/)
   expect(comb()).toHaveTextContent('1 chat finished while you were away.')
-  expect(screen.getByText('It is in the comb above.')).toBeInTheDocument()
+  expect(screen.getByText('Its chats are above, or archived.')).toBeInTheDocument()
 })
 
 test('a To-do task’s chat with no turn yet keeps its "to do": the idle line says less', () => {
@@ -1052,4 +1053,257 @@ describe('by the open project', () => {
     expect(within(comb()).getByRole('button', { name: /^q asks/ })).toHaveTextContent('oyun')
     expect(within(comb()).getByRole('button', { name: 'New chat in koloni' })).toHaveTextContent('New chatin koloni')
   })
+})
+
+/** The page with these chats, each how the Board has it. */
+type PageProps = Partial<Parameters<typeof ConversationList>[0]>
+const Shown = (props: PageProps) => (
+  <ConversationList
+    conversations={[]}
+    currentId={null}
+    onOpen={() => {}}
+    onNew={() => {}}
+    onArchive={async () => {}}
+    {...props}
+  />
+)
+const chat = (id: string, project_id: string | null = null) => inFolder(id, project_id, '2026-10-24T10:00:00Z')
+const away = (id: string, project_id: string | null = null) => ({
+  ...chat(id, project_id),
+  archived_at: '2026-10-25T08:00:00Z',
+})
+const waits = (id: string) => onBoard(id, { agents: [asking] })
+const done = (id: string, unseen = false) =>
+  onBoard(id, { unseen, turn: boardTurn(`r-${id}`, 'completed', '2026-10-24T10:00:00Z') })
+const many = (n: number, name = 'w') => Array.from({ length: n }, (_, at) => `${name}${at}`)
+const listedNames = () =>
+  screen.queryAllByRole('listitem').map(item => item.querySelector('.conv-row-title')!.textContent)
+const search = () => screen.getByRole('searchbox', { name: 'Search conversations' })
+const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+
+describe('the comb stands still while the pointer or the focus is in it', () => {
+  const chats = [chat('a'), chat('b'), chat('c')]
+  const before = board(done('a', true), done('b', true), done('c'))
+  // a was seen elsewhere, and c waits: it would be the first cell.
+  const after = board(done('a'), done('b', true), waits('c'))
+  const spots = () =>
+    Array.from(comb().querySelectorAll<HTMLElement>('.chat-cell')).map(cell => [
+      cell.querySelector('b')!.textContent,
+      cell.style.left,
+      cell.style.top,
+    ])
+  const names = () => spots().map(([name]) => name)
+
+  test('no two cells are in one spot; under the mouse none moves, new words show in place, and the order comes as it leaves', async () => {
+    const { rerender } = render(<Shown conversations={chats} board={before} />)
+    const was = spots()
+    expect(new Set(was.map(([, left, top]) => `${left} ${top}`)).size).toBe(3)
+    const height = () => comb().querySelector<HTMLElement>('.chat-comb-cells')!.style.height
+    const tall = height()
+    await userEvent.hover(within(comb()).getByRole('button', { name: /^b\b/ }))
+    rerender(<Shown conversations={chats} board={after} />)
+    expect(spots()).toEqual(was)
+    expect(height()).toBe(tall)
+    expect(within(comb()).getByRole('button', { name: /^a\b/ })).toHaveTextContent('aDoneNo folder')
+    expect(comb()).toHaveTextContent('1 chat waits for you. 1 finished while you were away.')
+    // (What came since is in the list meanwhile, the first of it.)
+    expect(listedNames()).toEqual(['c'])
+    await userEvent.unhover(comb())
+    expect(names()).toEqual(['c', 'b', 'New chat'])
+    expect(listedNames()).toEqual(['a'])
+  })
+
+  test('so it does while the keyboard is in it, from cell to cell', async () => {
+    // (jsdom has no :focus-visible: here every focus is the keyboard's.)
+    const matches = Element.prototype.matches
+    const visible = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, query: string) {
+      return query === ':focus-visible' || matches.call(this, query)
+    })
+    const { rerender } = render(<Shown conversations={chats} board={before} />)
+    const was = names()
+    // (By Tab, as a keyboard comes in: past the search and the choices over the comb.)
+    const first = within(comb()).getByRole('button', { name: /^a\b/ })
+    for (let at = 0; at < 9 && document.activeElement !== first; at++) await userEvent.tab()
+    expect(first).toHaveFocus()
+    rerender(<Shown conversations={chats} board={after} />)
+    expect(names()).toEqual(was)
+    await userEvent.keyboard('{ArrowRight}')
+    expect(within(comb()).getByRole('button', { name: /^b\b/ })).toHaveFocus()
+    expect(names()).toEqual(was)
+    await userEvent.tab()
+    expect(names()).toEqual(['c', 'b', 'New chat'])
+    visible.mockRestore()
+  })
+
+  test('a finger holds nothing; a window that is left or resized lets go', () => {
+    const { rerender } = render(<Shown conversations={chats} board={before} />)
+    fireEvent.pointerEnter(comb(), { pointerType: 'touch' })
+    fireEvent.pointerMove(comb(), { pointerType: 'touch' })
+    rerender(<Shown conversations={chats} board={after} />)
+    expect(names()).toEqual(['c', 'b', 'New chat'])
+    for (const left of ['blur', 'resize']) {
+      fireEvent.pointerMove(comb(), { pointerType: 'mouse' })
+      rerender(<Shown conversations={chats} board={before} />)
+      expect(names()).toEqual(['c', 'b', 'New chat'])
+      fireEvent(window, new Event(left))
+      expect(names()).toEqual(['a', 'b', 'New chat'])
+      rerender(<Shown conversations={chats} board={after} />)
+    }
+  })
+})
+
+test('while chats are selected, those of the comb have rows too: all that are done are ticked, and an archived one that waits is brought back', async () => {
+  const onArchive = vi.fn().mockResolvedValue(undefined)
+  render(
+    <Shown
+      conversations={[chat('a'), chat('b'), away('gone')]}
+      board={board(done('a', true), done('b'), waits('gone'))}
+      onArchive={onArchive}
+      onDelete={async () => ({ deleted: [], refused: [] })}
+    />,
+  )
+  expect(listedNames()).toEqual(['b'])
+  await press('Select')
+  expect(listedNames()).toEqual(['gone', 'a', 'b'])
+  // (No Archive of a row's own beside its box.)
+  expect(screen.queryByRole('button', { name: /^(Una|A)rchive (a|b|gone)$/ })).toBeNull()
+  await press('2 done')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
+  await press('Archive selected (2)')
+  expect(onArchive.mock.calls.sort()).toEqual([
+    ['a', true],
+    ['b', true],
+  ])
+  onArchive.mockClear()
+  await press('All')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select gone' }))
+  await press('Unarchive selected (1)')
+  expect(onArchive.mock.calls).toEqual([['gone', false]])
+  await press('Cancel')
+  expect(listedNames()).toEqual(['b'])
+})
+
+test('a ticked archived chat is not acted on once Archived is folded: only what is on screen is deleted', async () => {
+  const onDelete = vi.fn()
+  render(<Shown conversations={[chat('a'), away('old')]} board={board(done('a'), done('old'))} onDelete={onDelete} />)
+  await press('Select')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select old' }))
+  expect(screen.getByRole('button', { name: 'Delete selected (1)' })).toBeEnabled()
+  await press('Archived')
+  expect(screen.getByRole('button', { name: 'Delete selected (0)' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Unarchive selected (0)' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select all shown' }))
+  expect(screen.getByRole('button', { name: 'Archive selected (1)' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Delete selected (0)' })).toBeDisabled()
+  expect(onDelete).not.toHaveBeenCalled()
+})
+
+test('a chat the Board names and the list does not know has the list read again, once for each', () => {
+  const onRefresh = vi.fn(async () => {})
+  const page = (...ids: string[]) => (
+    <Shown conversations={[chat('a')]} board={board(done('a'), ...ids.map(waits))} onRefresh={onRefresh} />
+  )
+  const { rerender } = render(page())
+  expect(onRefresh).not.toHaveBeenCalled()
+  rerender(page('new'))
+  expect(onRefresh).toHaveBeenCalledTimes(1)
+  rerender(page('new'))
+  expect(onRefresh).toHaveBeenCalledTimes(1)
+  rerender(page('new', 'newer'))
+  expect(onRefresh).toHaveBeenCalledTimes(2)
+})
+
+test('under All projects a folder has its heading and Project page also where none of its chats is under it', async () => {
+  const onProjectPage = vi.fn()
+  render(
+    <Shown
+      conversations={[chat('here', 'p'), chat('asks', 'q'), away('old', 'r')]}
+      projects={[folder('p', 'shop'), folder('q', 'game'), folder('r', 'attic')]}
+      board={board(done('here'), waits('asks'), done('old'))}
+      currentId="here"
+      onProjectPage={onProjectPage}
+    />,
+  )
+  const heading = (name: string) => screen.getByRole('button', { name }).closest('h3')!
+  expect(heading('shop')).toHaveTextContent(/^shop 1 chat$/)
+  // (No number: "0 chats" would be wrong.)
+  expect(heading('game')).toHaveTextContent(/^game$/)
+  await press('Project page of game')
+  await press('Project page of attic')
+  expect(onProjectPage.mock.calls).toEqual([['asks'], ['old']])
+  await press('game')
+  expect(screen.getByText('Its chats are above, or archived.')).toBeInTheDocument()
+  // Looked for, only what has it.
+  await userEvent.type(search(), 'here')
+  expect(screen.queryByRole('button', { name: 'game' })).toBeNull()
+})
+
+test('those that wait and have no cell are the first of the list, in a group of their own; "N more" clears what hides them', async () => {
+  // (jsdom has no width: the comb is drawn 1120 wide, four rows.)
+  const ids = many(60)
+  const old = (id: string, at: number) => ({
+    ...chat(id, 'p'),
+    created_at: new Date(Date.UTC(2026, 9, 1) - at * 86_400_000).toISOString(),
+  })
+  render(
+    <Shown
+      conversations={[chat('fresh', 'p'), ...ids.map(old)]}
+      projects={[folder('p', 'shop')]}
+      board={board(done('fresh'), ...ids.map(waits))}
+    />,
+  )
+  const drawn = comb().querySelectorAll('.chat-cell-yours').length
+  const group = screen.getByRole('region', { name: 'Waiting for you' })
+  expect(within(group).getAllByRole('listitem')).toHaveLength(60 - drawn)
+  expect(within(group).getAllByRole('listitem')[0]).toHaveTextContent('Waits for your word · shop')
+  expect(listedNames()[0]).toBe(`w${drawn}`)
+  expect(listedNames().at(-1)).toBe('fresh')
+  await press('1 done')
+  await userEvent.type(search(), 'fresh')
+  expect(listedNames()).toEqual(['fresh'])
+  await press(`${60 - drawn} more in the list below`)
+  expect(search()).toHaveValue('')
+  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  expect(listedNames()).toHaveLength(61 - drawn)
+  expect(screen.getByRole('group', { name: 'The other chats' })).toHaveFocus()
+})
+
+test('the comb is as wide as it is on the screen: on a phone six of sixty have a cell', () => {
+  const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(246)
+  render(<Shown conversations={many(60).map(id => chat(id))} board={board(...many(60).map(waits))} />)
+  expect(cells()).toHaveLength(8)
+  expect(cells()[6]).toBe('54 more in the list below')
+  width.mockRestore()
+})
+
+test('a chat at work that has no cell is in sight: its folder is open', () => {
+  const ids = many(60)
+  render(
+    <Shown
+      conversations={[chat('here', 'p'), chat('idle', 'r'), ...ids.map(id => chat(id, 'q'))]}
+      projects={[folder('p', 'shop'), folder('q', 'game'), folder('r', 'attic')]}
+      board={board(done('here'), ...ids.map(id => onBoard(id, { turn: boardTurn(`r-${id}`, 'running', null) })))}
+      currentId="here"
+    />,
+  )
+  expect(screen.getByRole('button', { name: 'game' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: 'attic' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('a folder closed in one search is open in the next, and as it was with none', async () => {
+  render(<Shown conversations={[chat('aa', 'p'), chat('bb', 'p')]} projects={[folder('p', 'shop')]} />)
+  await userEvent.type(search(), 'aa')
+  await press('shop')
+  expect(listedNames()).toEqual([])
+  await userEvent.clear(search())
+  expect(listedNames()).toHaveLength(2)
+  await userEvent.type(search(), 'bb')
+  expect(listedNames()).toEqual(['bb'])
+})
+
+test('the way to Work is there only while a chat waits', () => {
+  const { rerender } = render(<Shown conversations={[chat('a')]} board={board(done('a', true))} onReady={() => {}} />)
+  expect(screen.queryByRole('button', { name: 'Go to Work' })).toBeNull()
+  rerender(<Shown conversations={[chat('a')]} board={board(waits('a'))} onReady={() => {}} />)
+  expect(screen.getByRole('button', { name: 'Go to Work' })).toBeInTheDocument()
 })

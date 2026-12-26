@@ -40,6 +40,24 @@ for (const theme of ['light', 'dark'] as const)
     await expect(comb.getByRole('button', { name: new RegExp(done) })).toHaveCount(0)
     expect((await list.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
+    // Under the mouse no cell moves: a chat that gets an answer meanwhile has its cell once the mouse has left.
+    const fresh = comb.getByRole('button', { name: /^New chat in/ })
+    await fresh.hover()
+    const spot = await fresh.boundingBox()
+    const sent = { headers: OWN, data: { content: 'hello' } }
+    expect((await page.request.post(`/api/conversations/${doneId}/messages`, sent)).ok()).toBe(true)
+    await expect(row).toContainText('Done · not seen', { timeout: 20_000 })
+    expect(await fresh.boundingBox()).toEqual(spot)
+    await list.getByRole('heading', { name: 'Chats', exact: true }).hover()
+    const ended = comb.getByRole('button', { name: new RegExp(`^${done}`) })
+    await expect(ended).toContainText('Done, not seen')
+    await expect(row).toHaveCount(0)
+    // (Opened, it is seen: a row again.)
+    await ended.click()
+    await expect(page.getByRole('banner').getByText(done, { exact: true })).toBeVisible()
+    await rail(page, 'Chats').click()
+    await expect(row).toContainText('Done')
+
     // The filter, by keyboard: the next stops after the comb, whose cells are one stop.
     await cell.focus()
     await page.keyboard.press('Tab')

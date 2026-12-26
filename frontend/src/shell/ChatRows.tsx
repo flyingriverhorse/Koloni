@@ -26,6 +26,8 @@ export interface RowsProps {
   /** Those ticked, while chats are selected; null: no boxes. */
   picked: string[] | null
   onPick: (id: string, picked: boolean) => void
+  /** Its folder, on a row that does not stand under it. */
+  folderOf?: (c: ListedConversation) => string
 }
 
 /** A chat's row: its cell, its name and marks, one line of how it stands, when; Archive over its end. */
@@ -77,6 +79,7 @@ function Row({ c, archived, ...props }: RowsProps & { c: ListedConversation; arc
             <span className="conv-row-said">
               <span className={`conv-is-${said[0]}`}>{said[1]}</span>
               {said[2] && ` · ${said[2]}`}
+              {props.folderOf && ` · ${props.folderOf(c)}`}
             </span>
           )}
         </span>
@@ -156,7 +159,7 @@ export function Fold({
             {icon}
             {name}
           </button>{' '}
-          <span className="muted conv-folder-count">{count(size, 'chat')}</span>
+          {size > 0 && <span className="muted conv-folder-count">{count(size, 'chat')}</span>}
         </h3>
         {aside}
       </div>

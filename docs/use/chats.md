@@ -19,16 +19,20 @@ A chat has a cell while it needs you or you have not seen how it ended. What nee
 |---|---|---|
 | Honey rim | waits for you: a question, a file change, a plan, finished work… | you answer |
 | Honey, full | is at work, with who works | its answer ends |
-| Red-orange rim | got stuck and you have not opened it since: its last answer failed or was interrupted, or its To-do task is blocked | you open it |
+| Red-orange rim | is stuck, and its last answer ended since you last opened it: the answer failed or was interrupted, or the chat's To-do task is blocked | you open it |
 | Green rim | finished and you have not opened it since | you open it |
 
 Its row is then in the list, also when it is still stuck: the row says so. A chat stands in one place only, never in both.
+A To-do task that is marked blocked while no new answer ended shows on the chat's row, not in the comb.
+
+While the mouse or the keyboard is in the comb, no cell moves: what a chat does shows in its cell, and new chats and the
+order come when you leave it.
 
 - The sentence over the comb counts it: "2 chats wait for you. 1 is at work." With nothing in it, it says "All quiet."
 - **Go to Work** is there while a chat waits for you.
 - Point at a cell for the chat's whole name and state. **open now** marks the chat you are in.
-- With more chats than the comb has room for, its last cell says how many more there are. They are in the list; click it to go
-  there.
+- With more chats than the comb has room for, a cell says how many more there are. They are in the list, those that wait for
+  you first, under **Waiting for you**. Click the cell to go there; it also clears the search and the filter.
 - The dashed cell **New chat** starts a chat in the open chat's folder.
 
 ## The list
@@ -46,11 +50,13 @@ To find a chat:
 - **Search by name** looks at the names of the chats. Rows that do not match go; cells that do not match fade and stay where
   they are.
 - **The filter** under the comb counts the chats by how they stand: "1 waits for you", "2 stuck", "12 done". Click one to see
-  only those, and again, or **All**, to see every chat.
+  only those, and again, or **All**, to see every chat. The numbers go with the search. Archived chats are not counted, but
+  the filter finds them too.
 - **Last activity** or **Name** sorts the list. By last activity it is under **Today**, **Last 7 days** and **Older**.
 
 **Project page** opens the [Project page](project-page.md) over the list. Under **All projects** it is at each folder's
-heading; for another folder it opens one of its chats first.
+heading; for another folder it opens one of its chats first. A folder keeps its heading when all its chats are in the comb or
+archived.
 
 A row may also carry a mark: its To-do task's state, **changes kept**, **1 report waits** (an agent's report reaches the
 next answer once you write there), or **Full access** ([the level](permissions.md#full-access)). A chat in the comb has them
@@ -82,7 +88,7 @@ A chat whose state KOLONİ has not read has no cell and no line.
 
 ## Starting a chat
 
-- **New chat** starts a chat in the open chat's folder.
+- **New chat** starts a chat in the open chat's folder. On a phone it is the dashed cell of the comb.
 - **From a GitHub issue…** starts a chat with the issue attached
   ([Starting from a GitHub issue](workspace.md#starting-from-a-github-issue)).
 
@@ -90,7 +96,8 @@ A chat whose state KOLONİ has not read has no cell and no line.
 
 **Archive** puts a chat away, and **Unarchive** brings it back. The button is at the end of a chat's row when you point at the
 row; on a touch screen it is always there. To archive several, press **Select**, tick them, or **Select all**, and press
-**Archive selected**. **Cancel** ends it. Archived chats stand last in the list, folded under **Archived**. An archived chat
-that waits for you or is at work still has its cell.
+**Archive selected** or **Unarchive selected**. While you select, the chats of the comb have a row too, so you can tick them.
+**Cancel** ends it. Archived chats stand last in the list, folded under **Archived**. An archived chat that waits for you or
+is at work still has its cell; use **Select** to bring it back.
 
 Only archived chats can be deleted. **Delete selected** asks first: "This cannot be undone in KOLONİ."
