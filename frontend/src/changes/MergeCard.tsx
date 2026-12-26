@@ -520,6 +520,7 @@ export function MergeCard({ merge, name: given, unfinished = false, onDecide }: 
       // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
       approve={approve}
       others={approve ? others : []}
+      waits={branch ? JSON.stringify([branch.conflicts, branch.dirty, branch.note]) : undefined}
       reject="Discard"
       sure={nowhereElse(merge) ? `Discard ${name}'s work? It is nowhere else, and cannot be brought back.` : undefined}
       onDecide={decision =>
