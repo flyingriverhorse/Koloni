@@ -73,7 +73,9 @@ replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/pro
 `past`, or as many as `?past=` asks for, and `past_total`.
 
 **Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
-offered for the Project notes there, and drops their table.
+offered for the Project notes there, and drops their table. 0253 gives the Researcher, Planner, Docs writer and Accessibility
+reviewer their new words, adds **Read pages** to the Dependency keeper, and moves the Data analyst to Data and the
+Performance engineer to Build. It leaves alone what you changed: your words, the tools you ticked off, the category you picked.
 
 **An approved plan leaves a file in your project** now, in `.koloni/plans/`, and an approved design in `.koloni/specs/`. If you do not want
 them in git, add those two folders to your `.gitignore` ([the document](../use/plan-first.md#the-document)).

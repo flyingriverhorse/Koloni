@@ -11,9 +11,9 @@ depends on how the provider is paid. Press **Save limits** to keep a change.
 
 ## A CLI on a subscription
 
-**Step down a tier at [ ] % of the plan**: once this much of the plan is used, agents picked by tier run one tier lower.
-Give a whole number from 50 to 100, or leave it empty for never. A role that always runs on one tier, or on one model, is
-never stepped down.
+**Step down a tier at [ ] % of the plan**: once this much of the plan is used, agents picked by tier run one tier lower, and
+the Orchestrator, which names a model itself, is told that you want it so. Give a whole number from 50 to 100, or leave it
+empty for never. A role that always runs on one tier, or on one model, is never stepped down.
 
 ![Codex's Limits tab: Step down a tier at 80 % of the plan, saved, and Save limits](../images/cli-limits.png)
 
@@ -31,7 +31,7 @@ at 20% left. With the honey under it, the jar says "Picks go one tier lower".
 Past a dollar limit:
 
 - a new message whose Orchestrator runs on this provider asks you first,
-- a model picked by tier moves to the next one of its tier, and
+- a model picked by tier, or by the Orchestrator itself, moves to the next one of its tier, and
 - no sub-agent is opened here.
 
 The tab says so when it cannot keep a limit, for example because your prices are in more than one currency.

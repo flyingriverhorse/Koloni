@@ -99,6 +99,6 @@ def test_a_provider_from_before_is_shown_clean_in_the_guide_and_chosen_by_that_n
     )
     entries = guide([row])
     assert entries[0].name == "Fa st"
-    assert '- "Fa st" (OpenAI-compatible server, API).' in describe(entries)
+    assert '- "Fa st" (OpenAI-compatible server, API, paid per token).' in describe(entries)
     entry, model = choose(entries, "fa  st", None)
     assert (entry.provider_id, model) == ("p", "m")

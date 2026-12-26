@@ -17,6 +17,7 @@ from app.agent import chat_candidates
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
 from app.agent.words import (
     ANSWER_TOOLS,
+    runs_commands,
 )
 from app.db.models import (
     Agent,
@@ -158,7 +159,12 @@ class MemoryMixin:
                         *(
                             (
                                 koloni.instructions(project.root_path, ctx.part),
-                                project_map.told(ctx.part, self._map_now(ctx), chat=ctx.depth == 0),
+                                project_map.told(
+                                    ctx.part,
+                                    self._map_now(ctx),
+                                    runs_commands(ctx.model, ctx.tools),
+                                    chat=ctx.depth == 0,
+                                ),
                             )
                             if ctx.part
                             else ()

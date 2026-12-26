@@ -420,7 +420,7 @@ class DiscussionsMixin:
                 topic,
                 ctx.depth + 1,
                 status="waiting",
-                instructions=role.instructions,
+                instructions=role.instructions or role.description,
                 parent_role=ctx.role,
                 provider_name=provider_name,
                 model=model,

@@ -400,7 +400,7 @@ test('a role’s model part says where it runs now, then its sections; a new rol
   await userEvent.click(screen.getByRole('button', { name: /^Summarizer/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
   expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
-    'Runs on Claude Code · haiku, thinking Low, up to High — the first balanced model of your team guide, where the Orchestrator names no tier. It would not run there now: Claude Code does not run with the model "haiku" here',
+    'Runs on Claude Code · haiku, thinking Low, up to High — the first balanced model of your team guide, where the Orchestrator names no model. It would not run there now: Claude Code does not run with the model "haiku" here',
   )
   // 0.1.0-ui: the whole form, the same as a new role's, opened at its model
   expect(
