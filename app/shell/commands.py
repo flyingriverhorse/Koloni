@@ -4727,10 +4727,18 @@ _PEM = re.compile(
 # `"password": "..."`, `api_key: ...` - of MIN_SECRET characters or more (`max_tokens = 4096`
 # is no secret). The name starts only where a word starts, at most 64 characters each side:
 # an unbounded `[\w.-]*` tried again from every character took hours on a long line of output.
-_ASSIGNED = re.compile(
+_TO_A_SECRET = (
     r"""((?<![\w.-])["']?[\w.-]{0,64}?(?:password|passwd|pwd|secret|token|api[_-]?key"""
     r"""|access[_-]?key|private[_-]?key|credential)[\w.-]{0,64}["']?[ \t]*[:=][ \t]*["']?)"""
-    r"""[^\s"'`,;]{8,}""",
+)
+_ASSIGNED = re.compile(_TO_A_SECRET + r"""[^\s"'`,;]{8,}""", re.IGNORECASE)
+# The same in a text people write and read, where such a line is mostly prose or code (`token:
+# os.environ["X"]`, `password: Optional[str]`): only a value that looks like the secret itself, 12
+# characters or more in one run, letters and digits both, with no `.`, `(` or `[` in it.
+# shortcut: a password of words alone, or with one of those signs, stays unless KOLONİ knows it.
+ASSIGNED_LITERAL = re.compile(
+    _TO_A_SECRET + r"""(?=[^\s"'`,;.(\[]{0,200}\d)(?=[^\s"'`,;.(\[]{0,200}[a-z])"""
+    r"""[^\s"'`,;.(\[]{12,}+(?![(\[]|\.\w)""",
     re.IGNORECASE,
 )
 # ...but not a variable whose name ends in one of these: it names a place or a kind, and
@@ -4863,10 +4871,12 @@ class OutputMask:
     """Hides secrets in a command's output before it is shown, kept or given to the model:
     the values it is handed (`spellings_of`), the secrets KOLONİ knows (`raw.hidden`), and
     secrets known by their shape. Line by line: half a line waits for the rest of it, so a
-    secret cut between two chunks is hidden too."""
+    secret cut between two chunks is hidden too. `assigned`: which values given to a secret's name
+    are hidden."""
 
-    def __init__(self, secrets: Iterable[str]):
+    def __init__(self, secrets: Iterable[str], assigned: re.Pattern[str] = _ASSIGNED):
         self._secrets = spellings_of(secrets)
+        self._assigned = assigned
         self._held = ""
 
     def hide(self, text: str) -> str:
@@ -4875,7 +4885,7 @@ class OutputMask:
         text = _TOKENS.sub(raw.HIDDEN, text)
         text = _BEARER.sub(rf"\g<1>{raw.HIDDEN}", text)
         text = _PEM.sub(rf"\g<1>\n{raw.HIDDEN}\n\g<2>", text)
-        text = _ASSIGNED.sub(rf"\g<1>{raw.HIDDEN}", text)
+        text = self._assigned.sub(rf"\g<1>{raw.HIDDEN}", text)
         return _ADDRESS_PASSWORD.sub(rf"\g<1>{raw.HIDDEN}\g<2>", text)
 
     def feed(self, chunk: str) -> str:

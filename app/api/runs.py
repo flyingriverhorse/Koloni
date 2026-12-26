@@ -239,15 +239,16 @@ async def approve_plan(
         path, line = await asyncio.to_thread(
             plan_document.written, root, plan, name, bool(design), runner.given_spellings()
         )
-        try:  # (a second click, a Reject or a message may have come meanwhile)
+    try:
+        if root:  # (a second click, a Reject or a message may have come meanwhile)
             run, conversation = _may_approve(session, run_id, body)
-        except HTTPException:
-            if path:
-                with contextlib.suppress(Refused):
-                    await asyncio.to_thread(plan_document.take_back, root, path)
-            raise
-    work, message = start_work(session, run, plan, str(Path(root) / path) if path else None)
-    session.commit()
+        work, message = start_work(session, run, plan, str(Path(root) / path) if path else None)
+        session.commit()
+    except Exception:
+        if path:  # (no work started: no document of it stays)
+            with contextlib.suppress(Refused, OSError):
+                await asyncio.to_thread(plan_document.take_back, root, path)
+        raise
     bus = request.app.state.bus
     bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     bus.emit(run.conversation_id, work.id, "run.started", run_out(work))

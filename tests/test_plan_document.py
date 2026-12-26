@@ -13,6 +13,7 @@ import pytest
 from app.agent import plan_document
 from app.agent.plan_document import ADDED, LEFT_OUT, as_document, stem
 from app.agent.words import APPROVED, APPROVED_DESIGN, approved_work
+from app.api import runs
 from app.workspace import koloni
 from app.workspace.views import Refused
 from tests.test_agree_first import CARD, PLAN, said_by
@@ -54,21 +55,25 @@ def lines_of(snap, role="koloni"):
 def test_the_heads_are_the_ones_the_page_writes():
     page = Path(__file__).parents[1] / "frontend" / "src" / "chat" / "planText.ts"
     source = page.read_text(encoding="utf-8")
-    assert f"'{LEFT_OUT}'" in source and f"'{ADDED}'" in source
+    end = "the user left them out:"
+    assert f"'{end}'" in source and [f"'{one}'" in source for one in ADDED] == [True]
+    for head in LEFT_OUT:
+        assert f"`{head.replace(end, '${LEFT_OUT}')}`" in source
 
 
-def test_steps_are_boxes_one_left_out_is_struck_and_the_users_lines_are_theirs():
+@pytest.mark.parametrize("left_out", LEFT_OUT)
+def test_steps_are_boxes_one_left_out_is_struck_and_the_users_lines_are_theirs(left_out):
     approved = (
         "Karanlık bir sayfanız olacak.\n\n1. **Renkler** — koyu\n2. Bir düğme\n   (üstte)\n3) Dene\n\n"
-        f"Do not do these steps - {LEFT_OUT}\n- 2. Bir düğme\n\n"
-        f"{ADDED}\n- telefona da bak\n\n"
+        f"{left_out}\n- 2. Bir düğme\n\n"
+        f"{ADDED[0]}\n- telefona da bak\n\n"
         "## Details\n\n1. theme.ts\n2. app.ts"
     )
     assert as_document(approved) == (
         "Karanlık bir sayfanız olacak.\n\n- [ ] 1. **Renkler** — koyu\n- ~~2. Bir düğme~~\n"
         "   (üstte)\n- [ ] 3) Dene\n\n"
-        f"Do not do these steps - {LEFT_OUT}\n- 2. Bir düğme\n\n"
-        f"{ADDED}\n- [ ] telefona da bak\n\n"
+        f"{left_out}\n- 2. Bir düğme\n\n"
+        f"{ADDED[0]}\n- [ ] telefona da bak\n\n"
         "## Details\n\n1. theme.ts\n2. app.ts"
     )
 
@@ -82,6 +87,11 @@ def test_steps_are_boxes_one_left_out_is_struck_and_the_users_lines_are_theirs()
             "- [ ] Step 1: Add it\nwhy\n- [ ] Step 2 — Try",
         ),
         ("```\n1. code\n```\n1. a\r\n2. b", "```\n1. code\n```\n- [ ] 1. a\n- [ ] 2. b"),
+        # (the model's own line that ends as the page's head does strikes nothing)
+        (
+            "1. a\n2. b\n\nKept, though the user left them out:\n- 2. b",
+            "- [ ] 1. a\n- [ ] 2. b\n\nKept, though the user left them out:\n- 2. b",
+        ),
         # (two lists are no one list of steps, and nothing says which is: as they were written)
         ("1. a\n2. b\n\nor\n\n1. c", "1. a\n2. b\n\nor\n\n1. c"),
         ("- a\n- b", "- a\n- b"),
@@ -152,14 +162,14 @@ def test_a_design_is_asked_on_the_card_and_kept_with_its_steps(make_client, wait
     assert not (project_dir / ".koloni").exists()
     # (the chat's choice changed meanwhile: it was approved as a design all the same)
     assert switch(client, cid, "off").status_code == 200
-    told = f"{PLAN}\n\nDo not do these steps - {LEFT_OUT}\n- 2. Test it\n\n{ADDED}\n- a button too"
+    told = f"{PLAN}\n\n{LEFT_OUT[0]}\n- 2. Test it\n\n{ADDED[0]}\n- a button too"
     assert switch(client, cid, "spec").status_code == 200
     work = approve(client, asked, text=told)
     snap = wait_run(client, cid, work)
     ((name, kept),) = documents(project_dir).items()
     assert name == "specs/DAY-csv-disa-aktarim.md"
     assert kept.startswith("- [ ] 1. Add the export\n- ~~2. Test it~~\n")
-    assert kept.endswith(f"{ADDED}\n- [ ] a button too\n")
+    assert kept.endswith(f"{ADDED[0]}\n- [ ] a button too\n")
     (sent,) = [
         m["content"] for m in snap["messages"] if m["run_id"] == work and m["role"] == "user"
     ]
@@ -232,6 +242,61 @@ def test_a_secret_in_it_is_masked_and_the_work_gets_the_plan_as_it_was(
     ((name, kept),) = documents(project_dir).items()
     assert key not in kept and "3. Use ***" in kept
     assert "a1b2" not in name
+
+
+@pytest.mark.parametrize(
+    ("line", "kept"),
+    [
+        ("Read the token: os.environ['GITHUB_TOKEN']", None),
+        ("password: Optional[str]", None),
+        ("secret = hashlib.sha256(x)", None),
+        ("api_key=settings.api_key", None),
+        ("token: refreshToken rotation", None),
+        ("API_KEY=abcd1234efgh5678", "API_KEY=***"),
+        ("Set API_KEY=abcd1234efgh5678.", "Set API_KEY=***."),
+        ("token:config.API_KEY=abcd1234efgh5678", "token:config.API_KEY=***"),
+        ('"password": "hunter2hunter2"', '"password": "***"'),
+        ("redis://u:pw@h/0", "redis://u:***@h/0"),
+        ("ghp_" + "a1" * 18, "***"),
+    ],
+)
+def test_a_literal_secret_is_hidden_and_code_that_names_one_stays(project_dir, line, kept):
+    path = plan_document.write(str(project_dir), f"1. {line}", "a", False, [])
+    said = (project_dir / path).read_text(encoding="utf-8")
+    assert said == f"- [ ] 1. {kept or line}\n"
+
+
+def test_a_work_that_could_not_start_leaves_no_document(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    client, _model = make_client([text(PLAN), text("Done.")])
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+
+    def broken(*_args):
+        assert documents(project_dir)
+        raise RuntimeError("no turn")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(runs, "start_work", broken)
+        with pytest.raises(RuntimeError, match="no turn"):
+            client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN)
+    assert not (project_dir / ".koloni").exists()
+    wait_run(client, cid, approve(client, run_id))  # (still proposed: approved again)
+    assert len(documents(project_dir)) == 1
+
+
+def test_a_disk_that_fails_stops_no_work(make_client, wait_run, project_dir, monkeypatch):
+    client, _model = make_client([text(PLAN), text("Done.")])
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+
+    def fails(*_args):
+        raise OSError(5, "Input/output error", str(project_dir))
+
+    monkeypatch.setattr(koloni, "write_new", fails)
+    snap = wait_run(client, cid, approve(client, run_id))
+    (line,) = lines_of(snap)
+    assert line.endswith("its work goes on: Input/output error")
+    assert snap["runs"][-1]["status"] == "completed"
 
 
 @pytest.mark.parametrize("way", ["link", "file"])

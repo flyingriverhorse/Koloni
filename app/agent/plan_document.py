@@ -11,15 +11,18 @@ from collections.abc import Iterable
 from datetime import date
 
 from app.judge import whole
-from app.shell.commands import OutputMask
+from app.shell.commands import ASSIGNED_LITERAL, OutputMask
 from app.toolbox.tools_at_work import DETAILS
 from app.workspace import koloni
 from app.workspace.views import Refused
 
 # The heads the page puts over the steps the user left out and the lines they added (`chosenPlan`,
 # frontend/src/chat/planText.ts; tests/test_plan_document.py holds the two together).
-LEFT_OUT = "the user left them out:"
-ADDED = "The user added, in their own words:"
+LEFT_OUT = (
+    "Do not do these steps - the user left them out:",
+    "Do not do these steps, nor what the details say of them - the user left them out:",
+)
+ADDED = ("The user added, in their own words:",)
 # A step's line, as its box on the card is read (`NUMBERED`, `STEP_HEADING` there): its number.
 _STEP = re.compile(
     r"(?:\*\*)?(?:step +)?(\d{1,2})[.):] +\S"
@@ -33,15 +36,11 @@ WRITTEN = "The approved {what} is in the project: {path}"
 NOT_WRITTEN = "The approved {what} was not written into the project, and its work goes on: {why}"
 
 
-def _under(lines: list[str], head: str) -> list[int]:
-    """Where the "- " lines right under each line that ends with `head` are."""
+def _under(lines: list[str], heads: tuple[str, ...]) -> list[int]:
+    """Where the "- " lines right under each line that is one of `heads` are."""
     found: list[int] = []
     for at, line in enumerate(lines):
-        if (
-            at
-            and line.startswith("- ")
-            and (found[-1:] == [at - 1] or lines[at - 1].endswith(head))
-        ):
+        if at and line.startswith("- ") and (found[-1:] == [at - 1] or lines[at - 1] in heads):
             found.append(at)
     return found
 
@@ -87,9 +86,10 @@ def stem(said: str) -> str:
 
 def write(root: str, text: str, name: str, design: bool, secrets: Iterable[str]) -> str:
     """The approved `text` as a new document, named by the day and `name`; its path in the project.
-    Secrets - `secrets`, those KOLONİ knows, those known by their shape - are masked in both.
+    Secrets - `secrets`, those KOLONİ knows, those known by their shape - are masked in both; code
+    and prose that only name one stay (`ASSIGNED_LITERAL`).
     Refused where it cannot be written (`koloni.write_new`)."""
-    mask = OutputMask(secrets)
+    mask = OutputMask(secrets, ASSIGNED_LITERAL)
     name = re.sub(r"\A/(plan|spec)\s", "", name, flags=re.IGNORECASE)  # (a message's command)
     named = stem(mask.hide(name)) or ("design" if design else "plan")
     day = date.today().isoformat()  # (by this machine's clock, as the user's files are dated)
@@ -105,8 +105,9 @@ def written(
     what = "design" if design else "plan"
     try:
         path = write(root, text, name, design, secrets)
-    except Refused as refused:
-        return None, NOT_WRITTEN.format(what=what, why=refused)
+    except (Refused, OSError) as failed:  # (an OSError's own message names the user's folders)
+        why = failed if isinstance(failed, Refused) else failed.strerror or type(failed).__name__
+        return None, NOT_WRITTEN.format(what=what, why=why)
     return path, WRITTEN.format(what=what, path=path)
 
 
