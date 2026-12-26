@@ -52,6 +52,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Chat**: with **Plan first** and `/candidates`, a candidate on an API or a local model is told once, with its task, that it only writes a plan. Before, that note came again after everything it read, as if just said, and it could go round without an end ([docs](use/candidates.md#with-plan-first-on-the-candidates-write-plans)).
 - **Chat**: `/candidates` and `/evolve` start their candidates with every model. What you asked for is now told to the Orchestrator with your message, and again when a next round is due. Before, it stood only in the description of a tool, which Claude Code loads late: a small model did the work alone, and the chat said "Candidates were not opened in this answer" ([docs](use/candidates.md)).
 - **CLIs**: with many providers or models set up, an Orchestrator on Claude Code (**Native** or **Session**) sees all of them. Before, Claude Code cut the list of models an agent can be opened with at 4096 characters, so it did not see the last ones - in one trial with four providers, GitHub Copilot was missing whole.
 - **Chat**: a candidate with no score says why. The chat names the reason, such as a number that is not from 0 to 100, the time limit, a command that could not start, or KOLONİ's judge refusing the measure command as risky. Before, all of these read "the measure did not run" ([docs](use/candidates.md#what-happens)).

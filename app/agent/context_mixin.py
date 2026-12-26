@@ -1616,7 +1616,8 @@ class ContextMixin:
     def _history_nudged(
         self: "AgentRunner", ctx: Ctx, answered: Sequence[Row], rows: Sequence[Message]
     ) -> dict[str | None, list[str]]:
-        """What is said after each message (its id; None: at the end)."""
+        """What is said after each message (its id; None: before this agent's first
+        answer, at the end while it has none)."""
         # What KOLONİ told it after an answer that was no end, where it was told.
         nudged: dict[str | None, list[str]] = {}
         for at, words in self._nudges.get(ctx.agent_id, ()):
@@ -1663,6 +1664,12 @@ class ContextMixin:
             messages.extend({"role": "user", "content": words} for words in nudged.pop(before, ()))
             if turn_before not in (None, row.run_id) and (said := records.get(turn_before)):  # pyrefly: ignore[bad-argument-type]  # (None tested first)
                 messages.append(_Record(role="user", content=said))
+            if (row.agent_id, row.role) == (ctx.agent_id, "assistant"):
+                # (Told before its first answer: left at the end, it would be the newest word at
+                # every step.)
+                messages.extend(
+                    {"role": "user", "content": words} for words in nudged.pop(None, ())
+                )
             before, turn_before = row.id, row.run_id
             made = calls.get(row.id, [])
             self._history_take_up(h, row.agent_id)
@@ -1901,7 +1908,7 @@ class ContextMixin:
             }
         if turn_before not in (None, ctx.run_id) and (said := records.get(turn_before)):  # pyrefly: ignore[bad-argument-type]  # (None tested first)
             messages.append(_Record(role="user", content=said))
-        # (After its last message, or - one it never wrote - at the end.)
+        # (After its last message, or - before its first answer - at the end.)
         messages.extend(
             {"role": "user", "content": words} for told in nudged.values() for words in told
         )

@@ -1574,7 +1574,7 @@ class AgentRunner(
                 else set()
             )
             # (Where it is told it is not on it: after where it stopped - one opened from an
-            # earlier turn has no message of its own yet, and `_nudge` would put it last.)
+            # earlier turn has no message of its own yet for `_nudge` to put it after.)
             at = session.scalar(
                 select(Message.id)
                 .where(Message.agent_id == earlier, Message.role == "assistant")
