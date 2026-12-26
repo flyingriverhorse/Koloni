@@ -163,6 +163,7 @@ class MemoryMixin:
                                     ctx.part,
                                     self._map_now(ctx),
                                     runs_commands(ctx.model, ctx.tools),
+                                    chat=ctx.depth == 0,
                                 ),
                             )
                             if ctx.part
