@@ -217,10 +217,13 @@ test('an older request a report wakes does not take the line from a newer one at
   expect(pinnedSteps(two)!.steps).toHaveLength(2)
 })
 
-test('a later list of one step does not take the request’s list away', () => {
+test('K66: the newest list is the request’s: a later one of one step takes the older away, with its rows', () => {
   const state = chat('running', [DONE, NOW, NEXT])
-  const { lists } = stepLists({ ...state, toolCalls: [...state.toolCalls, plan('p9', 'r', [NOW])] })
-  expect([...lists.values()].map(list => list.steps.length)).toEqual([3])
+  const later = { ...state, toolCalls: [...state.toolCalls, plan('p9', 'r', [NOW])] }
+  const { calls, lists } = stepLists(later)
+  expect(lists.size).toBe(0)
+  expect(calls.map(call => call.id)).toEqual(['c'])
+  expect(pinnedSteps(later)).toBeUndefined()
 })
 
 test('Tab goes from the line into its open list', async () => {

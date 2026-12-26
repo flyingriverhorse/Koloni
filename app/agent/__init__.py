@@ -1012,6 +1012,10 @@ class AgentRunner(
         self._saving: dict[str, set[asyncio.Future]] = {}
         # The kept copies (by merge id) a decision is being carried out on right now.
         self._deciding: set[str] = set()
+        # merge id -> when its card was last looked at again, or is to be (`look_again`): one look
+        # at a time, so that a project's way in held by another is a merge's.
+        self._card_looks: dict[str, float] = {}
+        self._card_looking = asyncio.Lock()
         # merge id -> the wait of a live card on the user's word (`card_closed`). shortcut: since
         # K3b-2 no card is waited on (a turn's card is a kept one): always empty; it goes with
         # `card_closed`'s waits.

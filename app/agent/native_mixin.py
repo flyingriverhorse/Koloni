@@ -20,6 +20,7 @@ from app.agent.cards import (
     _hands_back,
     _needs_its_tools,
     _sandboxed,
+    own_links,
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
@@ -506,7 +507,7 @@ class NativeMixin:
                 transcript.on_text,
                 partial(self._observe, ctx, transcript, watch),
                 withheld=withheld,
-                linked=tuple(str(real) for real in copy.links.values()) if copy else (),
+                linked=own_links(copy) if copy else (),
                 # (Not in a copy: what the copy's agent writes there goes straight in.)
                 # shortcut: what Codex writes in them is not on record (no look covers
                 # them, no diff, no revert); watch them as the project is if that matters.

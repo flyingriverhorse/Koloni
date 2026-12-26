@@ -122,7 +122,8 @@ work, and who is at work and since when. Click the line for the whole list. Clic
 - **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
 - **Who is at work** comes from KOLONİ's record. The record does not say which step an agent is at, so no name stands beside
   a step in the list. While nobody is at work, as when a question waits for you, the ring stands still.
-- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date.
+- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. A new list
+  takes the older one's place; a list of one step is not shown.
 - **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
   done". A step the Orchestrator left open reads "not ticked", and the line "4 of 5 steps ticked": it may have
   been done all the same. KOLONİ never ticks one itself. "Stopped" stands before it if the answer failed or you stopped it.
@@ -228,8 +229,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
     - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where
       the work is drawn to the right, one step before it.
-    - What an agent noted, shared or remembered stands on a card right beside its box - where the work is drawn to the
-      right, at the end of its row -, joined by a short line. On a narrow canvas it stands under the box, so that more agents
+    - What an agent noted, shared or remembered stands on a card right beside its box, joined by a short line. Where the
+      work is drawn to the right, it is at the end of its row, or under the box if another box follows in that row. On a narrow canvas it stands under the box, so that more agents
       fit side by side, and shows what was noted when you point at it. No line of the work runs behind it.
     - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.

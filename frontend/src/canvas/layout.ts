@@ -927,14 +927,17 @@ function cardBeside(
   }
 }
 
-// An agent's: right of all of it, one under the other. (One whose box is not drawn: there, with no line.)
+// An agent's: right of all of it, one under the other. (One whose box is not drawn: there, with no line.) Where a box
+// stands in the way of its line, under its agent if there is room (K46: at the row's end it was taken for another's).
+// shortcut: with an agent close under it too it stands at the row's end with no line; make room there if that is met.
 function agentCards({ positions, top, taken, boxesBut, put, lineOf, rectOf, draw }: Cards, cards: GraphNode[]) {
   const x = Math.max(...[...boxesBut(), ...taken].map(b => b.x + b.width)) + COL_GAP
   let floor = top
+  const feet = new Map<string, number>() // (of the last card under each agent)
   for (const card of cards) {
     const line = lineOf(card)
     const from = line && positions[line.source] ? rectOf(line.source) : null
-    const { door } = blockSize(card.data as SharedData)
+    const { door, height } = blockSize(card.data as SharedData)
     const across =
       from &&
       requestLine(
@@ -943,6 +946,16 @@ function agentCards({ positions, top, taken, boxesBut, put, lineOf, rectOf, draw
         [...boxesBut(line!.source), ...taken],
         0,
       )
+    if (from && !across) {
+      const foot = feet.get(line!.source) ?? from.y + from.height
+      const under = { x: from.x, y: foot + CARD_STEP, width: CARD_W, height }
+      if (![...boxesBut(), ...taken].some(b => overlaps(under, b))) {
+        put(card, under)
+        feet.set(line!.source, under.y + height)
+        draw(line!.id, { x1: from.x + CARD_GAP, y1: foot, x2: from.x + CARD_GAP, y2: under.y }, line!.source)
+        continue
+      }
+    }
     const spot = put(card, { x, y: across ? across.y1 - door : Math.max(floor, from?.y ?? top) })
     if (across) draw(line!.id, { ...across, x2: spot.x }, line!.source)
     floor = spot.y + spot.height + CARD_GAP

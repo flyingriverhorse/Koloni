@@ -1041,6 +1041,40 @@ def test_a_native_lead_that_opens_a_native_sub_agent_stays_in_the_project(
     assert snap["merges"] == [] and worktrees(project_dir) == []  # (nothing waits)
 
 
+def test_a_native_claude_is_opened_only_to_package_folders_and_kept_code_not_where_a_link_leads(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+):
+    """G4: with the project's `.venv` a link an agent made to `src`, that folder - the project's own
+    code - was opened to a sub-agent's Claude Code."""
+    (project_dir / "src").mkdir()
+    copies._link(project_dir / ".venv", project_dir / "src")
+    kept = project_dir / ".koloni" / "knowledge" / "t" / "code"
+    trap = project_dir / ".koloni" / "knowledge" / "u"
+    for folder in (project_dir / "node_modules", kept, trap):
+        folder.mkdir(parents=True)
+        (folder / "a.js").write_text("dep", encoding="utf-8")
+    copies._link(trap / "code", project_dir / "src")
+    # (a link to real packages is laid out so by hand, a worktree's: open)
+    venv, packages = project_dir / "envs" / "py312", project_dir / "deps" / "node_modules"
+    for folder in (venv, packages, project_dir / "web", project_dir / "old"):
+        folder.mkdir(parents=True)
+    (venv / "pyvenv.cfg").write_text("home = x", encoding="utf-8")
+    copies._link(project_dir / "web" / ".venv", venv)
+    copies._link(project_dir / "web" / "node_modules", packages)
+    copies._link(project_dir / "old" / "node_modules", project_dir / "src")
+    client, provider, _ = claude_app([{"say": "Done."}], default_steps=LEAD)
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
+    argv = claude_app.record()["argv"]
+    given = {argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"}
+    ours = (project_dir / "node_modules", kept, venv, packages)
+    assert given == {str(one.resolve()) for one in ours}
+
+
 # --- how each CLI is started --------------------------------------------------------------
 
 

@@ -91,7 +91,7 @@ def speaking_prompt(topic: str, others: list[str], said: str, number: int, most:
     )
 
 
-# How what a member keeps begins: it holds the user's words too, so it is never scanned.
+# How what a member keeps begins: it holds the user's words too, so KOLONİ's own is not scanned.
 MEMORY_HEAD = 'The discussion "'
 
 

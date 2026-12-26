@@ -451,6 +451,12 @@ textarea {
 
 /* Very narrow, the name and its % alone: the bar is kept at no width, as gone it would run the two together. */
 @media (max-width: 600px) {
+  /* (K31: the project, its git, the chat's name and its turns go past a phone's edge on one line.) */
+  .topbar-title {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
   .plan-use-meter {
     gap: 2px;
   }
@@ -610,9 +616,10 @@ ul.banner-why {
 }
 
 /* Open, the chat is a column as wide as the user left it (ChatPanel writes --chat-open-w): 340px
-   at least, at most 60% of the stage and 760px (0.1.4). The windows beside it follow --chat-w. */
+   at least - all of a stage narrower than that (K47: it was cut at the right) -, at most 60% of the stage and 760px
+   (0.1.4). The windows beside it follow --chat-w. */
 .stage:has(> .chat:not(.chat-closed)) {
-  --chat-w: clamp(340px, var(--chat-open-w, 420px), min(60%, 760px));
+  --chat-w: clamp(min(340px, 100%), var(--chat-open-w, 420px), min(60%, 760px));
 }
 
 .empty {

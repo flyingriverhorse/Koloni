@@ -112,3 +112,44 @@ test('a chat read before its project was left is kept, and shown again as it was
   expect(reads()).toEqual([])
   expect(chats()).toEqual(['p1', 'p2', 'q1'])
 })
+
+test('K67: they are read three at a time, so a chat clicked meanwhile is not read after them all', async () => {
+  const { letGo, reads } = waitingInTwoProjects()
+  const row = useApp.getState().everywhere!.conversations[0]
+  const ids = Array.from({ length: 8 }, (_, n) => `p${n}`)
+  const conversations = ids.map(id => ({ ...row, conversation_id: id }))
+  useApp.setState({ everywhere: { ...useApp.getState().everywhere!, conversations }, projectId: 'p' })
+  const loading = useApp.getState().loadReadyChats()
+  void useApp.getState().loadReadyChats() // (the Board read again meanwhile asks for none twice, nor for more at once)
+  const asked = [reads()]
+  while (asked.flat().length < 8) {
+    letGo()
+    await vi.waitFor(() => expect((asked[asked.length] = reads()).length).toBeGreaterThan(0))
+  }
+  letGo()
+  await loading
+  expect(Math.max(...asked.map(some => some.length))).toBeLessThanOrEqual(3)
+  expect(asked.flat().sort()).toEqual(ids.map(id => `/api/conversations/${id}?turns=1`))
+  expect(chats()).toEqual(ids)
+})
+
+test('one still in line when its project is left is not read, and is once the project is shown again', async () => {
+  const { letGo, reads } = waitingInTwoProjects()
+  const row = useApp.getState().everywhere!.conversations[0]
+  const conversations = ['p0', 'p1', 'p2', 'p3'].map(id => ({ ...row, conversation_id: id }))
+  useApp.setState({ everywhere: { ...useApp.getState().everywhere!, conversations }, projectId: 'p' })
+  const first = useApp.getState().loadReadyChats()
+  expect(reads()).toHaveLength(3)
+  useApp.setState({ projectId: 'q' })
+  letGo()
+  await first
+  expect(reads()).toEqual([])
+  useApp.setState({ projectId: 'p' })
+  const again = useApp.getState().loadReadyChats()
+  expect(reads()).toHaveLength(3) // (none of the first three landed either)
+  letGo()
+  await vi.waitFor(() => expect(reads()).toEqual(['/api/conversations/p3?turns=1']))
+  letGo()
+  await again
+  expect(chats()).toEqual(['p0', 'p1', 'p2', 'p3'])
+})

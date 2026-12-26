@@ -16,22 +16,60 @@ export interface Near {
   text: string
 }
 
-/** The windows used to NEAR_AT% or more now; one whose share is not known, or is stale, never is. */
-export const nearOf = (limits: Limits): Window[] =>
-  limits.windows.filter(w => !w.stale && w.used_percent !== null && w.used_percent >= NEAR_AT)
+/** What is left of a share used, in whole percents: 0 only once all of it is used - 6 of 1,500 left are 1%. */
+export const leftOf = (used: number) => (used >= 100 ? 0 : Math.max(1, 100 - Math.round(used)))
+
+/**
+ * What is left of a window at `at`, in whole percents (`leftOf`); null where that is not
+ * known: not said, reset since it was read, or read longer ago than the window lasts - a day, where its length is not
+ * known (as llm/limits.py `plan_used`).
+ */
+export function leftNow(w: Window, limits: Limits, at: number): number | null {
+  const read = w.read_at ?? limits.read_at
+  if (limits.unknown || w.stale || w.used_percent === null || !read) return null
+  if (at - Date.parse(read) >= (w.minutes ?? 1440) * 60000) return null
+  return leftOf(w.used_percent)
+}
+
+/** Why nothing is known now of a window that was read (`leftNow` null). */
+export const darkWords = (w: Window) =>
+  w.stale
+    ? 'Filled again since it was read'
+    : w.used_percent === null
+      ? 'How much is left was not said'
+      : 'Read too long ago to say'
+
+/** The windows used to NEAR_AT% or more now; one of which nothing is known now never is. */
+export const nearOf = (limits: Limits, at = Date.now()): Window[] =>
+  limits.windows.filter(w => leftNow(w, limits, at) !== null && w.used_percent! >= NEAR_AT)
 
 /** A window a plan's step down reads (llm/limits.py `plan_used`): the whole account's - Codex's unnamed ones, Claude
  *  Code's 5 hours and week, Copilot's premium requests or AI credits - not one model's week, agy's groups or Copilot's chat. */
 export const stepsDown = (w: Window) =>
   w.name === null || ['five_hour', 'seven_day', 'premium requests', 'AI credits'].includes(w.name)
 
-/** Where a subscription's picks go a tier lower, as its row on Usage says it: past `at`% of a window that counts. */
-export const stepWords = (used: number, at: number) =>
-  used >= at ? `Past ${at}%: a model picked by tier on it is one tier lower` : `One tier lower from ${at}%`
+/** What the bell's note says of a window near its limit, or at it. */
+export function nearWords(provider: string, w: Window): string {
+  const left = leftOf(w.used_percent!)
+  return `${provider} is ${left ? 'near' : 'at'} its limit: ${left}% left of ${windowName(w)}${w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''}`
+}
 
-/** What the bell's note and Usage say of a window near its limit. */
-export const nearWords = (provider: string, w: Window) =>
-  `${provider} is near its limit: ${Math.round(w.used_percent!)}% of ${windowName(w)} used${w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''}`
+/** A plan's window as Usage names it: "Week", "5 hours", "Fable this week", "AI credits". */
+export function limitName(w: Window): string {
+  const line = windowWords(w)[1]
+  return line === 'This week' ? 'Week' : line === 'Session' ? '5 hours' : line
+}
+
+/** Its name on a jar's label, which holds one short word: "Week", "5 hours", "Credits", "Gemini". */
+export function limitWord(w: Window): string {
+  const name = limitName(w)
+  if (name === 'AI credits') return 'Credits'
+  if (/^(The|Its) /.test(name)) return 'Limit' // (an id's own name, or none)
+  return /^\d/.test(name) ? name : name.split(' ')[0].slice(0, 9)
+}
+
+/** When a window is full again: a day and a time within the week, else its date. */
+export const refills = (iso: string, at: number) => (Date.parse(iso) - at < 6 * 86400000 ? dayAndTime(iso) : day(iso))
 
 // A name in words, as agy names its groups and Copilot its premium requests; not an id like Claude Code's `five_hour`.
 const worded = (name: string | null) => (name && !/^[a-z0-9_]+$/.test(name) ? name : null)
@@ -39,6 +77,7 @@ const worded = (name: string | null) => (name && !/^[a-z0-9_]+$/.test(name) ? na
 /** A window by its length, where that is known; else by the name its CLI gives it. A name in words is said too. */
 export function windowName({ minutes, name }: Window): string {
   if (minutes === 10080) return worded(name) ? `${name} this week` : 'the week'
+  if (minutes && minutes >= 2880 && minutes % 1440 === 0) return `${minutes / 1440} days`
   if (minutes && minutes % 60 === 0) return `${minutes / 60} hours`
   if (minutes) return `${minutes} minutes`
   return worded(name) ?? (name ? `the ${name} window` : 'its window')
@@ -96,45 +135,12 @@ function apiWindow(w: Window, again: string): string {
   return `${w.name} ${w.remaining}${typeof w.limit === 'number' ? `/${w.limit}` : ''} left ${minute ? 'this minute' : 'now'}${w.resets_at ? `, resets ${clock(w.resets_at)}` : ''}`
 }
 
-/** A plan's window by the share of it used, with its reset and when it was read; with its counts where its CLI says
- *  them ("0% of chat requests used (200 of 200 left)", Copilot's getQuota). */
-function planWindow(w: Window, again: string): string {
-  if (w.stale) return `${windowName(w)}: stale — ${again}`
-  const resets = w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''
-  if (w.used_percent === null)
-    return `${windowName(w)}: ${w.resets_at ? `resets ${dayAndTime(w.resets_at)}; ` : ''}how much is used was not said`
-  const counts =
-    typeof w.remaining === 'number' && typeof w.limit === 'number'
-      ? ` (${amount(w.remaining)} of ${amount(w.limit)} left)`
-      : ''
-  // (one the last reading did not name: when it was read itself, B-74)
-  return `${w.used_percent}% of ${windowName(w)} used${counts}${resets}${w.read_at ? `, ${readAgo(w.read_at)}` : ''}`
-}
-
-/** What is known of a plan, in one line. Nothing is made up: what is not known says so. */
-export function limitsLine(limits: Limits): string {
-  // Codex's, before the user has had it read: nothing is started just to show the page.
-  if (limits.unknown === 'not read yet') return 'not read yet — Check now'
-  if (limits.unknown) return `not known — ${limits.unknown}`
-  // A window that has reset since it was read is not shown as it was then - nor as a zero.
+/** What an API last said of itself, in one line: its rate limits, DeepSeek's balance. What is not known says so. */
+export function apiLine(limits: Limits): string {
+  if (limits.unknown) return `not known, ${limits.unknown}`
   const again = limits.source ? 'it says again in its next run' : 'check again'
-  // (An API's window says its counts and no share; a plan's its share - Copilot's its counts beside it.)
-  const windows = limits.windows.map(w =>
-    w.limit === 0
-      ? `${w.name}: ${NONE_ON_PLAN}`
-      : w.used_percent === null && (typeof w.limit === 'number' || typeof w.remaining === 'number')
-        ? apiWindow(w, again)
-        : planWindow(w, again),
-  )
-  const on = onCredits(limits)
-  const credits = on
-    ? [on]
-    : limits.credits?.unlimited
-      ? ['credits unlimited']
-      : limits.credits?.balance
-        ? [`credits ${balance(limits.credits.balance)}`]
-        : []
-  return [...(limits.plan ? [limits.plan] : []), ...windows, ...credits].join(' · ') || 'not known'
+  const balanced = limits.credits?.balance ? [`${balance(limits.credits.balance)} of balance left`] : []
+  return [...limits.windows.map(w => apiWindow(w, again)), ...balanced].join(' · ') || 'not known'
 }
 
 /** How long ago a reading was made; past a week, the day it was. */

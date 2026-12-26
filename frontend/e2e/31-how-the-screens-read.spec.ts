@@ -13,6 +13,7 @@ import {
   shot,
   turnDown,
   answerAsk,
+  usageTable,
 } from './helpers'
 import { FAKE_CLAUDE, FAKE_MCP, MCP_PLAN, MCP_RECORD, PYTHON } from './paths.mjs'
 
@@ -159,7 +160,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   // 8: two pages of words in every size the app has.
   await rail(page, 'Usage').click()
   await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()
-  await expect(page.getByRole('table').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Where it went' })).toBeVisible()
   await snap('8-type-usage')
   await rail(page, 'Memory').click()
   await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
@@ -457,7 +458,7 @@ for (const theme of ['light', 'dark'] as const)
     /** Every piece of text in it - what is folded or behind ⓘ opened first - against what it stands on. */
     const check = async (root: Locator, least: number) => {
       await root
-        .locator('details.more, details.usage-fold')
+        .locator('details.more')
         .evaluateAll(folds => folds.forEach(fold => ((fold as HTMLDetailsElement).open = true)))
       // (Settings' More, 0.1.10: a button over what it folds)
       await root
@@ -623,10 +624,10 @@ for (const theme of ['light', 'dark'] as const)
         await page.setViewportSize({ width: 1440, height: 900 })
       }
       await rail(page, 'Usage').click()
-      const models = page.getByRole('table', { name: 'Usage by provider and model' })
+      const models = await usageTable(page, 'Models')
       await models.getByRole('button', { name: 'Tokens sent' }).click()
       await expect(models.getByRole('columnheader', { name: 'Tokens sent' })).toHaveAttribute('aria-sort', 'descending')
-      await expect(page.locator('.usage-stats').first()).toContainText('Tokens sent')
+      await expect(page.locator('.usage-facts').first()).toContainText('Tokens sent')
       await check(page.locator('.memory-page'), 40)
       await narrow(page.locator('.memory-page'))
       await page.getByRole('button', { name: 'Chats', exact: true }).click()

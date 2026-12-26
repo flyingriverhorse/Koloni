@@ -1737,9 +1737,8 @@ class ContextMixin:
         said = row.content
         if sender in h.run_of and h.run_of[sender] != row.run_id:
             said = web.framed(said, self._framed_as(sender, name))
-        messages.append(
-            {"role": "user", "content": self._from(ctx, row.id, sender, name, relation, said)}
-        )
+        told = self._from(ctx, row.id, sender, name, relation, said, koloni=bool(row.by_koloni))
+        messages.append({"role": "user", "content": told})
 
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""

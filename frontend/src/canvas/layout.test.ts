@@ -859,6 +859,28 @@ test('going right, an answer several woke stands in the row of the first: the no
   expect(Object.keys(lines).sort()).toEqual(['to:w0-1', 'to:w0-2'])
 })
 
+test('going right, the cards of an agent with another box after it stand under it, on a line - at the row’s end they were taken for that one’s', () => {
+  const { nodes, edges } = withCards(chain(1, [{ by: ['s0'] }]), {
+    'shared:s0': 'agent:s0',
+    'output:s0': 'agent:s0',
+    'shared:w0': 'agent:w0',
+  })
+  const { positions: pos, sizes, lines } = layoutGraph(nodes, edges, 'right')
+  expect(pos['agent:w0'].y).toBe(pos['agent:s0'].y)
+  const foot = (id: string) => pos[id].y + (sizes[id]?.height ?? NODE_H)
+  for (const [card, over] of [
+    ['shared:s0', 'agent:s0'],
+    ['output:s0', 'shared:s0'],
+  ]) {
+    expect(pos[card], card).toEqual({ x: pos['agent:s0'].x, y: foot(over) + 14 })
+    const { x1, x2, y1, y2 } = lines[`to:${card}`]
+    expect([x1 - x2, y1, y2], card).toEqual([0, foot(over), pos[card].y])
+  }
+  // The last one's is right of it, as before.
+  expect(pos['shared:w0'].x).toBeGreaterThan(pos['agent:w0'].x + NODE_W)
+  expectSound(nodes)
+})
+
 test('as many abreast as can be read, else as many as draw it largest; a few pixels change nothing', () => {
   const rows = (n: number, width: number, height = 650, now = 5) => {
     const nodes = team(n)

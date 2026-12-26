@@ -8,10 +8,12 @@ from types import SimpleNamespace
 import pytest
 
 from app import git as app_git
+from app.agent import on_top
 from app.agent.merge import prune_commit_sides
 from app.agent.on_top import REPLACED
 from app.agent.take_in_texts import TOP_CANNOT, TOP_IN, TOP_MAY
-from tests.test_chat_flow import text
+from tests.conftest import scaled
+from tests.test_chat_flow import text, until
 from tests.test_claim_scenarios import write
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import branches, changes, snap_of, worktrees
@@ -337,6 +339,58 @@ def test_with_nothing_uncommitted_it_goes_in_the_same_way(make_client, wait_run,
     assert result_of(model_of(client), "t").startswith("PUT IN, with no commit: lines.txt")
     assert lines(project_dir)[1] == "TWO-agent"
     assert merges(snap)[0]["commit"]["state"] == "put_in"
+
+
+def test_a_card_looked_at_again_knows_of_a_commit_made_by_hand(
+    make_client, wait_run, mine, monkeypatch
+):
+    """K60: "Your uncommitted changes are in the way" stood until Merge was pressed."""
+    monkeypatch.setattr(on_top, "LOOK_EVERY", 0.0)
+    client, cid, snap = finished(make_client, wait_run, mine, [text("ok")])
+    (card,) = merges(snap)
+    assert "lines.txt" in card["branch"]["dirty"] and card["branch"]["on_top"] is not None
+    at = f"/api/merges/{card['id']}"
+    assert client.post(f"{at}/look").status_code == 204  # (nothing changed: the card as it was)
+    assert merges(snap_of(client, cid)) == [card]
+    git(mine, "commit", "-q", "-am", "by hand")
+    assert client.post(f"{at}/look").status_code == 204
+    (now,) = merges(snap_of(client, cid))
+    assert now["branch"]["dirty"] == [] and "on_top" not in now["branch"]
+    assert "until you commit yours" not in (now["branch"]["note"] or "")
+    assert now["files"] == card["files"] and now["status"] == "kept"
+    done = client.post(f"{at}/approve", json={})
+    assert done.status_code == 200, done.text
+    # decided since, and no such card
+    assert client.post(f"{at}/look").status_code == 204
+    assert merges(snap_of(client, cid))[0]["status"] == "applied"
+    assert client.post("/api/merges/none/look").status_code == 404
+
+
+def test_a_card_is_looked_at_once_in_a_while_and_not_while_a_merge_runs(
+    make_client, wait_run, mine, monkeypatch
+):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("ok")])
+    (card,) = merges(snap)
+    runner, looks = client.app.state.runner, []
+    kind, real = type(runner), type(runner)._branch_look
+
+    async def counted(self, copy):
+        looks.append(copy)
+        return await real(self, copy)
+
+    monkeypatch.setattr(kind, "_branch_look", counted)
+    at = f"/api/merges/{card['id']}/look"
+    with monkeypatch.context() as merging:
+        merging.setattr(kind, "_way_in", lambda *_: SimpleNamespace(locked=lambda: True))
+        assert client.post(at).status_code == 204 and not looks
+    runner._card_looks.clear()
+    monkeypatch.setattr(on_top, "LOOK_EVERY", scaled(2.0))
+    assert client.post(at).status_code == 204 and len(looks) == 1
+    git(mine, "commit", "-q", "-am", "by hand")
+    # asked for again and again too soon: one look, by itself, as the time is over
+    assert [client.post(at).status_code for _ in range(3)] == [204] * 3
+    assert until(lambda: merges(snap_of(client, cid))[0]["branch"]["dirty"] == [])
+    assert len(looks) == 2
 
 
 def test_undo_refuses_where_a_file_is_not_as_it_was_put_in(make_client, wait_run, mine):

@@ -785,7 +785,7 @@ test("a role's record is a table with its columns in order, its numbers those of
     '1 of 3',
   ])
   // K-model-puan: jobs taken in and turned down, and the middle cost as the Usage page writes one
-  expect([tookIn, turnedDown, cost]).toEqual(['2', '1', '≈ 0.0375 USD'])
+  expect([tookIn, turnedDown, cost]).toEqual(['2', '1', '≈ 0.04 USD'])
   // the same numbers as the record's line of words
   const line = recordLine(ran)
   const [taken, rejected] = changes!.split(' / ')

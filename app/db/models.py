@@ -315,8 +315,9 @@ class Message(NoteMarks, Base):
     # opener that went on (`_comes_later`), by KOLONİ alone - never an agent's words. None else.
     record: Mapped[str | None] = mapped_column(Text, default=None)
     # True where KOLONİ wrote it, though in an agent's name - a request or an answer it hands on
-    # as data (`answers_out`): the page draws KOLONİ's frame of it only so. Set by
-    # KOLONİ alone; None for every other message (one from nobody is KOLONİ's by that alone).
+    # as data (`answers_out`), what a member keeps of a discussion: the page draws KOLONİ's frame
+    # of a request only so. Set by KOLONİ alone; None for every other message (one from nobody is
+    # KOLONİ's by that alone).
     by_koloni: Mapped[bool | None] = mapped_column(default=None)
     # What the user typed of a user message KOLONİ or the page wrote around it (Fix it, an
     # approved plan's work): the request the fix rounds read (`typed_of`; "" none). Else None.

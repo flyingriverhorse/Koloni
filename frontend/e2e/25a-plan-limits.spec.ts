@@ -37,28 +37,31 @@ test('the Usage page says what each CLI says of its plan, and what is not known 
   })
   await openFreshConversation(page)
   await rail(page, 'Usage').click()
-  const limits = page.getByRole('region', { name: 'Plan limits' })
-  const rows = limits.getByRole('table', { name: 'Plan limits by provider' })
+  const limits = page.getByRole('region', { name: 'What is left' })
+  const reading = page.getByRole('region', { name: 'Reading' })
+  /** Presses a plan's jar and gives its reading. */
+  const read = async (name: string) => {
+    if (!(await reading.getByRole('heading', { name, level: 3 }).isVisible()))
+      await limits.getByRole('button', { name: new RegExp(`^${name}\\.`) }).click()
+    await expect(reading.getByRole('heading', { name, level: 3 })).toBeVisible()
+    return reading
+  }
   // Claude Code says its limits only in a run of its own: before one, nothing is known - and it is not asked.
-  await expect(rows.getByRole('row', { name: /^Limits Claude/ })).toContainText('not known — not run yet')
-  // (agy says its plan without a turn: the top bar's look has it read in the background, so its row may say either.)
-  // Opening the page starts nothing: Codex's row says it was not read, and how to have it read.
-  await expect(rows.getByRole('row', { name: /^Limits Codex/ })).toContainText('not read yet — Check now')
+  await expect(limits.getByRole('button', { name: 'Limits Claude. Not read, so no level', exact: true })).toBeVisible()
+  await expect(await read('Limits Claude')).toContainText('Not known: not run yet')
+  // (agy says its plan without a turn: the top bar's look has it read in the background, so its jar may say either.)
+  // Opening the page starts nothing: Codex's reading says it was not read, and how to have it read.
+  await expect(await read('Limits Codex')).toContainText('Not read yet. Check now asks it.')
   expect(afresh).toEqual([])
-  // A model server is not a CLI on a plan: it has no row.
-  await expect(rows.getByRole('row', { name: /^Local/ })).toHaveCount(0)
-  await expect(
-    limits.getByText(/These are the limits of the account the CLI on this machine is signed in to\./),
-  ).toBeVisible()
+  // A model server is not a CLI on a plan: it has no jar.
+  await expect(limits.getByText('Local', { exact: true })).toHaveCount(0)
   await limits.getByRole('button', { name: 'Check now' }).click()
   await expect(limits.getByRole('button', { name: 'Check now' })).toBeEnabled()
   // Only now is anything read afresh - from the app's own page, which the server takes it from.
-  await expect(rows.getByRole('row', { name: /^Limits Codex/ })).toContainText(
-    'not known — the codex command was not found',
-  )
+  await expect(await read('Limits Codex')).toContainText('Not known: the codex command was not found')
   // agy's /quota, from its stand-in (tests/fake_agy_cli.py): a week of its Gemini models, by their name.
-  await expect(rows.getByRole('row', { name: /^Limits agy/ })).toContainText('8% of Gemini Models this week used')
-  await expect(rows.getByRole('row', { name: /^Limits Claude/ })).toContainText('not known — not run yet')
+  await expect(limits.getByRole('button', { name: /^Limits agy\. Gemini Models this week: 92% left/ })).toBeVisible()
+  await expect(await read('Limits Claude')).toContainText('Not known: not run yet')
   expect(afresh.length).toBeGreaterThan(0)
   expect(new Set(afresh)).toEqual(new Set(['POST']))
   await shot(page, '25a-plan-limits')
