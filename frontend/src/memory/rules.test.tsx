@@ -226,6 +226,19 @@ test('a folder’s rules.md that differs from the saved rules is said; the box k
   expect(h.onSaveRules).toHaveBeenCalledWith('You may delete build/.')
 })
 
+test('where the folder’s rules differ, a word is found in the box and in the folder’s text, each at its own place', async () => {
+  const memory = projectMemory({ rules: 'Use tabs.', rules_saved: 'Sign commits.', rules_differ: true })
+  render(<MemoryPage memory={memory} {...handlers()} />)
+  const box = screen.getByLabelText('Search what KOLONİ knows here')
+  await userEvent.type(box, 'sign')
+  await userEvent.click(screen.getByRole('button', { name: '1 in Your rules' }))
+  expect(screen.getByLabelText('Rules')).toHaveFocus()
+  await userEvent.clear(box)
+  await userEvent.type(box, 'tabs')
+  await userEvent.click(screen.getByRole('button', { name: '1 in Your rules' }))
+  expect(screen.getByText('Use tabs.')).toHaveFocus()
+})
+
 test('The hint of Your rules explains how agents and the judge handle an automatically added preference', async () => {
   render(<MemoryPage memory={projectMemory({ unconfirmed: ['Use short sentences.'] })} {...handlers()} />)
   const told = await toRules()

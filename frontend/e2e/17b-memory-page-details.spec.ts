@@ -69,10 +69,9 @@ test('an agent’s sentence corrected is refused beside it when your own are ful
     expect(made.status()).toBe(201)
   }
   await rail(page, 'Memory').click()
-  const row = page
-    .getByRole('list', { name: 'What the project learned' })
-    .getByRole('listitem')
-    .filter({ hasText: 'Orchestrator learned this' })
+  await page.getByRole('list', { name: 'What the project learned' }).getByRole('button', { name: FACT }).click()
+  const row = page.getByRole('region', { name: 'Read' })
+  await expect(row).toContainText('Orchestrator learned this')
   await row.getByRole('button', { name: 'Correct' }).click()
   await row.getByRole('textbox', { name: 'Sentence' }).fill('The service listens on port 8123, everywhere.')
   await row.getByRole('button', { name: 'Save' }).click()
@@ -82,7 +81,7 @@ test('an agent’s sentence corrected is refused beside it when your own are ful
 })
 
 test('the Memory page takes every colour from the theme: its styles name none of their own', () => {
-  const css = ['memory.css', 'comb.css']
+  const css = ['memory.css', 'hive.css']
     .map(file => readFileSync(path.join(REPO_ROOT, 'frontend', 'src', 'theme', file), 'utf8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -132,7 +131,7 @@ test('in the dark theme every text of the Memory page stands out from what it is
     await memory.screenshot({ path: shot })
     await testInfo.attach('the Memory page in the dark theme', { path: shot, contentType: 'image/png' })
 
-    // Each tab, and History in the comb's place.
+    // Each tab, and History in the hive's place.
     const all: ReturnType<typeof contrasts> = await memory.evaluate(contrasts)
     const measured = async (shown: Locator) => {
       await expect(shown).toBeVisible()

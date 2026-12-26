@@ -39,8 +39,8 @@ test('a note made by itself is signed as the summariser’s, with the model that
     'replaced by a newer note of KOLONİ’s summariser',
   )
   render(<MemoryPage memory={projectMemory({ journal: [auto] })} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: auto.text, expanded: false }))
-  expect(screen.getByRole('listitem')).toHaveTextContent('Written byFast · quick')
+  await userEvent.click(within(screen.getByRole('listitem')).getByRole('button'))
+  expect(screen.getByRole('region', { name: 'Read' })).toHaveTextContent('Written byFast · quick')
 })
 
 test('a newer search is never overwritten by an older one’s answer, and the answer is announced', async () => {

@@ -56,7 +56,7 @@ or had turned down, are there too. They keep the day of the offer, so older ones
 **Of an offer you added in part, the lines you left out are gone.** Which ones you had picked was never recorded, so they
 are not in History either. Those you added are in the Project notes as before.
 
-**The Memory page is new.** Facts and notes are one list now, under **Learned**, with a cell for each. Your preferences,
+**The Memory page is new.** Facts and notes are one list now, under **Learned**: a light each in a hive of the project’s folders. Your preferences,
 the project's rules and the Project notes are under **Your rules**; History and Export under **More**. Nothing was lost on
 the way ([Memory](../memory.md#the-page)).
 

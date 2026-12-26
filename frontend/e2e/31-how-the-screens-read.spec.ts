@@ -163,7 +163,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await expect(page.getByRole('region', { name: 'Where it went' })).toBeVisible()
   await snap('8-type-usage')
   await rail(page, 'Memory').click()
-  await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+  await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
   await snap('8-type-memory')
 }
 
@@ -635,7 +635,7 @@ for (const theme of ['light', 'dark'] as const)
       await check(page.locator('.conv-page'), 4)
       await narrow(page.locator('.conv-page'))
       await rail(page, 'Memory').click()
-      await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+      await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
       await check(page.locator('.memory-page'), 15)
       await narrow(page.locator('.memory-page'))
     } finally {
