@@ -31,6 +31,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: **Spec and plan** shows you the design before you say yes. The Orchestrator asks what is open, one question at a time with what it recommends; then the design comes on the card a plan has, **Approve this design?**, with its steps as checkboxes. Write "also add a sound" while it waits, and the card comes again. Before, it wrote files and told you where they were ([docs](use/plan-first.md#spec-and-plan)).
 - **Chat**: what you approve is kept in the project. KOLONİ writes the plan to `.koloni/plans/`, or the design to `.koloni/specs/`, as you approved it, with its steps to tick off; nothing before you approve, and nothing if you reject. The chat says where it is ([docs](use/plan-first.md#the-document)).
 - **Chat**: `/plan` and `/spec` take a job. `/plan add a CSV export` gets a plan for that job alone, and the chat's choice stays as it was; `/spec add a CSV export` turns **Spec and plan** on and starts. Before, such words went as a plain message ([docs](use/plan-first.md)).
+- **API**: a repository's state (`GET /api/projects/{id}/git/state`) has `remote`: "GitHub" where the remote the branch follows is on github.com, else that remote's own name.
 
 ### Changed
 
