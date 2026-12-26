@@ -84,8 +84,9 @@ one that moves nothing.
 
 After 5 minutes without a word or a call, the chat says once: "No answer from Codex · gpt-6-astra for 5 minutes - Stop
 ends the answer." Nothing is stopped, and the answer goes on when the model speaks again. To change the model, press
-**Stop**, pick another in the chat's model picker, and send your message again. A sub-agent has no such line: when its provider fails, it is
-moved to the next model of its tier.
+**Stop**, pick another in the chat's model picker, and send your message again. A sub-agent has no such line:
+when its provider fails before its first word, it moves to the next model of its tier, unless you named its model or
+provider in the chat.
 
 ## A sub-agent that stops unfinished
 

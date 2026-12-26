@@ -11,7 +11,15 @@ from app.toolbox.tools import ToolError, parse_arguments
 
 # The tools whose words the user reads.
 TO_USER = frozenset(
-    {"ask_user", "agree_first", "update_plan", "note_decision", "suggest_preference", "remember"}
+    {
+        "ask_user",
+        "agree_first",
+        "update_plan",
+        "note_decision",
+        "suggest_preference",
+        "note_model",
+        "remember",
+    }
 )
 # A fenced block (one left open runs to the end) or a code span: kept as written.
 _CODE = re.compile(

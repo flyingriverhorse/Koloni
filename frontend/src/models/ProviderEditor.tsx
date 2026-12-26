@@ -279,10 +279,13 @@ export function ProviderEditor({
   const [onlyListed, setOnlyListed] = useState(start.onlyListed)
   // How many a catalogue fill left out, while what it proposed is not saved yet (null: no such proposal).
   const [leftOut, setLeftOut] = useState<number | null>(null)
+  // (A note is sent only where it was changed here: the chat may have written one since, `note_model`.)
+  const sameNote = (row: GuideRow) =>
+    provider?.models.some(m => m.name === row.name && (m.note ?? '') === row.note.trim())
   const listedOf = (list: GuideRow[]): ListedModel[] =>
     list.map(row => ({
       name: row.name,
-      note: row.note.trim() || null,
+      ...(!sameNote(row) && { note: row.note.trim() || null }),
       tier: row.tier,
       agents: row.agents,
       ...(row.enabled !== undefined && { enabled: row.enabled }),

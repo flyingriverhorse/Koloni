@@ -43,5 +43,5 @@ jobs:
           python-version: '3.12'
       - name: Build and check the guide
         run: |
-          pip install "zensical==0.0.74"
+          pip install "zensical==0.1.7"
           python scripts/check_docs.py

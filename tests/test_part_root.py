@@ -107,6 +107,20 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
     assert "as folder to spawn_agent" in model.calls[0][0]["content"]
 
 
+@pytest.mark.usefixtures("map_ready")
+def test_a_part_agent_whose_role_runs_no_commands_is_told_of_none(make_client, wait_run, tmp_path):
+    root = two_parts(tmp_path / "repo")
+    opens = step(call("spawn_agent", {"role": "Planner", "task": "plan it", "folder": "core"}, "s"))
+    client, model, cid, run_id = setup(
+        make_client, root, {"Lead": [opens, text("done")], "Planner": [text("a plan")]}
+    )
+    wait_run(client, cid, run_id, timeout=LONG)
+    told = system(model, "Planner")
+    assert 'You work in the project\'s part "core/"; its test command is ' in told
+    assert 'Paths in your tools are from the project root (as "core/x.py").' in told
+    assert "run_command" not in told.split("You work in the project's part")[1]
+
+
 def test_a_folder_that_is_not_a_part_is_refused_with_why(make_client, wait_run, tmp_path):
     root = two_parts(tmp_path / "repo")
     _link(root / "core", root / "link")
@@ -195,6 +209,9 @@ def test_the_chats_part_is_the_leads_and_its_sub_agents_unless_the_lead_says(
     assert CORE_RULES in model.calls[0][0]["content"]
     assert CORE_RULES in system(model, "Coder") and CORE_RULES not in system(model, "Coder 2")
     assert "You work in the project's part" not in system(model, "Coder 2")
+    # (that the user chose it is said to the chat's Orchestrator alone)
+    chosen = "The user set this chat to one part of the project: what they ask for goes there"
+    assert chosen in model.calls[0][0]["content"] and chosen not in system(model, "Coder")
     # Another folder for the chat: its part was of the other one's map.
     other = client.post("/api/projects", json={"root_path": str(root / "web")}).json()["id"]
     moved = client.patch(url, json={"project_id": other}, headers=OWN)
