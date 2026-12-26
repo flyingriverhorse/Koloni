@@ -1,18 +1,22 @@
-import { type ReactNode, useEffect, useState } from 'react'
-import { errorText } from '../api/client'
-import type { RolesHistory } from '../api/types'
+import { type CSSProperties, useCallback, useState } from 'react'
+import type { Category, RecordRow, Role, RolesHistory } from '../api/types'
 import { modelName } from '../shell/modelName'
+import { kindColour } from './chart'
+import { RecordByModel } from './RecordByModel'
+import { RoleFace } from './RoleFace'
+import { useRead } from './useRead'
 
 type Count = RolesHistory['roles'][number]
-type Job = RolesHistory['jobs'][number]
-/** How a job ended, in the boxes' three colours (decision 2): the record's word, said plainly. */
+/** How a job ended, in the bars' three colours: the record's word, said plainly. */
 const ENDED: Record<string, [string, string]> = {
-  completed: ['done', 'tag-ok'],
-  failed: ['failed', 'tag-del'],
-  cancelled: ['stopped', 'tag-del'],
-  interrupted: ['interrupted', 'tag-del'],
+  completed: ['done', 'done'],
+  failed: ['failed', 'failed'],
+  cancelled: ['stopped', 'failed'],
+  interrupted: ['interrupted', 'failed'],
 }
+const ENDS = ['done', 'failed', 'running'] as const
 const total = (one: Count) => one.done + one.failed + one.running
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** Done of those that ended, as a whole per cent; null where none has ended. */
 function donePart(rows: Count[]) {
@@ -21,199 +25,258 @@ function donePart(rows: Count[]) {
   return ended ? Math.round((done / ended) * 100) : null
 }
 
-/** One box (Roles): a bar each, as long as its count beside the box's most, split by how they ended. */
-function Bars({ title, unit, rows, foot }: { title: string; unit: string; rows: Count[]; foot?: string }) {
-  const most = Math.max(1, ...rows.map(total))
+/** One role's bar, as long as its jobs beside the most any had, split by how they ended; pressed, its jobs and record. */
+function Bar({
+  one,
+  most,
+  face,
+  colour,
+  chosen,
+  onPick,
+}: {
+  one: Count
+  most: number
+  face?: Role
+  colour?: string
+  chosen: boolean
+  onPick: () => void
+}) {
+  const part = donePart([one])
   return (
-    <section className="history-box" aria-label={title}>
-      <h3>
-        {title} <span className="muted">· {unit}, and how they ended</span>
-      </h3>
-      {rows.length === 0 && <p className="muted">None in this period.</p>}
-      {rows.map(one => {
-        const part = donePart([one])
-        return (
-          <div key={one.name} className="history-row">
-            <span className="history-name">{one.name}</span>
-            <span className="history-bar" aria-hidden="true">
-              {(['done', 'failed', 'running'] as const).map(
-                end =>
-                  one[end] > 0 && (
-                    <i key={end} className={`history-${end}`} style={{ width: `${(one[end] / most) * 100}%` }} />
-                  ),
-              )}
-            </span>
-            <span className="muted history-n">
-              {total(one)}
-              {part !== null && ` · ${part}%`}
-              <span className="visually-hidden">
-                : {one.done} done, {one.failed} failed or stopped, {one.running} in progress
-              </span>
-            </span>
-          </div>
-        )
-      })}
-      {foot && <p className="muted history-foot">{foot}</p>}
+    <button
+      id={rowId(one.name)}
+      type="button"
+      className="ag-hrow"
+      aria-pressed={chosen}
+      aria-label={`${one.name}: ${plural(total(one), 'job')}, ${one.done} done, ${one.failed} failed or stopped, ${one.running} in progress`}
+      onClick={onPick}
+    >
+      <span className="ag-hrow-name" style={{ '--c': colour ?? 'var(--muted)' } as CSSProperties}>
+        {face && <RoleFace role={face} size={18} />}
+        {one.name}
+      </span>
+      <span className="ag-hbar">
+        {ENDS.map(
+          end =>
+            one[end] > 0 && <i key={end} className={`ag-${end}`} style={{ width: `${(one[end] / most) * 100}%` }} />,
+        )}
+      </span>
+      <span className="muted">
+        {plural(total(one), 'job')}
+        {part !== null && `, ${part}%`}
+      </span>
+    </button>
+  )
+}
+const rowId = (name: string) => `agents-history-${name}`
+
+/** The jobs, newest first: when, which role, in which chat, on which model, how it ended. */
+function Jobs({
+  history,
+  role,
+  onRole,
+  onOpenConversation,
+}: {
+  history: RolesHistory
+  role: string
+  onRole: (name: string) => void
+  onOpenConversation?: (conversationId: string) => void
+}) {
+  const [failed, setFailed] = useState(false)
+  const jobs = history.jobs.filter(
+    job => (!role || job.role_name === role) && (!failed || ENDED[job.status]?.[1] === 'failed'),
+  )
+  return (
+    <section aria-label="Jobs">
+      <div className="ag-jobs-head">
+        <h3>{role ? `Jobs of the ${role}` : 'Jobs'}</h3>
+        {role && (
+          <button type="button" className="link-btn" onClick={() => onRole('')}>
+            Every role
+          </button>
+        )}
+        <label className="choice">
+          <input type="checkbox" checked={failed} onChange={e => setFailed(e.target.checked)} />
+          Failed only
+        </label>
+      </div>
+      {jobs.length === 0 ? (
+        <p className="muted">No job like that in these days.</p>
+      ) : (
+        <div className="tools-table">
+          <table className="usage-table">
+            <thead>
+              <tr>
+                {['When', 'Role', 'Chat', 'Model', 'Ended'].map(one => (
+                  <th key={one} scope="col">
+                    {one}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {jobs.map(job => {
+                const [word, end] = ENDED[job.status] ?? ['in progress', 'running']
+                return (
+                  <tr key={job.id}>
+                    <td className="muted">{new Date(job.created_at).toLocaleString()}</td>
+                    <td>{job.role_name}</td>
+                    <td>
+                      {onOpenConversation ? (
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => onOpenConversation(job.conversation_id)}
+                        >
+                          {job.conversation_title}
+                        </button>
+                      ) : (
+                        job.conversation_title
+                      )}
+                    </td>
+                    <td>{job.model_id ? modelName(job.model_id) : (job.provider_name ?? 'unknown')}</td>
+                    <td className={`ag-end-${end}`}>{word}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {/* shortcut: the newest jobs_limit jobs of the period are listed (the bars count them all); page them if more are wanted. */}
+      {history.jobs.length === history.jobs_limit && (
+        <p className="muted">The newest {history.jobs_limit} jobs are listed; the bars count them all.</p>
+      )}
     </section>
   )
 }
 
-interface Props {
-  /** The record of these days (`/roles/history`). Throws ApiError. */
-  onHistory?: (days: number) => Promise<RolesHistory>
-  onOpenConversation?: (conversationId: string) => void
-  /** A role's own record, model by model (its last 30 days), shown while the list is of that role. */
-  recordOf: (role: string) => ReactNode
-}
-
-/**
- * 0.1.0-ui: the Agents page's History - what the roles did, from the record as it is: totals, a box
- * each with how their work ended, and the jobs, filtered; a job opens its chat. A turn's own Lead is no role's job.
- */
-export function HistoryTab({ onHistory, onOpenConversation, recordOf }: Props) {
-  const [days, setDays] = useState(30)
-  const [read, setRead] = useState<RolesHistory | string | null>(null)
-  const [role, setRole] = useState('')
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let latest = true
-    onHistory?.(days).then(
-      got => latest && setRead(got),
-      err => latest && setRead(errorText(err)),
-    )
-    return () => {
-      latest = false
-    }
-  }, [onHistory, days])
-  const history = typeof read === 'object' ? read : null
-  const jobs = (history?.jobs ?? []).filter(
-    (job: Job) => (!role || job.role_name === role) && (!failed || (job.status in ENDED && job.status !== 'completed')),
-  )
-  const filters: [string, string, string, (v: string) => void, Count[]][] = history
-    ? [['Role', 'Every role', role, setRole, history.roles]]
-    : []
+/** The totals, a bar for each role, and what the bars' colours say. */
+function Totals({
+  history,
+  roles,
+  categories,
+  role,
+  onRole,
+}: Pick<Props, 'roles' | 'categories' | 'role' | 'onRole'> & {
+  history: RolesHistory
+}) {
+  const opened = history.roles.reduce((n, one) => n + total(one), 0)
+  const part = donePart(history.roles)
+  const most = Math.max(1, ...history.roles.map(total))
   return (
-    <div className="history">
-      <div className="history-head">
-        <label htmlFor="history-days" className="muted">
-          Period
-        </label>
-        <select id="history-days" className="input" value={days} onChange={e => setDays(Number(e.target.value))}>
-          <option value={30}>Last 30 days</option>
-          <option value={7}>Last 7 days</option>
-        </select>
-      </div>
-      {typeof read === 'string' && (
-        <p role="alert" className="alert">
-          The history could not be read: {read}
-        </p>
-      )}
-      {read === null && <p className="muted">Reading the record…</p>}
-      {history && (
+    <>
+      <p className="ag-totals">
+        {opened
+          ? `${plural(opened, 'agent')} opened${part === null ? '' : `, ${part}% ended done`}`
+          : 'No agent was opened in these days'}
+      </p>
+      <p className="muted">
+        {opened === 0 && 'What the roles do is kept here: when, in which chat, on which model, and how it ended. '}
+        {history.lead_turns > 0 && `The Orchestrator gave ${plural(history.lead_turns, 'answer')} in the same days.`}
+      </p>
+      {opened > 0 && (
         <>
-          <div className="history-stats">
-            {(
-              [
-                [history.roles.reduce((n, one) => n + total(one), 0), 'agents opened'],
-                [donePart(history.roles) === null ? '–' : `${donePart(history.roles)}%`, 'ended done'],
-              ] as const
-            ).map(([n, label]) => (
-              <div key={label} className="history-stat">
-                <b>{n}</b>
-                <span className="muted">{label}</span>
-              </div>
-            ))}
+          <div role="group" aria-label="Roles by their jobs" className="ag-hrows">
+            {history.roles.map(one => {
+              const its = roles.find(known => known.name === one.name)
+              return (
+                <Bar
+                  key={one.name}
+                  one={one}
+                  most={most}
+                  face={its}
+                  colour={its && kindColour(categories, its.kind)}
+                  chosen={role === one.name}
+                  onPick={() => onRole(role === one.name ? '' : one.name)}
+                />
+              )
+            })}
           </div>
-          <div className="history-boxes">
-            <Bars
-              title="Roles"
-              unit="jobs"
-              rows={history.roles}
-              foot={`${history.lead_turns} ${history.lead_turns === 1 ? 'answer' : 'answers'} by the Orchestrator`}
-            />
-          </div>
-          <p className="muted history-key" aria-hidden="true">
-            <i className="history-done" /> done <i className="history-failed" /> failed or stopped{' '}
-            <i className="history-running" /> in progress
+          <p className="muted ag-hkey" aria-hidden="true">
+            <i className="ag-done" /> done <i className="ag-failed" /> failed or stopped <i className="ag-running" /> in
+            progress
           </p>
-          <section className="history-box history-jobs" aria-label="Jobs">
-            <div className="history-filters">
-              {filters.map(([label, every, value, change, rows]) => (
-                <select
-                  key={label}
-                  className="input"
-                  aria-label={label}
-                  value={value}
-                  onChange={e => change(e.target.value)}
-                >
-                  <option value="">{every}</option>
-                  {rows.map(one => (
-                    <option key={one.name} value={one.name}>
-                      {one.name}
-                    </option>
-                  ))}
-                </select>
-              ))}
-              <label className="choice">
-                <input type="checkbox" checked={failed} onChange={e => setFailed(e.target.checked)} />
-                Failed only
-              </label>
-            </div>
-            {jobs.length === 0 ? (
-              <p className="muted">No job like that in this period.</p>
-            ) : (
-              <div className="tools-table">
-                <table className="usage-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">When</th>
-                      <th scope="col">Role</th>
-                      <th scope="col">Chat</th>
-                      <th scope="col">Model</th>
-                      <th scope="col">Ended</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {jobs.map(job => {
-                      const [word, tag] = ENDED[job.status] ?? ['in progress', '']
-                      return (
-                        <tr key={job.id}>
-                          <td className="muted">{new Date(job.created_at).toLocaleString()}</td>
-                          <td>{job.role_name}</td>
-                          <td>
-                            {onOpenConversation ? (
-                              <button
-                                type="button"
-                                className="link-btn"
-                                onClick={() => onOpenConversation(job.conversation_id)}
-                              >
-                                {job.conversation_title}
-                              </button>
-                            ) : (
-                              job.conversation_title
-                            )}
-                          </td>
-                          <td className="mono">
-                            {job.model_id ? modelName(job.model_id) : (job.provider_name ?? 'unknown')}
-                          </td>
-                          <td>
-                            <span className={`tag ${tag}`}>{word}</span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {/* shortcut: the newest jobs_limit jobs of the period are listed (the boxes count them all); page them if more are wanted. */}
-            {history.jobs.length === history.jobs_limit && (
-              <p className="muted">The newest {history.jobs_limit} jobs of the period.</p>
-            )}
-          </section>
-          {role && recordOf(role)}
         </>
       )}
-    </div>
+    </>
+  )
+}
+
+interface Props {
+  days: number
+  /** The record of these days (`/roles/history`). Throws ApiError. */
+  onHistory?: (days: number) => Promise<RolesHistory>
+  roles: Role[]
+  categories: Category[]
+  /** The role picked, by its name; "" for every one. */
+  role: string
+  onRole: (name: string) => void
+  /** What was measured of the agents that ended in the last 30 days; words where it could not be read. */
+  record: RecordRow[] | string
+  onOpenConversation?: (conversationId: string) => void
+  onOpenRole: (roleId: string) => void
+}
+
+/** What the roles did, from the record as it is: totals, a bar each, the jobs; a role picked, its record by model at the
+ *  right. A turn's own Lead is no role's job. */
+export function HistoryTab(props: Props) {
+  const { days, onHistory, roles, role, onRole, record, onOpenConversation, onOpenRole } = props
+  const [again, setAgain] = useState(0)
+  const ofDays = useCallback(() => onHistory!(days), [onHistory, days])
+  const read = useRead(onHistory && ofDays, again)
+  const history = typeof read === 'string' ? null : read
+  const its = roles.find(one => one.name === role)
+  return (
+    <>
+      <div className="ag-history">
+        {typeof read === 'string' && (
+          <p role="alert" className="alert">
+            The history could not be read: {read}{' '}
+            <button type="button" className="link-btn" onClick={() => setAgain(n => n + 1)}>
+              Read again
+            </button>
+          </p>
+        )}
+        {read === null && <p className="muted">Reading the record…</p>}
+        {history && (
+          <>
+            <Totals {...props} history={history} />
+            {history.jobs.length > 0 && (
+              <Jobs history={history} role={role} onRole={onRole} onOpenConversation={onOpenConversation} />
+            )}
+          </>
+        )}
+      </div>
+      <aside className="ag-read" aria-label="A role’s record" tabIndex={-1}>
+        {role ? (
+          <>
+            <button
+              type="button"
+              className="link-btn ag-back"
+              onClick={() => document.getElementById(rowId(role))?.focus()}
+            >
+              Back to the list
+            </button>
+            <h2>{role}</h2>
+            <RecordByModel role={role} record={record} />
+            {its && (
+              <button type="button" className="btn" onClick={() => onOpenRole(its.id)}>
+                Open the role
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <h2>What they did</h2>
+            <p className="muted">
+              {history?.roles.length
+                ? 'Pick a role to read its record: each model it ran on, how it ended, and what it cost.'
+                : 'Send a message in a chat. When the Orchestrator opens a role, its work comes here.'}
+            </p>
+          </>
+        )}
+      </aside>
+    </>
   )
 }

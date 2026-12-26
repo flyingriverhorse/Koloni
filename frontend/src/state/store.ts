@@ -74,17 +74,18 @@ import type {
   Usage,
   Budget,
   RolesActivity,
+  RoleJobs,
   RolesHistory,
+  ModelWindow,
   BacklogDraft,
   Story,
   TodoTree,
   TodoTreeAdded,
   TodoTreeIn,
 } from '../api/types'
-import type { RoleValues } from '../agents/AgentsPage'
-import type { RoleChange } from '../agents/RolePanel'
+import type { RoleChange, RoleValues } from '../agents/roleValues'
 import type { MemoryActions } from '../memory/memoryActions'
-import type { CategoryActions } from '../agents/RoleLibrary'
+import type { CategoryActions } from '../agents/RoleHive'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { OfferedModels } from '../models/ModelNameInput'
 import type { NewProvider, ProviderChange } from '../models/ModelsPage'
@@ -313,16 +314,19 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Choose this conversation's model (its Orchestrator's). Throws ApiError. */
   setModelChoice(choice: ModelChoice): Promise<void>
   /** Role edits; each throws ApiError with the server's reason. */
-  saveRole(roleId: string, values: RoleValues): Promise<void>
   /** Answers with the role made. */
   createRole(values: RoleValues): Promise<Role>
   deleteRole(roleId: string): Promise<void>
-  resetRole(roleId: string): Promise<void>
-  /** A role's kind or on / off, changed at once. Throws ApiError. */
-  patchRole(roleId: string, change: RoleChange): Promise<void>
+  /** Each answers the role as it is after. */
+  resetRole(roleId: string): Promise<Role>
+  patchRole(roleId: string, change: RoleChange): Promise<Role>
   /** What the Agents page draws from the record, and a role's latest jobs. Each throws ApiError. */
   roleActivity(): Promise<RolesActivity>
   roleHistory(days: number): Promise<RolesHistory>
+  roleJobs(roleId: string): Promise<RoleJobs>
+  /** How much each model reads, and the user's own number for one that says none. Each throws ApiError. */
+  modelWindows(): Promise<ModelWindow[]>
+  sayModelWindow(providerId: string, modelId: string, tokens: number | null): Promise<void>
   /** K-bilgi: the open project's Knowledge page (with every project's knowledge); null until read. */
   knowledge: KnowledgeItem[] | null
   knowledgeError: string | null
@@ -340,7 +344,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** A new expert at once: the role, its knowledge in the open project, the role using it in full. */
   createExpert(role: RoleValues, knowledge: Knowledge): Promise<Role>
   /** A role uses it in full, as a map, or (null) no more; the roles are read again. */
-  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<void>
+  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<Role>
   /** The MCP servers the user connected: read when the Tools page opens. */
   mcpServers: McpServer[]
   loadMcpServers(): Promise<void>
@@ -1233,11 +1237,6 @@ export const useApp = create<AppStore>()((set, get) => {
       if (saved) set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 
-    async saveRole(roleId, values) {
-      await api.patch(`/roles/${roleId}`, values)
-      await get().loadRoles()
-    },
-
     async createRole(values) {
       const made = await api.post<Role>('/roles', values)
       await get().loadRoles()
@@ -1250,17 +1249,23 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async resetRole(roleId) {
-      await api.post(`/roles/${roleId}/reset`)
+      const after = await api.post<Role>(`/roles/${roleId}/reset`)
       await get().loadRoles()
+      return after
     },
 
     async patchRole(roleId, change) {
-      await api.patch(`/roles/${roleId}`, change)
+      const after = await api.patch<Role>(`/roles/${roleId}`, change)
       await get().loadRoles()
+      return after
     },
 
     roleActivity: () => api.get<RolesActivity>('/roles/activity'),
     roleHistory: days => api.get<RolesHistory>(`/roles/history?days=${days}`),
+    roleJobs: roleId => api.get<RoleJobs>(`/roles/${roleId}/jobs`),
+    modelWindows: () => api.get<ModelWindow[]>('/model-windows'),
+    sayModelWindow: (provider_id, model_id, context_window) =>
+      api.put('/model-windows', { provider_id, model_id, context_window }),
 
     knowledge: null,
     knowledgeError: null,
@@ -1310,9 +1315,10 @@ export const useApp = create<AppStore>()((set, get) => {
       return made
     },
     async useKnowledge(knowledgeId, roleId, mode) {
-      if (mode) await api.put(`/knowledge/${knowledgeId}/roles/${roleId}`, { mode })
-      else await api.delete(`/knowledge/${knowledgeId}/roles/${roleId}`)
+      const at = `/knowledge/${knowledgeId}/roles/${roleId}`
+      const after = await (mode ? api.put<Role>(at, { mode }) : api.delete<Role>(at))
       await Promise.all([get().loadKnowledge(), get().loadRoles()])
+      return after
     },
 
     ownCommands: [],

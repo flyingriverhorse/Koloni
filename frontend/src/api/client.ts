@@ -185,7 +185,7 @@ export const api = {
   upload: <T>(path: string, file: Blob) => request<T>('POST', path, file),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
-  delete: (path: string) => request<void>('DELETE', path),
+  delete: <T = void>(path: string) => request<T>('DELETE', path),
 }
 
 /** The message to show a person for any thrown value. */

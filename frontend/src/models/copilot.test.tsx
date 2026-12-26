@@ -229,7 +229,6 @@ const role = (over: Partial<Role>): Role => ({
   max_tokens: null,
   effort: null,
   max_effort: null,
-  context_window: null,
   mcp: [],
   skills: [],
   inside_cli: false,
@@ -249,10 +248,10 @@ test('a role with a model of its own says so on its panel; for the rest the Lead
         role({ id: 'r3', name: 'Planner', provider_id: 'cc', model_id: 'opus' }),
       ]}
       providers={[claude, copilot]}
-      onSave={async () => {}}
-      onCreate={async () => {}}
-      onDelete={async () => {}}
-      onReset={async () => {}}
+      onCreate={vi.fn()}
+      onPatch={vi.fn()}
+      onDelete={vi.fn()}
+      onReset={vi.fn()}
     />,
   )
   for (const [name, rule] of [

@@ -1,42 +1,23 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { Knowledge, KnowledgeItem, KnowledgeState, Role } from '../api/types'
-import { AgentsPage } from './AgentsPage'
+import { open, role as aRole, show } from './testPage'
 
 // K-uzman: an expert is made from the Expert template (only what it knows and its sources). K-bilgi (sample E): a role's
 // Knowledge tab is the project's knowledge, each switched on or off and, when on, Full or Map - the rest is the Knowledge page's.
-const role = (over: Partial<Role>): Role => ({
-  id: 'r1',
-  name: 'Pay expert',
-  description: 'Knows Pay.',
-  instructions: '',
-  tools: ['list_dir', 'read_file', 'search', 'message_agent'],
-  builtin: false,
-  created_by_agent: false,
-  models: null,
-  provider_id: null,
-  model_id: null,
-  tier: null,
-  tier_min: null,
-  tier_max: null,
-  kind: 'plan',
-  enabled: true,
-  pick_from: null,
-  max_tokens: null,
-  effort: null,
-  max_effort: null,
-  context_window: null,
-  mcp: [],
-  skills: [],
-  inside_cli: false,
-  // K-bilgi: the knowledge it uses in full, on the open project's Knowledge page (`items`).
-  knows: [{ knowledge_id: 'k1', mode: 'full', topic: 'Pay', project_id: 'p1' }],
-  created_at: 't',
-  updated_at: 't',
-  ...over,
-})
+const role = (over: Partial<Role>): Role =>
+  aRole({
+    name: 'Pay expert',
+    description: 'Knows Pay.',
+    tools: ['list_dir', 'read_file', 'search', 'message_agent'],
+    builtin: false,
+    kind: 'plan',
+    // K-bilgi: the knowledge it uses in full, on the open project's Knowledge page (`items`).
+    knows: [{ knowledge_id: 'k1', mode: 'full', topic: 'Pay', project_id: 'p1' }],
+    ...over,
+  })
 const PAY: Knowledge = {
   topic: 'Pay',
   sources: ['https://docs.test/pay'],
@@ -77,40 +58,34 @@ const ITEMS: KnowledgeItem[] = [
     state: { ...LEARNED, learned: null, guide: null },
   },
 ]
-const handlers = () => ({
-  onSave: vi.fn().mockResolvedValue(undefined),
-  onCreate: vi.fn().mockResolvedValue(undefined),
-  onDelete: vi.fn().mockResolvedValue(undefined),
-  onReset: vi.fn().mockResolvedValue(undefined),
-})
+/** A knowledge given or taken away, as the server answers it: the role as it is after. */
+const answers = (one: Role) =>
+  vi.fn(async (id: string, _role: string, mode: 'full' | 'map' | null) => ({
+    ...one,
+    knows: mode ? [{ knowledge_id: id, mode, topic: 'Pay', project_id: 'p1' }] : [],
+  }))
 
-async function openTab(one: Role, over: object = {}) {
-  const useKnowledge = vi.fn().mockResolvedValue(undefined)
+async function openTab(one: Role, useKnowledge = answers(one)) {
   const onOpenKnowledge = vi.fn()
-  render(
-    <AgentsPage
-      roles={[one]}
-      projectId="p1"
-      knowledge={ITEMS}
-      knowledgeActions={{ useKnowledge }}
-      onOpenKnowledge={onOpenKnowledge}
-      {...handlers()}
-      {...over}
-    />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${one.name}`) }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
-  return { useKnowledge, onOpenKnowledge }
+  const shown = show([one], {
+    projectId: 'p1',
+    knowledge: ITEMS,
+    knowledgeActions: { useKnowledge },
+    onOpenKnowledge,
+  })
+  await open(one.name, 'Knowledge')
+  return { useKnowledge, onOpenKnowledge, ...shown }
 }
 
 test('the Expert template asks only what it knows and its sources, and makes a role that reads, asks, looks up and learns', async () => {
-  const h = handlers()
   const actions = { createExpert: vi.fn().mockResolvedValue({ id: 'r9' }) }
-  render(<AgentsPage roles={[]} projectId="p1" knowledgeActions={actions} {...h} />)
+  const h = show([], { projectId: 'p1', knowledgeActions: actions })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
   await userEvent.click(screen.getByRole('button', { name: 'An expert' }))
   // decision 4: the form's body is the expert's own; what it may do, said once (k-uzman-kutucuk: its tiles)
-  expect(screen.getByText(/read, ask, look up and learn its knowledge/)).toBeInTheDocument()
+  expect(screen.getByText('It may:').parentElement).toHaveTextContent(
+    /Read files, .*Change that afterwards on its Tools tab\./,
+  )
   expect(screen.queryByLabelText('Instructions')).not.toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Knows'), 'Stripe')
   await userEvent.type(screen.getByLabelText('Sources'), 'https://docs.stripe.com/payments\n\ndocs/stripe.pdf')
@@ -149,7 +124,7 @@ test('a role’s Knowledge tab switches each knowledge of the project on, as a m
   expect(screen.queryByRole('group', { name: 'Pay: how' })).not.toBeInTheDocument()
   await userEvent.click(pay)
   expect(useKnowledge).toHaveBeenCalledWith('k1', 'r1', 'map')
-  expect(await screen.findByText('Pay: Map, saved.')).toHaveAttribute('role', 'status')
+  expect((await screen.findByText('Pay: Map, saved.')).parentElement).toHaveAttribute('role', 'status')
   await userEvent.click(screen.getByRole('button', { name: 'on Knowledge →' }))
   expect(onOpenKnowledge).toHaveBeenCalled()
 })
@@ -172,17 +147,7 @@ test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one;
     tools: ['read_file', 'write_file'],
     knows: [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }],
   })
-  const { unmount } = render(
-    <AgentsPage
-      roles={[writer]}
-      projectId="p1"
-      knowledge={ITEMS}
-      knowledgeActions={{ useKnowledge: vi.fn() }}
-      {...handlers()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: /^Coder/ }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
+  const { unmount } = await openTab(writer)
   const full = within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })
   expect(full).toBeEnabled()
   expect(full).toHaveAttribute('title', 'An expert in it: its guide at each step, up to 12,000 characters')
@@ -194,33 +159,21 @@ test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one;
     knows: [{ knowledge_id: 'k1', mode: 'map', topic: 'Pay', project_id: 'p1' }],
   })
   const refused = vi.fn().mockRejectedValue(new ApiError(409, 'it is learning: try again once it is done'))
-  render(
-    <AgentsPage
-      roles={[builtin]}
-      projectId="p1"
-      knowledge={ITEMS}
-      knowledgeActions={{ useKnowledge: refused }}
-      {...handlers()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: /^Reviewer/ }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
+  await openTab(builtin, refused)
   expect(within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })).toBeEnabled()
   await userEvent.click(screen.getByRole('switch', { name: 'Knowledge MLflow' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('it is learning: try again once it is done')
 })
 
 test('every role has the Knowledge tab; with no folder open it says knowledge is a project’s', async () => {
-  render(<AgentsPage roles={[role({})]} projectId={null} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Pay expert/ }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
+  show([role({})], { projectId: null })
+  await open('Pay expert', 'Knowledge')
   expect(screen.getByText('Open a folder: knowledge is a project’s, added on its Knowledge page.')).toBeInTheDocument()
 })
 
 test('a new expert of a topic to research may search while answering, unless unticked', async () => {
-  const h = handlers()
   const actions = { createExpert: vi.fn().mockResolvedValue({ id: 'r9' }) }
-  render(<AgentsPage roles={[]} projectId="p1" knowledgeActions={actions} {...h} />)
+  show([], { projectId: 'p1', knowledgeActions: actions })
   await userEvent.click(screen.getByRole('button', { name: 'New role' }))
   await userEvent.click(screen.getByRole('button', { name: 'An expert' }))
   expect(screen.getByLabelText(/Agents may search the web/)).not.toBeChecked()

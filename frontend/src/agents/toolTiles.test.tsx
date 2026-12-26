@@ -1,49 +1,24 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { KnowledgeItem, Role, Skill } from '../api/types'
-import { AgentsPage } from './AgentsPage'
+import type { Props } from './AgentsPage'
 import { groupsHere, ROLE_TOOLS, switchedOff } from './roleTools'
+import { role, show } from './testPage'
 
 // Slice 81d: a role's Tools tab is a tile for each tool, grouped; a click turns one on or off and saves at once.
-const coder: Role = {
-  id: 'r1',
+const coder = role({
   name: 'Coder',
   description: 'Writes code',
   instructions: '',
   tools: ['list_dir', 'read_file', 'search', 'run_command', 'assess_task'],
-  builtin: true,
-  created_by_agent: false,
-  models: null,
-  provider_id: null,
-  model_id: null,
-  tier: null,
-  tier_min: null,
-  tier_max: null,
-  kind: 'build',
-  enabled: true,
-  pick_from: null,
-  max_tokens: null,
-  effort: null,
-  max_effort: null,
-  context_window: null,
   mcp: ['github'],
   skills: ['ponytail'],
-  inside_cli: false,
-  knows: [],
-  created_at: 't',
-  updated_at: 't',
-}
-const handlers = () => ({
-  onSave: vi.fn().mockResolvedValue(undefined),
-  onCreate: vi.fn().mockResolvedValue(undefined),
-  onDelete: vi.fn().mockResolvedValue(undefined),
-  onReset: vi.fn().mockResolvedValue(undefined),
 })
-async function open(role: Role, onPatch = vi.fn().mockResolvedValue(undefined)) {
-  render(<AgentsPage roles={[role]} picked={role.id} onPatch={onPatch} {...handlers()} />)
+async function open(one: Role, props: Partial<Props> = {}) {
+  const { onPatch } = show([one], { picked: one.id, ...props })
   await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
-  return onPatch
+  return (props.onPatch as typeof onPatch) ?? onPatch
 }
 const tile = (name: string) => screen.getByRole('button', { name })
 
@@ -81,7 +56,7 @@ test('a click saves the role’s tools at once, with the one changed, and says s
   await userEvent.click(tile('Write files'))
   expect(onPatch).toHaveBeenCalledWith('r1', { tools: [...coder.tools, 'write_file'] })
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'true')
-  expect(await screen.findByText('Write files: on, saved.')).toHaveAttribute('role', 'status')
+  expect((await screen.findByText('Write files: on, saved.')).parentElement).toHaveAttribute('role', 'status')
   await userEvent.click(tile('Run commands'))
   expect(onPatch).toHaveBeenLastCalledWith('r1', {
     tools: ['list_dir', 'read_file', 'search', 'assess_task', 'write_file'],
@@ -90,7 +65,7 @@ test('a click saves the role’s tools at once, with the one changed, and says s
 })
 
 test('a save that fails puts the tile back as saved and says why', async () => {
-  await open(coder, vi.fn().mockRejectedValue({ detail: 'unknown tool: write_file' }))
+  await open(coder, { onPatch: vi.fn().mockRejectedValue({ detail: 'unknown tool: write_file' }) })
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
@@ -129,25 +104,14 @@ test("a built-in Coder's Run commands tile is the user's to untick", async () =>
 })
 
 test('a built-in Coder has an off switch', async () => {
-  render(<AgentsPage roles={[coder]} picked={coder.id} onPatch={vi.fn()} {...handlers()} />)
+  show([coder], { picked: coder.id })
   expect(screen.getAllByRole('switch', { name: 'Coder on' }).length).toBeGreaterThan(0)
 })
 
 test("0.1.0-ui: the role's MCP servers and skills are a list, each opening the Tools page on it; nothing is given here", async () => {
-  const onPatch = vi.fn().mockResolvedValue(undefined)
   const onOpenTools = vi.fn()
   const onOpenSkills = vi.fn()
-  render(
-    <AgentsPage
-      roles={[coder]}
-      picked={coder.id}
-      onPatch={onPatch}
-      onOpenTools={onOpenTools}
-      onOpenSkills={onOpenSkills}
-      {...handlers()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  const onPatch = await open(coder, { onOpenTools, onOpenSkills })
   // no box, no ✕, no "+ add" to give or take one here
   expect(screen.queryByRole('combobox', { name: /MCP server/ })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Take / })).toBeNull()
@@ -171,18 +135,7 @@ test('a server switched off on the Tools page says off on the role, and a skill 
     enabled: true,
     needs: { groups: [], mcp: ['github'], unknown: [], tools: {} },
   } as unknown as Skill
-  render(
-    <AgentsPage
-      roles={[coder]}
-      picked={coder.id}
-      serversOff={['github']}
-      skills={[ponytail]}
-      onOpenTools={vi.fn()}
-      onOpenSkills={vi.fn()}
-      {...handlers()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  await open(coder, { serversOff: ['github'], skills: [ponytail], onOpenTools: vi.fn(), onOpenSkills: vi.fn() })
   expect(screen.getByRole('button', { name: 'github, off, on the Tools page' })).toHaveTextContent('github · off')
   expect(
     screen.getByRole('button', { name: 'ponytail, cannot run here: no MCP server github, on the Tools page' }),
@@ -190,8 +143,7 @@ test('a server switched off on the Tools page says off on the role, and a skill 
 })
 
 test('a role with no server and no skill says none', async () => {
-  render(<AgentsPage roles={[{ ...coder, mcp: [], skills: [] }]} picked={coder.id} onPatch={vi.fn()} {...handlers()} />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  await open({ ...coder, mcp: [], skills: [] })
   expect(screen.getAllByText('none')).toHaveLength(1)
   // with nowhere to open, no way to the Tools page
   expect(screen.queryByRole('button', { name: 'on Tools →' })).toBeNull()
@@ -201,20 +153,13 @@ test('0.1.0-ui: the texts the user named are gone from the Tools and Knowledge t
   const knowledge = [
     { id: 'k1', project_id: 'p1', knowledge: { topic: 'Stripe' }, state: { learned: null } },
   ] as unknown as KnowledgeItem[]
-  render(
-    <AgentsPage
-      roles={[coder]}
-      picked={coder.id}
-      onPatch={vi.fn()}
-      onOpenTools={vi.fn()}
-      onOpenSkills={vi.fn()}
-      projectId="p1"
-      knowledge={knowledge}
-      onOpenKnowledge={vi.fn()}
-      {...handlers()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  await open(coder, {
+    onOpenTools: vi.fn(),
+    onOpenSkills: vi.fn(),
+    projectId: 'p1',
+    knowledge,
+    onOpenKnowledge: vi.fn(),
+  })
   const panel = screen.getByRole('complementary', { name: 'Role Coder' })
   for (const gone of ['+ add a server on Tools', 'A click turns a tool or skill on or off', 'says why'])
     expect(panel).not.toHaveTextContent(gone)
@@ -227,15 +172,7 @@ test('0.1.0-ui: the texts the user named are gone from the Tools and Knowledge t
 })
 
 test('a tool switched off on the Tools page is said to be, and the role keeps it (slice 61)', async () => {
-  render(
-    <AgentsPage
-      roles={[{ ...coder, tools: [...coder.tools, 'web_search'] }]}
-      picked="r1"
-      off={['web_search', 'http_request']}
-      {...handlers()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  await open({ ...coder, tools: [...coder.tools, 'web_search'] }, { off: ['web_search', 'http_request'] })
   expect(tile('Search the web')).toHaveAttribute('aria-pressed', 'true')
   expect(tile('Search the web')).toHaveAccessibleDescription(/off on the Tools page/)
   expect(tile('Search the web')).not.toHaveTextContent('asks you')
@@ -255,8 +192,7 @@ test('the Computer tools have tiles only where KOLONİ can use the computer, and
   expect(off).toContain('web_search')
   expect(off.filter(name => name.startsWith('computer_'))).toHaveLength(9)
 
-  render(<AgentsPage roles={[coder]} picked="r1" groups={none} {...handlers()} />)
-  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  await open(coder, { groups: none })
   expect(screen.queryByRole('button', { name: 'Look at a window' })).toBeNull()
   expect(tile('Read files')).toBeInTheDocument()
 })

@@ -1,20 +1,9 @@
-import { type CSSProperties, type Dispatch, type ReactNode, type SetStateAction, useEffect, useState } from 'react'
-import { api } from '../api/client'
-import {
-  EFFORTS,
-  type Effort,
-  type ModelFacts,
-  type Provider,
-  type Role,
-  type RoleModel,
-  TIERS,
-  type Tier,
-} from '../api/types'
+import { type Dispatch, type ReactNode, type SetStateAction, useState } from 'react'
+import { EFFORTS, type Effort, type Provider, type Role, type RoleModel, TIERS, type Tier } from '../api/types'
 import {
   type LoadFacts,
   levelsKnown,
   type Named,
-  NAMED_WHY,
   namedLevel,
   namedOf,
   sourceOf,
@@ -24,26 +13,28 @@ import {
 } from '../models/levels'
 import { type LoadModels, ModelNameInput, ProviderOptions } from '../models/ModelNameInput'
 import { modelName } from '../shell/modelName'
-import type { RoleValues } from './AgentsPage'
-import { cannotOf, ruleText } from './chart'
-import { Cannot } from './roleParts'
-import type { Part } from './RolePanel'
+import { GUIDE } from '../shell/guide'
+import { Hint } from '../shell/Hint'
+import { Answer, Kept, NumberField } from './Answer'
+import { ruleText } from './chart'
+import { ReadsAnswer, type WindowsProps } from './ReadsAnswer'
+import type { RoleValues } from './roleValues'
 
-// K-rol-model (tasarim/specs/2026-11-06-rol-model-b.md): a role's Model part as question cards, and its read view as
-// a grid of their answers.
+// A role's model as questions, each closed on its answer and opened in place: a role that is there keeps each change at
+// once, a new one with its Create.
 
 type SetValues = (patch: Partial<RoleValues>) => void
 
 /** Which model a role's agents use, as one choice over its fields (slice 81b). */
 export type Uses = 'pick' | 'tier' | 'model' | 'conversation'
-export function usesOf(values: Pick<RoleValues, 'provider_id' | 'tier'>, isLead: boolean): Uses {
+function usesOf(values: Pick<RoleValues, 'provider_id' | 'tier'>, isLead: boolean): Uses {
   if (values.provider_id) return 'model'
   if (values.tier === 'conversation' || (!values.tier && isLead)) return 'conversation'
   return values.tier ? 'tier' : 'pick'
 }
 /** The fields a choice sets: the others' are cleared, so no leftover decides where an agent runs. */
-export const NONE = { provider_id: null, model_id: null, tier: null, tier_min: null, tier_max: null }
-export const USES: Record<Uses, (isLead: boolean, providers: Provider[]) => Partial<RoleValues>> = {
+const NONE = { provider_id: null, model_id: null, tier: null, tier_min: null, tier_max: null }
+const USES: Record<Uses, (isLead: boolean, providers: Provider[]) => Partial<RoleValues>> = {
   pick: () => NONE,
   tier: () => ({ ...NONE, tier: 'balanced' }),
   model: (_lead, providers) => ({ ...NONE, provider_id: providers[0]?.id ?? null }),
@@ -64,34 +55,6 @@ function thinkingShort(effort: Effort | null, most: Effort | null, lead: boolean
   if (lead) return effort ? EFFORTS[effort] : 'Auto'
   if (!effort) return `Auto · up to ${EFFORTS[most ?? AUTO_MOST]}`
   return most ? `${EFFORTS[effort]}, up to ${EFFORTS[most]}` : `Always ${EFFORTS[effort]}`
-}
-
-/** A role's thinking as its read view says it: one line, with a second only where the model or the Lead needs it. */
-function thinkingSaid(
-  effort: Effort | null,
-  most: Effort | null,
-  takes: Takes,
-  lead: boolean,
-  named: Named = false,
-): [string, string?] {
-  if (Array.isArray(takes) && takes.length === 0)
-    return ['The model’s own', `${named ? NAMED_WHY[named] : 'its levels aren’t known'}: none is sent`]
-  if (lead)
-    return effort ? [EFFORTS[effort], 'unless the chat sets a level'] : ['Auto', 'the chat’s level, or the model’s own']
-  return [thinkingShort(effort, most, false)]
-}
-
-/** One question card: its header reachable by keyboard (a <summary>), open while the role is edited. */
-function Card({ title, now, id, children }: { title: string; now: ReactNode; id?: string; children: ReactNode }) {
-  return (
-    <details id={id} className="role-q" open>
-      <summary>
-        <h4>{title}</h4>
-        <span className="role-q-now">{now}</span>
-      </summary>
-      <div className="role-q-body">{children}</div>
-    </details>
-  )
 }
 
 /** What one line under a setting leaves out, folded. */
@@ -136,29 +99,21 @@ function RunsOn({ role, row }: { role: Role; row: RoleModel }) {
   )
 }
 
-export interface CardsProps {
+export interface CardsProps extends WindowsProps {
+  /** The role as it is; null for a new one. */
   role: Role | null
-  /** Where the role was copied from, or itself: its "Only these" list as kept. */
-  from: Role | undefined
   values: RoleValues
   set: SetValues
-  uses: Uses
-  pick: (one: Uses) => void
   isLead: boolean
   providers: Provider[]
   onModels?: LoadModels
   onFacts?: LoadFacts
   runs?: RoleModel
-  /** The levels its saved model takes, and its window as found (see `RoleEditor`). */
+  /** The reasoning levels its model, as saved, takes: see `Takes`. */
   savedTakes?: Takes
-  savedFound?: { window: number | null; from: string } | null
-  windowText: string
-  setWindowText: (text: string) => void
-  contextWindow: number | null | undefined
-  at?: Part
 }
 
-/** The provider and model whose levels and window the cards show: the one picked here, where the role has its own;
+/** The provider and model whose levels the cards show: the one picked here, where the role has its own;
  *  else the one its agents run on now (who uses what, as saved). */
 function factsModel(
   own: Provider | undefined,
@@ -170,18 +125,14 @@ function factsModel(
   return [ran?.id ?? null, runs?.model_id ?? ran?.default_model ?? '']
 }
 
-const foundIn = (facts: ModelFacts | null | undefined) =>
-  facts && { window: facts.context_window, from: facts.context_window ? sourceOf(facts, 'context_window') : '' }
-
-/** What the cards say of its model: its levels and window, as looked up here or as saved. */
-function useCardFacts({ role, values, providers, onFacts, runs, savedTakes, savedFound }: CardsProps) {
+/** What the cards say of its model: its levels, as looked up here or as saved. */
+function useCardFacts({ role, values, providers, onFacts, runs, savedTakes }: CardsProps) {
   const own = onFacts ? providers.find(p => p.id === values.provider_id) : undefined
   const ran = own ? undefined : runs && providers.find(p => p.name === runs.provider_name)
   const which = factsModel(own, ran, values, runs)
   const facts = useModelFacts(onFacts, ...which)
   return {
     takes: own ? takesOf(facts) : savedTakes,
-    found: own ? foundIn(facts) : savedFound,
     levelsFrom: facts?.efforts?.length ? ` Levels ${sourceOf(facts, 'efforts')}.` : '',
     named: own ? namedLevel(facts) : namedOf(runs?.level_named, which[1]),
     // Before its first save nothing is looked up.
@@ -190,13 +141,12 @@ function useCardFacts({ role, values, providers, onFacts, runs, savedTakes, save
   }
 }
 
-/** The Model part of a role's form: where it runs now, then a card for each question. */
+/** Its model, how hard it thinks, how much it reads, who may move it, where it runs, and its safety stop. */
 export function ModelCards(props: CardsProps) {
-  const { role, values, providers, runs } = props
-  const { takes, found, levelsFrom, named, known, retiring } = useCardFacts(props)
+  const { values, providers } = props
+  const { takes, levelsFrom, named, known, retiring } = useCardFacts(props)
   return (
-    <>
-      {role && runs && <RunsOn role={role} row={runs} />}
+    <div className="ag-answers">
       <WhichModel {...props} />
       <ThinkingCard
         lead={props.isLead}
@@ -208,29 +158,25 @@ export function ModelCards(props: CardsProps) {
         named={named}
         retiring={retiring}
       />
-      <WindowCard
-        known={known}
-        found={found}
-        windowText={props.windowText}
-        setWindowText={props.setWindowText}
-        contextWindow={props.contextWindow}
-        at={props.at}
-      />
-      {providers.length > 0 && <PicksCard values={values} set={props.set} from={props.from} providers={providers} />}
-      {/* 89g: not for the Lead - it is opened by no Lead. */}
+      <ReadsAnswer {...props} />
+      {/* (Not for the Lead: nobody opens it, so nobody moves it or runs it inside.) */}
+      {!props.isLead && providers.length > 0 && <PicksCard values={values} set={props.set} providers={providers} />}
       {!props.isLead && <InsideCard values={values} set={props.set} />}
-    </>
+      <StopCard values={values} set={props.set} />
+    </div>
   )
 }
 
 /** Which model: who picks it, then only what that choice needs, and the models tried first. */
-function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: CardsProps) {
+function WhichModel({ role, runs, values, set, isLead, providers, onModels }: CardsProps) {
+  const uses = usesOf(values, isLead)
   // K-rol-model-sirasi: the pair being added to the preferred list - from the team guide, where agents may run.
   const guided = providers.filter(p => p.for_agents && p.enabled !== false)
   const [adding, setAdding] = useState({ provider_id: guided[0]?.id ?? '', model_id: '' })
   return (
-    <Card title="Which model" now={ruleText(values, providers, isLead)}>
-      <WhoPicks uses={uses} isLead={isLead} providers={providers} pick={pick} />
+    <Answer title="Which model" now={modelSaid(values, providers, isLead)}>
+      {role && runs && <RunsOn role={role} row={runs} />}
+      <WhoPicks uses={uses} isLead={isLead} providers={providers} pick={one => set(USES[one](isLead, providers))} />
       {uses === 'pick' && <TierRange values={values} set={set} />}
       {uses === 'tier' && <OneTier values={values} set={set} />}
       {uses === 'model' && <OneModel values={values} set={set} providers={providers} onModels={onModels} />}
@@ -262,8 +208,16 @@ function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: Ca
           asks you: whoever opened it is told, and one now on a provider paid per token is marked so.
         </p>
       </LearnMore>
-    </Card>
+    </Answer>
   )
+}
+
+/** What is tried first, then who picks it. */
+function modelSaid(values: RoleValues, providers: Provider[], isLead: boolean): string {
+  const first = (values.models ?? []).map(one => modelName(one.model_id))
+  return [first.length && `First ${first.join(', then ')}`, ruleText(values, providers, isLead)]
+    .filter(Boolean)
+    .join(', then ')
 }
 
 const USES_NOTE: Record<Uses, string> = {
@@ -282,7 +236,12 @@ const WHO: [Uses, string][] = [
 ]
 
 /** The first question: who picks the model. */
-function WhoPicks({ uses, isLead, providers, pick }: Pick<CardsProps, 'uses' | 'isLead' | 'providers' | 'pick'>) {
+function WhoPicks({
+  uses,
+  isLead,
+  providers,
+  pick,
+}: Pick<CardsProps, 'isLead' | 'providers'> & { uses: Uses; pick: (one: Uses) => void }) {
   return (
     <>
       <span id="role-who" className="q">
@@ -335,16 +294,29 @@ function OneModel({ values, set, providers, onModels }: Pick<CardsProps, 'values
       >
         <ProviderOptions providers={providers} />
       </select>
-      <ModelNameInput
-        label="Model name"
-        value={values.model_id ?? ''}
-        placeholder={providers.find(p => p.id === values.provider_id)?.default_model ?? 'its default'}
-        providerId={values.provider_id ?? ''}
-        loadModels={onModels}
-        onChange={value => set({ model_id: value || null })}
-      />
+      <Kept value={values.model_id ?? ''} onKeep={value => set({ model_id: value.trim() || null })}>
+        {(text, type) => (
+          <ModelNameInput
+            label="Model name"
+            value={text}
+            placeholder={providers.find(p => p.id === values.provider_id)?.default_model ?? 'its default'}
+            providerId={values.provider_id ?? ''}
+            loadModels={onModels}
+            onChange={type}
+          />
+        )}
+      </Kept>
     </span>
   )
+}
+
+/** A range with one end moved; the other end moves with it where the two would cross. */
+function rangeWith(values: RoleValues, end: 'tier_min' | 'tier_max', tier: Tier): Partial<RoleValues> {
+  const [low, high] = [TIERS[0], TIERS[TIERS.length - 1]]
+  let [from, to] = [values.tier_min ?? low, values.tier_max ?? high]
+  if (end === 'tier_min') [from, to] = [tier, TIERS.indexOf(to) < TIERS.indexOf(tier) ? tier : to]
+  else [from, to] = [TIERS.indexOf(from) > TIERS.indexOf(tier) ? tier : from, tier]
+  return { tier_min: from === low ? null : from, tier_max: to === high ? null : to }
 }
 
 /** The tiers tried where the Orchestrator names no model. */
@@ -363,7 +335,7 @@ function TierRange({ values, set }: { values: RoleValues; set: SetValues }) {
             id={`role-${key}`}
             className="input"
             value={values[key] ?? end}
-            onChange={e => set({ [key]: e.target.value === end ? null : (e.target.value as Tier) })}
+            onChange={e => set(rangeWith(values, key, e.target.value as Tier))}
           >
             {TIERS.map(tier => (
               <option key={tier} value={tier}>
@@ -632,7 +604,10 @@ function ThinkingCard({ lead, values, set, takes, known, levelsFrom, named, reti
   const taken = takes ?? []
   const fixed = fixedStart(taken)
   return (
-    <Card id="role-part-thinking" title="How hard it thinks" now={thinkingShort(effort, most, lead)}>
+    <Answer
+      title="How hard it thinks"
+      now={takes?.length === 0 ? 'The model’s own' : thinkingShort(effort, most, lead)}
+    >
       <div role="radiogroup" aria-label="Thinking" className="role-seg">
         <Rung
           name="role-thinking"
@@ -683,7 +658,7 @@ function ThinkingCard({ lead, values, set, takes, known, levelsFrom, named, reti
           The agent’s window shows the level it got{lead ? '' : ', and the Orchestrator’s reason where it picked one'}.
         </p>
       </LearnMore>
-    </Card>
+    </Answer>
   )
 }
 
@@ -757,107 +732,6 @@ function Ladder({ lead, values, set, taken }: { lead: boolean; values: RoleValue
   )
 }
 
-/** The window line: as found, unknown, or not looked up (yet). */
-function foundText(known: boolean, found: CardsProps['savedFound']): string {
-  if (found === undefined)
-    return known ? 'Looking up the model’s window…' : 'Its model’s window is looked up once the role is saved.'
-  if (found === null) return 'Could not look up the model’s window.'
-  return found.window
-    ? `Found automatically: ${found.window.toLocaleString('en-US')} tokens (${found.from}).`
-    : 'Found automatically: unknown.'
-}
-
-/** The app's "Summarise a long context at (%)" (Settings › How agents work), where the window card's bar marks it. */
-function useCompactAt(): number {
-  // shortcut: 75 (app/agent/summary.py COMPACT_AT) until it is read, or where it can't be; pass it down if that shows.
-  const [at, setAt] = useState(75)
-  useEffect(() => {
-    let live = true
-    api.get<{ compact_at: number }>('/compaction').then(
-      read => live && setAt(read.compact_at),
-      () => {},
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  return at
-}
-
-/** The bar under the window (decorative: the note says it in words): where KOLONİ summarizes, or striped where the
- *  window is unknown. No fill - a role has no fullness of its own. */
-function WindowBar({ known }: { known: boolean }) {
-  const at = useCompactAt()
-  if (!known) return <div className="role-meter role-meter-unknown" aria-hidden="true" />
-  return (
-    <div className="role-meter" aria-hidden="true" style={{ '--at': `${at}%` } as CSSProperties}>
-      <b />
-      <span>summarized past {at}%</span>
-    </div>
-  )
-}
-
-/** How much it reads: the window found, and one set by hand under its fold. */
-function WindowCard({
-  known,
-  found,
-  windowText,
-  setWindowText,
-  contextWindow,
-  at: part,
-}: Pick<CardsProps, 'windowText' | 'setWindowText' | 'contextWindow' | 'at'> & {
-  known: boolean
-  found: CardsProps['savedFound']
-}) {
-  // Opened once where one is set (or its Edit was clicked); then as the user leaves it, so it never shuts while typed in.
-  const [byHand] = useState(windowText !== '' || part === 'window')
-  const win = contextWindow || found?.window
-  return (
-    <Card
-      id="role-part-window"
-      title="How much it reads"
-      now={win ? `${win.toLocaleString('en-US')} tokens` : 'Unknown'}
-    >
-      <span className="choice-note">{foundText(known, found)}</span>
-      <WindowBar known={!!win} />
-      <span className="choice-note">
-        {win
-          ? 'Past the % in Settings › How agents work › More (“Summarise a long context at (%)”), KOLONİ summarizes the older part - unless its CLI keeps its own session and does that itself.'
-          : 'No fullness meter, and KOLONİ doesn’t summarize it early.'}
-      </span>
-      <details className="more" open={byHand}>
-        <summary>Set by hand</summary>
-        <div className="field">
-          <label htmlFor="role-window">Context window</label>
-          <input
-            id="role-window"
-            className="input mono"
-            inputMode="numeric"
-            value={windowText}
-            placeholder={found?.window ? String(found.window) : 'Unknown'}
-            aria-invalid={contextWindow === undefined || undefined}
-            aria-describedby="role-window-note"
-            onChange={e => setWindowText(e.target.value)}
-          />
-          <span id="role-window-note" className="choice-note">
-            {contextWindow === undefined && 'A whole number above zero, or empty for the one found. '}
-            {contextWindow ? 'Set by you; empty it to use the one found. ' : ''}
-            Use it where the window is unknown (say, a CLI with no fixed model), or to summarize earlier. The model’s
-            server refuses a window bigger than the model’s own.
-          </span>
-        </div>
-      </details>
-      <LearnMore>
-        <p>KOLONİ also keeps what it sends under a fixed size, dropping the oldest tool output first.</p>
-        <p>
-          A model reached over an API that says it’s full gets its older part summarized then. A CLI that keeps its own
-          session summarizes itself.
-        </p>
-      </LearnMore>
-    </Card>
-  )
-}
-
 type Picks = 'all' | 'some' | 'none'
 const PICKS: [Picks, string][] = [
   ['all', 'Any provider in the team guide'],
@@ -866,21 +740,17 @@ const PICKS: [Picks, string][] = [
 ]
 
 /** Who may move it: the providers an agent may put a sub-agent of this role on instead. */
-function PicksCard({ values, set, from, providers }: Pick<CardsProps, 'values' | 'set' | 'from' | 'providers'>) {
+function PicksCard({ values, set, providers }: Pick<CardsProps, 'values' | 'set' | 'providers'>) {
   // "Only these" with none ticked yet is still that choice, though it is sent as none.
-  const [some, setSome] = useState((from?.pick_from?.length ?? 0) > 0)
+  const [some, setSome] = useState(false)
   const picks = values.pick_from ?? []
-  const choice: Picks = values.pick_from === null ? 'all' : some ? 'some' : 'none'
+  const choice: Picks = values.pick_from === null ? 'all' : some || picks.length > 0 ? 'some' : 'none'
   const choose = (one: Picks) => {
     setSome(one === 'some')
     set({ pick_from: one === 'all' ? null : one === 'some' ? picks : [] })
   }
   return (
-    <Card
-      id="role-part-picks"
-      title="Who may move it"
-      now={choice === 'all' ? 'Any in the team guide' : picksNames(providers, picks)}
-    >
+    <Answer title="Who may move it" now={choice === 'all' ? 'Any in the team guide' : picksNames(providers, picks)}>
       <span className="q">
         An agent that opens it may move it to another provider. It says why, and its Details show the reason - or "no
         reason given".
@@ -900,7 +770,7 @@ function PicksCard({ values, set, from, providers }: Pick<CardsProps, 'values' |
       <LearnMore>
         <p>Only a provider in the team guide (Models page, “Agents may use”) can ever be picked.</p>
       </LearnMore>
-    </Card>
+    </Answer>
   )
 }
 
@@ -947,7 +817,7 @@ const picksNames = (providers: Provider[], picks: string[]) =>
  */
 function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
   return (
-    <Card id="role-part-inside" title="Run inside the CLI" now={values.inside_cli ? 'On' : 'Off'}>
+    <Answer title="Runs as" now={values.inside_cli ? 'A helper inside the CLI' : 'Its own agent'}>
       <label className="choice" htmlFor="role-inside-cli">
         <input
           id="role-inside-cli"
@@ -986,108 +856,32 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
           !
         </p>
       </LearnMore>
-    </Card>
+    </Answer>
   )
 }
 
-/** One answer of the read view: a question, its answer and a line under it; a click opens the form at its card. */
-function Answer({
-  question,
-  answer,
-  line,
-  wide,
-  onOpen,
-}: {
-  question: string
-  answer: ReactNode
-  line?: string
-  wide?: boolean
-  onOpen: () => void
-}) {
+/** A safety stop: how many tokens one agent of the role may use. */
+function StopCard({ values, set }: { values: RoleValues; set: SetValues }) {
+  const most = values.max_tokens
   return (
-    <button type="button" className={`role-answer${wide ? ' role-answer-wide' : ''}`} onClick={onOpen}>
-      <span className="kicker">{question}</span>
-      <span className="role-answer-v">{answer}</span>
-      {line && <span className="role-answer-s">{line}</span>}
-    </button>
-  )
-}
-
-/** The window as its read view says it. */
-function windowSaid(role: Role, runs: RoleModel | undefined): [string, string] {
-  if (role.context_window) return [`${role.context_window.toLocaleString('en-US')} tokens`, 'set by you']
-  if (runs?.context_window) return [`${runs.context_window.toLocaleString('en-US')} tokens`, 'found automatically']
-  return ['Unknown', 'no fullness meter']
-}
-
-/** Who may move it, as its read view says it. */
-function picksSaid(role: Role, providers: Provider[]): [string, string] {
-  if (role.pick_from === null) return ['Any provider', 'in the team guide, with a reason']
-  if (role.pick_from.length === 0) return ['No one', 'stays on its own model']
-  return [picksNames(providers, role.pick_from), 'only these, with a reason']
-}
-
-/** The read view of a role's Model part: a 2 × 2 grid of answers (K-rol-model). */
-export function ModelAnswers({
-  role,
-  runs,
-  providers,
-  onEdit,
-}: {
-  role: Role
-  runs?: RoleModel
-  providers: Provider[]
-  onEdit: (part: Part) => void
-}) {
-  const inside = !leadRole(role)
-  const [think, thinkLine] = thinkingSaid(
-    role.effort,
-    role.max_effort,
-    runs?.efforts,
-    leadRole(role),
-    namedOf(runs?.level_named, runs?.model_id ?? providers.find(p => p.name === runs?.provider_name)?.default_model),
-  )
-  const [win, winLine] = windowSaid(role, runs)
-  const [picks, picksLine] = picksSaid(role, providers)
-  return (
-    <section className="role-model" aria-label="Model">
-      <div className="role-model-head">
-        <span className="kicker">Model</span>
-        <button type="button" className="link-btn" aria-label="Edit model" onClick={() => onEdit('model')}>
-          Edit
-        </button>
-      </div>
-      <div className="role-answers">
-        <Answer
-          question="Which model"
-          answer={
-            <>
-              {/* K-rol-model-sirasi: its preferred models first, then its rule. */}
-              {role.models && role.models.length > 0 && (
-                <>First {role.models.map(one => modelName(one.model_id)).join(', then ')} — then </>
-              )}
-              {ruleText(role, providers, leadRole(role))}
-            </>
-          }
-          line={
-            runs?.provider_name &&
-            `now on ${runs.provider_name}${runs.model_id ? ` · ${modelName(runs.model_id)}` : ''}`
-          }
-          onOpen={() => onEdit('model')}
-        />
-        <Answer question="How hard it thinks" answer={think} line={thinkLine} onOpen={() => onEdit('thinking')} />
-        <Answer question="How much it reads" answer={win} line={winLine} onOpen={() => onEdit('window')} />
-        <Answer question="Who may move it" answer={picks} line={picksLine} onOpen={() => onEdit('picks')} />
-        {inside && (
-          <Answer
-            wide
-            question="Runs as"
-            answer={role.inside_cli ? 'a helper inside the CLI of the agent that opens it' : 'its own agent'}
-            onOpen={() => onEdit('inside')}
-          />
-        )}
-      </div>
-      <Cannot said={cannotOf(runs)} />
-    </section>
+    <Answer title="Safety stop" now={most ? `At ${most.toLocaleString('en-US')} tokens` : 'No limit'}>
+      <span className="choice-note">Stops one runaway agent of this role. Empty: no limit.</span>
+      <NumberField
+        id="role-max-tokens"
+        label="At most this many tokens"
+        value={most}
+        placeholder="No limit"
+        wrong="A whole number above zero, or empty for no limit."
+        onKeep={max_tokens => set({ max_tokens })}
+      >
+        Tokens one agent of this role sent and wrote, as its model reports them; checked before each model step, and
+        stopped the same way. A model that reports nothing is not held by this. A CLI (a session, or its own tools)
+        reports when it ends: it is held only before it starts again, not in the middle of its work.{' '}
+        <Hint doc={GUIDE.editingRole}>
+          Counted for the agent’s record on one message, over all it is given there: an agent carried on for a later
+          message starts again from zero.
+        </Hint>
+      </NumberField>
+    </Answer>
   )
 }

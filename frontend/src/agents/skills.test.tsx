@@ -64,7 +64,6 @@ const role: Role = {
   max_tokens: null,
   effort: null,
   max_effort: null,
-  context_window: null,
   mcp: [],
   skills: ['tidy'],
   inside_cli: false,
@@ -77,7 +76,6 @@ async function openTools() {
   await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
 }
 const handlers = () => ({
-  onSave: vi.fn().mockResolvedValue(undefined),
   onCreate: vi.fn().mockResolvedValue(undefined),
   onDelete: vi.fn().mockResolvedValue(undefined),
   onReset: vi.fn().mockResolvedValue(undefined),

@@ -2288,8 +2288,8 @@ export interface paths {
         };
         /**
          * Model Windows
-         * @description How many tokens each model reads at most: `context_window` as its CLI, the catalogue or its
-         *     server says it (asked only where that runs nothing and costs nothing), null where none does;
+         * @description How many tokens each model reads at most: `context_window` as the catalogue or its
+         *     server says it (asked only where that runs nothing and costs nothing), null where neither does;
          *     and the user's own number for it (`said_by_you`), which counts only there.
          */
         get: operations["model_windows_api_model_windows_get"];

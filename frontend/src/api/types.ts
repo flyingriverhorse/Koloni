@@ -69,6 +69,10 @@ export type Colour = Category['colour']
 export type RolesActivity = Schemas['RolesActivityOut']
 /** The Agents page's History: jobs by role and the latest jobs (`/roles/history`). */
 export type RolesHistory = Schemas['RolesHistoryOut']
+/** A role's latest agents and its last 30 days (`/roles/{id}/jobs`). */
+export type RoleJobs = Schemas['RoleJobsOut']
+/** How much a model reads, and the number the user said of it. */
+export type ModelWindow = Schemas['ModelWindowOut']
 export type Agent = Schemas['AgentOut']
 /** A count of an agent's own tool calls or messages: the same failure, result or message, so many times. A fact, not a judgement. */
 export type Sign = Schemas['SignOut']

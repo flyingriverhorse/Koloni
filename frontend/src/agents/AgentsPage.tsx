@@ -1,105 +1,74 @@
-import { titleOf } from './agentStatus'
-import { type LoadModels } from '../models/ModelNameInput'
-import { FillTiers } from '../models/FillTiers'
-import { type LoadFacts } from '../models/levels'
-import { Plus, X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { type Ref, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { errorText } from '../api/client'
-import {
-  type Category,
-  type Effort,
-  type FillAll,
-  type FilledProvider,
-  type Knowledge,
-  type KnowledgeItem,
-  type RecordRow,
-  type Provider,
-  type Role,
-  type RoleModel,
-  type RolesActivity,
-  type RolesHistory,
-  type Skill,
-  type Tier,
+import type {
+  Category,
+  Knowledge,
+  KnowledgeItem,
+  ModelWindow,
+  Provider,
+  RecordRow,
+  Role,
+  RoleJobs,
+  RoleModel,
+  RolesActivity,
+  RolesHistory,
+  Skill,
 } from '../api/types'
-import { ORCHESTRATOR } from './agentStatus'
-import { drawn, kindName, lastLine, openerId } from './chart'
-import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
-import { type Part, type RoleChange, RolePanel } from './RolePanel'
-import { Avatar, type CategoryActions, RoleLibrary } from './RoleLibrary'
-import { EXPERT_TOOLS } from './roleTools'
+import type { LoadFacts } from '../models/levels'
+import type { LoadModels } from '../models/ModelNameInput'
+import { ORCHESTRATOR, titleOf } from './agentStatus'
+import { canSwitch, drawn, kindName, openerId } from './chart'
 import { HistoryTab } from './HistoryTab'
-import { RecordTable } from './RecordTable'
-import { RoleEditor } from './RoleEditor'
-
-export interface RoleValues {
-  name: string
-  description: string
-  instructions: string
-  tools: string[]
-  /** The role's own model; null follows the conversation. */
-  provider_id: string | null
-  model_id: string | null
-  /** K-rol-model-sirasi: tried first, in this order; one not had now is passed over. null: none. */
-  models: Role['models']
-  /** Without a model of its own: always the first model of this tier (your rule); null: the Lead picks, from `tier_min` to `tier_max`. */
-  tier: Role['tier']
-  tier_min: Tier | null
-  tier_max: Tier | null
-  /** Its category's key (slice 63b). */
-  kind: string
-  /** The providers (ids) that may be picked for a sub-agent of this role; null: all in the team guide, empty: none. */
-  pick_from: string[] | null
-  /** How many tokens one agent of this role may use; null: no limit of the role's. */
-  max_tokens: number | null
-  /** Its agents' reasoning level, and the most one asked for a task may get; null: the model's own, no most. */
-  effort: Effort | null
-  max_effort: Effort | null
-  /** How many tokens its agents' model reads at most, as you set it; null: as found. */
-  context_window: number | null
-  /** The skills (their names) its agents are given. */
-  skills: string[]
-  /** 89g: also offered to a Claude Code or Copilot Lead as one of its own sub-agents. */
-  inside_cli: boolean
-}
+import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
+import { NewRole } from './NewRole'
+import type { WindowsProps } from './ReadsAnswer'
+import { Hex, LitDefs, RoleFace } from './RoleFace'
+import { type CategoryActions, RoleHive } from './RoleHive'
+import { type PanelTab, RolePanel } from './RolePanel'
+import { EXPERT_TOOLS, ROLE_TOOLS } from './roleTools'
+import { EMPTY, type RoleChange, type RoleValues } from './roleValues'
+import { type Here, SIDES, sideOf } from './sides'
+import { useRead } from './useRead'
 
 export interface Props {
   roles: Role[]
-  /** Open on this one (from Ctrl+K) rather than the first. */
+  /** Open on this one (from Ctrl+K) rather than the Orchestrator. */
   picked?: string
   providers?: Provider[]
   onModels?: LoadModels
-  /** What is known of the model being picked for the role: its levels and window. */
+  /** What is known of the model being picked for a role: its levels. */
   onFacts?: LoadFacts
-  onSave: (roleId: string, values: RoleValues) => Promise<void>
-  /** Answers with the role made, where it can (the store does). */
-  onCreate: (values: RoleValues) => Promise<Role | void>
+  /** Each answers the role as it is after, and throws ApiError. */
+  onCreate: (values: RoleValues) => Promise<Role>
+  onPatch: (roleId: string, change: RoleChange) => Promise<Role>
+  onReset: (roleId: string) => Promise<Role>
   onDelete: (roleId: string) => Promise<void>
-  onReset: (roleId: string) => Promise<void>
   /** What was measured of the agents that ended in the last 30 days, by role and model. Throws ApiError. */
   onRecord?: () => Promise<RecordRow[]>
-  /** What each role's agents would run on now: read for the reasoning levels that model takes. Throws ApiError. */
+  /** What each role's agents would run on now, with the reasoning levels that model takes. Throws ApiError. */
   onRoleModels?: () => Promise<RoleModel[]>
+  /** How much each model reads, and the user's own number for one that says none. Each throws ApiError. */
+  onWindows?: () => Promise<ModelWindow[]>
+  onSayWindow?: WindowsProps['onSayWindow']
   /** The skills KOLONİ keeps, listed on a role's Tools tab; the Tools page, where a role is given one (on that skill). */
   skills?: Skill[]
   onOpenSkills?: (skill?: string) => void
-  /** Every provider's tiers from the catalogue, previewed, then saved in one go. */
-  onFillAll?: () => Promise<FillAll>
-  onSaveFillAll?: (providers: FilledProvider[]) => Promise<void>
   /** The roles' categories (slice 63b), and what changes them. */
   categories?: Category[]
   categoryActions?: CategoryActions
   /** The folder open now: an expert's knowledge is kept in it. */
   projectId?: string | null
-  /** A role's category, or on / off, changed at once. Throws ApiError. */
-  onPatch?: (roleId: string, change: RoleChange) => Promise<void>
-  /** What the chart draws from the record, and the History tab's days. Each throws ApiError. */
+  /** Who is at work and where each role last ran, a role's latest jobs, and the History tab's days. Each throws ApiError. */
   onActivity?: () => Promise<RolesActivity>
+  onJobs?: (roleId: string) => Promise<RoleJobs>
   onHistory?: (days: number) => Promise<RolesHistory>
   onOpenConversation?: (conversationId: string) => void
   /** The Tools page, where a role is given an MCP server (on that server, by its name). */
   onOpenTools?: (server?: string) => void
-  /** KOLONİ's own tools switched off there (slice 61): a role keeps them, no agent is offered them. */
+  /** The Models page, on that provider. */
+  onOpenModels?: (providerId: string) => void
+  /** KOLONİ's own tools switched off on the Tools page (slice 61): a role keeps them, no agent is offered them. */
   off?: string[]
   /** The groups of tools shown here (`groupsHere`). */
   groups?: readonly string[]
@@ -112,36 +81,6 @@ export interface Props {
   onOpenKnowledge?: () => void
 }
 
-export const EMPTY: RoleValues = {
-  name: '',
-  description: '',
-  instructions: '',
-  tools: [],
-  provider_id: null,
-  model_id: null,
-  models: null,
-  tier: null,
-  tier_min: null,
-  tier_max: null,
-  kind: 'build',
-  pick_from: null,
-  max_tokens: null,
-  effort: null,
-  max_effort: null,
-  context_window: null,
-  skills: [],
-  inside_cli: false,
-}
-
-/** A role's model's window as found, and where from: the provider says it (Anthropic's Models API, llama-server's `/props`). */
-function foundOf(row: RoleModel | undefined, providers: Provider[]) {
-  if (!row) return undefined
-  const window = row.context_window ?? null
-  const anthropic = providers.find(p => p.name === row.provider_name)?.kind === 'anthropic'
-  return { window, from: anthropic ? 'from Anthropic' : 'from the server' }
-}
-
-/** The roles agents can take: built-in ones, your own, and any an agent created. */
 // One array for "no providers": a new one at each render would read the roles' models again each time.
 const NO_PROVIDERS: Provider[] = []
 const NO_CATEGORIES: Category[] = []
@@ -149,199 +88,243 @@ const NO_CATEGORIES: Category[] = []
 /** The New role button. */
 const NEW_ROLE = 'agents-new-role'
 
-type Tab = 'roles' | 'history'
-const TABS: [Tab, string][] = [
+type View = 'roles' | 'history'
+const VIEWS: [View, string][] = [
   ['roles', 'Roles'],
   ['history', 'History'],
 ]
+const viewId = (one: View) => `agents-tab-${one}`
 
-/** The Orchestrator's strip, over the roles: it opens any role that is on, by its own judgement. */
-function LeadStrip({
+/** Roles and History. The arrow keys go from one to the other, Home and End to the ends, the chosen one alone in the Tab
+ *  order (the tabs pattern). */
+function Views({ view, onView }: { view: View; onView: (view: View) => void }) {
+  return (
+    <div
+      className="tabs"
+      role="tablist"
+      aria-label="Agents"
+      onKeyDown={e => {
+        const at = VIEWS.findIndex(([one]) => one === view)
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1 + VIEWS.length, Home: 0, End: VIEWS.length - 1 }[e.key]
+        if (to === undefined) return
+        e.preventDefault()
+        const next = VIEWS[to % VIEWS.length][0]
+        onView(next)
+        document.getElementById(viewId(next))?.focus()
+      }}
+    >
+      {VIEWS.map(([one, title]) => (
+        <button
+          key={one}
+          id={viewId(one)}
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={view === one}
+          tabIndex={view === one ? 0 : -1}
+          onClick={() => onView(one)}
+        >
+          {title}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The Orchestrator's row, over the roles: the one you talk to, and how many are at work. */
+function LeadRow({
   lead,
+  here,
   activity,
   chosen,
   onOpen,
 }: {
   lead: Role
+  here: Here
   activity: RolesActivity | null
   chosen: boolean
   onOpen: () => void
 }) {
+  const working = activity && Object.values(activity.running).reduce((n, one) => n + one, 0)
   return (
-    <div className={`lead-strip${chosen ? ' lead-strip-chosen' : ''}`}>
-      <Avatar name={ORCHESTRATOR} colour="var(--accent-fill)" />
-      <span className="lead-strip-what">
-        <b>{ORCHESTRATOR}</b>
-        {(activity?.running[lead.name] ?? 0) > 0 && <span className="role-card-now">now</span>}
-        <span className="muted">
-          {' '}
-          · {lead.description}
-          {activity && ` · ${lastLine(lead, activity.last[lead.name])}`}
-        </span>
+    <div className={`ag-lead${chosen ? ' ag-lead-chosen' : ''}`}>
+      <span className="ag-lead-cell">
+        <Hex
+          className="ag-queen"
+          w={104}
+          h={112}
+          slope={27}
+          rim={3.5}
+          gap={9}
+          lit={SIDES.map((_, at) => sideOf(at, lead.tools, here).lit)}
+        />
+        <RoleFace role={lead} size={40} />
       </span>
+      <div>
+        <h3>You talk to the {ORCHESTRATOR}</h3>
+        <p className="muted">
+          It does small jobs itself and opens the roles that are on, by its own judgement. One that is off opens only in
+          a chat where you name it.
+        </p>
+      </div>
+      {working !== null && <b>{working ? `${working} at work now` : 'nobody at work now'}</b>}
       <button
         id={openerId(lead.id)}
         type="button"
-        className="btn btn-small"
-        aria-label="Open the Orchestrator"
+        className="ag-lead-open"
+        aria-label={`Open the ${ORCHESTRATOR}`}
         aria-current={chosen || undefined}
         onClick={onOpen}
-      >
-        Open
-      </button>
+      />
     </div>
   )
 }
 
-/**
- * The Agents page (slices 81b, 63b): Roles - the Orchestrator, then each role once, a card in its category, across the
- * page; a role opened beside them; History - what they did.
- */
-export function AgentsPage({
-  roles,
-  providers = NO_PROVIDERS,
-  categories = NO_CATEGORIES,
-  categoryActions,
-  onModels,
-  onRecord,
-  onRoleModels,
-  onFillAll,
-  onSaveFillAll,
-  projectId = null,
-  onPatch,
-  onActivity,
-  onHistory,
-  onOpenConversation,
-  onOpenTools,
-  off,
-  groups,
-  serversOff,
-  skills,
-  onOpenSkills,
-  picked,
-  knowledgeActions,
-  knowledge: knowledgeItems,
-  onOpenKnowledge,
-  ...handlers
-}: Props) {
-  const [selected, setSelected] = useState<string | null>(picked ?? null)
-  // What is open beside the cards, a role or a new one's form. Opened, it takes the focus - in the page it comes after
-  // every card -; closed, the focus goes back to what opened it.
-  const beside = useRef<HTMLElement>(null)
-  // A new role being made, and the kind of work it is added in; started blank, as an expert or as a copy of a role
-  // (its id; '' until one is picked).
-  const [adding, setAdding] = useState<{ kind: string } | null>(null)
-  const [start, setStart] = useState<'blank' | 'expert' | 'copy'>('blank')
-  const [copyId, setCopyId] = useState('')
-  // A role added to a group from its menu is said for a moment.
-  const [said, setSaid] = useState<string | null>(null)
-  useEffect(() => {
-    if (!said) return
-    const gone = setTimeout(() => setSaid(null), 4000)
-    return () => clearTimeout(gone)
-  }, [said])
-  // shortcut: the tab is the page's, not in the address (the app has no routes; Models keeps its tab the same way).
-  const [tab, setTab] = useState<Tab>('roles')
-  const [error, setError] = useState<string | null>(null)
-  // Read once when the page opens: what ended later is in the next reading.
-  const [record, setRecord] = useState<RecordRow[] | string>([])
-  useEffect(() => {
-    let latest = true
-    onRecord?.().then(
-      rows => latest && setRecord(rows),
-      err => latest && setRecord(errorText(err)),
-    )
-    return () => {
-      latest = false
-    }
-  }, [onRecord])
-  // What each role's agents would run on now, by role name, with the levels that model takes and its window as
-  // found: read again when a role changes, or a provider (a tier may now find a model).
-  // shortcut: of the model as saved, not one being picked in the editor; upgrade if a picked model's levels are wanted before saving.
-  const [models, setModels] = useState<Record<string, RoleModel> | 'failed'>({})
-  useEffect(() => {
-    let latest = true
-    onRoleModels?.().then(
-      rows => latest && setModels(Object.fromEntries(rows.map(row => [row.role, row]))),
-      () => latest && setModels('failed'),
-    )
-    return () => {
-      latest = false
-    }
-  }, [onRoleModels, roles, providers])
-  // Who is at work, where each role last ran, the Lead's jobs: read when the page opens and when a role changes.
-  const [activity, setActivity] = useState<RolesActivity | null>(null)
-  useEffect(() => {
-    let latest = true
-    onActivity?.().then(
-      read => latest && setActivity(read),
-      () => latest && setActivity(null),
-    )
-    return () => {
-      latest = false
-    }
-  }, [onActivity, roles])
+const STARTS = [
+  ['blank', 'Blank'],
+  ['expert', 'An expert'],
+  ['copy', 'A copy'],
+] as const
+type Start = (typeof STARTS)[number][0]
 
-  const act = (work: Promise<void> | undefined) => {
-    setError(null)
-    work?.catch(err => setError(errorText(err)))
-  }
-  const lead = roles.find(role => role.builtin && role.name === 'Lead')
-  const library = drawn(roles)
-  const current = adding === null ? (roles.find(role => role.id === selected) ?? null) : null
-  const known = models === 'failed' ? undefined : models
-  const runs = (role: Role) => known?.[role.name]
-  const copy = start === 'copy' ? roles.find(role => role.id === copyId) : undefined
-  const editor = (role: Role | null) => (at: Part | undefined, done: () => void) => (
-    // Keyed by role and its last change so a save, reset or switch reloads the form; a new one by what it copies.
-    <RoleEditor
-      key={role ? `${role.id}:${role.updated_at}` : `new:${adding?.kind}:${copy?.id}`}
-      role={role}
-      at={at}
-      copyOf={role ? undefined : copy}
-      kind={adding?.kind}
-      runs={role ? runs(role) : undefined}
-      takes={!role ? undefined : models === 'failed' ? null : models[role.name] && (models[role.name].efforts ?? null)}
-      found={!role ? undefined : models === 'failed' ? null : foundOf(models[role.name], providers)}
-      providers={providers}
-      categories={categories}
-      onModels={onModels}
-      off={off}
-      groups={groups}
-      {...handlers}
-      onCreate={create}
-      onCancel={done}
-      onDone={done}
-    />
+/** What a new role starts from: nothing, a knowledge, or a role that is there. */
+function StartFrom({
+  start,
+  copyId,
+  library,
+  onStart,
+  onCopyOf,
+}: {
+  start: Start
+  copyId: string
+  library: Role[]
+  onStart: (start: Start) => void
+  onCopyOf: (roleId: string) => void
+}) {
+  return (
+    <>
+      <div className="files-modes ag-starts" role="group" aria-label="Start from">
+        {STARTS.map(([one, title]) => (
+          <button
+            key={one}
+            type="button"
+            className="view-run"
+            aria-pressed={start === one}
+            onClick={() => onStart(one)}
+          >
+            {title}
+          </button>
+        ))}
+      </div>
+      {start === 'copy' && (
+        <div className="field">
+          <label htmlFor="role-copy">Copy of</label>
+          <select id="role-copy" className="input" value={copyId} onChange={e => onCopyOf(e.target.value)}>
+            <option value="">Pick a role…</option>
+            {library.map(role => (
+              <option key={role.id} value={role.id}>
+                {titleOf(role.name)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+    </>
   )
-  async function create(values: RoleValues) {
-    const made = await handlers.onCreate(values)
-    if (!made) return made
-    // Made: what follows is tried one by one, and what is refused is said - the form closes on the role either way, so
-    // Create is never pressed again for a role that is there.
-    const left: string[] = []
-    const tryIt = (what: string, work: Promise<void> | undefined) =>
-      work?.catch(err => void left.push(`${what} — ${errorText(err)}`))
-    // A copy's servers, skills and knowledge, which a new role is not made with (decision 6).
-    if (copy) {
-      if (copy.mcp.length) await tryIt('its servers', onPatch?.(made.id, { mcp: copy.mcp }))
-      if (copy.skills.length) await tryIt('its skills', onPatch?.(made.id, { skills: copy.skills }))
-      for (const one of copy.knows ?? [])
-        await tryIt(
-          knowledgeItems?.find(item => item.id === one.knowledge_id)?.knowledge.topic ?? 'a knowledge',
-          knowledgeActions?.useKnowledge?.(one.knowledge_id, made.id, one.mode),
-        )
+}
+
+const inOrder = (tools: string[]) => JSON.stringify([...tools].sort())
+
+/** Makes a role; a copy is given then what a new role is not made with - its servers, skills and knowledge. Each is
+ *  tried by itself, and what was refused is said: the role is there either way. */
+async function makeRole(
+  values: RoleValues,
+  copy: Role | undefined,
+  {
+    onCreate,
+    onPatch,
+    knowledgeActions,
+    knowledge,
+  }: Pick<Props, 'onCreate' | 'onPatch' | 'knowledgeActions' | 'knowledge'>,
+): Promise<{ made: Role; left: string[] }> {
+  const made = await onCreate(values)
+  let now = made
+  const left: string[] = []
+  const tryIt = async (what: string, work: () => Promise<Role> | undefined) => {
+    try {
+      now = (await work()) ?? now
+    } catch (err) {
+      left.push(`${what} (${errorText(err)})`)
     }
-    setSelected(made.id)
-    setError(left.length ? `Made ${made.name}; not given: ${left.join('; ')}` : null)
-    return made
   }
+  if (copy?.mcp.length) await tryIt('its servers', () => onPatch(made.id, { mcp: copy.mcp }))
+  if (copy?.skills.length) await tryIt('its skills', () => onPatch(made.id, { skills: copy.skills }))
+  for (const one of copy?.knows ?? [])
+    await tryIt(knowledge?.find(item => item.id === one.knowledge_id)?.knowledge.topic ?? 'a knowledge', () =>
+      knowledgeActions?.useKnowledge?.(one.knowledge_id, made.id, one.mode),
+    )
+  // (A knowledge ticks the tools it needs with it: the role keeps the tools it was made with, and no other.)
+  if (inOrder(now.tools) !== inOrder(made.tools))
+    await tryIt('its tools as you picked them', () => onPatch(made.id, { tools: made.tools }))
+  return { made, left }
+}
+
+const EXPERT_MAY = EXPERT_TOOLS.map(name => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name).join(', ')
+
+/** What the page reads beside the roles: as it opens, and again as what it stands on changes. */
+function useReadings({ roles, providers = NO_PROVIDERS, onRecord, onRoleModels, onActivity, onWindows }: Props) {
+  // shortcut: read as the page opens and as a role changes, not while agents come and go; feed it from the chats' events if "at work now" is seen to lag.
+  const activity = useRead(onActivity, roles)
+  // (A tier may find another model once a provider changes.)
+  const both = useMemo(() => [roles, providers], [roles, providers])
+  const models = useRead(onRoleModels, both)
+  const [said, setSaid] = useState(0)
+  const named = JSON.stringify(roles.map(role => [role.provider_id, role.model_id, role.models]))
+  const onModels = useMemo(() => [providers, named, said], [providers, named, said])
+  const windows = useRead(onWindows, onModels)
+  return {
+    activity: typeof activity === 'string' ? null : activity,
+    record: useRead(onRecord) ?? [],
+    models: Array.isArray(models) ? Object.fromEntries(models.map(row => [row.role, row])) : undefined,
+    modelsFailed: typeof models === 'string',
+    windows: typeof windows === 'string' ? ('failed' as const) : (windows ?? undefined),
+    windowSaid: () => setSaid(n => n + 1),
+  }
+}
+
+/** A new role being made: the kind of work it is added in, and what it starts from. */
+interface Making {
+  kind: string
+  start: Start
+  copyId: string
+}
+
+/** The panel of a new role. */
+function MakeRole({
+  making,
+  onMaking,
+  page,
+  windows,
+  onSayWindow,
+  onMade,
+  onClose,
+  panel,
+}: {
+  making: Making
+  onMaking: (change: Partial<Making>) => void
+  page: Props & { here: Here }
+  onMade: (role: Role, left: string[]) => void
+  onClose: () => void
+  panel: Ref<HTMLElement>
+} & WindowsProps) {
+  const { roles, providers = NO_PROVIDERS, categories = NO_CATEGORIES, projectId, knowledgeActions } = page
+  const copy = making.start === 'copy' ? roles.find(role => role.id === making.copyId) : undefined
   // K-bilgi: an expert's knowledge is the project's (its Knowledge page); the role uses it in full.
   async function createExpert(name: string, knowledge: Knowledge) {
     if (!projectId || !knowledgeActions?.createExpert)
       throw new Error('Open a folder first: knowledge is kept in a project.')
     // (One request: the role, its knowledge and the role using it, or none of them.)
-    await knowledgeActions.createExpert(
+    const made = await knowledgeActions.createExpert(
       {
         ...EMPTY,
         name,
@@ -349,210 +332,188 @@ export function AgentsPage({
         description: `Knows ${knowledge.topic}: carries its guide and answers from its sources.`,
         tools: EXPERT_TOOLS,
         // (An expert advises: a category of planning where there is one.)
-        kind: categories.find(one => one.key === 'plan')?.key ?? adding?.kind ?? 'build',
+        kind: categories.find(one => one.key === 'plan')?.key ?? making.kind,
       },
       knowledge,
     )
-    close()
+    onMade(made, [])
   }
-  const newRole = () => {
-    flushSync(() => {
-      setAdding({ kind: 'build' })
-      setStart('blank')
-      setCopyId('')
-      setSelected(null)
-    })
-    beside.current?.focus()
+  return (
+    <aside ref={panel} tabIndex={-1} className="ag-read" aria-label="New role">
+      <button type="button" className="link-btn ag-back" onClick={onClose}>
+        Back to the roles
+      </button>
+      <div className="ag-head">
+        <h2>New role</h2>
+        <button type="button" className="btn btn-small" aria-label="Close the new role" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <p className="muted">Agents in this role are opened by the {ORCHESTRATOR}.</p>
+      <StartFrom
+        start={making.start}
+        copyId={making.copyId}
+        library={drawn(roles)}
+        onStart={start => onMaking({ start })}
+        onCopyOf={copyId => onMaking({ copyId })}
+      />
+      {making.start === 'expert' ? (
+        <>
+          <ExpertForm providers={providers} onCreate={createExpert} onCancel={onClose} />
+          <p className="muted">
+            <b>It may:</b> {EXPERT_MAY}. Change that afterwards on its Tools tab.
+          </p>
+        </>
+      ) : (
+        (making.start === 'blank' || copy) && (
+          <NewRole
+            // (Keyed by what it copies: another picked fills the form again.)
+            key={copy?.id}
+            copyOf={copy}
+            kind={making.kind}
+            categories={categories}
+            providers={providers}
+            here={page.here}
+            onModels={page.onModels}
+            onFacts={page.onFacts}
+            windows={windows}
+            onSayWindow={onSayWindow}
+            onCreate={async values => {
+              const { made, left } = await makeRole(values, copy, page)
+              onMade(made, left)
+            }}
+            onCancel={onClose}
+          />
+        )
+      )}
+    </aside>
+  )
+}
+
+/**
+ * The Agents page: the Orchestrator, then each role once, a six-sided cell in its category's frame, its sides lit where
+ * it can do that; beside them the one that is read, or a new one being made; History - what they did.
+ */
+export function AgentsPage(props: Props) {
+  const { roles, providers = NO_PROVIDERS, categories = NO_CATEGORIES, categoryActions, off, groups, picked } = props
+  const here: Here = { groups, off }
+  const page = { ...props, here }
+  // shortcut: the tab is the page's, not in the address (the app has no routes; Models keeps its tab the same way).
+  const [view, setView] = useState<View>('roles')
+  const [days, setDays] = useState(30)
+  const [historyOf, setHistoryOf] = useState('')
+  const [selected, setSelected] = useState<string | null>(picked ?? null)
+  const [tab, setTab] = useState<PanelTab>('Overview')
+  const [making, setMaking] = useState<Making | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [said, setSaid] = useState<string | null>(null)
+  // What is open beside the cells. Opened, it takes the focus - in the page it comes after every cell -; closed, the
+  // focus goes back to what opened it.
+  const beside = useRef<HTMLElement>(null)
+  const { activity, record, models, modelsFailed, windows, windowSaid } = useReadings(props)
+  const lead = roles.find(role => !canSwitch(role))
+  const current = roles.find(role => role.id === selected) ?? lead
+  const act = (work: Promise<unknown> | undefined) => {
+    setError(null)
+    work?.catch(err => setError(errorText(err)))
+  }
+  const sayWindow: WindowsProps['onSayWindow'] =
+    props.onSayWindow && ((...one) => props.onSayWindow!(...one).then(windowSaid))
+  const show = () => {
+    beside.current?.focus({ preventScroll: true })
+    if (beside.current) beside.current.scrollTop = 0
+    // (Under the cells on a narrow page.)
+    beside.current?.scrollIntoView?.({ block: 'nearest' })
   }
   const open = (id: string) => {
     flushSync(() => {
+      setView('roles')
       setSelected(id)
-      setAdding(null)
+      setMaking(null)
     })
-    beside.current?.focus()
-    // (Narrower beside it, the cards take more rows: the open one may have moved out of sight.)
-    document.getElementById(openerId(id))?.scrollIntoView?.({ block: 'nearest' })
+    show()
   }
-  const close = () => {
+  const make = (kind: string, copyId = '') => {
     flushSync(() => {
-      setAdding(null)
-      // (Not a role just made: it opens as the form closes.)
-      if (!adding) setSelected(null)
+      setMaking({ kind, start: copyId ? 'copy' : 'blank', copyId })
+      setError(null)
     })
-    // (A role switched on under Off has no card there to go back to.)
-    const opener = document.getElementById(openerId(selected ?? ''))
-    ;((!adding && opener) || document.getElementById(NEW_ROLE))?.focus()
+    show()
   }
-
-  /** The tab’s own: History, or Roles - the Orchestrator and the roles. */
-  const tabContent = () =>
-    tab === 'history' ? (
-      <HistoryTab
-        onHistory={onHistory}
-        onOpenConversation={onOpenConversation}
-        recordOf={name =>
-          typeof record === 'string' ? (
-            <p role="alert" className="alert">
-              The record could not be read: {record}
-            </p>
-          ) : (
-            <RecordTable record={record.filter(row => row.role_name === name)} />
-          )
-        }
-      />
-    ) : (
-      <div className="agents-roles">
-        {lead && (
-          <LeadStrip lead={lead} activity={activity} chosen={current?.id === lead.id} onOpen={() => open(lead.id)} />
-        )}
-        <p className="agents-legend muted">
-          The Orchestrator opens the roles that are on, as its own judgement says. Switch a role off to keep it out; it
-          still opens in a chat where you name it.
-        </p>
-        <RoleLibrary
-          roles={library}
-          categories={categories}
-          selected={current?.id ?? null}
-          onOpen={open}
-          onSwitch={(role, on) => act(onPatch?.(role.id, { enabled: on }))}
-          onKind={(role, key) => {
-            setSaid(null)
-            act(
-              onPatch?.(role.id, { kind: key }).then(() =>
-                setSaid(`${role.name} is in ${kindName(categories, key)} now.`),
-              ),
-            )
-          }}
-          actions={categoryActions}
-          act={act}
-        />
-      </div>
-    )
-
-  /** Beside them on Roles: a new role being made, or the role open. */
+  const back = (to: string) => (document.getElementById(to) ?? document.getElementById(NEW_ROLE))?.focus()
   const side = () =>
-    tab !== 'roles' ? null : adding !== null ? (
-      <aside ref={beside} tabIndex={-1} className="role-panel" aria-label="New role">
-        <div className="role-panel-head">
-          <div>
-            <h2>New role</h2>
-            <span className="muted">Agents in this role are opened by the Orchestrator.</span>
-          </div>
-          <button type="button" className="icon-btn" aria-label="Close the new role" onClick={close}>
-            <X size={14} />
-          </button>
-        </div>
-        <div className="files-modes role-starts" role="group" aria-label="Start from">
-          {(
-            [
-              ['blank', 'Blank'],
-              ['expert', 'An expert'],
-              ['copy', 'A copy'],
-            ] as const
-          ).map(([one, title]) => (
-            <button
-              key={one}
-              type="button"
-              className="view-run"
-              aria-pressed={start === one}
-              onClick={() => setStart(one)}
-            >
-              {title}
-            </button>
-          ))}
-        </div>
-        {start === 'copy' && (
-          <div className="field">
-            <label htmlFor="role-copy">Copy of</label>
-            <select id="role-copy" className="input" value={copyId} onChange={e => setCopyId(e.target.value)}>
-              <option value="">Pick a role…</option>
-              {library.map(role => (
-                <option key={role.id} value={role.id}>
-                  {titleOf(role.name)}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {start === 'expert' ? (
-          <>
-            <ExpertForm providers={providers} onCreate={createExpert} onCancel={close} />
-            <p className="muted role-expert-may">
-              <b>It may:</b> read, ask, look up and learn its knowledge — its tiles, changed on its Tools tab.
-            </p>
-          </>
-        ) : (
-          (start === 'blank' || copy) && editor(null)(undefined, close)
-        )}
-      </aside>
+    making ? (
+      <MakeRole
+        making={making}
+        onMaking={change => setMaking({ ...making, ...change })}
+        page={page}
+        windows={windows}
+        onSayWindow={sayWindow}
+        panel={beside}
+        onMade={(made, left) => {
+          open(made.id)
+          setError(left.length ? `Made ${made.name}; not given: ${left.join('; ')}` : null)
+        }}
+        onClose={() => {
+          flushSync(() => setMaking(null))
+          back(NEW_ROLE)
+        }}
+      />
     ) : (
       current && (
         <RolePanel
+          {...page}
           key={current.id}
           panel={beside}
           role={current}
+          tab={tab}
+          onTab={setTab}
           categories={categories}
-          onNewCategory={categoryActions?.addCategory}
-          onPatch={(roleId, change) => onPatch?.(roleId, change) ?? Promise.resolve()}
-          onOpenTools={onOpenTools}
-          off={off}
-          groups={groups}
-          serversOff={serversOff}
-          skills={skills}
-          onOpenSkills={onOpenSkills}
-          editor={editor(current)}
-          runs={runs(current)}
           providers={providers}
-          knowledge={{ projectId, actions: knowledgeActions, items: knowledgeItems, onOpen: onOpenKnowledge }}
-          onClose={close}
+          onNewCategory={categoryActions?.addCategory}
+          onCopy={id => make(current.kind, id)}
+          onDelete={async id => {
+            await props.onDelete(id)
+            back(openerId(lead?.id ?? ''))
+          }}
+          runs={models?.[current.name]}
+          takes={modelsFailed ? null : models?.[current.name] && (models[current.name].efforts ?? null)}
+          windows={windows}
+          onSayWindow={sayWindow}
+          working={activity?.running[current.name]}
+          onHistory={() => {
+            setView('history')
+            setHistoryOf(current.name)
+          }}
+          knowledge={{
+            projectId: props.projectId ?? null,
+            actions: props.knowledgeActions,
+            items: props.knowledge,
+            onOpen: props.onOpenKnowledge,
+          }}
+          onBack={() => back(openerId(current.id))}
         />
       )
     )
-
   return (
-    <div className="paged">
-      <div className="page-head">
+    <div className="paged ag-page">
+      <LitDefs />
+      <div className="ag-top">
         <h2>Agents</h2>
-        <span className="muted">Who does the work: the roles the Orchestrator opens agents in</span>
-        {tab === 'roles' && (
-          <div className="page-head-right">
-            <button id={NEW_ROLE} type="button" className="btn btn-primary btn-small" onClick={newRole}>
-              <Plus size={13} />
-              New role
-            </button>
-          </div>
-        )}
-      </div>
-      <FillTiers providers={providers} onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} />
-      {/* The arrow keys go from tab to tab, Home and End to the ends, the chosen one alone in the Tab order (the tabs pattern). */}
-      <div
-        className="tabs agents-tabs"
-        role="tablist"
-        aria-label="Agents"
-        onKeyDown={e => {
-          const at = TABS.findIndex(([one]) => one === tab)
-          const to = { ArrowRight: at + 1, ArrowLeft: at - 1 + TABS.length, Home: 0, End: TABS.length - 1 }[e.key]
-          if (to === undefined) return
-          e.preventDefault()
-          const next = TABS[to % TABS.length][0]
-          setTab(next)
-          document.getElementById(`agents-tab-${next}`)?.focus()
-        }}
-      >
-        {TABS.map(([one, title]) => (
-          <button
-            key={one}
-            id={`agents-tab-${one}`}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={tab === one}
-            tabIndex={tab === one ? 0 : -1}
-            onClick={() => setTab(one)}
-          >
-            {title}
+        <Views view={view} onView={setView} />
+        {view === 'roles' ? (
+          <button id={NEW_ROLE} type="button" className="btn btn-primary" onClick={() => make('build')}>
+            New role
           </button>
-        ))}
+        ) : (
+          <label>
+            <span className="muted">Period</span>
+            <select className="input" value={days} onChange={e => setDays(Number(e.target.value))}>
+              <option value={30}>Last 30 days</option>
+              <option value={7}>Last 7 days</option>
+            </select>
+          </label>
+        )}
       </div>
       {error && (
         <div role="alert" className="alert">
@@ -563,9 +524,57 @@ export function AgentsPage({
       <span role="status" className="visually-hidden">
         {said}
       </span>
-      <div role="tabpanel" aria-labelledby={`agents-tab-${tab}`} className="agents-page">
-        {tabContent()}
-        {side()}
+      <div role="tabpanel" aria-labelledby={viewId(view)} className="ag-two">
+        {view === 'history' ? (
+          <HistoryTab
+            days={days}
+            onHistory={props.onHistory}
+            roles={roles}
+            categories={categories}
+            role={historyOf}
+            onRole={setHistoryOf}
+            record={record}
+            onOpenConversation={props.onOpenConversation}
+            onOpenRole={open}
+          />
+        ) : (
+          <>
+            <div className="ag-roles">
+              {lead && (
+                <LeadRow
+                  lead={lead}
+                  here={here}
+                  activity={activity}
+                  chosen={!making && current?.id === lead.id}
+                  onOpen={() => open(lead.id)}
+                />
+              )}
+              <RoleHive
+                roles={drawn(roles)}
+                categories={categories}
+                providers={providers}
+                here={here}
+                runs={models}
+                activity={activity}
+                selected={making ? null : (current?.id ?? null)}
+                onOpen={open}
+                onSwitch={(role, enabled) => act(props.onPatch(role.id, { enabled }))}
+                onKind={(role, kind) => {
+                  setSaid(null)
+                  act(
+                    props
+                      .onPatch(role.id, { kind })
+                      .then(() => setSaid(`${role.name} is in ${kindName(categories, kind)} now.`)),
+                  )
+                }}
+                onNew={make}
+                actions={categoryActions}
+                act={act}
+              />
+            </div>
+            {side()}
+          </>
+        )}
       </div>
     </div>
   )

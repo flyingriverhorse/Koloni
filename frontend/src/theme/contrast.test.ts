@@ -6,6 +6,10 @@ import { expect, test } from 'vitest'
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8')
 const base = readFileSync(new URL('./base.css', import.meta.url), 'utf8')
 const tools = readFileSync(new URL('./tools.css', import.meta.url), 'utf8')
+const agents = readFileSync(new URL('./agents.css', import.meta.url), 'utf8')
+// The Agents page's own grounds: its rooms, the wood of a category's bar, a cell.
+const rooms = (selector: string) =>
+  colours(agents.slice(agents.indexOf(selector), agents.indexOf('}', agents.indexOf(selector))))
 // Every text colour of the theme, on every ground it is drawn on, by the WCAG 2 ratio: 4.5 or more.
 const block = (selector: string) => css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)))
 const colours = (text: string) =>
@@ -93,6 +97,18 @@ for (const [name, theme, layer] of [
     for (const group of ['files', 'commands', 'web', 'browser', 'computer', 'team', 'to-do', 'memory'])
       for (const bg of flats)
         expect(ratio(theme[`--tool-${group}`], theme[bg]), `--tool-${group} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  test(`the words on the Agents page's cells, rooms and bars read in the ${name} theme`, () => {
+    const own = { ...rooms(':root'), ...(name === 'dark' && rooms('.dark')) }
+    for (const fg of ['--text', '--text-soft', '--muted', '--accent', '--warn'])
+      expect(ratio(theme[fg], own['--ag-cell']), `${fg} in a cell`).toBeGreaterThanOrEqual(4.5)
+    for (const bg of ['--ag-wood', '--ag-wood-lit'])
+      expect(ratio(own['--ag-plank'], own[bg]), `the words on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    // (An empty frame says so on its room.)
+    for (const fg of ['--text', '--muted'])
+      for (const bg of ['--ag-room', '--ag-room-lit'])
+        expect(ratio(theme[fg], own[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
   })
 
   test(`every text reads on a hovered or chosen row, and in its tags, in the ${name} theme`, () => {

@@ -101,7 +101,7 @@ export function RoleTicks({
 }: {
   item: KnowledgeItem
   roles?: Role[]
-  onUse?: (knowledgeId: string, roleId: string, mode: KnowsMode | null) => Promise<void>
+  onUse?: (knowledgeId: string, roleId: string, mode: KnowsMode | null) => Promise<unknown>
 }) {
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
