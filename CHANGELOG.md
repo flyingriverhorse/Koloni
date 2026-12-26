@@ -39,6 +39,7 @@ How to write an entry (every release looks the same):
 - **Chat**: start candidates or Evolve in your own words. "Try this three ways and take the best" starts candidates, "keep at it until it is fast enough" starts Evolve, held to the same numbers in Settings as `/candidates` and `/evolve`, and the chat says the Orchestrator started it. Where several ways would help and you said nothing, it is told to ask you once first, as it costs about as many times the quota ([docs](docs/use/candidates.md#in-words)).
 - **Chat**: `/grill` before a job: the Orchestrator questions you, a few numbered questions at a time, each with the answer it recommends, until nothing that matters is open. `/explain` after it: what was done, why, where to look and what could go wrong, in plain words and from the real files, then a few questions to check you followed, if you want them. Both by your own words too ([docs](docs/use/plan-first.md#grill-and-explain)).
 - **Workspace**: put an agent's finished work into your folder while you have uncommitted changes. Before, its card said "commit yours first" and the work waited. **Put in uncommitted** writes the agent's changes with no commit, only where every file it changed is still as the agent began from; if one is not, nothing is written and the card names it. A file you had changed too then holds what the agent made of your version: the card names it, and **Undo** gives your version back. The Orchestrator can do it too ([docs](docs/use/workspace.md#put-in-uncommitted)).
+- **Source control**: open a commit of the **Graph**. Click it, or press Enter on it, and what it changed opens in the Workspace, file by file; a merge shows what it brought ([docs](docs/use/source-control.md#the-graph)).
 
 ### Changed
 
@@ -119,6 +120,13 @@ How to write an entry (every release looks the same):
 - **Work**: a row under **At work now** and **Finished** says what the job was: the short name the Orchestrator gave it ("Add titleCase with a test"), which also stands on the agent's box on the Canvas and on its line in the chat. Before, it was the first line of the agent's brief, often only a folder's path. The Orchestrator's own row says what you asked, beside the chat's name ([docs](docs/use/ready.md)).
 - **Chat**: the line under an answer that says what is in the project ("In the project: cart.py: +12 −3 in all") counts a file whole where an agent's branch was merged and the Orchestrator then changed the same file. It gave only the last change before.
 - **Agents**: an agent and the Orchestrator are told that your uncommitted work, which the agent's branch begins with, is yours and no leak, and the branch's first commit says it too. Before, an Orchestrator could have it removed there, and it then went from your folder too, or told you that putting the branch in commits it. ([docs](docs/use/workspace.md#what-the-branch-starts-from)).
+- **Docs**: a guide built anew in KOLONİ is shown at once. Before, the browser went on showing the old page until you reloaded it by force.
+- **Install**: `KOLONI_HOST=::1` is refused at the start, in a plain sentence that names the two that work. The guide said it could be used, but the page never opened there ([docs](docs/reference/environment.md#where-and-how-koloni-runs)).
+- **Tools**: on a Mac the agents' browser finds Chrome or Edge in the Applications folder, or in your own. Before, it said there was none unless one was on the PATH. Tried with Chrome on GitHub's Macs.
+- **Chat**: **End** in a talk no longer loses what you said last. The microphone closes at once, the line says **Writing down the last words**, and they are sent as the others were. Press **End** again not to wait ([docs](docs/use/voice.md#talk)).
+- **Canvas**: files you attached no longer make the picture small in a narrow window: where the work goes down they stand under your message there, not in a column beside it ([docs](docs/use/chat-and-canvas.md)).
+- **Workspace**: a small change in a large file is shown: where the whole file is over 256 KB, the diff holds the parts that changed, with how many lines are left out between them. Before, it said "too large to show" ([docs](docs/use/source-control.md)).
+- **Workspace**: a diff no longer ends with an empty line that is not in the file.
 
 ### Security
 
@@ -126,6 +134,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: Codex, started only to search the web or read a page, is no longer given your computer's secret environment variables, only those of its own sign-in: the key a model provider of your Codex settings names among them.
 - **CLIs**: a **Native** Claude Code sub-agent is let into the project's package folders alone. A `.venv` or `node_modules` that is a link to a folder of another kind, your code for one, no longer opens that folder to it. A link to real packages works as before.
 - **Tools**: the web pages of NordPass, Zoho Vault and RoboForm are known as password managers: no agent looks at one or uses it ([docs](docs/reference/known-limits.md#your-computer)).
+- **Workspace**: the diff of a file that took the place of a folder, or gave way to one, no longer brings the lines of the folder's files, a `.env` among them. It was so for a branch in 0.2.2; now no diff is shown there, and why is said.
 
 ### Removed
 

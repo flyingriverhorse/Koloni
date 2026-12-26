@@ -44,20 +44,22 @@ def test_port_override_is_an_allowed_origin(tmp_path):
 
 
 def test_only_this_machine_unless_in_the_image():
-    for host in ("127.0.0.1", "::1", "localhost"):
+    for host in ("127.0.0.1", "localhost"):
         assert main.bind_allowed(host, {})
-    for host in ("0.0.0.0", "::", "192.168.1.5"):
+    for host in ("0.0.0.0", "::", "::1", "192.168.1.5"):
         assert not main.bind_allowed(host, {}), host
         assert main.bind_allowed(host, {"KOLONI_IN_CONTAINER": "1"}), host
 
 
-def test_run_refuses_an_open_address_before_it_starts(monkeypatch, tmp_path):
-    monkeypatch.setenv("KOLONI_HOST", "0.0.0.0")
+# (::1: this machine too, but the page's address, its Origin and its Host are none KOLONİ knows there)
+@pytest.mark.parametrize("host, why", [("0.0.0.0", "no TLS"), ("::1", "does not open at ::1")])
+def test_run_refuses_an_address_before_it_starts(monkeypatch, tmp_path, host, why):
+    monkeypatch.setenv("KOLONI_HOST", host)
     monkeypatch.setenv("KOLONI_RUNTIME_ROOT", str(tmp_path))
     monkeypatch.delenv("KOLONI_IN_CONTAINER", raising=False)
     monkeypatch.setattr(main, "not_dumpable", lambda: None)
     monkeypatch.setattr(main, "create_app", lambda _: pytest.fail("started"))
-    with pytest.raises(SystemExit, match="no TLS"):
+    with pytest.raises(SystemExit, match=why):
         main.run()
     assert not (tmp_path / "logs").exists()  # refused before anything was set up
 

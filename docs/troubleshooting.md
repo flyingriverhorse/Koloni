@@ -24,7 +24,7 @@ Something with your voice, or with an agent on your computer? See [Voice](use/vo
   [another port](getting-started/install.md#another-port), with its own `KOLONI_RUNTIME_ROOT`.
 
 **"KOLONİ serves your keys and files with no TLS: bind to this machine (KOLONI_HOST=… is not), or run the image."**
-: `KOLONI_HOST` names an address other than this computer. Use `127.0.0.1` (the default), `::1` or `localhost`, or run the
+: `KOLONI_HOST` names an address other than this computer. Use `127.0.0.1` (the default) or `localhost`, or run the
   Docker image.
 
 **"KOLONİ can take no more connections (its listening socket broke): it closes. Start it again."**

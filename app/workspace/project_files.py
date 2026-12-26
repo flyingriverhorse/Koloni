@@ -11,6 +11,7 @@ import os
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 
 from app import git
@@ -33,6 +34,9 @@ from app.workspace.views import Refused
 
 # shortcut: first 2000 entries of a folder; add a "more" row if a real project needs it.
 MOST_LISTED = 2000
+# The largest file on disk git is asked to compare.
+# shortcut: a diff is held whole before it is measured; read it to a limit if larger files are met.
+MOST_COMPARED = 20 * 1024 * 1024
 # A file of `.koloni/` is read (`text_of`, `bytes_of`) or written (`koloni.write`) by one of the
 # server's threads at a time, by the lock its path falls to: Windows refuses to replace a file
 # that is open, and the Knowledge tab reads learned.json as a learning writes it. One lock at a
@@ -161,22 +165,23 @@ def _shown(data: bytes, size: int) -> dict:
 
 
 def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
-    """A file's unified diff against the project's git HEAD, whole, for the Workspace's Changes tab.
-    It follows `text_of`'s rules and its size (MAX_READ_BYTES): over it, or not text, 413 / 415
-    say so instead. An untracked file is all added. 404 where the project shows no git. `side` is
-    "head" (against HEAD, the default), "staged" (what is staged of it) or "worktree" (what is
-    not yet staged): `git.SIDES`."""
+    """A file's unified diff against the project's git HEAD, for the Workspace's Changes tab: whole,
+    or its changed parts alone where that is over MAX_READ_BYTES. It follows `text_of`'s rules: over
+    it still, or not text, 413 / 415 say so instead. An untracked file is all added. 404 where the
+    project shows no git. `side` is "head" (against HEAD, the default), "staged" (what is staged of
+    it) or "worktree" (what is not yet staged): `git.SIDES`."""
     root = Path(root_path).resolve()
     target = _where(root, rel)
     if not rel or target.is_dir():
         raise Refused(404, "no such file")
     if target.is_file() and has_other_names(target):  # a hard link: another name may be a key
         raise Refused(404, "not shown")
-    # (Before git is asked: a diff of a file past the size is never made, let alone read.)
-    if target.is_file() and target.stat().st_size > MAX_READ_BYTES:
-        raise Refused(413, "too large to show: over 256 KB")
+    size = target.stat().st_size if target.is_file() else 0
+    # (Before git is asked: all of it may have changed, and that is held in memory.)
+    if size > MOST_COMPARED:
+        raise Refused(413, "too large to show: a file over 20 MB")
     try:
-        said = git.diff(root, rel, side)
+        said = _whole_or_parts(lambda around: git.diff(root, rel, side, around), size)
     except git.Refused as refused:
         raise Refused(404, str(refused)) from None
     if said is None and side == "staged":
@@ -189,6 +194,16 @@ def diff_of(root_path: str, rel: str, side: str = "head") -> dict:
             raise Refused(413, "too large to show: over 256 KB")
         return {"diff": unified_diff("", read["text"] or "", rel)[0]}
     return _diff_shown(said)
+
+
+def _whole_or_parts(ask: Callable[[int], str | None], size: int = 0) -> str | None:
+    """A diff with all of the file in it - or, over MAX_READ_BYTES (as a file of more than that is,
+    by its `size`), its changed parts with a few lines beside them."""
+    if size <= MAX_READ_BYTES:
+        said = ask(git.WHOLE)
+        if said is None or len(said.encode()) <= MAX_READ_BYTES:
+            return said
+    return ask(git.PARTS)
 
 
 def _diff_shown(said: str) -> dict:
@@ -246,14 +261,18 @@ def text_at(root_path: str, ref: str, rel: str) -> dict:
 
 
 def changes_at(root_path: str, ref: str) -> list[dict] | None:
-    """What a branch changes, as `git.changes_at` gives it; Refused (404) where git refuses."""
+    """What a branch or a commit changed (`git.changes_at`); Refused (404) where git refuses."""
     return _from_git(git.changes_at, Path(root_path), ref)
 
 
 def diff_at(root_path: str, ref: str, rel: str) -> dict:
-    """One change of a branch as a diff, read from git; Refused (404) where there is none."""
+    """One change of a branch or a commit as a diff; Refused (404) where there is none."""
     rel = _in_branch(rel)
-    said = _from_git(git.diff_at, Path(root_path), ref, rel) if rel else None
+    said = (
+        _whole_or_parts(lambda around: _from_git(git.diff_at, Path(root_path), ref, rel, around))
+        if rel
+        else None
+    )
     if said is None:
         raise Refused(404, "no such change")
     return _diff_shown(said)

@@ -635,6 +635,28 @@ test('Source Control as the draft has it: the Graph in lanes with branches and a
     expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  // A commit of the Graph opens in the same place - its row pressed anywhere: the merge, with what it brought.
+  await commits.nth(1).locator('.scm-by').click({ force: true })
+  await expect(workspace.getByRole('tab', { name: /^[0-9a-f]{7} \(Commit\)$/ })).toBeVisible()
+  await expect(workspace.locator('.changes-body summary')).toHaveText(['calc.pymodified'], READ)
+  await expect(workspace.locator('.changes-body')).toContainText('def halve(x):', READ)
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    await page.screenshot({ path: path.join(SHOTS, `look-commit-${dark ? 'dark' : 'light'}.png`) })
+    expect((await workspace.locator('.scm-commit-files').evaluate(contrasts)).filter(one => one.ratio < 4.5)).toEqual(
+      [],
+    )
+  }
+  await page.evaluate(() => document.documentElement.classList.remove('dark'))
+  // The first commit, by keyboard: all it holds is new, one file open and the other a press away; ✕ gives the row back.
+  const firstCommit = commits.nth(4).getByRole('button')
+  await firstCommit.focus()
+  await page.keyboard.press('Enter')
+  await expect(workspace.locator('.changes-body summary')).toHaveText(['README.mdadded', 'calc.pyadded'], READ)
+  await workspace.getByText('calc.py', { exact: true }).click()
+  await expect(workspace.locator('.changes-body')).toContainText('def mean(values):', READ)
+  await workspace.getByRole('button', { name: 'Close the diff' }).click()
+  await expect(firstCommit).toBeFocused()
   // ⋯ open, and Ask Orchestrator open.
   await bar.getByRole('button', { name: 'Git commands' }).click()
   await expect(

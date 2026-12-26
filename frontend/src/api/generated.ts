@@ -2687,9 +2687,9 @@ export interface paths {
         /**
          * Project Changes
          * @description What git says is changed, for the Changes tab (with `ref`, what that branch changed
-         *     since it left the project's branch). null where the project shows no git: the tab lists
-         *     KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
-         *     and 404 where git refuses.
+         *     since it left the project's branch, or that commit, by its whole id). null where the project
+         *     shows no git: the tab lists KOLONİ's own record then. With `ref`, null where the project has
+         *     no commit to compare from, and 404 where git refuses.
          */
         get: operations["project_changes_api_projects__project_id__changes_get"];
         put?: never;
@@ -2710,7 +2710,7 @@ export interface paths {
         /**
          * Project Change Diff
          * @description One file's diff. `side`: what is staged of the file, or what is not
-         *     staged yet; a branch (`ref`) has one side.
+         *     staged yet; a branch or a commit (`ref`) has one side.
          */
         get: operations["project_change_diff_api_projects__project_id__changes_diff_get"];
         put?: never;

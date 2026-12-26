@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import type { GitCommitRow } from '../api/types'
 import { when } from '../canvas/turns'
+import { useApp } from '../state/store'
 import { Graph } from './Graph'
 import { lanesOf, refKind } from './lanes'
+import { SCM_DIFF, useScm } from './scm'
 
 const sha = (one: string) => one.repeat(40).slice(0, 40)
 /** A history by its commits' names - each its parents' -, newest first. */
@@ -131,6 +133,18 @@ describe('the Graph in the bar', () => {
     again('another click')
     await userEvent.click(group.querySelector('summary') as HTMLElement)
     await vi.waitFor(() => expect(reads(get)).toBe(3))
+  })
+
+  it('opens a commit in the Workspace as its row is pressed, by keyboard too: the row marked while it is open there', async () => {
+    graph(commits)
+    const row = await screen.findByRole('button', { name: 'Fix login redirect' })
+    row.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(useScm.getState().diff).toEqual({ path: sha('a'), side: 'commit', subject: 'Fix login redirect', by: null })
+    expect(useApp.getState()).toMatchObject({ filesOpen: true, filesRef: null, filesAt: { key: SCM_DIFF } })
+    expect(row).toHaveAttribute('aria-current', 'true')
+    useScm.setState({ diff: null })
+    useApp.setState({ filesOpen: false })
   })
 
   it('says "No commit yet." only where git said so - where it did not answer, that, as the bar says it', async () => {
