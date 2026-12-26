@@ -60,7 +60,7 @@ from sqlalchemy import func, literal_column, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import candidates_plans, card_closed, lead_questions
+from app.agent import candidates_plans, card_closed, lead_questions, on_top
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -594,8 +594,8 @@ BRANCH_SPECIAL = (
 # A branch that began from the user's folder as it was (`git.agents_share`): its agents changed
 # what the user had not committed then - the merge, or a pull request, waits for their commit.
 BRANCH_ON_YOURS = (
-    "the agent changed {files} where you had changes not committed when it began: "
-    "commit yours, then Merge - nothing is merged or sent over them"
+    "the agent changed {files} where you had changes not committed when it began: nothing is "
+    "merged or sent over them until you commit yours"
 )
 # ... and where its work changes what the user had not committed when it began - committed since:
 # never merged unasked (an agent that took the snapshot off its branch would take that back) - but
@@ -1609,7 +1609,7 @@ class AgentRunner(
             return
         if "applied" in ways:
             why = (
-                f"its branch {branch} was merged, or sent as a pull request, already"
+                f"its branch {branch} was taken in, or sent as a pull request, already"
                 if mine
                 else f"its work went in from a copy since, not from its branch {branch}"
             )
@@ -2565,8 +2565,8 @@ class AgentRunner(
     def _taken_in(self, project_id: str, dirty: list[str]) -> str | None:
         """Where what stands in a branch's way (`dirty`) is another agent's work taken in from
         its copy and not committed: the newest card of the project's that took any of those
-        files in from a copy (not a branch), whose commit is not made - whose, and how to commit
-        it (`TAKEN_IN_FIRST`: with git - no card offers one since 0.2.0). None where none is
+        files in from a copy, or put them in with no commit, and none is made - whose, and how to
+        commit it (`TAKEN_IN_FIRST`: with git - no card offers one since 0.2.0). None where none is
         (the user's own edits). Of the latest `MOST_TAKEN_IN` cards."""
         if not dirty:
             return None
@@ -2583,7 +2583,9 @@ class AgentRunner(
         for merge, name in rows:
             # (In Python: a None put in a JSON column may be stored as JSON null.)
             commit = merge.commit or {}
-            if merge.branch or commit.get("state") == "committed":
+            if commit.get("state") == "committed" or (
+                merge.branch and commit.get("state") != on_top.PUT_IN
+            ):
                 continue
             if files := sorted(
                 {one["path"] for one in merge.files if one.get("state") == "applied"} & set(dirty)

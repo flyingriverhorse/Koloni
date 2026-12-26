@@ -2153,6 +2153,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merges/{merge_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Take work put in with no commit back out: every file as it was before, only where each is
+         *     still as it was put in; else 409, naming the one that is not.
+         */
+        post: operations["undo_api_merges__merge_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open": {
         parameters: {
             query?: never;
@@ -4414,7 +4435,8 @@ export interface paths {
         put?: never;
         /**
          * Reject Plan
-         * @description The plan is turned down, with why if the user said: nothing more runs of it.
+         * @description The plan is turned down, with why if the user said: nothing more runs of it. Reports that
+         *     waited while it did are read now.
          */
         post: operations["reject_plan_api_runs__run_id__plan_reject_post"];
         delete?: never;
@@ -8427,7 +8449,9 @@ export interface components {
          *     `taken_in`: whose Take in, in the folder and not committed, is among what is in
          *     the way; `started`: that the branch began from the user's last commit, not their folder as it
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
-         *     said, never in the way (not in `note`, which the card counts so).
+         *     said, never in the way (not in `note`, which the card counts so). `on_top`: where uncommitted
+         *     changes are in the way, "" - its changes can go in on top of them with no commit - or why not;
+         *     `taken_out`: that they were in so, and Undo took them out.
          */
         MergeBranchOut: {
             /** Conflicts */
@@ -8442,12 +8466,16 @@ export interface components {
             not_taken?: string | null;
             /** Note */
             note?: string | null;
+            /** On Top */
+            on_top?: string | null;
             /** Pr Offered */
             pr_offered?: boolean | null;
             /** Started */
             started?: string | null;
             /** Taken In */
             taken_in?: string | null;
+            /** Taken Out */
+            taken_out?: string | null;
         };
         /**
          * MergeCheckOut
@@ -8494,7 +8522,7 @@ export interface components {
                 [key: string]: (string | null)[];
             } | null;
             /** Way */
-            way?: ("merge" | "pull_request") | null;
+            way?: ("merge" | "pull_request" | "uncommitted") | null;
         };
         /**
          * MergeCommitOut
@@ -8506,7 +8534,8 @@ export interface components {
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
          *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
-         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`).
+         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`). "put_in" (0.2.3): the work was put
+         *     into the folder with no commit; its card offers Undo (`POST /api/merges/{id}/undo`).
          */
         MergeCommitOut: {
             /** Asks */
@@ -8529,7 +8558,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "offered" | "committed" | "not_offered" | "pull_request";
+            state: "offered" | "committed" | "not_offered" | "pull_request" | "put_in";
             /** Url */
             url?: string | null;
         };
@@ -14862,6 +14891,37 @@ export interface operations {
         };
     };
     reject_api_merges__merge_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                merge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_merges__merge_id__undo_post: {
         parameters: {
             query?: never;
             header?: never;

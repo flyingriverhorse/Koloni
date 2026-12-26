@@ -54,6 +54,16 @@ const committed = (offer: Offer, name: string, taken: number) => (
   </div>
 )
 
+/** K48: put into the folder with no commit, beside what is not committed there. */
+const putIn = (offer: Offer, name: string, taken: number) => (
+  <div className="muted cmd-approval-note" role="group" aria-label={`${name}'s changes, put in uncommitted`}>
+    {files(taken)} of {name}'s put into your folder with no commit, beside your own changes.
+    {offer.notes?.map(note => (
+      <div key={note}>{note}.</div>
+    ))}
+  </div>
+)
+
 /**
  * What the work went in as: a branch's merge commit, or a pull request - said; nothing to do. A card whose commit was
  * offered before 0.2.0, or could not be, says why in one line (0.2.0 offers none: commit it with git).
@@ -62,7 +72,9 @@ export function Committed({ merge, name }: { merge: Went; name: string }) {
   const offer = merge.commit
   if (!offer) return null
   if (offer.state === 'pull_request') return pullRequest(offer, name)
-  if (offer.state === 'committed') return committed(offer, name, merge.files.filter(f => f.state === 'applied').length)
+  const taken = merge.files.filter(f => f.state === 'applied').length
+  if (offer.state === 'committed') return committed(offer, name, taken)
+  if (offer.state === 'put_in') return putIn(offer, name, taken)
   return (
     <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
       {offer.message === COMMIT_GONE

@@ -11,8 +11,8 @@ says neither where KOLONİ keeps its settings nor which repository git is to wor
 the folder it is started in, whatever KOLONİ itself was started with.
 
 This module runs git (finds it, starts it, reads what it says, refuses with why) and holds
-what the package's other modules share; `control`, `copies`, `first`, `history`, `merge`, `remote`,
-`secrets`, `shelf`, `status` and `sync` hold the rest, and every name of theirs is this
+what the package's other modules share; `control`, `copies`, `first`, `history`, `merge`, `ontop`,
+`remote`, `secrets`, `shelf`, `status` and `sync` hold the rest, and every name of theirs is this
 package's own too (`git.look`, `git.push_one`, ...). In those modules whatever a function runs
 reads a name the package defines as `core.<name>` - on the package, when it is used - never by
 the bare name bound in its own module: what a test replaces on `app.git` is what the package
@@ -787,6 +787,38 @@ from app.git.merge import (  # noqa: E402, F401
     resolved,
     tip_with,
     undo_merge_in,
+)
+from app.git.ontop import (  # noqa: E402, F401
+    KEPT_GONE,
+    NO_FILE,
+    NOT_AS_BEGUN,
+    NOT_AS_PUT,
+    NOT_READ,
+    NOTHING_DONE,
+    RECORD,
+    STANDS_THERE,
+    STAYS,
+    UNDO_AGAIN,
+    _checked_out,
+    _digest,
+    _entries,
+    _folders_gone,
+    _held,
+    _keep,
+    _mode_back,
+    _named,
+    _now,
+    _place,
+    _put_back,
+    _runs,
+    _Step,
+    _steps,
+    _stored,
+    _write,
+    held_by_head,
+    on_top_why,
+    put_on_top,
+    take_off,
 )
 from app.git.remote import (  # noqa: E402, F401
     _MADE_HERE,

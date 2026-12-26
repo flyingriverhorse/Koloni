@@ -21,6 +21,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: ask for a plan in your own words. "Show me a plan first" puts the plan on the card you approve, and its work starts with your click; "let's design this first" turns **Spec and plan** on in the chat. The Orchestrator reads what you mean, in any language ([docs](use/plan-first.md#in-words)).
 - **Chat**: start candidates or Evolve in your own words. "Try this three ways and take the best" starts candidates, "keep at it until it is fast enough" starts Evolve, held to the same numbers in Settings as `/candidates` and `/evolve`, and the chat says the Orchestrator started it. Where several ways would help and you said nothing, it is told to ask you once first, as it costs about as many times the quota ([docs](use/candidates.md#in-words)).
 - **Chat**: `/grill` before a job: the Orchestrator questions you, a few numbered questions at a time, each with the answer it recommends, until nothing that matters is open. `/explain` after it: what was done, why, where to look and what could go wrong, in plain words and from the real files, then a few questions to check you followed, if you want them. Both by your own words too ([docs](use/plan-first.md#grill-and-explain)).
+- **Workspace**: put an agent's finished work into your folder beside your uncommitted changes. Before, its card said "commit yours first" and the work waited. **Put in uncommitted** writes the agent's changes with no commit and leaves yours as they are, only where every file it changed is still as the agent began from; if one is not, nothing is written and the card names it. **Undo** takes them out again. The Orchestrator can do it too ([docs](use/workspace.md#put-in-uncommitted)).
 
 ### Changed
 
@@ -63,6 +64,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: asked to stop a server that an earlier answer started, the Orchestrator stops it. Before, it said the server "was not started by you" and left it to **Stop** under **Previews**. Other agents still stop only a server they started themselves ([docs](use/chat-and-canvas.md#preview)).
 - **CLIs**: a command that GitHub Copilot run **Native** starts in the background stays running on its row, which then says how it ended, with its exit code. Before, the row said at once that it had succeeded, with no exit code.
 - **Agents**: when the Orchestrator opens an agent on a new branch, it is told so, and which finished work waits on other branches. Asked to have work repaired by the one who wrote it, it had opened a new agent on a new branch, which found nothing to repair there.
+- **Workspace**: an agent told to go on after its worktree folder was deleted no longer leaves its old card waiting beside the new one.
 
 ### Removed
 

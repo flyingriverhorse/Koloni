@@ -1,0 +1,281 @@
+"""K48: an agent's finished work put into the folder on top of what the user has not committed, with
+no commit - the card's button, take_in's way uncommitted, and Undo. The files themselves:
+`test_git_ontop`."""
+
+import pytest
+
+from app import git as app_git
+from app.agent.take_in_texts import TOP_CANNOT, TOP_IN, TOP_MAY
+from tests.test_chat_flow import text
+from tests.test_spawn import call, step
+from tests.test_take_in_branch import branches, changes, snap_of, worktrees
+from tests.test_take_in_scenarios import (
+    ORIGIN,
+    edit,
+    git,
+    lines,
+    meanwhile,
+    needs_git,
+    repository,
+    start,
+)
+from tests.test_take_in_tool import CODER, LONG, model_of, result_of
+from tests.test_take_in_way import said_later, take
+
+pytestmark = needs_git
+MAY = TOP_MAY[:60]
+
+
+@pytest.fixture
+def mine(project_dir):
+    """A project whose lines.txt the user has changed since their last commit (`start` writes it
+    anew over what is committed here), a file of theirs staged."""
+    (project_dir / "lines.txt").write_bytes(b"committed\n")
+    (project_dir / "own.txt").write_bytes(b"committed\n")
+    repository(project_dir)
+    (project_dir / "own.txt").write_bytes(b"staged by the user\n")
+    git(project_dir, "add", "own.txt")
+    return project_dir
+
+
+def finished(make_client, wait_run, folder, then):
+    """A chat whose Coder finished on koloni/two, begun from the folder as it was."""
+    spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s"))
+    client, _pid, cid, run_id = start(make_client, folder, CODER, lead=[spawn, *then])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return client, cid, snap
+
+
+def merges(snap):
+    return snap["merges"]
+
+
+def state(folder):
+    return (
+        git(folder, "rev-parse", "HEAD"),
+        git(folder, "stash", "list"),
+        git(folder, "diff", "--cached"),
+    )
+
+
+def press(client, merge, what="approve", body=None):
+    return client.post(f"/api/merges/{merge['id']}/{what}", json=body)
+
+
+UNCOMMITTED = {"way": "uncommitted"}
+
+
+def test_the_button_puts_it_in_with_no_commit_and_undo_takes_it_out(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert merge["branch"]["on_top"] == "" and "lines.txt" in merge["branch"]["dirty"]
+    assert MAY not in result_of(model_of(client), "s")  # (told where a merge is refused)
+    was, held, name = state(mine), (mine / "lines.txt").read_bytes(), merge["branch"]["name"]
+    assert press(client, merge).status_code == 409  # (Merge waits, as before)
+    done = press(client, merge, body=UNCOMMITTED)
+    assert done.status_code == 200, done.text
+    assert done.json()["status"] == "applied" and done.json()["commit"]["state"] == "put_in"
+    assert lines(mine)[1] == "TWO-agent" and state(mine) == was
+    assert name in branches(mine) and worktrees(mine) == 1
+    snap = snap_of(client, cid)
+    assert changes(snap) == ["merged"]
+    assert any("In the project: lines.txt" in str(m["content"]) for m in snap["messages"])
+    # (not offered again as waiting, and undone once)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 409
+    back = press(client, merge, "undo")
+    assert back.status_code == 200, back.text
+    assert (mine / "lines.txt").read_bytes() == held and state(mine) == was
+    again = back.json()
+    assert again["status"] == "kept" and again["taken"]["waits"] is True
+    assert again["commit"] is None and again["branch"]["on_top"] == ""
+    assert again["branch"]["taken_out"] == "you took it back out (Undo)"
+    assert changes(snap_of(client, cid)) == ["in_copy"]
+    assert press(client, merge, "undo").status_code == 409
+    # ...and it can go in again, and be discarded after another Undo
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    assert press(client, merge, "undo").status_code == 200
+    assert press(client, merge, "reject").status_code == 200
+    assert name not in branches(mine) and (mine / "lines.txt").read_bytes() == held
+
+
+def test_the_put_in_and_its_undo_outlive_a_restart(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    held = (mine / "lines.txt").read_bytes()
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    client.__exit__(None, None, None)
+    client, _model = make_client([text("x")])
+    client.headers["Origin"] = ORIGIN
+    (card,) = merges(snap_of(client, cid))
+    assert (card["status"], card["commit"]["state"]) == ("applied", "put_in")
+    assert lines(mine)[1] == "TWO-agent"
+    assert press(client, merge, "undo").status_code == 200
+    assert (mine / "lines.txt").read_bytes() == held
+    client.__exit__(None, None, None)
+    client, _model = make_client([text("x")])
+    client.headers["Origin"] = ORIGIN
+    (card,) = merges(snap_of(client, cid))
+    assert card["status"] == "kept" and card["taken"]["waits"] and card["branch"]["on_top"] == ""
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    assert lines(mine)[1] == "TWO-agent"
+
+
+def test_undo_refuses_where_a_file_is_not_as_it_was_put_in(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    meanwhile(mine, "TWO-agent", "TWO-agent and the user")
+    refused = press(client, merge, "undo")
+    assert refused.status_code == 409 and "lines.txt changed since it was put in" in refused.text
+    assert lines(mine)[1] == "TWO-agent and the user"
+    assert merges(snap_of(client, cid))[0]["status"] == "applied"
+
+
+def test_undo_after_the_user_committed_it_says_their_commit_holds_it(make_client, wait_run, mine):
+    client, _cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    git(mine, "commit", "-qam", "all of it")
+    back = press(client, merge, "undo")
+    assert back.status_code == 200, back.text
+    assert lines(mine)[1] == "two" and "TWO-agent" in git(mine, "show", "HEAD:lines.txt")
+    assert "commits still hold its changes to lines.txt" in back.json()["branch"]["taken_out"]
+
+
+def test_undo_with_its_branch_gone_loses_nothing(make_client, wait_run, mine):
+    client, _cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    git(mine, "branch", "-D", merge["branch"]["name"])
+    refused = press(client, merge, "undo")
+    assert refused.status_code == 409 and "is gone" in refused.text
+    assert lines(mine)[1] == "TWO-agent"
+
+
+def test_a_file_changed_since_puts_nothing_in_and_the_card_names_it(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    meanwhile(mine, "one", "ONE-user")
+    held = (mine / "lines.txt").read_bytes()
+    refused = press(client, merge, body=UNCOMMITTED)
+    assert (
+        refused.status_code == 409 and "lines.txt changed in the project's folder" in refused.text
+    )
+    assert (mine / "lines.txt").read_bytes() == held
+    (merge,) = merges(snap_of(client, cid))
+    assert merge["status"] == "kept" and "lines.txt changed" in merge["branch"]["on_top"]
+    assert merge["branch"]["note"] is None  # (said once)
+
+
+def test_take_in_is_told_of_the_way_and_takes_it(make_client, wait_run, mine):
+    client, cid, _snap = finished(make_client, wait_run, mine, [text("it waits")])
+    model_of(client).by_agent["Lead"] += [
+        take("merge", id="t1"),
+        take("uncommitted", id="t2"),
+        take("uncommitted", id="t3"),
+        text("in"),
+    ]
+    was = state(mine)
+    snap = wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    first = result_of(model_of(client), "t1")
+    assert first.startswith("WAITS") and MAY in first and "commit them first" not in first
+    assert result_of(model_of(client), "t2").startswith(TOP_IN.format(files="lines.txt"))
+    assert result_of(model_of(client), "t3").startswith("ALREADY IN")
+    assert lines(mine)[1] == "TWO-agent" and state(mine) == was
+    (merge,) = merges(snap)
+    assert merge["taken"]["by"] == "orchestrator" and merge["commit"]["state"] == "put_in"
+    # The user's Undo, and the next turn's Orchestrator hears of it.
+    assert press(client, merge, "undo").status_code == 200
+    model_of(client).by_agent["Lead"] += [text("I see")]
+    wait_run(client, cid, said_later(client, cid, "and now?"), timeout=LONG)
+    assert "the user took it back out of the project" in str(model_of(client).calls[-1])
+
+
+def test_take_in_hears_why_not_and_the_choices(make_client, wait_run, mine):
+    client, cid, _snap = finished(make_client, wait_run, mine, [text("it waits")])
+    meanwhile(mine, "one", "ONE-user")
+    model_of(client).by_agent["Lead"] += [take("merge", id="t1"), take("uncommitted"), text("no")]
+    wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    why = "lines.txt changed in the project's folder since the agent began"
+    assert TOP_CANNOT.format(why=why) in result_of(model_of(client), "t1")
+    assert result_of(model_of(client), "t").startswith(f"WAITS: {why}")
+
+
+def test_a_second_agents_work_on_the_same_file_is_refused_and_told_whose(
+    make_client, wait_run, mine
+):
+    lead = [
+        step(
+            call("spawn_agent", {"role": "Coder", "task": "first"}, "s1"),
+            call("spawn_agent", {"role": "Coder", "task": "second"}, "s2"),
+        ),
+        step(call("take_in", {"agent": "Coder", "way": "uncommitted"}, "t1")),
+        step(call("take_in", {"agent": "Coder 2", "way": "uncommitted"}, "t2")),
+        step(call("take_in", {"agent": "Coder 2", "way": "merge"}, "t3")),
+        text("done"),
+    ]
+    client, _pid, cid, run_id = start(
+        make_client, mine, [step(edit("two", "TWO-agent")), text("ok")], lead=lead
+    )
+    model_of(client).by_agent["Coder 2"] = [step(edit("two", "TWO-second", "e2")), text("ok")]
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    names = {agent["id"]: agent["name"] for agent in snap["agents"]}
+    model = model_of(client)
+    assert result_of(model, "t1").startswith("PUT IN")
+    assert "lines.txt changed in the project's folder" in result_of(model, "t2")
+    told = result_of(model, "t3")
+    assert "Coder's Take in is in your folder, not committed" in told
+    waits = [names[m["agent_id"]] for m in snap["merges"] if m["status"] == "kept"]
+    assert waits == ["Coder 2"]
+
+
+def test_the_next_agent_begins_from_the_folder_with_it_and_goes_in_too(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (first,) = merges(snap)
+    assert press(client, first, body=UNCOMMITTED).status_code == 200
+    model = model_of(client)
+    model.by_agent["Lead"] += [
+        step(call("spawn_agent", {"role": "Coder", "task": "more"}, "s9")),
+        step(call("take_in", {"agent": "Coder", "way": "uncommitted"}, "t9")),
+        text("done"),
+    ]
+    model.by_agent["Coder"] += [step(edit("TWO-agent", "TWO-both", "e9")), text("ok")]
+    wait_run(client, cid, said_later(client, cid, "go on"), timeout=LONG)
+    assert result_of(model, "t9").startswith("PUT IN") and lines(mine)[1] == "TWO-both"
+    # The first's Undo would take the second's change with it: refused; the second's goes first.
+    assert press(client, first, "undo").status_code == 409
+    second = next(m for m in merges(snap_of(client, cid)) if m["id"] != first["id"])
+    assert press(client, second, "undo").status_code == 200 and lines(mine)[1] == "TWO-agent"
+    assert press(client, first, "undo").status_code == 200 and lines(mine)[1] == "two"
+
+
+def test_its_agent_told_to_go_on_after_an_undo_has_its_branch_again(make_client, wait_run, mine):
+    client, cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    assert press(client, merge, body=UNCOMMITTED).status_code == 200
+    assert press(client, merge, "undo").status_code == 200
+    model = model_of(client)
+    model.by_agent["Lead"] += [
+        step(call("message_agent", {"to": "Coder", "message": "go on"}, "m")),
+        text("sent"),
+        text("fine"),
+    ]
+    model.by_agent["Coder"] += [step(edit("TWO-agent", "TWO-more", "e5")), text("ok")]
+    wait_run(client, cid, said_later(client, cid, "go on"), timeout=LONG)
+    kept = [m for m in merges(snap_of(client, cid)) if m["status"] == "kept"]
+    assert [m["branch"]["name"] for m in kept] == [merge["branch"]["name"]]
+    assert "TWO-more" in git(mine, "show", f"{merge['branch']['name']}:lines.txt")
+
+
+def test_a_secret_on_the_branch_is_not_put_in(make_client, wait_run, mine, monkeypatch):
+    """The branch's own commit is looked through - a merge's look finds nothing where it clashes."""
+    client, _cid, snap = finished(make_client, wait_run, mine, [text("it waits")])
+    (merge,) = merges(snap)
+    seen = []
+    monkeypatch.setattr(
+        app_git, "holding", lambda _p, commit, paths, forms: seen.append(commit) or paths
+    )
+    refused = press(client, merge, body=UNCOMMITTED)
+    assert refused.status_code == 409 and lines(mine)[1] == "two"
+    assert set(seen) == {git(mine, "rev-parse", merge["branch"]["name"])}

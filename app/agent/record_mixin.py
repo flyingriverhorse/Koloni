@@ -494,8 +494,9 @@ class RecordMixin:
                     for card in cards
                     if isinstance(card.branch, dict)
                     and card.branch.get("name")
-                    # (sent as a pull request, not merged - whatever an old card's stored way)
-                    and (card.commit or {}).get("state") != "pull_request"
+                    # (sent as a pull request, or put in with no commit: not merged - whatever an
+                    # old card's stored way)
+                    and (card.commit or {}).get("state") not in ("pull_request", "put_in")
                 }
         except Exception as exc:  # (none of it then: the turn's git line is said all the same)
             log.warning("run %s: KOLONİ's own git acts were not read: %r", run_id, exc)

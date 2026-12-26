@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.agent import waiting
+from app.agent import on_top, waiting
 from app.agent.take_in_texts import (
     BRANCH_OVER_USERS_LEAD,
     BRANCH_USERS_LEAD,
@@ -263,8 +263,10 @@ def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
         (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
         assert merge["status"] == "applied" and merge["branch"]["note"] is None, merge
         return
-    said = BRANCH_USERS_LEAD.format(files="lines.txt")
+    # (K48: every file is still as the Coder began from - the work could go in beside them as is)
+    said = on_top.told(BRANCH_USERS_LEAD.format(files="lines.txt"), "")
     assert first_take.startswith("WAITS: ") and said in first_take, first_take
+    assert "way uncommitted" in said and "waits for the user" not in said
     # (committed since: still the user's Merge, never merged unasked)
     over = BRANCH_OVER_USERS_LEAD.format(files="lines.txt")
     assert second_take.startswith("WAITS: ") and over in second_take, second_take

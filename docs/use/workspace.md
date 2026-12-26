@@ -165,13 +165,14 @@ the project's branch. In an answer that writes a plan nothing is changed, so the
 |---|---|
 | **Merge** | Brings what the branch holds now into the branch the card names, as one commit by KOLONİ. Then the branch is deleted, unless you keep it. |
 | **Open pull request** | Pushes the branch to GitHub as one commit and opens a pull request. Nothing is merged here, and KOLONİ never merges it. Shown where the project's `origin` is on GitHub. |
-| **Keep this branch after merging** | Keeps the branch after either of the two. |
+| **Put in uncommitted** | Writes its changes into your folder beside your own uncommitted ones, with no commit. Shown where those hold up a merge ([how](#put-in-uncommitted)). |
+| **Keep this branch after merging** | Keeps the branch after **Merge** or **Open pull request**. |
 | **Discard** | Deletes the worktree and the branch. |
 
 Each button acts only on what the card showed. Where the branch moved since, nothing is done on that click: the card is
 shown again as it is now, and your next click decides.
 
-**The Orchestrator has the same three ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
+**The Orchestrator has the same ways** in its tool `take_in`. It uses them on its own judgement, unless you said that
 you want to look first or that the work should not go in yet. Two things differ: its discard keeps the branch in git with all its commits, and its pull request
 goes only where your own words ask for one. You may give the words: "merge it with the message: Add slugify". See
 [take_in](../tools/built-in.md#take-in).
@@ -183,23 +184,41 @@ Nothing is merged while any of these stands. The project is left as it was, and 
 | The card says | What to do |
 |---|---|
 | "Changed on both sides, and git does not put them together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
-| "Your uncommitted changes are in the way" | Commit, stash or unstage yours, then **Merge**. |
+| "Your uncommitted changes are in the way" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
 | The project is on another branch now | Switch back to the branch the card names, then **Merge**. |
-| The agent changed lines you had not committed when it began | Commit yours, then **Merge**. No agent puts these together. |
+| The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Merge**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |
 | Your project is on no branch, or in the middle of a rebase | Finish that with git. |
 
+### Put in uncommitted { #put-in-uncommitted }
+
+You have changes you did not commit, and an agent's finished work waits because of them. **Put in uncommitted** writes the
+agent's changes into your folder beside yours. Nothing is staged or committed, and what you staged or stashed stays as it is.
+
+- **It is all or nothing.** It works only where every file the agent changed is still exactly as the agent began from. If you
+  changed one of them since, nothing is written and the card names the file.
+- **Undo** on the same card takes exactly those changes out again, and the work waits on its card as before. If one of the
+  files changed since, nothing is taken out and the card names it.
+- **If you committed meanwhile**, Undo still works in your folder. Your commit keeps the changes, and the card says so.
+- **The branch stays** while the work is in like this, for Undo. Delete it with git when you no longer want that.
+- **The next agent** begins from your folder with that work in it. An agent that began earlier and changed the same file is
+  refused, and its card says whose work is there.
+- **Links, submodules and a rename of upper and lower case alone** cannot go in this way; merge those. On Windows a file cannot be marked
+  as a program: the card says so.
+
+The Orchestrator can do it too, on its own judgement: its `take_in` is told of this way where a merge waits for uncommitted changes.
+
 ??? note "Your uncommitted work and the Orchestrator's"
 
-    Where the agent changed a file that had uncommitted changes when it began, the card waits for your **Merge**, at Full
-    auto too. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat. `take_in`
+    Where the agent changed a file that had uncommitted changes when it began, a merge waits for you, at Full
+    auto too; the Orchestrator may put the work in uncommitted. There is one exception: KOLONİ's record says those changes were the Orchestrator's own edits in this chat. `take_in`
     then tells it to look at their diff and commit them, and takes the work in. KOLONİ says above the answer which files
     it merged over, and how to take the merge back.
 
     With a CLI Orchestrator (Claude Code, Codex), that record is what KOLONİ saw change while the CLI worked. A save of your own in that time counts
     as its. Where KOLONİ has no record of the Orchestrator making the changes, the work waits for you.
 
-    Where what is in the way is a kept card's work you took in and did not commit, the card names it: commit it with git,
+    Where what is in the way is another agent's work that is in your folder and not committed, the card names it: commit it with git,
     then **Merge**.
 
 ??? note "When a commit fails, or a worktree is gone"
