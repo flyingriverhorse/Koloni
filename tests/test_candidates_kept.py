@@ -26,6 +26,7 @@ from tests.test_chat_candidates_facts import round_of
 from tests.test_chat_flow import text
 from tests.test_learned import memory, remember
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import begin, role_id, step
 from tests.test_take_in_scenarios import needs_git
 
@@ -119,18 +120,20 @@ def test_a_later_sentence_on_the_subject_does_not_take_the_facts_with_it(
     assert (now["ways"], len(before["ways"])) == ([], 3)
 
 
-def test_an_evolves_sentence_has_every_round_and_a_candidates_own_has_none(
+def test_an_evolves_sentence_has_every_round_and_its_candidates_keep_none(
     make_client, wait_run, project_dir
 ):
     gates = [Gate() for _ in range(4)]
     own = keeps("c", "Writing a.py twice did not help.", "writing a.py")
+    # (kept after round 1, against what it is told, on a subject of its own)
+    early = remember("e", "a.py: 12 characters came out first.", "round one", kind="tried")
     client, model = make_client(
         {
             "Lead": [
                 opened(2),
                 text("at work"),
                 text("one back"),
-                step(*spawns(2, 2, round_why="longer")),
+                step(early, *spawns(2, 2, round_why="longer")),
                 text("round 2 at work"),
                 text("one back"),
                 keeps(),
@@ -146,7 +149,7 @@ def test_an_evolves_sentence_has_every_round_and_a_candidates_own_has_none(
     for at, gate in enumerate(gates[:2], 1):
         gate.wait_partial()
         back(client, cid, gate, at)
-    assert f"If you end the evolve here, before your last message {ASKED}" in "\n".join(
+    assert f"{chat_candidates.KEEP_IF_OVER} {ASKED}" in "\n".join(
         str(one) for sent in model.calls for one in sent
     )
     for at, gate in enumerate(gates[2:], 3):
@@ -160,7 +163,19 @@ def test_an_evolves_sentence_has_every_round_and_a_candidates_own_has_none(
         (2, 1, "Coder", 30),
         (2, 2, "Coder 2", 20),
     ]
-    assert notes["Writing a.py twice did not help."] == []
+    assert short(notes["a.py: 12 characters came out first."]) == short(notes[SAID])[:2]
+    # A candidate keeps nothing itself: it is told to end its report with what it learned.
+    assert len(notes) == 2
+    for name in ("Coder", "Coder 2"):
+        for sent in model.calls_of[name]:
+            at = next(at for at, one in enumerate(model.calls) if one == sent)
+            tools = {one["function"]["name"] for one in model.tool_args[at]}
+            assert "remember" not in tools and "recall" in tools
+            assert str(sent).count("end your report with it") == 1
+            assert "Then call remember with it" not in str(sent)
+    assert "where a report ends with what its agent learned" in str(model.calls)
+    # The order is read: nothing of the wish is held for the chat's life.
+    until_true(lambda: not chat_candidates._ordered(client.app.state.runner), 30)
 
 
 def test_no_place_is_said_without_a_score_and_equal_scores_are_tied():

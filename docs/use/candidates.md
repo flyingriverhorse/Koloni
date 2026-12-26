@@ -72,7 +72,8 @@ start another in that answer.
 5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
 6. **What came out stays in [Memory](../memory.md#who-writes-what).** The Orchestrator writes one sentence on what was tried and what came out, and
    the next chats are given it. KOLONİ puts the measured scores, the order and the branches under it. The chat says **Learned: …**, with
-   **Undo**. Where there is nothing worth keeping, it keeps nothing.
+   **Undo**. Where there is nothing worth keeping, it keeps nothing. The candidates write nothing into Memory themselves, so the
+   same thing is not kept twice: each ends its report with what it learned, and the Orchestrator keeps what the next agent needs.
 
 ![One round in the chat: the cards of Coder and Coder 3, which wait with Merge and Discard; between them Coder 2's work, taken in by the Orchestrator; under them the score KOLONİ measured for each, and KOLONİ's order: Coder 2, Coder, Coder 3](../images/candidates-order.png)
 

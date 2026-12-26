@@ -45,8 +45,10 @@ class ChatRowsMixin:
         """`_forget_turn`: the turn's picks let go, and its candidates' wish where it opened none
         (`chat_candidates.ends`) - unless a later turn of the chat has begun meanwhile."""
         chat_candidates.ends(self, run_id)
-        if cid is not None and self._wish_turns.get(cid) == run_id:
-            del self._wish_turns[cid]
+        if cid is not None:
+            chat_candidates.read(self, cid, run_id)
+            if self._wish_turns.get(cid) == run_id:
+                del self._wish_turns[cid]
 
     def _wish_turn(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether this agent's turn is one whose message asked for candidates."""

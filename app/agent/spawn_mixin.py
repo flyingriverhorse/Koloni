@@ -725,7 +725,9 @@ class SpawnMixin:
             self._on_branch[child.agent_id] = on_branch
         elif on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
             self._branch_unasked(child, on_branch)  # (a named one refused: one of its own)
-        chat_candidates.joins(self, ctx, child, args)  # (a candidate of the user's /candidates)
+        child = chat_candidates.joins(
+            self, ctx, child, args
+        )  # (a candidate of the user's /candidates)
         self._hand_files(ctx, handed_files, child.agent_id)
         if handed:
             self._channel(ctx, handed[0], child.agent_id, "findings", handed[1])

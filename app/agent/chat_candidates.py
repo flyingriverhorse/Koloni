@@ -26,7 +26,7 @@ anyway - their cards stay."""
 
 import contextlib
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -188,10 +188,23 @@ KEEP = (
     "kind tried - what was tried, what came out and why, with the numbers you saw. Say none was "
     "the best where none has a score or the first ones have the same, and say it where one stopped "
     "or failed. KOLONİ puts each way's score, place and branch under the sentence from its own "
-    "record: do not list them. If nothing of it would help a next agent, keep nothing."
+    "record: do not list them. If nothing of it would help a next agent, keep nothing. And they "
+    "write nothing into the memory themselves: where a report ends with what its agent learned, "
+    "keep what the next agent would trip over too, each once, kind works."
 )
 KEEP_NOW = "Before your last message,"
-KEEP_IF_OVER = "If you end the evolve here, before your last message"
+KEEP_IF_OVER = (
+    "Only if you end the evolve here (after another round you are asked again), before your last "
+    "message"
+)
+# A candidate has no `remember` (`joins`): live (26 Dec 2026), two at work at once kept nearly the
+# same sentence twice. The Orchestrator, who reads them all, keeps it once.
+LEARNED = (
+    "KOLONİ: you are one of the user's candidates, and candidates write nothing into the project's "
+    "memory. If you find out something the next agent would otherwise have to find out again, end "
+    'your report with it, in one short sentence after "What I learned:". Nothing found out: leave '
+    "it out."
+)
 KEPT_TOLD = " KOLONİ put each way's score, place and branch under it, from its own record."
 FAILED, STOPPED_WAY = "it failed", "it was stopped before its end"  # (`Wish.ways`: why not)
 # A wish whose turn ended with none of them opened (the chat's line).
@@ -367,20 +380,21 @@ def offered(runner: "AgentRunner", ctx: "Ctx", schemas: list[dict]) -> None:
             spawn["parameters"]["properties"]["round_why"] = ROUND_WHY
 
 
-def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = None) -> None:
+def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = None) -> "Ctx":
     """An agent the Orchestrator opens in a turn of an open wish, on a branch of its own: one more
     candidate of the round. One that gets no branch - it changes nothing, or git holds none for it
     (a CLI that works in the project itself) - is no candidate: KOLONİ measures none it cannot
     keep apart. With Plan first on, every agent it opens is one (they all only read). Where an
     `/evolve` waits for its word (`deciding`), the first opens the next round - the Orchestrator's
-    decision, said in the chat with its `round_why` (`ROUND_OPENED`)."""
+    decision, said in the chat with its `round_why` (`ROUND_OPENED`). Returns the agent as it goes
+    on: a candidate without `remember` (`LEARNED`)."""
     wish = of_run(runner, ctx.run_id)
     if wish is None or ctx.depth:
-        return
+        return child
     if not wish.plans and (
         child.agent_id not in runner._on_branch or not can_change_things(child.tools)
     ):
-        return
+        return child
     if wish.deciding:
         wish.round, wish.opened, wish.done, wish.deciding = wish.round + 1, [], {}, False
         why = _why((args or {}).get("round_why"))
@@ -391,6 +405,12 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
         wish.keeps = "remember" in ctx.tools and "remember" not in tools_off(session)
     wish.opened.append(child.agent_id)
     wish.role = wish.role or child.role
+    if "remember" not in child.tools:
+        return child
+    tools = tuple(tool for tool in child.tools if tool != "remember")
+    child = runner._ctxs[child.agent_id] = replace(child, tools=tools)
+    runner._nudge(child, LEARNED)
+    return child
 
 
 def _why(said: object) -> str:
@@ -579,10 +599,25 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
 
 
 def _ordered(runner: "AgentRunner") -> dict[str, Wish]:
-    """Each chat's last wish that has an order, by the chat, after it is let go too: the answer that
-    reads its order may keep a sentence of it (`tried`). shortcut: in memory - after a restart in
-    between, the sentence stands without KOLONİ's facts; keep them on record if that is missed."""
+    """Each chat's last wish that has an order, by the chat, after it is let go too, till the answer
+    that reads its order is over (`read`): it may keep a sentence of it (`tried`). shortcut: in
+    memory - after a restart in between, the sentence stands without KOLONİ's facts; keep them on
+    record if that is missed."""
     return runner.__dict__.setdefault("_chat_ordered", {})
+
+
+def read(runner: "AgentRunner", cid: str, run_id: str) -> None:
+    """A turn of the chat ended: its last wish with an order is let go where the order was read -
+    no report of it waits, and no other answer is at work, which may have it still."""
+    wish = _ordered(runner).get(cid)
+    if wish is None or any(one is wish for one in _wishes(runner).values()):
+        return
+    others = select(Run.id).where(Run.conversation_id == cid, Run.id != run_id)
+    with runner._factory() as session:
+        if session.scalar(others.where(Run.status.not_in(TERMINAL)).limit(1)):
+            return
+    if not _unread(runner, wish):
+        del _ordered(runner)[cid]
 
 
 def _ways(runner: "AgentRunner", wish: Wish, cands: list, ranked: list[int]) -> list[dict]:
