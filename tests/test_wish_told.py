@@ -12,12 +12,13 @@ from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a 
 from tests.test_chat_candidates import OWN, back, coder, opened, repository, send, spawns
 from tests.test_chat_candidates import chat as in_git
 from tests.test_chat_flow import text
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_session_resume import (
     chat,  # noqa: F401  (a fixture)
     native,  # noqa: F401  (a fixture)
     users_home,  # noqa: F401  (a fixture)
 )
-from tests.test_spawn import step
+from tests.test_spawn import role_id, step
 from tests.test_spec_and_plan import WAYS
 from tests.test_take_in_scenarios import needs_git
 
@@ -102,6 +103,30 @@ def test_an_answer_a_report_woke_is_told_of_the_next_round(make_client, wait_run
     for at, gate in enumerate(gates[2:], 3):
         gate.wait_partial()
         back(client, cid, gate, at)
+
+
+def test_a_cli_orchestrator_is_told_of_the_next_round_too(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    gates = [Gate(), Gate()]
+    spawn = {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "write a.py"}}
+    client, provider, _default = native_app(
+        [spawn, spawn, {"say": "at work"}],
+        default_steps={"Coder": coder(5, gates[0]), "Coder 2": coder(12, gates[1])},
+    )
+    local = next(one for one in client.get("/api/providers").json() if one["name"] != "Codex")
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    cid = in_git(client, project_dir)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=OWN)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 60)
+    for at, gate in enumerate(gates, 1):
+        native_app.rescript([{"say": f"{at} back"}])
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    assert native_app.record()["stdin"].count(json.dumps(NEXT)[1:-1]) == 1
 
 
 def test_with_plan_first_on_it_asks_for_plans(make_client, wait_run, project_dir):
