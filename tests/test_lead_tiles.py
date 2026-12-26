@@ -268,6 +268,10 @@ def test_a_role_with_no_web_tile_nor_write_tiles_is_refused_its_clis_web_fetch(
     cid, run_id = lead_on(client, project_dir, provider)
     wait_run(client, cid, run_id, timeout=30)
     assert hooked(claude_app) == ["deny"]
+    # (It is told what it lacks: the web tile, not one that writes.)
+    (why,) = reasons(claude_app)
+    assert "opens no web pages: tick Web requests or Read pages on it" in why, why
+    assert "write tiles" not in why
 
 
 @pytest.mark.parametrize(
