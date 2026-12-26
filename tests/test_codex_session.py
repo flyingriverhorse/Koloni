@@ -364,6 +364,26 @@ def test_its_plan_is_its_answer_not_the_commentary_after_it(codex_session, wait_
     assert ASK_PROMPT in told and AS_UNDERSTOOD not in told, told
 
 
+def test_its_line_to_say_is_said_though_commentary_came_after_it(
+    codex_session, wait_run, project_dir
+):
+    client, provider = codex_session(
+        [
+            {"say": "It prints hi.\n\nSay: Hi it is.", "phase": "final_answer"},
+            {"say": "Wrapped up.", "phase": "commentary"},
+        ]
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]})
+    asked = {"content": "what?", "spoken": {}}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=asked).json()
+    snap = wait_run(client, cid, sent["run"]["id"])
+    said = [m for m in snap["messages"] if m["role"] == "assistant"]
+    assert [m["content"] for m in said] == ["It prints hi.", "Wrapped up."]
+    assert [m["spoken"] for m in said if m["spoken"]] == ["Hi it is."]
+
+
 @pytest.mark.parametrize(
     "script, answer",
     [

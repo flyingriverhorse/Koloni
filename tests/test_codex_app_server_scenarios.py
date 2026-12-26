@@ -297,6 +297,26 @@ def test_a_report_is_the_answer_wherever_the_commentary_stands(
     assert (coder["status"], coder["report"]) == ("completed", report)
 
 
+def test_commentary_and_answer_stay_two_in_the_history_a_summary_counts(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # A summary is anchored by how many answers stand before it (`_Summary`): put together here,
+    # the count moved and an answer went missing. They are one only as sent (`in_one`).
+    client, provider, default = native_app(
+        [{"say": "I sum up.", **ASIDE}, {"say": "Done.", **ANSWER}], default_steps=[text("Yes.")]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": None})
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "sure?"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    history = [m["content"] for m in default.calls[0] if m["role"] == "assistant"]
+    assert history == ["I sum up.", "Done."]
+
+
 def test_what_codex_does_is_on_record_and_its_account_is_nowhere(
     native_app,
     wait_run,

@@ -213,9 +213,10 @@ class RoomsMixin:
     ) -> Message | None:
         """What the agent last wrote in the turn's chat (`_answers`); None: nothing. `between`: its
         messages said between its steps (`_commentary`), taken only where it wrote nothing else.
-        shortcut: a plan alone is read so. The `Say:` line, recall, what an evolve ended on and the
-        page take the last message as it is: it is commentary where Codex ends on that, not seen
-        live; mark the message's row (a migration) if it is."""
+        shortcut: a plan and the `Say:` line are read so, in the turn itself. What reads the record
+        later (recall, a comparison, what a candidate ended on, the page) takes the last message as
+        it is: commentary where Codex ends on that, not seen live; mark the row (a migration) then.
+        """
         texts = session.scalars(_answers(run_id, agent_id)).all()
         return next((one for one in texts if one.id not in between), texts[0] if texts else None)
 
@@ -279,7 +280,9 @@ class RoomsMixin:
                     message.content = "\n".join([*lines[:-1], line])
                 taken.append(message)
             if says:  # (what is said is cut, the last text's the last; the answers are not)
-                own = _as_said(says.pop(answers[0].id, ""))
+                between = self._commentary.get(ctx.agent_id, ())
+                last = next((one for one in answers if one.id not in between), answers[0])
+                own = _as_said(says.pop(last.id, ""))
                 before = " ".join(says[one] for one in _unheard(session, texts) if one in says)
                 before = _as_said(before, max(0, SAY_MOST - len(own) - 1))
                 texts[0].spoken = " ".join(filter(None, (before, own))) or None
