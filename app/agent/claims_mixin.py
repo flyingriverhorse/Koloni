@@ -111,10 +111,10 @@ class ClaimsMixin:
         """read_file showed this agent `shown` of a file that held `digest`."""
         mine = self._seen.setdefault(ctx.agent_id, {})
         was = mine.get(key)
-        same = was is not None and was.digest == digest
-        if same and was.through is None:
+        through = was.through if was is not None and was.digest == digest else 0
+        if through is None:
             return
-        mine[key] = Seen(digest, shown_through(shown, was.through or 0 if same else 0))
+        mine[key] = Seen(digest, shown_through(shown, through))
         if ctx.agent_id in self._just_read:
             self._just_read[ctx.agent_id].add(key)
 
