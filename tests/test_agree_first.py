@@ -228,6 +228,35 @@ def test_every_cli_has_it_in_answer_to_the_users_words(chat, kind, native):  # n
         assert snap["runs"][-1]["plan"]["text"] == PLAN
 
 
+def test_a_change_asked_for_before_the_plan_in_the_same_step_waits_too(
+    make_client, wait_run, project_dir
+):
+    before = hello(project_dir)
+    write = call("write_file", {"path": "hello.py", "content": "x\n"}, "w")
+    look = call("read_file", {"path": "hello.py"}, "r")
+    client, _model = make_client(
+        [step(look, write, call("agree_first", CARD, "a")), text("On its card.")]
+    )
+    cid, run_id = begin(client, project_dir, content="a plan first", mode="full_access")
+    snap = wait_run(client, cid, run_id)
+    assert said_by(snap) == [("succeeded", ON_ITS_CARD)]
+    ((status, result),) = said_by(snap, "write_file")
+    assert status == "failed" and HELD in result, result
+    assert [status for status, _result in said_by(snap, "read_file")] == ["succeeded"]
+    assert hello(project_dir) == before
+
+
+def test_a_plan_that_is_refused_holds_nothing(make_client, wait_run, project_dir):
+    write = call("write_file", {"path": "new.txt", "content": "x\n"}, "w")
+    empty = call("agree_first", {"way": "plan", "plan": " "}, "a")
+    client, _model = make_client([step(write, empty), text("Done.")])
+    cid, run_id = begin(client, project_dir, content="write it", mode="full_access")
+    snap = wait_run(client, cid, run_id)
+    assert [status for status, _result in said_by(snap)] == ["failed"]
+    assert [status for status, _result in said_by(snap, "write_file")] == ["succeeded"]
+    assert (project_dir / "new.txt").exists()
+
+
 @pytest.mark.parametrize("mode", ["full_auto", "full_access"])
 def test_agree_first_itself_holds_a_clis_own_write(copilot_native, wait_run, project_dir, mode):  # noqa: F811
     before = hello(project_dir)
