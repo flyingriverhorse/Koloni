@@ -492,8 +492,9 @@ test('no page is wider than a phone’s window, with a chat that waits and with 
   page,
 }) => {
   test.setTimeout(150_000)
-  await openFreshConversation(page)
   await threePlans(page)
+  await openFreshConversation(page)
+  await expect(plans(page)).toBeVisible({ timeout: 20_000 })
   await page.getByLabel('Message', { exact: true }).fill('flip the agents file, a chat with a very long name indeed')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.locator('.now-wait')).toBeVisible({ timeout: 20_000 })
