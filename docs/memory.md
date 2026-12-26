@@ -256,10 +256,10 @@ A line in the chat shows where the topic changes. Rename a topic with the pencil
 - **The Orchestrator** gets its own topic's messages. Of the chat's other topics it gets only the names, the last 20.
 - **A sub-agent** sees only its own work. The Orchestrator can go on with an agent of an earlier answer, but never with one of
   another topic.
-- **Claude Code, Codex and Copilot**, run **Native** or as **One session per agent**, go on in their own session and are
+- **Claude Code, Codex, Copilot and agy**, run **Native** or as **One session per agent**, go on in their own session and are
   sent only what is new. Another model, folder, permission level or setup starts a new session.
 - **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past **Summarise a
-  long context at (%)** of the window, 75 by default. This holds for agy, for a CLI run **One run per model step**, and
+  long context at (%)** of the window, 75 by default. This holds for a CLI run **One run per model step**, and
   for Claude Code or Codex on a model server of your own.
 
 !!! warning "A long session loses details"

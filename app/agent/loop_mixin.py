@@ -877,10 +877,9 @@ class LoopMixin:
     ) -> tuple[Ctx, ModelInfo]:
         """`_steps`: a CLI's version not measured, that did not answer its protocol's first
         request, runs the older way - the agent and its model's info as they now stand."""
-        if (
-            getattr(ctx.model, "native", False)
-            and (model := await cli_surface.checked(ctx.model)) is not ctx.model
-        ):
+        if (getattr(ctx.model, "native", False) or getattr(ctx.model, "command", "") == "agy") and (
+            model := await cli_surface.checked(ctx.model)
+        ) is not ctx.model:
             # A version not measured that did not answer its protocol's first
             # request runs the older way, as in a plain chat above.
             ctx = replace(ctx, model=model)

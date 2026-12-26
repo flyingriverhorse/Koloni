@@ -5,15 +5,19 @@ Against tests/fake_agy_cli.py."""
 
 import asyncio
 import json
+import shutil
+import tempfile
 from pathlib import Path
 
 import pytest
 
 from app.config import load_settings
 from app.llm.agy_session import AgySessionClient
+from app.llm.kept_sessions import NotResumed
 from app.llm.model_agy import NO_SESSION, USE_KOLONIS
 from app.llm.providers import ask_once
 from app.main import create_app
+from app.shell.command_facts import KOLONI_DATA
 from app.toolbox.tools_at_work import STEPS_PROMPT
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -48,6 +52,7 @@ def agy_session(settings_env, tmp_path):
         return client, made.json()
 
     make.record = lambda: read_record(record)
+    make.homes = tmp_path / "runtime" / "agy-home"
     yield make
     for client in opened:
         client.__exit__(None, None, None)
@@ -127,6 +132,38 @@ def test_kolonis_judge_looks_at_what_it_runs(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert len(asked) == 1, asked
     assert [c["status"] for c in snap["commands"]] == [status], snap["commands"]
+
+
+def test_no_command_of_its_reaches_another_agents_home(agy_session, wait_run, project_dir):
+    own = {"tool": "run_command", "parameters": {"CommandLine": "dir %USERPROFILE%\\.."}}
+    kept = agy_session.homes.with_name("cli-homes") / "agy-sessions" / ("b" * 32) / "x.db"
+    # (KOLONİ's own command runs in the user's environment, not in agy's home)
+    script = [own, koloni("run_command", command=f'type "{kept}"'), {"say": "Done."}]
+    client, provider = agy_session(script)
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    answers = [json.loads(ran["out"]) for ran in agy_session.record()["hooks"]]
+    assert (answers[0]["decision"], answers[0]["reason"]) == ("deny", USE_KOLONIS)
+    ((name, status, _origin),) = rows(snap)
+    assert (name, status) == ("run_command", "denied")
+    assert KOLONI_DATA in snap["tool_calls"][0]["result"]
+
+
+def test_a_folder_of_its_last_run_still_held_starts_it_anew(tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(shutil, "rmtree", lambda *_a, **_k: None)  # (a program holds it)
+    cli = AgySessionClient(launcher=FAKE, homes=tmp_path / "agy-home")
+    home = tmp_path / "agy-home" / "agy-x"
+
+    async def quiet(*_):
+        return True, "{}"
+
+    home.mkdir(parents=True)
+    (tmp_path / "koloni-cli-agy-x").mkdir()
+    monkeypatch.setattr(cli, "_new_home", lambda: home)
+    with pytest.raises(NotResumed, match="could not be cleared"):
+        asyncio.run(cli.run_session("m", [{"role": "user", "content": "x"}], [], quiet, quiet))
 
 
 def test_one_whose_server_never_starts_is_stopped(agy_session, wait_run, project_dir, monkeypatch):

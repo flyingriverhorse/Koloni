@@ -90,7 +90,7 @@ READ_ONLY_WRITE = (
 # What a CLI's own tool is refused with (`AgentRunner._approve`), and KOLONİ's edit a user
 # declined: each a no to that action, not to the task.
 NO_COMMANDS = "do not run it another way. " + CARRY_ON
-NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
+NO_CHANGES = "{why}: do not change files another way. " + CARRY_ON
 # Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
 CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_page": "WebFetch"}
 ONLY_READS = (
@@ -614,20 +614,14 @@ class ApprovalsMixin:
         at = None if far else at
         noted = {"command": command, **({"cwd": cwd} if cwd else {})}
         if "run_command" not in ctx.tools:
-            self._note(
-                ctx,
-                transcript,
-                "run_command",
-                noted,
-                "denied",
-                f"the {title_of(ctx.role)} role may not run commands",
-                parent=under,
+            why = self._only_plans(ctx, ("run_command",)) or (
+                f"the {title_of(ctx.role)} role may not run commands"
             )
+            self._note(ctx, transcript, "run_command", noted, "denied", why, parent=under)
             # One started read-only reads with KOLONİ's tools - Codex looks at files
             # only by running commands, and is not to stop at this no.
             return deny(
-                f"the {title_of(ctx.role)} role may not run commands; "
-                + (READ_ONLY_READS if reads_only(ctx.model, ctx.tools) else NO_COMMANDS),
+                f"{why}; " + (READ_ONLY_READS if reads_only(ctx.model, ctx.tools) else NO_COMMANDS),
                 fixed=True,
             )
         # Web off on the Tools page, a change of `.koloni`, a stop of KOLONİ: never run; else its
@@ -852,16 +846,10 @@ class ApprovalsMixin:
         too: its tiles, as any role's), and an agent started read-only (it writes with KOLONİ's
         write tools). Returns the refusal as `deny` gives it, or None where none applies."""
         if not any(name in ctx.tools for name in WRITE_TOOLS):
-            self._note(
-                ctx,
-                transcript,
-                "edit_file",
-                {"path": named},
-                "denied",
-                f"the {title_of(ctx.role)} role may not change files",
-                parent=under,
-            )
-            return deny(NO_CHANGES.format(role=title_of(ctx.role)), fixed=True)
+            plans = self._only_plans(ctx, WRITE_TOOLS)
+            why = plans or f"the {title_of(ctx.role)} role may not change files"
+            self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
+            return deny(NO_CHANGES.format(why=why), fixed=True)
         if reads_only(ctx.model, ctx.tools):
             # Started read-only, it writes with KOLONİ's write tools, not its own.
             why = READ_ONLY_WRITE.format(who=who, role=title_of(ctx.role), tool=tool)

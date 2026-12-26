@@ -243,8 +243,23 @@ remote but by a push.
   Copilot is offered no role, with nothing said of it.
 - Its tokens as a session may show as "–".
 
-### agy run Native
+### agy { #agy }
 
+- **It goes on only in a conversation that ended well.** If agy has not left five seconds after its answer, the next answer
+  starts a new one and is sent the whole chat.
+- **As a session it reads your word** with KOLONİ's next tool result, or in its next run, as every CLI run so. Run
+  **Native**, a word that comes after its last look at its model waits for one more run of the same answer.
+- **In its Windows sandbox the `py` launcher and the Store's `python` find no Python.** agy is told so, and to use the
+  project's `.venv` or a `python.exe` by its full path.
+- **Its commands do not see your `~/.gitconfig`.** KOLONİ gives them your name, and your e-mail, from it where the project
+  sets none itself. Nothing else in that file reaches them, such as your aliases. Another repository inside the project,
+  with a name of its own, still gets the commit under the name given.
+- **A level a model does not take**: what agy does then is not measured. Low and Xhigh were tried, on one model.
+
+Run **Native**:
+
+- **Its home folder is KOLONİ's, not yours.** A command that names it (`~`, `%USERPROFILE%`, `$HOME`) is refused.
+  agy is told so, and where your own home folder is: it can ask for that one by its full path.
 - **Its file tools are outside its sandbox**, and the sandbox is opened to your project's real `.venv` and `node_modules`.
   Whether a command can write there is not measured. If it can, `pip install` in a copy changes the real folder, and
   nobody reads that command first.
@@ -254,9 +269,9 @@ remote but by a push.
 
 ### Words, sessions and numbers
 
-- **A word sent to a CLI at work** goes into its answer on Claude Code, Codex and Copilot run Native. A CLI run as a
-  session reads it with KOLONİ's next tool result, or in its next run. agy reads it only after its run. Where the CLI
-  gives no sign, KOLONİ says that it is not known whether the word was read, and does not send it again.
+- **A word sent to a CLI at work** goes into its answer on Claude Code, Codex, Copilot and agy run Native. A CLI run as a
+  session reads it with KOLONİ's next tool result, or in its next run. Where the CLI gives no sign, KOLONİ says that it is
+  not known whether the word was read, and does not send it again.
 - **A message left for an agent** (`message_agent`) that is unread when KOLONİ restarts stays unread.
 - **A CLI that waits on your question** gives its place up meanwhile. The Orchestrator may change files in the same folder,
   and the agent is not told. A command it left running still writes.
@@ -268,7 +283,7 @@ remote but by a push.
   the Orchestrator. Claude Code's own to-do list is not read.
 - **Codex as a session** once gave up after 300 seconds on a call that waited for a card. The card stays, and your answer
   reaches the agent later.
-- An agy model whose name ends in its level takes no other level.
+- An agy model whose name ends in its level takes no other level. Pick the same name without it.
 
 ## Keeping secrets { #secrets }
 

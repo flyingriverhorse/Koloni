@@ -1,9 +1,4 @@
 /* The Memory page: its head, the hive of what the project learned, what is read beside it, and your rules. */
-.memory-page > * {
-  max-width: 1240px;
-  margin-inline: auto;
-}
-
 /* On a wide window the page stands still: what is longer than it scrolls by itself, one thing at a time.
    (By its bar: Tools and Usage are a .memory-page too, and scroll whole.) */
 @media (min-width: 861px) {
@@ -25,6 +20,11 @@
     min-height: 0;
     overflow-y: auto;
   }
+}
+
+/* (History's lines: no longer than reads well.) */
+.memory-scroll :is(.memory-text, .memory-decision) {
+  max-width: 100ch;
 }
 
 .memory-learned {
@@ -170,10 +170,10 @@
   white-space: nowrap;
 }
 
-/* The hive, and beside it what is read. */
+/* The hive, and beside it what is read: as wide as its lines read well, the rest is the hive's. */
 .learned {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(320px, (100% - 28px) / 2.55, 760px);
   grid-template-rows: minmax(0, 1fr);
   gap: 28px;
 }
