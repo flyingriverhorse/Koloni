@@ -90,7 +90,7 @@ or opening another chat stops it too.
 - **What is read**, in Settings › **Voice**, says how much Auto-read and Talk read:
     - **Summary**: what the Orchestrator adds to be said, when the work ends. It stands under the answer. If it added
       nothing, the first two sentences are read.
-    - **Whole answer**: sentence by sentence, as it is written.
+    - **Whole answer**: sentence by sentence, as it is written. What a plan holds under **Details** is not read.
 
 Typing, sending a message and **Stop** end the reading.
 

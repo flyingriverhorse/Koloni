@@ -191,9 +191,9 @@ test('the other projects of this KOLONİ are offered to look in, read only; the 
   })
   const onSave = vi.fn().mockResolvedValue(undefined)
   const { unmount } = render(<ProjectPage {...base} onSave={onSave} />)
-  expect(screen.getByText(/^An agent’s recall also finds their notes, facts and earlier messages/)).toHaveTextContent(
-    'nothing is written there',
-  )
+  expect(
+    screen.getByText(/^An agent’s recall also finds their notes, learned sentences and earlier messages/),
+  ).toHaveTextContent('nothing is written there')
   // not itself
   expect(screen.queryByLabelText('Also look in the memory of demo')).toBeNull()
   await userEvent.click(screen.getByLabelText('Also look in the memory of Other one'))

@@ -60,6 +60,9 @@ are not in History either. Those you added are in the Project notes as before.
 the project's rules and the Project notes are under **Your rules**; History and Export under **More**. Nothing was lost on
 the way ([Memory](../memory.md#the-page)).
 
+**The Ready for you panel is gone.** What waits for you is the first thing on **Work**, and the line under the message box
+leads there ([Work](../use/ready.md)).
+
 **A wish for one project** ("from now on in this project …") is kept at once, with **Undo**, as one for every project is.
 To be asked first, choose **Ask me first** under **New preferences from your words** ([Settings](../settings.md)).
 

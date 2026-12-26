@@ -38,8 +38,8 @@ engineer discuss it. Nothing changes. Set its token limit first.
 
 **"Make this function faster, and keep the fastest version."** `/evolve make this function faster`. Set a **Measure
 command** first ([Project page](../use/project-page.md#tests-and-git)): the last line it prints is a score from 0 to 100.
-Without one, Evolve runs a single round. It stops at a score of 80 or after four rounds. That can be a dozen agents or more, the most
-expensive way on this page ([Example](../examples/candidates.md)).
+Without one, Evolve runs a single round. After each round the Orchestrator looks at the scores and goes on or takes the best;
+four rounds is the most, unless you set another number. That can be a dozen agents or more, the most expensive way on this page ([Example](../examples/candidates.md)).
 
 **"Update the dependencies, tidy the docs, and add tests to the parser - I'm going out."** Say it as it is and go. Leave
 KOLONİ running ([Example](../examples/long-job.md)).

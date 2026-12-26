@@ -588,11 +588,11 @@ const memoryOf = (graph: ReturnType<typeof deriveGraph>, id: string) =>
 
 test('K-shared-bagli: what each agent was given from the memory, looked up and wrote is a row of its block; the Lead’s at the top', () => {
   const graph = deriveGraph(memoryTurn())
-  expect(memoryOf(graph, 'shared:r:top')).toEqual(['2 facts given'])
-  expect(memoryOf(graph, 'shared:r:agent:kid')).toEqual(['2 facts given · 1 lookup'])
+  expect(memoryOf(graph, 'shared:r:top')).toEqual(['2 sentences given'])
+  expect(memoryOf(graph, 'shared:r:agent:kid')).toEqual(['2 sentences given · 1 lookup'])
   // (Of its two tries one went through: one written.)
   expect(memoryOf(graph, 'shared:r:agent:kid2')).toEqual(['1 written'])
-  expect(memoryOf(graph, 'shared:r:agent:kid3')).toEqual(['2 facts given · 1 written'])
+  expect(memoryOf(graph, 'shared:r:agent:kid3')).toEqual(['2 sentences given · 1 written'])
   // On hover, what was written - a refused note ("always use tabs") is not.
   const titles = (id: string) =>
     (graph.nodes.find(n => n.id === id)!.data as SharedData).rows

@@ -264,7 +264,8 @@ remote but by a push.
 - **Tokens you spend yourself** in one of KOLONİ's Codex threads count in KOLONİ's next answer there.
 - **Claude Code says its context window two ways** for the same model (1,000,000 and 400,000), so "context 5%" can become
   2% by that alone.
-- **The plan's step over the chat** comes from the Orchestrator's plan in KOLONİ. Claude Code's own to-do list is not read.
+- **[The steps of a job](../use/chat-and-canvas.md#the-steps-of-a-job)** are the Orchestrator's own list in KOLONİ, ticked by
+  the Orchestrator. Claude Code's own to-do list is not read.
 - **Codex as a session** once gave up after 300 seconds on a call that waited for a card. The card stays, and your answer
   reaches the agent later.
 - An agy model whose name ends in its level takes no other level.

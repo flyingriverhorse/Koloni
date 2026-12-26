@@ -577,7 +577,7 @@ export function DefaultModelField({
           cli
             ? "The CLI's own default"
             : kind === 'anthropic'
-              ? 'Needed, e.g. claude-sonnet-5-5'
+              ? 'Needed, e.g. claude-sonnet-5-6'
               : 'First model the server lists'
         }
         providerId={provider?.id ?? null}

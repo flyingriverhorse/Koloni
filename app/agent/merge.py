@@ -1248,7 +1248,8 @@ def _both(
     counts = [*(one.how for one in first), *stands, *(one.how for one in then)]
     lines = [one for one in counts if isinstance(one, tuple)]
     if len(lines) < len(counts):
-        return {path: counts[-1]}
+        # (part of it has no count - a branch's 31st file: the last one's alone is not the whole)
+        return {path: counts[-1] if isinstance(counts[-1], str) else None}
     return {path: (sum(plus for plus, _ in lines), sum(minus for _, minus in lines))}
 
 

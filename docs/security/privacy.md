@@ -77,7 +77,7 @@ uses your own `~/.copilot`: its sessions are always there too.
 | **A project** (on its [Project page](../use/project-page.md#delete-project), by typing its name) | Its chats, memory, knowledge, To-do and usage go, with the files KOLONİ kept of its chats. Its folder, its git and its `.koloni/` stay, with pictures and what else is in it: delete `.koloni/browser/` and `.koloni/images/` yourself. |
 | **A provider** | Its sign-in folder in `runtime/cli-homes/` goes with it: the login and the sessions. |
 | **Roles, skills, MCP servers, knowledge, To-do tasks** | Each on its own page. |
-| **A fact in memory** | It is hidden from agents and kept in **History**: memory is never deleted from the page. |
+| **A sentence in memory** (yours or an agent's) | It is hidden from agents and kept in **History**: memory is never deleted from the page. |
 | **Old live updates** | At each start KOLONİ deletes the events older than 30 days that it sent to the page, tool calls with their results among them. The chats stay, and so do warnings of text that tried to give orders. |
 
 In the database's backups, deleted data stays until newer backups replace them. A copy in `before-restore/` stays until

@@ -220,6 +220,9 @@ until you tick **Run the scripts … without asking**.
 
 A step that was let through and then failed (a send that timed out) is still listed in Decided for you.
 
+For a program open on your computer the judge is asked in another way:
+[Your computer](../tools/computer.md#what-an-agent-may-do).
+
 ??? note "Refused in code, the judge not asked"
     - an address on this machine or its network, each redirect checked again
     - the web tools or desktop notices, while they are switched off

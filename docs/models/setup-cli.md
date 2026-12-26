@@ -240,7 +240,7 @@ a stand-in only).
 
     - Copilot updates itself when you run it yourself, and KOLONİ then runs that version too.
     - Native needs Copilot 1.0.114 or newer, with [the mode its level asks for](../use/permissions.md#copilots-own-check).
-      Without it, the turn stops before it acts and says to update Copilot or run it as a session. A Copilot that does
+      Without it, the answer stops before it acts and says to update Copilot or run it as a session. A Copilot that does
       not say its version, or speaks a protocol KOLONİ does not know, runs as **One session per agent**; its card says
       why.
     - Models such as gpt-6-luna and mai-code-2-flash change files with `apply_patch`. Each file of a patch is held to

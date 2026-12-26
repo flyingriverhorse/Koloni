@@ -74,10 +74,15 @@ args = sys.argv[1:]
 log = os.environ["FAKE_GH_LOG"]
 with open(log, "a", encoding="utf-8") as f:
     f.write(json.dumps(args) + "\\n")
-with open(log, encoding="utf-8") as f:
-    seen = [json.loads(line) for line in f]
 if args[:2] == ["auth", "status"]:
     sys.exit(0)
+seen = []
+with open(log, encoding="utf-8") as f:
+    for line in f:
+        try:
+            seen.append(json.loads(line))
+        except ValueError:  # (a line another gh, of a watch beside this one, is still writing)
+            pass
 if args[:2] == ["repo", "view"]:
     print("owner/repo")
     sys.exit(0)

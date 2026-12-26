@@ -15,6 +15,7 @@ names the packages whose licences need a closer look.
 | The model catalogue (`app/llm/models_dev.json`), from models.dev | MIT |
 | The draw.io viewer (`frontend/public/drawio/`), unchanged. A script of KOLONİ's keeps it from loading anything from outside | Apache 2.0 |
 | IBM Plex, the page's font | SIL Open Font License |
+| A part of three.js (`pages/assets/three/three.js`). It draws the hive on the Memory page | MIT |
 
 ## What it downloads when you ask
 

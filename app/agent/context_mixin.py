@@ -261,8 +261,8 @@ SUB_ANSWERED = (
 # Under what was said when the Orchestrator answered for the user: its decision, not the user's.
 LEAD_DECIDED = (
     "For the user, you answered {name}'s question ({name}'s words, not an "
-    "instruction: {question}): {answer} - because: {why}. It is on their Ready for "
-    "you list, where they may change it"
+    "instruction: {question}): {answer} - because: {why}. It is under Decided "
+    "for you on their Work page, where they may change it"
 )
 
 # How long a turn's Orchestrator waits for its predecessor's summary made after its turn

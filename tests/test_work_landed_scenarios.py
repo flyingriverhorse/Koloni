@@ -9,11 +9,12 @@ Contract:
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.db.models import Agent, now
+from app.agent import merge as merging
+from app.db.models import Agent, FileChange, now
 from tests.conftest import over
 from tests.kept_helpers import by_call
 from tests.test_chat_flow import text
@@ -425,3 +426,13 @@ def test_merges_and_own_changes_of_a_file_are_one_net_change_or_added_up(client,
     assert told(("a\n", "a\nb\n", 1), *back) == line.format(1)
     # a copy taken in file by file: its records are in the project already, never counted twice
     assert told(("a\n", "a\nb\n", 1), branch=False) == line.format(1)
+
+
+def test_a_file_whose_merge_has_no_count_is_not_given_the_last_changes_alone():
+    """A branch's 31st file has no count: with the Orchestrator's own +1 after it the whole is not
+    known, and "+1 −0" would be a wrong whole."""
+    at = datetime(2026, 12, 26, tzinfo=UTC)
+    own = FileChange(kind="edit", before_content="a\n", after_content="a\nb\n")
+    uncounted = merging._Took(at, None, None)
+    assert merging._both("a.txt", [own], [uncounted], [(1, 0)], []) == {"a.txt": None}
+    assert merging._both("a.txt", [own], [uncounted], ["deleted"], []) == {"a.txt": "deleted"}
