@@ -17,6 +17,7 @@ from app.api.conversations import new_turn, project_of, queue_or_start, refuse_a
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.usage import over_budget, spend
 from app.db.models import Agent, Conversation, Message, Run, now
+from app.judge import masking
 from app.shapes.schemas import (
     BoardPostIn,
     BoardPostOut,
@@ -265,10 +266,14 @@ async def approve_plan(
 async def reject_plan(
     run_id: str, body: PlanRejectIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The plan is turned down, with why if the user said: nothing more runs of it. Reports that
-    waited while it did are read now."""
+    """The plan is turned down, with why if the user said: nothing more runs of it, and the chat's
+    next answer is told (`PlanningMixin._plans_refused`). Reports that waited while it did are read
+    now."""
     run = _proposed(session, run_id)
-    run.plan = {**(run.plan or {}), "status": "rejected", "why": (body.why or "").strip() or None}
+    # (on record without its secrets: those given on a card are known for their answer alone)
+    why = masking.masked(body.why or "", request.app.state.runner.given_spellings()) or None
+    said = {"status": "rejected", "why": why, "decided_at": now().isoformat()}
+    run.plan = {**(run.plan or {}), **said}
     session.commit()
     request.app.state.bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
     request.app.state.runner.plan_rejected(run.id)
