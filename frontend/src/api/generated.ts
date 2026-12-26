@@ -8943,6 +8943,8 @@ export interface components {
         ModelUsage: {
             /** Agents */
             agents: number;
+            /** Answered */
+            answered?: boolean | null;
             /** Cache Read Tokens */
             cache_read_tokens: number | null;
             /** Cache Write Tokens */

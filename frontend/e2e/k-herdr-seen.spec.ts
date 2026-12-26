@@ -19,20 +19,23 @@ test('a chat whose turn ended while you were on Chats says "not seen" there unti
   await expect(row).toContainText('Done', { timeout: 20_000 })
   await expect(row).not.toContainText('not seen')
 
-  // Its next turn ends while you are here, on Chats: not seen - and Now puts it before what is only done.
+  // Its next turn ends while you are here, on Chats: not seen - it goes from the list to the comb.
   const sent = await page.request.post(`/api/conversations/${id}/messages`, {
     data: { content: 'hello again' },
     headers: OWN,
   })
   expect(sent.ok()).toBe(true)
-  await expect(row).toContainText('Done · not seen', { timeout: 20_000 })
-  const now = page.getByRole('complementary', { name: 'Now this project' })
-  await expect(now.getByRole('img', { name: `“${title}”: done · not seen` })).toBeVisible()
+  const comb = page.getByRole('region', { name: 'Now', exact: true })
+  await expect(comb.getByRole('button', { name: new RegExp(`^${title}`) })).toContainText('Done, not seen', {
+    timeout: 20_000,
+  })
+  await expect(row).toHaveCount(1)
 
   // Opened, it is seen.
   await row.click()
   await expect(chat.getByText('hello again', { exact: true })).toBeVisible()
   await chats.click()
-  await expect(row).toContainText('Done', { timeout: 20_000 })
   await expect(row).not.toContainText('not seen', { timeout: 20_000 })
+  await expect(row).toContainText('Done')
+  await expect(comb.getByRole('button', { name: new RegExp(`^${title}`) })).toHaveCount(0)
 })

@@ -128,7 +128,7 @@ its cards show only under **All projects**, or in such a chat.
 | Beside **Chat · Talk · Notes** | "5 decided for you": opens [Decided for you](decisions.md). Not in a chat with no folder |
 | The top bar's **bell** | What began to wait in a chat you were not looking at, with **Open** |
 | A project's tab over the canvas | An orange dot, while one of its chats waits |
-| Chats, under **All projects** | "Waits for your word" on the chat's row |
+| Chats, under **All projects** | The chat's cell in the [comb](chats.md#now), and what it asks |
 | Ctrl+K | **Work › Agents’ work** and **Work › To-do** |
 
 What waits on To-do is in the number on its tab. What waits on Memory has a number of its own, on **Memory** on the left rail.
@@ -143,8 +143,8 @@ beside the colour.
 | Green, full | Done |
 | Honey, full | At work. On To-do also a task you marked as doing |
 | Honey rim, lightly filled | Waits for your word |
-| Red-orange, full | Blocked: it could not be done. A chat's cell says stuck |
-| Empty | Not started, or stopped. A chat's cell says idle |
+| Red-orange, full | Blocked: it could not be done. A chat is stuck |
+| Empty | Not started, or stopped. A chat is idle |
 | A thin rim | Proposed |
 
 ## When an answer ends, stops, or KOLONİ restarts { #when-a-turn-ends-stops-or-koloni-restarts }

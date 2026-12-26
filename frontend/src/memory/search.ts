@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type { MemorySearch, ProjectMemory } from '../api/types'
-import { decisionId, decisionOf, hasWords, linesOf, matches, rowId } from './memoryText'
+import { boxRules, decisionId, decisionOf, hasWords, linesOf, matches, rowId } from './memoryText'
 
 /** What is on this page beside the list: the row or the box each hit stands on. */
 export interface Elsewhere {
   rules: string[]
   history: string[]
 }
+
+/** The folder's rules, shown where they differ from the saved ones. */
+export const FOLDER_RULES = 'memory-folder-rules'
 
 /** Where every word typed stands on the page, outside the learned sentences. */
 export function elsewhere(memory: ProjectMemory, query: string): Elsewhere {
@@ -20,7 +23,9 @@ export function elsewhere(memory: ProjectMemory, query: string): Elsewhere {
   return {
     rules: [
       ...lines(memory.preferences, 'memory-preferences'),
-      ...lines(memory.rules, 'memory-rules'),
+      ...lines(boxRules(memory), 'memory-rules'),
+      // (The folder's own text, where it says other, stands under the box.)
+      ...(memory.rules_differ ? lines(memory.rules, FOLDER_RULES) : []),
       ...rows(memory.suggestions ?? []),
       ...rows((memory.from_words ?? []).filter(record => record.status === 'active')),
       ...lines(memory.project_notes, 'memory-notes'),

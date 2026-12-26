@@ -476,9 +476,23 @@ export async function unfold(root: Page | Locator, text: string | RegExp) {
   await root.locator('details.more', { hasText: text }).locator('summary').click()
 }
 
-/** Opens a section of the Usage page that is folded under its heading (slice 60a), as a reader would. */
-export async function openFold(page: Page, name: string) {
-  await page.getByRole('region', { name }).locator('details.usage-fold > summary').click()
+/** Usage's "Where it went" as its table of numbers: of the chats, the models or who started it. */
+export async function usageTable(page: Page, tab: 'Chats' | 'Models' | 'Who started it') {
+  await page.getByRole('tab', { name: tab }).click()
+  const where = page.getByRole('region', { name: 'Where it went' })
+  // (Once a table, each tab is one.)
+  await where.getByRole('button', { name: /^As (a table|bars)$/ }).waitFor()
+  const asTable = where.getByRole('button', { name: 'As a table' })
+  if (await asTable.isVisible()) await asTable.click()
+  return where.getByRole('table')
+}
+
+/** A model's own reading on Usage, from the summary: where its price is written. */
+export async function usagePrice(page: Page, model: string) {
+  const reading = page.getByRole('region', { name: 'Reading' })
+  await reading.getByRole('button', { name: 'Set prices' }).click()
+  await reading.getByRole('button', { name: new RegExp(`^${model} `) }).click()
+  return reading
 }
 
 /** Screenshots for a person to look at after a run: under runtime/, which git ignores and no run clears. */
@@ -706,4 +720,19 @@ export async function voiceModels(page: Page, { here = true, sound = 100 } = {})
     return route.fulfill({ json: models })
   })
   return voice
+}
+
+/** A browser that draws by the processor says it has a graphics card: the Memory page shows its hive only with one. */
+export async function asACard(page: Page) {
+  await page.addInitScript(() => {
+    const told = WebGL2RenderingContext.prototype.getParameter
+    WebGL2RenderingContext.prototype.getParameter = function (what) {
+      return what === 0x9246 ? 'A graphics card' : told.call(this, what)
+    }
+    // (Asked for a fast one only, some browsers give none that the processor draws.)
+    const given = HTMLCanvasElement.prototype.getContext as (kind: string, how?: object) => unknown
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, how?: object) {
+      return given.call(this, kind, { ...how, failIfMajorPerformanceCaveat: false })
+    } as typeof HTMLCanvasElement.prototype.getContext
+  })
 }

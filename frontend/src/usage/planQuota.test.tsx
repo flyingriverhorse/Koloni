@@ -1,13 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { dayAndTime } from '../agents/failure'
-import type { Limits, Provider } from '../api/types'
+import type { Limits, Project, Provider } from '../api/types'
 import { readingOf } from '../models/cards'
 import { ModelsPage } from '../models/ModelsPage'
-import { limitsLine, stepsDown } from './limitsText'
-import { PlanLimits } from './PlanLimits'
+import { limitName, limitWord, stepsDown } from './limitsText'
 import { PlanUse } from './PlanUse'
+import { UsagePage } from './UsagePage'
 
 // K-agy-kota: agy's /quota and Copilot's getQuota, read without a turn, on the plan meter, the Models card and Usage.
 
@@ -43,6 +43,7 @@ const reading = (windows: Limits['windows']): Limits => ({
   windows,
   credits: null,
 })
+const justRead = (limits: Limits): Limits => ({ ...limits, read_at: new Date().toISOString() })
 // As the backend shows what was measured: agy's two groups a week each, Copilot's premium requests with no length.
 const agyRead = reading([
   { name: 'Gemini Models', minutes: 10080, used_percent: 7.84, resets_at: '2026-10-31T08:44:11Z', stale: false },
@@ -53,19 +54,29 @@ const copilotRead = reading([
 ])
 const agy = provider('a', 'agy', 'agy_cli')
 const copilot = provider('g', 'Copilot', 'copilot_cli')
-const told: Record<string, Limits> = { a: agyRead, g: copilotRead }
+const told: Record<string, Limits> = { a: justRead(agyRead), g: justRead(copilotRead) }
+const page = (providers: Provider[], onLimits: (id: string, afresh: boolean) => Promise<Limits>) => (
+  <UsagePage
+    project={{ id: 'p', name: 'demo' } as Project}
+    projects={[]}
+    providers={providers}
+    onLoad={vi.fn().mockResolvedValue({ by_model: [], by_conversation: [], by_start: [], by_day: [] })}
+    onOpen={vi.fn()}
+    onLimits={onLimits}
+  />
+)
 
 test('the plan meter shows agy and Copilot by their short names, each window named', async () => {
   render(
     <PlanUse providers={[agy, copilot]} onLimits={id => Promise.resolve(told[id])} every={60000} onOpen={() => {}} />,
   )
   const button = await screen.findByRole('button', {
-    name: 'Plan use: agy 8% of Gemini Models this week, Copilot 90% of premium requests; open Usage',
+    name: 'Left on your plans: agy 92% of Gemini Models this week, Copilot 10% of premium requests; open Usage',
   })
-  expect(button).toHaveTextContent('agy8%Copilot90%')
+  expect(button).toHaveTextContent('agy92% leftCopilot10% left')
   expect(button).toHaveAttribute(
     'title',
-    'agy: 8% of Gemini Models this week used\nCopilot: 90% of premium requests used',
+    'agy: 92% left of Gemini Models this week, read just now\nCopilot: 10% left of premium requests, read just now',
   )
 })
 
@@ -84,7 +95,7 @@ test('their cards say what is left of each window, by the name its CLI gives it'
   })
 })
 
-test('Copilot’s chat requests and premium are said apart; premium of none is none, not full', () => {
+test('Copilot’s chat requests and premium are said apart; premium of none is none, not full', async () => {
   // As the backend shows getQuota on 24 Nov 2026: chat 200 of 200 left, premium 0 of 0.
   const both = reading([
     {
@@ -112,11 +123,13 @@ test('Copilot’s chat requests and premium are said apart; premium of none is n
     label: 'of 200 chat requests left',
     more: 'Premium requests: none on your plan',
   })
-  expect(limitsLine(both)).toBe('0% of chat requests used (200 of 200 left) · premium requests: none on your plan')
-  // (A reset and a reading's time are said as any plan's are - not an API's clock-only "resets 12:03".)
-  const reset = '2026-12-01T00:00:00Z'
-  const later = reading([{ ...both.windows[0], used_percent: 10, remaining: 180, resets_at: reset }])
-  expect(limitsLine(later)).toBe(`10% of chat requests used (180 of 200 left), resets ${dayAndTime(reset)}`)
+  // On Usage a jar for the chat requests, and none - not an empty one - for the premium there are none of.
+  render(page([copilot], () => Promise.resolve(justRead(both))))
+  await userEvent.click(await screen.findByRole('button', { name: 'Copilot. Chat requests: 100% left' }))
+  const read = within(screen.getByRole('region', { name: 'Reading' }))
+  expect(read.getByText('200 of 200 left.')).toBeInTheDocument()
+  expect(read.getByText('Premium requests: none on your plan.')).toBeInTheDocument()
+  expect(read.getAllByRole('meter')).toHaveLength(1)
 })
 
 test('Copilot’s AI credits are said in number on its card’s face, with their reset, the bar kept; a step down reads them', () => {
@@ -132,9 +145,7 @@ test('Copilot’s AI credits are said in number on its card’s face, with their
     more: undefined,
   })
   expect(stepsDown(credits)).toBe(true)
-  expect(limitsLine(reading([credits]))).toBe(
-    `6.8% of AI credits used (1,398 of 1,500 left), resets ${dayAndTime(resets_at)}`,
-  )
+  expect([limitName(credits), limitWord(credits)]).toEqual(['AI credits', 'Credits'])
   // How many are left not said: its share, as before.
   expect(readingOf(copilot, { limits: reading([{ ...credits, remaining: null }]) })).toMatchObject({
     value: '93%',
@@ -164,16 +175,18 @@ test('their cards and Usage’s Check now read them afresh: neither costs a turn
   expect(screen.queryByText('one short request')).not.toBeInTheDocument()
   unmount()
   onLimits.mockClear()
-  render(<PlanLimits providers={[agy, copilot]} onLimits={onLimits} />)
+  render(page([agy, copilot], onLimits))
   await userEvent.click(await screen.findByRole('button', { name: 'Check now' }))
   await waitFor(() => expect(onLimits).toHaveBeenCalledTimes(4))
   expect(onLimits.mock.calls.slice(2)).toEqual([
     ['a', true],
     ['g', true],
   ])
-  await waitFor(() =>
-    expect(screen.getByRole('table', { name: 'Plan limits by provider' })).toHaveTextContent(
-      /7.84% of Gemini Models this week used, resets .+ · 0% of Claude and GPT models this week used.+90.2% of premium requests used/,
-    ),
-  )
+  // Two limits of one plan: a jar each, named by its CLI; the whole of both in the button's name.
+  expect(
+    await screen.findByRole('button', {
+      name: /^agy\. Gemini Models this week: 92% left, Claude and GPT models this week: 100% left/,
+    }),
+  ).toHaveTextContent('92%Gemini100%Claude')
+  expect(screen.getByRole('button', { name: /^Copilot\. Premium requests: 10% left\. Near its limit/ })).toBeVisible()
 })

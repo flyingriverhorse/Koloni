@@ -230,7 +230,7 @@ test('the Project page’s header reads at a narrow window: the title shows and 
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`the Project page opens in a window over the chat from ⚙ beside the folder button, the Chats page’s folder heading and a chat’s row, and its one Save sends what changed (${theme})`, async ({
+  test(`the Project page opens in a window over the chat from ⚙ beside the folder button and from the Chats page, and its one Save sends what changed (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
@@ -258,22 +258,19 @@ for (const theme of ['light', 'dark'] as const)
     await page.keyboard.press('Escape')
     await expect(region).toHaveCount(0)
     await expect(page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true })).toBeFocused()
-    // From the Chats page: the open chat's folder's heading, the chat left open; Settings' list is not shown.
+    // From the Chats page: the open project's, over the list, the chat left open; Settings' list is not shown.
     await rail(page, 'Chats').click()
     const chats = page.locator('.conv-page')
     const heading = chats.getByRole('button', { name: 'Project page of project', exact: true })
     await expect(heading).toHaveAttribute('title', 'Project page of project')
-    // Each chat of the folder has its own, beside Archive (0.1.11).
-    const row = chats.getByRole('button', { name: /^Project page of project, from / }).first()
-    // (At 420 px the heading's row wraps: its button and a chat's in view, nothing of the page scrolls sideways.)
+    // (At 420 px its row wraps: the button in view, nothing of the page scrolls sideways.)
     await page.setViewportSize({ width: 420, height: 900 })
-    for (const button of [heading, row])
-      await expect
-        .poll(async () => {
-          const box = (await button.boundingBox())!
-          return box.x >= 0 && box.x + box.width <= 420
-        })
-        .toBe(true)
+    await expect
+      .poll(async () => {
+        const box = (await heading.boundingBox())!
+        return box.x >= 0 && box.x + box.width <= 420
+      })
+      .toBe(true)
     expect(await chats.evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true)
     await page.setViewportSize({ width: 1440, height: 900 })
     await heading.click()
@@ -283,9 +280,4 @@ for (const theme of ['light', 'dark'] as const)
     await expect(page.getByRole('navigation', { name: 'Settings sections' })).toHaveCount(0)
     await region.getByRole('button', { name: 'Close the project page' }).click()
     await expect(region).toHaveCount(0)
-    await row.click()
-    await expect(form).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(region).toHaveCount(0)
-    await expect(row).toBeFocused()
   })

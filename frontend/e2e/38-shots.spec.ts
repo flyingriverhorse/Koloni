@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Usage' })).toBeVisible()
     await snap('usage')
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
     await snap('memory')
   })
 }
@@ -139,7 +139,7 @@ for (const theme of ['light', 'dark'] as const) {
       (await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { title: LONG_NAME } })).ok(),
     ).toBe(true)
     await rail(page, 'Usage').click()
-    await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Where it went' })).toBeVisible()
     await snap('usage')
     // A smaller window: the tables scroll in their own box, the page does not scroll sideways.
     await page.setViewportSize({ width: 1024, height: 768 })
@@ -161,7 +161,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Chats', exact: true })).toBeVisible()
     await snap('conversations')
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('group', { name: /^The comb/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /^The hive/ })).toBeVisible()
     await snap('memory')
     // The turn that waits is answered, so what runs after finds nothing waiting.
     await rail(page, 'Canvas').click()

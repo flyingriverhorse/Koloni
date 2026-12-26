@@ -24,6 +24,24 @@ export interface Row {
   requests?: boolean
 }
 
+/** What a row says under its name, and its reading under its numbers: what of it is not known, of the cache, of its price. */
+export function rowNotes({
+  numbers: n,
+  cost,
+  unpriced,
+  requests,
+}: Pick<Row, 'numbers' | 'cost' | 'unpriced' | 'requests'>) {
+  return [
+    n.unknown_agents > 0 &&
+      `${n.unknown_agents === 1 ? '1 agent' : `${n.unknown_agents} agents`} reported nothing or only part`,
+    requests && `${n.agents === 1 ? '1 request' : `${count(n.agents)} requests`} of its own, in no message`,
+    cached(n),
+    unpriced && 'Cache tokens without a price are left out of the cost.',
+    cost?.price_from &&
+      `Priced at ${cost.price_from}’s price${cost.price_read_on ? ` (${day(cost.price_read_on)})` : ''}: you gave it none.`,
+  ].filter(note => typeof note === 'string')
+}
+
 /** What a row's Cost cell says: its own words where it has them, else its cost. */
 const costCell = (row: Pick<Row, 'cost' | 'costText'>) => row.costText ?? money(row.cost ?? null)
 
@@ -86,26 +104,11 @@ export function UsageTable({
             <tr key={key}>
               <th scope="row">
                 {name}
-                {n.unknown_agents > 0 && (
-                  <span className="choice-note">
-                    {n.unknown_agents === 1 ? '1 agent' : `${n.unknown_agents} agents`} reported nothing or only part
+                {rowNotes({ numbers: n, cost: paid, unpriced, requests }).map(note => (
+                  <span key={note} className="choice-note">
+                    {note}
                   </span>
-                )}
-                {requests && (
-                  <span className="choice-note">
-                    {n.agents === 1 ? '1 request' : `${count(n.agents)} requests`} of its own, in no message
-                  </span>
-                )}
-                {cached(n) && <span className="choice-note">{cached(n)}</span>}
-                {unpriced && (
-                  <span className="choice-note">Cache tokens without a price are left out of the cost.</span>
-                )}
-                {paid?.price_from && (
-                  <span className="choice-note">
-                    Priced at {paid.price_from}’s price{paid.price_read_on ? ` (${day(paid.price_read_on)})` : ''}: you
-                    gave it none.
-                  </span>
-                )}
+                ))}
               </th>
               <td className="mono">{n.runs}</td>
               <td className="mono">{requests ? '—' : n.agents}</td>

@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { contrasts, OWN, openFreshConversation, rail, shot } from './helpers'
+import { contrasts, OWN, openFreshConversation, rail, shot, usagePrice, usageTable } from './helpers'
 import { FAKE_CLAUDE } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -19,7 +19,7 @@ test.afterEach(async ({ request }) => {
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`in the ${theme} theme the Usage page reads at a glance: boxes on top, plan limits and the budget side by side, the long tables folded`, async ({
+  test(`in the ${theme} theme the Usage page reads at a glance: what is left on a shelf, one reading beside it, every text of both readable`, async ({
     page,
     request,
   }) => {
@@ -30,7 +30,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(
       page.getByRole('region', { name: 'Chat' }).getByText('Hello! Ask me to read or change a file.'),
     ).toBeVisible()
-    // A price, and a budget twice what is spent: the month's bar is half full.
+    // A price, and a budget twice what is spent: the month's jar is half full.
     expect(
       (
         await request.put('/api/prices', {
@@ -68,9 +68,9 @@ for (const theme of ['light', 'dark'] as const)
 
     await rail(page, 'Usage').click()
     await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'Today' }).click()
-    // Boxes on top, each a number: the usage's four, then what the day alone knows (Today, this project).
-    const boxes = page.locator('.usage-stats > div')
-    await expect(boxes.locator('dt')).toHaveText([
+    // The numbers in the reading: the usage's four, then what the day alone knows (Today, this project).
+    const numbers = page.locator('.usage-facts > div')
+    await expect(numbers.locator('dt')).toHaveText([
       'Answers',
       'Tokens sent',
       'Tokens written',
@@ -78,44 +78,62 @@ for (const theme of ['light', 'dark'] as const)
       'Failed',
       'Files changed',
     ])
-    await expect(boxes.filter({ hasText: 'Cost' }).locator('.usage-stat')).toHaveText(/^[≈≥] [\d,.]+ USD$/)
-    // Under them, side by side at this width: what is left of the plan, with its bar, and the month's budget, with its own
-    // - all of KOLONİ's, shown with All projects (0.1.11).
+    await expect(numbers.filter({ hasText: 'Cost' }).locator('dd').first()).toHaveText(/^[≈≥] [\d,.]+ USD$/)
+    // On the shelf what is left of the plan and, with All projects, of all of KOLONİ's budget (0.1.11), side by side; the
+    // reading beside the shelf.
     await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
-    const limits = page.getByRole('region', { name: 'Plan limits' })
-    const budget = page.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })
-    await expect(limits.getByRole('meter', { name: `${NAME}: 5 hours used` })).toHaveAttribute('aria-valuenow', '42')
-    await expect(limits.getByRole('row', { name: new RegExp(`^${NAME}`) })).toContainText('42% of 5 hours used, resets')
-    await expect(budget.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
-    const [left, right] = [await budget.boundingBox(), await limits.boundingBox()]
-    expect(left!.y).toBe(right!.y)
-    expect(left!.x + left!.width).toBeLessThan(right!.x)
-    // The table by model is open; the others' numbers are folded, the chats and the prices counted.
-    await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
-    for (const name of ['Chats that spent most', 'Who started it', 'Prices']) {
-      const fold = page.getByRole('region', { name }).locator('details.usage-fold')
-      await expect(fold).not.toHaveAttribute('open')
-      if (name !== 'Who started it') await expect(fold.locator('summary')).toContainText(/\d/)
-      // Its heading is a heading, found by a screen reader's heading keys.
-      await expect(page.getByRole('heading', { name, level: 3 })).toBeVisible()
-    }
-    await expect(page.getByRole('table', { name: 'Usage by conversation' })).toBeHidden()
+    const shelf = page.getByRole('region', { name: 'What is left' })
+    const reading = page.getByRole('region', { name: 'Reading' })
+    const plan = shelf.getByRole('button', { name: new RegExp(`^${NAME}\\. 5 hours: 58% left\\. 5 hours: refills `) })
+    const budget = shelf.getByRole('button', { name: /^Monthly budget\. .+ USD left/ })
+    await expect(plan).toBeVisible()
+    await expect(budget).toBeVisible()
+    expect((await plan.boundingBox())!.y).toBe((await budget.boundingBox())!.y)
+    const box = async (of: typeof shelf) => (await of.boundingBox())!
+    expect((await box(shelf)).x + (await box(shelf)).width).toBeLessThan((await box(reading)).x)
     await page.mouse.move(0, 0)
     await shot(page, `60a-usage-${theme}`)
 
-    // Every text on the page, folds and hints opened, stands out from what it is on.
-    await page
-      .locator('.memory-page details')
-      .evaluateAll(folds => folds.forEach(fold => ((fold as HTMLDetailsElement).open = true)))
-    await page
-      .locator('.memory-page .hint-bubble')
-      .evaluateAll(hints => hints.forEach(hint => ((hint as HTMLElement).hidden = false)))
-    await expect(page.getByRole('table', { name: 'Usage by conversation' })).toBeVisible()
-    const pieces = await page.locator('.memory-page').evaluate(contrasts)
-    expect(pieces.length).toBeGreaterThanOrEqual(60)
-    expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+    // Every text of the page, and of each reading, stands out from what it is on.
+    const reads = async (least: number) => {
+      await page
+        .locator('.usage-page details')
+        .evaluateAll(folds => folds.forEach(fold => ((fold as HTMLDetailsElement).open = true)))
+      await page
+        .locator('.usage-page .hint-bubble')
+        .evaluateAll(hints => hints.forEach(hint => ((hint as HTMLElement).hidden = false)))
+      const pieces = await page.locator('.usage-page').evaluate(contrasts)
+      expect(pieces.length).toBeGreaterThanOrEqual(least)
+      expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
+      await page
+        .locator('.usage-page .hint-bubble')
+        .evaluateAll(hints => hints.forEach(hint => ((hint as HTMLElement).hidden = true)))
+    }
+    await reads(30)
+    for (const open of [
+      plan,
+      budget,
+      page.getByRole('group', { name: 'Each day' }).getByRole('button').last(),
+      page.getByRole('region', { name: 'Where it went' }).getByRole('listitem').first().getByRole('button'),
+    ]) {
+      await open.click()
+      await expect(reading.getByRole('button', { name: '‹ Summary' })).toBeVisible()
+      await reads(25)
+    }
+    await usageTable(page, 'Models')
+    await reading.getByRole('button', { name: '‹ Summary' }).click()
+    await usagePrice(page, 'fake-qwen')
+    await reads(40)
 
-    // In a narrow window the two are one under the other.
-    await page.setViewportSize({ width: 700, height: 900 })
-    expect((await limits.boundingBox())!.y).toBeGreaterThan((await budget.boundingBox())!.y)
+    // In a narrow window the reading is under the shelf, and nothing scrolls sideways, on a phone either.
+    for (const width of [700, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect((await box(reading)).y).toBeGreaterThan((await box(shelf)).y)
+      expect(await page.locator('.usage-page').evaluate(p => p.scrollWidth <= p.clientWidth)).toBe(true)
+      // (The buttons are clipped by their group: the last of them has to be in it whole.)
+      expect(
+        await page.locator('.usage-seg').evaluateAll(all => all.every(seg => seg.scrollWidth <= seg.clientWidth)),
+      ).toBe(true)
+    }
+    await shot(page, `60a-usage-phone-${theme}`)
   })

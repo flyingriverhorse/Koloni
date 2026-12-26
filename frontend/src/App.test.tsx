@@ -530,12 +530,6 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   await userEvent.click(screen.getByRole('button', { name: 'Project page of other' }))
   expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
   expect(opened()).toBe(before)
-  await userEvent.keyboard('{Escape}')
-  // A chat's own row (0.1.11): its Project page through that chat - not the folder's last one.
-  await userEvent.click(screen.getByRole('button', { name: 'Project page of other, from Older work' }))
-  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
-  expect(useApp.getState().conv?.conversation.id).toBe('e')
-  expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeInTheDocument()
 })
 
 test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page in a window over the chat; Esc closes it, the focus back on ⚙', async () => {
@@ -714,9 +708,9 @@ test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget 
   )
   render(<App />)
   const shownOf = () => within(screen.getByRole('group', { name: 'Projects' })).getByRole('button', { pressed: true })
-  await userEvent.click(await screen.findByRole('button', { name: 'Budget 84%' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Budget 16% left' }))
   expect(shownOf()).toHaveTextContent('All projects')
-  expect(screen.getByRole('region', { name: 'This month’s budget (all of KOLONİ)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Monthly budget\. 2\.00 of 12 USD left/ })).toBeInTheDocument()
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Canvas'))
   await userEvent.click(rail('Usage'))
@@ -746,7 +740,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
     ['Models', 'paged', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
-    ['Usage', 'memory-page', 'Usage'],
+    ['Usage', 'memory-page usage-page', 'Usage'],
     // (0.1.10: its heading, the three ways and its tabs stand while its memory is read)
     ['Memory', 'memory-page', 'Memory'],
     ['Chats', 'conv-page', 'Chats'],
@@ -763,7 +757,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
     ['Models', 'paged', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
-    ['Usage', 'memory-page', 'Usage'],
+    ['Usage', 'memory-page usage-page', 'Usage'],
     ['Memory', 'memory-page', noFolder('Memory')],
     ['Chats', 'conv-page', 'Chats'],
     ['Canvas', 'stage', 'First steps'],
@@ -774,7 +768,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   await userEvent.click(screen.getByRole('tab', { name: 'To-do' }))
   expect(screen.getByRole('region', { name: 'To-do' })).toHaveTextContent(noFolder('To-do'))
   // (The day of a folder says it is read as soon as it is drawn: here there is none.)
-  await visit([['Usage', 'memory-page', 'Usage']])
+  await visit([['Usage', 'memory-page usage-page', 'Usage']])
   expect(screen.queryByText(/^Reading the day…$|^The day could not be read/)).toBeNull()
 })
 

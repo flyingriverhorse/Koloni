@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, test } from './fixtures'
 import { OWN, openFreshConversation, answerAsk } from './helpers'
 
-// K-42d-sag: the top bar says how much of a plan's 5 hours is used. No CLI is run: the providers' commands do not
+// K-42d-sag: the top bar says how much of a plan's 5 hours is left. No CLI is run: the providers' commands do not
 // exist, and their last readings are answered in the page.
 const PLANS = [
   { name: 'Claude Code 42d', kind: 'claude_cli', used: 42 },
@@ -18,7 +18,7 @@ async function clean(request: APIRequestContext) {
 test.beforeEach(async ({ request }) => clean(request))
 test.afterEach(async ({ request }) => clean(request))
 
-test('at 700 px the top bar shows the plans used beside a turn, all on the screen, and opens Usage', async ({
+test('at 700 px the top bar shows what is left of the plans beside a turn, all on the screen, and opens Usage', async ({
   page,
   request,
 }) => {
@@ -51,9 +51,9 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const bar = page.getByRole('banner')
   const use = bar.getByRole('button', {
-    name: /^Plan use: .*Claude Code 42d 42% of 5 hours, Codex 42d 8% of 5 hours.*; open Usage$/,
+    name: /^Left on your plans: .*Claude Code 42d 58% of 5 hours, Codex 42d 92% of 5 hours.*; open Usage$/,
   })
-  await expect(use).toContainText('Claude Code 42d42%Codex 42d8%')
+  await expect(use).toContainText('Claude Code 42d58% leftCodex 42d92% left')
   const state = bar.locator('[data-run="waiting_approval"]')
   await expect(state).toBeVisible()
   // It fits: nothing on the right is pushed past the window's edge.
@@ -67,5 +67,5 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
   await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 
   await use.click()
-  await expect(page.getByRole('region', { name: 'Plan limits' })).toContainText('Claude Code 42d')
+  await expect(page.getByRole('region', { name: 'What is left' })).toContainText('Claude Code 42d')
 })
