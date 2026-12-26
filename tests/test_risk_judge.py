@@ -333,9 +333,74 @@ def test_the_git_tools_own_stage_is_ordinary_whatever_its_files_are_called(begin
         assert [one for one, _said in line_facts(tool_stage(line(path)))] == [kind]
 
 
+COMMITS = ["fix(ui): a (b) [c]", "a & b", "it's (a) / b\\c", "$(rm x) ? `y` %Z%", 'say "a & b"']
+
+
+@pytest.mark.parametrize("said", COMMITS)
+def test_the_git_tools_own_commit_is_ordinary_whatever_its_message_says(said):
+    for begins in (["git", "commit", "-m"], ["git", "commit", "--signoff", "-m"]):
+        assert tool_stage(shlex.join([*begins, said]))
+    assert line_facts(tool_stage(shlex.join(["git", "commit", "-m", said]))) == []
+
+
 @pytest.mark.parametrize(
     "line",
-    ["git add a.py", "git add -f -- a.py", "git commit -m x -- a.py", "git restore -- a.py", ""],
+    [
+        'git commit -m "fix(ui): the list [2] & its row"',
+        'git commit -a -m "a & b" --signoff',
+        'git commit -s -m "a (b)" -m "c & d"',
+        'git commit -m "it is (a), don\'t ask"',
+    ],
+)
+def test_marks_in_a_commits_quoted_message_are_text(line):
+    assert ordinary(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (cmd.exe knows no single quote: `&` runs a second command there)
+        "git commit -m 'a & calc'",
+        # (PowerShell hands a word with no space on unquoted: a git.cmd reads it again)
+        'git commit -m "a&calc"',
+        # (what a shell works out inside double quotes too)
+        'git commit -m "a $(calc) b"',
+        'git commit -m "a `calc` b"',
+        'git commit -m "a %X% & b"',
+        'git commit -m "a !x & b"',
+        'git commit -m "a ^& b"',
+        'git commit -m "a & b\ncalc"',
+        # (the quotes are not where they seem: sh reads `\\"` as text, an option holds one open)
+        'git commit -m "a \\" -m " & calc "',
+        'git commit --author "a -m " & calc "b"',
+        'git commit -m "a \u201d & calc \u201c b"',
+        # (outside the quotes, and anywhere but a message)
+        'git commit -m "a b" & calc',
+        'git commit -m "a b" (calc)',
+        'git commit -m "a b"&calc "x y"',
+        'git commit -m "a (b)" -- "c & d.py"',
+        'git commit -m "a (b)" --template="c d"',
+        'git add "a (b).py"',
+        'pytest -k "a & b"',
+        'cmd /c git commit -m "a & b"',
+        './git commit -m "a & b"',
+    ],
+)
+def test_such_marks_anywhere_else_are_still_judged(line):
+    assert not ordinary(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git add a.py",
+        "git add -f -- a.py",
+        "git commit --amend -m x",
+        "git commit -a -m x",
+        "git commit -m x -- a.py",
+        "git restore -- a.py",
+        "",
+    ],
 )
 def test_no_other_line_is_the_git_tools_stage(line):
     assert not tool_stage(line)

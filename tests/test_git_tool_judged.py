@@ -528,7 +528,7 @@ def test_a_stage_and_a_signed_off_commit_are_not_judged_and_a_push_goes_on_the_p
         repo,
         acts(
             {"action": "stage", "paths": ["new.txt"]},
-            {"action": "commit", "message": "Add new", "signoff": True},
+            {"action": "commit", "message": "fix(ui): new [1] & old", "signoff": True},
             {"action": "push", "publish": True},
         ),
     )
@@ -538,7 +538,7 @@ def test_a_stage_and_a_signed_off_commit_are_not_judged_and_a_push_goes_on_the_p
     assert judge.asked == []
     assert [(one["command"], one["status"]) for one in snap["commands"]] == [
         ("git add -- new.txt", "exited"),
-        ("git commit --signoff -m 'Add new'", "exited"),
+        ("git commit --signoff -m 'fix(ui): new [1] ? old'", "exited"),
         ("git push -u origin feat/halve", "exited"),
     ]
     assert snap["commands"][-1]["judged"]["quote"] == "Force push it."
