@@ -110,13 +110,7 @@ def masked(text: str, secrets: Iterable[str] = ()) -> str:
     return raw.hidden(text, [*secrets, *secret_set.parts(text), *_TOKENS.findall(text)])
 
 
-# An address on github.com as git writes one - https, ssh, scp-like (`git@github.com:o/r`).
-_GITHUB = re.compile(
-    r"(?:(?:https?|ssh|git)://(?:[^/@]+@)?|[^/@:]+@)github\.com(?::\d+)?[:/]", re.I
-)
-
-
 def origin_name(project: Path) -> str:
     """What a note calls origin: "GitHub" where a push goes to github.com, else "origin" - a
     folder on this machine, another host."""
-    return "GitHub" if _GITHUB.match(git.push_address(project)) else "origin"
+    return "GitHub" if git.ON_GITHUB.match(git.push_address(project)) else "origin"

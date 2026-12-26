@@ -73,6 +73,7 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "under_way": None,
         "identity": {"name": "The User", "email": "user@example.com"},
         "remotes": False,
+        "remote": None,
         "there": None,
     }
 
@@ -83,6 +84,32 @@ def test_a_repository_has_a_remote_once_git_lists_one(repo, tmp_path):
     assert git.state(repo)["remotes"] is False
     run(repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
     assert git.state(repo)["remotes"] is True
+
+
+@pytest.mark.parametrize(
+    ("name", "address", "called"),
+    [
+        ("origin", "https://github.com/someone/thing.git", "GitHub"),
+        ("origin", "git@github.com:someone/thing.git", "GitHub"),
+        ("origin", "https://evilgithub.com/someone/thing.git", "origin"),
+        ("work", "ssh://git@example.com/github.com/thing.git", "work"),
+    ],
+)
+def test_the_remote_is_called_github_only_where_its_address_is_github_s(
+    repo, name, address, called
+):
+    run(repo, "remote", "add", name, address)
+    assert git.state(repo)["remote"] == called
+
+
+def test_the_remote_named_is_the_one_the_branch_follows(repo, origin):
+    """Two remotes, the branch on the one that is not origin: that one is named (a remote's name
+    may hold a slash)."""
+    run(repo, "remote", "set-url", "origin", "https://github.com/someone/thing.git")
+    assert git.state(repo)["remote"] == "GitHub"
+    run(repo, "remote", "add", "team/shared", str(origin))
+    run(repo, "push", "-q", "-u", "team/shared", "main")
+    assert git.state(repo)["remote"] == "team/shared"
 
 
 def test_each_change_is_in_the_list_it_belongs_to_and_one_staged_then_changed_is_in_both(repo):

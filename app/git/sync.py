@@ -139,6 +139,26 @@ def _home(remotes: Sequence[str]) -> str:
     return "origin" if "origin" in remotes else remotes[0]
 
 
+# An address on github.com as git writes one - https, ssh, scp-like (`git@github.com:o/r`).
+ON_GITHUB = re.compile(
+    r"(?:(?:https?|ssh|git)://(?:[^/@]+@)?|[^/@:]+@)github\.com(?::\d+)?[:/]", re.I
+)
+
+
+def _remote_name(
+    project: Path, git: str, until: float, upstream: str | None, remotes: Sequence[str]
+) -> str | None:
+    """What the page calls the remote the open branch follows - or, where it follows none, would
+    be published to: "GitHub" where its address is on github.com, else its own name; None where
+    the repository has none. Read from the settings: the remote is not asked."""
+    if not remotes:
+        return None
+    follows = [name for name in remotes if (upstream or "").startswith(f"{name}/")]
+    name = max(follows, key=len, default=core._home(remotes))
+    at = core._said(project, git, until, "remote", "get-url", "--", name)
+    return "GitHub" if core.ON_GITHUB.match(at or "") else name
+
+
 def _home_of(project: Path, git: str) -> str:
     """`_home` of the repository's remotes. Refused (`NO_REMOTE`) where it has none."""
     code, out, _said = core._in(project, git, "remote")

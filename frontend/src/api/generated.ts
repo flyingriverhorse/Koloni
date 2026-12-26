@@ -7424,8 +7424,10 @@ export interface components {
          * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
          *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
          *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-         *     none does, there is nowhere to publish a branch to. `there`: the remote's branch of its name
-         *     ("origin/main"), where the branch has no upstream though that one is there.
+         *     none does, there is nowhere to publish a branch to. `remote`: what the page calls the one the
+         *     branch follows, or would be published to: "GitHub", or its own name. `there`: the
+         *     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
+         *     is there.
          */
         GitStateOut: {
             /** Ahead */
@@ -7447,6 +7449,8 @@ export interface components {
             /** Discards */
             discards: components["schemas"]["GitDiscardOut"][];
             identity: components["schemas"]["GitIdentity"] | null;
+            /** Remote */
+            remote: string | null;
             /** Remotes */
             remotes: boolean;
             /** Staged */

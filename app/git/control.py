@@ -230,11 +230,12 @@ def state(project: Path) -> dict | None:
     """The repository as the Source Control bar shows it: the branch (None where HEAD is on none:
     `detached`; `born` False where it has no commit yet - nothing to count against an upstream),
     its upstream and how far ahead and behind it is as git knows here (nothing is
-    fetched), what is staged, changed, untracked and in conflict - each by its path, one letter
-    and whether its name is a secret's -, what is under way (a merge, a rebase), how many
-    stashes (None: this git does not say), who the user is to git and whether the repository
-    has any remote (`remotes`: `git remote` lists one), and the remote's branch of its name where
-    it has no upstream though that is there (`there`). Read only, in one
+    fetched), what the page calls its remote (`remote`: `_remote_name`), what is staged, changed,
+    untracked and in conflict - each by its path, one letter and whether its name is a secret's -,
+    what is under way (a merge, a rebase), how many stashes (None: this git does not say), who the
+    user is to git and whether the repository has any remote (`remotes`: `git remote` lists one),
+    and the remote's branch of its name where it has no upstream though that is there (`there`).
+    Read only, in one
     look's time, no program of the repository's run. None where the project is no repository's
     top folder or git does not answer in time.
     shortcut: every row is sent, as `changes` sends them (100k untracked files: one list); cap
@@ -264,6 +265,7 @@ def state(project: Path) -> dict | None:
         seen, there = core._parsed(listed), ""
         if remotes and seen["branch"] and not seen["upstream"]:
             there = core._there(project, git, until, seen["branch"], remotes)
+        remote = core._remote_name(project, git, until, seen["upstream"], remotes)
     except core.Refused:
         return None
     if seen["stashes"] is None and core._version(git)[1] >= core.STASH_COUNTED:
@@ -273,6 +275,7 @@ def state(project: Path) -> dict | None:
         "under_way": core._under_way(folder),
         "identity": who,
         "remotes": bool(remotes),
+        "remote": remote,
         "there": there or None,
     }
 
