@@ -225,15 +225,15 @@ def test_a_refusal_is_over_after_a_day_and_one_try_settles_it(
     assert [on for on, _why in rows(client, codex_id).values()] == [None, None, False, None]
 
 
-def paid_api(client, *names, first=False):
-    """A provider paid per token that agents may use, with these balanced models."""
+def paid_api(client, *names, first=False, tier="balanced"):
+    """A provider paid per token that agents may use, with these models."""
     body = {
         "name": "Paid",
         "kind": "openai_compat",
         "base_url": "https://api.example.com/v1",
         "api_key": "k",
         "for_agents": True,
-        "models": [{"name": name, "tier": "balanced"} for name in names],
+        "models": [{"name": name, "tier": tier} for name in names],
     }
     made = client.post("/api/providers", json=body)
     assert made.status_code == 201, made.text
@@ -353,7 +353,7 @@ def planner(codex, tmp_path):
 
         def client_for(provider, model, tries=False):
             built = build(provider, model, tries)
-            if provider.kind != "codex_cli" or type(built).__name__ == "Refused":
+            if provider.name not in ("Codex", "Paid") or type(built).__name__ == "Refused":
                 return built
             asked.append(model)
             why = f"The '{model}' model is not supported when using Codex with a ChatGPT account."
@@ -396,12 +396,25 @@ def test_a_plan_is_written_by_the_next_strongest_model_the_account_has(
     assert {name: shown[name] for name in OFF} == dict.fromkeys(OFF, (False, WHY))
 
 
+def test_a_plan_that_goes_to_a_model_paid_per_token_says_so(planner, wait_run, project_dir):
+    client, _codex_id, asked = planner(NAMES)
+    paid_api(client, "p-1", tier="strongest")
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["status"] == "completed", run["error"]
+    assert (asked[-1], run["plan"]["strongest"]) == ("p-1", True)
+    assert (lead["provider_name"], lead["paid"]) == (
+        "Paid",
+        "Paid is paid per token, Codex is not",
+    )
+
+
 def test_with_no_strongest_model_left_the_chats_own_writes_the_plan(planner, wait_run, project_dir):
     client, _codex_id, asked = planner(NAMES)
     run, lead = planned(client, wait_run, project_dir)
     assert run["status"] == "completed", run["error"]
     assert (run["plan"]["text"], run["plan"]["strongest"]) == ("The chat's own plan.", False)
     assert asked == list(NAMES) and lead["provider_name"] != "Codex"
+    assert lead["paid"] is None  # (the user's own pick)
 
 
 def test_check_keeps_what_the_user_changed_while_the_list_was_read(client, monkeypatch):

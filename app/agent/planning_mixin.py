@@ -12,7 +12,7 @@ from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Agent, Conversation, Provider, Run
-from app.llm.providers import mode_of
+from app.llm.providers import mode_of, per_token
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import find_role, shown_name
 from app.teams.team import Would, would_run
@@ -148,7 +148,11 @@ class PlanningMixin:
             role, chat = find_role(session, ctx.role), session.get_one(Conversation, ctx.cid)
             would = would_run(session, role, chat, tools=t.lead_tools)
             wanted, moved = self._lead_model(session, t, would)
-            had = session.get_one(Agent, ctx.agent_id).chosen_why
+            lead = session.get_one(Agent, ctx.agent_id)
+            had, paid = lead.chosen_why, None
+            if t.strongest and per_token(t.provider):  # (the chat's own is the user's pick)
+                left = session.get(Provider, ctx.provider_id)
+                paid = self._paid_switch(role, left, t.provider) or lead.paid
         if (t.provider.id, wanted) in tried:
             return None
         self._failed.pop(ctx.agent_id, None)  # (the model's it left)
@@ -163,6 +167,7 @@ class PlanningMixin:
             model_from=None,
             provider_mode=mode_of(t.provider),
             chosen_why=_with_last(had or "", note),
+            paid=paid,
         )
         self._ctxs[ctx.agent_id] = went = replace(
             ctx,
