@@ -342,7 +342,7 @@ from app.workspace import (
     unified_diff,
     views,
 )
-from app.workspace.changes import DELETED_SHA, apply_change
+from app.workspace.changes import DELETED_SHA, apply_change, made_by
 from app.workspace.claims import Claims, place
 from app.workspace.project_view import standing as standing_files
 
@@ -1907,7 +1907,7 @@ class AgentRunner(
             card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
-                    FileChange.agent_id.in_(self._line_of(owner)),
+                    *made_by(self._line_of(owner)),
                     FileChange.status == "in_copy",
                     *_made_in(copy),
                 )
@@ -2091,7 +2091,7 @@ class AgentRunner(
                 )
                 merge.kept_in = None
                 closed = select(FileChange).where(
-                    FileChange.agent_id.in_(_line_on_record(session, ctx.agent_id)),
+                    *made_by(_line_on_record(session, ctx.agent_id)),
                     FileChange.status == "in_copy",
                     *_made_in(None, self._copies.get(ctx.agent_id)),
                 )
@@ -2779,7 +2779,7 @@ class AgentRunner(
                 session.scalars(
                     select(FileChange)
                     .where(
-                        FileChange.agent_id.in_(self._line_of(ctx.agent_id)),
+                        *made_by(self._line_of(ctx.agent_id)),
                         FileChange.status == "in_copy",
                         FileChange.path == path,
                         *_made_in(copy, self._copies.get(ctx.agent_id)),

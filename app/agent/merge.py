@@ -67,6 +67,7 @@ from app.workspace import (
     stands_over_later_turns,
     unified_diff,
 )
+from app.workspace.changes import made_by
 from app.workspace.project_view import hooks_folder
 
 # Why a file both sides changed is asked about as a whole, not merged line by line.
@@ -376,7 +377,7 @@ def kept_on_record(
     changes = (
         session.scalars(
             select(FileChange)
-            .where(FileChange.agent_id.in_(line), FileChange.status == "in_copy")
+            .where(*made_by(line), FileChange.status == "in_copy")
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
         if line
@@ -584,7 +585,7 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     recorded = list(
         session.scalars(
             select(FileChange.path).where(
-                FileChange.agent_id.in_(_line_on_record(session, agent_id)),
+                *made_by(_line_on_record(session, agent_id)),
                 FileChange.status == "in_copy",
             )
         )
@@ -1194,7 +1195,7 @@ def _branch_sides(session, merge: Merge, path: str, until) -> tuple[str | None, 
     rows = session.scalars(
         select(FileChange)
         .where(
-            FileChange.agent_id.in_(_line_on_record(session, merge.agent_id)),
+            *made_by(_line_on_record(session, merge.agent_id)),
             FileChange.path == path,
             FileChange.status == "merged",
             FileChange.decided_at >= merge.decided_at,

@@ -25,7 +25,7 @@ from app.db.settings_models import app_settings
 from app.nights import decisions
 from app.shapes.schemas import BoardOut
 from app.todo import backlog
-from app.workspace.changes import in_copy
+from app.workspace.changes import in_copy, made_by
 
 router = APIRouter(prefix="/api", tags=["board"])
 
@@ -42,7 +42,7 @@ def _counted(session: Session, agent: Agent) -> dict:
     stamp = tuple(
         session.execute(
             select(func.count(FileChange.id), func.max(literal_column("file_changes.rowid"))).where(
-                FileChange.agent_id.in_(line), FileChange.status == "in_copy"
+                *made_by(line), FileChange.status == "in_copy"
             )
         ).one()
     )
