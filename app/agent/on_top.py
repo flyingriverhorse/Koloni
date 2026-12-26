@@ -5,6 +5,7 @@ with way uncommitted."""
 
 import asyncio
 import logging
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+LOOK_EVERY = 10.0  # (seconds: git is asked for a waiting card at most so often, `look_again`)
 PUT_IN = "put_in"  # (the card's commit step of such work: there is no commit)
 UNCOMMITTED = "uncommitted"  # (take_in's `way`, and the button's)
 BRANCH_FOR_UNDO = "The branch {branch} is kept here, for Undo"
@@ -215,9 +217,29 @@ class OnTopMixin:
             session.commit()
 
     async def look_again(self: "AgentRunner", merge_id: str) -> None:
+        """`_card_look`, at most once in LOOK_EVERY a card: asked for sooner, it comes by itself as
+        that is over (a commit made in between is seen), once however often it was asked for."""
+        now, last = time.monotonic(), self._card_looks.get(merge_id)
+        if last is not None and last > now:
+            return
+        wait = 0.0 if last is None else max(0.0, last + LOOK_EVERY - now)
+        self._card_looks[merge_id] = now + wait
+        if not wait:
+            await self._card_look(merge_id)
+            return
+
+        async def later() -> None:
+            await asyncio.sleep(wait)
+            await self._card_look(merge_id)
+
+        self._telling.add(task := asyncio.create_task(later()))
+        task.add_done_callback(self._telling.discard)
+
+    async def _card_look(self: "AgentRunner", merge_id: str) -> None:
         """A waiting card that something was in the way of, as git has it now: a commit of the
         user's own by hand tells KOLONİ nothing (K60). Nothing is merged. The card stays as it is
-        where its branch is no longer as it shows it, or git does not say: its Merge says that."""
+        where its branch is no longer as it shows it, or git does not say: its Merge says that. Nor
+        is it looked at while a merge of its project runs."""
         from app.agent import BRANCH_ON_YOURS  # (it imports this)
 
         with self._factory() as session:
@@ -239,9 +261,12 @@ class OnTopMixin:
             )
         record = {**state, "branch": state.get("name"), "snapshot": state.get("snapshot")}
         copy = _as_branch(copies.Copy(root, Path(kept_in), {}, {}, {}, git=True), record)
-        async with self._way_in(root):
-            look = await self._branch_look(copy)
-            top = await self._top_look(copy, look)
+        async with self._card_looking:
+            if self._way_in(root).locked():
+                return
+            async with self._way_in(root):
+                look = await self._branch_look(copy)
+                top = await self._top_look(copy, look)
         if look["tip"] is None or look["tip"] != state.get("tip"):
             return
         blocked, noted, _asks, said_too = self._merge_asks(copy, look, {}, [], project_id)

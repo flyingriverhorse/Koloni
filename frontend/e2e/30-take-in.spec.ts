@@ -20,7 +20,7 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   page,
 }) => {
   // (the Coder stays at work a while after each of its two writes)
-  test.setTimeout(60_000)
+  test.setTimeout(90_000)
   const LINES = path.join(root, 'lines.txt')
   const cid = await openFreshConversation(page, { root })
   const chat = page.getByRole('region', { name: 'Chat' })
@@ -53,7 +53,8 @@ test('your uncommitted change to a file the branch changes stands in the way: Me
   git('commit', '-q', '-am', 'mine')
   const merge = chat.getByRole('button', { name: 'Merge', exact: true })
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  await expect(chat.getByRole('note', { name: 'Not merged yet' })).toHaveCount(0, { timeout: 15_000 })
+  // (at most one look in 10 s a card: this one comes by itself as they are over)
+  await expect(chat.getByRole('note', { name: 'Not merged yet' })).toHaveCount(0, { timeout: 30_000 })
   await merge.click()
   await expect(chat.getByText(`Merge ${branch} into main?`)).toHaveCount(0, { timeout: 15_000 })
   await expect
