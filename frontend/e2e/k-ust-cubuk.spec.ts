@@ -70,8 +70,8 @@ async function manyProjects(page: Page, count: number) {
       turn: null,
       project_id: ids.at(-1),
     }
-    const others = read.conversations.filter((one: { conversation_id: string }) => one.conversation_id !== id)
-    await route.fulfill({ json: { ...read, conversations: [...others, waits] } })
+    // (it alone: what earlier specs left waiting is not this one's)
+    await route.fulfill({ json: { ...read, conversations: [waits] } })
   })
   await page.addInitScript(
     remembered => localStorage.setItem('koloni-open-chats', JSON.stringify(remembered)),
@@ -202,6 +202,8 @@ for (const theme of ['light', 'dark'] as const)
     await shot(page, `bar-panel-bell-${theme}`)
     // (over before the next test, which would be told of it)
     await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 20_000 })
+    // (a read of the board on its way as the page closes)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 
 test('the state’s panel holds Stop everything while nothing runs; held, Resume is on the strip at 390 px; the connection lost is said', async ({
@@ -215,6 +217,11 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
   await page.route('**/api/board', async route => {
     const read = await (await route.fetch()).json()
     await route.fulfill({ json: { ...read, conversations: [] } })
+  })
+  await page.route('**/api/hold', async route => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const read = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...read, running: 0 } })
   })
   await openFreshConversation(page, { root })
   await expect(state(page)).toHaveAccessibleName('Nothing at work')
@@ -245,6 +252,12 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
     }
   }
   const panel = page.getByRole('dialog', { name: 'This answer' })
+  const idleStop = panel.getByRole('button', { name: 'Stop everything' })
+  for (const width of [...WIDTHS, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(idleStop).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
   await panel.getByRole('button', { name: 'Stop everything' }).click()
   await expect(panel).toContainText('Nothing is running now.')
   await panel.getByRole('button', { name: 'Stop everything' }).click()
@@ -291,6 +304,10 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
   await expect(state(page)).toHaveAccessibleName('Reconnecting…', { timeout: 20_000 })
   await state(page).click()
   await expect(panel).toContainText('KOLONİ does not answer.')
-  await expect(panel.getByRole('button', { name: 'Stop everything' })).toBeVisible()
   await shot(page, 'bar-lost')
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(idleStop).toBeInViewport({ ratio: 1 })
+  }
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })

@@ -25,7 +25,10 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
     steps.getByText('read_file hello.py').first(),
     `the answer's steps, opened: ${await steps.evaluateAll(all => all.map(one => [(one as HTMLDetailsElement).open, one.textContent]))}`,
   ).toBeVisible()
-  await expect(page.getByText('120 in, 54 out').first()).toBeVisible()
+  // (In the state's panel: beside the state only while no other chat is at work or waits.)
+  await page.locator('.topbar .now').click()
+  await expect(page.getByRole('dialog', { name: 'This answer' })).toContainText('120 in, 54 out')
+  await page.keyboard.press('Escape')
   expect(hello()).toBe("print('hello')\n")
 
   // The canvas shows the work as real records: You and the Agent (its tools and files are in its panel).

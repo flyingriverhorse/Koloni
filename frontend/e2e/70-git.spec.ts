@@ -258,6 +258,8 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   // (Show git: the Source Control bar opens, where the work is)
   await said.getByRole('button', { name: 'Show git' }).click()
   await expect(map).toBeVisible()
+  await expect((await projectPanel(page)).getByRole('button', { name: 'Branch: fix-login' })).toBeVisible(READ)
+  await page.keyboard.press('Escape')
   await expect(map.locator('.scm-branch')).toContainText('fix-login', READ)
   await others.locator('summary').click()
   await expect(row('Branch main')).toContainText('joined ✓', READ)

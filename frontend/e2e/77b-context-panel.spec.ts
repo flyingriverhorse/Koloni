@@ -30,7 +30,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await say(page, 'Compact me.', 'It prints hi.')
 
-    const trigger = page.locator('.topbar').getByRole('button', { name: /, context 12%$/ })
+    const trigger = page.locator('.topbar .now')
     await trigger.click()
     const panel = page.getByRole('dialog', { name: 'This answer' })
     await expect(panel).toBeFocused()

@@ -46,7 +46,10 @@ for (const theme of ['light', 'dark'] as const) {
 
     // A short turn: nothing summarised by itself. The header says how full its lead is.
     await say(page, 'Compact me.', 'It prints hi.')
-    await expect(page.locator('.topbar')).toContainText('context 12%')
+    // (In the state's panel: beside the state only while no other chat is at work or waits.)
+    await page.locator('.topbar .now').click()
+    await expect(page.getByRole('dialog', { name: 'This answer' }).getByRole('listitem')).toContainText('12%')
+    await page.keyboard.press('Escape')
 
     await rail(page, 'Canvas').click()
     const node = page

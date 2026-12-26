@@ -254,6 +254,7 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     await expect(page.getByRole('button', { name: /^Claude Code/ })).toContainText('42% left this week')
     await expect(page.getByRole('button', { name: /^Codex/ })).toContainText('93% left this week')
     await expect(page.getByRole('region', { name: 'Fast' }).getByRole('listitem')).toHaveCount(3)
+    await expect(page.getByRole('button', { name: /^Left on your plans: / })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 700 })
     await picture(page, 'models')
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model

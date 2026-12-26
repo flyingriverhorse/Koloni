@@ -82,7 +82,8 @@ A thin bar over every page. From the left:
 - **Stop**, while anything runs; **Resume**, while everything is held.
 - **The bell** and **Help**.
 
-In a narrow window the tokens go first, then the plans' names, then all plans but the one with the least left.
+In a narrow window the tokens go first, then the plans' names, then every plan but the one with the least left. The state is
+said at every width, and **Stop** or **Resume** keeps its place, as an icon at the narrowest.
 
 ### The bell { #the-bell }
 
@@ -184,7 +185,7 @@ for each agent. For an Orchestrator on an API model it has **Compact now**, whic
 
 ## Tabs above the canvas
 
-Each open project is a tab. It says **waits** while a chat of it waits for you, and **Full access** while one runs at that
+Each open project is a tab. One you are not in says **waits** while a chat of it waits for you, and **Full access** while one runs at that
 level. The open one also has its chat's name: click the name for the project's latest chats and **New chat**.
 
 - **+** opens another project: one you used before, **Choose a folder on this computer**, or **Chat without a folder**.
