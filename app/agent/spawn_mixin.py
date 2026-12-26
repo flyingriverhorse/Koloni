@@ -432,11 +432,12 @@ class SpawnMixin:
         return ctx.agent_id in self._halted and self._halt_why.get(ctx.agent_id) in stops
 
     @staticmethod
-    def _named(session, run_id: str) -> frozenset[str]:
+    def _named(session, run_id: str, until: datetime | None = None) -> frozenset[str]:
         """The roles the user's own words name in this chat, opened there though they are off
         (`_said_in_chat`) - until the Orchestrator closes one again (`_close_role`), which holds
-        for all said up to then: named later, in that answer or a next one, it is open again."""
-        said = SpawnMixin._said_in_chat(session, run_id)
+        for all said up to then: named later, in that answer or a next one, it is open again.
+        `until`: as it stood then."""
+        said = SpawnMixin._said_in_chat(session, run_id, until)
         if not said:
             return frozenset()
         shut = {
@@ -453,11 +454,12 @@ class SpawnMixin:
                 )
                 .order_by(RUN_PLACE, ToolCall.ended_at)
             )
+            if until is None or at <= until
         }
         return frozenset(one for one, last in said.items() if one not in shut or last > shut[one])
 
     @staticmethod
-    def _said_in_chat(session, run_id: str) -> dict[str, tuple[int, datetime]]:
+    def _said_in_chat(session, run_id: str, until=None) -> dict[str, tuple[int, datetime]]:
         """The roles that are off and the user's own words name in the chat of `run_id`, each with
         the place of the last answer they did, and when: in a message from the app's own page
         (`Run.by_user`), what they typed (`typed_said`), and in their answers to the Orchestrator's
@@ -505,6 +507,8 @@ class SpawnMixin:
         found: dict[str, tuple[int, datetime]] = {}
         said_all = [(place, at, at, told) for sent in words.values() for place, at, told in sent]
         for place, wrote, at, told in [*said_all, *answers]:
+            if until is not None and at > until:
+                continue
             # (Not one an agent made after they wrote; a tie: not named.)
             known = [name for name, by_agent, made in roles if not by_agent or made < wrote]
             for name in names_said(known, told) & off.keys():

@@ -222,6 +222,12 @@ ROLE_OPEN_HERE = (
     "The role {role} is switched off, and open in this chat because the user named it: when they "
     "no longer want it here, call close_role."
 )
+# ...and with the message that opened it, where that came into an answer at work: a CLI goes by the
+# roles it was given as its run began (haiku, live: "There is no Translator role available here").
+ROLE_JUST_OPENED = (
+    "(KOLONİ: the role {role} is switched off, but the user has just named it, which opens it in "
+    "this chat: if they want it used, spawn_agent takes it now, whatever your list of roles says.)"
+)
 # ...and what suggest_preference answers once in an answer that closed one (`_refuse_of_a_role`).
 ROLE_CLOSED_HERE = (
     "not kept yet: you closed a role in this answer. If these words say only that, it is done; "

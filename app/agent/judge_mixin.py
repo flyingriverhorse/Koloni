@@ -47,6 +47,13 @@ OWN_BRANCH = (
     "command leaves that folder"
 )
 
+# ...and, after it, where that branch began from the user's uncommitted work (K74, live: an ordinary
+# commit was refused for the draft it was said to hold).
+BEGAN_WITH = (
+    "; the user's uncommitted work is in that branch's first commit already, so a commit there "
+    "does not add it, and Merge does not bring it to the user's branch"
+)
+
 
 def by_now(ctx: Ctx, copy, root: Path, cwd: str | None) -> str:
     """Who runs a command, as its judge is shown it, `copy` the agent's working copy. The branch
@@ -60,6 +67,7 @@ def by_now(ctx: Ctx, copy, root: Path, cwd: str | None) -> str:
             (root / cwd).resolve().relative_to(copy.root.resolve())
             git._on(copy.root, copy.branch)
             who += OWN_BRANCH.format(branch=copy.branch)
+            who += BEGAN_WITH if copy.snapshot_sha else ""
     return raw.hidden(who)
 
 

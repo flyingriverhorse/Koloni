@@ -1746,7 +1746,11 @@ class ContextMixin:
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""
         ctx, messages, before = h.ctx, h.messages, len(h.messages)
-        content = row.content + self._said_how(row, h.opens.get(row.run_id) != row.id)
+        sent_in = h.opens.get(row.run_id) != row.id
+        content = row.content + self._said_how(row, sent_in)
+        if sent_in and row.role == "user" and row.run_id == ctx.run_id:
+            with self._factory() as session:
+                content += self._opened_by(session, ctx, row)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
             now = row.run_id == ctx.run_id

@@ -145,8 +145,9 @@ NAMED_FACT = (
 # ...where its branch began from the user's uncommitted work (`git.SNAPSHOT_MESSAGE`; K74, live: an
 # Orchestrator took the user's draft there for a leak and had it removed - from their folder too).
 BEGAN_FACT = (
-    "Its branch's first commit holds the user's own uncommitted work: no leak, and take_in does "
-    "not bring it in - but what is taken out of it there goes from the user's folder too."
+    "Its branch's first commit holds the user's own uncommitted work: no leak. Neither take_in nor "
+    "the card's Merge brings that in: it stays uncommitted on their branch, and there is nothing "
+    "to ask them about it. But what is taken out of it there goes from the user's folder too."
 )
 # After MERGED, where it brought in a lockfile at the project root (`waiting.ROOT_LOCKS`): once a
 # hold (`merge.ROOT_LOCK_ASKED`, measured 29 Oct: `npm ci` / `uv venv` in a copy empty the

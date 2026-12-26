@@ -2,24 +2,30 @@
 user switched off stands open in the chat is said in the answer's own instructions."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from app.agent.spawn_mixin import SpawnMixin
 from app.db.models import Message, Run, ToolCall
 from app.db.models import now as at_now
-from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_OPEN_HERE
+from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_JUST_OPENED, ROLE_OPEN_HERE
 from tests.conftest import Gate
 from tests.kept_helpers import spawn
 from tests.test_agents_page import OWN, _translator_off
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
+from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
+from tests.test_parallel import until
 from tests.test_send_now import now
+from tests.test_send_now_cli import started, until_sent
 from tests.test_session_agent import (
     session_app,  # noqa: F401  (a fixture)
     start,
 )
 from tests.test_spawn import begin, call, step
+from tests.test_steer_at_work import ECHOES, at_work
 
 OPEN = ROLE_OPEN_HERE.format(role="Translator")
 
@@ -228,3 +234,111 @@ def test_a_clis_own_tool_named_close_role_closes_nothing(
         )
         session.commit()
         assert SpawnMixin._named(session, run_id) == (set() if closes else {"translator"})
+
+
+JUST = ROLE_JUST_OPENED.format(role="Translator")
+# How a word sent in reaches each kind of Orchestrator (tests/test_send_now_cli.py).
+KINDS = {
+    "claude": ("claude_app", [{"say": "working"}, {"await_steer": 10}, {"say": "done"}]),
+    "codex": ("native_app", [{"say": "working"}, {"await_steer": True}, {"say": "done"}]),
+    "copilot": ("copilot_native", [{"say": "working"}, {"await_send": True}, {"say": "done"}]),
+}
+
+
+@pytest.mark.parametrize("kind", [*KINDS, "a session's result"])
+@pytest.mark.parametrize("words, told", [("ask the Translator", True), ("use blue", False)])
+def test_a_cli_at_work_is_told_that_the_message_opened_a_role(
+    request, wait_run, project_dir, tmp_path, kind, words, told
+):
+    """K75, live: haiku went by the roles it was given as its run began."""
+    go = tmp_path / "go"
+    if kind in KINDS:
+        name, script = KINDS[kind]
+        app = request.getfixturevalue(name)
+        client, provider, *_ = app(script, **({"version": ECHOES} if kind == "claude" else {}))
+    else:
+        app = request.getfixturevalue("session_app")
+        look = {"call": "list_dir", "args": {"path": "."}}
+        client, provider, _ = app([{"wait_for": str(go)}, look, {"say": "done"}])
+    _translator_off(client)
+    cid, run_id = started(client, project_dir, provider)
+    if kind in KINDS:
+        at_work(client, cid, name="Lead")
+    else:
+        until(client, cid, lambda s: s["agents"] and s["agents"][0]["status"] == "running")
+    assert now(client, cid, words, pasted=[]).json()["run"]["id"] == run_id
+    if kind == "copilot":
+        until_sent(app)
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    heard = {
+        "claude": lambda: app.record()["steered"][0]["message"]["content"],
+        "codex": lambda: app.record()["steers"][0]["input"][0]["text"],
+        "copilot": lambda: app.record()["sent"][0]["prompt"],
+        "a session's result": lambda: app.record()["results"][0]["content"][0]["text"],
+    }[kind]()
+    assert words in heard and (JUST in heard) is told, heard
+    _as_typed(client, snap, words)
+
+
+def _as_typed(client, snap, words):
+    """The user's message is on record, and in the chat, as they typed it."""
+    assert [m["content"] for m in snap["messages"] if m["role"] == "user"][-1] == words
+    assert "switched off" not in json.dumps([m["content"] for m in snap["messages"]])
+    with client.app.state.session_factory() as session:
+        (kept,) = session.query(Message).filter(Message.content == words).all()
+        assert kept.typed == words
+
+
+def test_an_api_model_is_told_it_too_and_only_by_the_message_that_opened_the_role(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate(), Gate()]
+    shut = step(call("close_role", {"role": "Translator"}, "x"))
+    client, model = make_client(
+        {
+            "Lead": [
+                *(g.step(step(call("list_dir", {"path": "."}, "l"))) for g in gates),
+                shut,
+                text("ok"),
+            ]
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content="make it French")
+    for gate, words in zip(gates, ("ask the Translator", "the Translator, quickly"), strict=True):
+        gate.wait_partial()
+        now(client, cid, words, pasted=[])
+        gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    _as_typed(client, snap, "the Translator, quickly")
+    # (the same at each later step, the role closed again since: what was sent stays as it was)
+    for sent in model.calls_of["Lead"][2:]:
+        said = [m["content"] for m in sent if m["role"] == "user"]
+        assert said[-2:] == [f"ask the Translator\n\n{JUST}", "the Translator, quickly"]
+
+
+def test_a_role_open_before_the_answer_or_none_that_opens_agents_is_told_nothing(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client([text("one")])
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content=SAID)
+    wait_run(client, cid, run_id)
+    runner = client.app.state.runner
+    lead = SimpleNamespace(depth=0, tools=("spawn_agent",))
+    with client.app.state.session_factory() as session:
+        said = {"conversation_id": cid, "role": "user", "content": SAID, "typed": SAID}
+        word = Message(run_id=run_id, pasted=[], **said)
+        session.add(word)
+        session.commit()
+        assert runner._opened_by(session, lead, word) == ""
+        first = session.query(Message).filter(Message.run_id == run_id, Message.role == "user")
+        first.filter(Message.id != word.id).one().content = "hello"
+        session.query(Message).filter(Message.id != word.id).update({"typed": "hello"})
+        session.commit()
+        assert runner._opened_by(session, lead, word) == f"\n\n{JUST}"
+        for other in ({"depth": 1}, {"tools": ("read_file",)}):
+            assert runner._opened_by(session, SimpleNamespace(**(vars(lead) | other)), word) == ""
