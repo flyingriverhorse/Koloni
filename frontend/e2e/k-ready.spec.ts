@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail } from './helpers'
+import { OWN, contrasts, openFreshConversation, rail, waitingCard } from './helpers'
 
-// The Work page (0.2.3). Two chats wait for you, each on the Orchestrator's question - one which greeting, one whether to
+// The Work page (0.2.3; one card at a time since 0.2.4). Two chats wait for you, each on the Orchestrator's question - one which greeting, one whether to
 // change .github/AGENTS.md (0.2.1's k-yol-kartsiz: a file tool waits on no card, so the fake Orchestrator asks first);
 // the line under the box leads to Work, which has both first, and an answer there is the chat's own decision: the card is
 // answered in its chat too. Nothing leaves the machine: the fake model plays it.
@@ -57,16 +57,16 @@ for (const theme of ['light', 'dark'] as const) {
     await chat.locator('.composer-waits').click()
     const work = page.locator('.ready-page')
     await expect(work.getByRole('heading', { name: 'Work', exact: true })).toBeFocused()
-    const waits = work.getByRole('region', { name: 'Waits for you' })
-    const mine = waits.getByRole('group', { name: new RegExp(first) })
-    const other = waits.getByRole('group', { name: new RegExp(second) })
-    await expect(mine).toContainText(QUESTION, { timeout: 15_000 })
-    await expect(other).toBeVisible()
+    const other = await waitingCard(page, new RegExp(second))
+    const mine = await waitingCard(page, new RegExp(first))
+    await expect(mine).toContainText(QUESTION)
+    // (One card, one set of buttons: the other is there, hidden.)
+    await expect(other).toBeHidden()
     await expect(work.getByRole('heading', { name: /^At work now/ })).toBeVisible()
     // The page, and To-do on its tab: every word on each reads at 4.5, and nothing is wider than the window.
     const reads = async () => expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     const fits = async () => {
-      for (const width of [1024, 800, 390]) {
+      for (const width of [2540, 1800, 1280, 1024, 800, 640, 390]) {
         await page.setViewportSize({ width, height: 900 })
         const wide = await work.evaluate(
           p => p.scrollWidth > p.clientWidth || document.documentElement.scrollWidth > window.innerWidth,
@@ -87,10 +87,12 @@ for (const theme of ['light', 'dark'] as const) {
     await fits()
     await work.getByRole('tab', { name: 'Agents’ work' }).click()
 
+    await waitingCard(page, new RegExp(second))
     // "Leave it" on the other chat's question: it is that chat's decision.
     await other.getByRole('button', { name: 'Leave it' }).click()
     await expect(other).toHaveCount(0, { timeout: 15_000 })
     await expect.poll(() => statusOf(page, two, 'questions')).toBe('answered')
+    await waitingCard(page, new RegExp(first))
     // And the first chat's: gone from its chat as well, where the answer goes on.
     await mine.getByRole('button', { name: 'hello' }).click()
     await expect(mine).toHaveCount(0, { timeout: 15_000 })
@@ -101,3 +103,74 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toHaveCount(0)
   })
 }
+
+/** The project's work as the server would say it, `count` agents at work - no chat of the run has that many. */
+async function atWork(page: Page, count: () => number) {
+  const agent = (i: number) => ({
+    id: `w${i}`,
+    run_id: 'r',
+    conversation_id: 'x',
+    chat: 'Checkout on one page',
+    name: 'Coder',
+    depth: 1,
+    task: `Piece ${i}`,
+    status: 'running',
+    model_id: null,
+    started_at: null,
+    stoppable: true,
+  })
+  await page.route(/\/api\/projects\/[^/]+\/work(\?.*)?$/, route =>
+    route.fulfill({
+      json: {
+        at_work: Array.from({ length: count() }, (_, i) => agent(i)),
+        watches: [],
+        finished: [],
+        more: false,
+        waiting_more: 0,
+        landed: 0,
+      },
+    }),
+  )
+}
+
+test('At work now holds four, seven or ten by its own width, the rest behind Show all; the answer box stays where it is', async ({
+  page,
+}) => {
+  let count = 1
+  await atWork(page, () => count)
+  await page.setViewportSize({ width: 1800, height: 1000 })
+  const name = `ready still ${Date.now()}`
+  await asking(page, `which greeting, ${name}`, chat => chat.getByRole('form', { name: 'Orchestrator asks' }))
+  const open = async () => {
+    await page.reload()
+    await rail(page, 'Work').click()
+    const card = await waitingCard(page, new RegExp(name))
+    const box = card.getByRole('textbox')
+    await expect(page.getByRole('region', { name: 'At work now' }).getByRole('listitem').first()).toBeVisible()
+    return (await box.boundingBox())!
+  }
+  const alone = await open()
+  count = 12
+  expect(await open()).toEqual(alone)
+
+  const now = page.getByRole('region', { name: 'At work now' })
+  for (const [width, cells] of [
+    [1280, 4],
+    [1800, 7],
+    [2540, 10],
+  ]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await expect(now.getByRole('listitem'), `at ${width} px`).toHaveCount(cells)
+  }
+  await now.getByRole('button', { name: 'Show all 12' }).click()
+  await expect(now.getByRole('listitem')).toHaveCount(12)
+  // Under a thousand pixels, one column: what waits, who is at work, what finished, what was decided.
+  await page.setViewportSize({ width: 800, height: 1000 })
+  const tops: number[] = []
+  for (const region of ['Waits for you now', 'At work now', 'Finished', /^Decided for you/])
+    tops.push((await page.getByRole('region', { name: region }).boundingBox())!.y)
+  expect(tops).toEqual([...tops].sort((a, b) => a - b))
+  // (Answered: no other spec finds it waiting.)
+  await (await waitingCard(page, new RegExp(name))).getByRole('button', { name: 'hello' }).click()
+  await expect(page.getByRole('group', { name: new RegExp(name) })).toHaveCount(0, { timeout: 15_000 })
+})

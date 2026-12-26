@@ -419,6 +419,20 @@ export async function clickCanvas(page: Page) {
 export const rail = (page: Page, name: 'Memory' | 'Canvas' | 'Chats' | 'Models' | 'Tools' | 'Usage' | 'Work') =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true })
 
+/** On Work, the waiting card of this name, brought up by its cell: one card is shown at a time (0.2.4), the rest are drawn,
+ *  hidden. Ready to be pressed: a card that came a moment ago takes no press. */
+export async function waitingCard(page: Page, name: RegExp) {
+  const waits = page.getByRole('region', { name: 'Waits for you now' })
+  const card = waits.locator('.wk-cards').getByRole('group', { name, includeHidden: true })
+  await expect(async () => {
+    const at = await card.evaluate(li => [...li.parentElement!.children].indexOf(li))
+    if (!(await card.isVisible())) await waits.locator('.wk-pips button').nth(at).click()
+    await expect(card).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(waits.locator('.wk-now')).toHaveAttribute('aria-busy', 'false')
+  return card
+}
+
 /** To-do (0.1.10): the Work page's To-do tab, from the rail's Work - its region. */
 export async function todo(page: Page) {
   await rail(page, 'Work').click()
@@ -428,8 +442,8 @@ export async function todo(page: Page) {
   return half
 }
 
-/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"). Another story's
- *  panel, open over the cards, is closed first. */
+/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"), beside the
+ *  list. Another one's, a story's or a task's, is closed first. */
 export async function story(page: Page, name: string) {
   const panel = page.getByRole('complementary', { name, exact: true })
   if (await panel.isVisible()) return panel

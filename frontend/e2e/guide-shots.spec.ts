@@ -23,6 +23,7 @@ import {
   story,
   todo,
   voiceModels,
+  waitingCard,
 } from './helpers'
 import { APP_URL, CLAUDE_PLAN, E2E_ROOT, MODEL_NAME, PYTHON, REPO_ROOT } from './paths.mjs'
 
@@ -341,7 +342,8 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
 test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
   await openChat(page)
   const half = await todo(page)
-  const box = half.getByRole('form', { name: 'Your rough note' })
+  await half.getByRole('button', { name: 'A rough note' }).click()
+  const box = half.getByRole('form', { name: 'A rough note' })
   await box.getByLabel('Your rough note').fill('the login page breaks on mobile, and we need a password reset')
   await box.getByRole('button', { name: 'Split into tasks', exact: true }).click()
   const drafts = page.getByRole('region', { name: 'Drafted tasks' })
@@ -385,13 +387,13 @@ test('the To-do tree', async ({ page }) => {
     await page.request.patch(`/api/stories/${login}`, { headers: OWN, data: { closed: true } })
     await page.request.patch(`/api/backlog/${mail}`, { headers: OWN, data: { status: 'doing' } })
     const half = await todo(page)
-    await expect(half.getByRole('button', { name: 'Password reset: 0 of 2 done' })).toContainText('doing')
+    await expect(half.getByRole('listitem', { name: 'Send the reset mail' })).toContainText('doing')
+    // (Every story, the closed one too.)
+    await half.getByRole('button', { name: /^All / }).click()
     await expect(half.getByRole('button', { name: 'Login works on mobile: 2 of 2 done' })).toBeVisible()
-    // (0.1.10: Work's To-do tab - the stories' cards, the rough note and what the cells mean.)
-    await page.setViewportSize({ width: 1280, height: 1040 })
+    await page.setViewportSize({ width: 1280, height: 800 })
     await picture(page, 'ready-todo')
-    await page.setViewportSize({ width: 1280, height: 752 }) // (under the last card)
-    // (A story opened: its panel over To-do - its facts, its notebook, its tasks.)
+    // (A story opened: beside the list, its facts, its tasks, its notebook.)
     await story(page, 'Password reset')
     await picture(page, 'todo-tree')
   } finally {
@@ -727,7 +729,7 @@ test('Work › Decided for you: a decision the Orchestrator noted, with OK and C
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   const row = decided.getByRole('listitem').filter({ hasText: 'Use SQLite for the cart' })
   await expect(row).toContainText('Decided: Use SQLite for the cart', { timeout: 20_000 })
-  await expect(row.locator('.decision-who')).toHaveText('Orchestrator')
+  await expect(row).toContainText('Orchestrator')
   await expect(row.getByRole('button', { name: 'Change' })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 540 })
   await picture(page, 'ready-decided')
@@ -904,16 +906,12 @@ test.describe('the guide’s videos', () => {
       await beat(shown, 500)
       // (the line under the box: what waits elsewhere, and the way to Work)
       await shown.locator('.composer-waits').click()
-      const waits = shown.getByRole('region', { name: 'Waits for you' })
-      const row = waits.getByRole('group', { name: /the front page/ })
-      await expect(row).toBeVisible()
+      const newsletter = await waitingCard(shown, /the newsletter/)
       await poster()
       await beat(shown)
-      await waits
-        .getByRole('group', { name: /the newsletter/ })
-        .getByRole('button', { name: 'hello' })
-        .click()
-      await expect(waits.getByRole('group', { name: /the newsletter/ })).toHaveCount(0, { timeout: 15_000 })
+      await newsletter.getByRole('button', { name: 'hello' }).click()
+      await expect(newsletter).toHaveCount(0, { timeout: 15_000 })
+      const row = await waitingCard(shown, /the front page/)
       await beat(shown)
       await row.getByRole('button', { name: 'Open chat' }).click()
       // (the question's card is under the messages, not among them)
