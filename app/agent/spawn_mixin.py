@@ -12,6 +12,7 @@ import re
 import tempfile
 from collections.abc import Callable, Coroutine
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -36,6 +37,7 @@ from app.agent.summary import (
 from app.agent.take_in_mixin import NO_PLACE_WHY
 from app.agent.waiting import new_branch_said
 from app.agent.words import (
+    KOLONIS,
     MAX_WHY,
     NOT_WORK,
     PAID_SWITCH,
@@ -371,6 +373,15 @@ CHECK_BESIDE = (
 RUN_PLACE = literal_column("runs.rowid")
 
 
+def _role_said(arguments: str) -> str:
+    """The role a close_role call names, "" where none can be read in it."""
+    try:
+        given = json.loads(arguments)
+    except ValueError:
+        return ""
+    return str(given.get("role") or "").casefold() if isinstance(given, dict) else ""
+
+
 class SpawnMixin:
     async def _run_child(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
         """A sub-agent's whole life, on its own model. Its failure is a result for its
@@ -424,29 +435,31 @@ class SpawnMixin:
     def _named(session, run_id: str) -> frozenset[str]:
         """The roles the user's own words name in this chat, opened there though they are off
         (`_said_in_chat`) - until the Orchestrator closes one again (`_close_role`), which holds
-        for all said up to that answer: named in a later one, it is open again."""
+        for all said up to then: named later, in that answer or a next one, it is open again."""
         said = SpawnMixin._said_in_chat(session, run_id)
         if not said:
             return frozenset()
         shut = {
-            json.loads(arguments)["role"].casefold(): place
-            for arguments, place in session.execute(
-                select(ToolCall.arguments, RUN_PLACE)
+            # (a CLI's own server may have a tool of that name: its arguments are its own)
+            _role_said(arguments): (place, at)
+            for arguments, place, at in session.execute(
+                select(ToolCall.arguments, RUN_PLACE, ToolCall.ended_at)
                 .join(Run, Run.id == ToolCall.run_id)
                 .where(
                     Run.conversation_id == session.get_one(Run, run_id).conversation_id,
                     ToolCall.name == "close_role",
                     ToolCall.status == "succeeded",
+                    ToolCall.ended_at.is_not(None),
                 )
-                .order_by(RUN_PLACE)
+                .order_by(RUN_PLACE, ToolCall.ended_at)
             )
         }
-        return frozenset(name for name, place in said.items() if place > shut.get(name, -1))
+        return frozenset(one for one, last in said.items() if one not in shut or last > shut[one])
 
     @staticmethod
-    def _said_in_chat(session, run_id: str) -> dict[str, int]:
+    def _said_in_chat(session, run_id: str) -> dict[str, tuple[int, datetime]]:
         """The roles that are off and the user's own words name in the chat of `run_id`, each with
-        the place of the last answer they did: in a message from the app's own page
+        the place of the last answer they did, and when: in a message from the app's own page
         (`Run.by_user`), what they typed (`typed_said`), and in their answers to the Orchestrator's
         own questions (G115); never an agent's words."""
         roles = session.execute(
@@ -466,20 +479,24 @@ class SpawnMixin:
             .where(here, Run.by_user, Message.role == "user")
             .order_by(RUN_PLACE, Message.created_at)
         ):
+            if typed is None and said.startswith(f"{KOLONIS}:"):
+                continue  # (its own, in an answer Send now made the user's: an agent's words)
             told = said if typed is None or pasted is None else typed_said(typed, pasted)
             words.setdefault(run, (place, at, told))
         answered = select(Question.run_id, RUN_PLACE).join(Run, Run.id == Question.run_id)
         answers = [
-            (place, words[head][1], lead_questions.users_answers(session, [run]))
+            (place, words[head][1], at or words[head][1], told)
             for run, place in session.execute(answered.where(here).distinct())
             if (head := chain_of(session, run)[0]) in words
+            for at, told in lead_questions.answers_at(session, [run])
         ]
-        found: dict[str, int] = {}
-        for place, at, told in [*words.values(), *answers]:
+        found: dict[str, tuple[int, datetime]] = {}
+        said_all = [(place, at, at, told) for place, at, told in words.values()]
+        for place, wrote, at, told in [*said_all, *answers]:
             # (Not one an agent made after they wrote; a tie: not named.)
-            known = [name for name, _on, by_agent, made in roles if not by_agent or made < at]
+            known = [name for name, _on, by_agent, made in roles if not by_agent or made < wrote]
             for name in names_said(known, told) & off:
-                found[name] = max(place, found.get(name, -1))
+                found[name] = max((place, at), found.get(name, (place, at)))
         return found
 
     def _close_role(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:

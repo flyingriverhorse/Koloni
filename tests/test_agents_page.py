@@ -376,6 +376,64 @@ def test_an_off_role_named_once_stays_open_in_that_chat_until_it_is_closed_there
     assert "close_role" not in {tool["function"]["name"] for tool in model.tool_args[sent_before]}
 
 
+def test_an_answer_that_names_the_role_after_it_was_closed_opens_it_again(
+    make_client, wait_run, project_dir
+):
+    from tests.conftest import answer_question, asks_user
+    from tests.test_parallel import until
+    from tests.test_spawn import call
+
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("close_role", {"role": "Translator"}, "x")),
+                step(spawn("Translator", id="s1")),
+                asks_user("q1", "Who does it then?"),
+                step(spawn("Translator", id="s2")),
+                text("done"),
+            ],
+            "Translator": [text("bonjour")],
+        }
+    )
+    _translator_off(client)
+    cid, run_id = begin(client, project_dir, content="no Translator here")
+    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    answer_question(client, cid, "The Translator after all")
+    snap = wait_run(client, cid, run_id)
+    opened = [c["status"] for c in snap["tool_calls"] if c["name"] == "spawn_agent"]
+    assert opened == ["failed", "succeeded"], snap["tool_calls"]
+
+
+def test_kolonis_own_message_names_no_role_nor_does_an_odd_close_role_stop_the_chat(
+    make_client, wait_run, project_dir
+):
+    """A Change's turn that a word sent now made the user's holds the Orchestrator's words; a CLI's
+    own server may have a tool called close_role."""
+    from app.agent.spawn_mixin import SpawnMixin
+    from app.db.models import Message, Run, ToolCall, now
+
+    client, _model = make_client([text("one")])
+    _translator_off(client)
+    cid, first = begin(client, project_dir, content="hello")
+    snap = wait_run(client, cid, first)
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed", by_user=True)
+        session.add(run)
+        session.flush()
+        told = 'KOLONİ: the user changed your decision "the Translator does the page": "no".'
+        session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=told))
+        session.commit()
+        assert SpawnMixin._said_in_chat(session, first) == {}
+        said = "KOLONİ is fine, use the Translator"
+        session.add(Message(conversation_id=cid, run_id=run.id, role="user", content=said))
+        call = {"run_id": first, "agent_id": snap["agents"][0]["id"], "provider_call_id": "x"}
+        call["message_id"] = snap["messages"][-1]["id"]
+        call |= {"name": "close_role", "status": "succeeded", "ended_at": now()}
+        session.add_all([ToolCall(arguments=one, **call) for one in ("[1]", "{", "{}")])
+        session.commit()
+        assert SpawnMixin._named(session, first) == {"translator"}
+
+
 def test_an_off_role_is_closed_again_in_a_chat_with_no_folder_too(make_client, wait_run):
     from tests.test_spawn import call
 
