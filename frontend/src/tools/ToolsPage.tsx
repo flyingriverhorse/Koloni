@@ -4,6 +4,7 @@ import { type SkillActions, SkillsSection } from './Skills'
 import { AddMenu } from './AddServer'
 import { BuiltIn } from './BuiltIn'
 import { type Adding, ServersTab } from './ServersTab'
+import { tabReached } from './tabKeys'
 
 export interface Props {
   servers: McpServer[]
@@ -77,15 +78,14 @@ export function ToolsPage({
   const [addingSkill, setAddingSkill] = useState(false)
   const [adding, setAdding] = useState<Adding>({ way: 'paste', n: 0, open: false })
   const [wanted, setWanted] = useState('')
-  // The arrow keys, Home and End move along the tabs (WAI-ARIA tabs: one tab stop, chosen as it is reached).
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
-    const at = kinds.findIndex(([id]) => id === kind)
-    const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: kinds.length - 1 } as Record<string, number>)[
-      event.key
-    ]
+    const to = tabReached(
+      event,
+      kinds.findIndex(([id]) => id === kind),
+      kinds.length,
+    )
     if (to === undefined) return
-    event.preventDefault()
-    const next = kinds[(to + kinds.length) % kinds.length][0]
+    const next = kinds[to][0]
     setKind(next)
     document.getElementById(`tools-tab-${next}`)?.focus()
   }

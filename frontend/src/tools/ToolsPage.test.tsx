@@ -68,92 +68,101 @@ const ALL = {
   computer: true,
   computer_light: true,
 }
-const scene = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name} `) })
+const scene = (name: string) => screen.getByRole('tab', { name: new RegExp(`^${name} `) })
+const listOf = (name: string) => within(screen.getByRole('tabpanel', { name }))
 
-test('KOLONİ’s tools: a scene for each thing they do; every tool a role can be given is in one’s panel', async () => {
+test('KOLONİ’s tools: a scene for each thing they do, one always open; every tool a role can be given is in one’s list', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({ experimental: false, lacks: [], way: 'own' })
   const onAgents = vi.fn()
   render(builtInPage(ALL, { onAgents }))
+  expect(scene('Files')).toHaveAttribute('aria-selected', 'true')
   const seen: string[] = []
-  for (const name of [
-    'Files',
-    'Run commands',
-    'Look at your app',
-    'Look things up',
-    'Use this computer',
-    'Work together',
-  ]) {
+  const counts = { Files: 9, 'Run commands': 2, 'Look at your app': 8, 'Look things up': 3 }
+  const all = { ...counts, 'Use this computer': 9, 'Work together': 16 }
+  for (const [name, count] of Object.entries(all)) {
     await userEvent.click(scene(name))
-    expect(scene(name)).toHaveAttribute('aria-expanded', 'true')
-    const panel = within(screen.getByRole('region', { name }))
-    seen.push(...panel.getAllByRole('listitem').map(item => item.firstChild!.textContent!))
+    expect(scene(name)).toHaveAttribute('aria-selected', 'true')
+    const items = listOf(name).getAllByRole('listitem')
+    expect(items).toHaveLength(count)
+    expect(scene(name)).toHaveTextContent(`${count} tools`)
+    seen.push(...items.map(item => item.querySelector('b')!.textContent!))
   }
   expect(seen.sort()).toEqual(
-    [
-      ...ROLE_TOOLS.map(tool => tool.label),
-      'Read attached files',
-      'Read earlier output again',
-      'Light at the screen’s edges',
-    ].sort(),
+    [...ROLE_TOOLS.map(tool => tool.label), 'Read attached files', 'Read earlier output again'].sort(),
   )
   // the groups of a role's Tools tab are named where a scene holds more than one
-  const together = within(screen.getByRole('region', { name: 'Work together' }))
+  const together = listOf('Work together')
   expect(together.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(['Team', 'To-do', 'Memory'])
-  await userEvent.click(together.getByRole('button', { name: 'Choose which agents' }))
   await userEvent.click(screen.getByRole('button', { name: 'on the Agents page' }))
-  expect(onAgents).toHaveBeenCalledTimes(2)
+  expect(onAgents).toHaveBeenCalledOnce()
+  // pressed again it stays open; the arrow keys move along the scenes, one tab stop
   await userEvent.click(scene('Work together'))
-  expect(screen.queryByRole('region', { name: 'Work together' })).toBeNull()
+  expect(listOf('Work together').getByText('Team')).toBeVisible()
+  await userEvent.keyboard('{ArrowRight}')
+  expect(scene('Files')).toHaveFocus()
+  expect(listOf('Files').getByText('List folders')).toBeVisible()
+  await userEvent.keyboard('{End}')
+  expect(scene('Work together')).toHaveFocus()
+  expect(scene('Files')).toHaveAttribute('tabindex', '-1')
 })
 
-test('a switch takes a tool from every agent; a scene with all of its tools off says so', async () => {
+test('a switch at its own tool takes it from every agent; a scene with all of its tools off says so', async () => {
   const onSwitchTool = vi.fn().mockResolvedValue(undefined)
   const { rerender } = render(
     builtInPage({ web_search: true, http_request: false, git_status: true }, { onSwitchTool }),
   )
-  const search = screen.getByRole('switch', { name: 'Search the web' })
+  // one the server lists that the page has no words or place for yet: by its name, whichever scene is open
+  const others = within(screen.getByRole('region', { name: 'Other tools' }))
+  await userEvent.click(others.getByRole('switch', { name: 'git_status' }))
+  expect(onSwitchTool).toHaveBeenCalledWith('git_status', false)
+  await userEvent.click(scene('Look things up'))
+  const web = listOf('Look things up')
+  const search = web.getByRole('switch', { name: 'Search the web' })
   expect(search).toBeChecked()
   expect(search).toHaveAccessibleDescription(/^Looks things up on the web/)
-  expect(screen.getByRole('switch', { name: 'Web requests' })).not.toBeChecked()
-  // one the server lists that the page has no words for yet: by its name
-  expect(screen.getByRole('switch', { name: 'git_status' })).toBeChecked()
+  expect(web.getByRole('switch', { name: 'Web requests' })).not.toBeChecked()
   // what web off does to commands (K-web-komut): behind the ⓘ
   expect(
     screen.getByText(
-      /While Search the web or Web requests is off, a command that reaches the internet \(curl, git clone, an https address\) is not run, and its row says why\./,
+      /While one of the two is off, a command that reaches the internet \(curl, git clone, an https address\) is not run, and its row says why\./,
     ),
   ).toBeInTheDocument()
   await userEvent.click(search)
   expect(onSwitchTool).toHaveBeenCalledWith('web_search', false)
-  await userEvent.click(screen.getByRole('switch', { name: 'Web requests' }))
+  await userEvent.click(web.getByRole('switch', { name: 'Web requests' }))
   expect(onSwitchTool).toHaveBeenCalledWith('http_request', true)
   // without Web requests no page is read either; one of the three is left
-  await userEvent.click(scene('Look things up'))
-  const tools = () => within(screen.getByRole('region', { name: 'Look things up' })).getAllByRole('listitem')
-  expect(tools().map(item => item.textContent)).toEqual([
-    'Search the web look things up',
-    'Web requests switched off below',
-    'Read pages switched off below',
-  ])
-  expect(scene('Look things up')).toHaveTextContent('Search the web and read pages')
+  expect(web.getAllByRole('listitem')[2]).toHaveTextContent('Read pages switched off')
+  expect(scene('Look things up')).toHaveTextContent('Search the web and read pages 3 tools · 2 off')
   rerender(builtInPage({ web_search: false, http_request: false }))
   expect(scene('Look things up')).toHaveTextContent('Switched off for every agent')
 })
 
-test('the search opens the scene that has it and leaves the switches that do; none says where else to look', async () => {
-  render(builtInPage(ALL))
+test('the search opens the scene that has the tool, marked; each scene says how many it has; none says where else', async () => {
+  render(builtInPage({ ...ALL, git_status: true }))
   const find = screen.getByRole('searchbox', { name: 'Search what agents can do already' })
+  const marked = () => Array.from(document.querySelectorAll('.tools-builtin mark'), mark => mark.textContent)
   await userEvent.type(find, 'web requests')
-  expect(scene('Look things up')).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getAllByRole('switch').map(one => one.ariaLabel)).toEqual(['Web requests'])
+  expect(scene('Look things up')).toHaveAttribute('aria-selected', 'true')
+  expect(marked()).toEqual(['Web requests'])
+  expect(listOf('Look things up').getAllByRole('listitem')).toHaveLength(3)
   await userEvent.clear(find)
-  await userEvent.type(find, 'notebook')
-  expect(scene('Work together')).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByText('No switch has these words: the tool is above, given agent by agent.')).toBeInTheDocument()
+  // a tool's name goes before a line that has the word: the browser's Press keys, and the computer's are said
+  await userEvent.type(find, 'press keys')
+  expect(scene('Look at your app')).toHaveAttribute('aria-selected', 'true')
+  expect(scene('Use this computer')).toHaveTextContent('1 found')
+  await userEvent.clear(find)
+  await userEvent.type(find, 'light at')
+  expect(marked()).toEqual(['Light at the screen’s edges'])
+  await userEvent.clear(find)
+  await userEvent.type(find, 'git_status')
+  expect(marked()).toEqual(['git_status'])
+  expect(screen.queryByText(/^None of KOLONİ’s own tools/)).toBeNull()
   await userEvent.clear(find)
   await userEvent.type(find, 'zebra')
-  expect(document.querySelector('.open-panel')).toBeNull()
+  expect(marked()).toEqual([])
   expect(screen.getByText(/^None of KOLONİ’s own tools has these words\./)).toBeInTheDocument()
+  expect(scene('Use this computer')).toHaveAttribute('aria-selected', 'true')
 })
 
 test('the computer’s scene says that macOS has not given a permission, without being opened', async () => {
@@ -181,6 +190,7 @@ test('a switch that could not be saved says why', async () => {
       picked="builtin"
     />,
   )
+  await userEvent.click(scene('Look things up'))
   await userEvent.click(screen.getByRole('switch', { name: 'Search the web' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('down')
 })
@@ -226,7 +236,11 @@ test('three tabs: a tablist the arrow keys move along, one tab stop; picked open
   await userEvent.keyboard('{ArrowRight}')
   expect(screen.getByRole('tab', { name: /^KOLONİ’s tools/ })).toHaveFocus()
   expect(screen.getByRole('tabpanel', { name: /^KOLONİ’s tools/ })).toBeVisible()
-  expect(screen.getAllByRole('tab').map(tab => tab.tabIndex)).toEqual([0, -1, -1])
+  expect(
+    within(tabs)
+      .getAllByRole('tab')
+      .map(tab => tab.tabIndex),
+  ).toEqual([0, -1, -1])
   await userEvent.keyboard('{End}')
   expect(screen.getByRole('tab', { name: /^Skills/ })).toHaveAttribute('aria-selected', 'true')
   // from Ctrl+K or a role: a skill opens Skills, a server Servers with its panel open; one for a tab not there, Servers

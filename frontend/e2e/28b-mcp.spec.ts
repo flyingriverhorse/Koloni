@@ -76,7 +76,7 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await expect(page.getByText(/8 tools on: about [\d,]+ characters added to every model step/)).toBeVisible()
   // Slice 92: a server added is watched - a second model looks at every call (0.2.1's k-ag-kartsiz: no card) - until
   // it is trusted.
-  const panel = page.locator('.open-panel')
+  const panel = page.locator('#tools-panel-servers .open-panel')
   await expect(panel).toContainText('You have not trusted it yet: a second model looks at each use first')
   await expect(flower).toContainText('No agent has it yet, watched')
   await expect(page.getByRole('tab', { name: 'Servers 1 watching' })).toBeVisible()
