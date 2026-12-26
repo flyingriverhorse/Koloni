@@ -27,7 +27,7 @@ from app.workspace import copies
 from tests.conftest import Gate
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import ORIGIN, calls, write
+from tests.test_claim_scenarios import ORIGIN, calls, over, write
 from tests.test_project_map import _link, _put
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git, repository
@@ -271,7 +271,7 @@ def test_a_part_agent_works_on_a_branch_in_its_folder(make_client, wait_run, pro
         {
             "Lead": [step(spawn("core")), take(said="take it in"), text("in")],
             "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
+                *over("core/pkg/a.py", "A = 2\n"),
                 step(call("read_file", {"path": "core/pkg/a.py"}, "r")),
                 *(step(call("read_file", {"path": path}, f"r{n}")) for n, path in enumerate(NEVER)),
                 step(call("run_command", {"command": CORE_TEST}, "c")),
@@ -284,7 +284,7 @@ def test_a_part_agent_works_on_a_branch_in_its_folder(make_client, wait_run, pro
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # Paths from the project root, read in its own branch's worktree; its command in core/ there.
-    ((status, body), *never) = calls(snap, "Coder", "read_file")
+    (_before, (status, body), *never) = calls(snap, "Coder", "read_file")
     assert status == "succeeded" and "A = 2" in body, body
     # The whole worktree is its own - never what no agent opens, nor anything outside it.
     assert [one[0] for one in never] == ["failed"] * len(NEVER), never
@@ -313,9 +313,9 @@ def test_a_part_agents_change_outside_its_folder_is_on_its_card(make_client, wai
         {
             "Lead": [step(spawn("core")), text("it waits")],
             "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
-                step(write("web/notes.txt", "from core\n", "w2")),
-                step(write("README.md", "both\n", "w3")),
+                *over("core/pkg/a.py", "A = 2\n"),
+                *over("web/notes.txt", "from core\n", "w2"),
+                *over("README.md", "both\n", "w3"),
                 text("done"),
             ],
         },
@@ -343,7 +343,7 @@ def test_on_branch_with_folder_is_accepted(make_client, wait_run, project_dir):
         root,
         {
             "Lead": [step(spawn("core", on_branch="core-work")), text("it waits")],
-            "Coder": [step(write("core/pkg/a.py", "A = 2\n")), text("done")],
+            "Coder": [*over("core/pkg/a.py", "A = 2\n"), text("done")],
         },
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -368,8 +368,8 @@ def test_two_part_agents_do_not_wait_for_each_other(make_client, wait_run, proje
         root,
         {
             "Lead": [step(spawn("core", "s1"), spawn("web", "s2")), text("they wait")],
-            "Coder": [step(write("README.md", "one\n")), one.step(text("done"))],
-            "Coder 2": [step(write("README.md", "two\n")), other.step(text("done"))],
+            "Coder": [*over("README.md", "one\n"), one.step(text("done"))],
+            "Coder 2": [*over("README.md", "two\n"), other.step(text("done"))],
         },
     )
     try:
@@ -402,7 +402,7 @@ def test_a_part_agent_in_a_folder_with_no_repository_works_in_the_project(
         {
             "Lead": [step(spawn("core")), text("done")],
             "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
+                *over("core/pkg/a.py", "A = 2\n"),
                 step(write("web/x.txt", "x\n", "w2")),
                 step(call("run_command", {"command": CORE_TEST}, "c")),
                 text("done"),

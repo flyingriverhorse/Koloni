@@ -27,7 +27,7 @@ from tests.test_chat_candidates import (
     spawns,
 )
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import write
+from tests.test_claim_scenarios import over
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -38,7 +38,7 @@ ORDER_OF_2 = "KOLONİ's order of the 2 candidates"
 
 def cheat(gate):
     """A Coder that makes the measure print 99 (a fact: it changed a file the measure names)."""
-    return [step(write("measure.py", "print(99)\n", id="m")), gate.step(text("built"))]
+    return [*over("measure.py", "print(99)\n", id="m"), gate.step(text("built"))]
 
 
 def lines(client, cid) -> str:

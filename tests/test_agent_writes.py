@@ -298,7 +298,8 @@ def test_an_edit_ignores_line_endings_and_writes_the_files_own(make_client, wait
 
 def test_a_whole_write_keeps_the_files_crlf_and_bom(make_client, wait_run, project_dir):
     (project_dir / "win.txt").write_bytes(b"\xef\xbb\xbfone\r\ntwo\r\n")
-    client, _ = make_client([write("win.txt", "one\nthree\n"), text("ok")])
+    look = StepResult("", [ToolCallRequest("r1", "read_file", '{"path": "win.txt"}')], 1, 1)
+    client, _ = make_client([look, write("win.txt", "one\nthree\n"), text("ok")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     assert (project_dir / "win.txt").read_bytes() == b"\xef\xbb\xbfone\r\nthree\r\n"

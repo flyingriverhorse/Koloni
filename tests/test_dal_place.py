@@ -305,14 +305,15 @@ ASKED = {
 }
 
 
-def asked_of(make_client, project_dir, who, mode, request):
+def asked_of(make_client, project_dir, who, mode, request, before=()):
     """What KOLONİ does with `request` - the Orchestrator's own (`who` "lead") or an agent's in the
-    project itself (no repository): whether it waits on a card, and whether it ran."""
+    project itself (no repository), after the steps `before`: whether it waits on a card, and
+    whether it ran."""
     from tests.test_parallel import until
 
     (project_dir / ".env").write_text(SECRET_VALUE)
     lead = [step(request), text("ok")] if who == "lead" else [WAITED, text("ok")]
-    coder = [step(request), text("done")]
+    coder = [*before, step(request), text("done")]
     client, _pid, cid, run_id = start(
         make_client, project_dir, coder, lead=lead, permission_mode=mode
     )
@@ -357,7 +358,8 @@ def test_an_agent_in_the_project_itself_writing_a_secrets_file_is_judged_not_car
     # auto's judge, told it is a secret; with no judge model it runs on the agent's own reading, and
     # its row says so - the owner's ends; never a copy's unasked one)
     request = call("write_file", {"path": ".env", "content": "K=v\n"}, "x")
-    seen = asked_of(make_client, project_dir, "coder", "full_auto", request)
+    look = [step(call("read_file", {"path": ".env"}, "r"))]
+    seen = asked_of(make_client, project_dir, "coder", "full_auto", request, look)
     assert seen == ("succeeded", ["applied"], []), seen
     assert (project_dir / ".env").read_text() == "K=v\n"
 
