@@ -8,18 +8,19 @@ where none was named.
 
 A model is **fast**, **balanced** or **strongest**, or has no tier. To set them:
 
-- press **Fill tiers** at the top of the Models page. It proposes tiers from the catalogue; look them over, then press
-  **Save these tiers**; or
-- set the **Tier** column on a provider's **Models** tab.
+- choose the tier on the model's cell on the Models page; or
+- open **If a model cannot run: who is next** at the foot of that page and press **Fill tiers from the catalogue**. It
+  proposes tiers; look them over, then press **Save these tiers**.
 
 A tier hands out no jobs. It is used where the Orchestrator named no model, where the one it named cannot run, and for a
 role you set to **One tier**. **A model with no tier is only ever picked by name.**
 
 ### The tier lists
 
-Below the provider cards, the Models page shows **Strongest**, **Balanced** and **Fast**. Each lists its models in the
-order they are tried. Drag a model, or use its move up and move down buttons, to change the order. Each move saves at
-once. A model agents may not use is marked "off for agents".
+At the foot of the Models page, **If a model cannot run: who is next** opens **Strongest**, **Balanced** and **Fast**. Each
+lists its models in the order they are tried. To change the order, or a model's tier, drag it, move it with Alt and an arrow
+key, or press **Earlier** and **Later** under the model's **More**. Each move saves at once. A model agents may not use is
+marked "off for agents".
 
 A greyed model shows how its provider looked when the page last read it ("not answering"). A provider that is not
 installed, not signed in or without a key is passed over, and so is a model server that has not answered for two minutes.
@@ -27,7 +28,7 @@ The next model is tried. Press the provider's **Check** once you put it right. I
 
 ## Agents may use
 
-Each model has an **Agents may use** switch:
+Each model has an **Agents may use** switch, named **Agents** on its cell:
 
 - **On**: agents may pick the model by themselves, for example by its tier.
 - **Off**: only you pick it, in a chat's model picker. KOLONİ starts no agent on it, not even for a role whose own model
@@ -55,8 +56,8 @@ the plan, then speed. Where two are equally good, a plan comes before a model pa
 
 - **What is left of a plan** is told with your message, as each plan was last read: "Codex: 93% of its week left, read 5
   min ago". A plan nobody read is "not known". Nothing is started to find out.
-- **Your word comes first.** Name a model in the chat and that one is used. **What it is good for** (a provider) and
-  **Its note for agents** (a model) count before what KOLONİ measured.
+- **Your word comes first.** Name a model in the chat and that one is used. **Your word** on a model, or on all
+  models of a provider, counts before what [the web says](providers.md#research) and what KOLONİ measured.
 - **Say it once, and it stays.** "Never give this to haiku again" or "use Astra for the big coding jobs": the
   Orchestrator writes it into that model's note, on every provider that lists the model. The chat shows **Noted on …**
   what was written and the sentence it is from, with **See in Models** and **Undo**, which brings back the note before. It

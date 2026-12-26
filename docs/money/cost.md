@@ -28,6 +28,7 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 | **Advisor model** | One request each time the Orchestrator asks for advice. |
 | A web search or page read through a CLI | One run on your plan, more where a page is not read at first. It counts in no budget ([Memory and web](../settings.md#memory-and-web)). |
 | **Try a real run** (a CLI on the Models page) | One short run on your plan. |
+| **Research my models** (the Models page) | For each model open to agents a web search, and one short request where it found something. Always on a CLI's plan, never on a key paid per token. |
 | **Read now** for Claude Code | One short request on your plan. |
 | Learning a [knowledge](../knowledge.md) topic | Model requests, up to the limit you set. |
 | **Candidates** and **Evolve** | Each candidate is its own agent. Evolve opens a new set each round. |

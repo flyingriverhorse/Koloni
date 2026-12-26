@@ -61,10 +61,11 @@ In a chat with no folder, ⚙ beside the folder button opens **Runs without aski
 
 ## Models page
 
-- **Each provider**: on / off, and the tabs **Models** (each model's Tier, Agents may use, On and note; for Copilot also
-  Context and Routing), **Connection**, **Limits**, and **Server** for a model server on this machine. See
+- **Each model**, on its cell or beside it: Tier, Agents, On and your word; for Copilot also Context and Routing.
+- **Each provider**: on / off, and under **Settings** the tabs **Models**, **Connection**, **Limits**, and **Server** for a model server on this machine. See
   [Providers](../models/providers.md).
-- **The page**: **Update catalogue**, **Keep the catalogue fresh**, **Fill tiers**, and the tier lists.
+- **The page**: **Research my models** and **Read or edit it all**, **Update catalogue**, **Keep the catalogue fresh**, and the
+  reserve order with **Fill tiers from the catalogue**.
 
 ## Other pages
 

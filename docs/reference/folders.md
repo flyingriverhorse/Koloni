@@ -10,6 +10,8 @@ your API keys in plain text.
 | Path | What it holds |
 |---|---|
 | `data/koloni.db` | The database: chats, agents, providers and their keys, memory, usage, settings. |
+| `data/models.md` | What the web says of your models, from **Research my models**, and what you wrote in it ([more](../models/providers.md#research)). |
+| `data/models-before.md` | That file as it was before the last research, for its **Undo**. |
 | `data/backups/` | Copies of the database: before an upgrade and by the update script (the last five), and at the first start of a day (`daily-…`, the last three). |
 | `logs/koloni.log` | The log. It rotates at 10 MB and keeps five old files. |
 | `attachments/` | Files you attached to messages, per chat. |
@@ -65,7 +67,7 @@ project's own `.gitignore`. Files you save from a message go to `docs/attachment
 
 ## What an export holds
 
-**Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json` and `local-server.json`; the keys
+**Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json`, `models.md` and `local-server.json`; the keys
 KOLONİ stores in its settings only if you tick them in. A key ever written in a chat, an attached file, an agent's output
 or a command is in it either way. It does not hold your projects and their `.koloni/`, working copies, logs, CLI sign-ins,
 `voice/` or the database's backups. See [Backup and update](../backup-and-update.md).

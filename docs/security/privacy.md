@@ -31,6 +31,7 @@ further down also start by themselves: the model catalogue, and what is left of 
 | The model catalogue | models.dev | You press **Update catalogue**; and at a start once your copy is a week old, unless **Keep the catalogue fresh** is off or `KOLONI_CATALOGUE_REFRESH=0` |
 | Skills | GitHub | You read or add one |
 | The check of an MCP package: its name | npm or PyPI, and osv.dev for known malware | You ask for it |
+| **Research my models**: the names of your models | Your SearXNG if you set one, DuckDuckGo, or the search of the CLI whose plan pays; then the pages found, and what they say to that CLI | You press it |
 | Knowledge: pages, research searches, a repository | The sites, GitHub | You press **Learn** |
 | What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
 
