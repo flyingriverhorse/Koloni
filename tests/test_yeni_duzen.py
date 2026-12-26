@@ -497,7 +497,9 @@ def test_a_file_of_the_merge_named_as_a_secret_gets_no_record(
     sha = git(repo, "rev-parse", "HEAD")
     ctx = SimpleNamespace(agent_id=snap["agents"][0]["id"], run_id=run_id)
     runner = client.app.state.runner
-    client.portal.call(branch_rows.written, runner, ctx, repo, sha, {".env": "A", "notes.txt": "A"})
+    client.portal.call(
+        branch_rows.written, runner, ctx, repo, (f"{sha}^", sha), {".env": "A", "notes.txt": "A"}
+    )
     with client.app.state.session_factory() as session:
         rows = {row.path: row.after_content for row in session.query(FileChange).all()}
     assert rows == {"notes.txt": "n\n"}

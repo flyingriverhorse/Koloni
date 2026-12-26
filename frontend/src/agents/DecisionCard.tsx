@@ -18,8 +18,8 @@ interface CardProps {
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
   more?: ReactNode
-  /** A second way to say yes, beside the first (a branch's Open pull request): locked and answered as the others. */
-  second?: { label: string; title?: string; onDecide: () => Promise<void> }
+  /** More ways to say yes, beside the first (a branch's Put in uncommitted, Open pull request): locked and answered as it. */
+  others?: { label: string; title?: string; onDecide: () => Promise<void> }[]
 }
 
 /** A question with two answers; locked while the answer travels, and says why it failed. */
@@ -31,7 +31,7 @@ export function DecisionCard({
   onDecide,
   children,
   more,
-  second,
+  others = [],
 }: CardProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,17 +64,18 @@ export function DecisionCard({
             {approve}
           </button>
         )}
-        {second && (
+        {others.map(other => (
           <button
+            key={other.label}
             type="button"
             className="btn btn-small"
-            title={second.title}
+            title={other.title}
             disabled={busy || off}
-            onClick={() => decide(second.onDecide)}
+            onClick={() => decide(other.onDecide)}
           >
-            {second.label}
+            {other.label}
           </button>
-        )}
+        ))}
         <button type="button" className="btn btn-small" disabled={busy || off} onClick={() => decide('reject')}>
           <X size={13} />
           {reject}

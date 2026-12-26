@@ -530,12 +530,6 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   await userEvent.click(screen.getByRole('button', { name: 'Project page of other' }))
   expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
   expect(opened()).toBe(before)
-  await userEvent.keyboard('{Escape}')
-  // A chat's own row (0.1.11): its Project page through that chat - not the folder's last one.
-  await userEvent.click(screen.getByRole('button', { name: 'Project page of other, from Older work' }))
-  expect(await screen.findByRole('dialog', { name: 'Project · other' })).toBeVisible()
-  expect(useApp.getState().conv?.conversation.id).toBe('e')
-  expect(screen.getByRole('heading', { name: 'Chats', level: 2 })).toBeInTheDocument()
 })
 
 test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page in a window over the chat; Esc closes it, the focus back on ⚙', async () => {

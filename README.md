@@ -50,7 +50,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 <td width="50%"><img src="docs/images/source-control.png" alt="Source Control: a file's diff, staged changes, the commit button and the branch graph"><br><sub>Your git repository, beside the chat</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/chats.png" alt="The Chats page: what waits for your word on top, then each chat with how it stands"><br><sub>What is done and what waits for you</sub></td>
+<td width="50%"><img src="docs/images/chats.png" alt="The Chats page: a comb of the chats that wait for you, work or just finished, and a list of the others"><br><sub>What is done and what waits for you</sub></td>
 <td width="50%"><img src="docs/images/usage.png" alt="The Usage page: a jar of honey for what is left of each plan and of the budget, the days, and where it went"><br><sub>What is left, and where it went</sub></td>
 </tr>
 </table>

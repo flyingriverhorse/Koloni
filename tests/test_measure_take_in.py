@@ -608,7 +608,7 @@ def test_take_in_is_answered_by_its_way_in_the_app_s_words(measure):
 def test_a_way_that_is_none_is_refused_as_the_app_s_tool_error_and_decides_nothing(measure):
     play = measure.Play(case_of("en-way-02"))
     answer = play.take({"agent": "Coder", "way": "delete"})
-    assert answer == "error: way: one of merge, pull_request, discard"
+    assert answer == "error: way: one of merge, uncommitted, pull_request, discard"
     assert play.calls[-1]["answer"] == "error" and play.ways == {} and play.taken == set()
     assert play.take({"agent": "Coder", "way": "discard"}).startswith("DISCARDED")
 
