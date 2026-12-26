@@ -29,8 +29,8 @@ A change a user will notice gets one line in `CHANGELOG.md`, under `## [Unreleas
 
 `- **Area**: what the user can now do or will notice, in plain words.`
 
-- The area is a page or part the user knows: Canvas, Chat, Ready, To-do, Agents, Models, Tools, Memory, Knowledge, Usage,
-  Settings, CLIs, Install, Docs.
+- The area is a page or part the user knows: Canvas, Chat, Chats, Work, To-do, Agents, Models, Tools, Memory, Knowledge,
+  Usage, Settings, Permissions, CLIs, Workspace, API, Install, Docs.
 - Use only these sections, in this order: Added, Changed, Fixed, Security, Removed, Deprecated.
 - Say what changed for the user, not how it was built. No commit hashes or internal names. Link to the guide where the
   feature is explained.
