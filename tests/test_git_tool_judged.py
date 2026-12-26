@@ -514,6 +514,23 @@ def test_under_an_agent_s_work_a_stash_is_refused_before_the_judge_and_a_drop_is
     wait_run(client, cid, run_id)
 
 
+def test_no_commit_of_the_tool_is_judged_for_what_its_message_says(
+    make_client, wait_run, repo, judge_first
+):  # noqa: F811
+    # (git is handed the message: no shell reads it, and it names nothing git touches)
+    said = ["fix: read .env first", "fix: key.pem path", "x; rm -rf src", "C:/Users/x gone"]
+    steps = []
+    for number, message in enumerate(said):
+        (repo / f"{number}.txt").write_text("new\n")
+        steps.append({"action": "stage", "paths": [f"{number}.txt"]})
+        steps.append({"action": "commit", "message": message})
+    judge = judge_first(LineJudge(default="risky"))
+    client, _model, cid, run_id = setup(make_client, repo, acts(*steps))
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert judge.asked == [], judge.asked
+    assert run(repo, "log", "-4", "--reverse", "--format=%s").splitlines() == said
+
+
 # --- push: the push question -------------------------------------------------------------------
 
 

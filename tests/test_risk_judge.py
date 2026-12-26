@@ -3,10 +3,14 @@ ordinary lines it is never asked of, and what is risky before it is asked."""
 
 import hashlib
 import json
+import os
 import shlex
+import subprocess
+import sys
 
 import pytest
 
+from app.executors.host import shell_argv
 from app.judge.risk_judge import (
     _BLOCKS,
     _PUSH,
@@ -33,6 +37,7 @@ from app.judge.risk_judge import (
 )
 from app.llm import raw
 from app.shell.command_facts import line_facts
+from tests.conftest import scaled
 
 SAID = {"preferences": [], "rules": [], "message": ["add a CSV export"]}
 CMD = {"command": "node gen.js", "where": ".", "by": "Orchestrator"}
@@ -347,13 +352,42 @@ def test_the_git_tools_own_commit_is_ordinary_whatever_its_message_says(said):
     "line",
     [
         'git commit -m "fix(ui): the list [2] & its row"',
-        'git commit -a -m "a & b" --signoff',
+        'git commit -q -v -m "a & b" --signoff',
         'git commit -s -m "a (b)" -m "c & d"',
+        'git commit -m "fix #12: a; b" -m "Co-Authored-By: A B <a@b.c>"',
+        'git commit -m "~ a | b {c} * d?"',
+        ' git commit -m "a (b)" ',
         'git commit -m "it is (a), don\'t ask"',
     ],
 )
 def test_marks_in_a_commits_quoted_message_are_text(line):
     assert ordinary(line)
+
+
+def test_the_shell_hands_git_such_a_message_as_one_word(tmp_path):
+    line = 'git commit -m "#1: (a) [b] {c} & d | e; f < g > h * ? ~ @i" -s -m "By: A <a@b.c>"'
+    assert ordinary(line)
+    show, told, git = tmp_path / "show.py", tmp_path / "told.json", tmp_path / "bin"
+    show.write_text(
+        "import json, pathlib, sys\n"
+        "pathlib.Path(__file__).with_name('told.json').write_text(json.dumps(sys.argv[1:]))\n"
+    )
+    git.mkdir()
+    if sys.platform == "win32":
+        (git / "git.cmd").write_text(f'@"{sys.executable}" "{show}" %*\n')
+    else:
+        (git / "git").write_text(f'#!/bin/sh\nexec "{sys.executable}" "{show}" "$@"\n')
+        (git / "git").chmod(0o755)
+    path = os.pathsep.join([str(git), os.environ["PATH"]])
+    done = subprocess.run(
+        shell_argv(line),
+        cwd=tmp_path,
+        env={**os.environ, "PATH": path},
+        capture_output=True,
+        timeout=scaled(30),
+    )
+    assert json.loads(told.read_text()) == shlex.split(line)[1:], done
+    assert sorted(one.name for one in tmp_path.iterdir()) == ["bin", "show.py", "told.json"]
 
 
 @pytest.mark.parametrize(
@@ -379,6 +413,14 @@ def test_marks_in_a_commits_quoted_message_are_text(line):
         'git commit -m "a b" (calc)',
         'git commit -m "a b"&calc "x y"',
         'git commit -m "a (b)" -- "c & d.py"',
+        # (an option that skips the hooks, rewrites a commit or takes more in: read as ever)
+        'git commit -n -m "a (b)"',
+        'git commit --no-verify -m "a (b)"',
+        'git commit --amend -m "a (b)"',
+        'git commit -a -m "a (b)"',
+        'git commit -p -m "a (b)"',
+        'git commit -u -m "a (b)"',
+        'git commit -am "a (b)"',
         'git commit -m "a (b)" --template="c d"',
         'git add "a (b).py"',
         'pytest -k "a & b"',

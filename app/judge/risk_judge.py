@@ -710,19 +710,21 @@ def ordinary(
     ) and (not by_path or own_python(words[0], here))
 
 
-# A `git commit` of options and messages alone, each message in double quotes: every shell a line
-# may run in (PowerShell, sh, cmd.exe) reads its quotes so. Not one in single quotes (none to
+# A `git commit` of messages and these options alone, each message in double quotes: every shell a
+# line may run in (PowerShell, sh, cmd.exe) reads its quotes so. Not one in single quotes (none to
 # cmd.exe), with a `\` in it (sh: `\"` closes nothing) or with no space (PowerShell hands that on
 # unquoted, and a `git.cmd` would be read again).
-_COMMIT = re.compile(r'git commit(?: --?[A-Za-z][\w-]*(?: "(?=[^"]* )[^"\\]*")?)+')
+_COMMIT = re.compile(
+    r'git commit(?: (?:-m "(?=[^"]* )[^"\\]*"|-[sqv]|--signoff|--quiet|--verbose))+'
+)
 
 
 def _message_read(line: str) -> str:
-    """A line for `ordinary`: the marks `(` `)` `[` `]` `&` of a commit's message (`_COMMIT`) as
-    `_` - text to every shell there. `$`, a backtick, `%`, `!` and `^` stay as they are."""
-    if not _COMMIT.fullmatch(line):
+    """A line for `ordinary`: `()[]{}&|;<>#?*~@` in a commit's message (`_COMMIT`) as `_` -
+    text to every shell there. `$`, a backtick, `%`, `!` and `^` stay as they are."""
+    if not _COMMIT.fullmatch(line.strip(" \r\n")):
         return line
-    return re.sub(r' -m "[^"]*"', lambda said: re.sub(r"[()\[\]&]", "_", said[0]), line)
+    return re.sub(r' -m "[^"]*"', lambda said: re.sub(r"[()\[\]{}&|;<>#?*~@]", "_", said[0]), line)
 
 
 def _letters_read(line: str) -> str:
@@ -772,8 +774,8 @@ _TOOL_STAGES = (
 def tool_stage(line: str) -> str:
     """A line KOLONİ's git tool wrote (`shlex.join`; never an agent's own) that stages or unstages
     files with none named like a secret, or commits, as KOLONİ's look at its words reads it: a mark
-    in a name (`[id].tsx`, `a&b.txt`) or in the message is `_` there - no shell reads the line, git
-    is handed its words. Such a line is ordinary whatever they hold. "": any other."""
+    in a name (`[id].tsx`, `a&b.txt`) is `_` there, a message the word "message" - no shell reads
+    the line, git is handed its words. Such a line is ordinary whatever they hold. "": any other."""
     try:
         words = shlex.split(line)
     except ValueError:  # (a line cut for its length: it is judged, told so)
@@ -783,7 +785,7 @@ def tool_stage(line: str) -> str:
         if words[: len(begins)] == begins and not any(map(_secret_to_stage, paths)):
             return shlex.join([*begins, *(_marks_out(path) for path in paths)])
     if words[:-1] in (["git", "commit", "-m"], ["git", "commit", "--signoff", "-m"]):
-        return shlex.join([*words[:-1], _marks_out(words[-1])])
+        return shlex.join([*words[:-1], "message"])
     return ""
 
 
