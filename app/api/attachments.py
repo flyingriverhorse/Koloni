@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import git
+from app.api.conversations import set_level
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Attachment, Conversation, project_of
 from app.judge import injection
@@ -23,6 +24,8 @@ from app.workspace import attachments, project_files
 from app.workspace.views import HEADERS, Refused
 
 router = APIRouter(prefix="/api", tags=["attachments"])
+
+TAKES_DOWN = "A chat with a GitHub issue works at Full auto, and this one is at Full access. "
 
 
 def _attachment(session: Session, attachment_id: str) -> Attachment:
@@ -134,7 +137,7 @@ async def add_github_issue(
     session.refresh(conversation)  # (gh took its time)
     lowered = conversation.permission_mode == FULL_ACCESS
     if lowered:
-        conversation.permission_mode = "full_auto"
+        set_level(request, conversation, "full_auto", TAKES_DOWN)
     added = await _keep(session, request, conversation_id, shown, None, marked.encode("utf-8"))
     if lowered:
         payload = conversation_out(conversation)

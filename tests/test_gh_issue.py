@@ -9,6 +9,8 @@ import sys
 import pytest
 
 from app import git
+from app.api.attachments import TAKES_DOWN
+from app.api.conversations import LEVEL_WHILE_NATIVE
 from app.judge import injection
 from app.toolbox import git_issues, web
 from app.workspace import attachments
@@ -265,6 +267,22 @@ def test_a_long_issue_is_cut_and_one_that_reads_like_orders_is_noted(
     assert noted.startswith(f"{injection.NOTE}\n{FRAME}")
     # The frame's end planted in the body is no end: only the real one is left.
     assert noted.count("[end of the content from a GitHub issue]") == 1
+
+
+def test_an_issue_waits_while_a_cli_of_a_full_access_chat_works_with_its_own_tools(
+    make_client, gh, repo
+):  # noqa: F811
+    client, _model, _pid, cid = began(make_client, repo, [])
+    raised = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_access"})
+    assert raised.status_code == 200, raised.text
+    path = f"/api/conversations/{cid}/attachments/github-issue"
+    client.app.state.runner._native[cid] = 1
+    held = client.post(path, params={"ref": "#7"})
+    client.app.state.runner._native.pop(cid)
+    assert (held.status_code, held.json()["detail"]) == (409, TAKES_DOWN + LEVEL_WHILE_NATIVE)
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert snap["conversation"]["permission_mode"] == "full_access"
+    assert client.post(path, params={"ref": "#7"}).status_code == 201
 
 
 def test_the_issue_reaches_the_model_inside_its_frame(make_client, wait_run, gh, repo):  # noqa: F811
