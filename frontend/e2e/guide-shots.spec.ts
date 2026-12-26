@@ -605,7 +605,7 @@ test('Memory search and Usage', async ({ page, request }) => {
       await expect(shelf.getByRole('button', { name: /^Monthly budget\./ })).toBeVisible()
       await expect(shelf.getByRole('button', { name: /^Claude Code\. .*42% left/ })).toBeVisible()
       await expect(shelf.getByRole('button', { name: /^Codex\. .*93% left/ })).toBeVisible()
-      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.setViewportSize({ width: 1280, height: 940 })
       await picture(page, 'usage')
     })
   } finally {
