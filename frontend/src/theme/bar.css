@@ -15,6 +15,8 @@
   /* (A number that changes keeps its width.) */
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  /* (Made narrow, it is as wide as before until it is measured again: the page is not made wider by that.) */
+  overflow-x: clip;
 }
 
 .topbar-left,
@@ -567,5 +569,12 @@
 
   .stage:has(> .chat:not(.chat-closed)) > .canvas-row-left {
     left: calc(var(--chat-w) + 10px);
+  }
+}
+
+/* (With the inspector and Source Control both beside the stage, the chat's least leaves the row's button its room.) */
+@media (min-width: 1200px) {
+  .stage:has(> .chat:not(.chat-closed)) {
+    --chat-w: clamp(min(340px, 100% - 100px), var(--chat-open-w, 420px), min(60%, 760px));
   }
 }
