@@ -504,3 +504,101 @@ test('no line of the work runs behind a note card, down and to the right', async
     await expect.poll(covered).toEqual({ cards: 4, lines: 5, behind: [], lies: [] })
   }
 })
+
+// The user's (26 Dec): of three opened together the third went under the first, with two lines round the boxes at the left.
+test('each of the agents opened together in several rows has its lines at its side, by the gap between them, a dragged one too', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1010, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello, five at once', 'Hello! Ask me to read or change a file.')
+  const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
+    agents: Json[]
+    runs: Json[]
+    messages: Json[]
+  }
+  const [lead, run] = [snap.agents[0], snap.runs[0]]
+  const user = snap.messages.find(m => m.role === 'user')
+  const of = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`)
+  /** `n` opened by the first answer, whose reports woke the next. */
+  const record = (n: number) => ({
+    ...snap,
+    runs: [run, { ...run, id: 'w', woken: true, by_user: false, woken_by: run.id }],
+    messages: [
+      ...snap.messages,
+      ...of(n).map(by => ({
+        ...user,
+        ...{ id: `report-${by}`, run_id: 'w', role: 'agent', agent_id: 'w', from_agent_id: by, content: 'done' },
+      })),
+    ],
+    agents: [
+      lead,
+      ...of(n).map(aid => ({
+        ...lead,
+        ...{ id: aid, role_name: 'Coder', name: aid, parent_agent_id: lead.id, depth: 1, task: 'its part' },
+      })),
+      { ...lead, id: 'w', run_id: 'w' },
+    ],
+    board_posts: [
+      {
+        id: 'n1',
+        run_id: run.id,
+        agent_id: 's1',
+        content: 'noted',
+        seq: 1,
+        created_at: at,
+        read_by: [],
+        koloni: false,
+      },
+    ],
+  })
+  let shown = record(3)
+  await page.route(
+    url => url.pathname === `/api/conversations/${id}`,
+    route => (route.request().method() === 'GET' ? route.fulfill({ json: shown }) : route.fallback()),
+  )
+  const box = (n: string) => page.locator(`.react-flow__node[data-id="agent:${n}"]`)
+  await page.reload()
+  await expect(box('w')).toBeVisible()
+  await settled(page)
+  const tops = await Promise.all(of(3).map(async n => Math.round((await box(n).boundingBox())!.y)))
+  expect(new Set(tops).size).toBe(1)
+
+  shown = record(5)
+  await page.reload()
+  await expect(box('s4')).toBeVisible()
+  await settled(page)
+  const from = `agent:${lead.id as string}`
+  /** Whether its line in and its line out meet the box at a side; and which of the two runs through a box or a card. */
+  const lines = (n: string) =>
+    page.locator('.react-flow').evaluate(
+      (flow, [into, out, own]) => {
+        const at = (id: string, share: number) => {
+          const path = flow.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${id}"] .react-flow__edge-path`)!
+          return path.getPointAtLength(path.getTotalLength() * share).matrixTransform(path.getScreenCTM()!)
+        }
+        const box = flow.querySelector(`.react-flow__node[data-id="${own}"]`)!.getBoundingClientRect()
+        const nodes = [...flow.querySelectorAll('.react-flow__node')].map(one => one.getBoundingClientRect())
+        const behind = [into, out].filter(id =>
+          Array.from({ length: 200 }, (_, i) => at(id, i / 199)).some(p =>
+            nodes.some(b => p.x > b.left + 2 && p.x < b.right - 2 && p.y > b.top + 2 && p.y < b.bottom - 2),
+          ),
+        )
+        const side = [at(into, 1), at(out, 0)].map(p => {
+          const beside = Math.min(Math.abs(p.x - box.left), Math.abs(p.x - box.right))
+          return beside < 2 && p.y > box.top && p.y < box.bottom
+        })
+        return { side, behind }
+      },
+      [`${from}>agent:${n}`, `agent:${n}>agent:w`, `agent:${n}`],
+    )
+  for (const n of of(5)) await expect.poll(() => lines(n), n).toEqual({ side: [true, true], behind: [] })
+  const was = (await box('s1').boundingBox())!
+  await page.mouse.move(was.x + was.width / 2, was.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(was.x + was.width / 2 + 40, was.y + 32, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box('s1').boundingBox())!.x - was.x).toBeGreaterThan(20)
+  for (const n of of(5)) await expect.poll(() => lines(n), n).toEqual({ side: [true, true], behind: [] })
+})
