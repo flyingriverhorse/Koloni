@@ -10,7 +10,10 @@ import { FILE_H, layoutGraph, NODE_H, NODE_W } from './layout'
 // pictures of 9 Dec were of team frames: gone with teams, 0.2.1.)
 
 type Box = { id: string; kind: string; x: number; y: number; width: number; height: number; parent?: string }
-export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target: string; d: string; cls: string }[] }
+export type Drawn = {
+  nodes: Box[]
+  edges: { id: string; source: string; target: string; d: string; cls: string }[]
+}
 
 /**
  * A turn as the real canvas draws it, in jsdom: every node as big as the layout makes it - its dots in the middle of its
@@ -25,8 +28,13 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
     g.edges,
     localStorage.getItem('koloni-canvas-direction') === 'right' ? 'right' : 'down',
   )
+  // (A card is as wide as the canvas's rows let it.)
+  const widthOf = (id: string) => {
+    const { width, height } = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)?.style ?? {}
+    return width && height ? { width: parseFloat(width), height: parseFloat(height) } : undefined
+  }
   const files = new Set(g.nodes.filter(n => n.kind === 'attachment').map(n => n.id))
-  const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
+  const sizeOf = (id: string) => widthOf(id) ?? sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
   const watchers: { element: Element; told: ResizeObserverCallback }[] = []
   vi.stubGlobal(
     'ResizeObserver',
