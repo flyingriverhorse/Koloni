@@ -625,7 +625,7 @@ def reopen_worktree(
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
     )[1]
-    for one in core._gone_under(listed, under):
+    for one in core._gone_under(listed, core.real_tops(under)):
         if one["branch"] == branch:
             no_hooks.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
@@ -647,11 +647,15 @@ def _unlocked(project: Path, git: str, hooks: Sequence[str], path: str | Path) -
     core._in(project, git, *hooks, "worktree", "unlock", "--", str(path))
 
 
-def _gone_under(listed: bytes, under: Iterable[Path]) -> list[dict]:
+def real_tops(under: Iterable[Path]) -> tuple[str, ...]:
+    """These folders as `_gone_under` compares a worktree's path with them.
+    (git keeps a worktree's real path: /private/var on macOS, where the folder said /var.)"""
+    return tuple(os.path.join(os.path.normcase(os.path.realpath(one)), "") for one in under)
+
+
+def _gone_under(listed: bytes, tops: tuple[str, ...]) -> list[dict]:
     """The worktrees `worktree list --porcelain` names (`_worktrees`) whose folder is gone, under
-    one of `under` - KOLONİ's copies folders: its own."""
-    # (git keeps a worktree's real path: /private/var on macOS, where the folder said /var)
-    tops = tuple(os.path.join(os.path.normcase(os.path.realpath(one)), "") for one in under)
+    one of `tops` (`real_tops`) - KOLONİ's copies folders: its own."""
     return [
         one
         for one in core._worktrees(listed.decode("utf-8", "replace"))
@@ -660,11 +664,11 @@ def _gone_under(listed: bytes, under: Iterable[Path]) -> list[dict]:
     ]
 
 
-def forget_worktrees(project: Path, under: Iterable[Path], no_hooks: Path) -> list[str]:
+def forget_worktrees(project: Path, tops: tuple[str, ...], no_hooks: Path) -> list[str]:
     """At start: git's records of KOLONİ's own worktrees whose folder is gone - under one of
-    `under`, KOLONİ's copies folders (`copies.folders`) - go, each by its own path, unlocked
-    first, no hook run. Nothing else: no other record (never `git worktree prune`), no branch, no
-    folder. Returns the paths forgotten; Refused where git does not answer."""
+    `tops`, KOLONİ's copies folders (`copies.folders`, `real_tops`) - go, each by its own path,
+    unlocked first, no hook run. Nothing else: no other record (never `git worktree prune`), no
+    branch, no folder. Returns the paths forgotten; Refused where git does not answer."""
     git, _folder = core.repository(project)
     code, out, said = core._in(
         project,
@@ -678,7 +682,7 @@ def forget_worktrees(project: Path, under: Iterable[Path], no_hooks: Path) -> li
     )
     if code != 0:
         raise core.Refused(f"git worktree list failed: {core._text(out, said)[-core.TAIL :]}")
-    gone = [one["path"] for one in core._gone_under(out, under)]
+    gone = [one["path"] for one in core._gone_under(out, tops)]
     if gone:
         no_hooks.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:

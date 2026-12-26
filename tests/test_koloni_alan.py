@@ -523,7 +523,7 @@ def test_a_copy_made_outside_before_is_still_found_and_kept_or_cleared(tmp_path,
     assert ".koloni" not in old.root.parts and ".koloni" in new.root.parts
     assert copies.place(run_root, "old") == old.root.parent
     assert copies.load(project_dir, run_root, "old", at=old.root).root == old.root
-    copies.clear(run_root, keep=lambda name: name == "old")
+    copies.clear(run_root, keep=lambda name, under: name == "old")
     assert old.root.is_dir() and not os.path.lexists(new.root.parent)
 
 
