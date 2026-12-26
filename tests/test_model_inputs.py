@@ -118,6 +118,7 @@ def test_the_leads_guide_says_it_in_words_and_only_of_what_koloni_can_send():
         mode=None,
         options=None,
         enabled=True,
+        plan=False,
     )
     line = team.describe(team.guide([http]))
     assert '"m" (sees images and video)' in line

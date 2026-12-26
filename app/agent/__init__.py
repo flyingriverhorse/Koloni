@@ -848,9 +848,9 @@ class AgentRunner(
         # sub-agent id -> the levels its model said it takes (`_run_child`), for a sub-agent
         # asked a level (`_spawn`); None until its model was asked.
         self._took: dict[str, tuple[str, ...] | None] = {}
-        # Sub-agents whose opener named a provider or a model: moved within that provider alone
-        # (`_moved_on`), until their work is over.
-        self._named_there: set[str] = set()
+        # Sub-agents whose opener named a provider or a model -> whose word that was: the user's, of
+        # the "model" or the "provider", else its "own" (`_moved_on`), until their work is over.
+        self._named_there: dict[str, str] = {}
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
@@ -917,6 +917,8 @@ class AgentRunner(
         self._touched: dict[str, float] = {}
         # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
+        # run id -> what is left of the plans, as that lead was told it (`_plans_told`)
+        self._plans_left: dict[str, str] = {}
         # Whether a turn's agents are told whose tests are whose (`_checks_told`): once a turn.
         self._checks_said: dict[str, frozenset[str]] = {}
         # (run id, whose work: None for the whole turn) -> what a turn that is over did

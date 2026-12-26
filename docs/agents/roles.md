@@ -122,9 +122,9 @@ to default** brings a built-in role back; your own has **Delete role**.
 
 | Who picks it | What it means |
 |---|---|
-| **Orchestrator** | It picks a tier for each job, between **From** and **to**, and says why |
+| **Orchestrator** | It picks the model for each job, and says why ([how](../models/tiers.md#how-the-orchestrator-chooses)). Where it names none, the tier lists are tried between **From** and **to** |
 | **As the chat** | Whatever the chat's model picker says |
-| **One tier** | Always **Fast**, **Balanced** or **Strongest** |
+| **One tier** | Always **Fast**, **Balanced** or **Strongest**, also when you name a model in the chat |
 | **One model** | Always this model of this provider |
 
 **Try first** lists up to 5 models that are tried before that choice. The Orchestrator itself has no **Orchestrator**
@@ -139,13 +139,13 @@ is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ### How hard it thinks
 
-- **Auto**: the agent that opens it picks a level for each task, from Low up to the level marked **most** (High unless
+- **Auto**: the agent that opens it picks a level for each task together with the model, from Low up to the level marked **most** (High unless
   you move it). Without a pick, KOLONİ sends Medium.
 - **One fixed level**: every task gets the level you click.
 
 Struck levels are ones the model does not take; it gets the nearest lower one. The Orchestrator has no **most**, since nobody opens
-it: on **Auto** the chat's level, or the model's own, applies. The pick and its reason are under **Details** in the
-agent's window.
+it: on **Auto** the chat's level, or the model's own, applies. The pick stands on the agent's line in the chat, and under
+**Details** in its window.
 
 ??? note "Special cases"
     An agy model saved by a name that ends in its level, such as `gemini-3.8-flash-low`, is sent none: pick

@@ -4,13 +4,15 @@ in its provider's list (app.api.providers._guide)."""
 
 from math import inf
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
-from app.db.models import Provider
+from app.db.models import Message, Provider
+from app.llm import model_notes
 from app.llm.providers import TIERS, list_providers
 from app.shapes.schemas import TiersIn, TiersOut
+from app.shapes.serialize import message_out
 
 router = APIRouter(prefix="/api/tiers", tags=["providers"])
 
@@ -72,3 +74,24 @@ def put_tiers(body: TiersIn, session: Session = Depends(get_session)):
         ] or None
     session.commit()
     return tiers(providers)
+
+
+@router.post(
+    "/notes/{message_id}/undo", status_code=204, dependencies=[Depends(require_own_origin)]
+)
+async def undo_model_note(
+    message_id: str, request: Request, session: Session = Depends(get_session)
+):
+    """Undo on KOLONİ's "Noted on …" line: the model's note as it was before, the chat's line marked
+    undone - only from the app's own page."""
+    message = session.get(Message, message_id)
+    if message is None:
+        raise HTTPException(404, "no such line")
+    try:
+        model_notes.undo(session, message)
+    except (LookupError, model_notes.Changed) as exc:
+        raise HTTPException(404 if isinstance(exc, LookupError) else 409, str(exc)) from None
+    session.commit()
+    request.app.state.bus.emit(
+        message.conversation_id, message.run_id, "message.completed", message_out(message)
+    )

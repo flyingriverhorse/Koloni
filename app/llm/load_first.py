@@ -13,7 +13,7 @@ LOADED_FIRST = frozenset(
 )
 MARK = {"_meta": {"anthropic/alwaysLoad": True}}
 # Claude Code cuts an MCP tool's description at 4096 characters: spawn_agent's, which names each
-# model that may be used, lost its last providers. shortcut: measured on 2.1.358 (26 Dec 2026); an
+# role, may lose its last ones. shortcut: measured on 2.1.358 (26 Dec 2026); an
 # older version may not know the variable, and cuts the end as before.
 UNCUT = "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH"
 MOST = 50_000  # (characters: more than any of KOLONİ's)

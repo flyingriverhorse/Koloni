@@ -1243,7 +1243,7 @@ def test_an_agent_can_pick_reads_agy_at_any_level(agy_app, wait_run, project_dir
         "It is fine.",
     )
     # the guide said how it runs
-    described = json.dumps(default.tool_args[0])
+    described = default.calls[0][0]["content"]
     assert "reads with its own tools; started without leave to write or run" in described
 
 
@@ -2057,7 +2057,7 @@ def test_the_team_guide_says_how_agy_runs():
         "reads with its own tools; started without leave to write or run"
     ] * 2 + ["as a session, KOLONİ's tools", "with its own tools, on its own check"]
     assert describe(guide([row("reads")])).splitlines()[1] == (
-        '- "agy" (agy, reads with its own tools; started without leave to write or run). '
+        '- "agy" (agy, reads with its own tools; started without leave to write or run, on a plan). '
         "Default model: its own choice."
     )
     assert "changes nothing" not in describe(guide([row("reads")]))
