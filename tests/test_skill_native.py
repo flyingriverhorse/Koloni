@@ -21,7 +21,7 @@ from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_read_only_roles_scenarios import clis, on  # noqa: F401  (a fixture)
 from tests.test_skill_scenarios import ORIGIN, TITLE, add, give, skill_dir  # noqa: F401
 from tests.test_spawn import begin, call, reads_only, spawn, step
-from tests.turn_helpers import judge_says
+from tests.turn_helpers import judge_says, only_temp
 
 LINE = "tidy: Keep changes small and plain."
 USES = [
@@ -133,7 +133,7 @@ def test_a_codex_in_its_read_only_sandbox_is_offered_no_script(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=60)
     seen = clis.record("Codex")
-    assert seen["thread"]["sandbox"] == "read-only"
+    only_temp(seen)
     assert OFFERED & set(seen["tools"]) == {"use_skill"} and LINE in told(seen)
     assert snap["commands"] == []  # (called all the same)
 

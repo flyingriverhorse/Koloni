@@ -23,8 +23,10 @@ from app.llm.model_native import (
 )
 from tests.conftest import scaled
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record
+from tests.test_chat_flow import text
 from tests.test_claude_native import nothing_was_asked
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
+from tests.test_spawn import role_id, spawn
 
 RUN = "item/commandExecution/requestApproval"
 PATCH = "item/fileChange/requestApproval"
@@ -145,33 +147,174 @@ def test_codexs_own_question_is_declined_and_it_is_told_to_ask_on_kolonis_card(
 # --- 6. What it did is on record as before; whose account it is, nowhere ---------------------
 
 
-def test_codexs_commentary_is_not_its_message(native_app, wait_run, project_dir):  # noqa: F811
-    """B-182 (live): a note to itself between its steps went into the chat."""
+def words(snap):
+    """What the chat's agents said, in order."""
+    return [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
+
+
+def test_codexs_words_between_its_steps_are_shown_where_it_said_them(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
     client, provider, _ = native_app(
         [
-            {"say": "Wait mixed languages oops commentary need", "phase": "commentary"},
-            {"say": "Done.", "phase": "final_answer"},
+            {"say": "I take it you want it clearer.", "phase": "commentary", "deltas": True},
+            {"run": "python hello.py", "output": "hi\n"},
+            {"say": "A helper's own aside.", "phase": "commentary", "thread": "its-agents"},
+            {"say": "It runs; I sum up.", "phase": "commentary"},
+            {"say": "Done.", "phase": "final_answer", "deltas": True},
         ]
     )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
-    assert [
-        m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
-    ] == ["Done."]
-    # A turn that said nothing but commentary is not left empty: its last one is what it said.
-    native_app.rescript(
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # Its answer is a message of its own also with no step between: what reads the last one
+    # (a report, a plan, what is read aloud) has the answer alone.
+    assert words(snap) == ["I take it you want it clearer.", "It runs; I sum up.", "Done."]
+    (ran,) = snap["tool_calls"]
+    first = next(m for m in snap["messages"] if m["role"] == "assistant")
+    assert ran["message_id"] == first["id"]  # (its step under the words before it)
+
+
+@pytest.mark.parametrize("end", [[], [{"error": "it broke"}]], ids=["ended", "failed"])
+def test_a_turn_of_commentary_alone_keeps_it_once(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+    end,
+):
+    client, provider, _ = native_app(
         [
             {"say": "Looking at it.", "phase": "commentary"},
             {"say": "Reading hello.py.", "phase": "commentary"},
+            *end,
         ]
     )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
-    assert [
-        m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
-    ] == ["Reading hello.py."]
+    assert snap["runs"][0]["status"] == ("failed" if end else "completed")
+    assert words(snap) == ["Looking at it.\n\nReading hello.py."]
+
+
+def test_a_codex_sub_agents_report_is_its_answer_alone(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider, default = native_app(
+        [
+            {"say": "I will read it first.", "phase": "commentary"},
+            # (nor is it with a call that keeps a sentence: `KEEPS`)
+            {"koloni": "remember", "args": {"text": "hello.py prints hi.", "about": "hello.py"}},
+            {"say": "It prints hi.", "phase": "final_answer"},
+        ],
+        default_steps=[spawn("Coder", "What does it print?"), text("It prints hi.")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    _lead, coder = snap["agents"]
+    assert (coder["status"], coder["report"]) == ("completed", "It prints hi.")
+    handed = default.calls[1][-1]["content"]
+    assert "It prints hi." in handed and "read it first" not in handed, handed
+    # (in its own window, as a Claude Code's words between its steps are)
+    assert "I will read it first." in [
+        m["content"] for m in snap["messages"] if m["agent_id"] == coder["id"]
+    ]
+
+
+def test_a_report_a_cli_wrote_right_before_it_kept_a_sentence_is_the_report(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider, _ = native_app(
+        [
+            {"say": "It prints hi."},
+            {"koloni": "remember", "args": {"text": "hello.py prints hi.", "about": "hello.py"}},
+            {"say": "I changed no files."},
+        ],
+        default_steps=[spawn("Coder", "What does it print?"), text("It prints hi.")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    assert snap["agents"][1]["report"] == "It prints hi.\n\nI changed no files."
+
+
+ASIDE, ANSWER = {"phase": "commentary"}, {"phase": "final_answer"}
+HI = {"say": "It prints hi.", **ANSWER}
+LOOKED, LOOKED_AGAIN = ({"run": f"python hello.py {n}", "output": "hi\n"} for n in (1, 2))
+KEPT = {"koloni": "remember", "args": {"text": "hello.py prints hi.", "about": "hello.py"}}
+
+
+@pytest.mark.parametrize(
+    "script, said, report",
+    [
+        (
+            [HI, LOOKED, {"say": "Wrapped up.", **ASIDE}],
+            ["It prints hi.", "Wrapped up."],
+            "It prints hi.",
+        ),
+        ([HI, {"say": "Wrapped up.", **ASIDE}], ["It prints hi.", "Wrapped up."], "It prints hi."),
+        (
+            [HI, {"say": "You ask why.", **ASIDE}, {"say": "Because of print.", **ANSWER}],
+            ["It prints hi.", "You ask why.", "Because of print."],
+            "It prints hi.\n\nBecause of print.",
+        ),
+        ([{"say": "Looking.", **ASIDE}, LOOKED, LOOKED_AGAIN], ["Looking."], "Looking."),
+        (
+            [HI, KEPT, {"say": "Noting.", **ASIDE}, {"say": "I changed no files.", **ANSWER}],
+            ["It prints hi.", "Noting.", "I changed no files."],
+            "It prints hi.\n\nI changed no files.",
+        ),
+        (
+            [HI, LOOKED, {"say": "I look again.", **ASIDE}, {"say": "It prints hello.", **ANSWER}],
+            ["It prints hi.", "I look again.", "It prints hello."],
+            "It prints hello.",
+        ),
+    ],
+    ids=["work-after", "aside-after", "two-answers", "no-answer", "kept", "worked-on"],
+)
+def test_a_report_is_the_answer_wherever_the_commentary_stands(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+    script,
+    said,
+    report,
+):
+    client, provider, _ = native_app(
+        script, default_steps=[spawn("Coder", "What does it print?"), text("ok")]
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    coder = snap["agents"][1]
+    mine = [m["content"] for m in snap["messages"] if m["agent_id"] == coder["id"]]
+    assert [one for one in mine if one in said] == said, mine
+    assert (coder["status"], coder["report"]) == ("completed", report)
+
+
+def test_commentary_and_answer_stay_two_in_the_history_a_summary_counts(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # A summary is anchored by how many answers stand before it (`_Summary`): put together here,
+    # the count moved and an answer went missing. They are one only as sent (`in_one`).
+    client, provider, default = native_app(
+        [{"say": "I sum up.", **ASIDE}, {"say": "Done.", **ANSWER}], default_steps=[text("Yes.")]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": None})
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "sure?"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    history = [m["content"] for m in default.calls[0] if m["role"] == "assistant"]
+    assert history == ["I sum up.", "Done."]
 
 
 def test_what_codex_does_is_on_record_and_its_account_is_nowhere(

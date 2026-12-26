@@ -101,19 +101,15 @@ export function dayWords(row: Usage['by_day'][number] | undefined, by: By, plans
   return tokensOf(row) === null ? 'nothing reported' : `${tokensShortly(row)} tokens`
 }
 
-/** The plans on credits now, all of a limit used, that ran in the period: nothing says how many credits that took. */
+/** The plans on credits now, all of a limit used, that ran in the period, each with what is left of its credits
+ *  (`onCredits`). How many it spent, nothing says. */
 export function onCreditsSaid(plans: Plan[], usage: Usage): string | null {
-  const names = plans
-    .filter(
-      ({ provider, told, levels }) =>
-        typeof told === 'object' &&
-        onCredits(told) &&
-        levels.some(level => level.left === 0) &&
-        usage.by_model.some(row => row.provider_id === provider.id && row.answered !== false),
-    )
-    .map(plan => plan.provider.name)
-  if (!names.length) return null
-  return `${listed.format(names)} ${names.length === 1 ? 'is past its limit and spends' : 'are past their limits and spend'} credits: how many is not known.`
+  const said = plans.flatMap(({ provider, told, levels }) => {
+    const on = typeof told === 'object' && levels.some(level => level.left === 0) && onCredits(told)
+    const ran = usage.by_model.some(row => row.provider_id === provider.id && row.answered !== false)
+    return on && ran ? [`${provider.name} is past its limit and runs ${on}.`] : []
+  })
+  return said.join(' ') || null
 }
 
 const listed = new Intl.ListFormat('en', { type: 'conjunction' })
@@ -168,7 +164,7 @@ export function summarySentence({
   plansOnly: boolean
   /** KOLONİ's month against its budget: given with All projects (and in a chat with no folder), none with This project. */
   budget?: Budget | null
-  /** The plans that spend credits (`onCreditsSaid`): then it is not said that no money was. */
+  /** The plans that run on credits (`onCreditsSaid`): then it is not said that no money was. */
   credits?: string | null
   plans: string | null
 }): string {

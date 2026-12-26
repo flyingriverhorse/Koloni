@@ -919,45 +919,6 @@ def _loaded(row: LimitReading | None) -> dict:
     )
 
 
-# The words of a window's length in "Claude Code's weekly plan 84% used".
-PLAN_WORDS = {10080: "weekly", 300: "5-hour"}
-
-
-def plan_used(session: Session, provider: Provider) -> str | None:
-    """Where a subscription's picks go a tier lower: what its narrowest window - the one with the
-    least left - says, at or past the provider's `step_down_at`, as "Claude Code's weekly plan
-    84% used". None below it, with none set, or with nothing known now. Read from the database,
-    where every reading is kept (`Limits._keep`), as it stands now."""
-    if provider.step_down_at is None:
-        return None
-    now = datetime.now(UTC)
-    reading = _as_of(_loaded(session.get(LimitReading, json.dumps(account(provider)))), now)
-    read_at = reading.get("read_at")
-    if read_at is not None and read_at.tzinfo is None:
-        read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
-    known = [
-        w
-        for w in reading.get("windows") or []
-        if w["used_percent"] is not None
-        # Only the whole account's: a model's own week (Claude Code's `seven_day_opus`, ...)
-        # holds back that model, not every pick on the plan. Copilot's premium requests or AI
-        # credits are the whole account's too (else its step-down share was never reached).
-        and (w["name"] is None or w["name"] in (*CLAUDE_MINUTES, PREMIUM, CREDITS))
-        # One read longer ago than the window lasts (a day where that is not known) says
-        # nothing of now, reset time or none: a step down does not go on for ever on it.
-        and read_at is not None
-        and now - read_at < timedelta(minutes=w["minutes"] or 1440)
-    ]
-    if not known:
-        return None
-    narrowest = max(known, key=lambda w: w["used_percent"])
-    if narrowest["used_percent"] < provider.step_down_at:
-        return None
-    words = PLAN_WORDS.get(narrowest["minutes"])
-    plan = f"{provider.name}'s {words} plan" if words else f"{provider.name}'s plan"
-    return f"{plan} {narrowest['used_percent']:g}% used"
-
-
 def cli_home(runtime_root: Path, provider: Provider) -> Path | None:
     """The sign-in folder of a Claude Code or Codex provider signed in for KOLONİ alone (its
     `sign_in` setting): under the runtime, kept across restarts, never in a project. None: it

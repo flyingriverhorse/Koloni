@@ -31,12 +31,13 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     listed = spawn_tool(default)["description"]
     assert "- Coder — Writes and changes code. (fast to balanced)" in listed
     assert (
-        "- Tester — Runs the tests and reports what passes and what fails. (always fast)" in listed
+        "- Tester — Runs the tests and reports what passes and what fails. (changes no files) "
+        "(always fast)" in listed
     )
     assert "- Planner —" in listed and "- Debugger —" in listed
     assert "Refactorer —" not in listed  # off
     tier = spawn_tool(default)["parameters"]["properties"]["tier"]["description"]
-    assert "Pick the tier for the job" in tier
+    assert "Only where you name no model" in tier
 
 
 def test_the_record_the_agents_page_draws(team, wait_run, project_dir):  # noqa: F811

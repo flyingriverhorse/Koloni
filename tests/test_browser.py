@@ -11,6 +11,7 @@ import os
 import socket
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -462,7 +463,12 @@ async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(serv
         assert "clicked" in await one._eval(browser._TEXT_JS)
         assert await one.type("#name", "Murat ş") == "typed into input#name[name=name]"
         assert (await one.key("Enter")).endswith(f"{served}?name=Murat+%C5%9F - Tiny")
-        assert (await one.scroll(300)) == "scrolled +300; the page is at y=300"
+        # (a slow Mac on CI drew no frame within the 0.5 s it waits, and said so: it moves later)
+        assert (await one.scroll(300)).startswith("scrolled +300; the page is at y=")
+        end = time.monotonic() + scaled(5)
+        while await one._eval("scrollY") != 300 and time.monotonic() < end:
+            await asyncio.sleep(0.05)
+        assert await one._eval("scrollY") == 300
         lines = one.console().splitlines()
         assert "console.error: oops" in lines and "console.log: btn" in lines
         assert any(line.startswith("error: Error: boom (http") for line in lines)

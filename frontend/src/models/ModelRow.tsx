@@ -372,7 +372,7 @@ function NoteField({
           className="input"
           aria-label={`Note of ${name}`}
           value={note}
-          maxLength={120}
+          maxLength={240}
           placeholder={avail?.note ?? 'Optional: what it is for'}
           onChange={e => onNote(e.target.value)}
           onBlur={onNoteDone}

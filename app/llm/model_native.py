@@ -28,7 +28,7 @@ from typing import Any
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
-from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.claude_skills import PLUGIN, agents_line, claude_names, claude_plugin, own_names
 from app.llm.codex_logins import CODEX_LOGINS
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -74,7 +74,7 @@ from app.llm.model_cli import (
     own_error,
     since_its_last_word,
 )
-from app.llm.model_client import ModelUnavailable, OwnStop, count_of
+from app.llm.model_client import Commentary, ModelUnavailable, OwnStop, count_of
 from app.llm.model_session import (
     COPILOT_PREFIX,
     LET_GO,
@@ -138,13 +138,9 @@ When the work is done, close as the instructions say."""
 # After the rules, for a CLI KOLONİ started read-only for its role ("read_only" withheld).
 READ_ONLY_RULES = """KOLONİ started you read-only for this role, whatever is said above: your own
 file edits are refused, and so are your own commands unless your role runs commands (then
-they run where nothing can be written). Read files with the koloni server's read_file,
-list_dir and search, and write a file only with its write_file or edit_file, where your role
-has them. A refused command of your own is no reason to stop: read with those tools."""
-# ...and where that role runs commands (22 Dec 2026, live: a Reviewer said it could run no test).
-READ_ONLY_RUNS = """Your role runs commands: run the project's tests, and any command that only
-looks, with your own shell. What fails there because it may write nothing says nothing about the
-code: say so in your report."""
+they run where only temporary files can be written). Read files with the koloni server's
+read_file, list_dir and search, and write a file only with its write_file or edit_file, where your
+role has them. A refused command of your own is no reason to stop: read with those tools."""
 
 # Called for everything Codex does with tools of its own: the event's phase
 # ("started" or "completed") and the item as Codex reported it.
@@ -605,17 +601,6 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
     return [{"type": f"item.{phase}", "item": told}]
 
 
-def _no_shell(withheld: tuple[str, ...]) -> bool:
-    """Whether Codex starts with no shell of its own: read-only, for a role without commands."""
-    return {"read_only", "run"} <= set(withheld)
-
-
-NO_SHELL_RAN = (
-    "Codex ran a command of its own though it was started without its shell (its "
-    "role may not run commands), so the run is stopped"
-)
-
-
 # shortcut: a plan's first 30 steps, 200 characters each; show more if a longer one is seen.
 PLAN_STEPS, PLAN_WORDS = 30, 200
 PLAN_STATUSES = ("pending", "inProgress", "completed")
@@ -733,7 +718,7 @@ class CodexNativeClient(CliStepClient):
         "a long command before you finish, or start it with start_command, where you have it."
     )
     # Why the run stops where a command of its own comes though it has no shell.
-    no_shell_ran = NO_SHELL_RAN
+    no_shell_ran = codex_own.NO_SHELL_RAN
 
     @property
     def own_check(self) -> bool:
@@ -762,8 +747,8 @@ class CodexNativeClient(CliStepClient):
     ) -> str:
         """What its thread is started under (as `ClaudeNativeClient._under`). Its sign-in folder
         (its provider's own), the model, the folder it works in, its permission level and what is
-        withheld (its sandbox's mode with it: `_no_shell`, read-only); another of any starts a
-        new thread, so that none goes on with more leave, elsewhere or as another account."""
+        withheld (its sandbox's mode with it: `no_shell`, read-only); another of any starts a new
+        thread, so that none goes on with more leave, elsewhere or as another account."""
         return hashlib.sha256(
             json.dumps(
                 [
@@ -824,6 +809,7 @@ class CodexNativeClient(CliStepClient):
                     **({"home": str(self.home)} if self.home else {}),
                     "spent": totals,
                     "cli": "codex",
+                    "temp": result.session.get("temp"),  # (False: it goes on with none)
                 },
             )
         self._drop_thread(number)
@@ -967,7 +953,7 @@ class CodexNativeClient(CliStepClient):
             # away is not; one that comes all the same ends the turn (`_converse`). Measure it live.
             *(
                 ("-c", "features.shell_tool=false", "-c", "features.unified_exec=false")
-                if _no_shell(withheld)
+                if codex_own.no_shell(withheld)
                 else ()
             ),
             # In a home KOLONİ made (the user's own has its sandbox as their config.toml says).
@@ -1053,6 +1039,7 @@ class CodexNativeClient(CliStepClient):
         if on_end:
             on_end(server._end)
         workdir: Path | None = None
+        temp: Path | None = None
         try:
             workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
             await server.start()
@@ -1102,25 +1089,22 @@ class CodexNativeClient(CliStepClient):
             if claude and report_schema:
                 # (Compact, and with nothing a .cmd shim's interpreter acts on: `_fits`.)
                 arguments += ["--json-schema", json.dumps(report_schema, separators=(",", ":"))]
-            if inside and claude:  # (after the schema: `_fits` below measures the whole line)
-                agents = ["--agents", json.dumps(inside)]
-                try:
-                    # Before it, a tool of one is not known to name its role to the hook: it
-                    # would be held to its Lead's rights only.
-                    if not await self._from(INSIDE_FROM):  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
-                        raise OwnStop(
-                            f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}"
-                        )
-                    self._fits([*command, *self._leveled([*arguments, *agents], effort)], shim)
-                    arguments = [*arguments, *agents]
-                except OwnStop as exc:
-                    # shortcut: a line too long for Windows, or one its .cmd cannot take,
-                    # offers none of them (they are opened as KOLONİ's agents); pass them in
-                    # a file if Claude Code is measured to take one.
-                    await on_item(
-                        "completed",
-                        {"type": "inside_not_given", "names": list(inside), "why": str(exc)},
-                    )
+            web = not {"fetch", "agents"} & set(withheld)
+            if claude and (inside or web):  # (after the schema: `_fits` measures the whole line)
+                # Before it, a tool of one is not known to name its role to the hook: it
+                # would be held to its Lead's rights only.
+                known = await self._from(INSIDE_FROM)  # pyrefly: ignore[missing-attribute]  # (`claude`: Claude's)
+                arguments += await agents_line(
+                    inside or {},
+                    web,
+                    ""
+                    if known
+                    else f"{self.label} is older than {'.'.join(map(str, INSIDE_FROM))}",
+                    lambda more: self._fits(
+                        [*command, *self._leveled([*arguments, *more], effort)], shim
+                    ),
+                    on_item,
+                )
             # (Codex's level goes in turn/start.)
             argv = [*command, *(arguments if codex else self._leveled(arguments, effort))]
             # (With the secret variables the user passes: `_start` gives it the rest.)
@@ -1128,13 +1112,15 @@ class CodexNativeClient(CliStepClient):
             env = {**self._inherited(pass_env), **(planted or {}), **self._native_env(workdir)}
             if git_env:
                 env = {**env, **git_env(env)}
+            if codex and thread is codex_own.READS and not codex_own.no_shell(withheld):
+                temp = codex_own.temp_folder(self._env)
             instructions = (
                 "\n\n".join(m["content"] for m in messages if m["role"] == "system") + skills_told
             )
             document = {"instructions": instructions, "conversation": conversation(messages)}
             rules = f"{self.rules}\n\n{READ_ONLY_RULES}" if "read_only" in withheld else self.rules
             if "read_only" in withheld and "run" not in withheld:
-                rules += f" {READ_ONLY_RUNS}"
+                rules += f" {codex_own.READ_ONLY_RUNS}"
             prompt = f"{rules}\n\n{WHERE.format(root=root)}\n\n" + json.dumps(
                 document, ensure_ascii=False
             )
@@ -1175,39 +1161,51 @@ class CodexNativeClient(CliStepClient):
                     else prompt
                 )
 
-                def conversed(
+                async def conversed(
                     sent: object,
                     home: Path | None = None,
                     resumed: str | None = None,
                     kept: bool = False,
-                ) -> Awaitable[SessionResult]:
-                    its_env = {**env, "COPILOT_HOME": str(home)} if home else env
-                    return self._converse(
-                        argv,
-                        shim,
-                        sent,
-                        Path(root),
-                        server,
-                        on_text,
-                        on_item,
-                        its_env,
-                        self._asked_by(its_env, call_tool),
-                        also,
-                        effort,
-                        bridge_config,
-                        on_live=on_live,
-                        read_only="read_only" in withheld,
-                        no_shell=_no_shell(withheld),
-                        resume=resumed,
-                        keep=kept,
-                        asks=thread,
-                        **({"inside": inside} if inside else {}),
-                        **(
-                            {"mode": copilot_own.mode_of(level)}
-                            if isinstance(self, CopilotNativeClient)
-                            else {}
-                        ),
-                    )
+                    plain: bool = False,
+                ) -> SessionResult:
+                    plain = plain or bool(resumed and session and session.get("temp") is False)
+                    at = None if plain else temp
+                    its_env = env | codex_own.temp_env(at)
+                    its_env |= {"COPILOT_HOME": str(home)} if home else {}
+                    try:
+                        return await self._converse(
+                            argv,
+                            shim,
+                            sent,
+                            Path(root),
+                            server,
+                            on_text,
+                            on_item,
+                            its_env,
+                            self._asked_by(its_env, call_tool),
+                            also,
+                            effort,
+                            bridge_config,
+                            on_live=on_live,
+                            read_only="read_only" in withheld,
+                            no_shell=codex_own.no_shell(withheld),
+                            resume=resumed,
+                            keep=kept,
+                            asks=thread,
+                            temp=at,
+                            **({"inside": inside} if inside else {}),
+                            **(
+                                {"mode": copilot_own.mode_of(level)}
+                                if isinstance(self, CopilotNativeClient)
+                                else {}
+                            ),
+                        )
+                    except NotResumed as exc:
+                        if resumed or at is None:
+                            raise
+                        log.warning("Codex is started again with no temp folder: %s", exc)
+                    await anew()
+                    return await conversed(sent, home, None, kept, plain=True)
 
                 if isinstance(self, CopilotNativeClient) and under:
                     return await self._session._kept_turn(
@@ -1311,6 +1309,8 @@ class CodexNativeClient(CliStepClient):
             await server.close()
             if workdir:
                 shutil.rmtree(workdir, ignore_errors=True)
+            if temp:  # (in a thread: tests may leave much in it)
+                await asyncio.to_thread(codex_own.removed, temp)
 
     async def _work(  # noqa: C901
         self,
@@ -1480,13 +1480,13 @@ class CodexNativeClient(CliStepClient):
         phase = kind.split(".")[1]
         what = item.get("type")
         if what == "agent_message":
-            # Not its commentary - notes between its steps, which leaked one to itself
-            # live ("Wait mixed languages oops commentary need"): its answer is what it says.
-            # shortcut: the phase by Codex 0.164's strings (commentary, partial_answer,
-            # final_answer), not seen on a live item; check one before relying on it.
-            if phase == "completed" and item.get("text") and item.get("phase") != "commentary":
+            if phase == "completed" and item.get("text"):
                 # Two messages in a row are two paragraphs.
-                await on_text(("\n\n" if said else "") + str(item["text"]))
+                words = ("\n\n" if said else "") + str(item["text"])
+                # Codex names what it says between its steps (seen live on 26 Dec 2026, gpt-6-luna,
+                # Codex 0.179.0, Native: "commentary", plain sentences to the user, its answer
+                # "final_answer"): told as Claude Code's between its steps is, never as its answer.
+                await on_text(Commentary(words) if item.get("phase") == "commentary" else words)
                 return True
             return said
         if what == "mcp_tool_call" and item.get("server") == SERVER:
@@ -1518,6 +1518,7 @@ class CodexNativeClient(CliStepClient):
         resume: str | None = None,
         keep: bool = False,
         asks: codex_own.Thread = codex_own.SESSION,
+        temp: Path | None = None,
     ) -> SessionResult:
         """Codex's app-server for one turn, started and ended as `_work` starts and ends
         `codex exec`. It starts a thread as `asks` says (`codex_own.thread_of`), takes the prompt
@@ -1531,7 +1532,8 @@ class CodexNativeClient(CliStepClient):
         `resume`: the kept thread it goes on in - thread/resume given all thread/start would be
         (measured: the first in a new app-server takes them; a second in the same does not, so one
         app-server is never asked twice); NotResumed where it refused it or the thread came back
-        other than asked, before its turn started."""
+        other than asked, before its turn started.
+        `temp`: all a read-only one may write in (`cage`); NotResumed where not held to that."""
         if asks is not codex_own.READS:
             config = None if self.server else _codex_config(self._env)
             trust = await asyncio.to_thread(codex_own.trusted, root, config, shim)
@@ -1560,9 +1562,6 @@ class CodexNativeClient(CliStepClient):
         allowed: dict[str, float] = {}
         commands: set[str] = set()  # (its items that are commands)
         said = False
-        # Whether it said anything but commentary, and its last commentary - what is
-        # shown of a turn that said nothing else (a preamble, then an error or a cut).
-        spoke, commentary = False, ""
         usage: dict | None = None
         failure: str | None = None
         unasked: str | None = None  # why it could not be started asking first
@@ -1640,7 +1639,7 @@ class CodexNativeClient(CliStepClient):
                 heard = time.monotonic()
 
         async def read() -> None:  # noqa: C901
-            nonlocal heard, said, usage, failure, turn_id, spoke, commentary, broke, window
+            nonlocal heard, said, usage, failure, turn_id, broke, window
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -1736,14 +1735,13 @@ class CodexNativeClient(CliStepClient):
                                 else:
                                     one = event["item"]
                                     if (
-                                        one.get("type") == "agent_message"
-                                        and one.get("phase") == "commentary"
+                                        one.get("phase") == "commentary"
+                                        and params.get("threadId") != thread_id
                                     ):
-                                        commentary = str(one.get("text") or "") or commentary
+                                        continue  # (one of its own agents', as Claude Code's)
                                     said = await self._heard(
                                         event["type"], one, said, busy, on_text, on_item
                                     )
-                                    spoke = spoke or said
                     if server.ended:
                         return
                 await process.wait()
@@ -1764,7 +1762,7 @@ class CodexNativeClient(CliStepClient):
             )
             if no is None and _dict(thread.get("thread")).get("id") != resume:
                 no = "it went on in another thread than the one asked"
-            return thread, no or codex_own.not_as_asked(thread, root, also, asks)
+            return thread, no or codex_own.not_as_asked(thread, root, also, asks, temp)
 
         async def talk() -> None:
             nonlocal unasked, started, failure, thread_id, turn_id, not_resumed
@@ -1780,7 +1778,7 @@ class CodexNativeClient(CliStepClient):
                         "cwd": str(root),
                         "approvalPolicy": asks.policy,
                         "approvalsReviewer": asks.reviewer,
-                        "sandbox": asks.sandbox,
+                        **codex_own.cage(asks, temp),
                         **({"model": self._model} if self._model else {}),
                     }
                     if resume is not None:
@@ -1790,7 +1788,10 @@ class CodexNativeClient(CliStepClient):
                     else:
                         # (A thread kept for the topic's next turn is written to disk.)
                         thread, no = await ask(2, "thread/start", {**given, "ephemeral": not keep})
-                        no = no or codex_own.not_as_asked(thread, root, also, asks)
+                        no = no or codex_own.not_as_asked(thread, root, also, asks, temp)
+                        if no is not None and temp:
+                            not_resumed, thread_id = no, _dict(thread.get("thread")).get("id")
+                            return
                 if no is not None:
                     if not reading.done():  # (one that ended says so below, as exec's did)
                         unasked = no
@@ -1894,8 +1895,6 @@ class CodexNativeClient(CliStepClient):
                 stderr.cancel()
             if not_resumed is not None and broke is None and not server.ended:
                 raise NotResumed(not_resumed)
-            if commentary and not spoke:  # pyrefly: ignore[redundant-condition]  # (set in `read`)
-                await on_text(commentary)
 
             # Read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
@@ -1906,7 +1905,7 @@ class CodexNativeClient(CliStepClient):
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
             if waited:
                 note = CALLS_OUTLIVED.format(label=self.label)
-                await on_text(("\n\n" if spoke or commentary else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
+                await on_text(("\n\n" if said else "") + note)  # pyrefly: ignore[redundant-condition]  # (set in `read`)
             await server.let_go_done(waited)  # (nothing in line cut by the server closing)
             result = await self._turn_outcome(
                 broke, server, unasked, usage, failure, complaint, process
@@ -1916,7 +1915,7 @@ class CodexNativeClient(CliStepClient):
             # (A thread its turn outran a call in never saw that call's end: not gone on in.)
             return replace(
                 result,
-                session={"id": thread_id, "kept": not waited}
+                session={"id": thread_id, "kept": not waited, "temp": temp is not None}
                 if isinstance(thread_id, str)
                 else None,
                 context_window=count_of(window),
@@ -2412,6 +2411,8 @@ HOOK = "koloni_pre_tool_use"
 # The tool that starts one of its own sub-agents: Agent (measured on 2026-10-06), Task in
 # the init `tools` of 2.1.310.
 CLAUDE_AGENTS = ("Agent", "Task")
+# How such a one gives its report back (live on 2.1.358): it changes nothing, for any role.
+HANDS_BACK = "SubagentHandback"
 # Its tools never given: they act later or elsewhere (a worktree, a schedule, a remote
 # trigger, a push), ask the user themselves (KOLONİ's ask_user does; leaving its plan mode), or run
 # a workflow of its own whose steps are not known (2.1.310's init `tools`); nor those that reach its
@@ -3359,6 +3360,8 @@ class ClaudeNativeClient(CodexNativeClient):
             if tool in ours and not kind.startswith(INSIDE):
                 return own_check.says("allow")
             asked.add(use_id)
+            if tool == HANDS_BACK:
+                return {}
             # (Its StructuredOutput only hands back the report; what KOLONİ gave it is only read.)
             if not kind.startswith(INSIDE) and (
                 report_schema
@@ -4438,7 +4441,8 @@ class CopilotNativeClient(CodexNativeClient):
         no_shell: bool = False,  # (read-only its shell is not among availableTools at all)
         resume: str | None = None,
         keep: bool = False,  # (Codex's: a session of Copilot's is kept by its home, `_kept_turn`)
-        asks: codex_own.Thread = codex_own.SESSION,  # (Codex's)
+        asks: codex_own.Thread = codex_own.SESSION,  # (Codex's, and `temp`)
+        temp: Path | None = None,
         inside: dict[str, dict] | None = None,  # (roles as agents of its own: `OwnAgents`)
         mode: str = copilot_own.ASSISTED,  # (its own permission mode: its level's)
     ) -> SessionResult:

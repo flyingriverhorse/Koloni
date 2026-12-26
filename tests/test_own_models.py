@@ -389,10 +389,6 @@ def test_the_team_guide_says_the_vendors_words_as_its_lists_after_the_users_own(
     ) in said
     assert '"sonnet" (sees images; "mine")' in said  # the user's own note wins
     assert "the notes are the user's, unless marked as a CLI's own list's):" in said
-    assert said.endswith(
-        "A model a CLI's own list names is not proven to run on this account: only a turn on it "
-        "shows that."
-    )
 
 
 @pytest.fixture

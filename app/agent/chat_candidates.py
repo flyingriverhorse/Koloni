@@ -30,7 +30,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app import git
@@ -800,6 +800,6 @@ def _answer_of(runner: "AgentRunner", run_id: str) -> tuple[str, str | None]:
             select(Message.content)
             .join(Agent, Agent.id == Message.agent_id)
             .where(Message.run_id == run_id, Message.role == "assistant", Agent.depth == 0)
-            .order_by(Message.created_at.desc())
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             .limit(1)
         )

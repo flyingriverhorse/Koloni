@@ -36,7 +36,7 @@ from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
-from tests.turn_helpers import HeldClock, fire
+from tests.turn_helpers import HeldClock, fire, only_temp
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 
@@ -251,7 +251,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "read_notes",
         "remember",
         *("recall", "stop_agent", "agents_at_work", "update_plan", "agree_first"),
-        *("try_ways", "ask_advisor", "note_decision", "suggest_preference"),
+        *("try_ways", "ask_advisor", "note_decision", "suggest_preference", "note_model"),
         "take_in",  # (0.2.0)
         *("recall_output", "start_server", "start_command", "command_output", "stop_command"),
     ]
@@ -588,7 +588,7 @@ def test_a_role_that_may_not_write_or_run_works_on_native_codex_read_only(
     snap = wait_run(client, cid, run_id)
     reviewer = snap["agents"][1]
     assert reviewer["status"] == "completed", reviewer["error"]
-    assert native_app.record()["thread"]["sandbox"] == "read-only"
+    only_temp(native_app.record())
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"  # refused
     assert snap["file_changes"] == [] and snap["runs"][0]["status"] == "completed"
 

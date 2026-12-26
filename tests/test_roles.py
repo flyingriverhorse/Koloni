@@ -149,7 +149,7 @@ def test_built_in_roles_match_the_design():
     assert tools["UI designer"] == READ + write + ["show", *DIAGRAM, *BROWSER, *COMPUTER, *talk]
     assert tools["Data analyst"] == READ + write + ["show", *run, *talk]
     assert tools["DevOps"] == READ + write + run + ["web_search", "spawn_agent", *talk]
-    assert tools["Dependency keeper"] == READ + write + run + ["web_search", *talk]
+    assert tools["Dependency keeper"] == READ + write + run + ["web_search", "read_page", *talk]
     # B-190: they write the document asked for (docs/...), as the Docs writer does
     assert tools["Spec writer"] == READ + write + ["spawn_agent", *talk]
     assert tools["Performance engineer"] == tools["Database engineer"] == tools["Refactorer"]
@@ -204,10 +204,10 @@ def test_built_in_roles_match_the_design():
         "Docs writer": "write",
         "Refactorer": "build",
         "UI designer": "build",
-        "Data analyst": "check",
+        "Data analyst": "data",
         "DevOps": "ops",
         "Spec writer": "write",
-        "Performance engineer": "check",
+        "Performance engineer": "build",
         "Database engineer": "data",
         "Dependency keeper": "ops",
         "Translator": "write",
