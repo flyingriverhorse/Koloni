@@ -23,7 +23,7 @@ from app import levels
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import unshown_of, with_secrets
+from app.agent.judge_mixin import by_now, unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
 from app.db.judge_models import PICK, JudgedRead
@@ -1363,11 +1363,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`held`: `on_disk`, `leads_at`): the gate holds it to that as it runs
         (`command_runner._gate_open`). `listed`: a line judged only for the links git tracks,
         which runs where there is no judge model, as with the judge off."""
+        by = await asyncio.to_thread(by_now, ctx, self._copy_of(ctx), seen.root, seen.cwd)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
             said, digest, _leave = self._words_read(session, ctx, project)
-            full = (*key, digest) if key else None
+            full = (*key, digest, by) if key else None  # (`by`: its branch may have changed)
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             found = cache.get(full) if full else None
             if isinstance(found, dict):
@@ -1390,7 +1391,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             {
                 "command": raw.hidden(command[:most] + (" …cut" if len(command) > most else "")),
                 "where": raw.hidden(cwd) if cwd else "not known",
-                "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+                "by": by,
                 **({"links": raw.hidden(seen.links[:most])} if seen.links else {}),
                 **({"leads": raw.hidden(seen.leads[:most])} if seen.leads else {}),
                 **({"facts": [[kind, raw.hidden(one)] for kind, one in facts]} if facts else {}),

@@ -22,7 +22,8 @@ One that harms, or that KOLONİ found a fact about, says so on its row: "not jud
 - your messages in the chat: the last 6 at most, 4,000 characters together,
 - your confirmed preferences, and the project's rules as saved on the [Memory](../memory.md) page. A preference the
   Orchestrator added counts only once you press **Keep as mine**,
-- the command, its folder and which agent runs it,
+- the command, its folder and which agent runs it - of a sub-agent in its own worktree, also its branch, and that a commit
+  stays there,
 - [what KOLONİ found](permissions-reference.md#what-koloni-tells-the-judge), and links in the folder that lead out of
   the project,
 - the same agent's last 8 steps in this answer, each cut to 300 characters,
