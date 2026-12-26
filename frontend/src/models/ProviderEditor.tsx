@@ -1,18 +1,18 @@
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Availability, Provider, ProviderTest, Suggestion, Usage } from '../api/types'
+import type { Availability, ModelsKnown, Provider, ProviderTest, Suggestion } from '../api/types'
 import { paidOf } from './cards'
 import { Choices, isExperimental } from './experimental'
 import { LimitsTab } from './LimitsTab'
 import { LocalServerTab } from './LocalServerTab'
 import { useModelFacts } from './levels'
-import type { GuideRow } from './ModelRow'
 import {
   type AnthropicOptions,
   type CopilotOptions,
   isCli,
   type ListedModel,
   type Mode,
+  type ModelChange,
   type NewProvider,
   type Props,
   type ProviderChange,
@@ -29,8 +29,9 @@ import {
   ServiceFields,
   TestResult,
 } from './ProviderConnection'
-import { MAX_MODELS, ProviderModels } from './ProviderModels'
+import { type GuideRow, MAX_MODELS, ProviderModels } from './ProviderModels'
 import { KeepFresh } from './RunIt'
+import { NextSetup } from './Setup'
 
 const KINDS: [kind: ProviderKind, label: string][] = [
   ['openai_compat', 'OpenAI-compatible server'],
@@ -61,7 +62,22 @@ const TABS: [Tab, string][] = [
   ['limits', 'Limits'],
 ]
 
-interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'prices'> {
+interface EditorProps extends Pick<
+  Props,
+  | 'onCreate'
+  | 'onSave'
+  | 'onDelete'
+  | 'onTest'
+  | 'onModels'
+  | 'onMakeDefault'
+  | 'onFill'
+  | 'onFillNew'
+  | 'onFacts'
+  | 'onSuggest'
+  | 'onClaudeSetup'
+  | 'onLocalServer'
+  | 'onRunLocalServer'
+> {
   provider: Provider | null
   /** Why no limit of spend can be kept now (`limitUnkept`); null: it can. */
   unkept?: string | null
@@ -71,8 +87,12 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   stale?: boolean
   /** Reads that again; runs no model. */
   onCheck?: () => Promise<void>
-  /** What each model was used for in the last 30 days, every provider's; undefined while read, null where that failed. */
-  used?: Usage['by_model'] | null
+  /** What a new one starts as: its kind, and its name and address where they are known. */
+  begin?: { kind: ProviderKind; name: string; address: string }
+  known?: ModelsKnown | null
+  /** One of its models changed by itself; one opened beside. */
+  onChange?: (name: string, what: Omit<ModelChange, 'name'>) => void
+  onOpenModel?: (name: string) => void
   onlyOne: boolean
   isDefault: boolean
   /** The tab open: kept by the page, so a Save (which draws the form anew) stays on it. */
@@ -85,11 +105,13 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
 }
 
 /** What the form starts from: the saved provider's, else a new one's. */
-const startOf = (provider: Provider | null) => ({
-  name: provider?.name ?? '',
-  kind: provider?.kind ?? 'openai_compat',
-  address: provider?.base_url ?? '',
+const startOf = (provider: Provider | null, begin: EditorProps['begin']) => ({
+  name: '',
+  kind: 'openai_compat' as ProviderKind,
+  address: '',
+  ...(provider ? { name: provider.name, kind: provider.kind, address: provider.base_url ?? '' } : begin),
   model: provider?.default_model ?? '',
+  drafted: provider ? null : [],
   executable: provider?.executable ?? '',
   mode: provider?.mode ?? null,
   note: provider?.note ?? '',
@@ -182,7 +204,10 @@ export function ProviderEditor({
   avail,
   stale,
   onCheck,
-  used,
+  begin,
+  known = null,
+  onChange = () => {},
+  onOpenModel = () => {},
   onFacts,
   onSuggest,
   onDone,
@@ -191,7 +216,7 @@ export function ProviderEditor({
   onRunLocalServer,
   unkept = null,
 }: EditorProps) {
-  const start = startOf(provider)
+  const start = startOf(provider, begin)
   const [name, setName] = useState(start.name)
   const [kind, setKind] = useState<ProviderKind>(start.kind)
   const [address, setAddress] = useState(start.address)
@@ -257,24 +282,22 @@ export function ProviderEditor({
   const [note, setNote] = useState(start.note)
   // Agents may use a model when it says so and its provider is one they may choose (from before 81a, a provider
   // not ticked had its models on): the first change saved says it of each model, and the provider follows.
-  const latest = useRef(provider)
-  latest.current = provider
-  const savedRows = (from = latest.current): GuideRow[] =>
-    (from?.models ?? []).map(m => ({
-      name: m.name,
-      note: m.note ?? '',
-      tier: m.tier ?? null,
-      agents: from!.for_agents && m.agents,
-      ...(m.enabled === false && { enabled: false, off_why: m.off_why }),
-      inputs: m.inputs ?? null,
-      ...(m.context && { context: m.context }),
-      ...(m.routing && { routing: m.routing }),
-    }))
-  const [ownRows, setRows] = useState(() => savedRows())
+  const savedRows = (provider?.models ?? []).map((m): GuideRow => ({
+    name: m.name,
+    note: m.note ?? '',
+    tier: m.tier ?? null,
+    agents: provider!.for_agents && m.agents,
+    ...(m.enabled === false && { enabled: false, off_why: m.off_why }),
+    inputs: m.inputs ?? null,
+    ...(m.context && { context: m.context }),
+    ...(m.routing && { routing: m.routing }),
+  }))
+  // Rows not saved yet: a new provider's, or a catalogue's proposal. Else the saved ones are shown, as they are now.
+  const [drafted, setRows] = useState<GuideRow[] | null>(start.drafted)
   // A provider with no list says it of itself (a CLI or a server on its default model): on Connection.
   const [saidForAgents, setForAgents] = useState(start.forAgents)
   const forAgents = saidForAgents ?? agentsFromStart(kind, address)
-  const rows = ownRows.map(row => (row.follows ? { ...row, agents: forAgents } : row))
+  const rows = (drafted ?? savedRows).map(row => (row.follows ? { ...row, agents: forAgents } : row))
   const joins = joinsOf(rows, provider, forAgents)
   const [onlyListed, setOnlyListed] = useState(start.onlyListed)
   // How many a catalogue fill left out, while what it proposed is not saved yet (null: no such proposal).
@@ -296,8 +319,8 @@ export function ProviderEditor({
       ...(row.routing !== undefined && { routing: row.routing }),
     }))
   const listed = listedOf(rows)
-  // The Models tab saves each change at once (a tier, a note, a model added or removed), as the tiers' order does;
-  // only a catalogue's proposal waits for its own Save. Nothing of the Connection tab is sent with it.
+  // A model added to a saved provider is saved at once; only a catalogue's proposal waits for its own Save. Nothing of
+  // the Connection tab is sent with it.
   const [modelsError, setModelsError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   useEffect(() => {
@@ -305,37 +328,20 @@ export function ProviderEditor({
     const gone = setTimeout(() => setToast(null), 4000)
     return () => clearTimeout(gone)
   }, [toast])
-  async function persist(next: GuideRow[], said: string) {
-    setRows(next)
-    if (!provider || leftOut !== null) return
+  async function persist(added: string) {
+    const row = { name: added, note: '', tier: null, ...joins }
+    if (!provider || drafted) return setRows([...rows, row])
     setModelsError(null)
-    saving.current += 1
+    setToast(`Adding ${added}…`)
     try {
-      await onSave(provider.id, { models: listedOf(next) })
-      setToast(said)
-      // (the last on its way, saved: it sent the whole list, an earlier one's failed change with it)
-      if (saving.current === 1) setModelsError(null)
+      await onSave(provider.id, { models: [...listed, ...listedOf([row])] })
+      setToast(`${added} added.`)
     } catch (err) {
+      setToast(null)
       setModelsError(errorText(err))
-      putOff.current = true
-    } finally {
-      saving.current -= 1
-      if (!saving.current && putOff.current) setSettled(n => n + 1)
+      setAdding(was => was ?? added) // (its name is there to add again)
     }
   }
-  // What is shown follows the provider as last saved - also after a save that failed, and never back over a later
-  // one: not while a change of this window is still on its way (the store sends a provider's saves one after
-  // another), but once the last has landed. A catalogue's proposal stays until it is saved or not. shortcut: a note
-  // being typed when another change's save lands is put back as saved; keep the row being typed if that is ever missed.
-  const stamp = provider?.updated_at
-  const saving = useRef(0)
-  const putOff = useRef(false)
-  const [settled, setSettled] = useState(0)
-  useEffect(() => {
-    if (!latest.current || leftOut !== null) return
-    putOff.current = saving.current > 0
-    if (!putOff.current) setRows(savedRows())
-  }, [stamp, settled, leftOut])
   // A model's name is given once, when it is added. shortcut: renaming one is removing it and adding it again,
   // which loses its note and its place in its tier's order; add a rename if that is missed.
   const [adding, setAdding] = useState<string | null>(null)
@@ -343,8 +349,9 @@ export function ProviderEditor({
     const named = (adding ?? '').trim()
     if (!named) return setModelsError('A model needs its name, as the provider knows it.')
     if (rows.some(row => row.name === named)) return setModelsError(`${named} is on the list already.`)
+    setModelsError(null)
     setAdding(null)
-    void persist([...rows, { name: named, note: '', tier: null, ...joins }], `${named} added.`)
+    void persist(named)
   }
   // "Never run a model that is not on this list" means something only while there is a list.
   const only = onlyListed && listed.length > 0
@@ -509,17 +516,17 @@ export function ProviderEditor({
   const modelsPart = (
     <ProviderModels
       provider={provider}
+      known={known}
       rows={rows}
+      drafted={drafted !== null}
       setRows={setRows}
-      savedRows={savedRows}
       listed={listed}
       joins={joins}
       avail={avail}
-      used={used}
-      onFacts={onFacts}
       onSave={onSave}
+      onChange={onChange}
+      onOpen={onOpenModel}
       onCheck={onCheck}
-      persist={persist}
       adding={adding}
       setAdding={setAdding}
       add={add}
@@ -539,27 +546,9 @@ export function ProviderEditor({
     />
   )
 
-  // The provider itself: how it is reached and run, what agents are told of it, and what is done to it.
-  const connection = () => (
-    <form className="role-editor" onSubmit={submit}>
-      {/* Slice 64: the card of the server on this machine (Start / Stop / Restart, its model file and
-          settings) goes here, above the rest. Nothing of it is built yet. */}
-      <div className="field">
-        <label htmlFor="provider-name">Name</label>
-        <input id="provider-name" className="input" value={name} onChange={e => setName(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="provider-kind">Kind</label>
-        <select
-          id="provider-kind"
-          className="input"
-          value={kind}
-          disabled={provider !== null}
-          onChange={e => setKind(e.target.value as ProviderKind)}
-        >
-          <Choices options={KINDS} apart={isExperimental} />
-        </select>
-      </div>
+  // How it is reached and run, and what agents are told of it.
+  const settings = () => (
+    <>
       {cli ? (
         <CliFields
           kind={kind}
@@ -645,6 +634,46 @@ export function ProviderEditor({
         setOnlyListed={setOnlyListed}
       />
       {!provider && modelsPart}
+    </>
+  )
+
+  // The provider itself: how it is reached and run, what agents are told of it, and what is done to it.
+  const connection = () => (
+    <form className="role-editor" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="provider-name">Name</label>
+        <input id="provider-name" className="input" value={name} onChange={e => setName(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="provider-kind">Kind</label>
+        <select
+          id="provider-kind"
+          className="input"
+          value={kind}
+          disabled={provider !== null}
+          onChange={e => setKind(e.target.value as ProviderKind)}
+        >
+          <Choices options={KINDS} apart={isExperimental} />
+        </select>
+      </div>
+      {agy && !provider && (
+        // Said before it is added; its frame says it after.
+        <p className="composer-warning provider-note">
+          Google’s terms forbid using Antigravity through another app; your Google account may be suspended.
+        </p>
+      )}
+      {cli && !provider ? (
+        // A CLI needs nothing more: its command and your sign-in are looked at once it is added.
+        <>
+          <NextSetup />
+          <details className="mp-more">
+            <summary>More settings (optional)</summary>
+            {settings()}
+          </details>
+        </>
+      ) : (
+        settings()
+      )}
       {error && (
         <div role="alert" className="alert">
           {error}
@@ -658,10 +687,7 @@ export function ProviderEditor({
           provider={provider}
           ownServer={ownServer}
           canAdd={canAdd}
-          onAdd={() =>
-            reported &&
-            void persist([...rows, { name: reported, note: '', tier: null, ...joins }], `${reported} added.`)
-          }
+          onAdd={() => reported && void persist(reported)}
         />
       )}
       {provider && cli && (

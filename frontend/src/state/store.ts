@@ -32,6 +32,8 @@ import type {
   KnowsMode,
   Limits,
   ModelFacts,
+  ModelLately,
+  ModelsKnown,
   Suggestion,
   PermissionMode,
   FileChange,
@@ -87,7 +89,7 @@ import type { MemoryActions } from '../memory/memoryActions'
 import type { CategoryActions } from '../agents/RoleLibrary'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { OfferedModels } from '../models/ModelNameInput'
-import type { NewProvider, ProviderChange } from '../models/ModelsPage'
+import type { ModelChange, NewProvider, ProviderChange } from '../models/ModelsPage'
 import type { ProjectSettingsValues } from '../shell/ProjectSettings'
 import type { SettingsPlace } from '../shell/Settings'
 import { startsNewTurn } from '../canvas/turns'
@@ -236,6 +238,12 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Provider edits; each throws ApiError with the server's reason. */
   createProvider(values: NewProvider): Promise<string>
   saveProvider(providerId: string, values: ProviderChange): Promise<void>
+  /** One model of a provider's list changed, by what is given alone: every other row stays as it is kept now. */
+  saveModel(providerId: string, model: ModelChange): Promise<void>
+  /** A model's last jobs, each with why it was picked. Throws ApiError. */
+  modelLately(providerId: string, model: string): Promise<ModelLately>
+  /** What every cell of the Models page shows with nobody asked. Throws ApiError. */
+  modelsKnown(): Promise<ModelsKnown>
   deleteProvider(providerId: string): Promise<void>
   makeDefaultProvider(providerId: string): Promise<void>
   testProvider(providerId: string, run?: boolean): Promise<ProviderTest>
@@ -550,6 +558,21 @@ export const useApp = create<AppStore>()((set, get) => {
     const conversations = await api.get<ListedConversation[]>('/conversations')
     if (asked === conversationsAsked) set({ conversations })
     return conversations
+  }
+
+  /** A provider's change, sent once those before it have landed and its list was read back. */
+  function inProviderQueue(providerId: string, path: string, values: object): Promise<void> {
+    // shortcut: no request times out (api/client.ts), so a save never answered holds the later ones; add one if seen.
+    const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
+      await api.patch(path, values)
+      await get().loadProviders()
+      void get().loadHealth()
+    })
+    providerSaves.set(
+      providerId,
+      saved.catch(() => {}),
+    )
+    return saved
   }
 
   /** /health of the provider `asked`, on show while the open chat is still on it (`kept`); null where it failed. */
@@ -1045,18 +1068,16 @@ export const useApp = create<AppStore>()((set, get) => {
       return id
     },
 
-    saveProvider(providerId, values) {
-      // shortcut: no request times out (api/client.ts), so a save never answered holds the later ones; add one if seen.
-      const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
-        await api.patch(`/providers/${providerId}`, values)
-        await get().loadProviders()
-        void get().loadHealth()
-      })
-      providerSaves.set(
-        providerId,
-        saved.catch(() => {}),
-      )
-      return saved
+    saveProvider: (providerId, values) => inProviderQueue(providerId, `/providers/${providerId}`, values),
+
+    saveModel: (providerId, model) => inProviderQueue(providerId, `/providers/${providerId}/model`, model),
+
+    async modelLately(providerId, model) {
+      return api.get<ModelLately>(`/providers/${providerId}/lately?model=${encodeURIComponent(model)}`)
+    },
+
+    async modelsKnown() {
+      return api.get<ModelsKnown>('/models/known')
     },
 
     async deleteProvider(providerId) {

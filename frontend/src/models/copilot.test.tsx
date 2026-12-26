@@ -55,6 +55,7 @@ test('Copilot is added with a model server of your own', async () => {
   const onCreate = vi.fn(async () => 'made')
   render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'copilot_cli')
   expect(screen.getByText(/no GitHub sign-in is needed/)).toBeInTheDocument()
@@ -78,6 +79,7 @@ test('Copilot is added with no token, on your own GitHub sign-in', async () => {
   const onCreate = vi.fn(async () => 'made')
   render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'copilot_cli')
   expect(screen.getByLabelText('API key')).not.toBeRequired()
@@ -112,6 +114,7 @@ test('a saved Copilot provider shows its model server and never its key', async 
 test('an address typed for another kind is shown open on Claude Code, never saved unseen', async () => {
   render(<ModelsPage providers={[provider({})]} {...handlers} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Address'), 'http://127.0.0.1:8080/v1')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'claude_cli')
   const field = screen.getByLabelText('Model server address')
@@ -122,6 +125,7 @@ test('an address typed for another kind is shown open on Claude Code, never save
 test('Native with a model server of your own says its check may not be there, and switches nothing', async () => {
   render(<ModelsPage providers={[provider({})]} {...handlers} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'claude_cli')
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
   const said = /own check may not exist on your own server/
@@ -138,6 +142,7 @@ test('Claude Code and Codex take a model server of your own, and send it only wh
   const onCreate = vi.fn(async () => 'made')
   const { unmount } = render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Codex local')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'codex_cli')
   expect(screen.queryByLabelText('API key')).not.toBeInTheDocument()
@@ -339,7 +344,7 @@ test('a command whose exit code was not reported is not shown as a failure', asy
 })
 
 test('a Copilot model on your GitHub account takes a context tier, saved at once; one on your own server does not', async () => {
-  const onSave = vi.fn(async () => {})
+  const onModel = vi.fn(async () => {})
   const github = provider({
     id: 'gh',
     name: 'Copilot GitHub',
@@ -350,20 +355,15 @@ test('a Copilot model on your GitHub account takes a context tier, saved at once
     models: [{ name: 'gpt-x', note: null, tier: 'strongest', agents: true }],
   })
   const own = { ...copilot, models: [{ name: 'qwen-local', note: null, tier: 'fast' as const, agents: true }] }
-  const { unmount } = render(<ModelsPage providers={[github]} {...handlers} onSave={onSave} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Copilot GitHub/ }))
-  const dialog = screen.getByRole('dialog', { name: 'Copilot GitHub' })
+  const { unmount } = render(<ModelsPage providers={[github]} {...handlers} onModel={onModel} />)
+  const dialog = screen.getByRole('complementary', { name: 'gpt-x' })
   const tier = within(dialog).getByLabelText('Context of gpt-x')
   expect(tier).toHaveValue('default')
   expect(tier).toHaveAttribute('title', expect.stringMatching(/Long costs more/))
   await userEvent.selectOptions(tier, 'long_context')
-  expect(onSave).toHaveBeenLastCalledWith('gh', {
-    models: [{ name: 'gpt-x', tier: 'strongest', agents: true, context: 'long_context' }],
-  })
-  expect(await within(dialog).findByText('gpt-x: long context.')).toBeInTheDocument()
+  expect(onModel).toHaveBeenLastCalledWith('gh', { name: 'gpt-x', context: 'long_context' })
   unmount()
-  render(<ModelsPage providers={[own]} {...handlers} onSave={onSave} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Copilot/ }))
-  expect(screen.getByText('qwen-local')).toBeInTheDocument()
+  render(<ModelsPage providers={[own]} {...handlers} />)
+  expect(screen.getByRole('complementary', { name: 'qwen-local' })).toBeInTheDocument()
   expect(screen.queryByLabelText('Context of qwen-local')).not.toBeInTheDocument()
 })

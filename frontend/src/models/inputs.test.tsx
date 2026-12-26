@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { ModelFacts, ModelInput } from '../api/types'
-import { InputIcons, inputsLine, inputText, MarkInputs, withMarks } from './inputs'
+import { inputsLine, MarkInputs, withMarks } from './inputs'
 
 const facts = (inputs: ModelFacts['inputs']): ModelFacts => ({
   efforts: null,
@@ -18,26 +18,6 @@ const facts = (inputs: ModelFacts['inputs']): ModelFacts => ({
 })
 
 describe('what a model takes besides text', () => {
-  it('says who said it, and only icons for what it takes', () => {
-    render(
-      <InputIcons
-        facts={facts([
-          { kind: 'image', takes: true, source: 'tried' },
-          { kind: 'video', takes: false, source: 'models.dev' },
-        ])}
-      />,
-    )
-    expect(screen.getByRole('img', { name: 'images ✓ (seen)' })).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /video/ })).toBeNull()
-    expect(inputText({ kind: 'video', takes: true, source: 'models.dev' })).toBe('takes video, said by models.dev')
-    expect(inputText({ kind: 'image', takes: false, source: 'tried' })).toBe('doesn’t take images (tried)')
-  })
-
-  it('shows nothing where nothing is known', () => {
-    const { container } = render(<InputIcons facts={facts([])} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('says all it takes on one line, each source once', () => {
     expect(
       inputsLine([

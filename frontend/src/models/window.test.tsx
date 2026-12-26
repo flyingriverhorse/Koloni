@@ -1,9 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { Availability, ModelFacts, Provider } from '../api/types'
 import { factsText } from './levels'
-import { ModelRow } from './ModelRow'
+import { ModelReading } from './ModelReading'
 
 // A model's context window: Codex's own figure, models.dev's (for a CLI, said to be its provider's API figure), or
 // not known with why.
@@ -48,30 +47,24 @@ const noop = () => {}
 const draw = (
   onFacts: (id: string, model: string) => Promise<ModelFacts>,
   kind: Provider['kind'] = 'codex_cli',
-  avail?: Availability['models'][number],
+  listed?: Availability['models'][number],
 ) => (
-  <table>
-    <tbody>
-      <ModelRow
-        row={{ name: 'gpt-6.3-astra', note: '', tier: null, agents: true }}
-        provider={provider(kind)}
-        avail={avail}
-        used={null}
-        onFacts={onFacts}
-        onTier={noop}
-        onAgents={noop}
-        onEnabled={noop}
-        onInputs={noop}
-        onContext={noop}
-        onRouting={noop}
-        onNote={noop}
-        onNoteDone={noop}
-        onRemove={noop}
-      />
-    </tbody>
-  </table>
+  <ModelReading
+    provider={provider(kind)}
+    model={{ name: 'gpt-6.3-astra', note: null, tier: null, agents: true }}
+    avail={listed && ({ installed: true, models: [listed] } as unknown as Availability)}
+    known={null}
+    used={null}
+    tiers={null}
+    onChange={noop}
+    onMove={noop}
+    onRemove={noop}
+    onProvider={noop}
+    onFacts={onFacts}
+  />
 )
-const windowCell = () => screen.getAllByRole('cell')[2]
+/** What More says of the window. */
+const windowSaid = () => screen.getByText('Context window').parentElement!
 
 test('Codex’s own window is shown as Codex’s, before models.dev’s', async () => {
   const said = facts({
@@ -80,33 +73,30 @@ test('Codex’s own window is shown as Codex’s, before models.dev’s', async 
     sources: { own_window: 'from Codex itself; Codex uses 95 % of it', context_window: 'models.dev' },
   })
   render(draw(vi.fn().mockResolvedValue(said)))
-  await waitFor(() => expect(windowCell()).toHaveTextContent('272k'))
-  expect(windowCell()).toHaveAttribute('title', 'from Codex itself; Codex uses 95 % of it')
-  await userEvent.click(screen.getByRole('button', { name: 'What is known of gpt-6.3-astra' }))
-  expect(screen.getAllByRole('row')[1]).toHaveTextContent(
-    'Context window272,000 tokensfrom Codex itself; Codex uses 95 % of it',
+  await waitFor(() =>
+    expect(windowSaid()).toHaveTextContent('Context window272,000 tokensfrom Codex itself; Codex uses 95 % of it'),
   )
 })
 
 test('models.dev’s window for a CLI’s model is said to be its provider’s API figure', async () => {
   const said = facts({ context_window: 1050000, sources: { context_window: 'models.dev' } })
   render(draw(vi.fn().mockResolvedValue(said), 'copilot_cli'))
-  await waitFor(() => expect(screen.getByText('1.1M')).toBeInTheDocument())
-  expect(screen.getByText('1.1M')).toHaveAttribute(
-    'title',
-    'from models.dev, 4 Nov - the provider’s API figure; the CLI may use less',
+  await waitFor(() =>
+    expect(windowSaid()).toHaveTextContent(
+      '1,050,000 tokensfrom models.dev, 4 Nov - the provider’s API figure; the CLI may use less',
+    ),
   )
 })
 
 test('a window neither models.dev nor Codex’s catalogue gave is "–" and says so; it is looked up again once Codex’s list is read', async () => {
   const onFacts = vi.fn().mockResolvedValue(facts({}))
   const { rerender } = render(draw(onFacts))
-  await waitFor(() => expect(onFacts).toHaveBeenCalledTimes(1))
-  expect(windowCell()).toHaveTextContent('–')
-  expect(windowCell()).toHaveAttribute(
-    'title',
-    'Not known: models.dev does not list it, and Codex’s own catalogue did not say',
+  await waitFor(() =>
+    expect(windowSaid()).toHaveTextContent(
+      'Context window–Not known: models.dev does not list it, and Codex’s own catalogue did not say',
+    ),
   )
+  expect(onFacts).toHaveBeenCalledTimes(1)
   const listed: Availability['models'][number] = {
     name: 'gpt-6.3-astra',
     state: 'usable',
@@ -116,7 +106,7 @@ test('a window neither models.dev nor Codex’s catalogue gave is "–" and says
   }
   rerender(draw(onFacts, 'codex_cli', listed))
   await waitFor(() => expect(onFacts).toHaveBeenCalledTimes(2))
-  expect(within(screen.getAllByRole('row')[0]).getAllByRole('cell')[2]).toHaveTextContent('–')
+  expect(windowSaid()).toHaveTextContent('Context window–')
 })
 
 test('the line under a provider’s model says Codex’s window as read, never as the most it reads', () => {

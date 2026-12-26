@@ -6,7 +6,7 @@ import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { ModelNameInput } from './ModelNameInput'
 import { factsText, levelsKnown, namedLevel, takesOf } from './levels'
-import type { GuideRow } from './ModelRow'
+import type { GuideRow } from './ProviderModels'
 import type {
   CopilotOptions,
   ListedModel,
@@ -136,14 +136,8 @@ export function CliFields(props: CliProps) {
           <NativeLevel provider={provider} runs={runs} onSave={onSave} />
         </div>
       )}
-      {/* Said before it is added; its card says it after (`CardReading`). */}
-      {kind === 'agy_cli' && !provider && (
-        <p className="composer-warning provider-note">
-          Google’s terms forbid using Antigravity through another app; your Google account may be suspended.
-        </p>
-      )}
       {signs && <SignInField {...props} />}
-      <Setup {...props} command={COMMAND[kind]!} />
+      {provider && <Setup {...props} provider={provider} command={COMMAND[kind]!} />}
       {claudeNative && (
         <label className="choice" htmlFor="claude-own-setup">
           <input
@@ -691,20 +685,21 @@ export function ProviderGuide({
         </label>
       )}
       <div className="field">
-        <label htmlFor="provider-note">What it is good for</label>
+        <label htmlFor="provider-note">Your word on all its models together</label>
         <input
           id="provider-note"
           className="input"
           value={note}
           maxLength={MAX_NOTE}
-          placeholder="e.g. Strongest; for hard debugging and design. Spends the plan."
+          placeholder="e.g. Use it before the paid ones"
           onChange={e => setNote(e.target.value)}
         />
         <span className="muted provider-note">
           <span className="mono">
             {note.length} / {MAX_NOTE}
           </span>{' '}
-          · Agents read your line as you wrote it when they choose; KOLONİ adds nothing to it.
+          · What one model is good for goes on that model. Agents read your line as you wrote it when they choose;
+          KOLONİ adds nothing to it.
         </span>
       </div>
       <label className={`choice${listed.length === 0 ? ' choice-disabled' : ''}`} htmlFor="provider-only-listed">

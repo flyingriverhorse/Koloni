@@ -42,13 +42,14 @@ const claude = provider({
 const handlers = () => ({
   onCreate: vi.fn().mockResolvedValue(undefined),
   onSave: vi.fn().mockResolvedValue(undefined),
+  onModel: vi.fn().mockResolvedValue(undefined),
   onDelete: vi.fn().mockResolvedValue(undefined),
   onTest: vi.fn().mockResolvedValue({ ok: true, model_id: 'qwen', tools_supported: true, error: null }),
 })
 
 async function openClaude(h = handlers(), saved: Partial<Provider> = {}) {
   render(<ModelsPage providers={[provider({}), { ...claude, ...saved }]} {...h} />)
-  await userEvent.click(screen.getByRole('button', { name: /Claude Code/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of Claude Code' }))
   return h
 }
 
@@ -66,23 +67,19 @@ test('each model says whether agents may use it, and a switch is saved at once',
     />,
   )
   // the model server on this machine comes ticked; a CLI does not
-  await userEvent.click(screen.getByRole('button', { name: /^Local/ }))
   expect(screen.getByRole('switch', { name: 'Agents may use qwen' })).toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-  await userEvent.click(screen.getByRole('button', { name: /Claude Code/ }))
   const tick = screen.getByRole('switch', { name: 'Agents may use haiku' })
   expect(tick).not.toBeChecked()
   // (there is no tick for the whole provider: it follows its models)
   expect(screen.queryByLabelText('Agents may use this provider')).not.toBeInTheDocument()
   await userEvent.click(tick)
-  expect(h.onSave).toHaveBeenLastCalledWith('p2', { models: [{ name: 'haiku', tier: null, agents: true }] })
-  expect(await screen.findByText('Agents may use haiku now.')).toBeInTheDocument()
+  expect(h.onModel).toHaveBeenLastCalledWith('p2', { name: 'haiku', agents: true })
 })
 
 test('what it is good for is the user’s own line, counted up to 300', async () => {
   const h = await openClaude()
   await connection()
-  const note = screen.getByLabelText('What it is good for')
+  const note = screen.getByLabelText('Your word on all its models together')
   expect(note).toHaveAttribute('maxLength', '300')
   expect(screen.getByText('0 / 300')).toBeInTheDocument()
   await userEvent.type(note, 'Strongest; hard debugging.')
@@ -94,7 +91,7 @@ test('what it is good for is the user’s own line, counted up to 300', async ()
   expect('models' in sent || 'for_agents' in sent || 'only_listed' in sent).toBe(false)
 })
 
-test('models are added with a short note and removed again, each saved at once', async () => {
+test('models are added by name, given a word and removed again, each saved at once', async () => {
   const h = await openClaude(handlers(), { models: [{ name: 'haiku', note: 'quick', tier: null, agents: true }] })
   // (where the list comes from is behind ⓘ beside its buttons)
   const list = screen.getByRole('tabpanel', { name: 'Models' })
@@ -102,9 +99,6 @@ test('models are added with a short note and removed again, each saved at once',
   // the name is read, not typed over
   expect(within(list).getByText('haiku')).toBeInTheDocument()
   expect(within(list).queryByRole('textbox')).not.toBeInTheDocument()
-  // the note is in the row unfolded
-  await userEvent.click(within(list).getByRole('button', { name: 'What is known of haiku' }))
-  expect(within(list).getByLabelText('Note of haiku')).toHaveValue('quick')
   // a model with no name is not added
   await userEvent.click(within(list).getByRole('button', { name: 'Add a model' }))
   await userEvent.click(within(list).getByRole('button', { name: 'Add' }))
@@ -120,15 +114,20 @@ test('models are added with a short note and removed again, each saved at once',
       { name: 'opus', note: null, tier: null, agents: false },
     ],
   })
-  await userEvent.click(within(list).getByRole('button', { name: 'What is known of opus' }))
-  await userEvent.type(within(list).getByLabelText('Note of opus'), 'slow, best')
+  // its word is beside, on the model itself
+  await userEvent.click(within(list).getByRole('button', { name: 'haiku' }))
+  const word = screen.getByLabelText('Your word on haiku')
+  expect(word).toHaveValue('quick')
+  await userEvent.type(word, ', cheap')
   await userEvent.tab()
-  expect(h.onSave.mock.lastCall![1].models[1]).toEqual({ name: 'opus', note: 'slow, best', tier: null, agents: false })
-  await userEvent.click(within(list).getByRole('button', { name: 'Remove haiku' }))
-  expect(h.onSave.mock.lastCall![1].models).toEqual([{ name: 'opus', note: 'slow, best', tier: null, agents: false }])
+  expect(h.onModel).toHaveBeenLastCalledWith('p2', { name: 'haiku', note: 'quick, cheap' })
+  await userEvent.click(screen.getByText(/^More: sizes/))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove haiku' }))
+  expect(h.onSave).toHaveBeenLastCalledWith('p2', { models: [] })
+  expect(screen.getByRole('complementary')).toHaveAccessibleName('Claude Code')
 })
 
-test('a model is given a tier at once, and it is kept when something else of the row is changed', async () => {
+test('a model is given a tier at once, and nothing else of it is sent', async () => {
   const h = await openClaude(handlers(), {
     models: [
       { name: 'haiku', note: 'quick', tier: 'fast', agents: true },
@@ -141,7 +140,7 @@ test('a model is given a tier at once, and it is kept when something else of the
     within(screen.getByLabelText('Tier of opus'))
       .getAllByRole('option')
       .map(o => o.textContent),
-  ).toEqual(['no tier', 'fast', 'balanced', 'strongest'])
+  ).toEqual(['Strongest', 'Balanced', 'Fast', 'No tier'])
   expect(screen.getByText(/A model with no tier is only ever picked by name\./)).toBeInTheDocument()
   // nothing touched: nothing of the list is sent with the Connection tab's Save
   await connection()
@@ -150,33 +149,30 @@ test('a model is given a tier at once, and it is kept when something else of the
   await userEvent.click(screen.getByRole('tab', { name: 'Models' }))
 
   await userEvent.selectOptions(screen.getByLabelText('Tier of opus'), 'strongest')
-  expect(h.onSave.mock.lastCall![1].models).toEqual([
-    { name: 'haiku', tier: 'fast', agents: false },
-    { name: 'opus', tier: 'strongest', agents: false },
-  ])
-  await userEvent.click(screen.getByRole('button', { name: 'What is known of haiku' }))
-  await userEvent.type(screen.getByLabelText('Note of haiku'), ', cheap')
-  await userEvent.tab()
-  expect(h.onSave.mock.lastCall![1].models).toEqual([
-    { name: 'haiku', note: 'quick, cheap', tier: 'fast', agents: false },
-    { name: 'opus', tier: 'strongest', agents: false },
-  ])
+  expect(h.onModel).toHaveBeenLastCalledWith('p2', { name: 'opus', tier: 'strongest' })
   await userEvent.selectOptions(screen.getByLabelText('Tier of haiku'), '')
-  expect(h.onSave.mock.lastCall![1].models[0]).toEqual({
-    name: 'haiku',
-    note: 'quick, cheap',
-    tier: null,
-    agents: false,
-  })
+  expect(h.onModel).toHaveBeenLastCalledWith('p2', { name: 'haiku', tier: null })
 })
 
 test('"Never run a model that is not on this list" needs a list, and goes when the list goes', async () => {
-  const h = await openClaude()
+  const h = handlers()
+  const page = (names: string[], updated_at = 't') => (
+    <ModelsPage
+      providers={[
+        provider({}),
+        { ...claude, updated_at, models: names.map(name => ({ name, note: null, tier: null, agents: true })) },
+      ]}
+      picked="p2"
+      {...h}
+    />
+  )
+  const { rerender } = render(page([]))
   const only = screen.getByLabelText(/Never run a model that is not on this list/)
   expect(only).toBeDisabled()
   await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
   expect(only).toBeDisabled() // a name being typed is no list yet
   await userEvent.type(screen.getByLabelText('New model’s name'), 'haiku{Enter}')
+  rerender(page(['haiku'], 't2'))
   expect(only).toBeEnabled()
   await connection()
   // Why, behind its ⓘ: opened there, it leaves the box as it was (slice 81a-2).
@@ -191,8 +187,7 @@ test('"Never run a model that is not on this list" needs a list, and goes when t
   await userEvent.click(only)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(h.onSave).toHaveBeenLastCalledWith('p2', expect.objectContaining({ only_listed: true }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Models' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Remove haiku' }))
+  rerender(page([], 't3'))
   expect(only).toBeDisabled()
   expect(only).not.toBeChecked()
 })
@@ -201,9 +196,10 @@ test('a new provider is created with its guide', async () => {
   const h = handlers()
   render(<ModelsPage providers={[provider({})]} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Codex')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'codex_cli')
-  await userEvent.type(screen.getByLabelText('What it is good for'), 'Big refactors.')
+  await userEvent.type(screen.getByLabelText('Your word on all its models together'), 'Big refactors.')
   await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
   await userEvent.type(screen.getByLabelText('New model’s name'), 'gpt-5.5-codex{Enter}')
   // (a new CLI account's models are agents' from the start)
@@ -227,6 +223,7 @@ test('a new CLI account is for agents unless the user turns it off, an API or a 
   const mayUse = () => screen.getByRole('switch', { name: 'Agents may use this provider' })
   const add = async (kind: string, click = false) => {
     await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
     await userEvent.type(screen.getByLabelText('Name'), 'New')
     await userEvent.selectOptions(screen.getByLabelText('Kind'), kind)
     if (click) await userEvent.click(mayUse())
@@ -246,6 +243,7 @@ test('a model on a new provider’s list follows its kind and address, until the
   const h = handlers()
   render(<ModelsPage providers={[provider({})]} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   const kind = (to: string) => userEvent.selectOptions(screen.getByLabelText('Kind'), to)
   const add = async (name: string) => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
@@ -285,7 +283,6 @@ test('the model a real run reported can be put on the list with one click', asyn
   expect(h.onSave).toHaveBeenLastCalledWith('p2', {
     models: [{ name: 'claude-haiku-4-5-20251001', note: null, tier: null, agents: false }],
   })
-  expect(screen.queryByRole('button', { name: 'Add it to the list' })).not.toBeInTheDocument()
 })
 
 test('a run that could not name its model offers nothing to add, and settings are named as the source', async () => {

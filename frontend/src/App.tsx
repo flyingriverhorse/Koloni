@@ -690,6 +690,11 @@ export function App() {
       providers={providers}
       onCreate={useApp.getState().createProvider}
       onSave={useApp.getState().saveProvider}
+      onModel={useApp.getState().saveModel}
+      onKnown={useApp.getState().modelsKnown}
+      onLately={useApp.getState().modelLately}
+      onOpenJob={job => void openWorkOf(job.conversation_id, { runId: job.run_id, agentId: job.agent_id })}
+      onUsagePage={() => go('usage', 'all')}
       onDelete={useApp.getState().deleteProvider}
       onTest={useApp.getState().testProvider}
       onModels={useApp.getState().providerModels}

@@ -1,5 +1,5 @@
-import { Plus, X } from '@phosphor-icons/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Plus } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type {
   Availability,
@@ -13,6 +13,8 @@ import type {
   LocalServer,
   LocalServerConfig,
   ModelInput,
+  ModelLately,
+  ModelsKnown,
   Price,
   Provider,
   ProviderTest,
@@ -24,17 +26,34 @@ import type {
 } from '../api/types'
 import { useConfirm } from '../shell/Confirm'
 import { limitUnkept } from '../usage/cost'
-import { since } from '../usage/period'
-import { OFF_MEANS, paidOf, ProviderCard, readingOf } from './cards'
+import { JarColours } from '../usage/Jar'
+import { AddProvider, type Way } from './AddProvider'
+import { paidOf, readingOf } from './cards'
 import { FillTiers } from './FillTiers'
 import type { LimitsChange } from './LimitsTab'
 import type { ServerAction } from './LocalServerTab'
 import type { LoadModels } from './ModelNameInput'
 import { dayOf, type LoadFacts } from './levels'
-import { RetiredProvider } from './ProviderConnection'
+import { ModelCell } from './ModelCell'
+import { ModelReading } from './ModelReading'
+import { jarOf, type Model } from './modelText'
+import {
+  bare,
+  useAvailability,
+  useBusy,
+  useCatalogue,
+  useKnown,
+  useLimits,
+  useModelChanges,
+  useTierOrder,
+  useUse,
+} from './pageState'
 import { ProviderEditor, type Tab } from './ProviderEditor'
+import { ProviderFrame } from './ProviderFrame'
+import { ProviderHead } from './ProviderHead'
+import { RetiredProvider } from './ProviderConnection'
+import { type Listed, ReserveOrder } from './ReserveOrder'
 import type { Routing } from './routing'
-import { TierSlots } from './TierSlots'
 
 export type ProviderKind = Provider['kind']
 export type Mode = NonNullable<Provider['mode']>
@@ -93,6 +112,9 @@ export interface ListedModel {
   routing?: Routing | null
 }
 
+/** One model changed by itself: only what is given; every other row, and what is left out of this one, stays as kept. */
+export type ModelChange = Pick<ListedModel, 'name'> & Partial<Omit<ListedModel, 'off_why'>>
+
 export type ContextTier = NonNullable<Provider['models'][number]['context']>
 
 export interface CopilotOptions {
@@ -113,11 +135,22 @@ export type ProviderChange = Partial<Omit<NewProvider, 'kind'>> & LimitsChange
 
 export interface Props {
   providers: Provider[]
-  /** Open on this one (from Ctrl+K) rather than the first. */
+  /** Open on this one (from Ctrl+K) rather than the first model: a provider's id, `setup:<its id>` (a chat's Open Setup),
+   *  `model:<its id>:<model>` (a chat's See in Models), or `new`. */
   picked?: string
   /** Adds it, and gives its id. */
   onCreate: (values: NewProvider) => Promise<string>
   onSave: (providerId: string, values: ProviderChange) => Promise<void>
+  /** One of its models changed by itself, saved at once. */
+  onModel?: (providerId: string, model: ModelChange) => Promise<void>
+  /** What every cell shows with nobody asked: each model's window, and the catalogue's own notes. */
+  onKnown?: () => Promise<ModelsKnown>
+  /** A model's last jobs, each with why it was picked. */
+  onLately?: (providerId: string, model: string) => Promise<ModelLately>
+  /** Opens the agent of one of them, in its chat. */
+  onOpenJob?: (job: ModelLately['jobs'][number]) => void
+  /** Opens the Usage page: a plan's jars, your prices. */
+  onUsagePage?: () => void
   onDelete: (providerId: string) => Promise<void>
   /** With `run`, a CLI is really run once; that spends the plan and is never done unasked. */
   onTest: (providerId: string, run?: boolean) => Promise<ProviderTest>
@@ -192,448 +225,446 @@ function notUsable(avail: Availability): ReturnType<typeof stateOf> {
   return ['off', 'not known']
 }
 
+/** What the reading side shows. */
+type Shown =
+  | { at: 'model'; provider: string; name: string }
+  | { at: 'provider'; provider: string; tab: Tab; setup?: boolean }
+  | { at: 'new'; way?: Way }
+  | { at: 'fill' }
+
+/** What an address asks for. A model's id may hold ":" itself: only the first two part it. */
+function fromAddress(picked: string | undefined): Shown | null {
+  if (!picked) return null
+  if (picked === 'new') return { at: 'new' }
+  const [, provider, name] = /^model:([^:]*):([\s\S]*)$/.exec(picked) ?? []
+  if (provider !== undefined) return { at: 'model', provider, name }
+  if (picked.startsWith('setup:')) return { at: 'provider', provider: picked.slice(6), tab: 'connection', setup: true }
+  return { at: 'provider', provider: picked, tab: 'models' }
+}
+
+// Plans first, then this computer, then the keys paid per token.
+const RANK = { subscription: 0, 'this machine': 1, 'API key': 2 }
+const inOrder = (providers: Provider[]) => [...providers].sort((a, b) => RANK[paidOf(a)] - RANK[paidOf(b)])
+
+/** What stands beside before anything is chosen, or where what was chosen is gone. */
+function firstOf(providers: Provider[], gone: Shown | null): Shown {
+  const provider = gone && 'provider' in gone && providers.find(p => p.id === gone.provider)
+  if (provider) return { at: 'provider', provider: provider.id, tab: 'models' }
+  const first = inOrder(providers).find(p => p.models.length)
+  return first ? { at: 'model', provider: first.id, name: first.models[0].name } : { at: 'new' }
+}
+
+/** What was chosen, where it is still there. */
+function found(shown: Shown | null, providers: Provider[]): Shown | null {
+  if (!shown || !('provider' in shown)) return shown
+  const provider = providers.find(p => p.id === shown.provider)
+  if (!provider || (shown.at === 'model' && !provider.models.some(m => m.name === shown.name))) return null
+  return shown
+}
+
 /**
- * Where model steps can be sent: a card for each provider with what it has left, each tier's models in the
- * order they are tried, and a provider's models, connection and limits in a window of its own.
+ * The models there are and what each is good for: a frame for each provider, with what its plan has left and its models as
+ * cells that say of themselves what matters; beside them the one being read, a model or a provider's settings. At the
+ * foot, folded, who is next where a model cannot run.
  */
-export function ModelsPage({
-  providers,
-  picked,
-  onUpdateCatalogue,
-  onCatalogue,
-  onKeepFresh,
-  onFillAll,
-  onSaveFillAll,
-  onTiers,
-  onSaveTiers,
-  onLimits,
-  onProviders,
-  onUsage,
-  prices = [],
-  ...handlers
-}: Props) {
+export function ModelsPage(props: Props) {
+  const { picked, onFillAll, onSaveFillAll, onLimits, onUsage, onAvailability, prices = [], ...editing } = props
+  const { onKnown, onLately, onOpenJob, onUsagePage, onFacts, onSave } = editing
   const unkept = limitUnkept(prices)
-  // The provider whose window is open (picked from Ctrl+K, or clicked); 'new' while one is added. `setup:` before its
-  // id (a chat's Open Setup): on its Connection, at its Setup. `model:<provider id>:<model id>` (a chat's See in
-  // Models; a model's id may hold ":" itself): that provider.
-  const atSetup = !!picked?.startsWith('setup:')
-  const [opened, setOpened] = useState<string | null>(picked?.replace(/^setup:|^model:([^:]*):.*/, '$1') ?? null)
-  const current = providers.find(p => p.id === opened) ?? null
-  const creating = opened === 'new'
-  const shown = creating || current !== null
-  // The catalogue read, as the app says it, and as the last "Update catalogue" kept it; or why that failed.
-  const [catalogue, setCatalogue] = useState<CatalogueUpdate | null>(null)
-  const [failed, setFailed] = useState<string | null>(null)
-  const [updating, setUpdating] = useState(false)
-  useEffect(() => {
-    let current = true
-    onCatalogue?.().then(
-      told => current && setCatalogue(told),
-      () => {},
-    )
-    return () => {
-      current = false
-    }
-  }, [onCatalogue])
-  async function update() {
-    if (!onUpdateCatalogue) return
-    setUpdating(true)
-    setFailed(null)
-    try {
-      setCatalogue(await onUpdateCatalogue())
-    } catch (err) {
-      setFailed(errorText(err))
-    } finally {
-      setUpdating(false)
-    }
-  }
-  async function keepFresh(on: boolean) {
-    if (!onKeepFresh) return
-    setFailed(null)
-    try {
-      setCatalogue(await onKeepFresh(on))
-    } catch (err) {
-      setFailed(errorText(err))
-    }
-  }
-  // What is known of each provider: read in full (a CLI's sign-in, the provider's own list) for the one open, on
-  // Check and for a server on this machine (only its list is asked: no model is run); the others from what costs
-  // nothing (a CLI's command on this machine, a key) or their last full reading.
-  const { onAvailability, ...editing } = handlers
-  // A provider switched on or off from its card or its window's head; which one failed, and why, if one did.
-  const [switchError, setSwitchError] = useState<{ id: string; text: string } | null>(null)
-  async function switchOn(id: string, enabled: boolean) {
-    setSwitchError(null)
-    try {
-      await editing.onSave(id, { enabled })
-    } catch (err) {
-      setSwitchError({ id, text: errorText(err) })
-    }
-  }
-  const [full, setFull] = useState<Record<string, Availability | null>>({})
-  const [free, setFree] = useState<Record<string, Availability | null>>({})
-  // Which save of a provider (`updated_at`) its full reading is of, and how many were begun: only the newest counts,
-  // whichever answers last.
-  const [fullOf, setFullOf] = useState<Record<string, string>>({})
-  const begun = useRef<Record<string, number>>({})
-  const check = useCallback(
-    async (id: string, stamp: string, again = false) => {
-      if (!onAvailability) return
-      const mine = (begun.current[id] = (begun.current[id] ?? 0) + 1)
-      const keep = (told: Availability | null) => {
-        if (begun.current[id] !== mine) return false
-        setFull(was => ({ ...was, [id]: told }))
-        setFullOf(was => ({ ...was, [id]: stamp }))
-        return true
-      }
-      try {
-        keep(await (again ? onAvailability(id, false, true) : onAvailability(id)))
-        // (Its list read again lets a model that was refused be tried again: its row as kept now.)
-        if (again) onProviders?.().catch(() => {})
-      } catch (err) {
-        if (keep(null)) throw err
-      }
-    },
-    [onAvailability, onProviders],
+  const { shown: providers, failed, change } = useModelChanges(props.providers, props.onModel)
+  const [chosen, setChosen] = useState<Shown | null>(() => fromAddress(picked))
+  const shown = found(chosen, providers) ?? firstOf(providers, chosen)
+  const current = 'provider' in shown ? (providers.find(p => p.id === shown.provider) ?? null) : null
+  const model = shown.at === 'model' ? (current?.models.find(m => m.name === shown.name) ?? null) : null
+
+  // (Read in full only once the user opened it: the page opening asks nobody.)
+  const reads = useAvailability(providers, chosen ? (current?.id ?? null) : null, props)
+  const { availOf } = reads
+  const { limits, readNow } = useLimits(providers, onLimits)
+  const { busy, busyWith } = useBusy()
+  const { today, month } = useUse(onUsage)
+  const cat = useCatalogue(props)
+  const known = useKnown(
+    onKnown,
+    `${props.providers.map(p => `${p.id}:${p.updated_at}`).join(' ')} ${reads.reads} ${cat.catalogue?.updated_at}`,
   )
-  const openId = current?.id ?? null
-  const openStamp = current?.updated_at ?? null
-  useEffect(() => {
-    if (openId && openStamp) check(openId, openStamp).catch(() => {}) // said as "not known" beside it
-  }, [openId, openStamp, check])
-  const read = useRef<Record<string, string>>({})
-  useEffect(() => {
-    for (const p of providers)
-      if (p.id !== openId && read.current[p.id] !== p.updated_at) {
-        read.current[p.id] = p.updated_at
-        if (paidOf(p) === 'this machine') check(p.id, p.updated_at).catch(() => {})
-        else
-          onAvailability?.(p.id, true).then(
-            told => setFree(was => ({ ...was, [p.id]: told })),
-            () => setFree(was => ({ ...was, [p.id]: null })),
-          )
-      }
-  }, [providers, openId, onAvailability, check])
-  const availOf = (id: string) => full[id] ?? free[id]
-  // The providers as kept, read again as the page opens - nothing is asked of any account; a failure leaves what was known.
-  useEffect(() => void onProviders?.().catch(() => {}), [onProviders])
-  // What each CLI last said of its plan, and when a plan key's quota was last seen used up: read as it is, nothing
-  // is started.
-  const [limits, setLimits] = useState<Record<string, Limits | null>>({})
-  const clis = providers
-    .filter(p => paidOf(p) === 'subscription' || (paidOf(p) === 'API key' && p.plan))
-    .map(p => p.id)
-    .join(' ')
-  useEffect(() => {
-    let live = true
-    for (const id of clis.split(' ').filter(Boolean))
-      onLimits?.(id, false).then(
-        told => live && setLimits(was => ({ ...was, [id]: told })),
-        () => live && setLimits(was => ({ ...was, [id]: null })),
-      )
-    return () => {
-      live = false
-    }
-  }, [clis, onLimits])
-  // A plan read afresh on its card's Read now: Codex's app-server, agy's /quota and Copilot's getQuota (on GitHub's
-  // plan, not a model server of its own) run no model (as the Usage page's "Check now" has it); Claude Code runs one
-  // short turn.
-  // Each card's own: one ending leaves another's going, and a second click on one going starts nothing (Claude
-  // Code's would be a second paid turn).
-  const running = useRef(new Set<string>())
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
-  async function busyWith(id: string, work: () => Promise<void>) {
-    if (running.current.has(id)) return
-    running.current.add(id)
-    setBusy(new Set(running.current))
-    try {
-      await work()
-    } finally {
-      running.current.delete(id)
-      setBusy(new Set(running.current))
-    }
-  }
-  const readNow = (id: string) =>
-    busyWith(id, async () => {
-      try {
-        const told = await onLimits!(id, true)
-        setLimits(was => ({ ...was, [id]: told }))
-      } catch (err) {
-        // The last reading stays, with why this one failed beside it.
-        setLimits(was => ({ ...was, [id]: { ...(was[id] ?? { windows: [] }), failed: errorText(err) } }))
-      }
-    })
-  // Check on a card with no plan to read: what the window's Check reads (no model is run).
-  const checkNow = (p: Provider) => busyWith(p.id, () => check(p.id, p.updated_at, true).catch(() => {})) // said as "not known" on its card
-  // What the record says was used today (an API key's spend) and in the last 30 days (a model's row).
-  const [today, setToday] = useState<Usage['by_model'] | null>()
-  const [month, setMonth] = useState<Usage['by_model'] | null>()
-  useEffect(() => {
-    if (!onUsage) return
-    let live = true
-    onUsage(since('today')!).then(
-      told => live && setToday(told.by_model),
-      () => live && setToday(null),
-    )
-    onUsage(since('30')!).then(
-      told => live && setMonth(told.by_model),
-      () => live && setMonth(null),
-    )
-    return () => {
-      live = false
-    }
-  }, [onUsage])
-  // Each tier's order, read again whenever a provider changes (a model's tier is set on it) and after an order
-  // was refused; or why it could not be read.
-  const [tiers, setTiers] = useState<Tiers | string | null>(null)
-  const [reread, setReread] = useState(0)
-  const stamps = providers.map(p => `${p.id}:${p.updated_at}`).join(' ')
-  useEffect(() => {
-    if (!onTiers) return
-    let live = true
-    onTiers().then(
-      told => live && setTiers(told),
-      err => live && setTiers(errorText(err)),
-    )
-    return () => {
-      live = false
-    }
-  }, [stamps, onTiers, reread])
-  // How a provider looked when this page read it, where that stands in its way; null where it did not.
-  const down = (id: string) => {
-    const provider = providers.find(p => p.id === id)
-    if (!provider) return null
-    const [look, said] = stateOf(provider, availOf(id))
-    return look === 'bad' || said === 'no key yet' ? said : null
-  }
-  const reading = (p: Provider) =>
-    readingOf(p, {
-      limits: onLimits ? limits[p.id] : null,
-      today: onUsage ? today : null,
-      avail: onAvailability ? availOf(p.id) : null,
-      unkept,
-    })
-  // The window takes the keyboard when it opens and gives it back to what opened it when it closes.
-  const back = useRef<HTMLElement | null>(null)
-  const dialog = useRef<HTMLDivElement>(null)
-  const [tab, setTab] = useState<Tab>(atSetup ? 'connection' : 'models')
-  const open = (id: string) => {
-    back.current = document.activeElement as HTMLElement | null
-    setTab('models')
-    setOpened(id)
-  }
-  useEffect(() => {
-    // (Opened on its Connection - a chat asked for its Setup, or it was just added: the focus brings it into view.)
-    const setup = dialog.current?.querySelector<HTMLElement>('.provider-panel:not([hidden]) .cli-setup')
-    if (shown) (setup ?? dialog.current)?.focus()
-    else back.current?.focus()
-  }, [shown, opened])
-  // Closed by its ✕ or Esc; what is typed and not saved is not thrown away without asking.
+  const order = useTierOrder(props.providers, props, (one, tier) => change(one.provider_id, one.model, { tier }))
+  const readingFor = (p: Provider) => ({
+    limits: onLimits ? limits[p.id] : null,
+    today: onUsage ? today : null,
+    avail: onAvailability ? availOf(p.id) : null,
+    unkept,
+  })
+
+  // What is typed on a provider's Connection and not saved is not thrown away without asking.
   const dirty = useRef(false)
   const setDirty = useCallback((now: boolean) => {
     dirty.current = now
   }, [])
   const confirm = useConfirm()
-  const close = () => {
-    if (!dirty.current) setOpened(null)
-    else confirm.ask('Close without saving what you typed?', 'Close without saving')
-  }
-  const closeNow = useRef(close)
-  useLayoutEffect(() => {
-    closeNow.current = close
-  })
-  // Esc closes it wherever the focus is - also when a button it was on went away (a save takes it).
+  const pane = useRef<HTMLElement>(null)
+  // The keyboard goes to the reading side with what is opened there - but for a model's cell, which keeps it: the next
+  // cell is one step away. Pressed again, it goes there too.
+  const [moved, setMoved] = useState(picked ? 1 : 0)
   useEffect(() => {
-    if (!shown) return
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      // (The question's own Esc is its no: it marks the key taken.)
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      closeNow.current()
+    if (!moved) return
+    const setup = pane.current?.querySelector<HTMLElement>('.provider-panel:not([hidden]) .cli-setup')
+    ;(setup ?? pane.current?.querySelector<HTMLElement>('h2'))?.focus()
+  }, [moved])
+  const show = (next: Shown, focus = true) => {
+    const go = () => {
+      dirty.current = false
+      setChosen(next)
+      if (focus) setMoved(n => n + 1)
+      else if (pane.current && pane.current.offsetTop > 0 && isUnder(pane.current)) pane.current.scrollIntoView?.()
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [shown])
-  const look = current && stateOf(current, availOf(current.id))[0]
+    if (dirty.current) confirm.ask('Leave without saving what you typed?', 'Leave without saving', go)
+    else go()
+  }
+  const openModel = (provider: string, name: string) =>
+    show({ at: 'model', provider, name }, model?.name === name && current?.id === provider)
+  const openProvider = (provider: string, tab: Tab = 'models', setup = false) =>
+    show({ at: 'provider', provider, tab, setup })
 
-  /** The catalogue read, or why updating it failed; Update catalogue, and Keep the catalogue fresh. */
-  const catalogueStatus = () =>
-    onUpdateCatalogue && (
-      <>
-        <span role={failed ? 'alert' : 'status'} className="muted">
-          {failed ??
-            `Catalogue: models.dev${catalogue?.updated_at ? `, ${dayOf(catalogue.updated_at)}` : ''}${catalogue ? ` · ${catalogue.providers} services` : ''}`}
-        </span>
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={updating}
-          title="Model names, levels, windows and prices come from a copy of models.dev (MIT), the one shipped with KOLONİ until it is updated. This downloads models.dev's list (about 6 MB) and keeps what KOLONİ reads of it."
-          onClick={() => void update()}
-        >
-          {updating ? 'Updating…' : 'Update catalogue'}
+  // A provider's switch, or taking a model off its list, that did not take: which one, and why. Said on its frame.
+  const [refused, setRefused] = useState<{ id: string; text: string } | null>(null)
+  async function saveOn(id: string, values: ProviderChange, what: string) {
+    setRefused(null)
+    try {
+      await onSave(id, values)
+      return true
+    } catch (err) {
+      setRefused({ id, text: `${what}: ${errorText(err)}` })
+      return false
+    }
+  }
+  /** The switch of one model, its tier or its word: what failed is said on its frame. */
+  const changeModel = (provider: string, name: string, what: Omit<ModelChange, 'name'>) =>
+    void change(provider, name, what).catch(() => {})
+  async function remove(provider: Provider, name: string) {
+    const models = bare(provider).filter(m => m.name !== name)
+    if (!(await saveOn(provider.id, { models }, 'The model could not be removed'))) return
+    setChosen({ at: 'provider', provider: provider.id, tab: 'models' })
+    setMoved(n => n + 1)
+  }
+
+  const cells = (p: Provider) => (
+    <ul className="mp-comb" aria-label={`Models of ${p.name}`}>
+      {p.models.map((m, at) => (
+        <ModelCell
+          key={m.name}
+          provider={p}
+          model={m}
+          avail={availOf(p.id)}
+          known={known}
+          at={at}
+          shown={shown.at === 'model' && current?.id === p.id && shown.name === m.name}
+          onOpen={() => openModel(p.id, m.name)}
+          onChange={what => changeModel(p.id, m.name, what)}
+          onFacts={onFacts}
+        />
+      ))}
+    </ul>
+  )
+  const noCells = (p: Provider, signedOut: boolean) => (
+    <p className="mp-nobody muted">
+      {signedOut ? 'Sign in, and add its models then.' : 'No model on its list yet.'}{' '}
+      {!p.off_why && (
+        <button type="button" className="btn btn-small" onClick={() => openProvider(p.id)}>
+          Add models
         </button>
-        {onKeepFresh && catalogue && (
-          <label
-            className="muted"
-            title="When KOLONİ starts, a catalogue more than a week old is downloaded again, as Update catalogue does; without the network the old one stays."
-          >
-            <input type="checkbox" checked={catalogue.keep_fresh} onChange={e => void keepFresh(e.target.checked)} />{' '}
-            Keep the catalogue fresh
-          </label>
-        )}
-      </>
+      )}
+    </p>
+  )
+  /** Its Read now, and its Check (said as "not known" on its frame where it failed). */
+  const looks = (p: Provider) => ({
+    onRead: canRead(p, availOf(p.id))
+      ? () =>
+          void busyWith(p.id, async () => {
+            await readNow(p.id)
+            await reads.check(p).catch(() => {})
+          })
+      : undefined,
+    onCheck: () => void busyWith(p.id, () => reads.check(p, true).catch(() => {})),
+  })
+  const frame = (p: Provider) => {
+    const signedOut = stateOf(p, availOf(p.id))[1] === 'not signed in'
+    const read = readingFor(p)
+    const error = [
+      failed?.provider === p.id && `${failed.name} could not be changed: ${failed.text}`,
+      refused?.id === p.id && refused.text,
+    ].find(Boolean)
+    return (
+      <ProviderFrame
+        key={p.id}
+        provider={p}
+        isDefault={p.id === providers[0]?.id}
+        jar={jarOf(p, read)}
+        reading={readingOf(p, read)}
+        readAt={limits[p.id]?.read_at}
+        open={shown.at === 'provider' && current?.id === p.id}
+        signedOut={signedOut}
+        busy={busy.has(p.id)}
+        {...looks(p)}
+        onOpen={at => openProvider(p.id, at === 'setup' ? 'connection' : (at ?? 'models'), at === 'setup')}
+        onSwitch={enabled => void saveOn(p.id, { enabled }, `${p.name} could not be switched`)}
+        error={error}
+      >
+        {p.models.length ? cells(p) : noCells(p, signedOut)}
+      </ProviderFrame>
     )
+  }
 
-  /** Each tier's models in the order they are tried, or why they could not be read. */
-  const tierOrder = () =>
-    onTiers &&
-    onSaveTiers &&
+  const { tiers } = order
+  /** Why agents pass a model over now, as this page last read it; null: they may use it. */
+  const passed = (one: Listed) => {
+    const p = providers.find(other => other.id === one.provider_id)
+    if (!p) return null
+    if (p.enabled === false) return 'provider is off'
+    const own = p.models.find(m => m.name === one.model)
+    if (own?.enabled === false) return 'switched off'
+    const [look, said] = stateOf(p, availOf(p.id))
+    if (look === 'bad' || said === 'no key yet') return said
+    return (own ? own.agents : one.agents) ? null : 'off for agents'
+  }
+  const past = (id: string) => {
+    const p = providers.find(one => one.id === id)
+    const left = p?.step_down_at && jarOf(p, readingFor(p)).left
+    return typeof left === 'number' && p?.step_down_at && 100 - left >= p.step_down_at ? 100 - left : null
+  }
+  const reserve = () =>
+    props.onTiers &&
+    props.onSaveTiers &&
     (typeof tiers === 'string' ? (
-      <p role="alert" className="muted tier-read-failed">
+      <p role="alert" className="muted">
         The tiers could not be read: {tiers}
       </p>
     ) : (
-      <TierSlots tiers={tiers} down={down} onSave={onSaveTiers} onRefused={() => setReread(n => n + 1)} />
+      tiers && (
+        <ReserveOrder
+          tiers={tiers}
+          why={passed}
+          past={past}
+          loose={providers.flatMap(p =>
+            p.models.filter(m => !m.tier).map(m => ({ name: m.name, open: () => openModel(p.id, m.name) })),
+          )}
+          onPlace={(one, tier, at) => void order.place(one, tier, at)}
+          onOpen={one => openModel(one.provider_id, one.model)}
+          error={order.error}
+        >
+          {onFillAll && onSaveFillAll && (
+            <button type="button" className="btn btn-small" onClick={() => show({ at: 'fill' })}>
+              Fill tiers from the catalogue
+            </button>
+          )}
+          {said && <span role="status">{said}</span>}
+        </ReserveOrder>
+      )
     ))
+  const [said, setSaid] = useState<string | null>(null)
 
-  /** The window's head: its state, its name, how it is paid, its switch, and ✕. */
-  const windowHead = () => (
-    <div className="provider-dialog-head">
-      {look && <span className={`state-dot state-${look}`} aria-hidden="true" />}
-      <h3 id="provider-dialog-title">{current ? current.name : 'Add a provider'}</h3>
-      {/* (What its plan has left is on its card: said once.) */}
-      {current && (
-        <span className="muted">
-          {paidOf(current)}
-          {current.id === providers[0]?.id && ' · default'}
-        </span>
-      )}
-      {current && (
-        // Off: nothing new starts on it; its key and settings stay for later. (Its card has the same switch.)
-        <label className="choice" title={OFF_MEANS}>
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
-            aria-label={`${current.name} on`}
-            checked={current.enabled !== false}
-            disabled={!!current.off_why}
-            onChange={e => void switchOn(current.id, e.target.checked)}
-          />
-          <span>{current.enabled === false ? 'off' : 'on'}</span>
-        </label>
-      )}
-      {switchError && switchError.id === current?.id && (
-        <span role="alert" className="muted">
-          {switchError.text}
-        </span>
-      )}
-      <button type="button" className="icon-btn provider-dialog-close" aria-label="Close" onClick={close}>
-        <X size={14} />
-      </button>
-    </div>
+  const readModel = (p: Provider, m: Model) => (
+    <ModelReading
+      key={`${p.id} ${m.name}`}
+      provider={p}
+      model={m}
+      avail={availOf(p.id)}
+      known={known}
+      used={onUsage ? month : null}
+      tiers={typeof tiers === 'string' ? null : tiers}
+      onChange={what => changeModel(p.id, m.name, what)}
+      onMove={by => {
+        const list = (m.tier && typeof tiers !== 'string' && tiers?.[m.tier]) || []
+        const at = list.findIndex(one => one.provider_id === p.id && one.model === m.name)
+        if (m.tier && at >= 0) void order.place(list[at], m.tier, at + by)
+      }}
+      onRemove={() => void remove(p, m.name)}
+      onProvider={() => openProvider(p.id)}
+      onFacts={onFacts}
+      onLately={onLately}
+      onOpenJob={onOpenJob}
+      onPrices={onUsagePage}
+    />
   )
-
-  /** The window of the provider open, or of one being added: its head and its editor. */
-  const providerWindow = () => (
-    <div className="dialog-back">
-      <div
-        ref={dialog}
-        tabIndex={-1}
-        className="provider-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="provider-dialog-title"
-      >
-        {windowHead()}
-        {current?.off_why ? (
-          <RetiredProvider provider={current} onlyOne={providers.length <= 1} onDelete={editing.onDelete} />
-        ) : (
-          <ProviderEditor
-            // (Not drawn anew by a save: a change the Models tab saved leaves what is typed on Connection.)
-            key={creating ? 'new' : current!.id}
-            provider={current}
-            onlyOne={providers.length <= 1}
-            isDefault={!creating && current!.id === providers[0]?.id}
-            avail={current ? full[current.id] : undefined}
-            stale={!!current && fullOf[current.id] !== current.updated_at}
-            onCheck={!current || !onAvailability ? undefined : () => check(current.id, current.updated_at, true)}
-            used={onUsage ? month : null}
-            tab={tab}
-            onTab={setTab}
-            onDirty={setDirty}
-            unkept={unkept}
-            {...editing}
-            onDone={id => {
-              if (id) setTab('connection')
-              setOpened(id ?? null)
-            }}
-          />
-        )}
-        {confirm.shown(() => setOpened(null))}
-      </div>
-    </div>
+  /** Its Check, from its settings: signed in just now, what its first model is good for is the next thing to say. */
+  const checkIn = (p: Provider) => async () => {
+    const out = reads.fullOf(p.id)?.signed_in === false
+    const told = await reads.check(p, true)
+    if (out && told?.signed_in && p.models.length && !dirty.current)
+      show({ at: 'model', provider: p.id, name: p.models[0].name })
+  }
+  const editor = (p: Provider | null, begin?: Way) => (
+    <ProviderEditor
+      // (Not drawn anew by a save: a model changed on its cell leaves what is typed on Connection.)
+      key={p?.id ?? `new ${begin?.kind}`}
+      provider={p}
+      begin={begin}
+      onlyOne={providers.length <= 1}
+      isDefault={!!p && p.id === providers[0]?.id}
+      avail={p ? reads.fullOf(p.id) : undefined}
+      stale={!!p && reads.staleOf(p)}
+      known={known}
+      onCheck={!p || !onAvailability ? undefined : checkIn(p)}
+      onChange={(name, what) => p && changeModel(p.id, name, what)}
+      onOpenModel={name => p && openModel(p.id, name)}
+      tab={shown.at === 'provider' ? shown.tab : 'models'}
+      onTab={tab => p && setChosen({ at: 'provider', provider: p.id, tab })}
+      onDirty={setDirty}
+      unkept={unkept}
+      {...editing}
+      onSave={async (id, values) => {
+        await onSave(id, values)
+        if (values.api_key !== undefined) reads.keySaved(id)
+      }}
+      onDone={id => {
+        dirty.current = false
+        setChosen(id ? { at: 'provider', provider: id, tab: 'connection', setup: true } : null)
+        setMoved(n => n + 1)
+      }}
+    />
   )
+  const readProvider = (p: Provider) => (
+    <>
+      <ProviderHead
+        provider={p}
+        isDefault={p.id === providers[0]?.id}
+        state={stateOf(p, availOf(p.id))}
+        jar={jarOf(p, readingFor(p))}
+        reading={readingOf(p, readingFor(p))}
+        readAt={limits[p.id]?.read_at}
+        onUsagePage={onUsagePage}
+      />
+      {p.off_why ? (
+        <RetiredProvider provider={p} onlyOne={providers.length <= 1} onDelete={editing.onDelete} />
+      ) : (
+        editor(p)
+      )}
+    </>
+  )
+  const readNew = (way?: Way) => (
+    <>
+      {way && (
+        <button type="button" className="link-btn" onClick={() => show({ at: 'new' })}>
+          Other ways
+        </button>
+      )}
+      <h2 id="mp-reading-title" tabIndex={-1}>
+        Add a provider
+      </h2>
+      {way ? editor(null, way) : <AddProvider providers={providers} onWay={way => show({ at: 'new', way })} />}
+    </>
+  )
+  const readFill = () => (
+    <>
+      <h2 id="mp-reading-title" tabIndex={-1}>
+        Fill tiers
+      </h2>
+      <FillTiers
+        providers={props.providers}
+        onFillAll={onFillAll}
+        onSaveFillAll={onSaveFillAll}
+        onClose={saved => {
+          setSaid(saved ?? null)
+          setChosen(null)
+        }}
+      />
+    </>
+  )
+  const reading = () => {
+    if (current && model) return readModel(current, model)
+    if (current) return readProvider(current)
+    return shown.at === 'fill' ? readFill() : readNew(shown.at === 'new' ? shown.way : undefined)
+  }
 
+  const some = providers.some(p => p.models.length > 0)
   return (
-    <div className="paged">
-      {/* (While a provider's window is open, nothing behind it is reached.) */}
-      <div className="models-body" inert={shown}>
-        <div className="page-head">
+    <div className="paged mp-page">
+      <JarColours />
+      <div className="mp-body">
+        <div className="mp-top">
           <h2>Models</h2>
-          <span className="muted">What each provider has left; a click opens its models</span>
-          <div className="page-head-right">
-            {/* The user's own catalogue, where it could not be read: nothing of it counts until it is fixed. */}
-            {catalogue?.local && (
-              <span role="alert" className="muted">
-                {catalogue.local}
-              </span>
-            )}
-            {catalogueStatus()}
-            <FillTiers providers={providers} onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} button />
-          </div>
-        </div>
-        <div className="provider-cards">
-          {providers.map((provider, index) => (
-            <ProviderCard
-              key={provider.id}
-              provider={provider}
-              isDefault={index === 0}
-              state={stateOf(provider, availOf(provider.id))}
-              reading={reading(provider)}
-              open={opened === provider.id}
-              onOpen={() => open(provider.id)}
-              onSwitch={on => void switchOn(provider.id, on)}
-              onRead={
-                // (a CLI not installed has nothing to read it with)
-                onLimits &&
-                provider.enabled !== false &&
-                READ_NOW.includes(provider.kind) &&
-                !provider.base_url &&
-                availOf(provider.id)?.installed !== false
-                  ? () => void readNow(provider.id)
-                  : undefined
-              }
-              onCheck={onAvailability && provider.enabled !== false ? () => void checkNow(provider) : undefined}
-              busy={busy.has(provider.id)}
-              readAt={onLimits ? limits[provider.id]?.read_at : null}
-            />
-          ))}
-          <button type="button" className="provider-card provider-add" onClick={() => open('new')}>
-            <span className="provider-add-name">
-              <Plus size={14} /> Add a provider
-            </span>
-            <span className="muted">A CLI with your subscription, an API key, or a server of your own</span>
+          <button type="button" className="btn" onClick={() => show({ at: 'new' })}>
+            <Plus size={14} /> Add a provider
           </button>
         </div>
-        {switchError && !shown && (
-          <p role="alert" className="muted tier-read-failed">
-            {providers.find(p => p.id === switchError.id)?.name} could not be switched: {switchError.text}
-          </p>
-        )}
-        {tierOrder()}
+        <div className="mp-two">
+          <div className="mp-hive">
+            <div className="mp-lead">
+              <h3>{some ? 'What each model is good at' : 'No model yet'}</h3>
+              <p className="muted">
+                {some
+                  ? 'The Orchestrator reads this and picks who does each job. Your word counts first: write it here, or say it in a chat, like “never give this to haiku again”.'
+                  : 'Add a plan you already pay for, an API key, or a model on this computer. Its models then stand here, and you can say what each is good for.'}
+              </p>
+            </div>
+            {inOrder(providers).map(frame)}
+            {some && (
+              <ul className="mp-key muted">
+                <li>
+                  <span className="mp-key-honey" aria-hidden="true" /> Honey in the jar: what is left of the plan
+                </li>
+                <li>
+                  <span className="mp-key-word" aria-hidden="true" /> Gold edge: it has your word
+                </li>
+              </ul>
+            )}
+            {reserve()}
+            <CatalogueLine {...cat} canUpdate={!!props.onUpdateCatalogue} canKeep={!!props.onKeepFresh} />
+          </div>
+          <aside ref={pane} className="mp-reading" aria-labelledby="mp-reading-title">
+            {confirm.shown()}
+            {reading()}
+          </aside>
+        </div>
       </div>
-      {shown && providerWindow()}
+    </div>
+  )
+}
+
+/** Whether what is left of its plan can be read now: a CLI's, on an account; one not installed has nothing to read it with. */
+const canRead = (p: Provider, avail: Availability | null | undefined) =>
+  p.enabled !== false && READ_NOW.includes(p.kind) && !p.base_url && avail?.installed !== false
+
+/** Whether the reading side stands under the frames (a narrow page), not beside them. */
+const isUnder = (pane: HTMLElement) => pane.offsetLeft === (pane.previousElementSibling as HTMLElement).offsetLeft
+
+/** Where sizes and prices come from, or why updating it failed; Update catalogue, and Keep the catalogue fresh. */
+function CatalogueLine({
+  catalogue,
+  failed,
+  updating,
+  update,
+  keepFresh,
+  canUpdate,
+  canKeep,
+}: ReturnType<typeof useCatalogue> & { canUpdate: boolean; canKeep: boolean }) {
+  return (
+    <div className="mp-foot muted">
+      {/* The user's own catalogue, where it could not be read: nothing of it counts until it is fixed. */}
+      {catalogue?.local && <span role="alert">{catalogue.local}</span>}
+      {canUpdate && (
+        <>
+          <span role={failed ? 'alert' : 'status'}>
+            {failed ??
+              `Sizes and prices: models.dev${catalogue?.updated_at ? `, ${dayOf(catalogue.updated_at)}` : ''}${catalogue ? ` · ${catalogue.providers} services` : ''}`}
+          </span>
+          <button
+            type="button"
+            className="link-btn"
+            disabled={updating}
+            title="Model names, levels, windows and prices come from a copy of models.dev (MIT), the one shipped with KOLONİ until it is updated. This downloads models.dev's list (about 6 MB) and keeps what KOLONİ reads of it."
+            onClick={() => void update()}
+          >
+            {updating ? 'Updating…' : 'Update catalogue'}
+          </button>
+        </>
+      )}
+      {canKeep && catalogue && (
+        <label title="When KOLONİ starts, a catalogue more than a week old is downloaded again, as Update catalogue does; without the network the old one stays.">
+          <input type="checkbox" checked={catalogue.keep_fresh} onChange={e => void keepFresh(e.target.checked)} /> Keep
+          the catalogue fresh
+        </label>
+      )}
     </div>
   )
 }

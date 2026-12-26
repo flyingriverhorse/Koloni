@@ -71,16 +71,15 @@ const handlers = () => ({
   onTest: vi.fn().mockResolvedValue({ ok: true, model_id: 'qwen', tools_supported: true, error: null }),
 })
 
-/** Opens a provider's window by its card, and one of its tabs. */
+/** Opens a provider's settings beside, and one of their tabs. */
 async function open(name: string, tab?: 'Connection' | 'Limits') {
-  await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }))
+  await userEvent.click(screen.getByRole('button', { name: `Settings of ${name}` }))
   if (tab) await userEvent.click(screen.getByRole('tab', { name: tab }))
 }
-const close = () => userEvent.click(screen.getByRole('button', { name: 'Close' }))
 
 test('the first provider is the default and shows its address', async () => {
   render(<ModelsPage providers={[provider({}), claude]} {...handlers()} />)
-  expect(screen.getByRole('button', { name: /Local.*default/ })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Local' })).toHaveTextContent('This computer, default')
   await open('Local', 'Connection')
   expect(screen.getByLabelText('Address')).toHaveValue('http://127.0.0.1:8080/v1')
   expect(screen.queryByLabelText('Path to the command')).not.toBeInTheDocument()
@@ -122,6 +121,7 @@ test('a stored key is never shown; typing replaces it and leaving it empty keeps
 test('a new Claude Code, Codex or Copilot starts Native, or at a session on a model server of your own', async () => {
   render(<ModelsPage providers={[provider({})]} {...handlers()} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   for (const kind of ['copilot_cli', 'claude_cli', 'codex_cli']) {
     await userEvent.selectOptions(screen.getByLabelText('Kind'), kind)
     expect(screen.getByLabelText('How it runs')).toHaveValue('native')
@@ -137,6 +137,7 @@ test('a new provider is created with the fields of its kind', async () => {
   const h = handlers()
   render(<ModelsPage providers={[provider({})]} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   expect(screen.getByRole('button', { name: 'Add provider' })).toBeDisabled()
   await userEvent.type(screen.getByLabelText('Name'), 'Codex')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'codex_cli')
@@ -343,7 +344,6 @@ test('any provider but the first can be made the default', async () => {
   render(<ModelsPage providers={[provider({}), claude]} {...h} />)
   await open('Local', 'Connection')
   expect(screen.queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument()
-  await close()
   await open('Claude Code', 'Connection')
   await userEvent.click(screen.getByRole('button', { name: 'Make default' }))
   expect(h.onMakeDefault).toHaveBeenCalledWith('p2')
@@ -374,10 +374,8 @@ test('each way of running says what it does: Copilot in a home of its own, a sig
   render(<ModelsPage providers={[{ ...claude, mode: 'native' }, copilot, codex]} {...handlers()} />)
   await open('Claude Code', 'Connection')
   expect(screen.getByRole('note')).toHaveTextContent(/^Native: Claude Code works with its own file and shell tools/)
-  await close()
   await open('Copilot', 'Connection')
   expect(screen.getByText(/^Runs the copilot command on this machine, with a home of its own/)).toBeInTheDocument()
-  await close()
   await open('Codex', 'Connection')
   expect(
     screen.getByText(/^Runs the codex command on this machine with this provider's own sign-in/),
@@ -407,7 +405,7 @@ test('a Qoder provider from before says why it stays off and can only be deleted
   const qoder = provider({ id: 'p4', name: 'Qoder', kind: 'qoder_cli', base_url: null, enabled: false, off_why: why })
   render(<ModelsPage providers={[qoder, provider({})]} {...h} />)
   expect(screen.getByRole('switch', { name: 'Qoder on' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: /^Qoder/ })).toHaveTextContent('no longer supported')
+  expect(screen.getByRole('region', { name: 'Qoder' })).toHaveTextContent(why)
   await open('Qoder')
   expect(screen.getByRole('note')).toHaveTextContent(why)
   expect(screen.queryByLabelText('Path to the command')).not.toBeInTheDocument()
@@ -416,8 +414,8 @@ test('a Qoder provider from before says why it stays off and can only be deleted
   )
   await userEvent.click(screen.getByRole('button', { name: 'Delete provider' }))
   expect(h.onDelete).toHaveBeenCalledWith('p4')
-  await close()
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   expect(screen.queryByRole('option', { name: /Qoder/ })).not.toBeInTheDocument()
 })
 
@@ -439,7 +437,7 @@ test('a Codex saved step by step shows, and is saved, as a session', async () =>
   const h = handlers()
   const step = provider({ id: 'p7', name: 'Codex steps', kind: 'codex_cli', base_url: null, mode: 'step' })
   render(<ModelsPage providers={[step, provider({})]} {...h} />)
-  expect(screen.getByRole('button', { name: /^Codex steps/ })).not.toHaveTextContent('Experimental')
+  expect(screen.getByRole('region', { name: 'Codex steps' })).not.toHaveTextContent('Experimental')
   await open('Codex steps', 'Connection')
   expect(screen.getByLabelText('How it runs')).toHaveValue('session')
   await userEvent.type(screen.getByLabelText('Path to the command'), 'x')
@@ -447,18 +445,18 @@ test('a Codex saved step by step shows, and is saved, as a session', async () =>
   expect(h.onSave).toHaveBeenCalledWith('p7', expect.objectContaining({ mode: 'session' }))
 })
 
-test('agy, already set up, keeps its card tagged Experimental; a Native Copilot has no such tag', () => {
+test('agy, already set up, keeps its frame tagged Experimental; a Native Copilot has no such tag', () => {
   const agy = provider({ id: 'p6', name: 'agy', kind: 'agy_cli', base_url: null, mode: 'reads' })
   const codex = provider({ id: 'p8', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'session' })
   const native = provider({ id: 'p9', name: 'Copilot native', kind: 'copilot_cli', base_url: null, mode: 'native' })
   const claude = provider({ id: 'p10', name: 'Claude native', kind: 'claude_cli', base_url: null, mode: 'native' })
   render(<ModelsPage providers={[provider({}), agy, codex, native, claude]} {...handlers()} />)
-  const card = (name: RegExp) => screen.getByRole('button', { name })
-  expect(card(/^agy/)).toHaveTextContent('Experimental')
-  expect(card(/^Copilot native/)).not.toHaveTextContent('Experimental')
-  expect(card(/^Claude native/)).not.toHaveTextContent('Experimental')
-  expect(card(/^Codex/)).not.toHaveTextContent('Experimental')
-  expect(card(/^Local/)).not.toHaveTextContent('Experimental')
+  const card = (name: string) => screen.getByRole('region', { name })
+  expect(card('agy')).toHaveTextContent('Experimental')
+  expect(card('Copilot native')).not.toHaveTextContent('Experimental')
+  expect(card('Claude native')).not.toHaveTextContent('Experimental')
+  expect(card('Codex')).not.toHaveTextContent('Experimental')
+  expect(card('Local')).not.toHaveTextContent('Experimental')
 })
 
 test('Copilot’s Native is always in How it runs, a usual and recommended way; a saved one keeps its own', async () => {
@@ -489,15 +487,24 @@ test('Codex can run natively, on its own sandbox and review: the page says plain
 
 /**
  * The Models page on the store, with a server that answers each save when the test says (the add's came late on CI,
- * 28a) - with an error's words, or by taking the list it was sent.
+ * 28a) - with an error's words, or by taking what it was sent.
  */
 async function onSlowServer() {
-  const server = { held: provider({}), sent: [] as unknown[], answers: [] as ((failed?: string) => void)[] }
-  const patch = vi.spyOn(client, 'patch').mockImplementation(async (_path, body) => {
-    server.sent.push((body as Pick<Provider, 'models'>).models)
+  const old = { name: 'old', note: null, tier: null, agents: true }
+  const server = {
+    held: provider({ for_agents: true, models: [old] }),
+    sent: [] as [string, unknown][],
+    answers: [] as ((failed?: string) => void)[],
+  }
+  const patch = vi.spyOn(client, 'patch').mockImplementation(async (path, body) => {
+    server.sent.push([path, body])
     const failed = await new Promise<string | undefined>(go => server.answers.push(go))
     if (failed) throw new Error(failed)
-    server.held = { ...server.held, ...(body as Pick<Provider, 'models'>), updated_at: `t${server.sent.length}` }
+    const one = body as Provider['models'][number]
+    const models = path.endsWith('/model')
+      ? server.held.models.map(m => (m.name === one.name ? { ...m, ...one } : m))
+      : (body as Pick<Provider, 'models'>).models
+    server.held = { ...server.held, models, updated_at: `t${server.sent.length}` }
     return server.held as never
   })
   const get = vi
@@ -516,40 +523,52 @@ async function onSlowServer() {
         providers={useApp(state => state.providers)}
         {...handlers()}
         onSave={useApp.getState().saveProvider}
+        onModel={useApp.getState().saveModel}
       />
     )
   }
   render(<Live />)
-  await open('Local')
-  await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
-  await userEvent.type(screen.getByLabelText('New model’s name'), 'fresh{Enter}')
-  await userEvent.selectOptions(screen.getByLabelText('Tier of fresh'), 'fast')
-  expect(server.sent).toHaveLength(1) // (the tier's save waits while the add's is not answered)
   return server
 }
 
-test('a model added and its tier picked at once: the tier’s save waits for the add’s answer, and neither is lost', async () => {
+test('a model added and one of the others changed at once: the second save waits for the first’s answer, and neither is lost', async () => {
   const server = await onSlowServer()
+  await open('Local')
+  await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
+  await userEvent.type(screen.getByLabelText('New model’s name'), 'fresh{Enter}')
+  await userEvent.selectOptions(screen.getByLabelText('Tier of old'), 'fast')
+  expect(server.sent).toEqual([
+    ['/providers/p1', { models: [expect.anything(), expect.objectContaining({ name: 'fresh' })] }],
+  ])
+  // (shown as chosen while it waits)
+  expect(screen.getByLabelText('Tier of old')).toHaveValue('fast')
   server.answers[0]()
-  // The add's answer is on the page; the tier's save is sent only now, and the tier is not drawn back meanwhile.
+  // The change is of its own model alone: the list it is of is not sent again.
   await waitFor(() => expect(server.sent).toHaveLength(2))
-  expect(server.sent.at(-1)).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
-  expect(screen.getByLabelText('Tier of fresh')).toHaveValue('fast')
+  expect(server.sent[1]).toEqual(['/providers/p1/model', { name: 'old', tier: 'fast' }])
+  expect(screen.getByLabelText('Tier of old')).toHaveValue('fast')
   server.answers[1]()
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('fresh: fast.'))
-  expect(server.held.models).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
-  expect(screen.getByLabelText('Tier of fresh')).toHaveValue('fast')
+  expect(await screen.findByLabelText('Tier of fresh')).toHaveValue('')
+  await waitFor(() =>
+    expect(server.held.models.map(m => [m.name, m.tier ?? null])).toEqual([
+      ['old', 'fast'],
+      ['fresh', null],
+    ]),
+  )
+  expect(screen.getByLabelText('Tier of old')).toHaveValue('fast')
 })
 
-test('an add that failed and the tier saved after it: both are on the server, and no error stays', async () => {
+test('an add that failed says why, its name there to add again; a change beside it is saved', async () => {
   const server = await onSlowServer()
+  await open('Local')
+  await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
+  await userEvent.type(screen.getByLabelText('New model’s name'), 'fresh{Enter}')
+  await userEvent.selectOptions(screen.getByLabelText('Tier of old'), 'fast')
   server.answers[0]('The server is busy.')
   expect(await screen.findByText('The server is busy.')).toBeInTheDocument()
-  // (the tier's save, built after the add, sends the whole list: the add with it)
+  expect(screen.getByLabelText('New model’s name')).toHaveValue('fresh')
   await waitFor(() => expect(server.sent).toHaveLength(2))
   server.answers[1]()
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('fresh: fast.'))
-  expect(screen.queryByText('The server is busy.')).not.toBeInTheDocument()
-  expect(server.held.models).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
-  expect(screen.getByLabelText('Tier of fresh')).toHaveValue('fast')
+  await waitFor(() => expect(server.held.models).toEqual([expect.objectContaining({ name: 'old', tier: 'fast' })]))
+  expect(screen.getByLabelText('Tier of old')).toHaveValue('fast')
 })

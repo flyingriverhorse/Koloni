@@ -738,7 +738,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   }
   await visit([
     ['Agents', 'paged', 'Agents'],
-    ['Models', 'paged', 'Models'],
+    ['Models', 'paged mp-page', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
     ['Usage', 'memory-page usage-page', 'Usage'],
@@ -755,7 +755,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   const noFolder = (page: string) => `This chat has no folder - pick one with the folder button to use the ${page}.`
   await visit([
     ['Agents', 'paged', 'Agents'],
-    ['Models', 'paged', 'Models'],
+    ['Models', 'paged mp-page', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
     ['Usage', 'memory-page usage-page', 'Usage'],

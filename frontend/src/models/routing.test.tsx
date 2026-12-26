@@ -50,27 +50,22 @@ const options = (select: HTMLElement) =>
     .map(option => option.textContent)
 
 test('Copilot’s fusion on your GitHub account takes a routing on its row, Fast too, saved at once; an auto typed by hand none', async () => {
-  const onSave = vi.fn(async () => {})
-  render(<ModelsPage providers={[github()]} {...handlers} onSave={onSave} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Copilot/ }))
-  const dialog = screen.getByRole('dialog', { name: 'Copilot' })
-  // (M1: fusion is its one routed row - Fusion Standard is Auto's balance)
-  expect(within(dialog).queryByLabelText('Routing of auto')).not.toBeInTheDocument()
+  const onModel = vi.fn(async () => {})
+  render(<ModelsPage providers={[github()]} {...handlers} onSave={vi.fn(async () => {})} onModel={onModel} />)
+  // (M1: fusion is its one routed model - Fusion Standard is Auto's balance)
+  await userEvent.click(screen.getByRole('button', { name: 'auto' }))
+  expect(screen.queryByLabelText('Routing of auto')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'fusion' }))
+  const dialog = screen.getByRole('complementary', { name: 'fusion' })
   const fusion = within(dialog).getByLabelText('Routing of fusion')
   // (Before its account was asked: every routing the package knows, and Auto's hidden Fast.)
   expect(options(fusion)).toEqual(['Default', 'Standard', 'High', 'Max', 'Fast'])
   expect(fusion).toHaveValue('high')
   expect(fusion).toHaveAttribute('title', expect.stringMatching(/they cost more/))
-  expect(within(dialog).queryByLabelText('Routing of gpt-x')).not.toBeInTheDocument()
   await userEvent.selectOptions(fusion, 'fast')
-  expect(onSave).toHaveBeenLastCalledWith('gh', {
-    models: [
-      { name: 'auto', tier: 'fast', agents: true },
-      { name: 'fusion', tier: null, agents: true, routing: 'fast' },
-      { name: 'gpt-x', tier: 'strongest', agents: true },
-    ],
-  })
-  expect(await within(dialog).findByText('fusion: fast routing.')).toBeInTheDocument()
+  expect(onModel).toHaveBeenLastCalledWith('gh', { name: 'fusion', routing: 'fast' })
+  await userEvent.click(screen.getByRole('button', { name: 'gpt-x' }))
+  expect(screen.queryByLabelText('Routing of gpt-x')).not.toBeInTheDocument()
 })
 
 test('a Copilot on a model server of your own has no routing', async () => {
@@ -81,9 +76,9 @@ test('a Copilot on a model server of your own has no routing', async () => {
       onSave={vi.fn(async () => {})}
     />,
   )
-  await userEvent.click(screen.getByRole('button', { name: /^Copilot/ }))
-  expect(screen.getByText('auto')).toBeInTheDocument()
-  expect(screen.queryByLabelText('Routing of auto')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'fusion' }))
+  expect(screen.getByRole('complementary', { name: 'fusion' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Routing of fusion')).not.toBeInTheDocument()
 })
 
 test('the chat’s model panel shows Copilot’s routing and saves it on its Models row; none for another model', async () => {
@@ -155,9 +150,8 @@ test('once its account was asked, a routing offers only its tiers, by its names;
   // As the page opens the providers are read again as kept - what the account offered when last asked: no account is
   // asked (F417), so no row is switched by a look.
   expect(onProviders).toHaveBeenCalledWith()
-  await userEvent.click(screen.getByRole('button', { name: /^Copilot/ }))
-  const dialog = screen.getByRole('dialog', { name: 'Copilot' })
-  expect(within(dialog).queryByLabelText('Routing of auto')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'fusion' }))
+  const dialog = screen.getByRole('complementary', { name: 'fusion' })
   const fusion = within(dialog).getByLabelText('Routing of fusion')
   // (Fusion's from every tier with a Fusion routing, as the server reads them: balance's Standard is on; and the
   // account's own `fast`, on though not in Copilot's picker, as its Fast.)
@@ -172,8 +166,8 @@ test('once its account was asked, a routing offers only its tiers, by its names;
 test('a window open on Copilot shows the rows its account switched once the provider is read again', async () => {
   const props = { ...handlers, onSave: vi.fn(async () => {}), picked: 'gh' }
   const { rerender } = render(<ModelsPage providers={[github()]} {...props} />)
-  const dialog = screen.getByRole('dialog', { name: 'Copilot' })
-  expect(within(dialog).queryByText('off')).not.toBeInTheDocument()
+  const dialog = screen.getByRole('complementary', { name: 'Copilot' })
+  expect(within(dialog).queryByText('not on your plan')).not.toBeInTheDocument()
   // (As GET /providers gives it back after the plan meter's reading: gpt-x switched off with why, the provider marked changed.)
   const why = 'not on your Copilot plan now: Copilot’s own list does not offer it'
   const switched = github({
@@ -231,7 +225,7 @@ test('a fill of a Copilot account that lists no models proposes only what it off
   expect(onFill).toHaveBeenCalledWith('gh')
   expect(screen.getByText(note)).toHaveAttribute('role', 'note')
   expect(screen.getByText(/not saved yet/)).toBeInTheDocument()
-  expect(screen.getByLabelText('Routing of fusion')).toBeInTheDocument()
+  expect(screen.getByLabelText('Tier of fusion')).toHaveValue('fast')
 })
 
 test('fusion picks its own level, as auto does', () => {
@@ -358,13 +352,13 @@ test('the Models page says it beside fusion’s routing too, until a tier is pic
           updated_at: routing ? '2026-12-10T21:00:00Z' : '2026-11-21T10:00:00Z',
         }),
       ]}
-      picked="gh"
+      picked="model:gh:fusion"
       {...handlers}
       onSave={vi.fn(async () => {})}
     />
   )
   const { rerender } = render(page(null))
-  const dialog = screen.getByRole('dialog', { name: 'Copilot' })
+  const dialog = screen.getByRole('complementary', { name: 'fusion' })
   expect(within(dialog).getByText('Pick a tier: your plan has no Fusion Standard.')).toBeInTheDocument()
   rerender(page('high'))
   expect(within(dialog).queryByText(/Pick a tier/)).not.toBeInTheDocument()

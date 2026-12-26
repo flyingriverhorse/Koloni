@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import { TIERS, type FillAll, type FilledProvider, type Provider, type Tier } from '../api/types'
 
@@ -8,22 +8,22 @@ interface Props {
   onFillAll?: () => Promise<FillAll>
   /** What was shown, as the user left it, saved in one go. Throws ApiError. */
   onSaveFillAll?: (providers: FilledProvider[]) => Promise<void>
-  /** The Models page's way (81a): no box, a button that is always there, and the preview in a window. */
-  button?: boolean
+  /** The Models page's way: the preview at once, in its reading side; `onClose` once it is saved (with what that says) or
+   *  left. */
+  onClose?: (saved?: string) => void
 }
 
 /** Providers there are, and none of their models has a tier. */
 const noTier = (providers: Provider[]) => providers.length > 0 && !providers.some(p => p.models.some(m => m.tier))
 
-/** The preview stands open in its window: as a button, with something shown, and not while it saves. */
-const inWindow = (asButton: boolean, shown: FillAll | null, busy: boolean) => asButton && shown !== null && !busy
+const SAVED = 'The tiers are saved: each role now runs on the first model of its tier that may be picked for it.'
 
 /**
  * While no model has a tier every role runs on the conversation's model: a line says so at the top
  * of Agents, and its link opens one preview of every provider's tiers from the catalogue. Nothing changes
  * before Save.
  */
-export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButton = false }: Props) {
+export function FillTiers({ providers, onFillAll, onSaveFillAll, onClose }: Props) {
   const [shown, setShown] = useState<FillAll | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -41,21 +41,27 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
     target.focus()
     focus.current = null
   })
-  // In its window, Esc leaves it wherever the focus is (not while it saves).
-  const open = inWindow(asButton, shown, busy)
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      focus.current = 'box'
-      setShown(null)
+  const propose = useCallback(async () => {
+    if (!onFillAll) return
+    setBusy(true)
+    setError(null)
+    try {
+      const told = await onFillAll()
+      focus.current = 'preview'
+      setShown(told)
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [onFillAll])
+  const panel = onClose !== undefined
+  useEffect(() => {
+    if (panel) void propose()
+  }, [panel, propose])
   const none = noTier(providers)
   if (!onFillAll || !onSaveFillAll) return null
-  if (!shown && !none && !asButton)
+  if (!shown && !none && !panel)
     return saved ? (
       <p ref={said} role="status" tabIndex={-1} className="muted provider-note fill-tiers">
         {saved}
@@ -98,36 +104,22 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
   )
 
   const opener = () => (
-    <button
-      ref={button}
-      type="button"
-      className={asButton ? 'btn btn-small' : 'link-btn'}
-      disabled={busy}
-      onClick={() =>
-        void act(async () => {
-          const told = await onFillAll()
-          focus.current = 'preview'
-          setShown(told)
-        })
-      }
-    >
-      {asButton ? 'Fill tiers' : 'Fill the tiers'}
+    <button ref={button} type="button" className="link-btn" disabled={busy} onClick={() => void propose()}>
+      Fill the tiers
     </button>
   )
-  /** With no preview open: the button alone (and what Save said, read out) - or, in the box, the line that no model has a tier. */
+  /** With no preview open: in the reading side, that it is being proposed (or why it could not be); in the box, the line
+   *  that no model has a tier. */
   const closed = () =>
-    asButton ? (
-      <>
-        {opener()}
-        {saved && (
-          <span role="status" className="visually-hidden">
-            {saved}
-          </span>
-        )}
-        {alert}
-      </>
+    onClose ? (
+      <section className="fill-tiers" aria-label="Tiers from the catalogue">
+        {alert ?? <p className="muted">Reading the catalogue…</p>}
+        <button type="button" className="btn" onClick={() => onClose()}>
+          Cancel
+        </button>
+      </section>
     ) : (
-      // One calm line (spec 81: no strip), as the Models page says its empty slots.
+      // One calm line (spec 81: no strip).
       <section className="muted provider-note fill-tiers" aria-label="No model has a tier">
         <span>
           No model has a tier yet, so the Orchestrator cannot pick one: every role runs on the conversation’s model.
@@ -137,9 +129,9 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
       </section>
     )
   if (!shown) return closed()
-  const preview = (shown: FillAll) => (
+  return (
     <section
-      className={`fill-tiers fill-tiers-open${asButton ? ' fill-tiers-window' : ''}`}
+      className={`fill-tiers fill-tiers-open${panel ? ' fill-tiers-panel' : ''}`}
       aria-labelledby="fill-tiers-heading"
     >
       <h3 id="fill-tiers-heading" ref={heading} tabIndex={-1}>
@@ -214,11 +206,10 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
           onClick={() =>
             void act(async () => {
               await onSaveFillAll(shown.providers)
-              focus.current = asButton ? 'box' : 'saved'
+              if (onClose) return onClose(SAVED)
+              focus.current = 'saved'
               setShown(null)
-              setSaved(
-                'The tiers are saved: each role now runs on the first model of its tier that may be picked for it.',
-              )
+              setSaved(SAVED)
             })
           }
         >
@@ -229,6 +220,7 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
           className="btn"
           disabled={busy}
           onClick={() => {
+            if (onClose) return onClose()
             focus.current = 'box'
             setShown(null)
           }}
@@ -237,14 +229,5 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
         </button>
       </div>
     </section>
-  )
-  return asButton ? (
-    <div className="dialog-back">
-      <div className="provider-dialog" role="dialog" aria-modal="true" aria-labelledby="fill-tiers-heading">
-        {preview(shown)}
-      </div>
-    </div>
-  ) : (
-    preview(shown)
   )
 }
