@@ -119,6 +119,7 @@ How to write an entry (every release looks the same):
 - **Work**: a row under **At work now** and **Finished** says what the job was: the short name the Orchestrator gave it ("Add titleCase with a test"), which also stands on the agent's box on the Canvas and on its line in the chat. Before, it was the first line of the agent's brief, often only a folder's path. The Orchestrator's own row says what you asked, beside the chat's name ([docs](docs/use/ready.md)).
 - **Chat**: the line under an answer that says what is in the project ("In the project: cart.py: +12 −3 in all") counts a file whole where an agent's branch was merged and the Orchestrator then changed the same file. It gave only the last change before.
 - **Agents**: an agent and the Orchestrator are told that your uncommitted work, which the agent's branch begins with, is yours and no leak, and the branch's first commit says it too. Before, an Orchestrator could have it removed there, and it then went from your folder too, or told you that putting the branch in commits it. ([docs](docs/use/workspace.md#what-the-branch-starts-from)).
+- **Models**: in a discussion, Claude Sonnet 5.6 with an API key shows when it is thinking, as Sonnet 5.5 does. KOLONİ took it for the older Sonnet 5.
 
 ### Security
 
