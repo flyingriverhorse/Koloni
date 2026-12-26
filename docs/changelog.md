@@ -32,6 +32,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: **Spec and plan** shows you the design before you say yes. The Orchestrator asks what is open, one question at a time with what it recommends; then the design comes on the card a plan has, **Approve this design?**, with its steps as checkboxes. Write "also add a sound" while it waits, and the card comes again. Before, it wrote files and told you where they were ([docs](use/plan-first.md#spec-and-plan)).
 - **Chat**: what you approve is kept in the project. KOLONİ writes the plan to `.koloni/plans/`, or the design to `.koloni/specs/`, as you approved it, with its steps to tick off; nothing before you approve, and nothing if you reject. The chat says where it is ([docs](use/plan-first.md#the-document)).
 - **Chat**: `/plan` and `/spec` take a job. `/plan add a CSV export` gets a plan for that job alone, and the chat's choice stays as it was; `/spec add a CSV export` turns **Spec and plan** on and starts. Before, such words went as a plain message ([docs](use/plan-first.md)).
+- **Chat**: for a request that leaves open what should come out, such as "clean this up", the Orchestrator begins with a sentence or two on how it understood it and goes on without waiting, so you can put it right while it works ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 
 ### Changed
 
@@ -156,6 +157,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an agent no longer writes a whole file over what others added to it. Seen live: an Orchestrator read a file in one answer, two other chats added to it, and its next answer wrote the file from memory; their functions and tests were gone and nothing said so. Now `write_file` over a file the agent has not read to its end in this answer is refused, with the word to read it first, or to change it with `edit_file`, which is as before. A new or empty file is written at once. So to replace a file whole, one with secrets such as `.env` too, its model reads it first. A CLI's own write tools (**Native**) are not changed by this.
 - **Chat**: **Reject** on a plan or a design reaches the Orchestrator. The chat's next answer is told that you turned it down, and your reason in your own words, on every model and CLI. Before, the reason was only kept on the card: "show it again with that fixed" brought the same plan. A key in the reason is hidden.
 - **Agents**: the findings of an agent whose role you named "Orchestrator" can be handed to another agent by that name. Before, the name was read as the chat's own Orchestrator there.
+- **Agents**: an agent's report reaches the Orchestrator whole. Where it wrote the report and kept a sentence for the next chats in the same step, only its last small remark ("I changed no files") went on, and the work was done again.
+- **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 
 ### Security
 

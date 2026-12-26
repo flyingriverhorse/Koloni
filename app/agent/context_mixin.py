@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, folders_of
-from app.agent.ctx import Ctx
+from app.agent.ctx import Ctx, ran_on
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
     _ById,
@@ -1790,7 +1790,7 @@ class ContextMixin:
                     **({"files": parts} if parts else {}),
                 }
             )
-        elif content:
+        elif content and not (row.role == "assistant" and ran_on(messages, content)):
             messages.append(
                 {
                     "role": row.role,

@@ -161,6 +161,7 @@ def test_codexs_words_between_its_steps_are_shown_where_it_said_them(
         [
             {"say": "I take it you want it clearer.", "phase": "commentary", "deltas": True},
             {"run": "python hello.py", "output": "hi\n"},
+            {"say": "A helper's own aside.", "phase": "commentary", "thread": "its-agents"},
             {"say": "It runs; I sum up.", "phase": "commentary"},
             {"say": "Done.", "phase": "final_answer", "deltas": True},
         ]
@@ -221,6 +222,48 @@ def test_a_codex_sub_agents_report_is_its_answer_alone(
     assert "I will read it first." in [
         m["content"] for m in snap["messages"] if m["agent_id"] == coder["id"]
     ]
+
+
+def test_a_report_a_cli_wrote_right_before_it_kept_a_sentence_is_the_report(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider, _ = native_app(
+        [
+            {"say": "It prints hi."},
+            {"koloni": "remember", "args": {"text": "hello.py prints hi.", "about": "hello.py"}},
+            {"say": "I changed no files."},
+        ],
+        default_steps=[spawn("Coder", "What does it print?"), text("It prints hi.")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    assert snap["agents"][1]["report"] == "It prints hi.\n\nI changed no files."
+
+
+def test_a_model_that_takes_over_reads_commentary_and_answer_as_one_answer(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # Some models' templates refuse two messages of the assistant in a row.
+    client, provider, default = native_app(
+        [
+            {"say": "I sum up.", "phase": "commentary"},
+            {"say": "Done.", "phase": "final_answer"},
+        ],
+        default_steps=[text("Yes.")],
+    )
+    cid, run_id = start(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": None})
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "sure?"}).json()["run"]
+    snap = wait_run(client, cid, run["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    sent = [m for m in default.calls[0] if m["role"] == "assistant"]
+    assert [m["content"] for m in sent] == ["I sum up.\n\nDone."]
 
 
 def test_what_codex_does_is_on_record_and_its_account_is_nowhere(

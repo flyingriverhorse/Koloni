@@ -1732,6 +1732,11 @@ class CodexNativeClient(CliStepClient):
                                     (busy.add if event["on"] else busy.discard)(event["id"])
                                 else:
                                     one = event["item"]
+                                    if (
+                                        one.get("phase") == "commentary"
+                                        and params.get("threadId") != thread_id
+                                    ):
+                                        continue  # (one of its own agents', as Claude Code's)
                                     said = await self._heard(
                                         event["type"], one, said, busy, on_text, on_item
                                     )

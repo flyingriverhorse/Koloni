@@ -35,6 +35,16 @@ TERMINAL = frozenset({"completed", "failed", "cancelled", "interrupted"})
 FLUSH_SECONDS = 0.5
 
 
+def ran_on(messages: list[dict], content: str) -> bool:
+    """Whether an agent's words went on the end of its own right before them, with no call between
+    (`Commentary`, then the answer): some models' templates refuse two of its messages in a row."""
+    last = messages[-1] if messages else {}
+    if last.get("role") != "assistant" or last.get("tool_calls") or "blocks" in last:
+        return False
+    last["content"] += f"\n\n{content}"
+    return True
+
+
 def joined(content: str, text: str) -> str:
     """A streamed answer with its next piece: `content` and `text` put together.
     An emoji's surrogate pair a model split between two pieces (its high half last in one, its
