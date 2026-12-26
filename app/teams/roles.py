@@ -626,10 +626,16 @@ ORCHESTRATOR = "Orchestrator"
 def title_of(role_name: str) -> str:
     """A role's name in sentences and on screen.
     The Lead role is the Orchestrator, any other its name as `shown_name` gives it. Its name on
-    record and in the API stays "Lead"; an agent may name it by either (`named_role`).
+    record and in the API stays "Lead"; an agent, told it by its title alone, may name it by either
+    (`named_role`, `on_record_as`).
     shortcut: a role of the user's own named "Orchestrator" reads as the Lead does, and is the
     one meant by it; refuse that name in `check_name` if a user is seen to make one."""
     return ORCHESTRATOR if role_name == LEAD else shown_name(role_name)
+
+
+def on_record_as(name: str) -> str:
+    """The name on record of an agent named by an agent: the top agent's title is "Lead" there."""
+    return LEAD if name.casefold() == ORCHESTRATOR.casefold() else name
 
 
 def check_name(name: object, keep: str = "") -> str:

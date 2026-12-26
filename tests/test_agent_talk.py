@@ -157,7 +157,10 @@ def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):
     assert [m["role"] for m in again] == ["system", "user", "assistant", "user"]
     assert again[1]["content"] == "Add a notes file"
     assert again[2]["content"] == "Nothing written yet."
-    assert again[3]["content"] == "Message from Lead (the agent you work for):\n\nNow write new.txt"
+    assert (
+        again[3]["content"]
+        == "Message from Orchestrator (the agent you work for):\n\nNow write new.txt"
+    )
     assert "write_file" in names(model.tool_args[3])
 
     lead, coder = snap["agents"]
@@ -188,7 +191,7 @@ def test_the_tool_lists_who_can_be_reached_and_is_absent_when_nobody_can(
     assert "- Coder (Coder role): it has finished" in described
     # The Coder, while it works, can write to the Lead that waits for it: a note for its next step.
     assert (
-        "- Lead (Lead role): it is at work"
+        "- Orchestrator (Orchestrator role): it is at work"
         in tool_named(model.tool_args[1], "message_agent")["description"]
     )
 
@@ -240,7 +243,7 @@ def test_a_child_messages_its_waiting_parent_who_acts_on_it_in_its_own_work(
     snap = wait_run(client, cid, run_id)
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
     told = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert all(one.startswith("noted: Lead is at work") for one in told), told
+    assert all(one.startswith("noted: Orchestrator is at work") for one in told), told
     # (its next step, once its call returned: both messages, in order - no turn of its between)
     after = json.dumps(model.calls_of["Lead"][1])
     assert after.index(first) < after.index(second)
@@ -303,7 +306,7 @@ def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_d
     snap = wait_run(client, cid, run_id)
     described = tool_named(model.tool_args[3], "message_agent")["description"]
     assert "- Coder (Coder role): it has finished: in one reply" in described
-    assert "- Lead (Lead role): it is at work" in described
+    assert "- Orchestrator (Orchestrator role): it is at work" in described
     assert names(model.tool_args[4]) == [*READ, "remember", "recall"]
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
     coder = snap["agents"][1]

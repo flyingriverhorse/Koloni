@@ -45,6 +45,7 @@ from app.teams.roles import (
     effective_tools,
     list_roles,
     named_role,
+    on_record_as,
     title_of,
 )
 from app.teams.team import Would, would_run
@@ -87,7 +88,7 @@ class DiscussionsMixin:
                     (
                         p.round,
                         p.kind,
-                        names.get(p.agent_id, "You") if p.agent_id else "You",
+                        title_of(names.get(p.agent_id, "You")) if p.agent_id else "You",
                         p.content,
                     )
                     for p in posts
@@ -99,7 +100,7 @@ class DiscussionsMixin:
         """What a speaker reads when its turn comes: the topic and all that was said."""
         talk, members, said = self._posts(ctx.discussion or "")
         others = [
-            self._ctxs[agent_id].name
+            title_of(self._ctxs[agent_id].name)
             for agent_id in members
             if agent_id != ctx.agent_id and agent_id in self._ctxs
         ]
@@ -196,7 +197,7 @@ class DiscussionsMixin:
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
             # Every invitation is checked before anything is opened or written down.
             plans: list[tuple] = []
-            for name in invited:
+            for name in map(on_record_as, invited):
                 if name.casefold() == ctx.name.casefold():
                     raise ToolError("leave yourself out of `with`: you take part yourself")
                 known = here.get(name.casefold())
@@ -340,7 +341,7 @@ class DiscussionsMixin:
         """`_discuss`: the role a new member is invited in - one there is, and may be opened."""
         role = named_role(session, name)
         if role is None:
-            agents = ", ".join(c.name for c in here.values() if c is not ctx)
+            agents = ", ".join(title_of(c.name) for c in here.values() if c is not ctx)
             raise ToolError(
                 f"{name} is neither an agent of this turn nor a role. "
                 f"Agents: {agents or 'none yet'}. Roles: {role_names}."

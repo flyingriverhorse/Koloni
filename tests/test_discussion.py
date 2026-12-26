@@ -124,7 +124,7 @@ def test_three_agents_talk_in_rounds_and_each_sees_what_was_said(
     # each speaker was given the topic and everything said before it, and only reading tools
     first = prompt_of(model.calls_of["Coder"][1])
     assert "How should we fix the greeting?" in first and "(nothing yet)" in first
-    assert "Reviewer, Lead" in first  # who it is talking with
+    assert "Reviewer, Orchestrator" in first  # who it is talking with
     second = prompt_of(model.calls_of["Reviewer"][1])
     assert "Coder: Change the string." in second and "It is your turn" in second
     third = prompt_of(model.calls_of["Lead"][2])
@@ -144,7 +144,10 @@ def test_three_agents_talk_in_rounds_and_each_sees_what_was_said(
     # the one who opened it gets the whole of it back, and goes on with its work
     back = [m for m in model.calls_of["Lead"][-1] if m["role"] == "tool"][-1]["content"]
     assert back.startswith("The discussion ended: nobody had anything to add.")
-    assert "Round 1\nCoder: Change the string." in back and "Lead: I say: keep it short." in back
+    assert (
+        "Round 1\nCoder: Change the string." in back
+        and "Orchestrator: I say: keep it short." in back
+    )
     assert set(statuses(snap).values()) == {"completed"}
     assert snap["runs"][0]["status"] == "completed"
 
@@ -183,9 +186,9 @@ def test_what_was_said_stays_out_of_the_chat_and_in_each_members_memory(
     roles = [m["role"] for m in later]
     assert roles == ["system", "user", "assistant", "user", "user"]
     assert later[3]["content"].startswith(
-        'Message from Lead (the agent you work for):\n\nThe discussion "Tabs or spaces?" ended'
+        'Message from Orchestrator (the agent you work for):\n\nThe discussion "Tabs or spaces?" ended'
     )
-    assert "Coder: Tabs.\n\nReviewer: Spaces.\n\nLead: Spaces." in later[3]["content"]
+    assert "Coder: Tabs.\n\nReviewer: Spaces.\n\nOrchestrator: Spaces." in later[3]["content"]
     assert later[4]["content"].endswith("Go on then.")
     # the Lead's own speech is not replayed to it as something it said in the chat
     last = model.calls_of["Lead"][-1]
@@ -266,7 +269,7 @@ def test_bad_invitations_are_tool_errors(make_client, wait_run, project_dir):
                     call("discuss", {"topic": "x", "with": ["Nobody"]}, "a"),
                     call("discuss", {"topic": "x", "with": []}, "b"),
                     call("discuss", {"topic": " ", "with": ["Reviewer"]}, "c"),
-                    call("discuss", {"topic": "x", "with": ["Lead"]}, "d"),
+                    call("discuss", {"topic": "x", "with": ["Orchestrator"]}, "d"),
                     call("discuss", {"topic": "x", "with": ["Reviewer"], "rounds": 21}, "e"),
                 ),
                 text("done"),

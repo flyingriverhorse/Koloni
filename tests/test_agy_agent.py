@@ -1198,7 +1198,7 @@ def test_in_a_discussion_native_agy_speaks_reading_only(agy_app, wait_run, proje
     seen = agy_app.record()
     assert SKIP not in seen["argv"] and seen["argv"][-1] == "-p="
     prompt = json.loads(seen["stdin"])["message"]["content"]
-    assert "You are in a discussion with Lead" in prompt and "no command can run" in prompt
+    assert "You are in a discussion with Orchestrator" in prompt and "no command can run" in prompt
     told_of_kolonis(prompt)
     coder = snap["agents"][1]
     assert (coder["status"], coder["report"]) == ("completed", "I would keep hi.")

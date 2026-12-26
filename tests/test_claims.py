@@ -536,7 +536,7 @@ def test_a_lead_holds_its_files_until_its_turn_is_over(make_client, wait_run, pr
     gate.wait_partial()  # the lead wrote, and is at its next step
     other = start(client, second)
     snap = until(client, second, lambda s: waits(s, "Writer") is not None)
-    assert waits(snap, "Writer") == ("Lead", "shared.txt")
+    assert waits(snap, "Writer") == ("Orchestrator", "shared.txt")
     assert [c["path"] for c in snapshot(client, first)["claims"]] == ["shared.txt"]  # the lead's
     gate.release()
     snap = wait_run(client, first, one)
@@ -869,7 +869,7 @@ def test_a_note_to_a_waiting_agent_takes_nothing_and_its_next_step_writes_as_its
     gate.wait_partial()  # the note is left; the Coder goes on
     snap = snapshot(client, cid)
     ((status, said),) = calls(snap, "Coder", "message_agent")
-    assert status == "succeeded" and said.startswith("noted: Lead is at work"), said
+    assert status == "succeeded" and said.startswith("noted: Orchestrator is at work"), said
     # (no turn of the Lead's beside its wait: only its first write so far)
     assert len(calls(snap, "Lead", "write_file")) == 1
     assert not (project_dir / "other.txt").exists()
@@ -981,7 +981,7 @@ def test_a_cli_that_does_not_ask_changing_a_held_file_is_put_on_record_and_the_h
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert hello(project_dir) == "print('codex')\n"
     results = {json.loads(t["arguments"])["path"]: t["result"] for t in snap["tool_calls"]}
-    assert results["hello.py"].endswith("; changed while Lead held it"), results
+    assert results["hello.py"].endswith("; changed while Orchestrator held it"), results
     assert "held it" not in results["other.txt"]  # nobody held that one
     # and that KOLONİ did not look at it is on record
     assert codex_own.NO_REVIEW in results["other.txt"]
@@ -1230,7 +1230,7 @@ def test_a_file_is_not_waited_for_when_its_holder_waits_for_an_agent_that_waits_
         holding.release()
     _held, (status, said) = calls(snap, "Writer", "write_file")
     assert status == "failed" and said == (
-        "error: Lead holds x.txt and is waiting for Coder, which is waiting for you, so "
+        "error: Orchestrator holds x.txt and is waiting for Coder, which is waiting for you, so "
         "waiting for the file would never end. Nothing was changed. Go on with what does "
         "not need this file; if this change is still to be made when you are done, say so "
         "in your report."
@@ -1404,7 +1404,7 @@ def test_an_agent_of_another_conversation_is_told_whom_it_waits_for_as_the_file_
         opening.wait_partial()
         other = start(client, second)
         snap = until(client, second, lambda s: waits(s, "Writer") is not None)
-        assert waits(snap, "Writer") == ("Lead", "shared.txt")
+        assert waits(snap, "Writer") == ("Orchestrator", "shared.txt")
         opening.release()
         # the lead's Coder has the file now: that is the agent the Writer waits for
         snap = until(client, second, lambda s: waits(s, "Writer") == ("Coder", "shared.txt"))
@@ -1419,7 +1419,7 @@ def test_an_agent_of_another_conversation_is_told_whom_it_waits_for_as_the_file_
         working.release()
     ((status, said),) = calls(snap, "Writer", "write_file")
     assert status == "failed" and said.startswith(
-        'conflict: Lead and Coder (of the conversation "go") has finished with shared.txt'
+        'conflict: Orchestrator and Coder (of the conversation "go") has finished with shared.txt'
     )
     assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
 
@@ -1567,7 +1567,7 @@ def test_an_agent_holding_a_file_opens_a_discussion_and_the_file_is_its_own_thro
         assert all(a["status"] != "blocked" for a in snap["agents"])
         other = start(client, second)
         snap = until(client, second, lambda s: waits(s, "Writer") is not None)
-        assert waits(snap, "Writer") == ("Lead", "shared.txt")
+        assert waits(snap, "Writer") == ("Orchestrator", "shared.txt")
         speaking.release()
         snap = wait_run(client, first, one, timeout=10)
     finally:
@@ -1583,7 +1583,7 @@ def test_an_agent_holding_a_file_opens_a_discussion_and_the_file_is_its_own_thro
     snap = wait_run(client, second, other, timeout=10)
     ((status, said),) = calls(snap, "Writer", "write_file")
     assert status == "failed" and (
-        'Lead (of the conversation "go") has finished with shared.txt' in said
+        'Orchestrator (of the conversation "go") has finished with shared.txt' in said
     )
     assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "lead again"
     assert snap["claims"] == [] and waits(snap, "Writer") is None

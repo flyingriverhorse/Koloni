@@ -835,12 +835,12 @@ def test_a_native_child_is_continued_by_its_parent_and_never_asked_to_answer(
     assert second["status"] == "failed"
     assert "Coder cannot be messaged by you" in second["result"]
     assert "tools of its own" in second["result"]
-    assert "Message from Lead (the agent you work for)" in native_app.record()["stdin"]
+    assert "Message from Orchestrator (the agent you work for)" in native_app.record()["stdin"]
     # the Reviewer is not told it could reach the Coder
     offered = next(
         t["function"] for t in default.tool_args[3] if t["function"]["name"] == "message_agent"
     )
-    assert "- Coder" not in offered["description"] and "- Lead" in offered["description"]
+    assert "- Coder" not in offered["description"] and "- Orchestrator" in offered["description"]
 
 
 # --- agents at the same time (slice 9) --------------------------------------------
@@ -1320,7 +1320,7 @@ def test_native_codex_speaks_in_a_discussion_step_by_step_and_then_works_nativel
     ]
     asked = read_record(step_record)
     assert "--sandbox" in asked["argv"] and "read-only" in asked["argv"]  # its tools were off
-    assert "You are in a discussion with Lead" in asked["stdin"]
+    assert "You are in a discussion with Orchestrator" in asked["stdin"]
     sent = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
     assert (sent["status"], sent["result"]) == (
         "succeeded",

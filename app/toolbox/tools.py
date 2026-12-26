@@ -584,7 +584,7 @@ def who_line(
     facts = "; ".join(
         part for part in (where, status, f"task: {quoted(shown)}" if shown else None) if part
     )
-    return f"- {name} ({role} role): " + (f"{can}. {facts}" if can else facts)
+    return f"- {title_of(name)} ({title_of(role)} role): " + (f"{can}. {facts}" if can else facts)
 
 
 def discuss_schema(agents=()) -> dict:

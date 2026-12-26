@@ -1256,7 +1256,9 @@ def test_the_agent_that_waited_is_told_which_conversation_held_the_file(
     wait_run(client, a, run_a)
     snap = wait_run(client, b, run_b)
     (said,) = [t["result"] for t in snap["tool_calls"]]
-    assert said.startswith('conflict: Lead (of the conversation "The docs") has finished with')
+    assert said.startswith(
+        'conflict: Orchestrator (of the conversation "The docs") has finished with'
+    )
 
 
 # --- the migration ---------------------------------------------------------------------------

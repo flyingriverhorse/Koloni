@@ -40,7 +40,7 @@ from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, title_of, tools_off
+from app.teams.roles import closed, list_roles, on_record_as, title_of, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, topics
 from app.toolbox import web
@@ -505,8 +505,7 @@ class TalkMixin:
             raise ToolError("missing required argument: message")
         to, body = " ".join(to.split()), _lines_written_out(body.strip())
         # An agent told of the Orchestrator may write to it by that title.
-        if to.casefold() == ORCHESTRATOR.casefold():
-            to = LEAD
+        to = on_record_as(to)
         if len(body) > MAX_MESSAGE_CHARS:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
@@ -558,8 +557,8 @@ class TalkMixin:
             self._send(ctx, target, body, delivered=False)
             self._channel(ctx, ctx.agent_id, target.agent_id, "note", body)
             return "succeeded", (
-                f"noted: {target.name} is at work and is handed this at its next step, if "
-                "it takes one. It does not reply unless it messages you; go on with your "
+                f"noted: {title_of(target.name)} is at work and is handed this at its next step, "
+                "if it takes one. It does not reply unless it messages you; go on with your "
                 "own work."
             )
         return await self._message_turn(ctx, call_id, target, body)
@@ -586,7 +585,8 @@ class TalkMixin:
             raise ToolError(candidates_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
             return self._reply_read(ctx, call_id, *await self._go_on(ctx, call_id, earlier, body))
-        listed = ", ".join([other.name for other, _kind in reachable] + [e.name for e in before])
+        names = [title_of(other.name) for other, _kind in reachable]
+        listed = ", ".join([*names, *(e.name for e in before)])
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."
         if known is None:
             raise ToolError(f"there is no agent named {to} in this turn. {can}")
@@ -640,12 +640,12 @@ class TalkMixin:
                 status, result = (
                     "succeeded",
                     (
-                        f"noted: {target.name} is at work again and is handed this at its "
-                        "next step, if it takes one. It does not reply unless it messages you."
+                        f"noted: {title_of(target.name)} is at work again and is handed this at "
+                        "its next step, if it takes one. It does not reply unless it messages you."
                     ),
                 )
             elif now_kind is None:
-                raise ToolError(f"{target.name} can no longer be messaged by you")
+                raise ToolError(f"{title_of(target.name)} can no longer be messaged by you")
             else:
                 try:
                     status, result = await lead_questions.reply_turn(
@@ -670,7 +670,7 @@ class TalkMixin:
         CLI took it. Its sender is told what came of it: in this result where
         that is known by now, else once it is (`_message_went`). It is never sent again."""
         said = AGENT_STEERED.format(
-            message=self._from(target, "", ctx.agent_id, ctx.name, "above", quoted(body))
+            message=self._from(target, "", ctx.agent_id, title_of(ctx.name), "above", quoted(body))
         )
         sent = await self._steer_sent(target, said, kept=True)
         if isinstance(sent, str):
@@ -795,12 +795,14 @@ class TalkMixin:
             .join(Run, Run.id == Agent.run_id)
             .where(Run.conversation_id == ctx.cid)
         ).all()
-        names = {one: name for one, name, _run in rows}
+        names = {one: title_of(name) for one, name, _run in rows}
         # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
         earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
         # One from an agent that is not of this turn: of another conversation.
         far = {
-            m.from_agent_id: session.scalar(select(Agent.name).where(Agent.id == m.from_agent_id))
+            m.from_agent_id: title_of(
+                session.scalar(select(Agent.name).where(Agent.id == m.from_agent_id)) or ""
+            )
             for m in notes
             if m.from_agent_id and m.from_agent_id not in names
         }

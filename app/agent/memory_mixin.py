@@ -33,7 +33,7 @@ from app.judge import injection
 from app.memory import earlier, knows, learned
 from app.shapes.serialize import message_out
 from app.teams import handoff
-from app.teams.roles import LEARN, LOOKUP, find_role
+from app.teams.roles import LEARN, LOOKUP, find_role, title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
@@ -558,8 +558,8 @@ class MemoryMixin:
         if status == "completed":
             said = reply or "(it gave no answer)"
             self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said)
-            return "succeeded", f"{target.name} replied:\n\n{said}"
-        result = f"{target.name} could not reply: {self._told(target.agent_id, error)}"
+            return "succeeded", f"{title_of(target.name)} replied:\n\n{said}"
+        result = f"{title_of(target.name)} could not reply: {self._told(target.agent_id, error)}"
         if reply:
             result += f"\n\nWhat it said last:\n{reply}"
         if kind == "continue":

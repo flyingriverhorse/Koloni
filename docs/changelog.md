@@ -115,6 +115,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: a command a CLI run **Native** had left in the background, ended by your **Stop**, says "stopped by the user" and shows as stopped. It said "how it ended is not known". One that ended as KOLONİ closed says that.
 - **Commands**: when you press **Stop** in the first seconds of a long command Codex had KOLONİ start, the command goes on, the chat says so and its end starts an answer, as for one that has run a while. Nobody was told of it, and **Stop everything** did not end it.
 - **Commands**: when KOLONİ closes while a long command Codex had it start is running, the chat names the command at the next start and says it did not finish. The chat said nothing. No answer starts from it.
+- **Agents**: the Orchestrator and its sub-agents are told of the Orchestrator by that name everywhere: who they are, whom they can reach, notes, discussions, memory. They read "Lead", a name KOLONİ no longer uses, and repeated it to you. A tool still takes either name.
 
 ### Security
 
