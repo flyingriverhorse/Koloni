@@ -1076,12 +1076,18 @@ class ObserveMixin:
             said = watch.told.setdefault(relative, [])
             said.append(change)
             del said[: -told_changes.MOST_SAID]
-            await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+            row = await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+            if row is not None:  # (a look found it before its CLI told of it: its own after all)
+                self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", row)
+                counts = f"(+{row['additions']} -{row['deletions']})"
+                result = f"changed by the CLI: {relative} {counts}"
+                self._set_call(ctx.cid, row["tool_call_id"], result=result)
 
-    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> None:
+    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> dict | None:
         """`_mark_told` of one file: its newest change alone, against what the CLI said
         (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
-        give the same text. Blocking."""
+        give the same text. The change as the page has it, where it was not known whose till now.
+        Blocking."""
         with self._factory() as session:
             row = session.scalar(
                 select(FileChange)
@@ -1094,11 +1100,14 @@ class ObserveMixin:
                 .order_by(FileChange.created_at.desc(), literal_column("file_changes.rowid").desc())
                 .limit(1)
             )
-            if row is None or row.origin != "cli" or row.kind == "delete":
-                return
-            if told_changes.is_told(row.before_content, row.after_content, said):
-                row.origin = told_changes.TOLD
-                session.commit()
+            unknown = row is not None and row.origin == told_changes.BESIDE
+            if row is None or not (unknown or row.origin == "cli") or row.kind == "delete":
+                return None
+            if not told_changes.is_told(row.before_content, row.after_content, said):
+                return None
+            row.origin = told_changes.TOLD
+            session.commit()
+            return file_change_out(row) if unknown else None
 
     async def _changed_in_project(
         self: "AgentRunner",
