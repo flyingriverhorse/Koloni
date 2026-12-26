@@ -96,6 +96,14 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
     return False
 
 
+def own_links(copy: copies.Copy) -> tuple[str, ...]:
+    """The project's folders linked into the copy, by where they really are, for a CLI to be let
+    into: only one that stands in the project itself. A `.venv` that is a link there - an agent
+    can make one - to `src`, say, would open that."""
+    project = copy.project.resolve()
+    return tuple(str(real) for at, real in copy.links.items() if real == project / at)
+
+
 def _in_open_koloni(copy: copies.Copy, target: Path) -> bool:
     """Whether a path a CLI names in its working copy leads into the project's own `.koloni/`, but
     KOLONİ's own in it (`CLOSED`) or a secret: read there, never written - the plan its agent was

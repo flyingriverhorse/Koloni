@@ -1041,6 +1041,31 @@ def test_a_native_lead_that_opens_a_native_sub_agent_stays_in_the_project(
     assert snap["merges"] == [] and worktrees(project_dir) == []  # (nothing waits)
 
 
+def test_a_native_claude_is_opened_only_to_package_folders_and_kept_code_not_where_a_link_leads(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+):
+    """G4: with the project's `.venv` a link an agent made to `src`, that folder - the project's own
+    code - was opened to a sub-agent's Claude Code."""
+    (project_dir / "src").mkdir()
+    copies._link(project_dir / ".venv", project_dir / "src")
+    kept = project_dir / ".koloni" / "knowledge" / "t" / "code"
+    trap = project_dir / ".koloni" / "knowledge" / "u"
+    for folder in (project_dir / "node_modules", kept, trap):
+        folder.mkdir(parents=True)
+        (folder / "a.js").write_text("dep", encoding="utf-8")
+    copies._link(trap / "code", project_dir / "src")
+    client, provider, _ = claude_app([{"say": "Done."}], default_steps=LEAD)
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
+    argv = claude_app.record()["argv"]
+    given = {argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"}
+    assert given == {str((project_dir / "node_modules").resolve()), str(kept.resolve())}
+
+
 # --- how each CLI is started --------------------------------------------------------------
 
 
