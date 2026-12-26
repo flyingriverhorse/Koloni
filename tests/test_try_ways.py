@@ -113,12 +113,13 @@ def test_a_wrong_kind_or_number_starts_nothing(make_client, wait_run, project_di
 
 
 @needs_git
-def test_a_second_start_in_one_answer_is_refused(make_client, wait_run, project_dir):
+def test_a_second_start_in_one_answer_starts_nothing(make_client, wait_run, project_dir):
     client, _model = make_client([step(ways()), step(ways("evolve", id="w2")), text("Well.")])
     cid = in_git(client, project_dir)
     snap = wait_run(client, cid, say(client, cid), 30)
     ((first, _), (second, result)) = said_by(snap, "try_ways")
-    assert (first, second) == ("succeeded", "failed") and "already" in result, result
+    assert (first, second) == ("succeeded", "succeeded") and "already" in result, result
+    assert sum("started by the Orchestrator." in line for line in said(client, cid)) == 1
 
 
 def test_a_folder_git_holds_no_branch_for_is_said(make_client, wait_run, project_dir):
