@@ -392,10 +392,12 @@ class TalkMixin:
         relation: str,
         content: str,
         quote: bool = False,
+        koloni: bool = False,
     ) -> str:
         """A message from another agent as its receiver reads it. A note - nobody waits
         for an answer to it - also says how to answer, when its sender can be reached. `quote`:
-        its words `quoted()`, for a line that would else carry the user's authority (`steer`)."""
+        its words `quoted()`, for a line that would else carry the user's authority (`steer`).
+        `koloni`: KOLONİ wrote it, though in the sender's name (`Message.by_koloni`)."""
         how = ""
         if (
             message_id in self._notes
@@ -405,13 +407,13 @@ class TalkMixin:
             how = f'; reply with message_agent(to="{name}")'
         # (What comes from elsewhere is KOLONİ's own words, and what the agent it works for
         # says is its word: neither is looked at.)
-        # Nor what a member keeps of a discussion: it holds the user's words too.
+        # Nor what KOLONİ gives a member to keep of a discussion: it holds the user's words too.
         said = quoted(content) if quote else content
         if (
             sender
             and relation not in ("elsewhere", "above")
             and not self._is_above(sender, ctx)
-            and not (content.startswith(MEMORY_HEAD))
+            and not (koloni and content.startswith(MEMORY_HEAD))
             and injection.scan(content, "agent")
         ):
             said = f"{injection.NOTE}\n{said}"
@@ -740,7 +742,7 @@ class TalkMixin:
         held by an agent of another conversation. With `koloni` it is KOLONİ's own word (from
         nobody), read as it is. `record`: `ledger.did`'s line where KOLONİ appended it to `body`
         (`Message.record`), never an agent's. `by_koloni`: KOLONİ wrote `body` itself, sent in
-        `ctx`'s name (`Message.by_koloni`) - never where an agent's words are the body.
+        `ctx`'s name (`Message.by_koloni`) - never where the body is an agent's own.
         `blocks`: what the page alone reads of it (`Message.question`)."""
         with self._factory() as session:
             inbound = Message(

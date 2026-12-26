@@ -97,6 +97,7 @@ How to write an entry (every release looks the same):
 ### Security
 
 - **Tools**: the agents' browser no longer opens a file of the project that is another name of a file elsewhere (a hard link): it may be a key. KOLONİ's own file pages refused it already. A page opened as a file does not load such files either. pnpm fills `node_modules` with them: open such a page through a local preview ([docs](docs/tools/built-in.md#browser)).
+- **Agents**: an agent's message that only looks like KOLONİ's record of a discussion now carries the note that it may hold an instruction, as any other message does.
 
 ### Removed
 
