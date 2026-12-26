@@ -442,6 +442,8 @@ A program that runs as administrator is not used, nor is a locked screen.
 
 ## Models
 
+- A cheap model sometimes answers a Turkish question in English: pick your language at **Answer in**
+  ([Settings](../settings.md#how-agents-work)), which mends it.
 - Other OpenAI-compatible servers, such as Ollama, should work but are not tested. The local server that is measured is
   llama.cpp's `llama-server`. The **Server** tab, and Copilot with a GitHub token, were tried only with stand-ins.
 - An Orchestrator that is itself an [expert](../knowledge.md#experts) is not offered **Learn** for web sources. Learn them
