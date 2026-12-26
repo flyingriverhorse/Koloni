@@ -1110,7 +1110,7 @@ function nextStep(all, tools = [], model = '') {
     }
     if (/hard/i.test(last.content)) {
       // A hard job goes to the provider whose note in the list of models says it is for those.
-      const listed = `"Strong" (OpenAI-compatible server, API). The user's note: "Strongest; for hard reviews."`
+      const listed = `"Strong" (OpenAI-compatible server, API, on this computer). The user's note: "Strongest; for hard reviews."`
       if (!String(messages[0].content).includes(listed)) return say('The team guide did not reach me.')
       return toolCall('c17', 'spawn_agent', {
         role: 'Reviewer',

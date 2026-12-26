@@ -3,6 +3,7 @@ to a lower tier (`plan_used`), and for the Orchestrator, who gives a job to a mo
 left in view (`plans_left`). Read from the database alone: no CLI is asked."""
 
 import json
+import re
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
@@ -23,6 +24,8 @@ from app.teams.roles import shown_name
 # The words of a window's length in "Claude Code's weekly plan 84% used", and in what is left.
 PLAN_WORDS = {10080: "weekly", 300: "5-hour"}
 SPANS = {10080: "week", 300: "5 hours"}
+# ...of one past the share the user set on its Limits tab: a model named is not stepped down.
+STEP_DOWN = " (the user wants lower tiers from {at}% used)"
 PLANS_LEFT = "What is left of the plans your sub-agents' models run on: {plans}."
 
 
@@ -77,8 +80,12 @@ def _ago(past: timedelta) -> str:
 
 def _left(window: dict) -> str:
     """'93% of its week', '80% of its Gemini week' (a group's own), '81% of its AI credits'."""
-    name = None if window["name"] in CLAUDE_MINUTES else window["name"]
-    of = [shown_name(name)[:40] if name else None, SPANS.get(window["minutes"])]
+    name, span = window["name"], SPANS.get(window["minutes"])
+    if name in CLAUDE_MINUTES:
+        name = None
+    elif own := re.fullmatch(r"(five_hour|seven_day)_(\w+)", name or ""):  # (a model's own)
+        name, span = own[2].replace("_", " ").title(), SPANS[CLAUDE_MINUTES[own[1]]]
+    of = [shown_name(name)[:40] if name else None, span]
     share = max(100 - window["used_percent"], 0)
     return f"{share:.0f}% of its {' '.join(filter(None, of)) or 'plan'}"
 
@@ -97,5 +104,7 @@ def plans_left(session: Session, providers: Iterable[Provider]) -> str:
         if known:
             read = _ago(now - min(w["read_at"] for w in known))
             said = f"{', '.join(map(_left, known))} left, read {read}"
+        if past := [one.step_down_at for one in ones if plan_used(session, one)]:
+            said += STEP_DOWN.format(at=min(past))
         told.append(f"{' and '.join(shown_name(one.name) for one in ones)}: {said}")
     return PLANS_LEFT.format(plans="; ".join(told)) if told else ""

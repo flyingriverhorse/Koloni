@@ -142,7 +142,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     listed = (
         "Models for sub-agents, by provider (the notes are the user's):\n"
-        '- "Local" (OpenAI-compatible server, API). Default model: its own choice.'
+        '- "Local" (OpenAI-compatible server, API, on this computer). Default model: its own choice.'
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
         1620

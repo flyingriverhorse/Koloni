@@ -79,7 +79,12 @@ NOT_HAD = "Not on this account's plan: {old}. Now {new}, {where}."
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
 ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - name it if you give the job again."
 # ...and of one whose account has no model of its tier left to go to: KOLONİ takes none of another.
-NONE_LEFT = "No other model of its tier could take it over: choose one of your list for this job."
+# {of}: "its tier", or the provider the user named.
+NONE_LEFT = (
+    "No other model of {of} could take it over: choose another model of your list for this job."
+)
+# ...and of one on the model or the provider the user named in the chat: never moved off it.
+USERS_WORD = "The user named this {what}, so KOLONİ moved it to no other: tell them so."
 
 
 def _unpicked(note: str | None) -> str | None:
@@ -418,12 +423,25 @@ class TiersMixin:
             once = once or not refused
             tried.add((child.provider_id, child.model_name))
             if (went := await self._moved_on(ctx, child, tried)) is None:
-                moved += f"\n\n{NONE_LEFT}" if refused else ""
+                moved += self._stayed(child, refused)
                 break
             self._failed.pop(child.agent_id, None)  # (the model's it left)
             child, moved = went[0], f"{moved}\n\n{went[1]}"
             status, error = await self._see_through_run(ctx, child)
         return child, status, error, moved
+
+    def _stayed(self: "AgentRunner", child: Ctx, refused: bool) -> str:
+        """What the opener of a sub-agent that failed before its first word, and was moved nowhere
+        (`_moved_on`), is told of that: `USERS_WORD`, `NONE_LEFT`, or nothing."""
+        whose = self._named_there.get(child.agent_id)
+        if whose == "model" or (whose == "provider" and not refused):
+            return "" if self._began(child) else f"\n\n{USERS_WORD.format(what=whose)}"
+        of = child.provider if whose == "provider" else "its tier"
+        return f"\n\n{NONE_LEFT.format(of=of)}" if refused else ""
+
+    def _began(self: "AgentRunner", child: Ctx) -> bool:
+        """Whether a sub-agent did or said anything yet."""
+        return bool(self._calls_of(child) or self._last_text(child.agent_id, final_only=False))
 
     async def _moved_on(
         self: "AgentRunner", ctx: Ctx, child: Ctx, tried: set[tuple]
@@ -434,14 +452,15 @@ class TiersMixin:
         role with a model of its own, that model instead; none it `tried`, past its limit,
         down, or barred now. Its opener is told (`MOVED_ON`, `NOT_HAD`), its record keeps both
         (`chosen_why`). Returns its context on the new model and those words; None, among them,
-        where it stays as it failed (told which providers have room, `_room`): nobody after it, and
-        - unless its account does not have the model - an opener's pick, a role with a model of
-        its own and no list, a model outside its list and tier. Where its opener named the provider
-        or the model (`_named_there`), that provider's other models of the tier alone. A move onto
-        a provider paid per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
-        if child.agent_id not in self._failed or (
-            self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
-        ):
+        where it stays as it failed (told which providers have room, `_room`): nobody after it, on
+        the model the user named in the chat, and - unless its account does not have the model - on
+        the provider they named, a role with a model of its own and no list, a model outside its
+        list and tier, an agent gone on with on a model once picked for it. One its opener picked
+        itself (`_named_there`) moves as one picked by tier. One refused on the provider the user
+        named goes to that provider's other models of the tier alone. A move onto a provider paid
+        per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
+        whose = self._named_there.get(child.agent_id)
+        if child.agent_id not in self._failed or whose == "model" or self._began(child):
             return None
         with self._factory() as session:
             agent = session.get_one(Agent, child.agent_id)
@@ -451,7 +470,11 @@ class TiersMixin:
             if (
                 role is None
                 or provider is None
-                or (not refused and (agent.chosen or (role.provider_id and not role.models)))
+                or (
+                    not refused
+                    and whose != "own"
+                    and (whose or agent.chosen or (role.provider_id and not role.models))
+                )
             ):
                 return None
             listed = any(
@@ -459,9 +482,9 @@ class TiersMixin:
                 for one in role.models or []
             )
             tier = tier_of(provider, child.model_name)
-            held = child.agent_id in self._named_there  # (the opener's word: "use Codex")
+            held = whose == "provider"  # (the user's word: "use Codex")
             if not listed and tier not in tier_range(role):  # (stepped down: `Would.pick`)
-                if not refused:
+                if not refused and whose != "own":
                     return None
                 tier = tier if held and role.provider_id else tier_for(role, None)
             conversation = session.get_one(Conversation, child.cid)
@@ -504,7 +527,7 @@ class TiersMixin:
                 )
             )
             # (One switched off as it failed - `_refused` - is no longer on it, and an opener's pick
-            # may never have been: from the ladder's start.)
+            # skipped those before it: from the ladder's start.)
             at = next(
                 (
                     i
@@ -513,6 +536,7 @@ class TiersMixin:
                 ),
                 -1 if refused or not is_on(provider, child.model_name) else len(ladder),
             )
+            at = -1 if whose == "own" else at
             # (Not one past its limit, nor one that was not answering when last looked at, nor
             # one a pick could not open now - a list entry needing Full auto, say.)
             # shortcut: a subscription past its step-down share (`plan_used`) is not stepped
@@ -592,10 +616,11 @@ class TiersMixin:
         said, failure, resets, _ = self._failed.pop(agent_id, (None, None, None, False))
         return (failure, resets) if said is not None and said == error else (None, None)
 
-    def _room(self: "AgentRunner", child: Ctx) -> str:
+    def _room(self: "AgentRunner", child: Ctx, told: str = "") -> str:
         """What the opener of an agent whose model failed is told last: why, as it is on
         record, and which other providers have room now. Advice: nothing is switched for
-        it. Nothing for an agent KOLONİ's own rules stopped: no other provider helps there."""
+        it. Nothing for an agent KOLONİ's own rules stopped: no other provider helps there - and
+        no providers where it is `told` already to choose another model (`NONE_LEFT`)."""
         with self._factory() as session:
             agent = session.get_one(Agent, child.agent_id)
             if not agent.failure:
@@ -604,6 +629,8 @@ class TiersMixin:
             why = f"Why it failed: {agent.failure}" + (
                 f", resets {resets:%Y-%m-%d %H:%M} UTC. " if resets else ". "
             )
+            if NONE_LEFT.partition("{")[0] in told:
+                return f"\n\n{why.rstrip()}"
             return (
                 "\n\n"
                 + why
@@ -621,7 +648,7 @@ class TiersMixin:
         with self._factory() as session:
             role = find_role(session, child.role)
             provider = session.get(Provider, child.provider_id)
-            if role is None or provider is None or role.provider_id:
+            if role is None or provider is None or role.provider_id or role.models:
                 return ""
             own = tier_of(provider, child.model_name)
             up = TIERS[TIERS.index(own) + 1] if own in TIERS[:-1] else None

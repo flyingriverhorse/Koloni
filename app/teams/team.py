@@ -3,6 +3,7 @@ them. What an agent is shown and what is accepted from it are both made from the
 entries, and an entry holds nothing an agent must not see (no address, no key)."""
 
 import json
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from math import inf
@@ -11,6 +12,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.api.usage import over_limit
+from app.config import is_local
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
 from app.llm.plan_left import plan_used
@@ -29,6 +31,7 @@ from app.llm.providers import (
     is_on,
     list_providers,
     mode_of,
+    per_token,
     resolved,
 )
 from app.teams.roles import LEAD, shown_name, title_of
@@ -98,6 +101,8 @@ class Entry:
     # Of `models`, what each is known to take besides text, in words: (name,
     # "sees images and video").
     sees: tuple[tuple[str, str], ...] = ()
+    # How its requests are paid for (`_paid`): "on a plan"; "": not known.
+    paid: str = ""
 
     def allows(self, model: str) -> bool:
         """Whether an agent may name this model: one from the list, exactly as written,
@@ -108,6 +113,16 @@ class Entry:
         """The models an agent may name: the listed ones and the provider's default."""
         names = [name for name, _note in self.models]
         return names if self.default is None or self.default in names else [*names, self.default]
+
+
+def _paid(provider: Provider) -> str:
+    """How a provider's requests are paid for, in KOLONİ's fixed words; "": not known (a CLI on a
+    model server elsewhere)."""
+    if is_local(provider.base_url):
+        return "on this computer"
+    if per_token(provider):
+        return "paid per token"
+    return "" if provider.base_url and provider.kind in CLI_NAMES else "on a plan"
 
 
 def _runs(provider: Provider) -> str:
@@ -184,6 +199,7 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
                 name=shown_name(provider.name),
                 kind=KIND_NAMES.get(provider.kind, provider.kind),
                 runs=_runs(provider),
+                paid=_paid(provider),
                 note=provider.note,
                 models=models,
                 # (Where it has a list, a Default that is no row of it is not offered either,
@@ -290,16 +306,42 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
 
 def outside_rule(role: Role, provider: Provider, model: str | None) -> str | None:
     """Why a model named for an agent of this role is not one its tier rule allows; None if it is.
-    The model is a provider and model picked, or the one an earlier agent ran on. The reason is in
-    `tier_for`'s words. It is None where the rule is the whole range, or the role has a model of
-    its own."""
-    if role.provider_id or len(tier_range(role)) == len(TIERS):
+    The model is a provider and model picked, or the one an earlier agent ran on. It is None where
+    the rule is the whole range, or the role has a model of its own."""
+    allowed = tier_range(role)
+    if role.provider_id or len(allowed) == len(TIERS) or tier_of(provider, model) in allowed:
         return None
-    try:
-        tier_for(role, tier_of(provider, model) or "untiered")
-    except ValueError as exc:
-        return str(exc)
-    return None
+    name = title_of(role.name)
+    if not allowed:
+        rule = f"the {name} role runs on the conversation's model"
+    elif role.tier:
+        rule = f"the {name} role always runs on the {role.tier} tier"
+    else:
+        rule = f"the {name} role may be given {allowed[0]} to {allowed[-1]}"
+    return (
+        f"{rule}: that is the user's rule on the Agents page, and it holds for a model they name "
+        "in the chat too. Name one it allows, or none; if they asked for this one, tell them"
+    )
+
+
+def named_by_user(provider: Provider, model: str | None, said: str) -> str | None:
+    """Whether the user's own words `said` name this "model", or its "provider" alone; None:
+    neither. A model by any word of its name ("astra" for gpt-6.3-astra), a CLI by its short name,
+    each also with an ending ("haikuya"). shortcut: a short or common word can hit by chance - the
+    pick then stays where it failed, and its opener is told; ask the model if that is felt."""
+    short = provider.kind.split("_")[0] if provider.kind in CLI_NAMES else ""
+    whose = {shown_name(provider.name).casefold(), short}
+    its = {(model or "").casefold(), *re.findall(r"[^\W\d_]{3,}", (model or "").casefold())}
+
+    def heard(words: set[str]) -> bool:
+        return any(
+            re.search(rf"(?<!\w){re.escape(one)}" + ("" if len(one) > 3 else r"(?!\w)"), text)
+            for one in words
+            if one
+        )
+
+    text = said.casefold()
+    return "model" if heard(its - whose) else "provider" if heard(whose) else None
 
 
 @dataclass(frozen=True)
@@ -827,7 +869,8 @@ def describe(entries: Iterable[Entry]) -> str:
             name: (note, f"{whose}'s note ({day})") for name, note, day, whose in entry.listed
         }
         sees = dict(entry.sees)
-        line = f"- {quoted(entry.name)} ({entry.kind}, {entry.runs})."
+        how = ", ".join(filter(None, (entry.kind, entry.runs, entry.paid)))
+        line = f"- {quoted(entry.name)} ({how})."
         if entry.note:
             line += f" The user's note: {quoted(entry.note)}"
         if entry.models:

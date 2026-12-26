@@ -258,8 +258,8 @@ function WhichModel({ values, set, uses, pick, isLead, providers, onModels }: Ca
         </p>
         <p>
           If a provider fails before it says a word (down, or queued too long), the sub-agent moves once: to its next
-          preferred model, then the tier’s next model. No card asks you: whoever opened it is told, and one now on a
-          provider paid per token is marked so.
+          preferred model, then the tier’s next model. One on a model or provider you named in the chat stays. No card
+          asks you: whoever opened it is told, and one now on a provider paid per token is marked so.
         </p>
       </LearnMore>
     </Card>

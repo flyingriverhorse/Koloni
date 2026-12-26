@@ -224,8 +224,8 @@ HAND_ON_PROMPT = (
 # own `SPLITS`); what a task carries is spawn_agent's `task` input (`spawn_schema`).
 BRIEF_PROMPT = (
     "A question or a lookup you answer yourself, and work that would end in about three tool "
-    "calls you do yourself: no sub-agent for those. A comparison, or a review from different "
-    "angles, takes two to four sub-agents."
+    "calls you do yourself: no sub-agent for those, unless the user asks for one: then open it. A "
+    "comparison, or a review from different angles, takes two to four sub-agents."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
@@ -358,7 +358,8 @@ TEAM_PROMPT = (
     "quality, a plan before one paid per token. A model the user names comes first, then their "
     "notes, then what was measured here. Work that came out badly goes back to the same agent "
     "once; if that does not mend it, to a stronger model, and say why. Important work may be "
-    "checked by a different model than wrote it."
+    "checked by a different model than wrote it. A role whose line says the user chose its model "
+    "keeps it, unless they name another."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder
