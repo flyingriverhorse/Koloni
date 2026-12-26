@@ -13,6 +13,8 @@ export interface ReadyItem {
 function atOf(state: ConvState, row: Waiting): string {
   const item = row.item
   if ('created_at' in item && typeof item.created_at === 'string') return item.created_at
+  // (A secret is asked for by a call of a tool: it waits since that began.)
+  if (row.what === 'secret' && row.item.started_at) return row.item.started_at
   const runId = 'run_id' in item ? item.run_id : null
   return state.runs.find(run => run.id === runId)?.created_at ?? ''
 }

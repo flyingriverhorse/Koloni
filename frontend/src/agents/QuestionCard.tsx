@@ -1,7 +1,7 @@
 import { PaperPlaneRight, Question as QuestionIcon } from '@phosphor-icons/react'
 import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Question } from '../api/types'
+import type { Agent, Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
 import { useNow } from './useNow'
@@ -25,27 +25,25 @@ const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Start it', 'Start this MCP server?'],
 ]
 
-/**
- * Who asks on an agent's card: the agent as the screen calls it ("Orchestrator", "Coder"), from the chat it is in - the
- * open one, or another chat's on the Work page. Null where the page holds no such agent, or its name would read as
- * KOLONİ's (a role an agent made may be named anything): only KOLONİ's own cards say KOLONİ asks.
- */
-function useAsker(agentId: string): string | null {
-  return useApp(s => {
-    const agent = [s.conv, ...Object.values(s.readyChats)]
-      .flatMap(chat => chat?.agents ?? [])
-      .find(a => a.id === agentId)
-    const name = agent && titleOf(agent.name || agent.role_name)
-    return name && !/^\s*kolon[iİı]\s*$/i.test(name) ? name : null
-  })
+/** An agent as a card says who asks ("Orchestrator", "Coder"); null where there is none, or its name would read as
+ *  KOLONİ's (a role an agent made may be named anything): only KOLONİ's own cards say KOLONİ asks. */
+export function askerOf(agent: Pick<Agent, 'name' | 'role_name'> | undefined): string | null {
+  const name = agent && titleOf(agent.name || agent.role_name)
+  return name && !/^\s*kolon[iİı]\s*$/i.test(name) ? name : null
 }
+
+/** Who asks on an agent's card, from the chat it is in - the open one, or another chat's on the Work page. */
+const useAsker = (agentId: string): string | null =>
+  useApp(s =>
+    askerOf([s.conv, ...Object.values(s.readyChats)].flatMap(chat => chat?.agents ?? []).find(a => a.id === agentId)),
+  )
 
 /**
  * A question card's title and the text under it (sample A). An agent's question is its own title, the card saying who
  * asks. KOLONİ's own (`leave`) has a fixed title, its text whole under it; its Ready for you card is "Teams' work is
  * ready", its fixed "Ready for you: " prefix left out.
  */
-function questionTitle(
+export function questionTitle(
   question: Pick<Question, 'question' | 'leave' | 'options'>,
   asker: string | null,
 ): { who: string; title: string; said: string | null } {

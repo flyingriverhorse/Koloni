@@ -89,6 +89,12 @@ function view(log: Log, onOpenChat = vi.fn()) {
   return { onLoad, onOpenChat }
 }
 
+/** A row opened: its line's own button is its first. */
+const opened = async (row: HTMLElement) => {
+  await userEvent.click(within(row).getAllByRole('button')[0])
+  return row
+}
+
 test('this week’s, those not seen of any age first, each once and marked new; how many are new beside the title', async () => {
   const old: Decision = { ...task, at: new Date(2026, 9, 1).toISOString() }
   const seen: Decision = { ...ran, seen: true }
@@ -104,7 +110,7 @@ test('this week’s, those not seen of any age first, each once and marked new; 
   expect(rows.map(row => within(row).queryByText('new') !== null)).toEqual([true, true, false])
   expect(rows[1]).toHaveTextContent('Fix the login timeout')
   // (one of before this week says its day of the month)
-  expect(rows[1].querySelector('.decision-time')).toHaveTextContent('1')
+  expect(rows[1].querySelector('.wk-line-facts')).toHaveTextContent(/Orchestrator, .*\b1\b/)
   // No period to pick (0.2.3).
   expect(within(box).queryByRole('group', { name: 'Decisions since' })).toBeNull()
 })
@@ -117,17 +123,21 @@ test('how many were made since a moment - not known where the log has more, all 
   expect(madeSince({ ...log, more: true }, at(1, 0))).toBeNull()
 })
 
-test('five rows, then Show all; each says when, who, where, what, the words it is of and why, and opens where it is', async () => {
+test('five rows, then Show all; each says what, the words it is of, who and when; opened, why, where, and the way to it', async () => {
   const { onOpenChat } = view({ rows: [answer, ran, ...many(5)], judge_fine: 2 })
   const list = await screen.findByRole('list', { name: 'Decisions, newest first' })
   expect(within(list).getAllByRole('listitem')).toHaveLength(5)
   const [first, second] = within(list).getAllByRole('listitem')
-  expect(within(first).getByText('Orchestrator')).toHaveClass('who-orchestrator')
-  expect(first).toHaveTextContent('Fix loginnew')
-  expect(first).toHaveTextContent('Answered a question for you: Which database for the tests? → SQLite')
+  expect(within(first).getByText('Orchestrator')).toBeInTheDocument()
+  expect(first).toHaveTextContent('Answered a question for you: Which database for the tests? → SQLite new')
+  expect(within(first).queryByText('they make one in a temp folder')).toBeNull()
+  await opened(first)
+  expect(first).toHaveTextContent('in “Fix login”')
   expect(within(first).getByText('they make one in a temp folder').tagName).toBe('Q')
-  // (a rule of yours: in its colour, and in words)
-  expect(within(second).getByText('Your rule')).toHaveClass('who-your_words')
+  // (a command's own words: in the opened row alone, as code)
+  expect(within(second).getByText('Your rule')).toBeInTheDocument()
+  expect(within(second).queryByText('rm -rf build')).toBeNull()
+  await opened(second)
   expect(within(second).getByText('rm -rf build').tagName).toBe('CODE')
   await userEvent.click(within(first).getByRole('button', { name: /^The question in its chat/ }))
   expect(onOpenChat).toHaveBeenCalledWith('c1')
@@ -138,12 +148,13 @@ test('five rows, then Show all; each says when, who, where, what, the words it i
 })
 
 test('a task’s row opens it on To-do', async () => {
-  const opened = vi.fn()
-  window.addEventListener('koloni:open-todo', opened)
+  const heard = vi.fn()
+  window.addEventListener('koloni:open-todo', heard)
   view({ rows: [task], judge_fine: 0 })
-  await userEvent.click(await screen.findByRole('button', { name: /^The task on To-do/ }))
-  expect((opened.mock.calls[0][0] as CustomEvent).detail).toBe('t1')
-  window.removeEventListener('koloni:open-todo', opened)
+  await opened(await screen.findByRole('listitem'))
+  await userEvent.click(screen.getByRole('button', { name: /^The task on To-do/ }))
+  expect((heard.mock.calls[0][0] as CustomEvent).detail).toBe('t1')
+  window.removeEventListener('koloni:open-todo', heard)
 })
 
 test('Copy as Markdown copies every row as a plain list, each agent’s word inert', async () => {
@@ -253,8 +264,11 @@ test('OK on a row not seen: to the server, then the log is read again - a questi
   const [card, command] = within(list).getAllByRole('listitem')
   await userEvent.click(within(card).getByRole('button', { name: 'OK' }))
   await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
+  // (its button gone with the press: the focus stays on its row)
+  expect(within(card).getAllByRole('button')[0]).toHaveFocus()
+  await opened(card)
   expect(within(card).queryByRole('button', { name: /Change/ })).toBeNull()
-  expect(card).toHaveTextContent("can't be undone: the agent that asked is still at work")
+  expect(card).toHaveTextContent("Can't be undone: the agent that asked is still at work")
   await userEvent.click(within(command).getByRole('button', { name: 'OK' }))
   // (each OK reads the project's board again too: the chat's line's count, K1)
   await vi.waitFor(() => expect(calls().filter(([url]) => url === '/api/board')).toHaveLength(2))
@@ -263,7 +277,8 @@ test('OK on a row not seen: to the server, then the log is read again - a questi
     ['/api/commands/k2/seen', 'POST', '{}'],
   ])
   // (it ran: no Change, and why)
-  expect(command).toHaveTextContent("can't be undone: it ran")
+  await opened(command)
+  expect(command).toHaveTextContent("Can't be undone: it ran")
   expect(within(command).queryByRole('button', { name: /Change/ })).toBeNull()
 })
 
@@ -276,6 +291,8 @@ test('an answer whose agent finished: Change and redo, what it costs, to the pro
   const [row, taken] = within(await screen.findByRole('list', { name: 'Decisions, newest first' })).getAllByRole(
     'listitem',
   )
+  await opened(row)
+  await opened(taken)
   expect(within(row).queryByRole('button', { name: 'Change → Postgres' })).toBeNull()
   expect(row).toHaveTextContent('starts a new answer')
   expect(row).not.toHaveTextContent('$')
@@ -289,7 +306,7 @@ test('an answer whose agent finished: Change and redo, what it costs, to the pro
   expect(calls().at(-1)?.[0]).toBe('/api/decisions/q1/redo')
   // (its work taken in: no button, and why)
   expect(within(taken).queryByRole('button', { name: /Change/ })).toBeNull()
-  expect(taken).toHaveTextContent("can't be undone: its work was taken in")
+  expect(taken).toHaveTextContent("Can't be undone: its work was taken in")
 })
 
 test('a row of the open chat tells its store at once, as the chat’s own box did', async () => {
@@ -323,6 +340,8 @@ test('a To-do choice: OK decides nothing - its word seen -; Change sends the sta
   const [added, turned] = within(await screen.findByRole('list', { name: 'Decisions, newest first' })).getAllByRole(
     'listitem',
   )
+  await opened(added)
+  await opened(turned)
   await userEvent.click(within(added).getByRole('button', { name: 'Change → Reject' }))
   expect(await within(added).findByRole('alert')).toHaveTextContent('it changed since you looked')
   await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
@@ -367,7 +386,7 @@ test('a line of your own message is "Your words"; another rule of yours "Your ru
   const [words, rule] = within(await screen.findByRole('list', { name: 'Decisions, newest first' })).getAllByRole(
     'listitem',
   )
-  expect(within(words).getByText('Your words')).toHaveClass('who-your_words')
+  expect(within(words).getByText('Your words')).toBeInTheDocument()
   expect(within(rule).getByText('Your rule')).toBeInTheDocument()
   expect(markdownRow({ ...ran, source: 'message' })).toContain(' · Your words · ')
 })
@@ -422,9 +441,10 @@ test('a read outside the project the judge let through: its path as code, its re
   }
   view({ rows: [read], judge_fine: 0 })
   const row = await screen.findByRole('listitem')
+  await opened(row)
   expect(within(row).getByText('C:\\work\\other\\notes.md').tagName).toBe('CODE')
   expect(row).toHaveTextContent('The user asked for the other project’s notes.')
-  expect(row).toHaveTextContent("can't be undone: it was read")
+  expect(row).toHaveTextContent("Can't be undone: it was read")
   expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
 })
 
@@ -443,8 +463,9 @@ test('a write outside the project the judge let through says its Revert takes it
   }
   view({ rows: [wrote], judge_fine: 0 })
   const row = await screen.findByRole('listitem')
+  await opened(row)
   expect(row).toHaveTextContent('Revert on its change can take it back, unless the file changed since')
-  expect(row).not.toHaveTextContent("can't be undone")
+  expect(row).not.toHaveTextContent("Can't be undone")
   expect(within(row).queryByRole('button', { name: /^(Change|OK)/ })).toBeNull()
 })
 
@@ -470,6 +491,7 @@ test('a turn’s commands run where Full auto’s judge could not look are one r
   expect(row).toHaveTextContent(
     "KOLONİ's judge could not look 03:50-03:55 (no judge model answered; Fast, Spare: no room): 2 commands ran on the agent's own reading.",
   )
+  await opened(row)
   const lines = within(row).getByText('The 2 commands').closest('details') as HTMLElement
   expect(Array.from(lines.querySelectorAll('code'), code => code.textContent)).toEqual([
     'python gen.py',
@@ -488,4 +510,57 @@ test('no “Not done” list and no Allow and go on (0.2.1): a refused command i
   await screen.findByRole('list', { name: 'Decisions, newest first' })
   expect(screen.queryByRole('list', { name: 'Not done' })).toBeNull()
   expect(screen.queryByRole('button', { name: /Allow/ })).toBeNull()
+})
+
+test('a row you said OK to keeps its place as the list is read again; the next one’s OK is where it was', async () => {
+  vi.spyOn(useApp.getState(), 'loadBoard').mockResolvedValue()
+  server()
+  let rows = many(3)
+  const onLoad = vi.fn(async (_since: string | null, unseen?: boolean) => ({
+    rows: unseen ? rows.filter(row => row.seen === false) : rows,
+    judge_fine: 0,
+    more: false,
+  }))
+  render(<Shown onLoad={onLoad} />)
+  const list = await screen.findByRole('list', { name: 'Decisions, newest first' })
+  const words = () =>
+    within(list)
+      .getAllByRole('listitem')
+      .map(row => row.textContent?.match(/Question \d/)?.[0])
+  const [first, second] = within(list).getAllByRole('listitem')
+  rows = rows.map((row, i) => (i === 0 ? { ...row, seen: true } : row))
+  await userEvent.click(within(first).getByRole('button', { name: 'OK' }))
+  await vi.waitFor(() => expect(within(first).queryByText('new')).toBeNull())
+  expect(words()).toEqual(['Question 0', 'Question 1', 'Question 2'])
+  // (At once: your own OK is no change under your pointer.)
+  await userEvent.click(within(second).getByRole('button', { name: 'OK' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  vi.restoreAllMocks()
+})
+
+test('a new decision that moves the rows under the pointer: the OK is refused, and it is said', async () => {
+  const calls = server()
+  const [one, two] = many(2)
+  const log = (rows: Decision[]) => ({ rows, judge_fine: 0, more: false })
+  const { rerender } = render(<Decisions log={log([two])} error={null} onDone={() => {}} />)
+  rerender(<Decisions log={log([one, two])} error={null} onDone={() => {}} />)
+  await userEvent.click(screen.getAllByRole('button', { name: 'OK' })[0])
+  expect(screen.getByRole('alert')).toHaveTextContent('The list changed while you were pressing: nothing was done.')
+  expect(calls()).toEqual([])
+})
+
+test('a later reading that fails says so and takes nothing away: what you typed on a row stays', async () => {
+  const noted: Decision = { ...answer, id: 'noted:n1', kind: 'noted', undo: 'change', undo_reason: null }
+  const onLoad = vi.fn().mockResolvedValue({ rows: [noted], judge_fine: 0, more: false })
+  render(<Shown onLoad={onLoad} />)
+  const row = await opened(await screen.findByRole('listitem'))
+  await userEvent.click(within(row).getByRole('button', { name: 'Change' }))
+  await userEvent.type(within(row).getByLabelText('What you decide instead'), 'Use Postgres')
+  onLoad.mockRejectedValue(new Error('the server is away'))
+  act(() => void window.dispatchEvent(new Event('focus')))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The decisions could not be read: the server is away')
+  // (Folded and opened again too.)
+  await opened(row)
+  await opened(row)
+  expect(within(row).getByLabelText('What you decide instead')).toHaveValue('Use Postgres')
 })

@@ -9,10 +9,11 @@ import { readDecisions } from './decisionLog'
 import { DECIDED, WORK_HEAD, readyItems } from './ready'
 import { ReadyPage } from './ReadyViews'
 import { useReady } from './useReady'
-import { Finished } from './WorkNow'
+import { Finished } from './Finished'
 import { sinceSentence } from './work'
 
-/** The Work page's Agents' work (0.2.3): what stops you, what happened since, who is at work, what finished. */
+/** The Work page's Agents' work (0.2.4): what waits for you, what happened since, who is at work, what finished. (One card at
+ *  a time, a press on a card that changed, a typed answer kept: waits.test.tsx.) */
 
 /** The open chat "c", asking a question; another chat "x" of the folder whose agent asks to run a long command. */
 const LONG =
@@ -131,30 +132,28 @@ test('what stops you, oldest first: each chat’s cards that can be answered now
   expect(readyItems([here, other]).map(item => item.key)).toEqual(['cmd', 'q'])
 })
 
-test('the page: Work, two tabs; what stops you first, a question answered right there', async () => {
+test('the page: Work, two tabs; what waits for you, the oldest shown, a question answered right there', async () => {
   const answerQuestion = vi.fn(async () => {})
   useApp.setState({ answerQuestion })
   render(<Shown todoOpen={4} />)
   expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Agents’ work', 'To-do · 4'])
-  const stops = screen.getByRole('region', { name: 'Waits for you' })
-  expect(Array.from(stops.querySelectorAll('.ready-item'), row => row.getAttribute('aria-label'))).toEqual([
-    'File change: “Fix the login”',
-    expect.stringMatching(/^Question: /),
-  ])
-  await userEvent.type(within(stops).getByLabelText('Your answer'), 'hello{Enter}')
+  expect(screen.getByText('2 wait for you')).toBeInTheDocument()
+  const waits = screen.getByRole('region', { name: 'Waits for you now' })
+  expect(within(waits).getAllByRole('group', { name: / · “/ })).toHaveLength(1)
+  expect(within(waits).getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).toBeVisible()
+  await userEvent.click(within(waits).getByRole('button', { name: 'Question: Which greeting?' }))
+  await userEvent.type(within(waits).getByLabelText('Your answer'), 'hello{Enter}')
   expect(answerQuestion).toHaveBeenCalledWith('q', 'hello')
-  // (gone: the greeting, the count of nothing, the filters)
-  expect(screen.queryByText(/^Good |Waiting for your word|Ready for you/)).toBeNull()
-  expect(screen.queryByRole('group', { name: 'Show' })).toBeNull()
 })
 
-test('nothing stops you: no word of it', async () => {
+test('nothing waits, nobody works: each part says so in plain words', async () => {
   useApp.setState({ conv: convState(), readyChats: {} })
   render(<Shown />)
-  expect(await screen.findByText('Nothing is at work.')).toBeInTheDocument()
+  expect(await screen.findByText('No agent is at work')).toBeInTheDocument()
+  expect(screen.getByText('Nothing waits for you')).toBeInTheDocument()
   expect(screen.getByText('No agent finished in the last 7 days.')).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Waits for you' })).toBeNull()
-  expect(screen.queryByText(/Since you last looked/)).toBeNull()
+  expect(await screen.findByText('Nothing was decided for you this week.')).toBeInTheDocument()
+  expect(screen.queryByText(/Since you last looked|wait for you$/)).toBeNull()
 })
 
 test('a chat’s row says who asks as the screen calls them: the Orchestrator, not its record’s Lead', () => {
@@ -173,7 +172,9 @@ test('KOLONİ’s own card about an agent is for it: the agent asks nothing', ()
     readyChats: { x: { ...other, fileChanges: [], agents: [agent('rx', 'waiting')], questions: [card] } },
   })
   render(<Shown />)
-  expect(screen.getByRole('group', { name: 'Question: for Orchestrator · “Fix the login”' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('group', { name: 'Question: KOLONİ asks · for Orchestrator · “Fix the login”' }),
+  ).toBeInTheDocument()
 })
 
 test('N11: the Orchestrator’s kept copy says “Orchestrator” on its card as over it, never its record’s “Lead”', async () => {
@@ -193,54 +194,56 @@ test('N11: the Orchestrator’s kept copy says “Orchestrator” on its card as
   render(<Shown />)
   // (Not among what finished, as an older server or a plain chat has it: its card is drawn here.)
   await screen.findByText('No agent finished in the last 7 days.')
-  const row = screen.getByRole('group', { name: 'Ready to take in: for Orchestrator · “Fix the login”' })
+  await userEvent.click(screen.getByRole('button', { name: 'Ready to take in: Finished work' }))
+  const row = screen.getByRole('group', { name: 'Ready to take in: Finished work · by Orchestrator · “Fix the login”' })
   expect(
     within(row).getByText("Orchestrator's changes did not reach the project — take in what it had changed? · 1 file"),
   ).toBeInTheDocument()
   expect(row).not.toHaveTextContent(/Lead/)
 })
 
-test('work on its branch: one card, in its row under Finished; what stops you leads to it, and the rail counts it once', async () => {
+test('work on its branch that waits: one card, above, with its task and its report - not under Finished too; the rail counts it once', async () => {
   const coder = agent('rx', 'completed', { id: 'coder', role_name: 'Coder', name: 'Coder 2', parent_agent_id: 'rx' })
-  useApp.setState({
-    conv: null,
-    readyChats: {
-      x: {
-        ...other,
-        runs: [run('rx', 'completed')],
-        fileChanges: [],
-        agents: [agent('rx', 'completed'), coder],
-        merges: [merge()],
-      },
-    },
+  const chat = {
+    ...other,
+    runs: [run('rx', 'completed')],
+    fileChanges: [],
+    agents: [agent('rx', 'completed'), coder],
+    merges: [merge()],
+  }
+  useApp.setState({ conv: null, readyChats: { x: chat } })
+  const stands = done('coder', { name: 'Coder 2', where: 'branch', merge_id: 'g' })
+  let finished = [stands, done('b')]
+  server({}, url => (url.endsWith('/work') ? { ...NOTHING, finished } : undefined))
+  const decideMerge = vi.fn(async () => {
+    finished = [{ ...stands, where: 'project' }, done('b')]
+    useApp.setState({ readyChats: { x: { ...chat, merges: [merge({ status: 'applied' })] } } })
   })
-  server({ finished: [done('coder', { name: 'Coder 2', where: 'branch', merge_id: 'g' }), done('b')] })
-  const decideMerge = vi.fn(async () => {})
-  useApp.setState({ decideMerge })
+  useApp.setState({ decideMerge, loadReadyChats: vi.fn(async () => {}) })
   render(
     <>
       <Badge />
       <Shown />
     </>,
   )
-  const finished = await screen.findByRole('region', { name: /^Finished/ })
-  expect(screen.getAllByRole('button', { name: 'Merge' })).toHaveLength(1)
+  const list = await screen.findByRole('region', { name: 'Finished' })
   expect(screen.getByRole('button', { name: 'Work' })).toHaveAccessibleDescription('1 waiting')
-  const stop = screen.getByRole('group', { name: 'Work on its branch: Coder 2 · “Fix the login”' })
-  await userEvent.click(within(stop).getByRole('button', { name: 'Show it below' }))
-  const row = within(finished).getByRole('listitem', { name: 'Coder 2: Task coder' })
-  expect(row).toHaveFocus()
-  // It is open from the start, with its report and its card; one that went in is closed, with nothing to merge.
-  expect(within(row).getByRole('button', { name: /on its branch$/ })).toHaveAttribute('aria-expanded', 'true')
-  expect((await within(row).findByText('Done')).tagName).toBe('STRONG')
-  await userEvent.click(within(row).getByRole('button', { name: 'Merge' }))
+  const card = screen.getByRole('group', { name: 'Ready to take in: Finished work · by Coder 2 · “Fix the login”' })
+  expect(within(card).getByRole('heading', { name: 'Task coder' })).toBeInTheDocument()
+  expect((await within(card).findByText('Done')).tagName).toBe('STRONG')
+  expect(within(card).getByText('The Orchestrator may take it in too.')).toBeInTheDocument()
+  expect(within(list).queryByRole('listitem', { name: 'Coder 2: Task coder' })).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Merge' })).toHaveLength(1)
+  await userEvent.click(within(card).getByRole('button', { name: 'Merge' }))
   expect(decideMerge).toHaveBeenCalledWith('g', 'approve', {})
-  const other2 = within(finished).getByRole('listitem', { name: 'Coder b: Task b' })
-  await userEvent.click(within(other2).getByRole('button', { name: /in the project$/ }))
-  expect(within(other2).queryByRole('button', { name: /Merge|Discard/ })).toBeNull()
+  // Taken in: where it is, from its record, and its row under Finished, closed, with nothing to merge.
+  expect(await screen.findByText('Task coder: in the project now.')).toBeInTheDocument()
+  const row = within(list).getByRole('listitem', { name: 'Coder 2: Task coder' })
+  await userEvent.click(within(row).getByRole('button', { name: /in the project$/, expanded: false }))
+  expect(within(row).queryByRole('button', { name: /Merge|Discard/ })).toBeNull()
 })
 
-test('a finished row opens to its report, how it went in and its files; five beside what waits, then Show all', async () => {
+test('a finished row opens to its report, how it went in and its files; five, then Show all', async () => {
   const onOpen = vi.fn()
   const files = [
     { path: 'a.py', additions: 80, deletions: 12 },
@@ -251,20 +254,22 @@ test('a finished row opens to its report, how it went in and its files; five bes
   const broke = done('f', { status: 'failed', where: null })
   const asked = server({ finished: [first, broke, ...['1', '2', '3', '4'].map(id => done(id))] })
   render(<Shown onOpen={onOpen} />)
-  const list = await screen.findByRole('region', { name: /^Finished/ })
+  const list = await screen.findByRole('region', { name: 'Finished' })
   const row = within(list).getByRole('listitem', { name: 'Coder a: Task a' })
   const head = within(row).getByRole('button', { name: /in the project$/ })
-  expect(head).toHaveTextContent('2 files +84 −12 · ')
   expect(head).toHaveAttribute('aria-expanded', 'false')
   // (Its report is asked for as it opens, no other's.)
   expect(asked.filter(one => one.endsWith('/report'))).toEqual([])
   await userEvent.click(head)
   // (In the look of every report: without it its headings had the browser's own size, larger than the page's.)
-  expect((await within(row).findByText('Done')).closest('.work-report')).toHaveClass('markdown')
+  expect((await within(row).findByText('Done')).closest('.wk-report')).toHaveClass('markdown')
   expect(asked.filter(one => one.endsWith('/report'))).toEqual(['GET /api/projects/p/work/a/report'])
   expect(within(row).getByText('Taken in by the Orchestrator')).toBeInTheDocument()
   expect(within(row).getByText('3f2a91c0ff')).toBeInTheDocument()
   expect(within(row).getByText('The rest is in its window.')).toBeInTheDocument()
+  // (How many, and how much of them: folded, each by its name.)
+  expect(within(row).getByText(/^2 files/)).toHaveTextContent('2 files +84 −12')
+  await userEvent.click(within(row).getByText(/^2 files/))
   expect(within(within(row).getByRole('list', { name: 'Its files' })).getAllByRole('listitem')[0]).toHaveTextContent(
     'a.py +80 −12',
   )
@@ -334,21 +339,27 @@ test('at work now: agents and GitHub’s checks, each with Open, and Stop where 
     at_work: [
       one,
       lead,
-      { ...one, id: 'no', name: 'Look', stoppable: false },
+      { ...one, id: 'no', name: 'Look', task: 'Look around', stoppable: false },
       { ...one, id: 'as', name: 'Asks', status: 'waiting_approval' },
     ],
     watches: [watch],
   })
   render(<Shown onOpen={onOpen} />)
-  const now = await screen.findByRole('region', { name: 'At work now 3 agents · 1 waits for you · 1 GitHub watch' })
-  const [coder, orchestrator, look, , github] = within(now).getAllByRole('listitem')
-  expect(coder).toHaveTextContent('Coder Payment form working · 4 min · claude-haiku-5-5 · “Fix the login”')
-  // (a long task is cut to one line: its tooltip says all of it)
-  expect(within(coder).getByTitle('Payment form')).toHaveClass('work-task')
-  expect(orchestrator).toHaveTextContent('Orchestrator “Fix the login” working')
+  const now = await screen.findByRole('region', { name: 'At work now' })
+  await within(now).findByText('Payment form')
+  // (One that waits for you is not at work: its card is what the page shows.)
+  const [coder, orchestrator, look, github, ...more] = within(now).getAllByRole('listitem')
+  expect(more).toEqual([])
+  expect(coder).toHaveTextContent('Payment form4 minCoder, on claude-haiku-5-5workingStop')
+  // (a long task is cut to one line: its tooltip and its name say all of it)
+  expect(within(coder).getByTitle('Payment form')).toHaveAccessibleName(
+    'Open Coder: Payment form. working, 4 min, claude-haiku-5-5',
+  )
+  // What is not known is not said: no model, no time, no progress.
+  expect(orchestrator).toHaveTextContent('“Fix the login”OrchestratorworkingStop')
   expect(within(look).queryByRole('button', { name: /^Stop/ })).toBeNull()
-  expect(github).toHaveTextContent('GitHub Checks of #12 31 of 49 done')
-  await userEvent.click(within(coder).getByRole('button', { name: 'Open Coder' }))
+  expect(github).toHaveTextContent('Checks of #1231 of 49GitHubStop')
+  await userEvent.click(within(coder).getByRole('button', { name: /^Open Coder: / }))
   expect(onOpen).toHaveBeenLastCalledWith('x', { runId: 'rx', agentId: 'co' })
   await userEvent.click(within(coder).getByRole('button', { name: 'Stop Coder' }))
   await userEvent.click(within(orchestrator).getByRole('button', { name: 'Stop Orchestrator' }))
@@ -363,15 +374,15 @@ test('at work now: agents and GitHub’s checks, each with Open, and Stop where 
 test('since you last looked: nothing at the first visit; then from the moment the page was left', async () => {
   const asked = server({ landed: 1, at_work: [] })
   const first = render(<Shown />)
-  await screen.findByText('Nothing is at work.')
+  await screen.findByText('No agent is at work')
   expect(screen.queryByText(/Since you last looked/)).toBeNull()
   expect(asked).toContain('GET /api/projects/p/work')
   first.unmount()
   const left = localStorage.getItem('koloni-work-seen-p')!
   expect(Date.now() - new Date(left).getTime()).toBeLessThan(60_000)
   render(<Shown />)
-  const said = (await screen.findByText('Since you last looked:')).closest('p')
-  expect(said).toHaveTextContent('Since you last looked: 1 piece of work went into the project.')
+  const said = (await screen.findByText(/^Since you last looked, \d/)).closest('p')
+  expect(said).toHaveTextContent('1 piece of work went into the project.')
   expect(asked).toContain(`GET /api/projects/p/work?since=${encodeURIComponent(left)}`)
   // To-do shown meanwhile: since its own tab was left, not since the look before.
   localStorage.setItem('koloni-work-seen-p', '2026-10-01T00:00:00.000Z')
@@ -391,7 +402,7 @@ test('a look ends as the window goes out of sight or Settings lies over it, not 
   }
   const seen = () => localStorage.getItem('koloni-work-seen-p')
   const { rerender, unmount } = render(<Shown />)
-  await screen.findByText('Nothing is at work.')
+  await screen.findByText('No agent is at work')
   act(() => hide(true))
   expect(seen()).not.toBeNull()
   localStorage.setItem('koloni-work-seen-p', '2026-10-01T22:00:00.000Z')
@@ -409,24 +420,9 @@ test('a last look that lies ahead - the clock was set back - is none', async () 
   localStorage.setItem('koloni-work-seen-p', new Date(Date.now() + 86_400_000).toISOString())
   const asked = server({ landed: 0 })
   render(<Shown />)
-  await screen.findByText('Nothing is at work.')
+  await screen.findByText('No agent is at work')
   expect(asked).toContain('GET /api/projects/p/work')
   expect(screen.queryByText(/Since you last looked/)).toBeNull()
-})
-
-test('a card answered with the keyboard: the focus goes to the next card, then to the page’s heading', async () => {
-  const two = [here.questions[0], question('q2', 'r', { question: 'Which name?', created_at: '2026-10-05T10:06:00Z' })]
-  useApp.setState({
-    conv: { ...here, questions: two },
-    readyChats: {},
-    answerQuestion: async id =>
-      useApp.setState(s => ({ conv: { ...s.conv!, questions: s.conv!.questions.filter(one => one.id !== id) } })),
-  })
-  render(<Shown />)
-  await userEvent.type(screen.getAllByLabelText('Your answer')[0], 'hello{Enter}')
-  await waitFor(() => expect(screen.getByRole('group', { name: /^Question: / })).toHaveFocus())
-  await userEvent.type(screen.getByLabelText('Your answer'), 'Ada{Enter}')
-  await waitFor(() => expect(screen.getByRole('heading', { name: 'Work' })).toHaveFocus())
 })
 
 test('while its chat is at work, work on its branch does not stop you: only under Finished, closed, its card in it', async () => {
@@ -439,7 +435,7 @@ test('while its chat is at work, work on its branch does not stop you: only unde
   server({ finished: [done('coder', { name: 'Coder 2', where: 'branch', merge_id: 'g' })], waiting_more: 2 })
   render(<Shown />)
   const row = await screen.findByRole('listitem', { name: 'Coder 2: Task coder' })
-  expect(screen.queryByRole('region', { name: 'Waits for you' })).toBeNull()
+  expect(screen.getByText('Nothing waits for you')).toBeInTheDocument()
   expect(screen.getByText('And 2 more on their branches, in their chats.')).toBeInTheDocument()
   await userEvent.click(within(row).getByRole('button', { name: /on its branch$/, expanded: false }))
   expect(within(row).getByRole('button', { name: 'Merge' })).toBeInTheDocument()
@@ -449,7 +445,10 @@ test('while its chat is at work, work on its branch does not stop you: only unde
       readyChats: { x: { ...chat, runs: [run('rx', 'completed')], agents: [agent('rx', 'completed'), coder] } },
     }),
   )
-  expect(screen.getByRole('group', { name: 'Work on its branch: Coder 2 · “Fix the login”' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('group', { name: 'Ready to take in: Finished work · by Coder 2 · “Fix the login”' }),
+  ).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'Merge' })).toHaveLength(1)
 })
 
 test('an Orchestrator’s own work: its answer’s last words, and its chat - it has no window', async () => {
@@ -462,11 +461,10 @@ test('an Orchestrator’s own work: its answer’s last words, and its chat - it
   expect(within(row).queryByRole('button', { name: 'Open its window' })).toBeNull()
 })
 
-test('an Orchestrator’s own work says what you asked, and its chat under it', async () => {
+test('an Orchestrator’s own work says what you asked', async () => {
   server({ finished: [done('le', { name: 'Lead', depth: 0, task: 'Add titleCase' })] })
   render(<Shown />)
-  const row = await screen.findByRole('listitem', { name: 'Orchestrator: Add titleCase' })
-  expect(row).toHaveTextContent('“Fix the login” ·')
+  expect(await screen.findByRole('listitem', { name: 'Orchestrator: Add titleCase' })).toBeInTheDocument()
 })
 
 test('only To-do looked at is no look at the agents’ work', () => {
@@ -482,8 +480,8 @@ test('the sentence: what is known, and no number where it is not', () => {
   expect(sinceSentence(3, 1, 2)).toBe(
     '3 pieces of work went into the project, 1 decision was made, 2 agents are at work.',
   )
-  expect(sinceSentence(0, 0, 0)).toBe('nothing new.')
-  expect(sinceSentence(0, null, 1)).toBe('decisions were made, 1 agent is at work.')
+  expect(sinceSentence(0, 0, 0)).toBe('Nothing new.')
+  expect(sinceSentence(0, null, 1)).toBe('Decisions were made, 1 agent is at work.')
 })
 
 test('asked for an element of it, the page brings it in view with the focus, once', async () => {
@@ -543,7 +541,7 @@ test('the same decision everywhere: answered on Work, another chat’s card is r
   })
   render(<Shown />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'File change: “Fix the login”' })).getByRole('button', {
+    within(screen.getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).getByRole('button', {
       name: 'Approve',
     }),
   )
@@ -554,9 +552,11 @@ test('the same decision everywhere: answered on Work, another chat’s card is r
       expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
   )
-  await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'File change: “Fix the login”' })).toBeNull())
+  await vi.waitFor(() =>
+    expect(screen.queryByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).toBeNull(),
+  )
   // The open chat's question, answered there (its event): gone from Work too.
-  expect(screen.getByText('Which greeting?')).toBeInTheDocument()
+  expect(screen.getByText('Which greeting?')).toBeVisible()
   act(() =>
     useApp.setState({ conv: { ...here, questions: [{ ...here.questions[0], status: 'answered', answer: 'hi' }] } }),
   )
@@ -575,7 +575,7 @@ test('Open chat: a card’s row opens its chat', async () => {
   const openChat = vi.fn(async () => {})
   render(<Shown openChat={openChat} />)
   await userEvent.click(
-    within(screen.getByRole('group', { name: 'File change: “Fix the login”' })).getByRole('button', {
+    within(screen.getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).getByRole('button', {
       name: 'Open chat',
     }),
   )
@@ -708,8 +708,9 @@ test('a chat that waits and is not read has a line with the way to it: the page 
   const row = { conversation_id: 'w', title: 'Pay page', merges_pending: 2, turn: null, project_id: 'p', agents: [] }
   useApp.setState({ conv: null, readyChats: {}, everywhere: { conversations: [row] } as never })
   render(<Shown />)
-  const line = screen.getByRole('group', { name: '2 things: “Pay page”' })
-  expect(within(line).getByRole('button', { name: 'Open chat' })).toBeInTheDocument()
+  const line = within(screen.getByRole('list', { name: 'What waits in chats not open here' })).getByRole('listitem')
+  expect(line).toHaveTextContent('2 things wait in “Pay page”')
+  expect(within(line).getByRole('button', { name: 'Open chat “Pay page”' })).toBeInTheDocument()
 })
 
 test('Work and the rail show the open project’s; All projects picked on Chats, or no project open, every one’s', async () => {
@@ -733,11 +734,11 @@ test('Work and the rail show the open project’s; All projects picked on Chats,
       <Shown onDecisions={(since, unseen) => readDecisions(useApp.getState().projectId, since, unseen)} />
     </>,
   )
-  await screen.findByText('Nothing is at work.')
+  await screen.findByText('No agent is at work')
   expect(screen.queryByText(/Used tabs/)).toBeNull()
   const work = screen.getByRole('button', { name: 'Work' })
   expect(work).toHaveAccessibleDescription('2 waiting')
-  expect(screen.getByRole('group', { name: 'File change: “Fix the login”' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'File change: The agent asks · “Fix the login”' })).toBeInTheDocument()
   expect(screen.queryByText('Which branch?')).toBeNull()
   act(() => useApp.setState({ everyProject: true }))
   expect(work).toHaveAccessibleDescription('3 waiting')

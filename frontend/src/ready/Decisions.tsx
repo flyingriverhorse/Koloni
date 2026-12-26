@@ -5,7 +5,9 @@ import { OPEN_TODO } from '../chat/TodoCards'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
 import { decisionsOf, fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
+import { Line } from './Line'
 import { DECIDED } from './ready'
+import { usePressGuard } from './usePressGuard'
 
 const MOST = 5 // rows shown before "Show all"
 const LINK: Record<Decision['link']['kind'], string> = {
@@ -61,7 +63,7 @@ export function useDecisions(onLoad: LoadDecisions, last: string | null) {
         setRead({ shown: { ...log, rows, more: log.more || unseen.more }, fresh: last && madeSince(log, last) })
         setError(null)
       },
-      err => live && (setRead(null), setError(errorText(err))),
+      err => live && setError(errorText(err)),
     )
     return () => {
       live = false
@@ -72,8 +74,8 @@ export function useDecisions(onLoad: LoadDecisions, last: string | null) {
 
 /**
  * Decided for you (karar defteri): what was decided for you in the project - by the Orchestrator, KOLONİ's judge or a
- * rule of yours - with why, from the record, and your OK and Change on it where they still work. Copy as Markdown
- * copies it as masked as shown.
+ * rule of yours - a line each, those you have not seen first; opened, with why, from the record, and your Change where it
+ * still works. Copy as Markdown copies it as masked as shown.
  */
 export function Decisions({
   log,
@@ -90,13 +92,17 @@ export function Decisions({
   const id = useId()
   const unseen = log?.rows.filter(row => row.seen === false).length ?? 0
   return (
-    <section id={DECIDED} tabIndex={-1} aria-labelledby={id} className="decisions">
-      <h3 id={id}>Decided for you {unseen > 0 && <span className="muted">{unseen} new</span>}</h3>
+    <section id={DECIDED} tabIndex={-1} aria-labelledby={`${id} ${id}n`} className="wk-list wk-decided">
+      <header>
+        <h3 id={id}>Decided for you</h3>
+        <span id={`${id}n`}>{unseen > 0 && `${unseen} new`}</span>
+      </header>
       {error && (
         <div role="alert" className="alert">
           The decisions could not be read: {error}
         </div>
       )}
+      {!log && !error && <p className="wk-quiet">Reading what was decided…</p>}
       {log && <Body log={log} onOpenChat={onOpenChat} onDone={onDone} />}
     </section>
   )
@@ -113,19 +119,14 @@ interface BodyProps {
 function Body({ log, onOpenChat, onDone }: BodyProps) {
   const [all, setAll] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
-  const fine = log.judge_fine > 0 && <p className="muted memory-hint">{fineLine(log.judge_fine)}</p>
-  if (log.rows.length === 0)
-    return (
-      <>
-        <p className="muted">Nothing was decided for you this week.</p>
-        {fine}
-        {said && (
-          <p role="status" className="muted">
-            {said}
-          </p>
-        )}
-      </>
-    )
+  // (One you said OK to here keeps its place, new or not: the rows under your pointer do not move.)
+  const [kept, setKept] = useState<ReadonlyMap<string, number>>(new Map())
+  const first = (row: Decision) => row.seen === false || kept.has(row.id)
+  const rows = log.rows.filter(row => !kept.has(row.id))
+  for (const row of log.rows.filter(row => kept.has(row.id)).sort((a, b) => kept.get(a.id)! - kept.get(b.id)!))
+    rows.splice(kept.get(row.id)!, 0, row)
+  const shown = rows.filter((row, i) => all || first(row) || i < MOST)
+  const guard = usePressGuard(shown.map(row => row.id).join(), Number(all))
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(markdown(log, 'this week, and what you have not seen'))
@@ -139,80 +140,126 @@ function Body({ log, onOpenChat, onDone }: BodyProps) {
     onDone()
   }
   return (
-    <>
-      <ol className="decisions-rows" aria-label="Decisions, newest first">
-        {(all ? log.rows : log.rows.slice(0, MOST)).map(row => (
-          <Row key={row.id} row={row} onOpenChat={onOpenChat} onDone={done} />
-        ))}
-      </ol>
-      {log.more && <p className="muted memory-hint">{newestLine(log.rows.length)}</p>}
-      {fine}
-      <p className="decisions-foot">
-        {!all && log.rows.length > MOST && (
+    <div className="wk-guarded" {...guard.on} aria-busy={guard.settling}>
+      {guard.refused && (
+        <p role="alert" className="wk-refused">
+          The list changed while you were pressing: nothing was done.
+        </p>
+      )}
+      {rows.length === 0 && <p className="wk-quiet">Nothing was decided for you this week.</p>}
+      {rows.length > 0 && (
+        <ol aria-label="Decisions, newest first" data-guarded>
+          {shown.map((row, i) => (
+            <Row
+              key={row.id}
+              row={row}
+              onOpenChat={onOpenChat}
+              onDone={done}
+              onOk={() => setKept(was => new Map(was).set(row.id, i))}
+            />
+          ))}
+        </ol>
+      )}
+      <p className="wk-foot">
+        {rows.length > shown.length && (
           <button type="button" className="usage-open" onClick={() => setAll(true)}>
-            Show all {log.rows.length}
+            Show all {rows.length}
           </button>
         )}
-        <button type="button" className="btn btn-small" onClick={() => void copy()}>
-          Copy as Markdown
-        </button>
-        {said && (
-          <span role="status" className="muted">
-            {said}
-          </span>
+        {rows.length > 0 && (
+          <button type="button" className="usage-open" onClick={() => void copy()}>
+            Copy as Markdown
+          </button>
         )}
+        {said && <span role="status">{said}</span>}
+        {log.more && <span>{newestLine(log.rows.length)}</span>}
+        {log.judge_fine > 0 && <span className="wk-foot-end">{fineLine(log.judge_fine)}</span>}
       </p>
-    </>
+    </div>
   )
 }
 
-/** Where a row is: its chat's title, or To-do. */
-const whereOf = (row: Decision) => row.chat ?? (row.kind === 'task' ? 'To-do' : null)
+interface RowProps {
+  row: Decision
+  onOpenChat?: (id: string) => void
+  onDone: Done
+  onOk: () => void
+}
 
-/** A row: when, who, where, KOLONİ's sentence and the words it is of - an agent's or a model's, shown as quotes, never
- *  as markup - why, and what you can still do about it. */
-function Row({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: string) => void; onDone: Done }) {
-  const where = whereOf(row)
+/** A command, or what a command read: its words are code, and stand in the opened row alone. */
+const isCode = (row: Decision) => row.kind === 'command' || row.kind === 'read'
+
+/** A row: KOLONİ's sentence and the words it is of - an agent's or a model's, shown as quotes, never as markup -, who
+ *  and when; OK on it while you have not seen it; opened, why, where it is and what you can still do about it. */
+function Row({ row, onOpenChat, onDone, onOk }: RowProps) {
+  const [open, setOpen] = useState(false)
+  // (Kept with the row, not its form: what you type outlives the row folded and opened again.)
+  const [words, setWords] = useState<string | null>(null)
+  const { busy, error, ask } = useAsk()
+  // (read again either way: refused, it may have moved on since the row was read - its row says so)
+  const act: Act = (what, said) => void ask(what).then(fine => onDone(fine ? said : undefined))
+  const fresh = row.seen === false
   return (
-    <li className="decision">
-      <span className="muted decision-time">{stamp(row.at)}</span>
-      <div className="decision-body">
-        <span className="decision-head">
-          <b className={`decision-who who-${row.who}`}>{whoOf(row)}</b>
-          {where && <span className="muted decision-where">{where}</span>}
-          {row.seen === false && (
-            <span className="decision-unseen" title="Not seen yet: OK says you have">
-              new
-            </span>
-          )}
-        </span>
-        <span>
+    <Line
+      stands={fresh ? 'yours' : 'done'}
+      word={fresh ? 'waits for your OK' : 'seen'}
+      quiet
+      what={
+        <>
           {row.what}
-          {row.quote && (
+          {row.quote && !isCode(row) && (
             <>
               {': '}
-              {row.kind === 'command' || row.kind === 'read' ? <code>{row.quote}</code> : <q>{row.quote}</q>}
+              <q>{row.quote}</q>
             </>
           )}
-          {row.answer && (
-            <>
-              {' → '}
-              <b className="decided-a">{row.answer}</b>
-            </>
-          )}
-        </span>
-        {row.why && <q className="muted decision-why">{row.why}</q>}
-        {row.lines && <Lines lines={row.lines} />}
-        <RowActions row={row} onOpenChat={onOpenChat} onDone={onDone} />
-      </div>
-    </li>
+          {row.answer && ` → ${row.answer}`}
+        </>
+      }
+      marks={fresh ? ['new'] : []}
+      facts={[whoOf(row), stamp(row.at)]}
+      open={open}
+      onOpen={() => setOpen(was => !was)}
+      button={
+        fresh && (
+          <button
+            type="button"
+            className="btn btn-small"
+            title="You have seen it: it changes nothing else"
+            disabled={busy}
+            onClick={event => {
+              // (The button goes with its press: the focus stays on its row.)
+              event.currentTarget.closest('li')?.querySelector('button')?.focus()
+              onOk()
+              act(() => ok(row))
+            }}
+          >
+            OK
+          </button>
+        )
+      }
+      error={error}
+    >
+      {isCode(row) && row.quote && (
+        <p>
+          <code>{row.quote}</code>
+        </p>
+      )}
+      {row.why && (
+        <p>
+          Why: <q>{row.why}</q>
+        </p>
+      )}
+      {row.lines && <Lines lines={row.lines} />}
+      <Rest row={row} onOpenChat={onOpenChat} busy={busy} act={act} words={words} onWords={setWords} />
+    </Line>
   )
 }
 
 /** A turn's commands run where Full auto's judge could not look (`kind` "unasked"): its count, and each line on unfold. */
 function Lines({ lines }: { lines: NonNullable<Decision['lines']> }) {
   return (
-    <details className="decision-lines">
+    <details>
       <summary>{lines.length === 1 ? 'The command' : `The ${lines.length} commands`}</summary>
       <ul>
         {lines.map(line => (
@@ -301,7 +348,7 @@ function Changes({ row, busy, act }: { row: Decision; busy: boolean; act: Act })
           {word} → {choice}
         </button>
       ))}
-      {again && <span className="muted decided-note">{costs}</span>}
+      {again && <span className="muted">{costs}</span>}
     </>
   )
 }
@@ -311,58 +358,54 @@ function undoSaid(row: Decision): string | null {
   if (row.undo === 'revert') return 'Revert on its change can take it back, unless the file changed since'
   if (row.undo !== 'none' || !row.undo_reason) return null
   // (a noted decision a later one replaced: no Change, and nothing to undo)
-  return row.kind === 'noted' ? row.undo_reason : `can't be undone: ${row.undo_reason}`
+  return row.kind === 'noted' ? row.undo_reason : `Can't be undone: ${row.undo_reason}`
 }
 
-/** What can still be done about a row: where it is, your OK while it is not seen, and Change while it works - or why it
- *  can't be undone. */
-function RowActions({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (id: string) => void; onDone: Done }) {
-  const { busy, error, ask } = useAsk()
-  // (read again either way: refused, it may have moved on since the row was read - its row says so)
-  const act: Act = (what, said) => void ask(what).then(fine => onDone(fine ? said : undefined))
+interface RestProps {
+  row: Decision
+  onOpenChat?: (id: string) => void
+  busy: boolean
+  act: Act
+  words: string | null
+  onWords: (words: string | null) => void
+}
+
+/** What an opened row says last: why it can't be undone, Change while it works, and where it is. */
+function Rest({ row, onOpenChat, busy, act, words, onWords }: RestProps) {
   const undone = undoSaid(row)
   return (
-    <div className="decision-actions">
-      <RowLink row={row} onOpenChat={onOpenChat} />
-      {row.seen === false && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => act(() => ok(row))}>
-          OK
-        </button>
-      )}
-      {row.kind !== 'noted' ? (
-        <Changes row={row} busy={busy} act={act} />
-      ) : (
-        row.undo !== 'none' && <NotedChange row={row} busy={busy} act={act} />
-      )}
-      {undone && <span className="muted decided-note">{undone}</span>}
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </div>
+    <>
+      {undone && <p className="muted">{undone}</p>}
+      <div className="wk-acts">
+        {row.kind !== 'noted' ? (
+          <Changes row={row} busy={busy} act={act} />
+        ) : (
+          row.undo !== 'none' && <NotedChange row={row} busy={busy} act={act} words={words} onWords={onWords} />
+        )}
+        <RowLink row={row} onOpenChat={onOpenChat} />
+        {row.chat && <span className="muted">in “{row.chat}”</span>}
+      </div>
+    </>
   )
 }
 
 /** Change on a decision the Orchestrator noted (0.1.11): what you decide instead, in your own words - into its turn while
- *  it works, else a turn of its chat. */
-function NotedChange({ row, busy, act }: { row: Decision; busy: boolean; act: Act }) {
-  const [open, setOpen] = useState(false)
-  const [words, setWords] = useState('')
-  if (!open)
+ *  it works, else a turn of its chat. `words`: what is typed; null: not asked for yet. */
+function NotedChange({ row, busy, act, words, onWords }: Omit<RestProps, 'onOpenChat'>) {
+  if (words === null)
     return (
-      <button type="button" className="btn btn-small" disabled={busy} onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-small" disabled={busy} onClick={() => onWords('')}>
         Change
       </button>
     )
   return (
     <form
-      className="decision-change"
+      className="wk-change"
       onSubmit={event => {
         event.preventDefault()
         if (words.trim())
           act(
-            () => api.post(`/decisions/${recordOf(row)}/change`, { words }).then(() => setOpen(false)),
+            () => api.post(`/decisions/${recordOf(row)}/change`, { words }).then(() => onWords(null)),
             'Sent to the Orchestrator',
           )
       }}
@@ -372,8 +415,9 @@ function NotedChange({ row, busy, act }: { row: Decision; busy: boolean; act: Ac
         aria-label="What you decide instead"
         placeholder="What you decide instead…"
         maxLength={1000}
+        autoFocus
         value={words}
-        onChange={event => setWords(event.target.value)}
+        onChange={event => onWords(event.target.value)}
       />
       <button type="submit" className="btn btn-small" disabled={busy || !words.trim()}>
         Send

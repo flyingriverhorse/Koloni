@@ -20,6 +20,7 @@ import './theme/usage.css'
 import './theme/board.css'
 import './theme/cell.css'
 import './theme/tools.css'
+import './theme/work.css'
 import './theme/scm.css'
 
 // A new link pasted into this tab changes only the hash: the page starts again, with its key.
