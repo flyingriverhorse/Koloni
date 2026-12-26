@@ -64,7 +64,8 @@ export function useTalk(p: With) {
     useVoice.setState({ talking: false })
     talk.current?.finish()
   }
-  useEffect(() => {
+  // (With `now`, in one step: what is sent or kept meanwhile is of one chat.)
+  useLayoutEffect(() => {
     if (scope.current === p.scope) return
     const made = scope.current === '' && sending.current
     scope.current = p.scope
@@ -72,7 +73,14 @@ export function useTalk(p: With) {
     visit.current += 1
     talk.current?.stop()
   }, [p.scope])
-  useEffect(() => () => talk.current?.stop(), [])
+  useEffect(
+    () => () => {
+      // (Gone with its page before there was a chat: whichever is open from now on may be another.)
+      if (scope.current === '') visit.current += 1
+      talk.current?.stop()
+    },
+    [],
+  )
 
   function start() {
     if (!canTalk) return askForModels()
@@ -85,7 +93,11 @@ export function useTalk(p: With) {
     setEnding(false)
     setOn(true)
     const chat = visit.current
-    const gone = () => visit.current !== chat
+    /** Whether the user is in another chat by now - as the app has it: another page in its place, this one is not told. */
+    const gone = () => {
+      const its = now.current.scope
+      return visit.current !== chat || (its !== '' && useApp.getState().conv?.conversation.id !== its)
+    }
     useVoice.setState({ talking: true, failed: null })
     // What is said is sent one after the other; what did not go, or waited when the talk ended, is put into the box.
     let queue = Promise.resolve()
