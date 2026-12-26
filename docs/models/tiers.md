@@ -66,7 +66,8 @@ the plan, then speed. Where two are equally good, a plan comes before a model pa
 - **A role whose model you chose** (**One model** or a **Try first** list) keeps it, unless you name another in the chat.
   A role on **One tier** keeps to that tier, also when you name a model of another: change the role for that.
 - **A model that cannot run** (its server is down or busy, or a limit is reached) gives way once to the next one of its tier,
-  and the agent's line says so. One you named for the job, in your last message, does not: the Orchestrator tells you instead.
+  and the agent's line says so. One you named for the job does not, also when you named it some messages before: the
+  Orchestrator tells you instead.
 - **Bad work** goes back to the same agent once. If that does not mend it, a stronger model gets the job, and you read why.
 - **You see the choice.** The agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra ·
   High: a hard bug, and Codex has 93% of its week left". "No reason given" stands where the Orchestrator named a model

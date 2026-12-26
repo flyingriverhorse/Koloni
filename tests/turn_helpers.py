@@ -355,3 +355,15 @@ def without_limits(client, sent: str) -> str:
     settings = client.app.state.settings
     limits = codex_own.limits(settings.runtime_root, settings.port, False)
     return sent.replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], "")
+
+
+def only_temp(seen: dict) -> Path:
+    """The one folder a read-only Codex was given to write in (`fake_codex_app_server.py`'s
+    record): its commands' temp folder, and nothing else asked for beside it."""
+    thread = seen["thread"]
+    assert "sandbox" not in thread, thread  # (Codex would pass the profile over)
+    config = thread["config"]
+    name, (folder,) = config["default_permissions"], set(seen["temp"])
+    rights = {"extends": ":read-only", "filesystem": {folder: "write"}}
+    assert config == {"default_permissions": name, "permissions": {name: rights}}, config
+    return Path(folder)

@@ -9,9 +9,10 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import INSTRUCTIONS_FOR, title_of
+from app.teams.roles import DIAGRAM, INSTRUCTIONS_FOR, WRITE, title_of
 from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
+from app.toolbox.arguments import PICK_PROPERTIES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.computer_tools import fn as _fn
@@ -451,11 +452,18 @@ MESSAGE_FOR = (
 )
 
 
+def _no_files(role) -> str:
+    """What a role's line in spawn_agent says of one with none of the tiles that write files (seen
+    live: a Tester opened to write tests)."""
+    return "" if any(tool in role.tools for tool in (*WRITE, *DIAGRAM)) else " (changes no files)"
+
+
 def spawn_schema(roles, team=()) -> dict:
     """The spawn_agent tool, listing the roles that exist right now - and, when the user lets
     agents choose any, the providers of the team guide."""
     listed = "\n".join(
-        f"- {title_of(role.name)} — {role.description}{tier_rule(role) if team else ''}"
+        f"- {title_of(role.name)} — {role.description}{_no_files(role)}"
+        f"{tier_rule(role) if team else ''}"
         for role in roles
     )
     description = (
@@ -479,20 +487,7 @@ def spawn_schema(roles, team=()) -> dict:
     if team:
         # With nothing to choose from: no provider, model or tier. (The list of them is in the
         # instructions, `describe`: a CLI may load a tool's description late, or cut it.)
-        properties["provider"] = {
-            "type": "string",
-            "description": 'The provider of the model you choose, by its name under "Models for '
-            'sub-agents" in your instructions.',
-        }
-        properties["model"] = {
-            "type": "string",
-            "description": "The model you choose, by its name there.",
-        }
-        properties["why"] = {
-            "type": "string",
-            "description": "What in this job decided the model and effort: one sentence, at most "
-            "300 characters. The user reads it in the chat.",
-        }
+        properties |= PICK_PROPERTIES
         properties["tier"] = {
             "type": "string",
             "enum": list(TIERS),

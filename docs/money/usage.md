@@ -60,7 +60,7 @@ it was read, a day's numbers, a chat with **Open chat**, a model with its price.
 
 The summary is of the period you choose (**Today**, **7 days**, **This month**, **30 days** or **All**), for **This project**
 or **All projects**: a few sentences (what was spent, which plan is past its
-limit and spends credits, which has the least left, and which plans that is not known of), then
+limit and runs on credits, with how many are left, which has the least left, and which plans that is not known of), then
 **Answers**, **Tokens sent**, **Tokens written** and **Cost**. With **This project** it also has:
 
 - how many decisions were made for you, with **Open in Work** ([Decisions](../use/decisions.md));

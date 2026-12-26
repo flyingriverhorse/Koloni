@@ -453,12 +453,12 @@ class TiersMixin:
         down, or barred now. Its opener is told (`MOVED_ON`, `NOT_HAD`), its record keeps both
         (`chosen_why`). Returns its context on the new model and those words; None, among them,
         where it stays as it failed (told which providers have room, `_room`): nobody after it, on
-        the model the user named in the chat, and - unless its account does not have the model - on
-        the provider they named, a role with a model of its own and no list, a model outside its
-        list and tier, an agent gone on with on a model once picked for it. One its opener picked
-        itself (`_named_there`) moves as one picked by tier. One refused on the provider the user
-        named goes to that provider's other models of the tier alone. A move onto a provider paid
-        per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
+        the model the user named, as its opener says (`user_named`), and - unless its account does
+        not have the model - on the provider they named, a role with a model of its own and no list,
+        a model outside its list and tier, an agent gone on with on a model once picked for it. One
+        its opener picked itself (`_named_there`) moves as one picked by tier. One refused on the
+        provider the user named goes to that provider's other models of the tier alone. A move onto
+        a provider paid per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
         whose = self._named_there.get(child.agent_id)
         if child.agent_id not in self._failed or whose == "model" or self._began(child):
             return None

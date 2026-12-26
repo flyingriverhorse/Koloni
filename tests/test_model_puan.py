@@ -5,8 +5,12 @@ takes an agent's work in by itself since 0.2.0.)"""
 
 from datetime import timedelta
 
+from app.agent.model_gate import for_agent
 from app.db.models import Conversation, Merge, Price, Project, Provider, now
+from app.llm.not_on_plan import switch_off
 from app.teams import record
+from app.teams.roles import find_role
+from app.teams.team import would_run
 from tests.test_handoff import ended
 from tests.test_topics import db
 
@@ -127,3 +131,53 @@ def test_the_lead_reads_a_model_by_the_name_it_is_chosen_by(make_client, project
         assert "Claude · haiku: 3 ran" in record.as_it_began(session, now())
         # The record on the page keeps the names that answered.
         assert "claude-haiku-5-5" in {r["model_id"] for r in record.rows(session, since)}
+
+
+def test_the_lead_is_given_no_row_of_a_model_it_cannot_pick(make_client, project_dir):
+    """(live, 26 Dec 2026: it picked a model that was not on the plan, as the record praised it)"""
+    client, _model = make_client([])
+    with db(client) as session:
+        models = [{"name": "luna"}, {"name": "sol"}, {"name": "terra", "agents": False}]
+        codex = Provider(name="Codex", kind="codex_cli", for_agents=True, models=models)
+        off = Provider(name="Off", kind="claude_cli", for_agents=True, enabled=False)
+        # (Closed to agents, but the user's own choice for the Tester, by a short name.)
+        mine = Provider(name="Mine", kind="claude_cli", for_agents=False)
+        bare = Provider(name="Bare", kind="claude_cli", for_agents=True)
+        session.add_all([codex, off, mine, bare])
+        project = Project(name="p", root_path=str(project_dir))
+        session.add(project)
+        session.flush()
+        tester = find_role(session, "Tester")
+        tester.provider_id, tester.model_id = mine.id, "haiku"
+        talk = Conversation(project_id=project.id)
+        session.add(talk)
+        session.flush()
+        ran = [("Codex", name) for name in ("luna", "sol", "terra", "gone")]
+        ran += [("Off", "opus"), ("Gone", "opus"), ("Bare", "opus")]
+        ran += [("Mine", "claude-haiku-5-5"), ("Mine", "claude-opus-5-6")]
+        for provider, model in ran:
+            for role in ("Coder", "Tester"):
+                for _ in range(3):
+                    one = ended(session, talk.id, "t", provider_name=provider, model_id=model)
+                    one.role_name = role
+        session.commit()
+        assert "Codex · sol 3 of 3" in record.as_it_began(session, now())
+        switch_off(session, codex, "sol")  # (as Codex refusing it does: "Not on your plan")
+        given = record.as_it_began(session, now())
+        page = record.rows(session, now() - timedelta(days=1))
+        # (The gate does open the Tester there.)
+        its = would_run(session, tester, talk)
+        assert for_agent(its, tester, its.provider, its.model_id) == ("haiku", None, None)
+        assert its.provider is mine and its.refused is None
+    rows = {line.split(":")[0] for line in given.splitlines() if line.startswith("- ")}
+    assert rows == {
+        "- Coder on Bare · opus",
+        "- Coder on Codex · luna",
+        "- Tester on Bare · opus",
+        "- Tester on Codex · luna",
+        "- Tester on Mine · claude-haiku-5-5",
+    }
+    # Nor are they set side by side with those it may pick; the user's page keeps them all.
+    assert "For Coder work lately: " in given
+    assert not any(name in given for name in ("sol", "terra", "gone", "Off", "claude-opus"))
+    assert len(page) == 2 * len(ran)

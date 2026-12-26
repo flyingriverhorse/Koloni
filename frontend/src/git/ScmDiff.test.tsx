@@ -239,8 +239,11 @@ it('shows a commit of the Graph: its files, the first one’s diff open, another
   expect(await screen.findByText(/new line of/)).toBeInTheDocument()
   expect(get).toHaveBeenCalledWith(`/projects/p/changes/diff?path=src%2Fcalc.py&ref=${SHA}`)
   expect(reads()).toBe(1)
-  // (Asked about, its lines are quoted alone: they are not those of the file as it is now.)
-  expect(screen.getByText(/new line of/).closest('[data-ask]')).toHaveAttribute('data-ask', '')
+  // (Asked about, its lines are said to be of this file in this commit: not of the file as it is now.)
+  const asked = screen.getByText(/new line of/).closest('[data-ask]')
+  expect(asked).toHaveAttribute('data-ask', 'src/calc.py')
+  expect(asked).toHaveAttribute('data-ask-commit', 'ab12cd3')
+  expect(asked!.parentElement!.closest('[data-ask]')).toHaveAttribute('data-ask-commit', 'ab12cd3')
   await userEvent.click(screen.getByText('big.py'))
   expect(await screen.findByText('too large to show: over 256 KB')).toBeInTheDocument()
   // A read of git leaves it open: a commit has no side to run out of.
