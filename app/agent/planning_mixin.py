@@ -257,18 +257,22 @@ class PlanningMixin:
         of = select(Run.id, Run.plan, Run.started_at).where(Run.id.in_(ends))
         with self._factory() as session:
             turns = {run_id: (plan, since) for run_id, plan, since in session.execute(of)}
-        for run_id in ends:
+        order = list(ends)
+        for run_id in order:
             plan = turns[run_id][0] or {}
             # (none of a plan turned down before 0.2.3, which kept no time)
             if plan.get("status") != "rejected" or not plan.get("decided_at"):
                 continue
             at = datetime.fromisoformat(plan["decided_at"])
-            begun = [one for one in ends if (since := turns[one][1]) and since <= at]
-            if begun and begun[-1] != ctx.run_id:
+            later = order[order.index(run_id) + 1 :]
+            begun = [one for one in later if (since := turns[one][1]) and since <= at]
+            # (nor an older one beside a newer: said after that one, it would read as its answer)
+            last = begun[-1] if begun else run_id
+            if last != ctx.run_id and not any(turns[one][0] for one in begun):
                 why = IN_THEIR_WORDS.format(why=quoted(plan["why"])) if plan["why"] else NO_WHY
                 what = "design" if plan.get("design") else "plan"
                 said = TURNED_DOWN.format(what=what, why=why)
-                nudged.setdefault(ends[begun[-1]], []).append(said)
+                nudged.setdefault(ends[last], []).append(said)
 
     def _plan_holds(self: "AgentRunner", ctx: Ctx, tool: str, reads: frozenset[str]) -> str | None:
         """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.

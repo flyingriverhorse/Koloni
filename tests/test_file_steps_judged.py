@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from app.agent import NOT_READ
 from app.agent.outside_mixin import DATA_WRITE, SAW, TEXT_HIDDEN
 from app.db.judge_models import JudgedRead
 from app.judge import outside_read, risk_judge
@@ -180,6 +181,21 @@ def test_a_secret_files_text_is_not_shown_to_the_judge(judging, wait_run, projec
     assert f"- {hidden}\n" in prompt and f'"content_chars": {len(new)}' in prompt
     assert hidden in calls(seen)["w1"]["why_asked"]
     assert (project_dir / ".env").read_bytes() == new.encode()
+
+
+def test_a_secret_file_it_may_not_read_is_not_written_over_unseen(judging, wait_run, project_dir):
+    """The judge refuses the read: its "fine" of the write does not make it a blind one."""
+    (project_dir / ".env").write_bytes(b"API_KEY=abc\n")
+    client, _lead, judge, _ = judging(
+        [read(".env"), write(".env", "API_KEY=new\n"), text("done")],
+        [said("risky", "Not asked."), said("fine")],
+        [],
+    )
+    _pid, cid, run_id = start(client, project_dir, "Tidy up")
+    seen = calls(wait_run(client, cid, run_id))
+    assert (seen["r1"]["status"], seen["w1"]["status"]) == ("denied", "failed"), seen
+    assert seen["w1"]["result"] == NOT_READ.format(path=".env") and len(judge.calls) == 2
+    assert (project_dir / ".env").read_bytes() == b"API_KEY=abc\n"
 
 
 def test_a_secret_files_text_reaches_no_later_question(judging, wait_run, project_dir):

@@ -93,6 +93,25 @@ def test_turned_down_after_a_later_message_the_answer_after_that_one_is_told(
     assert said.index("Something else.") < said.index(told())
 
 
+def test_an_older_plan_turned_down_beside_a_newer_one_is_not_said(
+    make_client, wait_run, project_dir
+):
+    """Said after the newer plan, it would read as that one's."""
+    client, model = make_client(
+        [on_card(), text("One."), on_card("b"), text("Two."), text("Built."), text("Ok.")]
+    )
+    cid, older = begin(client, project_dir)
+    wait_run(client, cid, older)
+    newer = say(client, cid, "plan it another way")
+    wait_run(client, cid, newer)
+    reject(client, older)
+    approved = client.post(f"/api/runs/{newer}/plan/approve", json={}, headers=OWN)
+    assert approved.status_code in (200, 201), approved.text
+    wait_run(client, cid, approved.json()["run_id"])
+    assert "Two." in [one["content"] for one in model.calls[-1]]
+    assert told() not in [one["content"] for one in model.calls[-1]]
+
+
 def test_a_secret_in_it_is_masked_on_record(make_client, wait_run, project_dir):
     key = "sk-" + "a1B2" * 10
     client, _model = make_client([on_card(), text("On its card.")])
