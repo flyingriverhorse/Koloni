@@ -169,7 +169,7 @@ def _steps(project: Path, since: str, tip: str, paths: list[str], scratch: Path)
     # (Which files a filter writes then, the folder does not know yet.)
     said = [one for one in sorted(entries) if drivers and one.lower().endswith(".gitattributes")]
     if said:
-        raise core.Refused(ATTRIBUTES.format(files=core._named(said)))
+        raise core.Refused(core.ATTRIBUTES.format(files=core._named(said)))
     by_merge: list[str] = []
     changed: list[str] = []
     stands: list[str] = []
@@ -295,7 +295,7 @@ def put_on_top(
             if place is None or core._held(place) != step.was:
                 raise core.Refused(core.NOT_AS_BEGUN.format(files=step.path))
             if step.now is None and has_other_names(place):
-                raise core.Refused(ONE_OF_TWO.format(file=step.path))
+                raise core.Refused(core.ONE_OF_TWO.format(file=step.path))
             done.append(step)
             if step.now != step.was:
                 core._written(ws, kept, step.path, step.now, step.was is None)
@@ -409,7 +409,7 @@ def take_off(project: Path, kept: Path) -> list[str]:
     except (OSError, ValueError, LookupError, TypeError, AttributeError):  # (gone, or odd)
         raise core.Refused(core.KEPT_GONE) from None
     held = core._as_put(ws, record["files"], kept)
-    done: list[_Step] = []
+    done: list[core._Step] = []
     modes: dict[str, int | None] = {}
     try:
         for one, data in zip(record["files"], was, strict=True):

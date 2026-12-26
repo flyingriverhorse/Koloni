@@ -789,6 +789,7 @@ from app.git.merge import (  # noqa: E402, F401
     undo_merge_in,
 )
 from app.git.ontop import (  # noqa: E402, F401
+    ATTRIBUTES,
     BY_MERGE,
     HALF_IN,
     KEPT_GONE,
@@ -799,6 +800,7 @@ from app.git.ontop import (  # noqa: E402, F401
     NOT_BACK,
     NOT_READ,
     NOTHING_DONE,
+    ONE_OF_TWO,
     RECORD,
     STANDS_THERE,
     STAYS,
