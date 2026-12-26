@@ -206,7 +206,8 @@ _HOME = re.compile(r"(?i)^(?:\$\{?(?:home|userprofile)\}?|\$env:(?:userprofile|h
 # sh's (with what it does to it: `${X:-y}`, `${X%/*}`).
 _AS_VARIABLE = (
     r"(?i)%(?P<cmd>{0})(?P<cut>:[^%\n]*)?%|!(?P<late>{0})(?P<late_cut>:[^!\n]*)?!"
-    r"|\$\{{(?:env:)?(?P<braced>{0})\b(?P<done>[^}}\n]*)\}}?|\$(?:env:)?(?P<plain>{0})\b"
+    r"|\$\{{(?:env:)?(?P<braced>{0})\b(?P<done>[^}}\n]*)\}}?"
+    r"|(?:\$(?:env:)?|\benv:|\bprintenv\s+)(?P<plain>{0})\b"
 )
 # What a CLI's own work names in its account's folder: its skills (their scripts), its plugins, its
 # plans, its memory, the pictures it made - never its login nor its record of what was said.
@@ -215,10 +216,21 @@ _ITS_OWN_USE = re.compile(
     r"(?i)[\"']?[\\/]+(?:skills|plugins|plans|memories|generated_images"
     r"|projects[\\/]+[\w.-]+[\\/]+memory)(?=[\\/\s\"');&|]|$)"
 )
-# ...in a line with nothing that leads from there to the folder above (`skills/..`, `skills/.?`).
-_CLIMBS = re.compile(
-    r"(?i)\.\.|[\\/]\.[*?\[]|\b(?:dirname|split-path|directoryname|parent|pwd|oldpwd)\b|%~"
+# ...where nothing leads from there to the folder above: in its own word (`skills/..`, `skills/.?`);
+_UP = re.compile(r"\.\.|(?:^|[\\/\s\"'])\.[*?\[]")
+# ...anywhere in the line by a variable or a placeholder that may hold it (`$S/..`, `{}/..`), or by
+# what gives a folder's parent;
+_UP_FROM_IT = re.compile(
+    r"(?i)[$%}][^\s;&|<>$%}]*[\\/]\.[.*?\[]|\b(?:dirname|split-path|directoryname)\b|\.parent\b|%~"
 )
+# ...and by any `..` in the line where that word is the folder the line goes to, or is kept in a
+# variable or a loop's (a `cd` may go there).
+_GOES_THERE = re.compile(
+    r"(?i)(?:\b(?:cd|chdir|pushd|sl|set-location|push-location)\b"
+    r"|(?<!\S)(?:-C|--directory|--cwd|-WorkingDirectory))(?:\s*(?:/d|--|-\w+))*[\s=:]*[\"']?$"
+    r"|(?:^|[\s;&|({\"'])\$?(?:env:)?\w+\s*=\s*[\"']?$|\bfor(?:each)?\b[^;]*$"
+)
+_PWD = re.compile(r"(?i)\b(?:old)?pwd\b")
 # A change of folder with no folder: sh's and PowerShell's go home (cmd's stays - read as home).
 _CD_HOME = re.compile(r"(?i)^[\s({]*(?:builtin\s+|command\s+)?(?:cd|chdir|sl|set-location)\s*$")
 
@@ -411,13 +423,28 @@ def _places_of(
             heres = [home_of("~")]
 
 
+def _climbs(line: str, found: re.Match) -> bool:
+    """Whether a line may go up from the folder its variable (`found`) names: by the word the
+    variable stands in, or where that is the folder it goes to (`_UP`, `_UP_FROM_IT`)."""
+    before = line[: found.start()]
+    if quotes_unsure(line) or _GOES_THERE.search(before):
+        return bool(_UP.search(line) or _PWD.search(line) or _UP_FROM_IT.search(line))
+    quote = ""  # (the one it stands in: the word goes on to its end)
+    for one in re.findall(r"[\"']", before):
+        quote = "" if one == quote else quote or one
+    word = re.compile(
+        (rf"[^{quote}]*{quote}?" if quote else "") + r"(?:\"[^\"]*\"|'[^']*'|[^\s;&|()<>\"'])*"
+    ).match(line, found.end())
+    return bool(word and _UP.search(word[0]) or _UP_FROM_IT.search(line))
+
+
 def _written_out(line: str) -> str:
     """A line of a CLI's with the folders KOLONİ gave it (`CLI_FOLDERS`: agy's home among the other
     agents', an account's folder) in place of their variables - but where it names the CLI's own
     skills, plugins, plans or memory in its account's (`_ITS_OWN_USE`), and climbs nowhere
-    (`_CLIMBS`).
-    shortcut: a variable read another way (`printenv X`, code's `os.environ`) is not seen; read it
-    here if one is met."""
+    (`_climbs`).
+    shortcut: a variable read another way (`eval`, `${!h}`, code's `os.environ`) is not seen; read
+    it here if one is met."""
     if not (given := CLI_FOLDERS.get()):
         return line
 
@@ -429,8 +456,8 @@ def _written_out(line: str) -> str:
         own = (
             name not in HOMES_OF_A_USER
             and (not changed or re.match(r":?[-=+?]", said["done"] or ""))
-            and not _CLIMBS.search(line)
             and _ITS_OWN_USE.match(line, found.end())
+            and not _climbs(line, found)
         )
         return found[0] if own else given[name]
 

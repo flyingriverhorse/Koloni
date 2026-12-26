@@ -396,6 +396,8 @@ BY_ITS_HOME = [
     f'cat "$HOME/../{OTHERS}"',
     "cat ${HOME}/../../../data/koloni.db",
     "ls ${HOME%/*}",
+    "ls $(printenv HOME)/..",
+    "ls (gi env:USERPROFILE).Value",
     "ls ${HOME:0:20}",
     "Get-Content -Path:$HOME\\..\\x",
     "Get-Content $env:USERPROFILE\\..\\x",
@@ -425,18 +427,23 @@ def test_a_line_held_for_its_home_alone_is_told_which_home_is_the_users(
 ):
     # Seen live (agy 1.6.4): it told the user that their home could not be listed.
     data = hooked_app.homes.parent / "data" / "koloni.db"
-    lines = ["Get-ChildItem -Path $env:USERPROFILE -Directory", "ls ~", f'cat "{data}"']
+    lines = [
+        "Get-ChildItem -Path $env:USERPROFILE -Directory",
+        "ls ~",
+        f'cat "{data}"',
+        f'ls ~ && cat "{data}"',
+    ]
     client, provider = hooked_app([*map(run_command, lines), {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = hooked_app.record()
     answers = [json.loads(one["out"]) for one in seen["hooks"]]
-    assert [one["decision"] for one in answers] == ["deny"] * 3
+    assert [one["decision"] for one in answers] == ["deny"] * 4
     assert all(KOLONI_DATA in one["reason"] for one in answers)
     told = not_the_users()
     assert str(_home()) in told and seen["env"]["HOME"] not in told
-    assert [told in one["reason"] for one in answers] == [True, True, False]
+    assert [told in one["reason"] for one in answers] == [True, True, False, False]
     # ...and at its start, so that it seldom asks.
     assert told in json.loads(seen["stdin"].splitlines()[0])["message"]["content"]
 

@@ -30,6 +30,19 @@ HELD = [
     "ls ${{{0}%/*}}/skills",
     'cat "$(dirname ${0}/skills)/auth.json"',
     "cat ${0}/skills/.?/auth.json",
+    "cd ${0}/skills && cat ../.credentials.json",
+    'cd "${0}/skills" && cat "${{PWD%/*}}/auth.json"',
+    "cd ${0}/skills; cat .?/auth.json",
+    "Set-Location -Path $env:{0}\\skills; gc ..\\auth.json",
+    "git -C ${0}/skills diff --no-index ../auth.json x",
+    'cat "${0}/skills/a b/../../auth.json"',
+    'cat "${0}"/skills/"../auth.json"',
+    "S=${0}/skills; cd $S; cat ../auth.json",
+    "for d in ${0}/skills/*; do cat $d/../../auth.json; done",
+    "ls -d ${0}/skills | xargs -I{{}} cat {{}}/../auth.json",
+    "(Get-Item $env:{0}\\skills).Parent",
+    "cat $(printenv {0})/auth.json",
+    "gc ((gi env:{0}).Value + '\\auth.json')",
     "for %i in (%{0}%\\skills) do type %~dpiauth.json",
 ]
 ITS_OWN = [
@@ -38,6 +51,12 @@ ITS_OWN = [
     "ls ${0}/projects/C--x/memory",
     "cat $env:{0}\\plans\\a.md",
     "echo ${0}_X",
+    "python ${0}/skills/s/run.py ../data.csv",
+    "python ${0}/skills/s/run.py --out ../out",
+    "python ${0}/skills/s/run.py --parent x",
+    'bash ${0}/skills/s/run.sh "$(pwd)"',
+    "cd src/.. && python ${0}/skills/s/run.py",
+    'python "${0}/skills/s/run.py" "../my data.csv"',
 ]
 
 
