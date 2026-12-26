@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
-import { asACard, contrasts, openFreshConversation, OWN, rail, shot } from './helpers'
+import { asACard, contrasts, e2eProject, openFreshConversation, OWN, rail, shot } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // Slice 60c: the Tools and Memory pages read at a glance - in both themes, every text at a
@@ -76,8 +76,8 @@ for (const theme of ['light', 'dark'] as const) {
     await clearMemory(request)
     writeFileSync(path.join(PROJECT_DIR, 'settings.txt'), '# settings\nThe service listens on port 8123.\n')
     await openFreshConversation(page)
-    const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
-    const write = (data: object) => request.post(`/api/projects/${project.id}/memory`, { headers: OWN, data })
+    const pid = await e2eProject(page)
+    const write = (data: object) => request.post(`/api/projects/${pid}/memory`, { headers: OWN, data })
     try {
       expect(
         (
@@ -93,7 +93,7 @@ for (const theme of ['light', 'dark'] as const) {
       ).toBe(201)
       const gone = await write({ text: 'The host is example.', about: 'host' })
       await request.post(`/api/memory/${(await gone.json()).id}/reject`, { headers: OWN })
-      await request.put(`/api/projects/${project.id}/rules`, { headers: OWN, data: { rules: 'Sign every commit.' } })
+      await request.put(`/api/projects/${pid}/rules`, { headers: OWN, data: { rules: 'Sign every commit.' } })
       // The lead writes down what it learned.
       await page.getByLabel('Message', { exact: true }).fill('note the port')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -218,8 +218,8 @@ async function openHive(page: Page, request: APIRequestContext) {
   // (GitHub's Linux job is to have it: skipped there, nobody would see that the hive is not tried.)
   test.skip(!webgl && !(process.env.CI && process.platform === 'linux'), 'no WebGL in this browser')
   expect(webgl).toBe(true)
-  const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
-  const made = await request.post(`/api/projects/${project.id}/memory`, {
+  const pid = await e2eProject(page)
+  const made = await request.post(`/api/projects/${pid}/memory`, {
     headers: OWN,
     data: { text: 'The host is example.', about: 'host' },
   })
