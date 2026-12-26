@@ -70,7 +70,9 @@ STARTS = ("initialize", "thread", "policy", "reviewer", "full")
 
 def thread_of(seen):
     thread = seen["thread"]
-    return thread["approvalPolicy"], thread["approvalsReviewer"], thread["sandbox"]
+    # (one that may write in its temp folder alone is given a profile in place of a sandbox)
+    cage = "read-only in" if "config" in thread else thread["sandbox"]
+    return thread["approvalPolicy"], thread["approvalsReviewer"], cage
 
 
 def why_of(snap):
@@ -592,7 +594,11 @@ def test_a_read_only_codex_is_answered_by_the_limits_and_let_out_of_its_sandbox_
     cid, run_id = begin(client, project_dir, mode=level)
     snap = wait_run(client, cid, run_id)
     seen = clis.record("Codex")
-    assert thread_of(seen) == ASKED["read-only"] and APPROVED not in seen["argv"] and asked == []
+    assert (
+        thread_of(seen) == ("untrusted", "user", "read-only in")
+        and APPROVED not in seen["argv"]
+        and asked == []
+    )
     assert [a["answer"] for a in seen["answers"]] == [ACCEPT, DECLINE, DECLINE]
     assert snap["commands"][0]["judged"]["why"] == codex_own.IN_READ_ONLY
     assert not (project_dir / "ran.txt").exists()

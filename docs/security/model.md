@@ -119,7 +119,9 @@ command that only names one of those places.
 ??? note "More about native CLIs"
 
     - At Full access Codex may run a plain read, or a command one of its own allow rules covers, without asking KOLONİ. A
-      role that only reads runs in Codex's read-only sandbox at both levels.
+      role that only reads runs in Codex's read-only sandbox at both levels. With **Run commands** on, its commands may
+      write in one new temp folder and nowhere else. KOLONİ checks what Codex says it opened, and where that is anything
+      more it starts Codex with nothing to write in.
     - A Copilot step that runs without KOLONİ having been asked stops the run.
     - Of Claude Code's and agy's other tools (a page read, an MCP tool, a sub-agent) KOLONİ reads only a command line they
       are given and an address with KOLONİ's own port. A path handed to such a tool is not read, so it could open

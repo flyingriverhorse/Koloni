@@ -22,6 +22,7 @@ from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, names, role_id, spawn, step
+from tests.turn_helpers import only_temp
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 WRITE = step(call("write_file", {"path": "made.txt", "content": "x"}, "w"))
@@ -364,7 +365,7 @@ def test_a_codex_lead_unticked_starts_read_only_and_is_refused_its_patch_as_any_
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # (Run commands still ticked: as any Codex role without the write tiles, `reads_only`.)
-    assert native_app.record()["thread"]["sandbox"] == "read-only"
+    only_temp(native_app.record())
     (refused,) = [c for c in snap["tool_calls"] if c["name"] == "edit_file"]
     assert refused["status"] == "denied", refused
     assert "the Orchestrator role may not change files" in refused["result"]
@@ -501,7 +502,7 @@ def test_a_write_codexs_read_only_sandbox_refused_is_no_success(
     cid, run_id = opens_a_codex(client, project_dir, provider, "Tester")
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert native_app.record()["thread"]["sandbox"] == "read-only"
+    only_temp(native_app.record())
     ran = [(c["status"], c["result"]) for c in snap["tool_calls"] if c["name"] == "run_command"]
     assert ran[0][0] == "failed" and f"exit code 0, {WRITE_BLOCKED}" in ran[0][1]
     assert ran[1] == ("succeeded", "exit code 0\nprint('hi')")
