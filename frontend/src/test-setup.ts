@@ -7,7 +7,7 @@ import { useOwn } from './shell/settings/now'
 import { resetSavesForTests } from './shell/settings/saves'
 import { useSettings } from './state/settings'
 import { resetStoreForTests } from './state/store'
-import { useVoice } from './voice/voice'
+import { DEFAULTS, useVoice } from './voice/voice'
 
 afterEach(cleanup)
 // The files of a worker share their modules (isolate: false, vite.config.ts): each starts from the stores a new page has.
@@ -16,7 +16,8 @@ beforeAll(() => {
   if (typeof window !== 'undefined') localStorage.clear()
   resetStoreForTests()
   resetLookingForTests() // (the page's words to the server: none of an earlier file's still on its way)
-  useVoice.setState(useVoice.getInitialState(), true)
+  // (Its defaults by name: voice.test.tsx reads the module anew over what a browser kept, and that is its first state then.)
+  useVoice.setState({ ...useVoice.getInitialState(), ...DEFAULTS }, true)
   // (the Source Control bar's own store: closed, no git read yet)
   useScm.setState(useScm.getInitialState(), true)
   // (the app's settings, 0.1.11: not read yet)

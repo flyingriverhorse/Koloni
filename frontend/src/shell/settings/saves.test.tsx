@@ -268,7 +268,7 @@ test('Full access asks from a search, from What I changed, from Undo - where its
   await userEvent.click(await row('new_chat_mode').findByRole('button', { name: 'Try again' }))
   expect(asked()).toBeVisible()
   await userEvent.click(within(asked()).getByRole('button', { name: 'Use Full access' }))
-  await waitFor(() => expect(useSettings.getState().settings!.new_chat_mode).toBe('full_access'))
+  await screen.findByText('Saved. Permission level: Full access')
   await userEvent.click(screen.getByRole('button', { name: /^What I changed/ }))
   await userEvent.click(screen.getByRole('radio', { name: 'Full auto' }))
   // (now a default: gone from the list, and its Undo still asks)
@@ -276,6 +276,36 @@ test('Full access asks from a search, from What I changed, from Undo - where its
   await undo()
   expect(asked()).toBeVisible()
 })
+
+// (Where the first save stands as the second is chosen: on its way; told by the server's event, its answer still to come.)
+test.each([false, true])(
+  'Full access, then Full auto before that save is through (already told of it: %s): both go, the last one holds',
+  async told => {
+    const { sent, kept } = await openSettings()
+    const answers: (() => void)[] = []
+    vi.mocked(api.patch).mockImplementation(async (path, body) => {
+      sent.push([path, body as object])
+      const answer = (kept['/settings'] = { ...(kept['/settings'] as AppSettings), ...(body as object) })
+      await new Promise<void>(resolve => answers.push(resolve))
+      return answer as never
+    })
+    await userEvent.click(screen.getByRole('radio', { name: 'Full access' }))
+    await userEvent.click(within(asked()).getByRole('button', { name: 'Use Full access' }))
+    await userEvent.click(screen.getByRole('button', { name: /^What I changed/ }))
+    if (told) elsewhere({ new_chat_mode: 'full_access' })
+    await userEvent.click(screen.getByRole('radio', { name: 'Full auto' }))
+    // (gone from the list at once, and not back as the first one's answer comes)
+    expect(screen.queryByRole('radio')).toBeNull()
+    await act(async () => answers[0]())
+    expect(screen.queryByRole('radio')).toBeNull()
+    await waitFor(() => expect(answers).toHaveLength(2))
+    await act(async () => answers[1]())
+    expect(await screen.findByText('Saved. Permission level: Full auto')).toBeVisible()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(sent.map(([, body]) => body)).toEqual([{ new_chat_mode: 'full_access' }, { new_chat_mode: 'full_auto' }])
+    expect(useSettings.getState().settings!.new_chat_mode).toBe('full_auto')
+  },
+)
 
 test('where KOLONİ runs as administrator Full access is not offered, and the row says why', async () => {
   const { sent } = await openSettings({ elevated: true })
@@ -461,6 +491,7 @@ test('a refusal is an alert of its own even after a note; it has one full stop, 
   // Administrator since: the Undo of Full auto cannot be, and nothing offers it again.
   refuse['/settings'] = undefined
   await userEvent.click(row('new_chat_plan_first').getByRole('button', { name: 'Try again' }))
+  await screen.findByText('Saved. Before the work starts: Plan first')
   elsewhere({ elevated: true })
   const level = SETTINGS.find(one => one.key === 'new_chat_mode')!
   act(() => change(level, 'full_access'))
