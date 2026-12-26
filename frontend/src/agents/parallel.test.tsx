@@ -52,8 +52,8 @@ const state = convState({
 })
 
 test('the top bar says how many agents are at work', () => {
-  render(<RunStatus conv={state} connection="open" />)
-  expect(screen.getByText(/WORKING · 2 agents/)).toBeInTheDocument()
+  render(<RunStatus conv={state} connection="open" board={null} every={60_000} onOpen={() => {}} onWork={() => {}} />)
+  expect(screen.getByRole('button', { name: /^2 agents at work/ })).toBeInTheDocument()
 })
 
 test('an agent waiting for a place says so', () => {

@@ -71,7 +71,7 @@ test('one list, whatever chat is open - a folder’s, a plain one: no level to c
   expect(screen.queryByRole('navigation', { name: 'Settings levels' })).toBeNull()
   expect(nav().queryByRole('button', { name: 'This chat' })).toBeNull()
   expect(screen.queryByLabelText('Page scripts')).toBeNull()
-  // (No line of the Project page under the list, with a folder or without: its ways are ⚙ beside the folder button,
+  // (No line of the Project page under the list, with a folder or without: its ways are the project's panel on its tab,
   // the Chats page and Ctrl+K.)
   const only = () => {
     expect(

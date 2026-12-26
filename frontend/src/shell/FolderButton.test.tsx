@@ -1,12 +1,14 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ComponentProps } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
 import type { FolderBrowse, Folders, ListedConversation, Project } from '../api/types'
 import { conversation } from '../test-fixtures'
 import { FolderBrowser } from './FolderBrowser'
-import { FolderButton } from './FolderButton'
+import { ProjectPanel } from './FolderButton'
 import { HOLDS, WIDE } from './Folders'
+import { usePanel } from './usePanel'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -44,7 +46,22 @@ const listing = (path: string, entries: Partial<FolderBrowse['entries'][number]>
   }
 }
 
-function button(over: Partial<Parameters<typeof FolderButton>[0]> = {}) {
+type Props = Omit<ComponentProps<typeof ProjectPanel>, 'at'>
+
+/** The panel with what opens it: on its tab, which the tests' button stands in for. */
+function Tab(props: Props) {
+  const at = usePanel()
+  return (
+    <>
+      <button ref={at.button} type="button" onClick={() => at.setOpen(true)}>
+        tab
+      </button>
+      <ProjectPanel {...props} at={at} />
+    </>
+  )
+}
+
+function tab(over: Partial<Props> = {}) {
   const props = {
     project: agent,
     projects: [agent, game, notes],
@@ -62,49 +79,72 @@ function button(over: Partial<Parameters<typeof FolderButton>[0]> = {}) {
     onNew: vi.fn(async () => {}),
     onOpenFolder: vi.fn(async (path: string) => folder('new', path.split('\\').at(-1)!)),
     onBrowse: vi.fn(async (path: string | null) => listing(path ?? 'C:\\Users\\me')),
+    full: false,
     ...over,
   }
   render(
     <div className="app">
-      <FolderButton {...props} />
+      <Tab {...props} />
     </div>,
   )
   return props
 }
 
-const panel = () => screen.getByRole('dialog', { name: 'This chat’s folders' })
+const theTab = () => screen.getByRole('button', { name: 'tab' })
+const press = () => userEvent.click(theTab())
+const panel = () => screen.getByRole('dialog', { name: 'This project' })
 
-test('the button says the main folder or "No folder"; its panel has the main folder, then the folders to switch to by last use, "Open a folder…" and "No folder"', async () => {
-  const { onMove } = button()
-  const shown = screen.getByRole('button', { name: 'Folder: Skyulf-Agent' })
-  expect(shown).toHaveTextContent('Skyulf-Agent')
-  await userEvent.click(shown)
+test('the project’s panel has its folder, New chat, its page and its branch; no other folder to move the chat to', async () => {
+  const onProjectPage = vi.fn()
+  const { onNew } = tab({ onProjectPage, branch: <button type="button">Branch: main</button> })
+  await press()
+  expect(within(panel()).getByRole('heading', { name: 'Skyulf-Agent' })).toBeInTheDocument()
   expect(within(panel()).getByText('C:\\work\\Skyulf-Agent')).toBeInTheDocument()
-  // The folders to switch to are behind "Change".
-  expect(within(panel()).queryByRole('region', { name: 'Switch the main folder' })).toBeNull()
-  await userEvent.click(within(panel()).getByRole('button', { name: /^Change/ }))
-  const choices = within(within(panel()).getByRole('region', { name: 'Switch the main folder' }))
-    .getAllByRole('button')
-    .map(b => b.textContent)
-  expect(choices).toEqual([
+  expect(
+    within(panel())
+      .getAllByRole('button')
+      .map(b => b.textContent),
+  ).toEqual(['New chat', 'Project page', 'Branch: main'])
+  expect(panel()).not.toHaveTextContent('Full access')
+  await userEvent.click(within(panel()).getByRole('button', { name: 'Project page' }))
+  expect(onProjectPage).toHaveBeenCalledOnce()
+  expect(theTab()).toHaveFocus()
+  await press()
+  await userEvent.click(within(panel()).getByRole('button', { name: 'New chat' }))
+  expect(onNew).toHaveBeenCalledWith('a')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('a new chat refused says why, and the panel stays', async () => {
+  tab({ onNew: vi.fn(async () => Promise.reject(new ApiError(422, 'the folder is gone'))) })
+  await press()
+  await userEvent.click(within(panel()).getByRole('button', { name: 'New chat' }))
+  expect(await within(panel()).findByRole('alert')).toHaveTextContent('the folder is gone')
+})
+
+test('a plain chat’s panel says so and has the folders to give it by last use; its page is what runs without asking', async () => {
+  const onProjectPage = vi.fn()
+  const { onMove } = tab({ project: null, onProjectPage })
+  await press()
+  expect(within(panel()).getByText('A plain chat: no files and no commands.')).toBeInTheDocument()
+  expect(
+    within(panel())
+      .getAllByRole('button')
+      .map(b => b.textContent),
+  ).toEqual([
+    'New chat',
+    'Runs without asking in this chat',
     expect.stringMatching(/^notesC:\\work\\notes · /),
+    expect.stringMatching(/^Skyulf-AgentC:\\work\\Skyulf-Agent · /),
     expect.stringMatching(/^oyun-projesiC:\\work\\oyun-projesi · /),
-    'Open a folder…',
-    'No folder · a plain chat',
+    'Choose a folder on this computerAny folder can be a project',
   ])
   await userEvent.click(within(panel()).getByRole('button', { name: /^oyun-projesi/ }))
   expect(onMove).toHaveBeenCalledWith('g')
   expect(screen.queryByRole('dialog')).toBeNull()
-})
-
-test('a plain chat says "No folder", shows the folders to switch to at once, and offers no "No folder"', async () => {
-  button({ project: null })
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: No folder' }))
-  const choices = within(within(panel()).getByRole('region', { name: 'Switch the main folder' }))
-    .getAllByRole('button')
-    .map(b => b.textContent)
-  expect(choices).toHaveLength(4)
-  expect(choices.at(-1)).toBe('Open a folder…')
+  await press()
+  await userEvent.click(within(panel()).getByRole('button', { name: 'Runs without asking in this chat' }))
+  expect(onProjectPage).toHaveBeenCalledOnce()
 })
 
 // K-buyuk-proje: the folder's map, as GET /projects/{id}/map says it (only the paths are read).
@@ -115,54 +155,38 @@ const never: Folders = {
   never: [{ path: 'C:\\Users\\me\\Desktop\\koloni', why: 'it is KOLONİ’s own code and settings' }],
 }
 const withDocs = { ...agent, also_in: [], read_in: ['D:\\docs'] } as unknown as Project
-function inChat(
-  lists: { also_in: string[]; read_in: string[]; named_in?: string[] },
-  over: Partial<Parameters<typeof FolderButton>[0]> = {},
-) {
+function inChat(lists: { also_in: string[]; read_in: string[]; named_in?: string[] }, over: Partial<Props> = {}) {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => (url === '/folders' ? never : mapOf('./')))
-  return button({ project: withDocs, conversation: { ...conversation, ...lists }, ...over })
+  return tab({ project: withDocs, conversation: { ...conversation, ...lists }, ...over })
 }
-const alsoIn = () => within(panel()).getByRole('region', { name: 'Also in this chat' })
+const alsoIn = () => within(panel()).getByRole('region', { name: 'Other folders this chat may use' })
 
-test('the chat’s other folders change, and another main folder is picked, at any time (a chat with a turn keeps its own: slice 86e)', async () => {
-  const { onFolders, onMove } = inChat({ also_in: ['C:\\api'], read_in: [] })
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: Skyulf-Agent/ }))
-  // (Write access is taken back mid-turn too.)
+test('the chat’s other folders change at any time: write access is taken back mid-turn too', async () => {
+  const { onFolders } = inChat({ also_in: ['C:\\api'], read_in: [] })
+  await press()
   await userEvent.click(
-    within(alsoIn()).getByRole('button', { name: 'Access to C:\\api: read & write; click for read' }),
+    within(alsoIn()).getByRole('button', { name: 'Access to C:\\api: read and write; click for read' }),
   )
   expect(onFolders).toHaveBeenLastCalledWith({ also_in: [], read_in: ['C:\\api'] })
-  await userEvent.click(within(panel()).getByRole('button', { name: /^Change/ }))
-  await userEvent.click(
-    within(within(panel()).getByRole('region', { name: 'Switch the main folder' })).getByRole('button', {
-      name: /^notes/,
-    }),
-  )
-  expect(onMove).toHaveBeenCalledWith('n')
 })
 
-test('the button counts the chat’s other folders; with none it has no count', async () => {
-  inChat({ also_in: ['C:\\api'], read_in: ['C:\\api', 'D:\\docs'] })
-  const shown = screen.getByRole('button', { name: 'Folder: Skyulf-Agent, and 2 more folders in this chat' })
-  expect(shown).toHaveTextContent('+2')
-})
-
-test('with no other folder the button has no count', () => {
+test('with no other folder it says so', async () => {
   inChat({ also_in: [], read_in: [] })
-  expect(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' })).not.toHaveTextContent('+')
+  await press()
+  expect(alsoIn()).toHaveTextContent('None. Agents see only this project.')
 })
 
 test('its panel lists each other folder, shortened, with its access, which a click turns; × takes one off', async () => {
   const { onFolders } = inChat({ also_in: ['C:\\api'], read_in: ['C:\\Users\\me\\Desktop\\Skyulf'] })
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: Skyulf-Agent, and 2 more folders/ }))
+  await press()
   expect(within(alsoIn()).getByText('Desktop\\Skyulf')).toHaveAttribute('title', 'C:\\Users\\me\\Desktop\\Skyulf')
   const read = within(alsoIn()).getByRole('button', {
-    name: 'Access to C:\\Users\\me\\Desktop\\Skyulf: read; click for read & write',
+    name: 'Access to C:\\Users\\me\\Desktop\\Skyulf: read; click for read and write',
   })
   expect(read).toHaveTextContent(/^read$/)
   expect(
-    within(alsoIn()).getByRole('button', { name: 'Access to C:\\api: read & write; click for read' }),
-  ).toHaveTextContent('read & write')
+    within(alsoIn()).getByRole('button', { name: 'Access to C:\\api: read and write; click for read' }),
+  ).toHaveTextContent('read and write')
   await userEvent.click(read)
   expect(onFolders).toHaveBeenLastCalledWith({ also_in: ['C:\\api', 'C:\\Users\\me\\Desktop\\Skyulf'], read_in: [] })
   await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Remove C:\\api from this chat' }))
@@ -171,10 +195,10 @@ test('its panel lists each other folder, shortened, with its access, which a cli
 
 test('a folder a message only named says so: open to read, not one you listed as read only (F708 G125)', async () => {
   inChat({ also_in: [], read_in: ['C:\\api', 'D:\\docs'], named_in: ['C:\\api'] })
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: Skyulf-Agent/ }))
+  await press()
   const rowOf = (path: string) =>
     within(alsoIn())
-      .getByRole('button', { name: `Access to ${path}: read; click for read & write` })
+      .getByRole('button', { name: `Access to ${path}: read; click for read and write` })
       .closest('.folder-row')
   expect(rowOf('C:\\api')).toHaveTextContent('named in a message')
   expect(rowOf('D:\\docs')).not.toHaveTextContent('named in a message')
@@ -182,38 +206,23 @@ test('a folder a message only named says so: open to read, not one you listed as
 
 test('a chat not in this folder, or a plain chat, has no other folders in the panel', async () => {
   const get = vi.spyOn(api, 'get')
-  button()
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
-  expect(within(panel()).queryByRole('region', { name: 'Also in this chat' })).toBeNull()
+  tab()
+  await press()
+  expect(within(panel()).queryByRole('region', { name: 'Other folders this chat may use' })).toBeNull()
   // (nor a part to work in: no map is read)
   expect(get).not.toHaveBeenCalled()
 })
 
-test('a plain chat’s panel says so, with no Change and no word of a chat keeping its folder; a refusal that is no 409 offers no new chat', async () => {
-  const { onMove } = button({
+test('a folder refused to a plain chat says why; one that is no 409 offers no new chat', async () => {
+  const { onMove } = tab({
     project: null,
     onMove: vi.fn(async () => Promise.reject(new ApiError(422, 'not a folder'))),
   })
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: No folder' }))
-  expect(within(panel()).getByText('A plain chat: no files and no commands')).toBeInTheDocument()
-  expect(within(panel()).queryByRole('button', { name: /^Change/ })).toBeNull()
-  expect(within(panel()).queryByText(/A chat with messages keeps its folder/)).toBeNull()
+  await press()
   await userEvent.click(within(panel()).getByRole('button', { name: /^notes/ }))
   expect(onMove).toHaveBeenCalledWith('n')
   expect(within(panel()).getByRole('alert')).toHaveTextContent('not a folder')
   expect(within(panel()).queryByRole('button', { name: /^Open a new chat/ })).toBeNull()
-})
-
-test('a chat that may not leave its folder for none is offered a new chat with no folder', async () => {
-  button({ onMove: vi.fn(async () => Promise.reject(new ApiError(409, 'this chat changed files'))) })
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
-  await userEvent.click(within(panel()).getByRole('button', { name: /^Change/ }))
-  expect(
-    within(panel()).getByText('A chat with messages keeps its folder: a new chat opens in the one you pick.'),
-  ).toBeInTheDocument()
-  await userEvent.click(within(panel()).getByRole('button', { name: /^No folder/ }))
-  expect(within(panel()).getByRole('alert')).toHaveTextContent('this chat changed files')
-  expect(within(panel()).getByRole('button', { name: 'Open a new chat with no folder' })).toBeInTheDocument()
 })
 
 test('a folder is added from KOLONİ’s folder browser, to read at first; one refused says why in the browser', async () => {
@@ -228,8 +237,8 @@ test('a folder is added from KOLONİ’s folder browser, to read at first; one r
       onBrowse: vi.fn(async (path: string | null) => listing(path ?? 'C:\\Users\\me', [{ name: 'Skyulf', git: true }])),
     },
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
-  await userEvent.click(within(alsoIn()).getByRole('button', { name: '+ Add a folder' }))
+  await press()
+  await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Add a folder' }))
   // (beside the main folder)
   expect(onBrowse).toHaveBeenCalledWith('C:\\work')
   const browser = await screen.findByRole('dialog', { name: 'Add a folder' })
@@ -239,20 +248,20 @@ test('a folder is added from KOLONİ’s folder browser, to read at first; one r
   expect(await within(browser).findByRole('alert')).toHaveTextContent('is never opened')
   await userEvent.click(within(browser).getByRole('button', { name: 'Add "Skyulf"' }))
   expect(screen.queryByRole('dialog', { name: 'Add a folder' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' })).toHaveFocus()
+  expect(theTab()).toHaveFocus()
 })
 
 test('the other folders are saved as the folder’s default only where they are not that already', async () => {
   const { onDefault } = inChat({ also_in: ['C:\\api'], read_in: ['D:\\docs'] })
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: / }))
-  await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Save as this folder’s default' }))
+  await press()
+  await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Also in new chats' }))
   expect(onDefault).toHaveBeenCalledWith({ also_in: ['C:\\api'], read_in: ['D:\\docs'] })
 })
 
 test('one folder of the chat is kept for the project: added to its default at that access, the rest of it as it was', async () => {
   // (D:\docs is the project's to read in already; the chat writes in it now.)
   const { onDefault } = inChat({ also_in: ['C:\\api', 'D:\\docs'], read_in: ['E:\\notes'] })
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: / }))
+  await press()
   await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Keep C:\\api for this project' }))
   expect(onDefault).toHaveBeenLastCalledWith({ also_in: ['C:\\api'], read_in: ['D:\\docs'] })
   await userEvent.click(within(alsoIn()).getByRole('button', { name: 'Keep D:\\docs for this project' }))
@@ -264,7 +273,7 @@ test('a folder the project keeps already, at that access or to write in, or insi
     { also_in: ['D:\\docs\\api'], read_in: ['D:\\docs', 'E:\\notes'] },
     { project: { ...withDocs, also_in: ['D:\\docs'], read_in: [] } },
   )
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: / }))
+  await press()
   expect(
     within(alsoIn())
       .getAllByRole('button', { name: /^Keep / })
@@ -280,24 +289,23 @@ test.each([
     { also_in: [], read_in },
     { project: { ...withDocs, read_in: ['D:\\docs', 'D:\\a', 'D:\\b'].filter(f => read_in.includes(f)) } },
   )
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: / }))
-  expect(within(alsoIn()).queryByRole('button', { name: 'Save as this folder’s default' })).toBeNull()
+  await press()
+  expect(within(alsoIn()).queryByRole('button', { name: 'Also in new chats' })).toBeNull()
 })
 
-test('a folder that holds a place never opened says only KOLONİ’s tools work there, and read & write on it that it is wide', async () => {
+test('a folder that holds a place never opened says only KOLONİ’s tools work there, and read and write on it that it is wide', async () => {
   inChat({ also_in: ['C:\\Users\\me\\Desktop'], read_in: ['D:\\docs'] })
-  await userEvent.click(screen.getByRole('button', { name: /^Folder: / }))
+  await press()
   expect(await within(alsoIn()).findByText(`C:\\Users\\me\\Desktop: ${HOLDS}`)).toBeInTheDocument()
   expect(within(alsoIn()).getByText(`C:\\Users\\me\\Desktop: ${WIDE}`)).toBeInTheDocument()
   // (one that holds none: neither)
   expect(within(alsoIn()).queryByText(/^D:\\docs: /)).toBeNull()
 })
 
-test('a chat that changed files keeps its folder: the server’s reason is said, and a new chat in the other folder is offered', async () => {
-  const why = 'this chat changed files in Skyulf-Agent; open a new chat for oyun-projesi'
-  const { onNew } = button({ onMove: vi.fn(async () => Promise.reject(new ApiError(409, why))) })
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
-  await userEvent.click(within(panel()).getByRole('button', { name: /^Change/ }))
+test('a chat that keeps its folder: the server’s reason is said, and a new chat in the other folder is offered', async () => {
+  const why = 'this chat changed files; open a new chat for oyun-projesi'
+  const { onNew } = tab({ project: null, onMove: vi.fn(async () => Promise.reject(new ApiError(409, why))) })
+  await press()
   await userEvent.click(within(panel()).getByRole('button', { name: /^oyun-projesi/ }))
   expect(within(panel()).getByRole('alert')).toHaveTextContent(why)
   await userEvent.click(within(panel()).getByRole('button', { name: 'Open a new chat in oyun-projesi' }))
@@ -305,11 +313,10 @@ test('a chat that changed files keeps its folder: the server’s reason is said,
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('"Open a folder…" opens the browser beside the folder used last; the folder opened there is made a project and the chat’s', async () => {
-  const { onBrowse, onOpenFolder, onMove } = button()
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
-  await userEvent.click(within(panel()).getByRole('button', { name: /^Change/ }))
-  await userEvent.click(within(panel()).getByRole('button', { name: 'Open a folder…' }))
+test('"Choose a folder" opens the browser beside the folder used last; the folder opened there is made a project and the chat’s', async () => {
+  const { onBrowse, onOpenFolder, onMove } = tab({ project: null })
+  await press()
+  await userEvent.click(within(panel()).getByRole('button', { name: /^Choose a folder/ }))
   const browser = await screen.findByRole('dialog', { name: 'Open a folder' })
   expect(onBrowse).toHaveBeenCalledWith('C:\\work')
   expect(browser).toHaveFocus()
@@ -322,7 +329,7 @@ test('"Open a folder…" opens the browser beside the folder used last; the fold
   expect(onMove).toHaveBeenCalledWith('new')
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(app).not.toHaveAttribute('inert')
-  expect(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' })).toHaveFocus()
+  expect(theTab()).toHaveFocus()
 })
 
 test('the browser lists folders with their marks; a blocked one is faded and never chosen, though one goes inside it; double-click, Enter and the path move about', async () => {
@@ -389,8 +396,8 @@ test('the chat is set to one of its folder’s parts or to the whole project (a 
   const onPart = vi.fn(async (part: string | null) => {
     if (part === 'web/') throw new ApiError(422, '"web/" is not a folder of the project (a link, or gone)')
   })
-  button({ project: withDocs, conversation: { ...conversation, part: 'core/' }, onPart })
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
+  tab({ project: withDocs, conversation: { ...conversation, part: 'core/' }, onPart })
+  await press()
   const picker = await within(panel()).findByRole('combobox', { name: 'Agents work in' })
   expect(api.get).toHaveBeenCalledWith('/projects/a/map')
   expect(picker).toHaveValue('core/')
@@ -408,32 +415,8 @@ test('the chat is set to one of its folder’s parts or to the whole project (a 
 
 test('a folder whose map has no part besides its root offers no part', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(mapOf('./'))
-  button({ project: withDocs, conversation })
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
+  tab({ project: withDocs, conversation })
+  await press()
   await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/projects/a/map'))
   expect(within(panel()).queryByRole('combobox')).toBeNull()
-})
-
-test('0.1.11: ⚙ beside the folder button opens the main folder’s Project page; the panel has no link to it any more', async () => {
-  const onProjectPage = vi.fn()
-  button({ onProjectPage })
-  const gear = screen.getByRole('button', { name: 'Project page' })
-  expect(gear).toHaveAttribute('title', 'Project page')
-  // (right beside the folder button)
-  expect(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }).nextElementSibling).toBe(gear)
-  await userEvent.click(gear)
-  expect(onProjectPage).toHaveBeenCalledOnce()
-  await userEvent.click(screen.getByRole('button', { name: 'Folder: Skyulf-Agent' }))
-  expect(within(panel()).queryByRole('button', { name: /Project page/ })).toBeNull()
-})
-
-test('a plain chat’s ⚙ is its runs without asking - it has no Project page; with no chat open there is none', async () => {
-  const onProjectPage = vi.fn()
-  button({ project: null, onProjectPage })
-  await userEvent.click(screen.getByRole('button', { name: 'Runs without asking in this chat' }))
-  expect(onProjectPage).toHaveBeenCalledOnce()
-  expect(screen.queryByRole('button', { name: 'Project page' })).toBeNull()
-  cleanup()
-  button({ project: null })
-  expect(screen.queryByRole('button', { name: /^(Project page|Runs without asking)/ })).toBeNull()
 })

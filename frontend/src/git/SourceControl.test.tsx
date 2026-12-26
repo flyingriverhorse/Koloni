@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import type { GitEntry, GitState, GitStatus } from '../api/types'
-import { SourceControl } from './SourceControl'
+import { ScmButton, SourceControl } from './SourceControl'
 import {
   OPEN_CANVAS,
   SCM_DIFF,
@@ -59,7 +59,7 @@ function shown(git: GitState | null = state()) {
     return { diff: `--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old line\n+new line of ${path}` } as never
   })
   useScm.setState({ open: true, git: top(), gitOf: 'p1' })
-  render(<SourceControl projectId="p1" />)
+  render(<Scm projectId="p1" />)
   return { get, answers }
 }
 
@@ -116,46 +116,66 @@ const feature: GitStatus['branches'][number] = {
   last_at: null,
 }
 
-describe('the strip at the right edge', () => {
-  it('is there while the project is a git repository: one button with how many files changed, which opens and closes the bar - and asks nothing itself', async () => {
+/** The bar, and the button of the canvas's row which opens it. */
+const Scm = ({ projectId, hidden }: { projectId: string; hidden?: boolean }) => (
+  <>
+    <ScmButton projectId={projectId} />
+    <SourceControl projectId={projectId} hidden={hidden} />
+  </>
+)
+const changes = () => screen.queryByRole('button', { name: /^Changes: Source Control/ })
+
+describe('the Changes button', () => {
+  it('is there while the project is a git repository, with how many files changed; it opens and closes the bar - and asks nothing itself', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue(state())
-    render(<SourceControl projectId="p1" />)
-    // (no git read yet, or no repository: no strip)
-    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    render(<Scm projectId="p1" />)
+    // (no git read yet, or no repository: none)
+    expect(changes()).toBeNull()
     act(() => useScm.setState({ git: top(), gitOf: 'p1' }))
-    const strip = screen.getByRole('navigation', { name: 'Side bars' })
-    const button = within(strip).getByRole('button', { name: 'Source Control, 3 changed' })
-    expect(within(strip).getAllByRole('button')).toEqual([button])
+    const button = changes()!
+    expect(button).toHaveAccessibleName('Changes: Source Control, 3 changed')
+    expect(button).toHaveTextContent(/^Changes3$/)
     expect(button).toHaveAttribute('aria-pressed', 'false')
-    expect(button.querySelector('.scm-count')).toHaveTextContent('3')
-    // (the count is the top bar's read of git: the strip reads nothing)
+    // (the count is the page's one read of git: the button reads nothing)
     expect(get).not.toHaveBeenCalled()
     await userEvent.click(button)
     expect(await screen.findByRole('complementary', { name: 'Source control' })).toBeInTheDocument()
     expect(button).toHaveAttribute('aria-pressed', 'true')
     expect(useScm.getState().open).toBe(true)
-    // The strip stays, after the bar: at the very edge.
-    expect(strip.previousElementSibling).toBe(screen.getByRole('complementary', { name: 'Source control' }))
     // By the keyboard too: it closes the bar it opened.
     button.focus()
     await userEvent.keyboard('{Enter}')
     expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
     expect(button).toHaveAttribute('aria-pressed', 'false')
-    // The bar's own ✕ closes it, and the strip says so.
+    // The bar's own ✕ closes it, and the button says so.
     await userEvent.click(button)
     await userEvent.click(screen.getByRole('button', { name: 'Close Source Control' }))
     expect(button).toHaveAttribute('aria-pressed', 'false')
     // Nothing changed: no count, in its name or on it.
     act(() => useScm.setState({ git: top({ changed: 0 }), gitOf: 'p1' }))
-    expect(within(strip).getByRole('button', { name: 'Source Control' })).toBe(button)
-    expect(button.querySelector('.scm-count')).toBeNull()
+    expect(changes()).toBe(button)
+    expect(button).toHaveAccessibleName('Changes: Source Control')
+    expect(button).toHaveTextContent(/^Changes$/)
+  })
+
+  it('hidden on another page, the bar keeps what is written in it', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(state())
+    useScm.setState({ git: top(), gitOf: 'p1', open: true })
+    const { rerender } = render(<Scm projectId="p1" />)
+    const box = await screen.findByRole('textbox', { name: 'Commit message' })
+    await userEvent.type(box, 'half a line')
+    rerender(<Scm projectId="p1" hidden />)
+    expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
+    rerender(<Scm projectId="p1" />)
+    expect(screen.getByRole('textbox', { name: 'Commit message' })).toBe(box)
+    expect(box).toHaveValue('half a line')
   })
 })
 
 describe('the Source Control bar', () => {
   it('is not there until it is opened, and reads nothing', () => {
     const get = vi.spyOn(api, 'get')
-    render(<SourceControl projectId="p1" />)
+    render(<Scm projectId="p1" />)
     expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
     expect(get).not.toHaveBeenCalled()
   })
@@ -163,9 +183,9 @@ describe('the Source Control bar', () => {
   it('is not drawn for a project the top bar did not read as a git repository, though it was left open', () => {
     const get = vi.spyOn(api, 'get')
     useScm.setState({ open: true })
-    render(<SourceControl projectId="p1" />)
+    render(<Scm projectId="p1" />)
     expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
-    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    expect(changes()).toBeNull()
     expect(get).not.toHaveBeenCalled()
   })
 
@@ -185,7 +205,7 @@ describe('the Source Control bar', () => {
     shown()
     const bar = await screen.findByRole('complementary', { name: 'Source control' })
     const branch = await within(bar).findByRole('button', { name: 'feat/halve' })
-    // (as it opens, and with Read git again: the strip's count and the branches are read with the lists)
+    // (as it opens, and with Read git again: the button's count and the branches are read with the lists)
     const asked = useScm.getState().asked
     expect(asked).toBeGreaterThan(0)
     await userEvent.click(within(bar).getByRole('button', { name: 'Read git again' }))
@@ -696,7 +716,7 @@ describe('the Source Control bar', () => {
     await pick('More ways to commit', "Skip the repository's commit hooks", 'menuitemcheckbox')
     await userEvent.click(screen.getByRole('button', { name: 'calc.py' }))
     expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Source Control, 3 changed' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Changes: Source Control, 3 changed' }))
     const message = await screen.findByRole('textbox', { name: 'Commit message' })
     expect(message).toHaveValue('Half written')
     const commit = screen.getByRole('button', { name: 'Commit 1 staged · signed off · no hooks' })
@@ -714,7 +734,7 @@ describe('the Source Control bar', () => {
     await userEvent.type(message, 'For p1')
     cleanup()
     useScm.setState({ open: true, git: top(), gitOf: 'p2' })
-    render(<SourceControl projectId="p2" />)
+    render(<Scm projectId="p2" />)
     expect(await screen.findByRole('textbox', { name: 'Commit message' })).toHaveValue('')
     expect(useScm.getState().draft).toBeNull()
   })
@@ -727,7 +747,7 @@ describe('the Source Control bar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Commit 1 staged' }))
     cleanup()
     useScm.setState({ open: true, git: top(), gitOf: 'p2' })
-    render(<SourceControl projectId="p2" />)
+    render(<Scm projectId="p2" />)
     const message = await screen.findByRole('textbox', { name: 'Commit message' })
     await userEvent.type(message, 'For p2')
     await act(async () => made({ commit: 'abc123', busy: null }))
@@ -747,7 +767,7 @@ describe('the Source Control bar', () => {
     for (const projectId of away ? ['p2', 'p1'] : []) {
       cleanup()
       useScm.setState({ open: true, git: top(), gitOf: projectId })
-      render(<SourceControl projectId={projectId} />)
+      render(<Scm projectId={projectId} />)
     }
     const message = await screen.findByRole('textbox', { name: 'Commit message' })
     await userEvent.type(message, ' written since')
@@ -1142,7 +1162,7 @@ describe('stashes in the bar', () => {
       return state({ stashes: 1 }) as never
     })
     useScm.setState({ open: true, git: top(), gitOf: 'p1' })
-    render(<SourceControl projectId="p1" />)
+    render(<Scm projectId="p1" />)
     return get
   }
 
@@ -1392,7 +1412,7 @@ describe('what the bar opens on the canvas', () => {
       filesRef: null,
     })
     useScm.setState({ open: true, git: top({ branches: [feature] }), gitOf: 'p' })
-    render(<SourceControl projectId="p" />)
+    render(<Scm projectId="p" />)
     const shown = await screen.findByRole('complementary', { name: 'Source control' })
     for (const name of ['Agents’ copies', 'Branches'])
       await userEvent.click(within(shown).getByRole('group', { name }).querySelector('summary') as HTMLElement)
@@ -1424,9 +1444,8 @@ describe('what the bar opens on the canvas', () => {
         opened()
         expect(useScm.getState().open).toBe(!narrow)
         expect(screen.queryAllByRole('complementary', { name: 'Source control' })).toHaveLength(narrow ? 0 : 1)
-        // (closed, the focus on the strip's button - not lost with the one pressed)
-        const strip = within(screen.getByRole('navigation', { name: 'Side bars' })).getByRole('button')
-        expect(document.activeElement).toBe(narrow ? strip : pressed)
+        // (closed, the focus on the Changes button - not lost with the one pressed)
+        expect(document.activeElement).toBe(narrow ? changes() : pressed)
         cleanup()
         vi.restoreAllMocks()
       }
@@ -1456,7 +1475,7 @@ describe('the Graph in the bar', () => {
       return state() as never
     })
     useScm.setState({ open: true, git: top(), gitOf: 'p1' })
-    render(<SourceControl projectId="p1" />)
+    render(<Scm projectId="p1" />)
     const graph = await screen.findByRole('group', { name: 'Graph' })
     expect(graph).toHaveAttribute('open')
     expect(await within(graph).findByText('No commit yet.')).toBeInTheDocument()

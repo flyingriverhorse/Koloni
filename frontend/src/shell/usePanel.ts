@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { OPEN_CANVAS } from '../git/scm'
 
 /** Between the panel and the window's edge, and between the panel and the row it opens over. */
 const GAP = 8
@@ -88,5 +89,10 @@ export function usePanel<P extends HTMLElement = HTMLDivElement>(mayClose?: () =
   return { open, setOpen, close, button, panel }
 }
 
-/** The top bar's folder button, pressed from elsewhere: its panel opens, where "Open a folder…" is. */
-export const openFolderPanel = () => document.querySelector<HTMLElement>('.folder-button')?.click()
+/** The open project's tab, pressed from elsewhere - on the Canvas, where the tabs are: its panel opens, where a chat with no
+ *  folder is given one. */
+export function openFolderPanel() {
+  window.dispatchEvent(new Event(OPEN_CANVAS))
+  // (Drawn by the next frame, where another page was shown.)
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.open-chat-open [role="tab"]')?.click())
+}

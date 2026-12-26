@@ -131,6 +131,18 @@ test('a chat at Full access says so on its row in Chats, and on its folder’s t
       projects={projects}
       board={null}
       openTab="p"
+      chatId="open"
+      title="open"
+      own={{
+        project: projects[0],
+        conversation: null,
+        onFolders: vi.fn(),
+        onDefault: vi.fn(),
+        onMove: vi.fn(),
+        onPart: vi.fn(),
+        onNew: vi.fn(),
+      }}
+      onOpenChat={vi.fn()}
       onOpen={vi.fn()}
       onClose={vi.fn()}
       onOpenFolder={vi.fn()}

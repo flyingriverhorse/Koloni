@@ -6,7 +6,7 @@ import { type AgentData, deriveGraph } from '../canvas/deriveGraph'
 import { MessageList } from '../chat/MessageList'
 import { Inspector } from '../inspector/Inspector'
 import { RunStatus } from '../shell/RunStatus'
-import { applyEvent, fromSnapshot } from '../state/applyEvent'
+import { applyEvent, type ConvState, fromSnapshot } from '../state/applyEvent'
 import { agent, assistantMessage, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { AgentWindow } from '../agents/AgentWindow'
 import { CHANGE_LABEL } from './changeLabel'
@@ -483,21 +483,14 @@ test('the top bar names the agent whose changes wait for you, not one that is st
     depth: 1,
     task: 'C',
   })
-  const { container, rerender } = render(
-    <RunStatus conv={{ ...state, agents: [...state.agents, busy] }} connection="open" />,
+  const bar = (conv: ConvState) => (
+    <RunStatus conv={conv} connection="open" board={null} every={60_000} onOpen={() => {}} onWork={() => {}} />
   )
-  // (Ready: how many wait is the rail's badge; the run status names the agent only.)
-  const waiting = container.querySelector('[data-run="waiting_approval"]')
-  expect(waiting).toHaveTextContent('Coder')
-  expect(waiting).not.toHaveTextContent('Tester')
+  const { rerender } = render(bar({ ...state, agents: [...state.agents, busy] }))
+  expect(screen.getByRole('button', { name: /^Coder’s changes wait for you/ })).toBeInTheDocument()
   // decided: it is whoever is at work again
-  rerender(
-    <RunStatus
-      conv={{ ...state, runs: [run('r', 'running')], merges: [], agents: [...state.agents, busy] }}
-      connection="open"
-    />,
-  )
-  expect(screen.getByText(/WORKING/)).toHaveTextContent('WORKING · Tester')
+  rerender(bar({ ...state, runs: [run('r', 'running')], merges: [], agents: [...state.agents, busy] }))
+  expect(screen.getByRole('button', { name: /^Tester at work/ })).toBeInTheDocument()
 })
 
 // --- what did not reach the project, and why ---------------------------------------------------

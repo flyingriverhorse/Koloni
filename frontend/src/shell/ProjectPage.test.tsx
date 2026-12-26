@@ -308,7 +308,7 @@ test('a chat’s “Keep for this project” while the page is open: what was no
       .map(li => li.textContent)
   const lib = { ...project, also_in: ['D:/lib'] }
   const { rerender, unmount } = render(<ProjectPage {...base} project={lib} onSave={onSave} />)
-  // Kept for the project from the folder button: the store's project now has it.
+  // Kept for the project from its panel: the store's project now has it.
   const kept = { ...lib, read_in: ['D:/notes'] }
   rerender(<ProjectPage {...base} project={kept} onSave={onSave} />)
   expect(shown()).toEqual(['D:/lib read and write', 'D:/notes read only'])

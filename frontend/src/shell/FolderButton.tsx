@@ -1,11 +1,11 @@
-import { CaretDown, FolderSimple, GearSix, X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { FolderSimple, X } from '@phosphor-icons/react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { ApiError, api, errorText } from '../api/client'
 import type { Conversation, FolderBrowse, Folders, ListedConversation, Project, ProjectMap } from '../api/types'
 import { since } from '../board/columns'
 import { FolderBrowser } from './FolderBrowser'
 import { type Access, type FolderRow, HOLDS, holds, listsOf, rowsOf, WIDE } from './Folders'
-import { usePanel } from './usePanel'
+import type { usePanel } from './usePanel'
 
 type Lists = ReturnType<typeof listsOf>
 
@@ -30,18 +30,16 @@ interface Props {
   /** A folder of the disk made a project. Throws ApiError with why not. */
   onOpenFolder: (path: string) => Promise<Project>
   onBrowse: (path: string | null) => Promise<FolderBrowse>
-  /** ⚙ beside the button (0.1.11): the main folder's Project page in a window - a plain chat's runs without asking. */
+  /** The main folder's Project page in a window (0.1.11) - a plain chat's runs without asking. */
   onProjectPage?: () => void
-}
-
-/** ⚙ beside the folder button: the Project page's window - for a chat with no folder, its runs without asking. */
-function PageGear({ plain, onOpen }: { plain: boolean; onOpen: () => void }) {
-  const name = plain ? 'Runs without asking in this chat' : 'Project page'
-  return (
-    <button type="button" className="icon-btn folder-page-button" aria-label={name} title={name} onClick={onOpen}>
-      <GearSix size={14} aria-hidden />
-    </button>
-  )
+  /** The panel, opened by the project's name on its tab (`OpenChats`). */
+  at: ReturnType<typeof usePanel<HTMLDivElement>>
+  /** A chat of it runs at Full access. */
+  full: boolean
+  /** The project's branch, as a button; none where it is no repository. */
+  branch?: ReactNode
+  /** Close its tab; no chat goes. None where it is the only one: its chat stays on the canvas. */
+  onClose?: () => void
 }
 
 /** Where a path's folder is: the parent of `C:\a\b` is `C:\a`, of `C:\a` the drive `C:\`, of `/a` the root. */
@@ -68,7 +66,7 @@ const same = (a: Lists, b: Lists) =>
 /** A path by its last two names (`Desktop\Skyulf`); the whole of it is said in its title. */
 const short = (path: string) => path.replace(/^.*[\\/](?=[^\\/]+[\\/][^\\/]+$)/, '')
 
-const said = (access: Access) => (access === 'write' ? 'read & write' : 'read')
+const said = (access: Access) => (access === 'write' ? 'read and write' : 'read')
 
 const row = (p: Project, at?: string) => (
   <>
@@ -87,44 +85,63 @@ interface ChoicesProps {
   projects: Project[]
   /** Every chat, the latest first: a folder was last used when its newest chat was. */
   conversations: ListedConversation[]
-  /** The folder not offered, as its tab ('none': no folder): the open chat's. */
-  except?: string
+  /** The tabs not offered: those open. */
+  except: string[]
   onPick: (to: Project | null) => void
-  /** "Open a folder…": KOLONİ's folder browser, to open where it is said (null: the home folder). */
+  /** "Choose a folder on this computer": KOLONİ's folder browser, to open where it is said (null: the home folder). */
   onBrowse: (start: string | null) => void
 }
 
-/** The folders to go to (slice 86a), the latest used first, "Open a folder…" and "No folder": the folder button's, and the tabs' "+" (86e). */
+/** The projects to go to, the latest used first, a folder of the computer, and a chat with none: the tabs' "+", and a plain
+ *  chat's panel. */
 export function FolderChoices({ projects, conversations, except, onPick, onBrowse }: ChoicesProps) {
   const usedAt = (p: Project) => conversations.find(c => c.project_id === p.id)?.updated_at
   const recent = projects
-    .filter(p => p.id !== except)
+    .filter(p => !except.includes(p.id))
     .map(p => [p, usedAt(p)] as const)
     .sort(([a, aAt], [b, bAt]) => Date.parse(bAt ?? b.created_at) - Date.parse(aAt ?? a.created_at))
   // Beside the folder worked in last: its parent, or the home folder.
-  const near = projects.find(p => p.id === except)?.root_path ?? recent[0]?.[0].root_path
+  const near = (projects.find(p => p.id === conversations[0]?.project_id) ?? recent[0]?.[0])?.root_path
   return (
-    <ul className="folder-list">
-      {recent.map(([p, at]) => (
-        <li key={p.id}>
-          <button type="button" className="folder-row" onClick={() => onPick(p)}>
-            {row(p, at)}
-          </button>
-        </li>
-      ))}
-      <li>
-        <button type="button" className="folder-row" onClick={() => onBrowse(near ? parentOf(near) : null)}>
-          Open a folder…
-        </button>
-      </li>
-      {except !== 'none' && (
-        <li>
-          <button type="button" className="folder-row" onClick={() => onPick(null)}>
-            No folder <span className="muted">· a plain chat</span>
-          </button>
-        </li>
+    <>
+      {recent.length > 0 && (
+        <section aria-label="You used before">
+          <div className="kicker">You used before</div>
+          <ul className="folder-list">
+            {recent.map(([p, at]) => (
+              <li key={p.id}>
+                <button type="button" className="folder-row" onClick={() => onPick(p)}>
+                  {row(p, at)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-    </ul>
+      <section aria-label="Something new">
+        <div className="kicker">Something new</div>
+        <ul className="folder-list">
+          <li>
+            <button type="button" className="folder-row" onClick={() => onBrowse(near ? parentOf(near) : null)}>
+              <span className="folder-row-name">
+                <b>Choose a folder on this computer</b>
+                <span className="muted">Any folder can be a project</span>
+              </span>
+            </button>
+          </li>
+          {!except.includes('none') && (
+            <li>
+              <button type="button" className="folder-row" onClick={() => onPick(null)}>
+                <span className="folder-row-name">
+                  <b>Chat without a folder</b>
+                  <span className="muted">Only talk: no files, no commands</span>
+                </span>
+              </button>
+            </li>
+          )}
+        </ul>
+      </section>
+    </>
   )
 }
 
@@ -134,12 +151,12 @@ interface AlsoProps {
   conversation: Conversation
   onChange: (lists: Lists) => Promise<void>
   onDefault: (lists: Lists) => Promise<void>
-  /** "+ Add a folder": KOLONİ's folder browser opens, to add one to read in. */
+  /** "Add a folder": KOLONİ's folder browser opens, to add one to read in. */
   onAdd: () => void
 }
 
 /**
- * "Also in this chat" (slice 86b, in the folder button's panel since): each other folder the chat's agents use - read,
+ * "Other folders this chat may use" (slice 86b): each other folder the chat's agents use - read,
  * or read & write, turned with a click -, taken off with ×, added from the folder browser, and saved as the folder's
  * default for its next chats: all of them, or one at a time ("Keep for this project", also for one an agent's card added).
  */
@@ -183,8 +200,9 @@ function AlsoInChat({ project, projects, conversation, onChange, onDefault, onAd
   ])
 
   return (
-    <section aria-label="Also in this chat">
-      <div className="kicker">Also in this chat</div>
+    <section aria-label="Other folders this chat may use">
+      <div className="kicker">Other folders this chat may use</div>
+      {rows.length === 0 && <p className="muted">None. Agents see only this project.</p>}
       {rows.map(row => {
         const other = row.access === 'write' ? 'read' : 'write'
         return (
@@ -230,13 +248,18 @@ function AlsoInChat({ project, projects, conversation, onChange, onDefault, onAd
           </div>
         )
       })}
-      <div className="folder-row">
-        <button type="button" className="link-btn" onClick={onAdd}>
-          + Add a folder
+      <div className="folder-actions">
+        <button type="button" className="btn btn-small" onClick={onAdd}>
+          Add a folder
         </button>
         {!same(lists, listsOf(rowsOfChat(project))) && (
-          <button type="button" className="link-btn" onClick={() => void save(() => onDefault(lists))}>
-            Save as this folder’s default
+          <button
+            type="button"
+            className="btn btn-small"
+            title={`New chats in ${project.name} start with exactly these folders`}
+            onClick={() => void save(() => onDefault(lists))}
+          >
+            Also in new chats
           </button>
         )}
       </div>
@@ -278,12 +301,12 @@ function PartPicker({
   const chosen = conversation.part ?? ''
   if (!parts.length && !chosen) return null
   return (
-    <section aria-label="Where agents work">
-      <label className="kicker" htmlFor="chat-part">
-        Agents work in
-      </label>
+    // (Open where the chat is set to one: what limits its agents is in sight.)
+    <details className="folder-part" open={chosen !== '' || undefined}>
+      <summary>Work in one part only</summary>
+      <p className="muted">For a big project: this chat’s agents start in this part and run their commands there.</p>
       <select
-        id="chat-part"
+        aria-label="Agents work in"
         className="input"
         value={chosen}
         onChange={async e => {
@@ -307,17 +330,16 @@ function PartPicker({
           {error}
         </p>
       )}
-    </section>
+    </details>
   )
 }
 
 /**
- * The folder button in the top bar (slice 86a): the open chat's main folder, and in its panel ("This chat's
- * folders") the folders to switch to - the latest used first -, "Open a folder…" and "No folder". A chat that
- * changed files there keeps its folder: the server says why, and a new chat in the other folder is offered. The
- * chat's other folders are counted on it, and listed in its panel (86b).
+ * What the open project's tab opens: its folder, a new chat, its Project page and branch, the chat's other folders (86b), the
+ * part its agents work in, and its tab closed. A chat with no folder is given one here - one the server refuses says why, and a
+ * new chat in that folder is offered.
  */
-export function FolderButton({
+export function ProjectPanel({
   project,
   projects,
   conversations,
@@ -330,25 +352,27 @@ export function FolderButton({
   onOpenFolder,
   onBrowse,
   onProjectPage,
+  at: { open, setOpen, close, button, panel },
+  full,
+  branch,
+  onClose,
 }: Props) {
-  const { open, setOpen, close, button, panel } = usePanel()
-  const [changing, setChanging] = useState(false)
   // What the server refused, and the folder it was refused for: a new chat there is offered for a 409.
   const [refused, setRefused] = useState<{ why: string; to: Project | null; offer: boolean } | null>(null)
   // Where the folder browser opened (false: it is closed), kept as it was when it opened.
   const [browsing, setBrowsing] = useState<string | null | false>(false)
   // The folder browser is open to add one of the chat's other folders.
   const [adding, setAdding] = useState(false)
+  const away = browsing !== false || adding
+  // (What was refused is of the panel as it was: opened again, it starts anew.)
+  if (refused && !open && !away) setRefused(null)
   // Closed, the browser gives the focus back to this button - once the page behind it is no longer out of reach.
   const browsed = useRef(false)
   useEffect(() => {
-    const away = browsing !== false || adding
     if (!away && browsed.current) button.current?.focus()
     browsed.current = away
-  }, [browsing, adding, button])
+  }, [away, button])
   const others = conversation ? listsOf(rowsOfChat(conversation)) : null
-  const count = others ? others.also_in.length + others.read_in.length : 0
-  const name = project?.name ?? 'No folder'
 
   async function move(to: Project | null) {
     setRefused(null)
@@ -356,8 +380,8 @@ export function FolderButton({
       await onMove(to?.id ?? null)
       return true
     } catch (err) {
-      setRefused({ why: errorText(err), to, offer: err instanceof ApiError && err.status === 409 })
       setOpen(true)
+      setRefused({ why: errorText(err), to, offer: err instanceof ApiError && err.status === 409 })
       return false
     }
   }
@@ -369,120 +393,113 @@ export function FolderButton({
       setRefused({ why: errorText(err), to, offer: false })
     }
   }
-  const browse = (start: string | null) => {
-    close()
-    setBrowsing(start)
-  }
 
   /** What the server refused, and for a 409 a new chat in the folder it was refused for. */
   const refusal = () =>
     refused && (
       <div role="alert" className="folder-refused">
         <p className="alert">{refused.why}</p>
-        {refused.offer && (
+        {refused.offer && refused.to && (
           <button type="button" className="btn btn-small btn-primary" onClick={() => void newChat(refused.to)}>
-            {refused.to ? `Open a new chat in ${refused.to.name}` : 'Open a new chat with no folder'}
+            Open a new chat in {refused.to.name}
           </button>
         )}
       </div>
     )
 
-  /** The folders to switch to: behind Change, or at once in a plain chat. */
-  const switchMain = () =>
-    (changing || !project) && (
-      <section aria-label="Switch the main folder">
-        <div className="kicker">Switch the main folder</div>
-        {project && (
-          <p className="muted">A chat with messages keeps its folder: a new chat opens in the one you pick.</p>
-        )}
-        <FolderChoices
+  /** A project's own: the chat's other folders and the part its agents work in. */
+  const ofProject = (main: Project) =>
+    conversation && (
+      <>
+        <AlsoInChat
+          project={main}
           projects={projects}
-          conversations={conversations}
-          except={project?.id ?? 'none'}
-          onPick={to => void move(to).then(moved => moved && close())}
-          onBrowse={browse}
+          conversation={conversation}
+          onChange={onFolders}
+          onDefault={onDefault}
+          onAdd={() => {
+            // (The browser stands beside the app: a click in it would close the panel, and the browser in it.)
+            close()
+            setAdding(true)
+          }}
         />
-      </section>
+        <PartPicker project={main} conversation={conversation} onPart={onPart} />
+      </>
     )
 
-  /** The open panel: the main folder, where agents work, what was refused, the chat's other folders, and the folders to switch to. */
-  const dialog = () =>
-    open && (
-      <div
-        ref={panel}
-        tabIndex={-1}
-        className="allow-list-panel folder-panel"
-        role="dialog"
-        aria-label="This chat’s folders"
-      >
-        <h3 className="folder-panel-title">This chat’s folders</h3>
-        <div className="kicker">Main folder: agents work here, commands run here</div>
-        <div className="folder-row folder-row-on">
-          {project ? (
-            row(project)
-          ) : (
-            <span className="folder-row-name">
-              <b>No folder</b>
-              <span className="muted">A plain chat: no files and no commands</span>
-            </span>
-          )}
-          {project && (
-            // (At work too: a chat that has a turn keeps its folder, a new chat opens in the other - slice 86e.)
-            <button
-              type="button"
-              className="btn btn-small"
-              aria-expanded={changing}
-              onClick={() => setChanging(!changing)}
-            >
-              Change <CaretDown size={11} aria-hidden />
-            </button>
-          )}
-        </div>
-        {project && conversation && <PartPicker project={project} conversation={conversation} onPart={onPart} />}
-        {refusal()}
-        {project && conversation && (
-          <AlsoInChat
-            project={project}
-            projects={projects}
-            conversation={conversation}
-            onChange={onFolders}
-            onDefault={onDefault}
-            onAdd={() => {
-              // (The browser stands beside the app: a click in it would close the panel, and the browser in it.)
+  /** The folders a plain chat can be given. */
+  const giveFolder = () => (
+    <FolderChoices
+      projects={projects}
+      conversations={conversations}
+      except={['none']}
+      onPick={to => void move(to).then(moved => moved && close())}
+      onBrowse={start => {
+        close()
+        setBrowsing(start)
+      }}
+    />
+  )
+
+  const dialog = () => (
+    <div
+      ref={panel}
+      tabIndex={-1}
+      className="allow-list-panel bar-panel folder-panel"
+      role="dialog"
+      aria-label="This project"
+    >
+      <h3 className="folder-panel-title">{project?.name ?? 'No folder'}</h3>
+      <p className={project ? 'mono muted folder-row-path' : 'muted'}>
+        {project ? project.root_path : 'A plain chat: no files and no commands.'}
+      </p>
+      {full && (
+        <p>
+          <span className="tag level-full-access">Full access</span> A chat of it runs commands without asking.
+        </p>
+      )}
+      <div className="folder-actions">
+        <button type="button" className="btn btn-small btn-primary" onClick={() => void newChat(project)}>
+          New chat
+        </button>
+        {onProjectPage && (
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => {
+              // (The focus on the tab first: the window gives it back there.)
               close()
-              setAdding(true)
+              onProjectPage()
             }}
-          />
+          >
+            {project ? 'Project page' : 'Runs without asking in this chat'}
+          </button>
         )}
-        {switchMain()}
+        {branch}
       </div>
-    )
+      {refusal()}
+      {project ? ofProject(project) : giveFolder()}
+      {onClose && (
+        <div className="folder-close">
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => {
+              close()
+              onClose()
+            }}
+          >
+            Close this tab
+          </button>
+          <span className="muted">Its chats and files stay.</span>
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        className="folder-button"
-        aria-expanded={open}
-        aria-label={`Folder: ${name}${count ? `, and ${count} more folder${count === 1 ? '' : 's'} in this chat` : ''}`}
-        title="This chat’s folders"
-        onClick={() => {
-          if (open) return close()
-          setRefused(null)
-          setChanging(false)
-          setOpen(true)
-        }}
-      >
-        <FolderSimple size={14} weight="fill" className="folder-icon" aria-hidden />
-        <span className="folder-button-name">{name}</span>
-        {count > 0 && <span className="tag tag-accent">+{count}</span>}
-        <CaretDown size={11} aria-hidden />
-      </button>
-      {/* 0.1.11: the main folder's Project page, in a window over the chat; a chat with no folder has none - its own
-          runs without asking instead. */}
-      {onProjectPage && <PageGear plain={!project} onOpen={onProjectPage} />}
-      {dialog()}
+      {open && dialog()}
       {browsing !== false && (
         <FolderBrowser
           start={browsing}

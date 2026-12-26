@@ -37,45 +37,58 @@ import {
  * you come back to the page.
  * Sync, Publish, Fetch, Pull and Push are your own too, as you would type them: the only things here that reach a remote.
  * Under the file lists, folded: where the work is - the agents' copies, the branches, what was said (it was the top
- * bar's map) -, the stashes and the graph. The bar is opened from the strip at the page's right edge, which stands
- * there beside every page of the workspace while the project is a git repository - and the bar only with it. A project
- * git last read as a repository holds that place from the page's first paint (`repos`), before git answers.
+ * bar's map) -, the stashes and the graph. The bar is opened from the canvas's row (`ScmButton`) while the project is a git
+ * repository, and lies under it; on another page it is kept, not shown (`hidden`). A project git last read as a repository
+ * has its button from the page's first paint (`repos`), before git answers.
  * shortcut: no remotes or tags of their own here yet; they come with their own parts of the bar.
  */
-export function SourceControl({ projectId }: { projectId: string }) {
+export function SourceControl({ projectId, hidden = false }: { projectId: string; hidden?: boolean }) {
   const open = useScm(s => s.open)
-  const known = useScm(s => s.repos.includes(projectId))
-  // (the top bar's read of git, of this project: no request of the strip's own)
-  const top = useGit(projectId)
-  const changed = top?.changed ?? 0
   // (another project: the commit written for the one before is not this one's; nor is the diff open in the Workspace -
   // closed as the project changes, before the Workspace made anew reads it: `ScmDiff`)
   useEffect(() => {
     if (useScm.getState().draft?.of !== projectId) useScm.setState({ draft: null })
     return () => useScm.setState({ diff: null })
   }, [projectId])
-  if (!top && !known) return null
+  const git = useRepository(projectId)
+  if (!git.known || !open) return null
   return (
-    <>
-      {open && <Bar key={projectId} projectId={projectId} />}
-      <nav className="scm-strip" aria-label="Side bars">
-        <button
-          type="button"
-          className="icon-btn"
-          aria-pressed={open}
-          aria-label={changed > 0 ? `Source Control, ${changed} changed` : 'Source Control'}
-          title="Source Control: what changed, stage, commit, discard"
-          onClick={() => useScm.getState().setOpen(!open)}
-        >
-          <GitBranch size={19} />
-          {changed > 0 && (
-            <span className="tag tag-warn scm-count" aria-hidden>
-              {changed}
-            </span>
-          )}
-        </button>
-      </nav>
-    </>
+    <div className="scm-place" hidden={hidden}>
+      <Bar key={projectId} projectId={projectId} />
+    </div>
+  )
+}
+
+/** Whether the project is a repository, as git - or, before it answers, its last read - says, and how many files changed. */
+function useRepository(projectId: string) {
+  const known = useScm(s => s.repos.includes(projectId))
+  // (the page's one read of git, of this project: no request of the button's own)
+  const top = useGit(projectId)
+  return { known: known || !!top, changed: top?.changed ?? 0 }
+}
+
+/** "Changes 4" at the right end of the canvas's row: opens and closes the Source Control bar under it. */
+export function ScmButton({ projectId }: { projectId: string }) {
+  const open = useScm(s => s.open)
+  const { known, changed } = useRepository(projectId)
+  if (!known) return null
+  return (
+    <button
+      type="button"
+      className="btn btn-small scm-button"
+      aria-pressed={open}
+      aria-label={`Changes: Source Control${changed > 0 ? `, ${changed} changed` : ''}`}
+      title="Source Control: what changed, stage, commit, discard"
+      onClick={() => useScm.getState().setOpen(!open)}
+    >
+      <GitBranch size={13} aria-hidden />
+      Changes
+      {changed > 0 && (
+        <span className="scm-count" aria-hidden>
+          {changed}
+        </span>
+      )}
+    </button>
   )
 }
 
@@ -88,14 +101,14 @@ function useGitState(projectId: string) {
   const switches = useApp(s => s.gitSwitches)
   const [asked, setAsked] = useState(0)
   const [read, setRead] = useState<Read>(null)
-  // What the bar shows beside its own read - the strip's count, the branches - is the top bar's read of git: asked
+  // What the bar shows beside its own read - the button's count, the branches - is the page's one read of git: asked
   // for again with each of the bar's own, but for a turn's end (it reads again there itself).
   const reload = () => {
     setAsked(n => n + 1)
     useScm.getState().readAgain()
   }
   // (as the bar opens too: what was read at the last turn's end may have moved)
-  // (not before this project's first read is in: the top bar is asking already)
+  // (not before this project's first read is in: `GitStatus` is asking already)
   useEffect(() => {
     if (useScm.getState().gitOf === projectId) useScm.getState().readAgain()
   }, [projectId])

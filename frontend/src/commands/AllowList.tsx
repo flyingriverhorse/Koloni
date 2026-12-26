@@ -21,7 +21,7 @@ export const webRule = (rule: AllowedWeb) =>
       : `GET ${rule.host} (covers nothing now)`
 
 /**
- * What a chat with no folder sends out on the web without asking, in the window ⚙ beside the folder button opens for
+ * What a chat with no folder sends out on the web without asking, in the window its tab opens for
  * it (0.1.11): each removed, or a site added, at once. (With none and no way to add one, nothing is drawn.)
  */
 export function AllowList({ web = [], onRemoveWeb, onAskFirst, onAllowSite }: Props) {

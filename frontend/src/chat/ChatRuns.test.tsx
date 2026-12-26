@@ -155,7 +155,7 @@ test('another plain chat opened closes the window: a site typed for one is never
   expect(screen.getByLabelText('Allow a site')).toHaveValue('')
 })
 
-test('closed, the focus goes back to what opened it - where that is gone (its list regrouped), to ⚙ beside the folder button', async () => {
+test('closed, the focus goes back to what opened it - where that is gone (its list regrouped), to the open project’s tab', async () => {
   open({ project_id: null })
   function Opener() {
     const [shown, setShown] = useState(true)
@@ -173,9 +173,11 @@ test('closed, the focus goes back to what opened it - where that is gone (its li
   }
   render(
     <>
-      <button type="button" className="folder-page-button">
-        ⚙
-      </button>
+      <div className="open-chat-open">
+        <button type="button" role="tab">
+          demo
+        </button>
+      </div>
       <Opener />
       <OpenedSettings folder={null} />
     </>,
@@ -184,5 +186,5 @@ test('closed, the focus goes back to what opened it - where that is gone (its li
   expect(screen.getByRole('dialog', { name: 'Runs without asking in this chat' })).toBeVisible()
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('button', { name: '⚙' })).toHaveFocus()
+  expect(screen.getByRole('tab', { name: 'demo' })).toHaveFocus()
 })

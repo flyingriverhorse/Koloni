@@ -35,7 +35,7 @@ type Talk = Board['conversations'][number]
  * What began to wait in a conversation since it was read as `old`: "Coder asks you" (a question of its own), "Coder waits
  * for you" (anything else, KOLONİ's own card about it too), "A plan waits for you", "Changes wait for you".
  */
-function whatWaits(c: Talk, old: Talk | undefined) {
+export function whatWaits(c: Talk, old: Talk | undefined) {
   // Said of what is new: an agent that began to ask, or else changes put before you, or a plan.
   const asked = new Set(old?.agents.filter(asks).map(a => a.id))
   const merged = toTakeIn(c) > (old ? toTakeIn(old) : 0)
@@ -187,14 +187,14 @@ function Recent({ kept, unseen, onSeen, onOpen }: RecentProps) {
       <button
         ref={button}
         type="button"
-        className="btn btn-small"
+        className="icon-btn"
         aria-label={`Notifications${unseen > 0 ? `, ${unseen} new` : ''}`}
         title={`Recent notifications${unseen > 0 ? `: ${unseen} new` : ''}`}
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <Bell size={13} />
-        {unseen > 0 && unseen}
+        <Bell size={16} aria-hidden />
+        {unseen > 0 && <span className="bell-new">{unseen}</span>}
       </button>
       {open && (
         <div ref={panel} tabIndex={-1} className="allow-list-panel" role="dialog" aria-label="Recent notifications">

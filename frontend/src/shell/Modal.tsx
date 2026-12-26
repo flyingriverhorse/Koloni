@@ -16,10 +16,10 @@ import { useConfirm } from './Confirm'
 const REACHABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/** Where the focus goes when what opened the window is gone (its list regrouped): ⚙ beside the folder button, else the
+/** Where the focus goes when what opened the window is gone (its list regrouped): the open project's tab, else the
  *  page's main region. */
 const fallback = () =>
-  document.querySelector<HTMLElement>('.folder-page-button') ?? document.querySelector<HTMLElement>('.main')
+  document.querySelector<HTMLElement>('.open-chat-open [role="tab"]') ?? document.querySelector<HTMLElement>('.main')
 
 /** The first or the last control Tab reaches in the window (the window itself, where it has none). */
 function edge(box: HTMLElement, last: boolean) {
@@ -30,7 +30,7 @@ function edge(box: HTMLElement, last: boolean) {
 /**
  * A window over the app (0.1.11: the Project page, a plain chat's runs), on `.dialog-back` as the Models page's provider
  * window and the folder browser are: modal - Tab stays inside it, the page behind does not scroll; it takes the focus
- * when it opens and gives it back to what opened it (or, that gone, to ⚙ beside the folder button). Esc, a click on the
+ * when it opens and gives it back to what opened it (or, that gone, to the open project's tab). Esc, a click on the
  * dimmed back and its own ✕ all ask `onDismiss`, which decides: what is typed and not saved - its Save's, and a field
  * with a button of its own (`useDraft`) - is asked about first. (Opening a chat of another folder closes the window
  * with its project; what was not saved in it is not kept.) `hidden`: kept, not shown - left for Settings by a link in

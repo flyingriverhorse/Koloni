@@ -56,7 +56,7 @@ test('the places never opened are The app’s, shown with why (Your data); a new
   const data = within(never.closest('.settings-panel') as HTMLElement)
   expect(data.queryByText('In every project')).not.toBeInTheDocument()
   expect(data.queryByText('In this project')).not.toBeInTheDocument()
-  // (New chats start with: on the Project page since 0.1.11, asked for as ⚙ beside the folder button asks)
+  // (New chats start with: on the Project page since 0.1.11, asked for as the project's panel asks)
   act(() => useApp.getState().askSettings('project'))
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' })).getByRole('listitem'),

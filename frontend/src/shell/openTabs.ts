@@ -10,10 +10,12 @@ const KEY = 'koloni-open-chats'
 /** The chat last opened in each tab's project, by the tab. */
 const LAST = 'koloni-tab-chats'
 
-/** The narrowest a tab gets (base.css .open-chat), the "+N" button beside them, and the "+" that is always there. */
-export const TAB_MIN = 120
-export const MORE_W = 56
-export const ADD_W = 36
+/** The room a tab is given (theme/bar.css: it may shrink further), the open one with its chat's name, the "+N" button beside
+ *  them, and the "+" that is always there. */
+export const TAB_W = 130
+export const OPEN_W = 300
+export const MORE_W = 96
+export const ADD_W = 40
 
 /** A chat's tab: its folder's, or 'none'. */
 export const tabOf = (projectId: string | null) => projectId ?? 'none'
@@ -93,13 +95,11 @@ export function standingOfTab(
   return [null, 'var(--muted)']
 }
 
-/** The tabs that fit in `width` px and those that go into the "+N" list; the open tab is always one that is shown. */
+/** The tabs that fit in `width` px and those that go into the "+N" list; the open tab is always shown, in its place. */
 export function split(tabs: string[], openTab: string | null, width: number): { shown: string[]; more: string[] } {
-  const all = Math.floor(width / TAB_MIN)
-  const fits = tabs.length <= all ? tabs.length : Math.max(1, Math.floor((width - MORE_W) / TAB_MIN))
-  const shown = tabs.slice(0, fits)
-  const at = openTab ? tabs.indexOf(openTab) : -1
-  // (In the list it takes the last place shown; the one there goes into the list.)
-  if (at >= fits) shown[fits - 1] = tabs[at]
-  return { shown, more: tabs.filter(id => !shown.includes(id)) }
+  const others = tabs.filter(tab => tab !== openTab)
+  const room = width - (others.length < tabs.length ? OPEN_W : 0)
+  const fits = others.length * TAB_W <= room ? others.length : Math.max(0, Math.floor((room - MORE_W) / TAB_W))
+  const more = others.slice(fits)
+  return { shown: tabs.filter(tab => !more.includes(tab)), more }
 }

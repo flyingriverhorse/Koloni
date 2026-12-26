@@ -2,9 +2,14 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Hold } from '../api/types'
-import { HoldStatus } from './HoldStatus'
+import { RunStatus } from './RunStatus'
 
 afterEach(() => vi.unstubAllGlobals())
+
+/** The strip's state, Stop and Resume, with no chat open. */
+const bar = (onOpen: (id: string) => void = () => {}) => (
+  <RunStatus conv={null} connection="open" board={null} every={60_000} onOpen={onOpen} onWork={() => {}} />
+)
 
 const calm: Hold = {
   held: false,
@@ -51,7 +56,7 @@ function serve(reading: Hold, posted: Hold[]) {
 
 test('Stop everything asks first, saying what runs and what will be held - and Cancel stops nothing', async () => {
   const asked = serve(calm, [])
-  render(<HoldStatus every={60_000} onOpen={() => {}} />)
+  render(bar())
   await userEvent.click(await screen.findByRole('button', { name: 'Stop everything' }))
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
   expect(ask).toHaveTextContent(
@@ -66,7 +71,7 @@ test('Stop everything asks first, saying what runs and what will be held - and C
 test('once confirmed it lists what stopped and what is held; the bar says Held, and Resume lets it go', async () => {
   const asked = serve(calm, [held, calm])
   const onOpen = vi.fn()
-  render(<HoldStatus every={60_000} onOpen={onOpen} />)
+  render(bar(onOpen))
   await userEvent.click(await screen.findByRole('button', { name: 'Stop everything' }))
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop everything' }))
   const list = await screen.findByRole('dialog', { name: 'Everything is held' })
@@ -95,7 +100,7 @@ test('once confirmed it lists what stopped and what is held; the bar says Held, 
 test('held from before (a restart, another tab), the bar says so and a stopped chat opens from the list', async () => {
   serve(held, [])
   const onOpen = vi.fn()
-  render(<HoldStatus every={60_000} onOpen={onOpen} />)
+  render(bar(onOpen))
   await userEvent.click(await screen.findByRole('button', { name: 'Held · Resume' }))
   await userEvent.click(
     within(screen.getByRole('dialog', { name: 'Everything is held' })).getByRole('button', { name: 'Nightly look' }),
@@ -121,7 +126,7 @@ test('chats of one title are told apart in the list: by project where those diff
     ],
   }
   serve(both, [])
-  const { unmount } = render(<HoldStatus every={60_000} onOpen={() => {}} />)
+  const { unmount } = render(bar())
   await userEvent.click(await screen.findByRole('button', { name: 'Held · Resume' }))
   const list = within(screen.getByRole('dialog')).getByRole('region', { name: 'Stopped' })
   expect(
@@ -138,7 +143,7 @@ test('chats of one title are told apart in the list: by project where those diff
     },
     [],
   )
-  render(<HoldStatus every={60_000} onOpen={() => {}} />)
+  render(bar())
   await userEvent.click(await screen.findByRole('button', { name: 'Held · Resume' }))
   const same = within(screen.getByRole('dialog')).getByRole('region', { name: 'Stopped' })
   expect(
@@ -158,7 +163,7 @@ test('chats of one title are told apart in the list: by project where those diff
     },
     [],
   )
-  render(<HoldStatus every={60_000} onOpen={() => {}} />)
+  render(bar())
   await userEvent.click(await screen.findByRole('button', { name: 'Held · Resume' }))
   const minute = within(screen.getByRole('dialog')).getByRole('region', { name: 'Stopped' })
   expect(
@@ -179,7 +184,7 @@ test('a turn slow to stop is said to be stopping, not left out; the button says 
       : new Response(JSON.stringify(calm), { status: 200 }),
   )
   vi.stubGlobal('fetch', asked)
-  render(<HoldStatus every={60_000} onOpen={() => {}} />)
+  render(bar())
   await userEvent.click(await screen.findByRole('button', { name: 'Stop everything' }))
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop everything' }))
   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stopping…' })).toBeDisabled()
@@ -196,11 +201,11 @@ test('a turn slow to stop is said to be stopping, not left out; the button says 
 test('held with nothing stopped, and not held with nothing running, say so; a refusal is said', async () => {
   const since = new Date('2026-10-27T09:30:00Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   serve({ ...held, stopped: [], stays_stopped: null }, [])
-  const { unmount } = render(<HoldStatus every={60_000} onOpen={() => {}} />)
-  const bar = await screen.findByRole('button', { name: 'Held · Resume' })
-  expect(bar).toHaveClass('btn hold-held')
-  expect(bar).toHaveAttribute('title', 'Held: what was stopped and what is held, and Resume')
-  await userEvent.click(bar)
+  const { unmount } = render(bar())
+  const resume = await screen.findByRole('button', { name: 'Held · Resume' })
+  expect(resume).toHaveClass('stop-button hold-held')
+  expect(resume).toHaveAttribute('title', 'Held: what was stopped and what is held, and Resume')
+  await userEvent.click(resume)
   const list = screen.getByRole('dialog', { name: 'Everything is held' })
   expect(list.querySelector('.kicker')).toHaveTextContent(`Everything is held since ${since}`)
   expect(within(list).getByRole('region', { name: 'Stopped' })).toHaveTextContent(/^StoppedNothing was running\.$/)
@@ -210,22 +215,30 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   expect(list).not.toHaveTextContent('Resume:')
   unmount()
 
-  // Not held and nothing to hold; Stop refused: said in the panel, which stays.
+  // Not held and nothing runs: Stop everything is in the state's panel. Refused, that is said there, and it stays.
   const asked = vi.fn(async (_url: string, init?: RequestInit) =>
     init?.method === 'POST'
       ? new Response(JSON.stringify({ detail: 'the server is busy' }), { status: 503 })
       : new Response(JSON.stringify({ ...calm, running: 0 }), { status: 200 }),
   )
   vi.stubGlobal('fetch', asked)
-  render(<HoldStatus every={60_000} onOpen={() => {}} />)
-  const stop = await screen.findByRole('button', { name: 'Stop everything' })
-  expect(stop).toHaveAttribute('class', 'btn')
-  expect(stop).toHaveAttribute('title', 'Stop every answer and agent in every chat, and hold what starts by itself')
-  await userEvent.click(stop)
-  const ask = screen.getByRole('dialog', { name: 'Stop everything' })
-  expect(ask).toHaveTextContent('Nothing is running now. What starts by itself is held until you resume.')
-  await userEvent.click(within(ask).getByRole('button', { name: 'Stop everything' }))
-  expect(await within(ask).findByRole('alert')).toHaveTextContent(/^the server is busy$/)
+  render(bar())
+  await userEvent.click(screen.getByRole('button', { name: 'Nothing at work' }))
+  const panel = screen.getByRole('dialog', { name: 'This answer' })
+  await userEvent.click(await within(panel).findByRole('button', { name: 'Stop everything' }))
+  expect(panel).toHaveTextContent('Nothing is running now. What starts by itself is held until you resume.')
+  expect(asked.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true)
+  await userEvent.click(within(panel).getByRole('button', { name: 'Stop everything' }))
+  expect(await within(panel).findByRole('alert')).toHaveTextContent(/^the server is busy$/)
+})
+
+test('the focus is on the state once Stop is gone from under it: nothing runs any more', async () => {
+  serve({ ...held, stopped: [] }, [{ ...calm, running: 0 }])
+  render(bar())
+  await userEvent.click(await screen.findByRole('button', { name: 'Held · Resume' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Resume' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Nothing at work' })).toHaveFocus())
+  expect(screen.queryByRole('button', { name: /Stop everything|Resume/ })).toBeNull()
 })
 
 test('an answer that is not the hold as the server gives it is taken for not held: nothing is shown, nothing breaks', async () => {
@@ -233,13 +246,13 @@ test('an answer that is not the hold as the server gives it is taken for not hel
   vi.stubGlobal('fetch', asked)
   render(
     <div data-testid="bar">
-      <HoldStatus every={60_000} onOpen={() => {}} />
+      {bar()}
       <span>the rest of the bar</span>
     </div>,
   )
   await waitFor(() => expect(asked).toHaveBeenCalled())
   await act(async () => {})
   // (A throw here would take the whole tree down with it, the rest of the bar too.)
-  expect(screen.getByTestId('bar')).toHaveTextContent(/^the rest of the bar$/)
-  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.getByTestId('bar')).toHaveTextContent(/Nothing at work.*the rest of the bar$/)
+  expect(screen.queryByRole('button', { name: /Stop|Resume/ })).toBeNull()
 })

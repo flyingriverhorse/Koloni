@@ -120,7 +120,7 @@ function placeholderOf(
   if (running) return 'Write to the Orchestrator - it reads it while it answers…'
   return projectId
     ? 'Ask about this project or request a change…'
-    : 'Ask anything - pick a folder with the folder button to work on files'
+    : 'Ask anything - give this chat a folder, from its tab, to work on files'
 }
 
 /** `send`'s call: without the word, as before - two arguments; with files, four; sent now (D2), five; with a paste, six. */
@@ -878,7 +878,7 @@ function ComposerBar(p: {
 /**
  * Under the box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, More - Candidates
  * and Evolve -, and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
- * where they are used, and ⚙ beside the folder button opens the Project page.)
+ * where they are used, and the project's tab opens the Project page.)
  */
 function ComposerBelow(p: {
   hidden: boolean

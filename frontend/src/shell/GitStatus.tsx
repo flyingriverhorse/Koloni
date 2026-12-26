@@ -6,13 +6,26 @@ import { forget, movedKey, take, useGit, useScm } from '../git/scm'
 import { useApp } from '../state/store'
 import { gitLabel } from './gitMap'
 
+/** "Branch: main" in the project's panel, which opens the branch picker; nothing for a folder that is no repository. */
+export function BranchButton({ projectId }: { projectId: string }) {
+  const git = useGit(projectId)
+  if (!git) return null
+  return (
+    <BranchPicker
+      projectId={projectId}
+      git={git}
+      className="btn btn-small git-button"
+      title={`${gitLabel(git)} - the project's branch: switch to another, or make one`}
+    >
+      Branch: {git.branch || 'none'}
+    </BranchPicker>
+  )
+}
+
 /**
- * The project's git in the top bar (slice 70): "⑂ main · 4 changed", and under it, as it opens, the branch picker
- * (0.1.11: as an editor has it - what was Where the work is here is in the Source Control bar, under its file lists).
- * Read with git only; nothing is shown for a folder that is no repository. This is the one read of it: the bar's
- * strip, the picker and the bar's sections on where the work is show what it read (`useScm`). Read again at each
- * turn's end, as a picker or one of those sections opens (and every few seconds while a picker is open, the page in
- * sight), and after a click in the bar.
+ * The one read of the project's git (slice 70), with git only; it draws nothing itself: the Changes button, the picker and
+ * the bar's sections on where the work is show what it read (`useScm`). Read again at each turn's end, as a picker or one of
+ * those sections opens (and every few seconds while a picker is open, the page in sight), and after a click in the bar.
  */
 export function GitStatus({ projectId }: { projectId: string }) {
   // B-186: read again at a turn's end and as what reaches the project moves after it - a take in, an Undo, a commit.
@@ -20,7 +33,6 @@ export function GitStatus({ projectId }: { projectId: string }) {
   // (Only what is in the project: a change proposed, or in a copy, has not reached it.)
   const moved = useApp(s => movedKey(s.conv?.conversation.project_id === projectId ? s.conv : null))
   const shown = useApp(s => s.gitAsked)
-  const git = useGit(projectId)
   const asked = useScm(s => s.asked)
   useEffect(() => {
     let gone = false
@@ -62,16 +74,5 @@ export function GitStatus({ projectId }: { projectId: string }) {
     useScm.getState().readAgain()
   }, [shown])
   useEffect(() => forget, [])
-  if (!git) return null
-  const label = gitLabel(git)
-  return (
-    <BranchPicker
-      projectId={projectId}
-      git={git}
-      className="git-button mono"
-      title={`${label} - the project's branch: switch to another, or make one`}
-    >
-      {label}
-    </BranchPicker>
-  )
+  return null
 }

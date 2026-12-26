@@ -42,11 +42,7 @@
   pointer-events: none;
 }
 
-/* The top bar's bell: every note of the page (NotificationBell.tsx Recent). */
-.bell-slot:empty {
-  display: none;
-}
-
+/* The bell's notes (NotificationBell.tsx Recent). */
 .recent-list {
   display: grid;
   gap: 6px;
@@ -607,21 +603,6 @@
 }
 
 /* --- The Work page ------------- */
-
-/* The budget near its limit, in the top bar: a warning tag's colours, as a button. */
-.budget-pill {
-  flex: none;
-  padding: 1px 8px;
-  border: 1px solid var(--warn);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--warn) 17%, var(--panel));
-  color: var(--warn);
-  font: inherit;
-  font-size: var(--text-meta);
-  font-weight: var(--weight-strong);
-  white-space: nowrap;
-  cursor: pointer;
-}
 
 /* What stops you: first on the page, a card each, a honey edge on its left. */
 .ready-items {

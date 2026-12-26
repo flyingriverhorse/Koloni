@@ -1,0 +1,493 @@
+/* The top bar (0.2.3): a thin strip over every page - what is left of the plans, the state, Stop, the bell and Help - and,
+   over the canvas, the open projects' tabs and the canvas's own row. Each keeps to one line at every width. */
+
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-body);
+  /* (A number that changes keeps its width.) */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.topbar-left,
+.topbar-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.topbar-right {
+  gap: 6px;
+  margin-left: auto;
+}
+
+.topbar .icon-btn {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.plan-use,
+.now {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plan-use:hover,
+.now:hover,
+.plan-use[aria-expanded='true'],
+.now[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+.plan-use {
+  gap: 20px;
+}
+
+.plan-use-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-use-meter b,
+.now b {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+.plan-use-meter.plan-use-hot b {
+  color: var(--warn);
+}
+
+/* A provider's own name, cut short where long: the whole of it is in the panel. */
+.plan-use-name {
+  max-width: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-jar {
+  flex: none;
+  width: 11px;
+  height: 13px;
+}
+
+.plan-jar-fill {
+  fill: var(--accent-fill);
+}
+
+.plan-use-hot .plan-jar-fill {
+  fill: var(--warn);
+}
+
+.now {
+  flex: 0 1 auto;
+  gap: 7px;
+  min-width: 0;
+}
+
+.now b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.now .cell {
+  width: 12px;
+  height: 14px;
+}
+
+.now-numbers {
+  flex: none;
+  font-size: var(--text-note);
+}
+
+/* What waits for you, and a lost connection: tinted, beside its words. */
+.now-wait {
+  background: color-mix(in srgb, var(--warn) 13%, transparent);
+}
+
+.now-wait b {
+  color: var(--warn);
+}
+
+.stop-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.stop-button:hover {
+  background: var(--hover);
+}
+
+.hold-held {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+/* The bell's count of what is new, at its corner. */
+.bell-new {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-size: 10.5px;
+  font-weight: var(--weight-strong);
+  line-height: 14px;
+  text-align: center;
+}
+
+/* With no room the strip's lesser things give way, a step at a time (shell/TopBar.tsx measures it): the tokens; the plans'
+   names cut short; gone; every plan but the one with the least left; and Stop's word. The state is said at every width. */
+.topbar:not([data-fit='0']) .now-tokens {
+  display: none;
+}
+
+.topbar:not([data-fit='0']) .plan-use {
+  gap: 12px;
+}
+
+.topbar:is([data-fit='2'], [data-fit='3'], [data-fit='4'], [data-fit='5']) .plan-use-name {
+  max-width: 62px;
+}
+
+.topbar:is([data-fit='3'], [data-fit='4'], [data-fit='5']) .plan-use-name,
+.topbar:is([data-fit='4'], [data-fit='5']) :is(.plan-use-meter:not(.plan-use-least), .now-numbers),
+.topbar[data-fit='5'] .stop-word {
+  display: none;
+}
+
+.topbar:is([data-fit='3'], [data-fit='4']) .now b {
+  max-width: 190px;
+}
+
+.topbar:not([data-fit='5']) .now-short,
+.topbar[data-fit='5'] .now-words {
+  display: none;
+}
+
+.topbar[data-fit='5'] {
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.topbar[data-fit='5'] :is(.plan-use, .now) {
+  gap: 5px;
+  padding: 0 6px;
+}
+
+.topbar[data-fit='5'] .icon-btn {
+  width: 28px;
+}
+
+.topbar[data-fit='5'] .topbar-right {
+  flex: 0 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* --- the panels under them ------------------------------------------------------------------ */
+
+.bar-panel {
+  gap: 10px;
+  width: 366px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+}
+
+.bar-panel p {
+  margin: 0;
+}
+
+.bar-panel .kicker {
+  margin: 4px 0;
+  font: var(--weight-strong) var(--text-note) var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.plan-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-list .plan-use-bar {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.folder-actions,
+.folder-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-part,
+.folder-close {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.folder-part summary {
+  cursor: pointer;
+}
+
+.folder-part p {
+  margin: 6px 0;
+}
+
+.bar-panel .folder-row {
+  padding: 6px;
+}
+
+.bar-panel .folder-row[aria-current] {
+  background: var(--accent-soft);
+}
+
+/* --- the projects' tabs (slices 86d, 86e) --------------------------------------------------- */
+
+/* The open one holds its project's name and its chat's; each other its name and, in words, that a chat of it waits. How many
+   fit: openTabs.ts `split`. */
+.open-chats {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 44px;
+  min-width: 0;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  white-space: nowrap;
+}
+
+.open-chats [role='tablist'] {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.open-chat {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 60px;
+  height: 36px;
+  color: var(--muted);
+}
+
+.open-chat-open {
+  flex-shrink: 3;
+  height: 38px;
+  margin-bottom: -1px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 11px 11px 0 0;
+  background: var(--panel);
+  box-shadow: inset 0 2px 0 var(--accent-fill);
+  color: var(--text);
+}
+
+.open-chat-tab,
+.chat-name,
+.open-chats-more {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.open-chat-tab:hover,
+.chat-name:hover,
+.open-chats-more:hover,
+.open-chat-tab[aria-expanded='true'],
+.chat-name[aria-expanded='true'],
+.open-chats-more[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+.open-chat-tab svg,
+.chat-name svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.open-chat-tab .cell {
+  width: 12px;
+  height: 14px;
+}
+
+.open-chat-title {
+  min-width: 0;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.open-chat-open .open-chat-tab {
+  flex-shrink: 1;
+}
+
+/* (The chat's name gives way first, to a few letters; then the project's.) */
+.open-chat-open .chat-name {
+  flex-shrink: 100;
+  min-width: 70px;
+}
+
+.open-chat-open .open-chat-title {
+  max-width: 160px;
+  font-weight: var(--weight-title);
+}
+
+.open-chat-word {
+  flex: none;
+  color: var(--warn);
+}
+
+.chat-name {
+  color: var(--muted);
+}
+
+.chat-name-title {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.open-chats-more {
+  flex: none;
+  margin-bottom: 2px;
+  font-weight: var(--weight-strong);
+}
+
+.open-chats-add {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 3px;
+}
+
+.open-chats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-chats-list .open-chat-tab {
+  flex: 1;
+}
+
+.open-chats-list .open-chat-title {
+  max-width: none;
+}
+
+/* --- the canvas's own row ------------------------------------------------------------------- */
+
+/* Its last messages at its left, Source Control at its right; the open chat stands beside it, up to the tabs. */
+.canvas-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 40px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.canvas-row-left {
+  position: absolute;
+  top: -40px;
+  left: 10px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  height: 39px;
+}
+
+.scm-button {
+  height: 30px;
+  gap: 7px;
+  border-radius: 8px;
+}
+
+.scm-button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scm-count {
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-size: var(--text-meta);
+  line-height: 17px;
+  text-align: center;
+}
+
+/* (In a narrow window the open chat may take the whole stage: it stays under the row, whose buttons it would cover.) */
+@media (min-width: 761px) {
+  .stage > .chat:not(.chat-closed) {
+    top: -40px;
+  }
+
+  .stage:has(> .chat:not(.chat-closed)) > .canvas-row-left {
+    left: calc(var(--chat-w) + 10px);
+  }
+}

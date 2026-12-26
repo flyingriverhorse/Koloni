@@ -1,82 +1,159 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { ComponentProps } from 'react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { Board } from '../api/types'
 import { requestOf } from '../canvas/thread.fixtures'
-import { agent, convState, question, run } from '../test-fixtures'
+import { agent, boardTurn, convState, question, run } from '../test-fixtures'
 import { RunStatus } from './RunStatus'
 
-test('a turn waiting on a question waits for you: the dot, with its word as its title - how many, and the way there, is the rail’s Work badge (tek-ev §1)', () => {
+type Conv = ComponentProps<typeof RunStatus>['conv']
+const bar = (conv: Conv, over: Partial<ComponentProps<typeof RunStatus>> = {}) => (
+  <RunStatus conv={conv} connection="open" board={null} every={60_000} onOpen={() => {}} onWork={() => {}} {...over} />
+)
+const state = () => document.querySelector('.now') as HTMLElement
+const said = () => state().querySelector('.now-words')?.textContent
+const chat = (id: string, title: string, over: Partial<Board['conversations'][number]> = {}) => ({
+  conversation_id: id,
+  title,
+  agents: [],
+  merges_pending: 0,
+  unseen: false,
+  turn: null,
+  ...over,
+})
+const boardOf = (...conversations: ReturnType<typeof chat>[]) => ({ conversations }) as unknown as Board
+const waits = (id: string, title: string) => chat(id, title, { merges_pending: 1 })
+const works = (id: string, title: string) => chat(id, title, { turn: boardTurn(`run-${id}`, 'running', null) })
+
+beforeEach(() =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ held: false, since: null, running: 0, stopped: [], stopping: 0 }))),
+  ),
+)
+afterEach(() => vi.unstubAllGlobals())
+
+test('what waits for you is said by who asks; its panel says where to answer, and goes there', async () => {
   const conv = convState({
     runs: [run('r', 'waiting_approval')],
     agents: [agent('r')],
     questions: [question('q', 'r')],
   })
-  const { container } = render(<RunStatus conv={conv} connection="open" />)
-  // (The dot in the warning colour, and no words in the bar: the top bar's Ready pill went in 0.1.11, the count is the rail's.)
-  expect(container.querySelector('.tag-warn > .dot')).toBeInTheDocument()
-  expect(container.querySelector('.tag-warn')).toHaveAttribute('title', 'waits for you')
-  expect(screen.queryByText(/WAITS FOR YOU/)).toBeNull()
-  // A screen reader is told in words what the dot says: hidden from sight, the width as it was.
-  expect(container.querySelector('.tag-warn')).toHaveTextContent(/^, waits for you$/)
-  expect(screen.getByText(', waits for you')).toHaveClass('visually-hidden')
+  const onOpen = vi.fn()
+  const { rerender } = render(bar(conv, { onOpen }))
+  expect(said()).toBe('Orchestrator waits for you')
+  expect(state()).toHaveClass('now-wait')
+  await userEvent.click(state())
+  expect(screen.getByRole('dialog', { name: 'This answer' })).toHaveTextContent('It asks in the chat, and on Work.')
+  await userEvent.click(screen.getByRole('button', { name: 'Go to it' }))
+  expect(onOpen).toHaveBeenCalledWith(conv.conversation.id)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  // Waiting, with nothing read of what for: said all the same.
+  rerender(bar({ ...conv, questions: [question('q', 'r', { status: 'answered', answer: 'hey' })] }))
+  expect(said()).toBe('Waits for you')
 })
 
-test('a turn waiting on something else is the same: the dot, its words for a screen reader alone', () => {
-  const conv = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [agent('r')],
-    questions: [question('q', 'r', { status: 'answered', answer: 'hey' })],
+test('who works is said by name, more by their number; the tokens beside it, what nobody reported never a zero', () => {
+  const lead = agent('r', 'waiting', { id: 'lead', input_tokens: 1000, output_tokens: 200 })
+  // (No name of its own: its role's.)
+  const sub = agent('r', 'running', {
+    id: 's1',
+    name: '',
+    role_name: 'Coder',
+    depth: 1,
+    input_tokens: 200,
+    output_tokens: 34,
   })
-  const { container } = render(<RunStatus conv={conv} connection="open" />)
-  const tag = container.querySelector('.tag-warn') as HTMLElement
-  expect(tag).toHaveTextContent(/^, waits for you$/)
-  expect(within(tag).getByText(', waits for you')).toHaveClass('visually-hidden')
+  const conv = convState({ runs: [run('r', 'running')], agents: [lead, sub] })
+  const { rerender } = render(bar(conv))
+  expect(state()).toHaveAccessibleName('Coder at work, 1,200 in, 234 out, context 1,000 tokens')
+  expect(state()).toHaveClass('now-run')
+  expect(state()).toHaveAttribute('aria-expanded', 'false')
+  rerender(bar({ ...conv, agents: [lead, sub, { ...sub, id: 's2', name: 'Tester' }] }))
+  expect(said()).toBe('2 agents at work')
+  // An agent that did not say its tokens: what was said, and how many did not.
+  rerender(bar({ ...conv, agents: [lead, { ...sub, output_tokens: null }] }))
+  expect(state()).toHaveAccessibleName(/≥ 1k tokens · 1 unknown/)
+  rerender(bar(convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')] })))
+  expect(state()).toHaveAccessibleName('Orchestrator at work, tokens unknown, context –')
 })
 
-test('reconnecting is said on its own; a turn in its word and colour, the one sub-agent at work by name, and its tokens', () => {
-  const { container, rerender } = render(<RunStatus conv={null} connection="reconnecting" />)
-  expect(container).toHaveTextContent(/^Reconnecting…$/)
-  expect(screen.getByText('Reconnecting…')).toHaveClass('tag tag-warn')
+test.each([
+  ['completed', 'Done', 'now-ok'],
+  ['failed', 'Failed', 'now-stuck'],
+  ['interrupted', 'Interrupted', 'now-stuck'],
+  ['cancelled', 'Stopped', 'now-off'],
+] as const)('an answer %s, with nothing else going on, says "%s"', (status, words, look) => {
+  render(bar(convState({ runs: [run('r', status)], agents: [agent('r', status)] })))
+  expect(said()).toBe(words)
+  expect(state()).toHaveClass(look)
+})
+
+test('never Done while agents of the answer work on after it', () => {
+  const { rerender } = render(bar(requestOf(30)))
+  expect(said()).toBe('2 agents at work')
+  // (a woken answer is the one shown; the Tester was opened by the first)
+  rerender(bar(requestOf(90)))
+  expect(said()).toBe('Tester at work')
+  rerender(bar(requestOf()))
+  expect(said()).toBe('Done')
+})
+
+test('never Done while another chat waits or works: it says which, without the open chat’s numbers; the open chat’s own comes first', async () => {
+  const conv = convState({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed', { input_tokens: 620, output_tokens: 5 })],
+  })
+  const onOpen = vi.fn()
+  const onWork = vi.fn()
+  const { rerender } = render(bar(conv, { board: boardOf(works('b', 'Tidy up'), waits('d', 'Address book')), onOpen }))
+  expect(state()).toHaveAccessibleName('Changes wait for you, in “Address book”')
+  await userEvent.click(state())
+  expect(screen.getByRole('dialog')).toHaveTextContent('The open chat: Done. Its last answer: 620 in, 5 out')
+  await userEvent.click(screen.getByRole('button', { name: 'Go to it' }))
+  expect(onOpen).toHaveBeenCalledWith('d')
+  // Several wait: Work lists them.
+  rerender(bar(conv, { board: boardOf(waits('b', 'Tidy up'), waits('d', 'Address book')), onWork }))
+  expect(said()).toBe('2 chats wait for you')
+  await userEvent.click(state())
+  await userEvent.click(screen.getByRole('button', { name: 'Go to it' }))
+  expect(onWork).toHaveBeenCalledOnce()
+  rerender(bar(conv, { board: boardOf(works('b', 'Tidy up')) }))
+  expect(said()).toBe('Agents at work, in “Tidy up”')
+  // The Board's word on the open chat itself is older than the page's: not said twice.
+  rerender(bar(conv, { board: boardOf(works(conv.conversation.id, 'This one')) }))
+  expect(said()).toBe('Done')
+  const own = convState({ runs: [run('r', 'running')], agents: [agent('r', 'running')] })
+  rerender(bar(own, { board: boardOf(waits('d', 'Address book')) }))
+  expect(said()).toBe('Orchestrator at work')
+})
+
+test('never Done while the server still counts a run nobody here knows of yet', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ held: false, since: null, running: 1, stopped: [], stopping: 0 }))),
+  )
+  render(bar(convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })))
+  await waitFor(() => expect(said()).toBe('At work in another chat'))
+  expect(screen.getByRole('button', { name: 'Stop everything' })).toBeInTheDocument()
+})
+
+test('the connection lost is said in place of the state, no number beside it; Stop everything stays', async () => {
   const conv = convState({
     runs: [run('r', 'running')],
-    agents: [
-      agent('r', 'waiting', { id: 'lead', input_tokens: 1000, output_tokens: 200 }),
-      // (No name of its own: its role's.)
-      agent('r', 'running', { id: 's1', name: '', role_name: 'Coder', depth: 1, input_tokens: 200, output_tokens: 34 }),
-    ],
+    agents: [agent('r', 'running', { input_tokens: 620, output_tokens: 5 })],
   })
-  rerender(<RunStatus conv={conv} connection="open" />)
-  expect(screen.queryByText('Reconnecting…')).toBeNull()
-  const status = container.querySelector('[data-run="running"]')
-  expect(status).toHaveClass('tag tag-accent')
-  expect(status).toHaveTextContent(/^WORKING · Coder$/)
-  expect(screen.getByText('in 1,200 · out 234')).toHaveClass('mono muted topbar-tokens')
-  expect(screen.getByRole('button', { name: 'context 1,000 tokens' })).toHaveAttribute('aria-expanded', 'false')
-  // An agent that did not say its tokens: what was said, and how many did not.
-  rerender(
-    <RunStatus
-      conv={{ ...conv, agents: [conv.agents[0], { ...conv.agents[1], output_tokens: null }] }}
-      connection="open"
-    />,
-  )
-  expect(screen.getByText('≥ 1k tokens · 1 unknown')).toBeInTheDocument()
-  // Over: its word, nobody named.
-  const ended = conv.agents.map(one => ({ ...one, status: 'cancelled' as const }))
-  rerender(<RunStatus conv={{ ...conv, runs: [run('r', 'cancelled')], agents: ended }} connection="open" />)
-  expect(container.querySelector('[data-run="cancelled"]')).toHaveTextContent(/^STOPPED$/)
-})
-
-test('while agents of the request work on after its answer, it says so as the box does, in the colour of work', () => {
-  const { container, rerender } = render(<RunStatus conv={requestOf(30)} connection="open" />)
-  const tag = () => container.querySelector('[data-run="completed"]')
-  expect(tag()).toHaveTextContent(/^ANSWERED · 2 agents at work$/)
-  expect(tag()).toHaveClass('tag-accent')
-  // (a woken answer is the one shown; the Tester was opened by the first)
-  rerender(<RunStatus conv={requestOf(90)} connection="open" />)
-  expect(tag()).toHaveTextContent(/^ANSWERED · 1 agent at work$/)
-  rerender(<RunStatus conv={requestOf()} connection="open" />)
-  expect(tag()).toHaveTextContent(/^DONE$/)
-  expect(tag()).toHaveClass('tag-ok')
+  const { rerender } = render(bar(conv))
+  await screen.findByRole('button', { name: 'Stop everything' })
+  rerender(bar(conv, { connection: 'reconnecting' }))
+  expect(state()).toHaveAccessibleName('Reconnecting…')
+  expect(screen.getByRole('button', { name: 'Stop everything' })).toBeInTheDocument()
+  await userEvent.click(state())
+  expect(screen.getByRole('dialog')).toHaveTextContent('KOLONİ does not answer. This is what it said last')
+  // With no chat read yet too.
+  rerender(bar(null, { connection: 'reconnecting' }))
+  expect(state()).toHaveAccessibleName('Reconnecting…')
 })
 
 // Slice 77a: how full the Lead's context is, as its window says it.
@@ -86,7 +163,7 @@ describe('the header says how full the lead’s context is', () => {
       runs: [run('r', 'completed')],
       agents: [agent('r', 'completed', { input_tokens: 620, context_window: 1000 })],
     })
-    render(<RunStatus conv={conv} connection="open" />)
+    render(bar(conv))
     expect(screen.getByText('context 62%')).toBeInTheDocument()
   })
 
@@ -95,24 +172,24 @@ describe('the header says how full the lead’s context is', () => {
       runs: [run('r', 'completed')],
       agents: [agent('r', 'completed', { input_tokens: 12345 })],
     })
-    const { unmount } = render(<RunStatus conv={conv} connection="open" />)
+    const { unmount } = render(bar(conv))
     expect(screen.getByText('context 12,345 tokens')).toBeInTheDocument()
     unmount()
     const cli = convState({
       runs: [run('r', 'completed')],
       agents: [agent('r', 'completed', { input_tokens: 12345, provider_mode: 'reads' })],
     })
-    const { unmount: gone } = render(<RunStatus conv={cli} connection="open" />)
-    expect(screen.getByRole('button', { name: 'context –' })).toBeInTheDocument()
+    const { unmount: gone } = render(bar(cli))
+    expect(screen.getByRole('button', { name: /, context –$/ })).toBeInTheDocument()
     expect(screen.queryByText(/12,345/)).toBeNull() // (its count is not what it holds)
     gone()
     const none = convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })
-    const { unmount: away } = render(<RunStatus conv={none} connection="open" />)
-    expect(screen.getByRole('button', { name: 'context –' })).toBeInTheDocument()
+    const { unmount: away } = render(bar(none))
+    expect(screen.getByRole('button', { name: /, context –$/ })).toBeInTheDocument()
     away()
     // A lead that never started: nothing to open.
     const proposed = convState({ runs: [run('r', 'running')], agents: [agent('r', 'proposed', { started_at: null })] })
-    expect(render(<RunStatus conv={proposed} connection="open" />).container.textContent).not.toMatch(/context/)
+    expect(render(bar(proposed)).container.textContent).not.toMatch(/context/)
   })
 })
 
@@ -127,18 +204,18 @@ test('a native CLI’s context is what it says itself, live and after: never its
     cli_context_window: 272000,
   })
   const conv = convState({ runs: [run('r', 'completed')], agents: [lead] })
-  const { rerender } = render(<RunStatus conv={conv} connection="open" />)
-  expect(screen.getByText('in 350,000 · out 54')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'context 5%' }))
-  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  const { rerender } = render(bar(conv))
+  expect(screen.getByRole('button', { name: /350,000 in, 54 out/ })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /, context 5%$/ }))
+  const panel = screen.getByRole('dialog', { name: 'This answer' })
   expect(within(panel).getByRole('listitem')).toHaveTextContent('5%13,600 / 272,000')
   const live = { [lead.id]: { context: { used: 27200, window: 272000 }, plan: null } }
-  rerender(<RunStatus conv={{ ...conv, live }} connection="open" />)
-  expect(screen.getByRole('button', { name: 'context 10%' })).toBeInTheDocument()
+  rerender(bar({ ...conv, live }))
+  expect(screen.getByRole('button', { name: /, context 10%$/ })).toBeInTheDocument()
   // It said none: a dash, not 350% of the window KOLONİ holds its session to.
   const silent = { ...lead, cli_context_used: null, cli_context_window: null }
-  rerender(<RunStatus conv={{ ...conv, agents: [silent] }} connection="open" />)
-  expect(screen.getByRole('button', { name: 'context –' })).toBeInTheDocument()
+  rerender(bar({ ...conv, agents: [silent] }))
+  expect(screen.getByRole('button', { name: /, context –$/ })).toBeInTheDocument()
   expect(within(panel).getByRole('listitem')).toHaveTextContent('–– / 100,000')
 })
 
@@ -149,16 +226,16 @@ test('a CLI lead has a note and no Compact now: KOLONİ summarises it, or “com
       runs: [run('r', 'completed')],
       agents: [agent('r', 'completed', { provider_mode: 'native', provider_name: 'agy', compacts_itself })],
     })
-  const { unmount } = render(<RunStatus conv={lead(false)} connection="open" />)
-  await userEvent.click(screen.getByRole('button', { name: 'context –' }))
-  const anew = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  const { unmount } = render(bar(lead(false)))
+  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  const anew = screen.getByRole('dialog', { name: 'This answer' })
   expect(within(anew).getByText('KOLONİ summarises a very long chat where its window is known')).toBeInTheDocument()
   expect(within(anew).queryByRole('button', { name: 'Compact now' })).toBeNull()
   expect(within(anew).queryByText('compacts itself')).toBeNull()
   unmount()
-  render(<RunStatus conv={lead(true)} connection="open" />)
-  await userEvent.click(screen.getByRole('button', { name: 'context –' }))
-  const resumes = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  render(bar(lead(true)))
+  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  const resumes = screen.getByRole('dialog', { name: 'This answer' })
   expect(within(resumes).getByText('compacts itself')).toBeInTheDocument()
   expect(within(resumes).queryByRole('button', { name: 'Compact now' })).toBeNull()
 })
@@ -168,9 +245,9 @@ test('a CLI lead at work has neither: whether its session is kept cannot be told
     runs: [run('r', 'running')],
     agents: [agent('r', 'running', { provider_mode: 'native' })],
   })
-  render(<RunStatus conv={conv} connection="open" />)
-  await userEvent.click(screen.getByRole('button', { name: 'context –' }))
-  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  render(bar(conv))
+  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  const panel = screen.getByRole('dialog', { name: 'This answer' })
   expect(within(panel).getByRole('listitem')).toHaveTextContent('Orchestrator')
   expect(within(panel).queryByText(/KOLONİ summarises|compacts itself/)).toBeNull()
   expect(within(panel).queryByRole('button', { name: 'Compact now' })).toBeNull()
@@ -181,9 +258,9 @@ test('a CLI lead run step by step says each step is sent a trimmed history, not 
     runs: [run('r', 'completed')],
     agents: [agent('r', 'completed', { provider_mode: 'step', compacts_itself: true })],
   })
-  render(<RunStatus conv={conv} connection="open" />)
-  await userEvent.click(screen.getByRole('button', { name: 'context –' }))
-  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  render(bar(conv))
+  await userEvent.click(screen.getByRole('button', { name: /, context –$/ }))
+  const panel = screen.getByRole('dialog', { name: 'This answer' })
   expect(within(panel).getByText('each step is sent a trimmed history; not compacted')).toBeInTheDocument()
   expect(within(panel).queryByText('compacts itself')).toBeNull()
   expect(within(panel).queryByRole('button', { name: 'Compact now' })).toBeNull()
@@ -191,7 +268,6 @@ test('a CLI lead run step by step says each step is sent a trimmed history, not 
 
 // K-baglam-paneli: the lead's context opens each agent's of the turn.
 describe('the context in the top bar opens each agent’s', () => {
-  afterEach(() => vi.unstubAllGlobals())
   const team = (leadStatus: ReturnType<typeof agent>['status'] = 'completed') =>
     convState({
       runs: [run('r', leadStatus === 'completed' ? 'completed' : 'running')],
@@ -211,7 +287,7 @@ describe('the context in the top bar opens each agent’s', () => {
         agent('r', 'proposed', { id: 's3', name: 'Tester', role_name: 'Tester', depth: 1, started_at: null }),
       ],
     })
-  const open = async () => userEvent.click(screen.getByRole('button', { name: 'context 62%' }))
+  const open = async () => userEvent.click(screen.getByRole('button', { name: /, context 62%$/ }))
   const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
 
   test('each agent with its % and in / window, unknown as “–”; a CLI compacts itself; Compact now only on a finished Orchestrator on an API model', async () => {
@@ -219,9 +295,9 @@ describe('the context in the top bar opens each agent’s', () => {
       async () => new Response(JSON.stringify(agent('r', 'completed', { summarised: 2 })), { status: 200 }),
     )
     vi.stubGlobal('fetch', asked)
-    render(<RunStatus conv={team()} connection="open" />)
+    render(bar(team()))
     await open()
-    const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+    const panel = screen.getByRole('dialog', { name: 'This answer' })
     expect(panel).toHaveFocus()
     expect(row('Orchestrator')).toHaveTextContent('62%620 / 1,000')
     expect(within(panel).queryByText('Lead')).toBeNull()
@@ -240,7 +316,7 @@ describe('the context in the top bar opens each agent’s', () => {
   test('while the lead is at work Compact now says why, and does nothing', async () => {
     const asked = vi.fn()
     vi.stubGlobal('fetch', asked)
-    render(<RunStatus conv={team('running')} connection="open" />)
+    render(bar(team('running')))
     await open()
     const button = within(row('Orchestrator')).getByRole('button', { name: 'Compact now' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -256,10 +332,10 @@ describe('the context in the top bar opens each agent’s', () => {
     render(
       <>
         <button type="button">elsewhere</button>
-        <RunStatus conv={team()} connection="open" />
+        {bar(team())}
       </>,
     )
-    const trigger = screen.getByRole('button', { name: 'context 62%' })
+    const trigger = screen.getByRole('button', { name: /, context 62%$/ })
     await open()
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     await userEvent.keyboard('{Escape}')

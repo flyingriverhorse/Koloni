@@ -6,13 +6,14 @@ import {
   closing,
   kept,
   MORE_W,
+  OPEN_W,
   opened,
   remember,
   rememberChat,
   remembered,
   split,
   standingOfTab,
-  TAB_MIN,
+  TAB_W,
 } from './openTabs'
 
 const listed = (id: string, project_id: string | null, archived = false): ListedConversation => ({
@@ -131,15 +132,14 @@ test("a tab's dot sums its project's chats: orange where one waits, green where 
 test('the tabs with no room go into "+N", and the open tab is always shown', () => {
   const tabs = ['a', 'b', 'c', 'd', 'e']
   // all of them fit: no "+N"
-  expect(split(tabs, 'a', 5 * TAB_MIN)).toEqual({ shown: tabs, more: [] })
+  expect(split(tabs, 'a', OPEN_W + 4 * TAB_W)).toEqual({ shown: tabs, more: [] })
   // not all of them: as many as fit beside the "+N" button
-  expect(split(tabs, 'a', 4 * TAB_MIN + MORE_W)).toEqual({ shown: ['a', 'b', 'c', 'd'], more: ['e'] })
-  expect(split(tabs, 'b', 2 * TAB_MIN + MORE_W)).toEqual({ shown: ['a', 'b'], more: ['c', 'd', 'e'] })
-  // the open one in the list takes the last place shown
-  expect(split(tabs, 'e', 2 * TAB_MIN + MORE_W)).toEqual({ shown: ['a', 'e'], more: ['b', 'c', 'd'] })
-  // too narrow for even one: the open tab alone
+  expect(split(tabs, 'a', OPEN_W + 4 * TAB_W - 1)).toEqual({ shown: ['a', 'b', 'c', 'd'], more: ['e'] })
+  expect(split(tabs, 'b', OPEN_W + TAB_W + MORE_W)).toEqual({ shown: ['a', 'b'], more: ['c', 'd', 'e'] })
+  // the open one keeps its place, wherever it is
+  expect(split(tabs, 'e', OPEN_W + TAB_W + MORE_W)).toEqual({ shown: ['a', 'e'], more: ['b', 'c', 'd'] })
+  // too narrow for any other: the open tab alone
   expect(split(tabs, 'd', 0)).toEqual({ shown: ['d'], more: ['a', 'b', 'c', 'e'] })
-  expect(split(tabs, null, 0)).toEqual({ shown: ['a'], more: ['b', 'c', 'd', 'e'] })
   // not measured yet
   expect(split(tabs, 'a', Infinity).more).toEqual([])
 })

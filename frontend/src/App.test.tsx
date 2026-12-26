@@ -112,13 +112,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the top bar has no Source Control button: its strip stands at the workspace’s right edge while the project is a git repository (0.1.11)', async () => {
+test('Changes stands at the right end of the canvas’s row while the project is a git repository, not in the top bar', async () => {
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
-  // (commands on this machine: not said any more; a folder that is no repository: no git button, no strip)
+  // (commands on this machine: not said any more; a folder that is no repository: no Changes button)
   expect(screen.queryByText('this machine')).toBeNull()
-  expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Changes: Source Control/ })).toBeNull()
   cleanup()
   const git = {
     branch: 'main',
@@ -136,22 +136,21 @@ test('the top bar has no Source Control button: its strip stands at the workspac
   )
   resetStoreForTests()
   render(<App />)
-  const bar = within(await screen.findByRole('banner'))
-  expect(await bar.findByRole('button', { name: '⑂ main · 2 changed' })).toBeInTheDocument()
-  expect(bar.queryByRole('button', { name: /Source Control/ })).toBeNull()
-  const strip = screen.getByRole('navigation', { name: 'Side bars' })
-  expect(strip.parentElement).toHaveClass('workspace')
-  expect(strip.parentElement?.lastElementChild).toBe(strip)
-  expect(within(strip).getByRole('button', { name: 'Source Control, 2 changed' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
+  const changes = await screen.findByRole('button', { name: 'Changes: Source Control, 2 changed' })
+  expect(changes).toHaveAttribute('aria-pressed', 'false')
+  expect(changes.closest('.canvas-row')).not.toBeNull()
+  expect(within(screen.getByRole('banner')).queryByRole('button', { name: /Source Control/ })).toBeNull()
+  // The branch is in the project's panel.
+  await userEvent.click(screen.getByRole('tab', { name: 'demo' }))
+  expect(
+    within(screen.getByRole('dialog', { name: 'This project' })).getByRole('button', { name: 'Branch: main' }),
+  ).toBeInTheDocument()
 })
 
 test('⚙ Settings on the rail opens Settings as a page over the canvas and closes it; a page chosen on the rail closes it too (tek-ev)', async () => {
   render(<App />)
   // The top bar has no gear and no Backup now.
-  expect(await screen.findByRole('button', { name: 'Folder: demo' })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: 'demo' })).toBeInTheDocument()
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   const gear = rail('Settings')
   expect(screen.queryByRole('button', { name: /^Project settings for/ })).toBeNull()
@@ -188,7 +187,7 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
 
 test('what Source Control opens on the canvas brings the Canvas page: from another page, and from under Settings (0.1.11)', async () => {
   render(<App />)
-  expect(await screen.findByRole('button', { name: 'Folder: demo' })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: 'demo' })).toBeInTheDocument()
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Chats'))
   expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'false')
@@ -201,7 +200,7 @@ test('what Source Control opens on the canvas brings the Canvas page: from anoth
   expect(rail('Canvas')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('with no folder and no chat KOLONİ opens on the canvas, not on a setup page: the folder button says "No folder", there is no gear, and To-do asks for a folder', async () => {
+test('with no folder and no chat KOLONİ opens on the canvas, not on a setup page: its tab says "No folder", there is no gear, and To-do asks for a folder', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => answer(url, { '/api/projects': [], '/api/conversations': [] })),
@@ -212,20 +211,24 @@ test('with no folder and no chat KOLONİ opens on the canvas, not on a setup pag
   // (Nothing here is about a project: the box says what a plain chat is.)
   expect(screen.getByLabelText('Message')).toHaveAttribute(
     'placeholder',
-    'Ask anything - pick a folder with the folder button to work on files',
+    'Ask anything - give this chat a folder, from its tab, to work on files',
   )
-  expect(screen.getByRole('button', { name: 'Folder: No folder' })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'No folder' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Project settings for/ })).toBeNull()
   // Nothing is made at the start: the first message makes a plain chat.
   expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   // (To-do is Work's second tab, 0.1.10.)
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Work' }))
   await userEvent.click(screen.getByRole('tab', { name: 'To-do' }))
-  const none = screen.getByText('This chat has no folder - pick one with the folder button to use the To-do.')
-  // ...with the way to one beside it: the folder button's own panel.
-  expect(screen.queryByRole('button', { name: 'Open a folder…' })).toBeNull()
+  const none = screen.getByText('This chat has no folder - give it one to use the To-do.')
+  // ...with the way to one beside it: the tab's own panel, on the canvas.
+  expect(screen.queryByRole('dialog')).toBeNull()
   await userEvent.click(within(none.parentElement!).getByRole('button', { name: 'Choose a folder' }))
-  expect(screen.getByRole('button', { name: 'Open a folder…' })).toBeInTheDocument()
+  expect(
+    within(await screen.findByRole('dialog', { name: 'This project' })).getByRole('button', {
+      name: /^Choose a folder/,
+    }),
+  ).toBeInTheDocument()
 })
 
 test('in a project whose conversations are all archived, none is opened, and the default model is the one a notice is about', async () => {
@@ -283,7 +286,7 @@ test('a server that runs another API than the page was built against, or does no
       vi.fn(async (url: string) => answer(url, { '/api/health': { ...health, api_hash: said } })),
     )
     const { unmount } = render(<App />)
-    await screen.findByRole('button', { name: 'Folder: demo' })
+    await screen.findByRole('tab', { name: 'demo' })
     await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
     if (shown) expect(await screen.findByText(updated)).toBeInTheDocument()
     else expect(screen.queryByText(updated)).toBeNull()
@@ -333,7 +336,7 @@ test('a page the server has since built anew says so, with a Reload; one of the 
         vi.fn(async (url: string) => (url === '/' ? new Response(page, { status: 200 }) : answer(url))),
       )
       const { unmount } = render(<App />)
-      await screen.findByRole('button', { name: 'Folder: demo' })
+      await screen.findByRole('tab', { name: 'demo' })
       await vi.waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith('/', { cache: 'no-store' }))
       if (shown) {
         expect(await screen.findByText(rebuilt)).toBeInTheDocument()
@@ -468,7 +471,7 @@ test('Settings in a plain chat is the same one list as a folder’s chat has (0.
     vi.fn(async (url: string) => answer(url, { '/api/conversations/n': { ...snapshot, conversation: plain } })),
   )
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Settings' }),
   )
@@ -478,7 +481,7 @@ test('Settings in a plain chat is the same one list as a folder’s chat has (0.
       .getAllByRole('button')
       .filter(b => b.classList.contains('conv-row'))
       .map(b => b.textContent)
-  // (Only the sections: the Project page's ways are the folder button's panel, Chats' folder heading and Ctrl+K.)
+  // (Only the sections: the Project page's ways are the project's tab, Chats' folder heading and Ctrl+K.)
   const none = () => {
     expect(nav().getAllByRole('button')).toHaveLength(sections().length)
     expect(screen.queryByText(/has its own page/)).toBeNull()
@@ -511,7 +514,7 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   )
   vi.stubGlobal('fetch', fetch)
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Chats'))
   // (Chats lists the open project's chats: other's folder is under All projects.)
@@ -533,7 +536,7 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   expect(opened()).toBe(before)
 })
 
-test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page in a window over the chat; Esc closes it, the focus back on ⚙', async () => {
+test('Project page in the project’s panel opens it in a window over the chat; Esc closes it, the focus back on the tab', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
@@ -544,16 +547,16 @@ test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page 
     ),
   )
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
-  const gear = screen.getByRole('button', { name: 'Project page' })
-  await userEvent.click(gear)
+  const tab = await screen.findByRole('tab', { name: 'demo' })
+  await userEvent.click(tab)
+  await userEvent.click(screen.getByRole('button', { name: 'Project page' }))
   const window = await screen.findByRole('dialog', { name: 'Project · demo' })
   expect(window).toHaveAttribute('aria-modal', 'true')
   // (the chat stays as it is behind it)
   expect(screen.getByLabelText('Message')).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('dialog', { name: 'Project · demo' })).toBeNull()
-  expect(gear).toHaveFocus()
+  expect(tab).toHaveFocus()
 })
 
 test('two Project page clicks on Chats: only the last one’s page opens, and what is typed in it stays - the first one’s chat, opened late, is not opened', async () => {
@@ -577,7 +580,7 @@ test('two Project page clicks on Chats: only the last one’s page opens, and wh
     }),
   )
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
   await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
@@ -687,7 +690,7 @@ test('0.1.10: Memory opened on its first part reads its sources too, for the tab
   const fetched = emptyPages()
   vi.stubGlobal('fetch', fetched)
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   fetched.mockClear()
   await userEvent.click(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Memory' }),
@@ -696,7 +699,7 @@ test('0.1.10: Memory opened on its first part reads its sources too, for the tab
     expect(fetched.mock.calls.map(([url]) => String(url).split('?')[0])).toContain('/api/projects/p/knowledge'),
   )
 })
-test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget is; the rail’s Usage on This project (0.1.11)', async () => {
+test('the budget near its end, with the plans, opens Usage on All projects, where KOLONİ’s budget is; the rail’s Usage on This project (0.1.11)', async () => {
   const budget = { budget: 12, currency: 'USD', spent: 10, share: 0.84, warn: true, over: false, at_least: false }
   const pages = emptyPages()
   vi.stubGlobal(
@@ -709,7 +712,8 @@ test('the budget’s pill opens Usage on All projects, where KOLONİ’s budget 
   )
   render(<App />)
   const shownOf = () => within(screen.getByRole('group', { name: 'Projects' })).getByRole('button', { pressed: true })
-  await userEvent.click(await screen.findByRole('button', { name: 'Budget 16% left' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Left on your plans: Budget 16% left this month' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open Usage' }))
   expect(shownOf()).toHaveTextContent('All projects')
   expect(screen.getByRole('button', { name: /^Monthly budget\. 2\.00 of 12 USD left/ })).toBeInTheDocument()
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
@@ -722,7 +726,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   localStorage.removeItem('koloni-first-steps')
   vi.stubGlobal('fetch', emptyPages())
   const { container } = render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   /** The page in the workspace: its box's class and its heading, else its first words. */
   const shown = () => {
@@ -752,7 +756,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal('fetch', emptyPages({ '/api/conversations/n': { ...snapshot, conversation: plain } }))
   await act(() => useApp.getState().openConversation('n'))
-  const noFolder = (page: string) => `This chat has no folder - pick one with the folder button to use the ${page}.`
+  const noFolder = (page: string) => `This chat has no folder - give it one to use the ${page}.`
   await visit([
     ['Agents', 'paged', 'Agents'],
     ['Models', 'paged', 'Models'],
@@ -913,7 +917,7 @@ test("Usage's Today says the day's decisions in one line; Open in Work brings it
 test('Work opens on the tab shown last, its arrows go between its two', async () => {
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   act(() => useApp.setState({ readyTab: 'todo' }))
   await userEvent.click(rail('Work'))
   const tab = (name: RegExp) => screen.getByRole('tab', { name })
@@ -990,7 +994,7 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
   render(<App />)
   const rail = (name: string) =>
     within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('button', { name })
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   expect(rail('To-do')).toBeNull()
   act(() => void window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: 't1' })))
   const panel = await screen.findByRole('complementary', { name: 'Without a story' })
@@ -1029,7 +1033,7 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   )
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   act(() => void window.dispatchEvent(new CustomEvent(OPEN_TODO, { detail: 't1' })))
   expect(await screen.findByRole('complementary', { name: 'Without a story' })).toBeInTheDocument()
   await userEvent.click(rail('Usage'))
@@ -1051,7 +1055,7 @@ test('To-do’s Plan it in a chat starts its chat at Full auto, the lowest level
   )
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   act(() => useApp.setState({ readyTab: 'todo' }))
   await userEvent.click(rail('Work'))
   await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')

@@ -6,7 +6,7 @@ import type { Board } from '../api/types'
 import { waitCount, waitingTotal } from '../board/waiting'
 import { commandStatus } from '../commands/commandStatus'
 import { Inspector } from '../inspector/Inspector'
-import { agent, boardTurn, convState, question, run } from '../test-fixtures'
+import { agent, boardTurn, convState, run } from '../test-fixtures'
 import { Rail } from './Rail'
 import { RunStatus } from './RunStatus'
 import { NotificationBell } from './NotificationBell'
@@ -349,9 +349,9 @@ test('what waits for you has one name and one colour: an agent, a sub-agent aske
     tone: 'warn',
   })
   const asking = convState({ runs: [run('r', 'waiting_approval')], agents: [agent('r')] })
-  // (The run status: its warning colour and dot; the words are the Ready pill’s, tek-ev §1.)
-  const { container } = render(<RunStatus conv={asking} connection="open" />)
-  expect(container.querySelector('.tag-warn > .dot')).toBeInTheDocument()
+  const bar = { connection: 'open', board: null, every: 60_000, onOpen: () => {}, onWork: () => {} } as const
+  const { container } = render(<RunStatus conv={asking} {...bar} />)
+  expect(container.querySelector('.now-wait')).toHaveTextContent(/waits for you/i)
   cleanup()
   // the inspector says the word too, not the record's own ("waiting approval")
   render(<Inspector state={asking} selectedId="agent:r" onClose={() => {}} />)
@@ -359,24 +359,17 @@ test('what waits for you has one name and one colour: an agent, a sub-agent aske
 })
 
 test('a turn that ended well says "done" in the top bar, as its agents, its row in the turn list and the Conversations list do', () => {
-  render(
+  const { container } = render(
     <RunStatus
       conv={convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })}
       connection="open"
+      board={null}
+      every={60_000}
+      onOpen={() => {}}
+      onWork={() => {}}
     />,
   )
-  expect(screen.getByText(AGENT_STATUS.completed[0].toUpperCase())).toHaveClass('tag-ok')
-})
-
-test('a turn that waits for an answer is the warning colour, its words left to the Ready pill (tek-ev §1)', () => {
-  const conv = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [agent('r')],
-    questions: [question('q', 'r')],
-  })
-  const { container } = render(<RunStatus conv={conv} connection="open" />)
-  // (its word for a screen reader alone)
-  expect(container.querySelector('.tag-warn')).toHaveTextContent(`, ${WAITS}`)
-  expect(screen.getByText(`, ${WAITS}`)).toHaveClass('visually-hidden')
-  expect(screen.queryByText(/WAITS FOR YOU/)).toBeNull()
+  expect(container.querySelector('.now-ok .now-words')).toHaveTextContent(
+    new RegExp(`^${AGENT_STATUS.completed[0]}$`, 'i'),
+  )
 })

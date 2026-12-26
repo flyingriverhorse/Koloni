@@ -340,49 +340,11 @@
   overflow-wrap: anywhere;
 }
 
-/* --- folders (slice 86a): the folder button, its panel, the folder browser -- */
-
-.folder-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  max-width: 260px;
-  padding: 4px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: var(--weight-title);
-  cursor: pointer;
-}
-
-/* A long name is cut short; the caret stays in sight. */
-.folder-button-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.folder-button[aria-expanded='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.folder-button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+/* --- folders (slice 86a): the project's panel, the folder browser -- */
 
 .folder-icon {
   flex: none;
   color: var(--accent-fill);
-}
-
-/* (Drawn inside the top bar's title, which keeps to one line: its lines wrap.) */
-.folder-panel {
-  width: 440px;
-  white-space: normal;
 }
 
 .folder-panel-title,
@@ -4031,28 +3993,12 @@ fieldset.choice > label .choice-note {
   white-space: nowrap;
 }
 
-/* Slice 70: the project's git in the top bar ("⑂ main · 4 changed"); its branch picker and where the work is - each
-   piece of work with how it gets back, in the Source Control bar since 0.1.11 - are in theme/scm.css and below. */
 /* A long branch name is cut short; the whole label is its title. */
 .git-button {
-  flex: 0 1 auto;
-  min-width: 0;
+  display: block;
   max-width: 24ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--text-mono);
-  cursor: pointer;
-}
-
-.git-button[aria-expanded='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .git-branches {
@@ -5063,11 +5009,6 @@ fieldset.choice > label .choice-note {
     max-height: none;
     border-radius: 0;
   }
-}
-
-/* ⚙ beside the folder button in the top bar: the Project page's window. */
-.folder-page-button {
-  flex: none;
 }
 
 .project-page .delete-project {

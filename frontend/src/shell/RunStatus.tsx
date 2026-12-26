@@ -1,55 +1,29 @@
+import { Play, Stop } from '@phosphor-icons/react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { CompactNow } from '../agents/AgentDetails'
-import { AT_WORK, titleOf, WAITS } from '../agents/agentStatus'
-import type { Agent, Run } from '../api/types'
-import { pendingMerge } from '../changes/copies'
-import { answersOf, atWorkIn as agentsAtWork, endedOf, workedOn } from '../canvas/turns'
-import { TERMINAL, activeRun, type ConvState } from '../state/applyEvent'
-import { contextFull, contextOf, partTokens, percentFull, tokens, turnTokens } from './tokens'
+import { AT_WORK, titleOf } from '../agents/agentStatus'
+import type { Agent, Board, Hold, Run } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
+import { Cell, type CellFill, type CellTone } from './Cell'
+import { HoldPanel, useHold } from './HoldStatus'
+import { type Look, type Now, nowIn, nowOf, shownRun } from './now'
+import { contextFull, contextOf, partTokens, percentFull, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
 
-// The words the agents and the turn list say these in, in capitals. (A turn queued behind another is
-// QUEUED, as its message says in the chat: it waits for that turn, not for a slot.)
-const LABEL: Record<Run['status'], [text: string, tag: string]> = {
-  queued: ['QUEUED', 'tag'],
-  running: ['WORKING', 'tag tag-accent'],
-  waiting_approval: [WAITS.toUpperCase(), 'tag tag-warn'],
-  completed: ['DONE', 'tag tag-ok'],
-  failed: ['FAILED', 'tag tag-del'],
-  cancelled: ['STOPPED', 'tag'],
-  interrupted: ['INTERRUPTED', 'tag tag-warn'],
+const CELL: Record<Look, [tone: CellTone, fill: CellFill]> = {
+  run: ['honey', 'full'],
+  wait: ['warn', 'none'],
+  ok: ['ok', 'full'],
+  stuck: ['warn', 'full'],
+  off: ['plain', 'none'],
 }
 
-/** The run the top bar reports on: the active one, else the latest that actually ran. */
-function shownRun(conv: ConvState): Run | null {
-  const active = activeRun(conv)
-  if (active) return active
-  const ran = conv.runs.filter(r => TERMINAL.has(r.status) && r.started_at)
-  return ran[ran.length - 1] ?? null
-}
-
-/** Whom the bar names, and how many of the turn's agents are at work. */
-function atWorkIn(conv: ConvState, run: Run) {
-  // While a sub-agent is the one at work, say which.
-  const worker = !TERMINAL.has(run.status)
-    ? conv.agents.findLast(a => a.run_id === run.id && a.depth > 0 && a.status === 'running')
-    : undefined
-  // Several may be at work at the same time.
-  const atWork = !TERMINAL.has(run.status)
-    ? conv.agents.filter(a => a.run_id === run.id && a.status === 'running').length
-    : 0
-  // The turn waits for your word on what an agent changed in its working copy: that agent
-  // is done, and is the one to name - not whoever else is still at work.
-  const decides =
-    run.status === 'waiting_approval'
-      ? conv.agents.find(a => a.run_id === run.id && pendingMerge(conv, a.id) !== null)
-      : undefined
-  return { named: decides ?? (atWork > 1 ? undefined : worker), atWork }
-}
+const LOST = 'Reconnecting…'
+const SHORT: Partial<Record<Look, string>> = { run: 'At work', wait: 'Waits for you' }
 
 /**
  * How full its lead's context is, as its window shows it (`contextOf`); where the window is not known, what its last
- * step sent. "–" where nothing was measured: the button is there all the same, for its panel (each agent's context,
- * and Compact now).
+ * step sent. "–" where nothing was measured.
  * shortcut: after a summary it still says what its last step sent, until a next step measures it again; say
  * "before its summary" there if that misleads.
  */
@@ -60,45 +34,14 @@ function leadContext(conv: ConvState, run: Run) {
   return contextFull(used, window) ?? (used === null ? 'context –' : `context ${used.toLocaleString('en-US')} tokens`)
 }
 
-/** A turn's word and tag; over while agents of its request work on, as its box on the canvas says it. */
-function labelOf(conv: ConvState, run: Run): [text: string, tag: string] {
-  const ids = answersOf(conv, run).map(one => one.id)
-  const left = workedOn(endedOf(run), agentsAtWork(conv, ids))
-  return left ? [left.replace(/^[^·]+/, word => word.toUpperCase()), LABEL.running[1]] : LABEL[run.status]
-}
-
-/** The turn the bar reports on: its word (or, waiting, whom), its tokens, and its lead's context. */
-function runTag(conv: ConvState, run: Run) {
-  const { named, atWork } = atWorkIn(conv, run)
-  const full = leadContext(conv, run)
-  const [word, tag] = labelOf(conv, run)
-  return (
-    <>
-      {/* (Waiting: the dot and whom, its word in its title - how many wait, and the way there, is the rail's Work
-          badge: tek-ev §1; the top bar's Ready pill went in 0.1.11.) */}
-      <span className={tag} data-run={run.status} title={run.status === 'waiting_approval' ? WAITS : undefined}>
-        <span className="dot" />
-        {run.status === 'waiting_approval' ? named && titleOf(named.name || named.role_name) : word}
-        {run.status !== 'waiting_approval' &&
-          (named ? ` · ${titleOf(named.name || named.role_name)}` : atWork > 1 && ` · ${atWork} agents`)}
-        {/* (its word for a screen reader: the dot alone says nothing there - "Coder 2, waits for you", never a "2 waits"
-            count read off the bar) */}
-        {run.status === 'waiting_approval' && <span className="visually-hidden">, {WAITS}</span>}
-      </span>
-      <span className="mono muted topbar-tokens">{partTokens(conv, run) ?? tokens(turnTokens(conv, run))}</span>
-      {full && <Contexts conv={conv} run={run} label={full} />}
-    </>
-  )
-}
-
-export function RunStatus({ conv, connection }: { conv: ConvState | null; connection: 'open' | 'reconnecting' }) {
-  const run = conv && shownRun(conv)
-  return (
-    <>
-      {connection === 'reconnecting' && <span className="tag tag-warn">Reconnecting…</span>}
-      {run && runTag(conv, run)}
-    </>
-  )
+/** "17,304 in, 123 out"; what no model reported stays unknown, never a zero. */
+function tokensOf(conv: ConvState, run: Run): string {
+  const parts = partTokens(conv, run)
+  if (parts) return parts
+  const { input_tokens: sent, output_tokens: wrote } = turnTokens(conv, run)
+  if (sent === null && wrote === null) return 'tokens unknown'
+  const show = (n: number | null) => (n === null ? 'unknown' : n.toLocaleString('en-US'))
+  return `${show(sent)} in, ${show(wrote)} out`
 }
 
 const count = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
@@ -115,54 +58,273 @@ function cliNote(a: Agent): string | null {
   return a.provider_mode && !AT_WORK.has(a.status) ? KOLONI_SUMMARISES : null
 }
 
-/**
- * The lead's context, as a button: it opens what each agent of the turn holds - its last step's input, of its model's
- * window, or what its CLI says - with Compact now for an Orchestrator on an API model (`CompactNow` keeps to those) and,
- * for a CLI, a note of who compacts it (`cliNote`).
- */
-function Contexts({ conv, run, label }: { conv: ConvState; run: Run; label: string }) {
-  const { open, setOpen, close, button, panel } = usePanel()
+/** What each agent of the answer holds - its last step's input, of its model's window, or what its CLI says - with Compact
+ *  now for an Orchestrator on an API model (`CompactNow` keeps to those) and, for a CLI, who compacts it (`cliNote`). */
+function Contexts({ conv, run }: { conv: ConvState; run: Run }) {
+  return (
+    <section aria-label="Each agent’s context">
+      <div className="kicker">How full each agent is</div>
+      <p className="muted context-note">
+        Its last step’s input, of its model’s window: after a summary, still that until its next step. A native CLI’s is
+        what the CLI last said itself.
+      </p>
+      <ul className="context-list">
+        {/* (Not one that never started: proposed, rejected, or stopped before it began.) */}
+        {conv.agents
+          .filter(a => a.run_id === run.id && a.started_at)
+          .map(a => ({ a, ...contextOf(a, conv.live[a.id]) }))
+          .map(({ a, used, window }) => (
+            <li key={a.id}>
+              <div className="context-row">
+                <span className="context-name">{titleOf(a.name || a.role_name)}</span>
+                <span className="mono">{percentFull(used, window) ?? '–'}</span>
+                <span className="mono muted">
+                  {count(used)} / {count(window)}
+                </span>
+              </div>
+              {cliNote(a) ? (
+                <span className="muted context-note">{cliNote(a)}</span>
+              ) : (
+                // (The agent window's Edit is not locked meanwhile: the server refuses its Save while this compacts.)
+                <CompactNow agent={a} goesOn={conv.agents.some(b => b.continues_id === a.id)} onBusy={() => {}} />
+              )}
+            </li>
+          ))}
+      </ul>
+    </section>
+  )
+}
+
+interface Props {
+  conv: ConvState | null
+  connection: 'open' | 'reconnecting'
+  /** Every chat of every project, as last read: what goes on elsewhere. */
+  board: Board | null
+  every: number
+  /** A chat, opened on the canvas. */
+  onOpen: (conversationId: string) => void
+  /** The Work page, where what waits in several chats is listed. */
+  onWork: () => void
+}
+
+/** The state's panel: what goes on, where to answer it, the open chat's tokens and contexts - and Stop everything while the
+ *  bar has no Stop of its own. */
+function NowPanel({
+  now,
+  conv,
+  lost,
+  stop,
+  onGo,
+}: {
+  now: Now
+  conv: ConvState | null
+  lost: boolean
+  stop?: () => void
+  onGo?: () => void
+}) {
+  const run = conv && shownRun(conv)
+  return (
+    <>
+      <h3 className="folder-panel-title">{now.words}</h3>
+      {lost && <p>KOLONİ does not answer. This is what it said last; the page tries again by itself.</p>}
+      {now.look === 'wait' && <p className="muted">It asks in the chat, and on Work.</p>}
+      {onGo && (
+        <div className="change-actions">
+          <button type="button" className="btn btn-small btn-primary" onClick={onGo}>
+            {now.look === 'wait' ? 'Go to it' : 'Open the chat'}
+          </button>
+        </div>
+      )}
+      {run?.started_at && (
+        <>
+          <p className="muted">
+            {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}:{' '}
+            {tokensOf(conv, run)}
+          </p>
+          <Contexts conv={conv} run={run} />
+        </>
+      )}
+      {stop && (
+        <div className="change-actions">
+          <button type="button" className="btn btn-small" onClick={stop}>
+            Stop everything
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Where the panel's button goes: the one chat it is said of, or Work for what waits in several; none, where neither says it. */
+function goOf(now: Now, openId: string | undefined, { onOpen, onWork }: Pick<Props, 'onOpen' | 'onWork'>) {
+  const ids = now.elsewhere?.map(chat => chat.id) ?? (now.look === 'wait' && openId ? [openId] : [])
+  if (ids.length === 1) return () => onOpen(ids[0])
+  return now.look === 'wait' && ids.length > 1 ? onWork : undefined
+}
+
+/** What the state's button says: the state - its connection lost, that alone -, and beside it the open chat's tokens and how
+ *  full its lead's context is, but not beside another chat's state. */
+function saidOf(conv: ConvState | null, now: Now, lost: boolean) {
+  const run = conv && shownRun(conv)
+  const status = run?.status
+  if (lost) return { status, look: 'wait' as const, words: LOST, short: LOST, said: null, full: null }
+  const { look, words } = now
+  const own = conv && run?.started_at && !now.elsewhere
+  return {
+    status,
+    look,
+    words,
+    // (At its narrowest the strip says what goes on, not who: the whole of it is the button's name.)
+    short: SHORT[look] ?? words,
+    said: own ? tokensOf(conv, run) : null,
+    full: own ? leadContext(conv, run) : null,
+  }
+}
+
+/** Whether the strip has a Stop (or Resume) of its own: while something runs, or everything is held. */
+const stopsNow = (hold: Hold, now: Now, conv: ConvState | null) =>
+  hold.held ||
+  hold.running > 0 ||
+  now.look === 'run' ||
+  (now.look === 'wait' && !!conv?.runs.some(run => run.status === 'waiting_approval'))
+
+type Panel = ReturnType<typeof usePanel<HTMLDivElement>>
+type Holding = Omit<ReturnType<typeof useHold>, 'fresh'>
+
+/** The state in words, and its panel - where Stop everything asks, while the strip has no Stop. */
+function StateButton({
+  at,
+  now,
+  lost,
+  stops,
+  holding,
+  conv,
+  onOpen,
+  onWork,
+}: { at: Panel; now: Now; lost: boolean; stops: boolean; holding: Holding } & Pick<
+  Props,
+  'conv' | 'onOpen' | 'onWork'
+>) {
+  // Stop everything pressed in the panel: its question stands there in its place.
+  const [asking, setAsking] = useState(false)
+  if (asking && !at.open) setAsking(false)
+  const { hold } = holding
+  const { status, look, words, short, said, full } = saidOf(conv, now, lost)
+  const [tone, fill] = CELL[look]
+  const go = goOf(now, conv?.conversation.id, { onOpen, onWork })
+  const asks = asking && hold
+  const ask = () => {
+    setAsking(true)
+    at.panel.current?.focus() // (the button pressed goes with what it stood in)
+  }
+  const onGo = () => {
+    at.close()
+    go!()
+  }
   return (
     <>
       <button
-        ref={button}
+        ref={at.button}
         type="button"
-        className="mono muted topbar-context"
-        aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
+        className={`now now-${look}`}
+        data-run={status}
+        aria-haspopup="dialog"
+        aria-expanded={at.open}
+        aria-label={[words, said, full].filter(Boolean).join(', ')}
+        title={words}
+        onClick={() => (at.open ? at.close() : at.setOpen(true))}
       >
-        {label}
+        <Cell tone={tone} fill={fill} label={words} hidden />
+        <b className="now-words">{words}</b>
+        <b className="now-short">{short}</b>
+        {said && (
+          <span className="now-numbers">
+            <span className="now-tokens">{full ? `${said}, ` : said}</span>
+            {full}
+          </span>
+        )}
       </button>
-      {open && (
-        <div ref={panel} tabIndex={-1} className="allow-list-panel" role="dialog" aria-label="Each agent’s context">
-          <div className="kicker">Each agent’s context</div>
-          <p className="muted context-note">
-            Its last step’s input, of its model’s window: after a summary, still that until its next step. A native
-            CLI’s is what the CLI last said itself.
-          </p>
-          <ul className="context-list">
-            {/* (Not one that never started: proposed, rejected, or stopped before it began.) */}
-            {conv.agents
-              .filter(a => a.run_id === run.id && a.started_at)
-              .map(a => ({ a, ...contextOf(a, conv.live[a.id]) }))
-              .map(({ a, used, window }) => (
-                <li key={a.id}>
-                  <div className="context-row">
-                    <span className="context-name">{titleOf(a.name || a.role_name)}</span>
-                    <span className="mono">{percentFull(used, window) ?? '–'}</span>
-                    <span className="mono muted">
-                      {count(used)} / {count(window)}
-                    </span>
-                  </div>
-                  {cliNote(a) ? (
-                    <span className="muted context-note">{cliNote(a)}</span>
-                  ) : (
-                    // (The agent window's Edit is not locked meanwhile: the server refuses its Save while this compacts.)
-                    <CompactNow agent={a} goesOn={conv.agents.some(b => b.continues_id === a.id)} onBusy={() => {}} />
-                  )}
-                </li>
-              ))}
-          </ul>
+      {at.open && (
+        <div ref={at.panel} tabIndex={-1} className="allow-list-panel bar-panel" role="dialog" aria-label="This answer">
+          {asks ? (
+            <HoldPanel {...holding} hold={asks} onOpen={onOpen} close={at.close} />
+          ) : (
+            <NowPanel now={now} conv={conv} lost={lost} stop={hold && !stops ? ask : undefined} onGo={go && onGo} />
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Stop while something runs, Resume while everything is held; `onFocused` is told whether the focus is on it. */
+function StopButton({ at, held, onFocused }: { at: Panel; held: boolean; onFocused: (on: boolean) => void }) {
+  const [name, title, word] = held
+    ? ['Held · Resume', 'Held: what was stopped and what is held, and Resume', 'Resume']
+    : ['Stop everything', 'Stop every answer and agent in every chat, and hold what starts by itself', 'Stop']
+  return (
+    <button
+      ref={at.button}
+      type="button"
+      className={`stop-button${held ? ' hold-held' : ''}`}
+      // (Named here: at its narrowest the strip shows its sign alone.)
+      aria-label={name}
+      aria-haspopup="dialog"
+      aria-expanded={at.open}
+      title={title}
+      onFocus={() => onFocused(true)}
+      onBlur={() => onFocused(false)}
+      onClick={() => (at.open ? at.close() : at.setOpen(true))}
+    >
+      {held ? <Play size={12} aria-hidden /> : <Stop size={12} weight="fill" aria-hidden />}
+      <span className="stop-word">{word}</span>
+    </button>
+  )
+}
+
+/**
+ * In the strip, on every page: what goes on, in words, with the open chat's tokens and how full its lead's context is, and
+ * its panel; beside it one Stop for every answer of every chat while something runs - Resume while everything is held.
+ * Stop asks first, saying what runs and what will be held.
+ */
+export function RunStatus({ conv, connection, board, every, onOpen, onWork }: Props) {
+  const state = usePanel()
+  const stop = usePanel()
+  const stamp = conv ? conv.runs.map(run => run.status).join() : ''
+  const { fresh, ...holding } = useHold(every, stamp, state.open || stop.open)
+  const { hold } = holding
+  const now = nowOf(conv, board, hold, fresh)
+  const stops = !!hold && (stop.open || stopsNow(hold, now, conv))
+  // The Stop gone while the focus was on it (nothing runs any more): the focus on the state, which has it now.
+  const focused = useRef(false)
+  const stateButton = state.button
+  useLayoutEffect(() => {
+    if (stops || !focused.current) return
+    focused.current = false
+    stateButton.current?.focus()
+  }, [stops, stateButton])
+  return (
+    <>
+      <StateButton
+        at={state}
+        now={now}
+        lost={connection === 'reconnecting'}
+        stops={stops}
+        holding={holding}
+        conv={conv}
+        onOpen={onOpen}
+        onWork={onWork}
+      />
+      {stops && <StopButton at={stop} held={hold.held} onFocused={on => (focused.current = on)} />}
+      {stop.open && hold && (
+        <div
+          ref={stop.panel}
+          tabIndex={-1}
+          className="allow-list-panel bar-panel hold-panel"
+          role="dialog"
+          aria-label={hold.held ? 'Everything is held' : 'Stop everything'}
+        >
+          <HoldPanel {...holding} hold={hold} onOpen={onOpen} close={stop.close} />
         </div>
       )}
     </>

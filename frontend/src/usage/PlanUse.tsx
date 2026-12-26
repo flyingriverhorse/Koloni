@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Limits, Provider } from '../api/types'
+import type { Budget, Limits, Provider } from '../api/types'
 import { paidOf } from '../models/cards'
-import { leftNow, type Near, nearOf, nearWords, onCredits, readAgo, windowName } from './limitsText'
+import { usePanel } from '../shell/usePanel'
+import { budgetWarning, leftPercent, leftSaid } from './budgetText'
+import { leftNow, type Near, nearOf, nearWords, onCredits, readAgo, refills, windowWords } from './limitsText'
 
 type Window = Limits['windows'][number]
 
@@ -11,7 +13,10 @@ interface Props {
   onLimits: (providerId: string) => Promise<Limits>
   /** How often it is asked again. */
   every: number
-  onOpen: () => void
+  /** This month's budget, as last read: it joins the plans from 80% of it used (tek-ev §3). */
+  budget?: Budget | null
+  /** "Open Usage"; `all`: at All projects, where the budget - KOLONİ's, no project's - is read. */
+  onOpen: (all: boolean) => void
   /** The windows near their limit in what was read (the bell says each once): told after every reading. */
   onNear?: (near: Near[]) => void
 }
@@ -25,11 +30,57 @@ function shownWindow(limits: Limits, at: number): { w: Window; left: number } | 
   }, null)
 }
 
+/** One of the strip's meters, as its panel says it too. */
+interface Meter {
+  key: string
+  name: string
+  /** What is left, of 100; below 0 once over the budget. */
+  left: number
+  /** On the strip: "82%", "on credits". */
+  short: string
+  /** In the panel: "82% left this week". */
+  words: string
+  /** Under its meter in the panel: when it fills again, how old the reading is, why the last one failed. */
+  notes: string
+}
+
+const hot = (meter: Meter) => meter.left <= 20
+
+/** A small jar, filled as far as what is left. */
+function Jar({ left }: { left: number }) {
+  const level = 15 * (Math.max(0, Math.min(left, 100)) / 100)
+  return (
+    <svg className="plan-jar" viewBox="0 0 18 21" aria-hidden="true">
+      <rect className="plan-jar-fill" x="2" y={19.5 - level} width="14" height={level} rx="3" />
+      <rect x="2" y="4.5" width="14" height="15" rx="4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M4 2h10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/** The month's budget near its end, as one more of the meters; none before. */
+function budgetMeter(budget: Budget | null | undefined): Meter[] {
+  if (!budget?.warn) return []
+  const said = leftSaid(budget)
+  return [
+    {
+      key: 'budget',
+      name: 'Budget',
+      left: leftPercent(budget),
+      short: said.replace(' left', ''),
+      words: `${said} this month`,
+      notes: `${budgetWarning(budget)}.`,
+    },
+  ]
+}
+
 /**
- * In the top bar: how much of each subscription's window is left, as its CLI last said it. A plan with no
- * reading shows nothing; with none at all, nothing is there. One button, to the Usage page.
+ * In the strip: how much of each subscription's window is left, as its CLI last said it, and of the month's budget once
+ * it is near. A plan with no reading shows nothing; with none at all, nothing is there. One button: its panel says each
+ * with when it fills again and how old the reading is, and opens Usage.
  */
-export function PlanUse({ providers, onLimits, every, onOpen, onNear }: Props) {
+export function PlanUse({ providers, onLimits, every, budget, onOpen, onNear }: Props) {
+  const { open, setOpen, close, button, panel } = usePanel()
   const clis = providers.filter(p => paidOf(p) === 'subscription')
   const ids = clis.map(p => p.id).join(' ')
   const [read, setRead] = useState<Record<string, { limits: Limits; at: number } | null>>({})
@@ -67,43 +118,84 @@ export function PlanUse({ providers, onLimits, every, onOpen, onNear }: Props) {
     )
   }, [read, providers, onNear])
 
-  const plans = clis.flatMap(provider => {
+  const meters: Meter[] = clis.flatMap(provider => {
     const told = read[provider.id]
     const shown = told && shownWindow(told.limits, told.at)
-    return shown ? [{ provider, limits: told.limits, ...shown, on: onCredits(told.limits) }] : []
+    if (!shown) return []
+    const { w, left } = shown
+    const on = onCredits(told.limits)
+    const notes = [
+      w.resets_at && `resets ${refills(w.resets_at, told.at)}`,
+      told.limits.read_at && readAgo(told.limits.read_at),
+      told.limits.failed && `not read now: ${told.limits.failed}`,
+    ]
+    return {
+      key: provider.id,
+      name: provider.name,
+      left,
+      short: on ? 'on credits' : `${left}%`,
+      words: `${left}% left ${windowWords(w)[0]}${on ? `, ${on}` : ''}`,
+      notes: notes.filter(Boolean).join(', '),
+    }
   })
-  if (plans.length === 0) return null
-  const label = `Left on your plans: ${plans.map(({ provider, w, left, on }) => `${provider.name} ${left}% of ${windowName(w)}${on ? `, ${on}` : ''}`).join(', ')}; open Usage`
-  // How old each reading is, and why the last read failed, as its Models card says it.
-  const title = plans
-    .map(({ provider, limits, w, left, on }) =>
-      [
-        `${provider.name}: ${left}% left of ${windowName(w)}`,
-        on,
-        limits.read_at && readAgo(limits.read_at),
-        limits.failed && `not read now: ${limits.failed}`,
-      ]
-        .filter(Boolean)
-        .join(', '),
-    )
-    .join('\n')
+  meters.push(...budgetMeter(budget))
+  if (meters.length === 0) return null
+  const least = meters.reduce((a, b) => (b.left < a.left ? b : a))
   return (
-    <button type="button" className="btn plan-use" aria-label={label} title={title} onClick={onOpen}>
-      {plans.map(({ provider, left, on }) => (
-        <span key={provider.id} className={left <= 20 ? 'plan-use-meter plan-use-hot' : 'plan-use-meter'}>
-          {/* Its own name (K-claude-hesap: two Claude Code accounts side by side), cut short where long. */}
-          <span className="plan-use-name" title={provider.name}>
-            {provider.name}
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="plan-use"
+        aria-label={`Left on your plans: ${meters.map(({ name, words }) => `${name} ${words}`).join('; ')}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title="What is left on your plans"
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        {meters.map(meter => (
+          <span
+            key={meter.key}
+            className={`plan-use-meter${hot(meter) ? ' plan-use-hot' : ''}${meter === least ? ' plan-use-least' : ''}`}
+          >
+            <Jar left={meter.left} />
+            {/* Its own name (K-claude-hesap: two Claude Code accounts side by side), cut short where long. */}
+            <span className="plan-use-name">{meter.name}</span>
+            <b>{meter.short}</b>
           </span>
-          <span className="plan-use-bar" aria-hidden="true">
-            <span style={{ width: `${left}%` }} />
-          </span>
-          {left}% left
-          {/* A plan used up that its credits carry on: said, how many left on hover - the number would take the
-              bar's one line from 1800 px up (B-174, B-195); the Models card and Usage show it. */}
-          {on && ' · on credits'}
-        </span>
-      ))}
-    </button>
+        ))}
+      </button>
+      {open && (
+        <div ref={panel} tabIndex={-1} className="allow-list-panel bar-panel" role="dialog" aria-label="What is left">
+          <h3 className="folder-panel-title">What is left</h3>
+          <ul className="plan-list">
+            {meters.map(meter => (
+              <li key={meter.key} className={hot(meter) ? 'plan-use-hot' : undefined}>
+                <div className="context-row">
+                  <b className="context-name">{meter.name}</b>
+                  <span>{meter.words}</span>
+                </div>
+                <span className="plan-use-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.max(0, meter.left)}%` }} />
+                </span>
+                {meter.notes && <span className="muted context-note">{meter.notes}</span>}
+              </li>
+            ))}
+          </ul>
+          <div className="change-actions">
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => {
+                close()
+                onOpen(!!budget?.warn)
+              }}
+            >
+              Open Usage
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

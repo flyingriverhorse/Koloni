@@ -5,7 +5,7 @@ import { type ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 
 /**
- * A chat with no folder has no Project page: ⚙ beside the folder button opens this window instead (0.1.11) - what runs
+ * A chat with no folder has no Project page: its tab opens this window instead (0.1.11) - what runs
  * without asking in it, each rule removed or added at once; a host or a site typed and not added yet is asked about
  * before the window closes.
  */

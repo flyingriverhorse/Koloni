@@ -457,7 +457,7 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   await userEvent.click(
     within(screen.getByRole('region', { name: 'First steps' })).getByRole('button', { name: 'Choose a folder' }),
   )
-  expect(screen.getByRole('dialog', { name: 'This chat’s folders' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'This project' })).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
   // a folder: the message is the next, and its button takes the focus to the message box
   answers['/api/projects'] = [project]

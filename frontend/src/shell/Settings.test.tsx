@@ -545,7 +545,7 @@ test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s ol
 test('the Project page, asked for, opens in a window of its own - modal, titled, the focus in it - and goes with its project; Settings has no line of it', async () => {
   server()
   const { rerender } = render(<Opened />)
-  // (The way there is ⚙ beside the folder button, the Chats page and Ctrl+K - not Settings' list.)
+  // (The way there is the project's panel on its tab, the Chats page and Ctrl+K - not Settings' list.)
   expect(screen.queryByText(/has its own page/)).toBeNull()
   expect(levels().queryByRole('button', { name: /Project page/ })).toBeNull()
   act(() => useApp.getState().askSettings('project'))

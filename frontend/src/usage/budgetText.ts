@@ -2,7 +2,7 @@ import type { Budget } from '../api/types'
 
 /** How much of the budget is left, in whole percents rounded up: never "0%" while still under it. Below zero once over. */
 // (+1e-9: 0.29 * 100 is 28.999999999999996, and 71% is what is left.)
-const leftPercent = (budget: Budget) => 100 - Math.floor((budget.share ?? 0) * 100 + 1e-9)
+export const leftPercent = (budget: Budget) => 100 - Math.floor((budget.share ?? 0) * 100 + 1e-9)
 
 /** "13% left"; over it, "8% over". */
 export function leftSaid(budget: Budget): string {
@@ -29,7 +29,7 @@ export const nowIn = (spend: Budget | null) =>
       ? ` - now ${spend.currency}`
       : ''
 
-/** What the top bar's pill (its title) and the bell's note say at 80%: and, over it, what that means for the next message.
+/** What the budget's meter in the top bar and the bell's note say at 80%: and, over it, what that means for the next message.
  *  A spend known only in part is the least it was: what is left is then the most. */
 export function budgetWarning(budget: Budget) {
   const left = leftPercent(budget)

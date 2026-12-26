@@ -2,7 +2,6 @@ import { Play, Stop } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Hold } from '../api/types'
-import { usePanel } from './usePanel'
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const OWN = 'Your own messages still run: only what starts by itself is held.'
@@ -26,20 +25,23 @@ function chatsOf(stopped: Hold['stopped']) {
 }
 
 /**
- * In the top bar, on every page: one Stop for every turn of every chat. It asks first, saying what runs and what will
- * be held; then lists what it stopped and what it holds, with Resume. While held, the bar says so.
+ * What is held and what runs, read as often as the Board, and again as a panel opens and as `stamp` moves (an answer of the
+ * open chat began or ended): `fresh` once it was read for this one.
  */
-export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversationId: string) => void }) {
+export function useHold(every: number, stamp: string, open: boolean) {
   const [hold, setHold] = useState<Hold | null>(null)
+  const [readFor, setReadFor] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { open, setOpen, close, button, panel } = usePanel()
-  // Read as often as the Board, and again as the panel opens: what it asks about is how things stand now.
   useEffect(() => {
     let live = true
     const read = () =>
       void api.get<Hold>('/hold').then(
-        found => live && setHold(shaped(found)),
+        found => {
+          if (!live) return
+          setHold(shaped(found))
+          setReadFor(stamp)
+        },
         () => {},
       )
     read()
@@ -48,15 +50,16 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
       live = false
       clearInterval(timer)
     }
-  }, [every, open])
+  }, [every, stamp, open])
 
-  async function ask(path: string) {
+  /** Stop everything or Resume; `done`: nothing is held after it. */
+  async function ask(path: string, done: () => void) {
     setBusy(true)
     setError(null)
     try {
       const found = await api.post<Hold>(path)
       setHold(shaped(found))
-      if (!shaped(found)?.held) close()
+      if (!shaped(found)?.held) done()
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -64,7 +67,17 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
     }
   }
 
-  if (!hold) return null
+  return { hold, fresh: readFor === stamp, busy, error, ask }
+}
+
+interface PanelProps extends Pick<ReturnType<typeof useHold>, 'busy' | 'error' | 'ask'> {
+  hold: Hold
+  onOpen: (conversationId: string) => void
+  close: () => void
+}
+
+/** Stop everything's question, saying what runs and what will be held; held, what it stopped and holds, with Resume. */
+export function HoldPanel({ hold, busy, error, ask, onOpen, close }: PanelProps) {
   const chats = chatsOf(hold.stopped)
   const time = (at: string, second = false) =>
     new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(second && { second: '2-digit' }) })
@@ -125,7 +138,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
             type="button"
             className="btn btn-small btn-primary"
             disabled={busy}
-            onClick={() => void ask('/hold/resume')}
+            onClick={() => void ask('/hold/resume', close)}
           >
             <Play size={13} />
             Resume
@@ -147,7 +160,12 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
       </p>
       <p className="muted">{OWN} Previews left serving keep running.</p>
       <div className="change-actions">
-        <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => void ask('/hold')}>
+        <button
+          type="button"
+          className="btn btn-small btn-danger"
+          disabled={busy}
+          onClick={() => void ask('/hold', close)}
+        >
           <Stop size={13} weight="fill" />
           {busy ? 'Stopping…' : 'Stop everything'}
         </button>
@@ -160,45 +178,10 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
 
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        className={`btn${hold.held ? ' hold-held' : ''}`}
-        // (Named here: in a narrow window its words are not shown, theme/hold.css.)
-        aria-label={hold.held ? 'Held · Resume' : 'Stop everything'}
-        aria-expanded={open}
-        title={
-          hold.held
-            ? 'Held: what was stopped and what is held, and Resume'
-            : 'Stop every answer and agent in every chat, and hold what starts by itself'
-        }
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        {hold.held ? <Play size={13} /> : <Stop size={13} weight="fill" />}
-        <span className="hold-words">
-          {hold.held ? (
-            <>
-              Held<span className="hold-resume"> · Resume</span>
-            </>
-          ) : (
-            'Stop everything'
-          )}
-        </span>
-      </button>
-      {open && (
-        <div
-          ref={panel}
-          tabIndex={-1}
-          className="allow-list-panel hold-panel"
-          role="dialog"
-          aria-label={hold.held ? 'Everything is held' : 'Stop everything'}
-        >
-          {hold.held ? heldPanel() : stopPanel()}
-          {error && (
-            <div role="alert" className="alert">
-              {error}
-            </div>
-          )}
+      {hold.held ? heldPanel() : stopPanel()}
+      {error && (
+        <div role="alert" className="alert">
+          {error}
         </div>
       )}
     </>
