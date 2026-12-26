@@ -419,8 +419,10 @@ def roles():
 
     rule = dict.fromkeys(("provider_id", "models", "tier", "tier_min", "tier_max"))
     return [
-        SimpleNamespace(name="Coder", description="Writes code.", **rule),
-        SimpleNamespace(name="Reviewer", description="Reads and reports.", **rule),
+        SimpleNamespace(name="Coder", description="Writes code.", tools=["write_file"], **rule),
+        SimpleNamespace(
+            name="Reviewer", description="Reads and reports.", tools=["read_file"], **rule
+        ),
     ]
 
 
@@ -439,6 +441,8 @@ def before():
     told["description"] = told["description"].replace(
         "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
     )
+    # That a role has no tool to write files (K101, 0.2.3), guide or not.
+    told["description"] += " (changes no files)"
     # When a message is for (S3, 0.2.0): a sentence more, each.
     sent = was["message_agent"]["function"]
     sent["description"] = sent["description"].replace(

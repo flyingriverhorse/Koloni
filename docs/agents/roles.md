@@ -107,7 +107,7 @@ Computer (on Windows and a Mac), Team, To-do and Memory ([every tool](../tools/b
 - **No tile waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
   levels](../use/permissions.md)).
 - **Writing means a branch.** A role that can write files works on a branch of its own. One that cannot looks at the work
-  where it is.
+  where it is, and the Orchestrator reads "changes no files" beside it when it picks a role.
 - **The Orchestrator** comes with every tile. To have it hand every change on, untick **Write files**, **Edit files**
   and **Diagram pictures**. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tiles**, also those its opener lacks. MCP servers differ: an agent has none its

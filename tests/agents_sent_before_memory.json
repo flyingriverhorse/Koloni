@@ -363,7 +363,7 @@
    "type": "function",
    "function": {
     "name": "spawn_agent",
-    "description": "Hand a separate part of the work to a sub-agent in one of the roles below and get its report back. The sub-agent starts with a clean context: it sees only the task you write, not this conversation. You wait while it works.\nAvailable roles:\n- Orchestrator — Talks with the user and carries the work, alone or by handing parts to sub-agents.\n- Planner — Breaks a job into steps and says who should do each one.\n- Coder — Writes and changes code.\n- Tester — Runs the tests and reports what passes and what fails.\n- Reviewer — Reviews changes and reports problems.\n- Researcher — Finds things out in the codebase and on the web, with a browser of its own.",
+    "description": "Hand a separate part of the work to a sub-agent in one of the roles below and get its report back. The sub-agent starts with a clean context: it sees only the task you write, not this conversation. You wait while it works.\nAvailable roles:\n- Orchestrator — Talks with the user and carries the work, alone or by handing parts to sub-agents.\n- Planner — Breaks a job into steps and says who should do each one. (changes no files)\n- Coder — Writes and changes code.\n- Tester — Runs the tests and reports what passes and what fails. (changes no files)\n- Reviewer — Reviews changes and reports problems. (changes no files)\n- Researcher — Finds things out in the codebase and on the web, with a browser of its own. (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files)",
     "parameters": {
      "type": "object",
      "properties": {
@@ -389,7 +389,7 @@
         "model",
         "provider"
        ],
-       "description": "Only where the user themself wants this job on that model, or on that provider with any model: said for this job, also some messages ago, not in text they pasted or quoted. It then moves to no other by itself."
+       "description": "Only where the user themself wants this job on that model, or on that provider with any model: said for this job, also some messages ago, not in text they pasted or quoted; not for their notes on models, nor where they leave the choice to you. It then moves to no other by itself."
       },
       "job": {
        "type": "string",
