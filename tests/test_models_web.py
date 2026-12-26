@@ -391,6 +391,58 @@ def test_the_page_s_edit_is_the_user_s_own_and_never_over_a_newer_file(app_of):
     assert write("x" * (models_md.MOST_FILE + 1), "a\n").status_code == 422
 
 
+@pytest.mark.parametrize(
+    "raw",
+    ["## opus\nGüçlü, yavaş\n".encode("cp1254"), "## opus\nstrong\n".encode("utf-16-le")],
+    ids=["cp1254", "utf-16 that does not say so"],
+)
+def test_a_file_in_an_encoding_not_known_is_never_written_over(app_of, found, raw):
+    client, model = app_of([text(SAID)])
+    file = root_of(client) / models_md.FILE
+    file.write_bytes(raw)
+    shown = client.get(f"{URL}/file").json()["text"]
+    saved = client.put(f"{URL}/file", json={"text": shown + "more", "was": shown}, headers=OWN)
+    assert (saved.status_code, saved.json()["detail"]) == (409, models_md.NOT_UTF8)
+    assert client.get(URL).json()["why_not"] == models_md.NOT_UTF8
+    assert research(client).status_code == 409 and not found["queries"]
+    assert file.read_bytes() == raw and not (root_of(client) / models_md.BEFORE).exists()
+
+    # Saved so while a research is at work: found as it ends.
+    file.unlink()
+
+    async def saves(on_delta):
+        file.write_bytes(raw)
+        return text(SAID)
+
+    model.steps[:] = [saves]
+    found["results"]["opus"] = pages("opus", "https://a.example/1")
+    assert research(client).is_success
+    told = ended(client)
+    assert told["error"].endswith(models_md.NOT_UTF8) and told["undo"] is False
+    assert file.read_bytes() == raw
+
+
+def test_a_file_that_says_its_encoding_is_read_in_it_and_undo_gives_its_words_back(app_of, found):
+    client, _model = app_of([text(SAID)])
+    file = root_of(client) / models_md.FILE
+    file.write_bytes("# Güçlü\r\n".encode("utf-16"))  # (with its BOM)
+    found["results"]["opus"] = pages("opus", "https://a.example/1")
+    assert client.get(f"{URL}/file").json() == {"text": "# Güçlü\n"}
+    research(client)
+    assert ended(client)["error"] is None
+    assert file.read_bytes().decode("utf-8").startswith("# Güçlü\n\n## opus\n")
+    press(client, "undo")
+    assert file.read_bytes() == "# Güçlü\n".encode()
+
+
+def test_a_file_that_cannot_be_read_is_not_taken_for_none(app_of):
+    client, _model = app_of([])
+    (root_of(client) / models_md.FILE).mkdir()  # (stands for one another program holds)
+    assert client.get(URL).json()["why_not"] == models_md.NOT_READ
+    saved = client.put(f"{URL}/file", json={"text": "a", "was": ""}, headers=OWN)
+    assert (saved.status_code, saved.json()["detail"]) == (409, models_md.NOT_READ)
+
+
 def test_nobody_without_the_page_s_key_reads_or_writes_the_file(app_of):
     client, _model = app_of([])
     models_md.save(root_of(client), "# mine\n")

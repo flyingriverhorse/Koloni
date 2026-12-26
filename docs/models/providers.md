@@ -45,7 +45,8 @@ two short sentences on each, with its pages and the day.
   the plan's last reading, and stops at its limit. If what is left of no plan is known now, press **Read now** first.
 - What it finds is in the file `models.md` in [KOLONİ's data folder](../reference/folders.md). **Read or edit it all** opens it
   beside. What you write there stays, and so does an entry you change: the next research leaves it as it is.
-  When a later research finds nothing on a model, the entry it had stays.
+  When a later research finds nothing on a model, the entry it had stays. Save the file as UTF-8 when you edit it in another
+  program: where KOLONİ cannot tell its encoding, it writes nothing in it and says so.
 - **Undo** brings back the file as it was before the last research. What you wrote in it since goes too; it asks first.
 
 The Orchestrator reads what was found as a quotation from the web, after your own word. A web page can be wrong, or

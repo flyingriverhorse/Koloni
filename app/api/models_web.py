@@ -178,13 +178,14 @@ def _still_pays(factory, provider_id: str, name: str) -> None:
             raise PlanSpent(SPENT.format(name))
 
 
-def _may(session: Session) -> tuple[Provider, str, list[tuple[str, str]]]:
+def _may(session: Session, root: Path) -> tuple[Provider, str, list[tuple[str, str]]]:
     """Who pays, its model, and the models to look up; ValueError says why not now."""
     provider, model = payer(session)
     if not (models := _models(session)):
         raise ValueError(NO_MODELS)
     if over := over_month(session):
         raise ValueError(f"Research waits: KOLONİ is {over}.")
+    models_md.to_write(root)
     return provider, model, models
 
 
@@ -192,7 +193,7 @@ def _state(request: Request, session: Session) -> dict:
     root, last, running = _root(request), _last(request), _running(request)
     paid, why = None, None
     try:
-        paid = shown_name(_may(session)[0].name)
+        paid = shown_name(_may(session, root)[0].name)
     except ValueError as exc:
         why = str(exc)
     return {
@@ -237,9 +238,14 @@ async def read_file(request: Request):
 
 @router.put("/file", response_model=ModelsFile, dependencies=OWN)
 async def write_file(body: ModelsFileIn, request: Request):
-    """The user's own edit of `models.md`; 409 where it changed since the page opened it."""
+    """The user's own edit of `models.md`; 409 where it changed since the page opened it, or
+    is in an encoding that would lose letters."""
     root = _root(request)
-    if models_md.load(root) != body.was:
+    try:
+        now = models_md.to_write(root)
+    except models_md.NotWritten as exc:
+        raise HTTPException(409, str(exc)) from None
+    if now != body.was:
         raise HTTPException(409, "it changed since you opened it: open it again")
     models_md.save(root, body.text)
     return {"text": models_md.load(root)}
@@ -310,11 +316,12 @@ async def start(request: Request, session: Session = Depends(get_session)):
     Usage as "KOLONİ itself"."""
     if _running(request):
         raise HTTPException(409, "a research is at work already")
+    root = _root(request)
     try:
-        provider, model, models = _may(session)
+        provider, model, models = _may(session, root)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
-    root, name, key = _root(request), shown_name(provider.name), provider.api_key
+    name, key = shown_name(provider.name), provider.api_key
     factory, payer_id = request.app.state.session_factory, provider.id
     search = _search(factory, session, provider)
     ask = _ask(request, session, provider, model)
@@ -330,6 +337,8 @@ async def start(request: Request, session: Session = Depends(get_session)):
             research.missed = await models_md.research(root, models, day, search, ask, on_model)
         except (web.WebError, PlanSpent) as exc:
             research.error = f"It stopped: {exc}. Nothing was changed."
+        except models_md.NotWritten as exc:
+            research.error = f"It stopped, and nothing was changed: {exc}"
         except ModelUnavailable as exc:
             reason = str(exc).replace(key, "[key]") if key else str(exc)
             research.error = f"It stopped: {name} isn't answering ({reason}). Nothing was changed."

@@ -5,6 +5,7 @@ entries, which stand between two marks, and one the user changed is theirs from 
 What a page says is data. It is kept on one line, cut short, and reaches an agent quoted and marked
 as from the web (`app.teams.team.describe`)."""
 
+import codecs
 import hashlib
 import os
 import re
@@ -50,8 +51,28 @@ ASKED = (
 )
 KEPT = "the words SAYS, VERSION and PAGES that begin the lines, and `none` and `not known`"
 
+NOT_UTF8 = (
+    "models.md is not saved as UTF-8, so KOLONİ writes nothing in it. Open it in your editor, save "
+    "it as UTF-8, then try again."
+)
+NOT_READ = (
+    "models.md cannot be read now, so KOLONİ writes nothing in it. Close it in other programs, "
+    "then try again."
+)
+# What begins a file that says itself what it is in (UTF-32 first: it begins as UTF-16 does).
+_BOMS = (
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+)
+
 Search = Callable[[str], Awaitable[list[dict]]]
 Ask = Callable[[list[dict]], Awaitable[str]]
+
+
+class NotWritten(ValueError):
+    """The file is in an encoding KOLONİ can only guess, or cannot be read: it stays as it is."""
 
 
 @dataclass(frozen=True)
@@ -164,11 +185,31 @@ def put(text: str, found: Iterable[Says]) -> str:
 
 
 def load(runtime_root: Path, name: str = FILE) -> str:
-    """The file's text; "" for none."""
+    """The file's text, to be shown; "" for none."""
     try:
-        return (runtime_root / name).read_text("utf-8", errors="replace")
+        return _decoded((runtime_root / name).read_bytes(), "replace")
     except OSError:
         return ""
+
+
+def to_write(runtime_root: Path) -> str:
+    """The file's text, to be written back: `NotWritten` where a letter of it would be lost."""
+    try:
+        text = _decoded((runtime_root / FILE).read_bytes(), "strict")
+    except FileNotFoundError:
+        return ""
+    except UnicodeDecodeError:
+        raise NotWritten(NOT_UTF8) from None
+    except OSError:
+        raise NotWritten(NOT_READ) from None
+    if "\0" in text:  # (UTF-16 that does not say so)
+        raise NotWritten(NOT_UTF8)
+    return text
+
+
+def _decoded(raw: bytes, errors: str) -> str:
+    said = next((name for bom, name in _BOMS if raw.startswith(bom)), "utf-8-sig")
+    return raw.decode(said, errors).replace("\r\n", "\n").replace("\r", "\n")
 
 
 def save(runtime_root: Path, text: str, name: str = FILE) -> None:
@@ -266,7 +307,7 @@ async def research(
         in_a_row = 0
         found.append(one)
     # (Read again: the user may have written in it meanwhile. Nothing is awaited from here.)
-    now = load(runtime_root)
+    now = to_write(runtime_root)
     save(runtime_root, now, BEFORE)
     save(runtime_root, put(now, found))
     return missed
@@ -274,8 +315,9 @@ async def research(
 
 def undo(runtime_root: Path) -> None:
     """The file as it was before the last research; what the research wrote is let go."""
-    if before := load(runtime_root, BEFORE):
-        save(runtime_root, before)
-    else:
-        (runtime_root / FILE).unlink(missing_ok=True)
-    (runtime_root / BEFORE).unlink(missing_ok=True)
+    before, file = runtime_root / BEFORE, runtime_root / FILE
+    if before.stat().st_size:
+        os.replace(before, file)
+    else:  # (there was none)
+        file.unlink(missing_ok=True)
+        before.unlink()
