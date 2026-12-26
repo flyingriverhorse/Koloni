@@ -1202,7 +1202,7 @@ class ComputerMixin:
         itself. Gives the line with the step; None for a step that does nothing to it."""
         op, step = does
         if _pastes(op, step, one.kind):
-            raise ToolError(NO_PASTE)
+            raise ToolError(NO_PASTE if "run_command" in ctx.tools else NEEDS_COMMANDS)
         new = Line(did=[] if self._opened_here(ctx, one) else [BEFORE])
         was = self._desk.typed.get(one.window, new)
         # (a click on the terminal's own text may go to another pane of it)

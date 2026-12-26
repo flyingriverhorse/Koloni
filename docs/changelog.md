@@ -138,7 +138,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: a diff no longer ends with an empty line that is not in the file.
 - **Chat**: an answer is in the language of your message. Before, a Codex model now and then answered a small English request in Turkish or Latvian.
 - **CLIs**: an agent on a CLI run **Native** is told to run tests in its own shell. It was told to use KOLONİ's `run_command`, which it does not have; seen live, Codex twice answered that it had no such tool and ran nothing.
-- **Agents**: a role that changes no file, such as the Reviewer, is no longer also told to make the changes you ask for, and the **Accessibility reviewer**, which runs no commands, is no longer asked to list those it ran.
+- **Agents**: a role that changes no file, such as the Reviewer, is no longer also told to make the changes you ask for; one that runs no commands, such as the Planner, is no longer told to run tests with a tool it does not have; and the **Accessibility reviewer**, which runs no commands, is no longer asked to list those it ran.
 - **Agents**: a role with empty **Instructions** is told what stands under **What it does**. Before, its agent knew only its name ([docs](agents/roles.md#a-roles-panel)).
 
 ### Security

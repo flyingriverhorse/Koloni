@@ -62,6 +62,28 @@ def test_an_agent_is_told_of_the_shell_it_has_and_of_changes_only_where_it_write
     assert "Use the tools to inspect files before you answer questions about them" in told
 
 
+@pytest.mark.parametrize("runs", ["KOLONİ", "Session", "Codex", "Claude"])
+def test_a_role_that_runs_no_commands_is_told_of_none(request, wait_run, project_dir, runs):
+    told = _told(request, wait_run, project_dir, runs, "Planner")
+    assert "run_command" not in told.split("You are the Planner sub-agent.")[0]
+    assert ITS_OWN not in told and "Commands run on this machine" not in told
+    assert "exit code" not in told
+    # (what stands before it and after it is as it was)
+    assert "a command the user declined to run. When you are done, say briefly what you did" in told
+
+
+def test_a_speaker_in_a_discussion_that_can_run_nothing_is_told_of_no_command(
+    make_client, wait_run, project_dir
+):
+    talk = discuss("which name?", ["Coder"], rounds=1)
+    client, model = make_client(
+        {"Lead": [talk, *[text("ok")] * 3], "Coder": [text("short"), text("PASS")]}
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert "Use run_command" not in model.calls_of["Coder"][0][0]["content"]
+
+
 def _made(client, **more) -> None:
     tools = more.pop("tools", ["read_file"])
     body = {"name": "Namer", "description": "Picks short names.", "instructions": "", **more}

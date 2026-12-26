@@ -284,14 +284,14 @@ KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
 
 def true_for(said: str, model: object, tools: Collection[str]) -> str:
     """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
-    whether it changes files, and whose shell it has."""
+    whether it changes files, whether it runs commands, and whose shell it has."""
     if not WRITE_TOOLS & set(tools):
         said = said.replace(MAKES_CHANGES, "")
+    if "run_command" not in tools:  # (its last paragraph is on commands alone)
+        return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
     # (agy reading only runs no command at all: `HOW_READS` says so.)
     own = getattr(model, "native", False) and not getattr(model, "reads", False)
-    # shortcut: an agent whose role runs no commands is still told of run_command, as before;
-    # leave the paragraph out for it if one is seen to look for the tool.
-    return said.replace(KOLONIS_SHELL, OWN_SHELL) if own and "run_command" in tools else said
+    return said.replace(KOLONIS_SHELL, OWN_SHELL) if own else said
 
 
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
