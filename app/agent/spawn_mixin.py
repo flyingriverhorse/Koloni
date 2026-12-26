@@ -99,7 +99,7 @@ from app.teams.team import (
 )
 from app.teams.team import find as find_entry
 from app.todo import topics
-from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError
+from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, job_name
 from app.toolbox.tools_at_work import CLOSED_AGAIN
 from app.workspace import project_map
 
@@ -789,6 +789,7 @@ class SpawnMixin:
             effort=effort,
             tiered=gave_tier or moved is not None,
             tier=tier,
+            job=job_name(args.get("job")),
         )
         if asked and effort:  # (the opener's pick, and its reason, after what its record says)
             self._effort_note(
@@ -1081,6 +1082,7 @@ class SpawnMixin:
         effort: str | None = None,
         tiered: bool = False,
         tier: str | None = None,
+        job: str | None = None,
     ) -> tuple[Ctx, str | None]:
         """The last checks between an agent and a sub-agent it asks for, then the sub-agent on
         record, `queued` until it has its place - no card asks first (the owner, 22 Dec 2026).
@@ -1148,6 +1150,7 @@ class SpawnMixin:
             chosen_why=why if (chosen or tiered) and earlier is None else None,
             effort=effort,
             paid=paid,
+            job=job,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
         if self._looks_in_place(role):  # (a built-in Reviewer: where the work is, `_copy_owner`)

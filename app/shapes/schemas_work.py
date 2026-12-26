@@ -10,8 +10,9 @@ from app.shapes.schemas_notes import CiWatchOut
 
 
 class WorkAgent(BaseModel):
-    """An agent at work in one of the project's chats. `task` and `chat` are masked, on one line
-    and cut, as a decision's words are (`decisions.said`)."""
+    """An agent at work in one of the project's chats. `task` (its job's name, else its task's first
+    line; an Orchestrator's: the user's message's) and `chat` are masked, on one line and cut, as a
+    decision's words are (`decisions.said`)."""
 
     id: str
     run_id: str

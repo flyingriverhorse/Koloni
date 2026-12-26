@@ -77,6 +77,10 @@ test('the user’s (5 Nov): an agent’s node is three lines - name and model, i
   cleanup()
   draw(<AgentNode {...props('agent:kid', { ...coder, spent: '0.45 AI credits' })} />)
   expect(lines()[2]).toBe('3 tools · 2 commands · 1 file · 0.45 AI credits')
+  // K29: the name its opener gave the job stands before them, on the same line
+  cleanup()
+  draw(<AgentNode {...props('agent:kid', { ...coder, job: 'Add titleCase' })} />)
+  expect(lines()[2]).toBe('Add titleCase · 3 tools · 2 commands · 1 file')
   // asked for Copilot's auto: the model it picked, as that
   cleanup()
   draw(

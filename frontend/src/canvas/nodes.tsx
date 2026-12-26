@@ -288,8 +288,8 @@ function OpenWindow({ id, name }: { id: string; name: string }) {
 }
 
 /**
- * An agent (the user's, 5 Nov): three lines at most - its name and model, its state in plain words, and what it did,
- * counted. The rest - its tools, commands and files, tokens, tier, why it was chosen, its raw stream - is in the side
+ * An agent (the user's, 5 Nov): three lines at most - its name and model, its state in plain words, and its job's name
+ * with what it did, counted. The rest - its tools, commands and files, tokens, tier, why it was chosen, its raw stream - is in the side
  * panel and its window, a click away. Waiting for you, it is lit as such.
  */
 /** As an agent's state is drawn: at work, waiting for you, or neither. */
@@ -332,7 +332,7 @@ function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   // Provider and model; with neither on record it says so rather than nothing.
   const where = ranOn(data.provider, data.modelId, data.modelFrom) || 'model unknown'
   const said = statusWords(data)
-  const counted = [data.summary, data.spent].filter(Boolean).join(' · ')
+  const counted = [data.job, data.summary, data.spent].filter(Boolean).join(' · ')
   return (
     <div className={`node node-agent node-${tone}${selected ? ' node-selected' : ''}`}>
       <Handle type="target" position={turned(Position.Left, to)} isConnectable={false} />

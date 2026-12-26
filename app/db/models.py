@@ -552,6 +552,8 @@ class Agent(Base):
     # The MCP servers (their names) it may use, copied from the role in the same way.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     task: Mapped[str | None] = mapped_column(Text, default=None)  # None for the lead
+    # The short name its opener gave the job, for the user (`job_name`); None: it gave none.
+    job: Mapped[str | None] = mapped_column(String(60), default=None)
     depth: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="running")
     report: Mapped[str | None] = mapped_column(Text, default=None)

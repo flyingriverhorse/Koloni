@@ -110,6 +110,7 @@ How to write an entry (every release looks the same):
 - **Chat**: a new list of one step no longer leaves the older, longer one on the screen. The newest list is the one that counts.
 - **Chats**: with many chats waiting for you, a chat you click opens without waiting for all of them to be read. While it loads the message box is already its own, and nothing you write goes to the chat before it.
 - **Agents**: a sub-agent's commit on its own branch is no longer called risky because you said to leave the work on its card. Full auto's judge is told now that the sub-agent works in its own copy, on its own branch ([docs](docs/use/permissions-judge.md#what-it-reads)).
+- **Work**: a row under **At work now** and **Finished** says what the job was: the short name the Orchestrator gave it ("Add titleCase with a test"), which also stands on the agent's box on the Canvas and on its line in the chat. Before, it was the first line of the agent's brief, often only a folder's path. The Orchestrator's own row says what you asked, beside the chat's name ([docs](docs/use/ready.md)).
 
 ### Security
 

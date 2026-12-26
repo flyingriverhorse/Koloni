@@ -243,6 +243,7 @@ class LoopMixin:
         chosen_why: str | None = None,
         effort: str | None = None,
         paid: str | None = None,
+        job: str | None = None,
     ) -> Ctx:
         """Record a new agent and return the context its work is done in. `model_name`
         is the model it is to run on, where that is known before it has run. `continues`:
@@ -340,6 +341,7 @@ class LoopMixin:
                 tools=tools,
                 mcp=mcp,
                 task=task,
+                job=job,
                 depth=depth,
                 status=status,
                 started_at=now() if status == "running" else None,
