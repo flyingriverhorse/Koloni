@@ -1,0 +1,90 @@
+"""What the Agents page leans on (0.2.3): a change moves the fields it sends and no tool beside them,
+and a role's latest jobs say what its opener chose."""
+
+import pytest
+
+from app.config import load_settings
+from app.db.models import Agent, Run
+from app.main import create_app
+from app.teams.roles import BUILTIN_ROLES
+from tests.fakes import ScriptedModel
+from tests.kept_helpers import patch_role
+from tests.keyed import TestClient
+from tests.test_spawn import role_id
+
+ORIGIN = "http://127.0.0.1:8790"
+
+
+@pytest.fixture
+def client(settings_env):
+    app = create_app(load_settings(settings_env), model=ScriptedModel([]))
+    with TestClient(app, base_url=ORIGIN) as made:
+        made.headers["Origin"] = ORIGIN
+        yield made
+
+
+def listed(client, name):
+    return next(role for role in client.get("/api/roles").json() if role["name"] == name)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"kind": "check"},
+        {"enabled": False},
+        {"tier": "fast"},
+        {"max_tokens": 9000},
+        {"pick_from": []},
+        {"inside_cli": True},
+        {"description": "Reads."},
+        {
+            "context_window": 500
+        },  # (an old page's: a role has no number of its own, and none is kept)
+    ],
+)
+def test_no_change_but_its_tools_own_moves_a_roles_tools(client, change):
+    before = patch_role(client, "Coder", tools=["read_file", "assess_task"]).json()
+    after = patch_role(client, "Coder", **change).json()
+    moved = {key for key in after if after[key] != before[key]} - {"updated_at", "off_at"}
+    assert moved == set(change) - {"context_window"} and after["tools"] == before["tools"]
+
+
+def test_a_change_answers_the_role_as_the_list_has_it(client):
+    """The page takes a change back only while the list's `updated_at` is the one it answered."""
+    changed = patch_role(client, "Coder", kind="check").json()
+    assert listed(client, "Coder") == changed
+    undone = patch_role(client, "Coder", kind="build").json()
+    assert undone["updated_at"] != changed["updated_at"]
+
+
+def test_the_last_tool_is_not_taken_away(client):
+    assert patch_role(client, "Coder", tools=["read_file"]).status_code == 200
+    assert patch_role(client, "Coder", tools=[]).status_code == 422
+    assert listed(client, "Coder")["tools"] == ["read_file"]
+
+
+def test_a_reset_gives_a_role_the_tools_it_came_with_and_no_other(client):
+    came = listed(client, "Reviewer")
+    patch_role(client, "Reviewer", tools=["read_file", "spawn_agent"], kind="write")
+    reset = client.post(f"/api/roles/{role_id(client, 'Reviewer')}/reset").json()
+    assert set(reset["tools"]) == set(came["tools"]) == set(BUILTIN_ROLES["Reviewer"].tools)
+    assert reset["kind"] == came["kind"] and reset["mcp"] == [] and reset["skills"] == []
+
+
+def test_a_roles_latest_jobs_say_its_level_its_name_and_whether_its_model_was_chosen(client):
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        for agent_id, more in (
+            ("told", {"chosen": True, "chosen_why": "small", "effort": "low", "job": "Read it"}),
+            ("untold", {}),
+        ):
+            told = dict(id=agent_id, run_id=run.id, role_name="Coder", name="Coder", tools=[])
+            session.add(Agent(**told, depth=1, status="completed", **more))
+        session.commit()
+    jobs = client.get(f"/api/roles/{role_id(client, 'Coder')}/jobs").json()["jobs"]
+    said = {j["id"]: (j["chosen"], j["chosen_why"], j["effort"], j["job"]) for j in jobs}
+    # (Nothing on record of the second: said as it is, not filled in.)
+    assert said == {"told": (True, "small", "low", "Read it"), "untold": (False, None, None, None)}
