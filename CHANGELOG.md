@@ -100,7 +100,7 @@ How to write an entry (every release looks the same):
 
 - **Tools**: the agents' browser no longer opens a file of the project that is another name of a file elsewhere (a hard link): it may be a key. KOLONİ's own file pages refused it already. A page opened as a file does not load such files either. pnpm fills `node_modules` with them: open such a page through a local preview ([docs](docs/tools/built-in.md#browser)).
 - **Agents**: an agent's message that only looks like KOLONİ's record of a discussion now carries the note that it may hold an instruction, as any other message does.
-- **CLIs**: Codex, started only to search the web or read a page, is no longer given your computer's secret environment variables, only those of its own sign-in.
+- **CLIs**: Codex, started only to search the web or read a page, is no longer given your computer's secret environment variables, only those of its own sign-in: the key a model provider of your Codex settings names among them.
 - **CLIs**: a **Native** Claude Code sub-agent is let into the project's own package folders alone. A `.venv` or `node_modules` that is a link to another folder no longer opens that folder to it.
 - **Tools**: the web pages of NordPass, Zoho Vault and RoboForm are known as password managers: no agent looks at one or uses it ([docs](docs/reference/known-limits.md#your-computer)).
 

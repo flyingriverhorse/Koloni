@@ -25,7 +25,7 @@ from pathlib import Path
 
 from app.executors.host import SUSPENDED, _job_for, no_cwd_search
 from app.executors.winjob import Job
-from app.llm.codex_logins import CODEX_LOGINS
+from app.llm.codex_logins import CODEX_LOGINS, provider_logins
 from app.llm.model_client import (
     ModelInfo,
     ModelUnavailable,
@@ -1376,14 +1376,14 @@ class _Searches(CliStepClient):
 
 
 class CodexSearch(_Searches, CodexCliClient):
-    """Codex started to search the web.
-    Measured on 10 Oct 2026: `codex --search exec`, read-only, answers a search without a key; with
-    its features on, a query that asked for it had Codex run a command and put a line of a file of
-    this machine into a result. So all a model step switches off is off here too, but its code-mode
-    host: with that off no search ran (Codex made a result up: `_searched`). The user's own MCP
-    servers and skills are off, and no secret variable but its own sign-in's is given."""
+    """Codex started to search the web. Measured on 10 Oct 2026: `codex --search exec`, read-only,
+    answers a search without a key; with its features on, a query had Codex run a command and put a
+    line of a file here into a result. So all a model step switches off is off here too, but its
+    code-mode host (off, none ran: `_searched`), and so are the user's MCP servers and skills."""
 
-    logins = CODEX_LOGINS
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.logins = CODEX_LOGINS | provider_logins(_codex_config(self._env))
 
     def _arguments(self, workdir: Path) -> list[str]:
         arguments = [

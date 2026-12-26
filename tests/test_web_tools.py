@@ -67,6 +67,35 @@ def test_codex_asked_one_thing_of_the_web_gets_no_secret_but_its_own_sign_in(kin
     assert {name.upper() for name in env} >= {"PATH"}
 
 
+AWS = {"AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_BEARER_TOKEN_BEDROCK"}
+OURS = '[model_providers.ours]\nbase_url = "https://x.example"\nenv_key = "OUR_API_KEY"\n'
+
+
+@pytest.mark.parametrize("kind", [CodexSearch, CodexRead])
+@pytest.mark.parametrize(
+    ("config", "given"),
+    [
+        ('model_provider = "ours"\n' + OURS, {"OUR_API_KEY"}),
+        ('profile = "work"\n[profiles.work]\nmodel_provider = "ours"\n' + OURS, {"OUR_API_KEY"}),
+        (OURS, set()),  # (there, and not the one it runs on)
+        ('model_provider = "amazon-bedrock"\n', AWS),
+        ('model_provider = "x"\n[model_providers.x.aws]\nregion = "eu-west-1"\n', AWS),
+        ('model_provider = "x"\n[model_providers.x]\nenv_key = "KOLONI_PAGE_KEY"\n', set()),
+        ('model_provider = ["ours"]\nprofile = 3\nprofiles = 4\n' + OURS, set()),
+        ("model_provider = \n", set()),
+    ],
+)
+def test_codex_searching_gets_the_one_key_its_own_provider_signs_in_by(
+    kind, config, given, monkeypatch, tmp_path
+):
+    secret = {"GITHUB_TOKEN", "OUR_API_KEY", "KOLONI_PAGE_KEY", *AWS}
+    for name in secret:
+        monkeypatch.setenv(name, "made-up")
+    (tmp_path / "config.toml").write_text(config, encoding="utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    assert secret & set(kind()._inherited()) == given
+
+
 @pytest.mark.anyio
 async def test_codex_is_asked_to_search_and_only_that(searcher):
     make, record = searcher
