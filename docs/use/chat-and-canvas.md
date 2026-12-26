@@ -197,8 +197,10 @@ does now, for how long, and its tokens where they are known.
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
 report started, under that agent - or under all of those that started it. The work goes down: your message on top, the
 agents of one answer side by side, as many as can still be read on the canvas, at most five. The rest go in rows under
-them. Where the answer is over and its agents still work, the Orchestrator's box says "Answered · 2 agents at work", and
-so does the top bar. An answer that a report starts does not move the canvas away from what you look at.
+them, their lines at their sides, down the gap between them: a dashed one from whoever opened them, moving while that
+agent works, and a solid one from each whose report started the next answer. Where the answer is over and its agents
+still work, the Orchestrator's box says "Answered · 2 agents at work", and so does the top bar. An answer that a report
+starts does not move the canvas away from what you look at.
 
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its
   **Report**, and its **Changes** with **View diff**.
@@ -227,7 +229,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where
       the work is drawn to the right, one step before it.
     - What an agent noted, shared or remembered stands on a card right beside its box - where the work is drawn to the
-      right, at the end of its row -, joined by a short line. No line of the work runs behind it.
+      right, at the end of its row -, joined by a short line. On a narrow canvas it stands under the box, so that more agents
+      fit side by side, and shows what was noted when you point at it. No line of the work runs behind it.
     - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.
     - "reads only" marks a CLI agent started without leave to write or run; "works with its own tools" marks one run Native.
