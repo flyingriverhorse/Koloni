@@ -55,6 +55,12 @@ for (const theme of ['light', 'dark'] as const)
     // (Opened, it is seen: a row again.)
     await ended.click()
     await expect(page.getByRole('banner').getByText(done, { exact: true })).toBeVisible()
+    // (Seen once its event stream is open: a chat left before that stays "not seen".)
+    const unseen = async () => {
+      const board = await (await page.request.get('/api/board')).json()
+      return board.conversations.find((c: { conversation_id: string }) => c.conversation_id === doneId).unseen
+    }
+    await expect.poll(unseen).toBe(false)
     await rail(page, 'Chats').click()
     await expect(row).toContainText('Done')
 

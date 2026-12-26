@@ -105,6 +105,7 @@ Codex and Claude Code tell KOLONİ which models they have, with no model request
 - **●** means the CLI lists the model, **!** "not offered by the provider now" that it does not. A listed model may still
   not run on your account: only a request to it shows that. When Codex refuses one so, KOLONİ switches it off
   ("Not on your plan"), the agent goes to the next model of its list or tier, and no other agent begins with it.
+  A plan under **Plan first** goes to the next strongest model too, and to the chat's own where none is left.
   After a day it may be tried again, or as soon as you press **Check**, on every provider of that account.
   Two things stay yours: an agent opened on a provider or a model you or the Orchestrator named goes only to that
   provider's other models of the tier, and the model you picked for a chat is asked each time.

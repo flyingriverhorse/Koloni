@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app.agent.cards import _changes_nothing, _no_own_writes, _unasked_note
+from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.lead_tools_mixin import shown_plan
 from app.agent.merge import (
@@ -25,7 +25,7 @@ from app.agent.merge import (
     _file_now,
 )
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
-from app.db.models import Agent, Command, FileChange, now
+from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
 from app.judge.masking import masked
 from app.llm import told_changes
@@ -124,6 +124,11 @@ def _within(target: Path, root: Path) -> str | None:
         return None
 
 
+def _writes_there(ctx: Ctx) -> bool:
+    """Whether a native agent could write in the project it works in."""
+    return not (_cannot_write(ctx) or _changes_nothing(ctx))
+
+
 class ObserveMixin:
     """The agent runner's part that watches the files agents change and puts them on record."""
 
@@ -169,7 +174,12 @@ class ObserveMixin:
                 watch.view.made -= paths  # (nor a document taken in)
                 own = [change for change in found if change[0] not in paths]
                 self._record_found(
-                    watch.ctx, watch.transcript, own, "changed by the CLI", copy=copy
+                    watch.ctx,
+                    watch.transcript,
+                    own,
+                    "changed by the CLI",
+                    copy=copy,
+                    shared=watch.shared,
                 )
 
     async def seen_in_project(self: "AgentRunner", root: str, paths: set[str]) -> None:
@@ -241,6 +251,33 @@ class ObserveMixin:
                     await held.enter_async_context(watch.looking)
             yield
 
+    def _beside_others(self: "AgentRunner", ctx: Ctx) -> list["_Watch"]:
+        """The other chats' native agents at work in this agent's project itself. (Its own chat's
+        take turns there: `_native_place`. One in a copy of its own writes in that.)
+        shortcut: a command KOLONİ runs there for another chat's agent on an API model is not
+        seen; count those too if its files are seen put down to a CLI."""
+        return [
+            one
+            for watches in list(self._watches.values())
+            for one in watches
+            if one.ctx is not None
+            and one.copy is None
+            and one.ctx.cid != ctx.cid
+            and one.ctx.root == ctx.root
+        ]
+
+    def _shared_with(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether one of those can write there (`_Watch.shared`)."""
+        return any(one.ctx and _writes_there(one.ctx) for one in self._beside_others(ctx))
+
+    def _begins_beside(self: "AgentRunner", ctx: Ctx, watch: "_Watch") -> None:
+        """An agent's work in the project itself begins: it and each of those share it from now."""
+        if watch.copy is not None:
+            return
+        watch.shared = watch.shared or self._shared_with(ctx)
+        for one in self._beside_others(ctx) if _writes_there(ctx) else ():
+            one.shared = True
+
     async def _look(
         self: "AgentRunner",
         ctx: Ctx,
@@ -256,10 +293,15 @@ class ObserveMixin:
         `parent`: the sub-agent of the CLI's own whose tool gave cause to look. What is
         found is put down to it - which is a guess, were the CLI itself changing files at
         the same moment. `named`: the files its step that ended well says it wrote."""
-        beside = watch.copy is None and _no_own_writes(ctx)
         async with watch.looking:
+            # (Asked before it reads: who begins or ends meanwhile counts for the next look too.)
+            shared, watch.shared = watch.shared, self._shared_with(ctx)
             found = await asyncio.to_thread(watch.view.changes)
-            recorded = self._record_found(ctx, transcript, found, how, parent, watch.copy, named)
+            shared = shared or watch.shared
+            beside = watch.copy is None and (shared or _no_own_writes(ctx))
+            recorded = self._record_found(
+                ctx, transcript, found, how, parent, watch.copy, named, shared
+            )
             made, watch.view.made = watch.view.made, set()
             await self._record_made(ctx, watch.view.root, made, watch.copy)
             # (Nor what changed closed to KOLONİ, beside one that changes nothing: not its.)
@@ -319,13 +361,15 @@ class ObserveMixin:
         parent: str | None = None,
         copy: copies.Copy | None = None,
         named: Collection[str] = (),
+        shared: bool = False,
     ) -> set[str]:
         """Write down files that differ from what they last held; returns their paths.
         `copy`: the working copy they were found in - then the changes are on record
         as made there ("in_copy"), not as in the project, and only what the copy itself
         changes is written down: a file another agent's changes brought into it
         (`Copy.refresh`) is not the CLI's doing. `named`: as `_look`'s - its own, whatever it was
-        started with (agy, reading only, by the user's own settings)."""
+        started with (agy, reading only, by the user's own settings). `shared`: another chat's
+        agent may have written what is not `named` (`_Watch.shared`)."""
         if copy is not None:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
@@ -348,7 +392,7 @@ class ObserveMixin:
             found = [one for one in found if not self._still_wrote_for(here, one)]
         if _changes_nothing(ctx):  # (what changed beside it, at work at once: not its)
             return set()
-        if copy is None and _no_own_writes(ctx):
+        if copy is None and (shared or _no_own_writes(ctx)):
             said = {one[0]: how if one[0] in named else IN_THE_PROJECT for one in found}
         else:
             said = {one[0]: how for one in found}
@@ -398,7 +442,7 @@ class ObserveMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
             _, added, removed = unified_diff(before, after or "", relative)
             # (In a copy nothing was changed under anyone: taking it in compares.)
-            under_whom = "" if copy else self._changed_under(ctx, relative)
+            under_whom = "" if copy else self._changed_under(ctx, relative, row.after_sha)
             self._set_call(
                 ctx.cid,
                 call_id,
@@ -420,15 +464,26 @@ class ObserveMixin:
             )
         return hidden | {relative for relative, _before, _after in found}
 
-    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str) -> str:
+    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str, sha: str) -> str:
         """A change found on disk while a CLI that does not ask first worked is to a file
         another agent holds: nothing could be held back, so it is said. Returns what the
         change's record adds ("" when nobody else held the file), and leaves the holder
         a note for its next step - once, like any note. It names nobody: the user may have saved
-        it."""
+        it. Nothing where the file holds (`sha`) what the holder's own last change left there.
+        shortcut: a look between its write and its record still tells it; hold that look if seen."""
         holder = self.claims.holder(ctx.folder, relative)
         if holder is None or holder == ctx.agent_id or holder in self._line(ctx):
             return ""
+        with self._factory() as session:
+            its_own = select(FileChange.after_sha).where(
+                FileChange.agent_id == holder,
+                FileChange.path == relative,
+                FileChange.status == "applied",
+                FileChange.origin != told_changes.BESIDE,
+            )
+            newest = literal_column("file_changes.rowid").desc()
+            if session.scalar(its_own.order_by(newest).limit(1)) == sha:
+                return ""
         held_by = self._ctxs.get(holder)
         if held_by is not None:
             said = CHANGED_BY_SOMEBODY.format(path=relative)
@@ -953,7 +1008,15 @@ class ObserveMixin:
             # Whatever else is found, in it, is written down.
             async with watch.looking:
                 found = await asyncio.to_thread(watch.view.changes)
-                self._record_found(ctx, transcript, found, "changed by the CLI", under, watch.copy)
+                self._record_found(
+                    ctx,
+                    transcript,
+                    found,
+                    "changed by the CLI",
+                    under,
+                    watch.copy,
+                    shared=watch.shared,
+                )
             declined = "the patch it was part of was declined" if item.get("declined") else None
             for call_id, change_id in asked:
                 self._close_asked_change(ctx, call_id, change_id, declined)
@@ -1024,12 +1087,21 @@ class ObserveMixin:
             said = watch.told.setdefault(relative, [])
             said.append(change)
             del said[: -told_changes.MOST_SAID]
-            await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+            own = await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+            if own is not None:  # (a look found it before its CLI told of it: its own after all)
+                row, result = own
+                self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", row)
+                how = "changed by the CLI" + (f" ({item['looked']})" if item.get("looked") else "")
+                result = result.replace(IN_THE_PROJECT, how, 1)
+                self._set_call(ctx.cid, row["tool_call_id"], result=result)
 
-    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> None:
+    def _told_rows(
+        self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]
+    ) -> tuple[dict, str] | None:
         """`_mark_told` of one file: its newest change alone, against what the CLI said
         (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
-        give the same text. Blocking."""
+        give the same text. The change as the page has it, and its call's result, where it was not
+        known whose till now. Blocking."""
         with self._factory() as session:
             row = session.scalar(
                 select(FileChange)
@@ -1042,11 +1114,15 @@ class ObserveMixin:
                 .order_by(FileChange.created_at.desc(), literal_column("file_changes.rowid").desc())
                 .limit(1)
             )
-            if row is None or row.origin != "cli" or row.kind == "delete":
-                return
-            if told_changes.is_told(row.before_content, row.after_content, said):
-                row.origin = told_changes.TOLD
-                session.commit()
+            unknown = row is not None and row.origin == told_changes.BESIDE
+            if row is None or not (unknown or row.origin == "cli") or row.kind == "delete":
+                return None
+            if not told_changes.is_told(row.before_content, row.after_content, said):
+                return None
+            row.origin = told_changes.TOLD
+            session.commit()
+            call = session.get(ToolCall, row.tool_call_id) if unknown else None
+            return (file_change_out(row), call.result or "") if call else None
 
     async def _changed_in_project(
         self: "AgentRunner",
@@ -1117,7 +1193,14 @@ class ObserveMixin:
         watch.at_work.clear()
         if watch.asked and watch.transcript is not None:
             found = await watch.look(watch.view.changes)
-            self._record_found(ctx, watch.transcript, found, "changed by the CLI", copy=watch.copy)
+            self._record_found(
+                ctx,
+                watch.transcript,
+                found,
+                "changed by the CLI",
+                copy=watch.copy,
+                shared=watch.shared,
+            )
             for call_id, change_id in list(watch.asked.values()):
                 self._close_asked_change(ctx, call_id, change_id, None)
         watch.asked.clear()

@@ -19,7 +19,8 @@ Nothing is written into your project.
 **The question**, **The command**, **The agent** and **The chat** open the chat it happened in. **The task** opens the task on
 [To-do](../automation/todo.md).
 
-**Usage**, with **This project**, counts them for the period you chose. A chat with no folder has no list.
+**Usage**, with **This project**, counts them for the period you chose. The chats with no folder have a list of their own: open **Work** in
+one of them.
 
 ## Who decided
 

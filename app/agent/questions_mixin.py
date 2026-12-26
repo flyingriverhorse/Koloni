@@ -303,11 +303,10 @@ class QuestionsMixin:
 
     def _record_where(self: "AgentRunner", ctx: Ctx, offered: bool | None = None) -> str:
         """How the Orchestrator records what it decided for the user (`AWAY_LEFT`, `USER_AWAY`):
-        with note_decision where it is offered it (`offered`, else `_at_work_open`) and its rows are
-        shown - Decided for you is a project's: a chat with no folder lists them nowhere -, else in
-        its answer."""
+        with note_decision where it is offered it (`offered`, else `_at_work_open`), else in its
+        answer."""
         offered = self._at_work_open(ctx) if offered is None else offered
-        return RECORDED if offered and ctx.root is not None else RECORDED_IN_ANSWER
+        return RECORDED if offered else RECORDED_IN_ANSWER
 
     def _back_at_screen(self: "AgentRunner", run_id: str) -> None:
         """A word of the user's came into the answer (`word_came`, or an answer to a question of

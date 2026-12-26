@@ -52,7 +52,7 @@ start another in that answer.
 
 - **It costs about as many times the quota as there are candidates**, and that does not come back. KOLONİ does not check that you
   asked: a model may misread you. **Stop** on a candidate's card ends that one.
-- **Evolve without a measure command has one round.** The Orchestrator may propose a command to you in words. Only you set it, on
+- **Evolve without a measure command has one round.** The chat says so as it starts. The Orchestrator may propose a command to you in words. Only you set it, on
   the Project page.
 - **Only an answer to a message of yours starts it**, or the work of a plan you approved. An answer an agent's report started, a
   sub-agent and a To-do task's work do not.
@@ -192,7 +192,7 @@ same and tells you.
 - **After a restart of KOLONİ** the order of a round at work is not said. The cards stay. Write the command again: **Send again** on a message that never
   started sends it as a plain message.
 - **In a chat set to one part of the project**, each candidate works on a branch of the whole project and runs its commands in that part.
-- **A role that is switched off** is used only where your message names it ([Roles](../agents/roles.md#the-roles)).
+- **A role that is switched off** is used only in a chat where you named it ([Roles](../agents/roles.md#the-roles)).
 - **An Orchestrator on agy that only reads** waits for its candidates in the same answer.
 
 ## Compare is gone { #compare-is-gone }

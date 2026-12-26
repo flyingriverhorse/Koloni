@@ -8,6 +8,7 @@ import pytest
 
 from app.config import REPO_ROOT
 from app.llm.model_client import (
+    CUT_OFF,
     REACH_CONNECT,
     ModelUnavailable,
     OpenAICompatClient,
@@ -119,7 +120,7 @@ async def test_stream_cut_mid_chunk_is_model_unavailable():
     def handler(request):
         return httpx2.Response(200, content=b'data: {"choices": [{"delta": {"content": "Hel')
 
-    with pytest.raises(ModelUnavailable, match="unreadable"):
+    with pytest.raises(ModelUnavailable, match=CUT_OFF):
         await collect(client_for(handler))
 
 
@@ -353,3 +354,39 @@ async def test_a_call_id_named_as_kolonis_own_gets_one_of_its_own():
     result, _ = await collect(client_for(handler), tools=[{"type": "function"}])
     ids = [c.id for c in result.tool_calls]
     assert ids[2] == "c3" and not any(one.casefold().startswith(("koloni_", "cli_")) for one in ids)
+
+
+def said(content=None, **choice):
+    delta = {} if content is None else {"content": content}
+    return "data: " + json.dumps({"choices": [{"delta": delta, **choice}]}) + "\n\n"
+
+
+async def test_a_stream_that_only_stops_is_an_answer_cut_off_where_its_server_says_how_one_ends():
+    """(live, 26 Dec 2026: half a sentence stood as the whole answer)"""
+
+    def stream(*parts):
+        return client_for(lambda request: httpx2.Response(200, content="".join(parts)))
+
+    half = said("Half a", finish_reason=None)
+    with pytest.raises(ModelUnavailable) as cut:
+        await collect(stream(half))
+    assert str(cut.value) == CUT_OFF and cut.value.retry_in == 1.0
+    # broken off inside a line (seen live: "Unterminated string starting at: line 1 column 11"),
+    # also where its server never says an end
+    for came in (half, said("Half a")):
+        with pytest.raises(ModelUnavailable) as cut:
+            await collect(stream(came, 'data: {"choices": [{"del'))
+        assert str(cut.value) == CUT_OFF
+    # a garbled line in the middle is no end of the connection's
+    with pytest.raises(ModelUnavailable, match="unreadable stream"):
+        await collect(stream('data: {"choices": [{"del\n\n', half, "data: [DONE]\n\n"))
+    usage = 'data: {"choices": [], "usage": {"prompt_tokens": 1}}\n\n'
+    for whole in (
+        [half, said(finish_reason="stop")],  # (a server that never says [DONE])
+        [half, "data: [DONE]\n\n"],
+        [half, said(finish_reason="stop"), "data: [DO"],  # (nothing of the answer is missing)
+        [half, usage],
+        [said("Half a")],  # (a local one that says neither: nothing tells its end)
+    ):
+        result, _seen = await collect(stream(*whole))
+        assert result.content == "Half a", whole

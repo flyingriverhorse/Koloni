@@ -224,7 +224,7 @@ def test_in_a_home_koloni_made_codex_is_started_on_windows_own_sandbox(
     assert argv[-1] == "app-server"
     assert (thread_of(codex.record()) == ASKED["read-only"]) == (way == "reads")
     asked = ["features.prefer_mxc=true"] if windows and home != "user" else []
-    assert [one for one in argv if "mxc" in one] == asked
+    assert [one for one in argv if "prefer_mxc" in one] == asked
 
 
 def trust_in(argv):

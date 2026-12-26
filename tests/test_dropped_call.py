@@ -138,7 +138,7 @@ def test_the_live_one_a_researcher_beside_two_coders(
             "Coder": [coders.step(text("A done"))],
             "Coder 2": [coders.step(text("B done"))],
         },
-        task_scripts={"LOOKUP": [{"hang": True}]},
+        task_scripts={"LOOKUP": [{"say": "Looking."}, {"hang": True}]},
     )
     changed(client, f"/api/providers/{provider['id']}", for_agents=True)
     changed(client, "/api/settings", spawn_max_parallel=at_once)
@@ -147,6 +147,10 @@ def test_the_live_one_a_researcher_beside_two_coders(
     stands = {"Lead": "waiting", "Coder": "running", "Coder 2": "running"}
     stands["Researcher"] = "queued" if at_once == 2 else "running"
     until(client, cid, lambda s: statuses(s) == stands, timeout=60)
+    if at_once == 3:
+        # ("running" before its CLI has read its script: on a slow machine that read the next one,
+        # said "Read." and was completed, never cancelled - macOS CI, twice.)
+        until(client, cid, lambda s: "Looking." in [m["content"] for m in s["messages"]], LONG)
     native_app.rescript([{"say": "Read."}])  # (its next runs: no second script of spawns)
     go.touch()
     snap = until(client, cid, lambda s: last(s, "Researcher")["status"] == "cancelled", timeout=30)

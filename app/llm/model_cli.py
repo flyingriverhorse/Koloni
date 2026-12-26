@@ -29,6 +29,7 @@ from app.llm.codex_logins import CODEX_LOGINS, provider_logins
 from app.llm.model_client import (
     ModelInfo,
     ModelUnavailable,
+    NoAnswer,
     NotInstalled,
     OpenAICompatClient,
     OwnStop,
@@ -419,6 +420,7 @@ def codex_skills_off(env: dict[str, str]) -> list[str]:
 # Only the CLI's event (`_limit_event`) says more.
 RESULT_TEXT = ("other", None)
 
+
 # Claude Code's own word for why a message failed: the Agent SDK's assistant `error`
 # (documented 24 Oct 2026; "authentication_failed" measured on 2.1.356, never signed in, 22 Dec
 # 2026). A field the model does not write, unlike its text.
@@ -741,7 +743,7 @@ class CliStepClient:
             answer, input_tokens, output_tokens = self._read(stdout)
         except ModelUnavailable as exc:
             failed = exc
-            if code != 0 and _brief(stderr):
+            if code != 0 and isinstance(exc, NoAnswer) and _brief(stderr):
                 # It gave up, whatever it printed first: its own words say why.
                 failed = ModelUnavailable(f"{self.label} exited with code {code}: {_brief(stderr)}")
             elif code != 0 and not stdout.strip():
@@ -1130,8 +1132,8 @@ class ClaudeCliClient(CliStepClient):
             # The message was cut off here: how much it had written is not known.
             return direct[0], _input_tokens(direct[1]), None
         result = next((e for e in reversed(_events(stdout)) if e.get("type") == "result"), None)
-        if result is None:
-            raise ModelUnavailable(f"{self.label} ended without an answer")
+        if result is None or (result.get("is_error") and not result.get("result")):
+            raise NoAnswer(f"{self.label} ended without an answer")
         if result.get("is_error"):
             reason = _reason(str(result.get("result")))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
@@ -1285,18 +1287,16 @@ class CodexCliClient(CliStepClient):
             item = _dict(event.get("item"))
             if kind in ("error", "turn.failed"):
                 error = _dict(event.get("error")) or event
-                failure = _reason(str(error.get("message")))
+                failure = _reason(str(error.get("message") or "")) or failure or ""  # ("": unsaid)
             # (An `error` item, as its startup's code-mode one, is no failure: `REFUSED`.)
             if kind == "item.completed" and item.get("type") == "agent_message":
                 answer = item.get("text")  # the last message is the answer
             if kind == "turn.completed" and isinstance(event.get("usage"), dict):
                 usage = event["usage"]
-        if failure or answer is None:
-            raise ModelUnavailable(
-                f"{self.label} reported an error: {failure}"
-                if failure
-                else f"{self.label} ended without an answer"
-            )
+        if failure:
+            raise ModelUnavailable(f"{self.label} reported an error: {failure}")
+        if answer is None or failure == "":
+            raise NoAnswer(f"{self.label} ended without an answer")
         sent, made = usage.get("input_tokens"), usage.get("output_tokens")
         return (
             answer,

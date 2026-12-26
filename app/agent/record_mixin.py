@@ -391,16 +391,20 @@ class RecordMixin:
         """Say what the turn did to the project's git, against how it began, in the chat as a
         line of KOLONİ's own - a "git" message, which no agent is given - where there is
         something to say (`git.turn_note`).
-        shortcut: another chat's turn in the project, or the user's own hand, at the same time is
-        taken for this turn's doing; tell them apart if users are misled by it."""
+        Where other chats' answers were at work in the project beside it (`_runs_beside`), no CLI
+        is named as the doer, and a branch one of them switched with the git tool is no unreported
+        one.
+        shortcut: the user's own hand at the same time is taken for this turn's doing; tell it apart
+        if users are misled by it."""
         before = self._git_at.get(run_id)
         if before is None or root is None:
             return
-        clis = self._git_clis.get(run_id, {})
-        cli = next(iter(clis.values())) if len(clis) == 1 else None
+        beside, clis = self._runs_beside(run_id), self._git_clis.get(run_id, {})
+        cli = next(iter(clis.values())) if len(clis) == 1 and not beside else None
         reports = list(self._git_said.get(run_id, []))
-        own, (trees, merged) = self._switched_by_tool(run_id), self._koloni_git(run_id)
-        await self._commits_said(run_id, cid, root, before.get("head"))
+        own = set().union(*map(self._switched_by_tool, [run_id, *beside]))
+        trees, merged = self._koloni_git(run_id)
+        await self._commits_said(run_id, cid, root, before.get("head"), beside)
 
         def note() -> str | None:
             after = git.where(root)
@@ -423,12 +427,18 @@ class RecordMixin:
         self.bus.emit(cid, run_id, "message.completed", payload)
 
     async def _commits_said(
-        self: "AgentRunner", run_id: str, cid: str, root: Path, head: str | None
+        self: "AgentRunner",
+        run_id: str,
+        cid: str,
+        root: Path,
+        head: str | None,
+        beside: list[str],
     ) -> None:
         """G109 (b): a commit made in the project during the answer that holds uncommitted changes
         KOLONİ has no record of the Orchestrator making is said in a line of KOLONİ's own
         (`waiting.commits_not_yours`) - not silent, nothing refused. KOLONİ's own merges of a
-        branch since the answer began, of any chat, are no such commit."""
+        branch since the answer began, of any chat, are no such commit, nor one the git tool made
+        for another chat's answer (`beside`): said there, if at all."""
         try:
             with self._factory() as session:
                 since = session.get_one(Run, run_id).created_at
@@ -441,19 +451,21 @@ class RecordMixin:
                 # (the git tool's commits that said so as they were made: written down whatever
                 # the file holds since)
                 # (the git tool's own rows alone: any other command may print these words)
-                outputs = [
-                    (found[1], said)
-                    for said in session.scalars(
-                        select(Command.output)
+                made = [
+                    (by, found[1], said)
+                    for by, said in session.execute(
+                        select(Command.run_id, Command.output)
                         .join(ToolCall, ToolCall.id == Command.tool_call_id)
                         .where(
-                            Command.run_id == run_id,
+                            Command.run_id.in_([run_id, *beside]),
                             Command.origin == "koloni",
                             ToolCall.name == "git",
                         )
                     )
                     if (found := re.match(r"Committed ([0-9a-f]{12}):", said or ""))
                 ]
+            outputs = [(sha, said) for by, sha, said in made if by == run_id]
+            koloni |= {sha for by, sha, _said in made if by != run_id}
             told = {sha for sha, said in outputs if COMMITTED_SAID in said}
             unseen = {  # (as the tool said them - cleaned and cut again, as any names KOLONİ says)
                 sha: waiting.cleaned(said.split(UNSEEN_SAID, 1)[1].split(UNSEEN_END, 1)[0], 300)
@@ -469,16 +481,48 @@ class RecordMixin:
         if said:
             self._koloni_line(cid, run_id, said)
 
+    def _runs_beside(self: "AgentRunner", run_id: str) -> list[str]:
+        """The answers of other chats that were at work in the same project during this one."""
+        with self._factory() as session:
+            run = session.get_one(Run, run_id)
+            project = session.get_one(Conversation, run.conversation_id).project_id
+            return [
+                *session.scalars(
+                    select(Run.id)
+                    .join(Conversation, Conversation.id == Run.conversation_id)
+                    .where(
+                        Conversation.project_id == project,
+                        Run.conversation_id != run.conversation_id,
+                        Run.started_at.is_not(None),
+                        or_(Run.status.not_in(TERMINAL), Run.ended_at >= run.created_at),
+                    )
+                )
+            ]
+
     def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
         """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
-        of its agents (`Agent.copy`'s tree) and the branches it merged - a card of the
-        conversation applied during the turn, by take_in or a click - each with its commit."""
+        of its agents (`Agent.copy`'s tree) and of any other chat's agent of the project at work
+        since it began, and the branches it merged - a card of the conversation applied during the
+        turn, by take_in or a click - each with its commit."""
         try:
             with self._factory() as session:
                 run = session.get_one(Run, run_id)
                 trees = [
                     str(copy["tree"])
-                    for copy in session.scalars(select(Agent.copy).where(Agent.run_id == run_id))
+                    for copy in session.scalars(
+                        select(Agent.copy)
+                        .join(Run, Run.id == Agent.run_id)
+                        .join(Conversation, Conversation.id == Run.conversation_id)
+                        .where(
+                            Conversation.project_id
+                            == session.get_one(Conversation, run.conversation_id).project_id,
+                            or_(
+                                Agent.run_id == run_id,
+                                Agent.ended_at.is_(None),
+                                Agent.ended_at >= run.created_at,
+                            ),
+                        )
+                    )
                     if isinstance(copy, dict) and copy.get("tree")
                 ]
                 cards = session.scalars(

@@ -834,6 +834,15 @@ async def _change_part(
             raise HTTPException(422, str(exc)) from None
 
 
+def set_level(request: Request, conversation: Conversation, level: str, why: str = "") -> None:
+    """The chat's level, however it is changed. Up or down, 409 (`why` first) while an agent of it
+    works with a CLI's own tools: its session holds the level it began at."""
+    moved = level != conversation.permission_mode
+    if moved and request.app.state.runner.native_active(conversation.id):
+        raise HTTPException(409, why + LEVEL_WHILE_NATIVE)
+    conversation.permission_mode = level
+
+
 @router.patch(
     "/conversations/{conversation_id}",
     response_model=ConversationOut,
@@ -867,10 +876,7 @@ async def patch_conversation(
             # page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
             refuse_elevated(body.permission_mode)
-        moved = body.permission_mode != conversation.permission_mode
-        if moved and request.app.state.runner.native_active(conversation_id):
-            raise HTTPException(409, LEVEL_WHILE_NATIVE)  # (either way: its session holds one)
-        conversation.permission_mode = body.permission_mode
+        set_level(request, conversation, body.permission_mode)
     _change_switches(request, conversation, body)
     _change_effort(request, conversation, body)
     _change_folders(session, request, conversation, body)

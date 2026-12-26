@@ -24,7 +24,7 @@ REDO = (
     KOLONIS
     + ": the user changed your answer to {question}: {new} (was {old}). Go on with the task."
 )
-NOTHING = "the Orchestrator decided nothing by that id in this project"
+NOTHING = "the Orchestrator decided nothing by that id here"
 CHANGED = "you changed this decision already"
 AGENT_AT_WORK = decisions.AT_WORK
 CHAT_AT_WORK = "an answer in its chat is at work: try again once it is over"
@@ -50,8 +50,9 @@ def told(question: str, old: str | None, new: str) -> str:
     return REDO.format(question=data(question), new=data(new), old=data(old))
 
 
-def _decision(session: Session, project_id: str, question_id: str) -> tuple[Question, Run]:
-    """The card the Orchestrator answered in project `project_id`, and the turn it was asked in.
+def _decision(session: Session, project_id: str | None, question_id: str) -> tuple[Question, Run]:
+    """The card the Orchestrator answered in project `project_id` (None: a chat with none), and
+    the turn it was asked in.
     `Refused` 404 for no such answered card, 409 for one already changed."""
     question = session.get(Question, question_id)
     turn = session.get(Run, question.run_id) if question is not None else None
@@ -70,7 +71,9 @@ def _decision(session: Session, project_id: str, question_id: str) -> tuple[Ques
     return question, turn
 
 
-def _allowed(session: Session, project_id: str, question: Question, chat: str, new: str) -> None:
+def _allowed(
+    session: Session, project_id: str | None, question: Question, chat: str, new: str
+) -> None:
     """`Refused` where Change and redo may not be done now, why not: `new` is not one of
     `decisions.offered`, the card cannot be redone (`decisions.card_undo`), a turn of the chat is
     at work, or a budget or a provider's limit is spent (`over_budget`)."""
@@ -90,7 +93,7 @@ def _allowed(session: Session, project_id: str, question: Question, chat: str, n
         raise Refused(409, f"KOLONİ is {over}.")
 
 
-def redo(session: Session, project_id: str, question_id: str, answer: str, runner) -> str:
+def redo(session: Session, project_id: str | None, question_id: str, answer: str, runner) -> str:
     """The user's Change and redo: their answer on record in place of the Orchestrator's - looked
     at, as Change leaves it - and a going-on turn of its chat on KOLONİ's message, started (their
     click's: `Run.users_click`, but where it goes on in a kept copy); the chat is out of the

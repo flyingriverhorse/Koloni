@@ -130,6 +130,11 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 **"model server sent nothing for {seconds} seconds"**
 : The model stopped in the middle of an answer. If yours pauses for long, raise `KOLONI_MODEL_STALL_SECONDS` (120).
 
+**"the model server's connection closed before the answer was over"**
+: What came stays in the chat, and it is not the whole answer. Send "go on". If it comes back, look at the server's own log:
+  it may have crashed or run out of memory. A server that never says how its answers end cannot be told apart, and its
+  half answer looks like a whole one.
+
 **"Interrupted by a server restart. Send a message to continue."**
 : KOLONİ stopped while the answer ran. Nothing is run again by itself.
 

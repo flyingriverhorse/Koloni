@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, insert
 from sqlalchemy.orm import Session
 
 from app.db import models
@@ -63,8 +63,9 @@ def _roles(db) -> None:
         session.flush()
 
         def role(name, tools, knows=(), description="", builtin=False):
-            session.add(
-                models.Role(
+            # (Core, not the model: a column of a later migration, unset, is left out)
+            session.execute(
+                insert(models.Role).values(
                     name=name,
                     description=description,
                     instructions="",

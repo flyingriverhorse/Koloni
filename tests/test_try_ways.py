@@ -72,6 +72,7 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     lines = said(client, cid)
     what = "Evolve" if kind == "evolve" else "Candidates"
     assert lines.count(f"{what} started by the Orchestrator.") == (by == "words")
+    assert chat_candidates.ONE_ROUND_SAID not in lines
     assert any(line.startswith("KOLONİ's order of the 2 candidates") for line in lines), lines
     assert all(card.taken["measured"] for card in cards(client, cid).values())
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))  # (an evolve's too)
@@ -87,6 +88,10 @@ def test_with_no_measure_command_evolve_is_one_round_and_the_command_is_the_user
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and chat_candidates.ONE_ROUND in result, result
     assert result.endswith(chat_candidates.NO_MEASURE_SET)
+    assert said(client, cid)[:2] == [
+        "Evolve started by the Orchestrator.",
+        chat_candidates.ONE_ROUND_SAID,
+    ]
     # (it opened none after all: the chat says so, as after the command)
     until_true(lambda: chat_candidates.NOT_OPENED in said(client, cid))
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
