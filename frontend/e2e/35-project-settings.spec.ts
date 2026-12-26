@@ -127,6 +127,12 @@ test('Full access asks first: Esc and the no leave the page as it was, and nothi
   // (In the browser itself: its scrollIntoView gives a promise, which once emptied the whole page as the question went.)
   await settings.getByRole('radio', { name: 'Full access' }).click()
   await expect(question.getByRole('button', { name: 'Keep Full auto' })).toBeFocused()
+  for (const dark of [true, false]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    await expect
+      .poll(async () => (await question.evaluate(contrasts)).filter(piece => piece.ratio < 4.5), `dark: ${dark}`)
+      .toEqual([])
+  }
   await page.keyboard.press('Escape')
   await expect(question).toHaveCount(0)
   await expect(settings.getByRole('radio', { name: 'Full auto' })).toBeFocused()
@@ -192,6 +198,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect.poll(() => sent).toEqual([{ turn_token_limit: 5000 }, { search_order: 'cli' }])
     await settingsSaved(page)
     await expect(settings.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+    const toast = await settings.locator('.st-toast').evaluate(contrasts)
+    expect(toast.length).toBeGreaterThan(0)
+    expect(toast.filter(piece => piece.ratio < 4.5)).toEqual([])
     // Undo takes back the last one alone.
     await settings.getByRole('button', { name: 'Undo' }).click()
     await expect(settings.getByRole('radio', { name: 'The built-in first' })).toBeChecked()
