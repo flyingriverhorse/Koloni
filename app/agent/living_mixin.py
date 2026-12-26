@@ -1199,6 +1199,8 @@ def _waiting(query):
             or_(
                 Message.created_at > Run.ended_at,
                 KOLONIS_END,  # (also just before it did)
+                # (a command cut off by KOLONİ's end, which wakes none: `cut_off_said`)
+                Message.blocks["command_id"].as_string().is_not(None),
                 Message.from_agent_id.in_(
                     select(sender.id).where(
                         sender.run_id == Message.run_id,
