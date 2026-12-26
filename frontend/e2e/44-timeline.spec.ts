@@ -111,7 +111,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-test('on a small window the strip at its tallest leaves the open chat its header, on the stage and above the strip', async ({
+test('on a small window the strip at its tallest leaves the open chat its header, under the tabs and above the strip', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 })
@@ -128,8 +128,8 @@ test('on a small window the strip at its tallest leaves the open chat its header
   await page.keyboard.press('End')
   const chat = page.getByRole('region', { name: 'Chat' })
   const head = chat.locator('.chat-top')
-  const [stage, top] = [await page.locator('.stage').boundingBox(), await head.boundingBox()]
-  expect(top!.y).toBeGreaterThanOrEqual(stage!.y)
+  // (Under the tabs, beside the canvas's own row, which is over the stage: e2e/k-ust-cubuk has the two side by side.)
+  await above(page.locator('.open-chats'), head)
   await above(head, strip)
   await above(chat, strip)
   await shot(page, '44-timeline-tallest')

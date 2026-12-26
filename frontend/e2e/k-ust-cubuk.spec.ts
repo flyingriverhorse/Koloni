@@ -3,7 +3,7 @@
 // width, and Stop (or Resume) is in reach in every state.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, type Page, test } from './fixtures'
+import { expect, type Locator, type Page, test } from './fixtures'
 import {
   answerAsk,
   contrasts,
@@ -433,5 +433,92 @@ test('while the page loads, slowly, no tab of no project is shown', async ({ pag
   await expect(projectTab(page)).toHaveAccessibleName(/^project/, { timeout: 20_000 })
   const seen = await page.evaluate(() => [...(window as unknown as { tabsSeen: Set<string> }).tabsSeen])
   expect(seen.filter(name => name.startsWith('No folder') || name.startsWith('A folder'))).toEqual([])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+/** Which corner or middle of what `of` finds lies outside the window or under something else. */
+const covered = (of: Locator) =>
+  of.evaluate(el => {
+    const at = el.getBoundingClientRect()
+    const [left, right, top, bottom] = [at.left + 3, at.right - 3, at.top + 6, at.bottom - 6]
+    return [
+      [left, top],
+      [right, top],
+      [left, bottom],
+      [right, bottom],
+      [(left + right) / 2, (top + bottom) / 2],
+    ].flatMap(([x, y]) => {
+      const over = document.elementFromPoint(x, y)
+      return el.contains(over) ? [] : [`${Math.round(x)},${Math.round(y)}: ${over?.className ?? 'nothing'}`]
+    })
+  })
+
+test('the open chat and the canvas’s row stand side by side: neither hides the other, at any width of the chat and of the window', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await openFreshConversation(page, { root: repoProject('bar-row') })
+  await page.getByLabel('Message', { exact: true }).fill('review the greeting')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const chat = page.getByRole('region', { name: 'Chat' })
+  await expect(chat.getByText('The reviewer found no problems.')).toBeVisible({ timeout: 20_000 })
+  const recent = page.locator('.canvas-row-left button')
+  const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
+  for (const beside of [false, true])
+    for (const kept of ['340', '760']) {
+      await page.setViewportSize({ width: 1800, height: 700 })
+      await page.evaluate(px => localStorage.setItem('koloni-chat-width', px), kept)
+      await page.reload()
+      await expect(recent).toBeVisible({ timeout: 20_000 })
+      if (beside) {
+        // The inspector and Source Control, both beside the stage: the least room there is for it.
+        await page.locator('.react-flow__node-agent').first().click()
+        await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible()
+        if ((await page.locator('.scm').count()) === 0) await changes.click()
+        await expect(page.locator('.scm')).toBeVisible()
+      }
+      for (const width of [1800, 1366, 1210, 1200, 1199, 1000, 800, 761, 760, 390]) {
+        await page.setViewportSize({ width, height: 700 })
+        // (Under 1200 px the two lie over the page, on a phone over the chat too: that is theirs.)
+        const seen = [recent, changes, ...(beside && width < 1200 ? [] : [chat.locator('.chat-top')])]
+        await expect(async () => {
+          for (const one of seen) expect(await covered(one), `at ${width}, the chat ${kept}`).toEqual([])
+        }).toPass({ timeout: 10_000 })
+      }
+    }
+})
+
+test('no page is wider than a phone’s window, with a chat that waits and with everything held; the strip whole on each', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  await openFreshConversation(page)
+  await threePlans(page)
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, a chat with a very long name indeed')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.now-wait')).toBeVisible({ timeout: 20_000 })
+  const pages = ['Canvas', 'Chats', 'Work', 'Agents', 'Models', 'Tools', 'Memory', 'Usage', 'Settings'] as const
+  const narrow = async (what: string) => {
+    for (const name of pages) {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await rail(page, name).click()
+      await page.setViewportSize({ width: 390, height: 900 })
+      // (At once, not only once the strip was measured again.)
+      const wide = () => page.evaluate(() => document.documentElement.scrollWidth)
+      expect(await wide(), `${name}, ${what}`).toBeLessThanOrEqual(390)
+      const whole = [state(page), bar(page).locator('.stop-button'), bar(page).getByRole('button', { name: 'Help' })]
+      for (const one of whole) await expect(one, `${name}, ${what}`).toBeInViewport({ ratio: 1 })
+      expect(await wide(), `${name}, ${what}`).toBeLessThanOrEqual(390)
+    }
+  }
+  await narrow('a chat that waits')
+  await shot(page, 'bar-settings-390')
+  try {
+    expect((await page.request.post('/api/hold', { headers: OWN })).ok()).toBe(true)
+    await expect(bar(page).getByRole('button', { name: 'Held · Resume' })).toBeVisible({ timeout: 20_000 })
+    await narrow('held')
+  } finally {
+    expect((await page.request.post('/api/hold/resume', { headers: OWN })).ok()).toBe(true)
+  }
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
