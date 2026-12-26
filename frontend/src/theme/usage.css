@@ -699,7 +699,11 @@
 }
 
 @container (max-width: 520px) {
-  /* (All five periods in what a phone leaves beside the rail.) */
+  /* (All five periods in what a phone leaves beside the rail; narrower still, in two rows: never cut.) */
+  .usage-seg {
+    flex-wrap: wrap;
+  }
+
   .usage-seg button {
     padding: 5px 6px;
     font-size: var(--text-note);
