@@ -155,6 +155,22 @@ test('a model’s price is in its own reading: of what ran, a CLI’s model and 
   expect(reading().queryByRole('form')).toBeNull()
 })
 
+test('opened from the prices, a model says what it used: on each provider it ran on', async () => {
+  const twice = { ...usage, by_model: [...usage.by_model, ran('Other', 'typed-by-hand')] }
+  show({ onLoad: vi.fn().mockResolvedValue(twice) })
+  await screen.findByRole('button', { name: 'Set prices' })
+  await openPrice('claude-haiku-5-5')
+  const sent = () =>
+    reading()
+      .getAllByRole('term')
+      .filter(term => term.textContent === 'Tokens sent')
+  expect(sent()).toHaveLength(1)
+  expect(reading().queryByText('It did not run in this period.')).toBeNull()
+  await openPrice('typed-by-hand')
+  expect(sent()).toHaveLength(2)
+  expect(reading().getByRole('heading', { name: 'Other' })).toBeInTheDocument()
+})
+
 test('the models can be priced though no agent ran, and a refused price says why and reads nothing again', async () => {
   const onPrice = vi.fn().mockRejectedValue({ detail: 'origin not allowed' })
   const onLoad = vi.fn().mockResolvedValue(nothing)

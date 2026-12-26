@@ -39,6 +39,7 @@ test('a turn’s tokens are on the Usage page, its conversation opens from there
 
   // A price for the model the agents ran on is written on the same page, in the model's own reading.
   const price = await usagePrice(page, 'fake-qwen')
+  await expect(price).toContainText('Tokens sent')
   await price.getByLabel('Sent', { exact: true }).fill('1000')
   await price.getByLabel('Written', { exact: true }).fill('2000')
   await price.getByLabel('Currency').fill('USD')

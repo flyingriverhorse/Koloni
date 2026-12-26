@@ -85,6 +85,12 @@ function WhoReading({ view, row, when }: { view: View; row?: Spent; when: string
   )
 }
 
+/** A model's rows in the period: the one pressed, or, from the prices (a model alone), one of each provider it ran on. */
+const ranAs = (spent: ReturnType<typeof spentOf> | null | undefined, view: View & { of: 'model' }) =>
+  (spent?.models ?? []).filter(({ view: ran }) =>
+    view.provider === undefined ? ran.of === 'model' && ran.model === view.model : same(ran, view),
+  )
+
 /** The page's reading place, but for its summary: the one thing chosen. */
 export function Reading(props: Props) {
   const { view, usage, nameOf, when, plans, limits, budget, providers, prices, onOpen, onModels } = props
@@ -121,7 +127,7 @@ export function Reading(props: Props) {
         <ModelReading
           model={view.model}
           provider={providers.find(p => p.id === view.provider)}
-          row={spent?.models.find(row => same(row.view, view))}
+          rows={ranAs(spent, view)}
           when={when}
           priced={models().includes(view.model ?? '')}
           prices={prices}

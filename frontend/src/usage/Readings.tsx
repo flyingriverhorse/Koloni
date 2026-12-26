@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { Budget, CataloguePrice, Limits, Price, Provider } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
@@ -285,7 +285,7 @@ export interface Prices {
 export function ModelReading({
   model,
   provider,
-  row,
+  rows,
   when,
   priced,
   prices: { prices, catalogue, onPrice, onRemovePrice },
@@ -294,7 +294,8 @@ export function ModelReading({
   model: string | null
   /** Its provider now, where it is known. */
   provider?: Provider
-  row?: Spent
+  /** Its numbers in the period: one of each provider it ran on. */
+  rows: Spent[]
   when: string
   /** Whether it is among the models that can have a price (`pricedModels`). */
   priced: boolean
@@ -305,14 +306,18 @@ export function ModelReading({
   const known = catalogue.find(c => c.model_id === model)
   return (
     <>
-      <Title under={[row?.sub ?? provider?.name, capital(when)].filter(Boolean).join('. ')}>
+      <Title
+        under={[rows.map(row => row.sub).join(' and ') || provider?.name, capital(when)].filter(Boolean).join('. ')}
+      >
         <span className="mono">{modelName(model)}</span>
       </Title>
-      {row ? (
-        <RowFacts row={row} worked={`${row.numbers.agents} agents and requests`} cost={row.costText} />
-      ) : (
-        <p className="usage-note">It did not run in this period.</p>
-      )}
+      {rows.length === 0 && <p className="usage-note">It did not run in this period.</p>}
+      {rows.map(row => (
+        <Fragment key={row.view.id}>
+          {rows.length > 1 && <h4>{row.sub}</h4>}
+          <RowFacts row={row} worked={`${row.numbers.agents} agents and requests`} cost={row.costText} />
+        </Fragment>
+      ))}
       {provider?.kind.endsWith('_cli') && (
         <div className="usage-acts">
           <button
