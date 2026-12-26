@@ -65,6 +65,17 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByLabel('Supabase access token')).toBeFocused()
     expect(await (await page.request.get('/api/mcp-servers')).json()).toEqual([])
     await readable(page, page.locator('.tools-page'), 12)
+    // In a low window the page scrolls, on every tab (the Memory page, of the same class, stands still).
+    await page.setViewportSize({ width: 1100, height: 420 })
+    for (const tab of [/^KOLONİ/, /^Servers/, /^Skills/]) {
+      await page.getByRole('tab', { name: tab }).click()
+      await page.locator('.tools-page').hover({ position: { x: 500, y: 300 } })
+      await page.mouse.wheel(0, 4000)
+      await expect
+        .poll(() => page.locator('.tools-page').evaluate(it => it.scrollHeight - it.clientHeight - it.scrollTop))
+        .toBeLessThanOrEqual(1)
+      expect(await page.locator('.tools-page').evaluate(it => it.scrollTop)).toBeGreaterThan(0)
+    }
     // as narrow as a phone, nothing scrolls sideways
     await page.setViewportSize({ width: 420, height: 900 })
     expect(await page.locator('.tools-page').evaluate(sideways)).toBe(false)
