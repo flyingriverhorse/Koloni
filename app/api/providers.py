@@ -30,7 +30,7 @@ from app.llm import catalog, limits, models_dev, not_on_plan, own_models
 from app.llm.copilot_offers import offered_names
 from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
-from app.llm.model_cli import HOMES
+from app.llm.model_cli import HOMES, level_in_name
 from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
 from app.llm.providers import (
     ANTHROPIC_URL,
@@ -1042,7 +1042,8 @@ async def availability(
         else {"name": name, "state": "unknown", "why": unknown}
         if listed is None
         else {"name": name, "state": "usable", "why": None}
-        if name in listed
+        # (agy's is offered without its level, and runs under either name: `listed_models`.)
+        if name in listed or level_in_name(kind, name) and name.rpartition("-")[0] in listed
         else {"name": name, "state": "unusable", "why": "not offered by the provider now"}
         for name in names
     ]

@@ -7,6 +7,7 @@ from app.api import providers as api
 from app.llm import catalog, own_models
 from tests.kept_helpers import WHY, spawn
 from tests.keyed import NO_ORIGIN
+from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN
 from tests.test_spawn import begin, step
@@ -173,3 +174,13 @@ def test_each_model_s_window_is_said_with_nobody_asked_and_an_unknown_one_stays_
     monkeypatch.setitem(own_models._kept, codex["id"], kept)
     said = client.get("/api/models/known").json()["models"]
     assert [m["window"] for m in said if m["provider_id"] == codex["id"]] == [272_000]
+
+
+def test_a_model_saved_with_its_level_is_usable_where_agy_lists_its_model(agy_app):  # noqa: F811
+    levels = [[f"gemini-a-{level}", f"Gemini A ({level})"] for level in ("low", "high")]
+    saved = [{"name": "gemini-a-high"}, {"name": "gemini-b-high"}]
+    client, provider, _ = agy_app([], models=levels, provider={"models": saved})
+    told = client.get(f"/api/providers/{provider['id']}/availability").json()
+    states = {row["name"]: row["state"] for row in told["models"]}
+    assert states["gemini-a"] == states["gemini-a-high"] == "usable"
+    assert states["gemini-b-high"] == "unusable"
