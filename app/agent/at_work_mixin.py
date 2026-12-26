@@ -1321,11 +1321,11 @@ class AtWorkMixin:
 
     async def steer(self: "AgentRunner", ctx: Ctx, words: str, kept: bool = False) -> str | None:
         """Send `words` to an agent while it works - into its CLI's own turn at once
-        (`STEERED`: Claude Code's, Codex's, Copilot's), with a CLI session's next KOLONİ tool
+        (`STEERED`: Claude Code's, Codex's, Copilot's, agy's), with a CLI session's next KOLONİ tool
         result, or at its next step of KOLONİ's own; and from its next step or run on
         (`_nudge`) - not where they are `kept` in its conversation already (`_send`), which its
         later steps read. None once sent; else why it cannot hear them (NOT_HEARD: a native CLI
-        whose turn has no door, as agy's, or whose door did not take them), or that another
+        whose turn has no door, or whose door did not take them), or that another
         message to it is on its way: one at a time to an agent (`_changing`).
         Only KOLONİ's own words around what the user decided, anything an agent wrote (a
         question, its options) `quoted()` inside them - never an agent's words as they are: a

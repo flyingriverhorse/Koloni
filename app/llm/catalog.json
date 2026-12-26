@@ -166,27 +166,22 @@
   },
   "agy_cli": {
    "models": {
-    "gemini-4-argon-high": null,
-    "gemini-4-argon-medium": null,
-    "gemini-3.8-flash-high": null,
-    "gemini-3.8-flash-medium": null,
-    "gemini-3.7-flash-high": null,
-    "gemini-3.7-flash-medium": null,
-    "gemini-3.6-flash-high": null,
-    "gemini-3.6-flash-medium": null,
+    "gemini-4-argon": null,
+    "gemini-3.8-flash": null,
+    "gemini-3.7-flash": null,
+    "gemini-3.6-flash": null,
     "gemini-3.1-pro-high": null
    },
    "source": {
     "url": "https://antigravity.google/docs/cli/headless/",
     "read_on": "2026-10-16"
    },
-   "efforts_source": "--help, agy 1.5.1, 6 Nov 2026 (--effort)",
+   "efforts_source": "agy 1.6.4 over ACP lists these four for each model; --effort low and xhigh taken by 1.6.2, 26 Dec 2026 (its --help names max too, not tried)",
    "efforts": [
     "low",
     "medium",
     "high",
-    "xhigh",
-    "max"
+    "xhigh"
    ],
    "install": {
     "windows": "powershell -c \"irm https://antigravity.google/cli/install.ps1 | iex\"",

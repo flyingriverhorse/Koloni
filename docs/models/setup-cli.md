@@ -258,24 +258,37 @@ agy is less measured than the rest. It is under **Experimental** in **Kind**, an
 A new agy starts at **One session per agent**; **Native** is offered too. **Let agy search too** (Settings › Memory and
 web) shows once you have an agy provider.
 
+agy works as the other CLIs do in most things:
+
+- It [goes on from its last answer](#going-on-from-the-last-turn), run either way.
+- Run **Native** it reads a word you send while it works in the same answer, and a
+  [long command](../use/talk-while-agents-work.md#commands-in-the-background) goes on after its answer. Both need a recent
+  agy: the word, and going on from the last answer, 1.6.2 or newer.
+- A model that agy lists once for each level is offered once, and you choose the
+  [level](../agents/roles.md#how-hard-it-thinks) as for any model: Low, Medium, High or Xhigh. A name with its level that you
+  saved before keeps working, at that level.
+
+What stays different is under [Known limits](../reference/known-limits.md#agy).
+
 ## Going on from the last answer { #going-on-from-the-last-turn }
 
-Claude Code, Codex and Copilot keep one session for a [topic](../memory.md#topics): each answer goes on in it and is sent
-only what is new. This holds run **Native** or as **One session per agent**, on either sign-in.
+Claude Code, Codex, Copilot and agy keep one session for a [topic](../memory.md#topics): each answer goes on in it and is
+sent only what is new. This holds run **Native** or as **One session per agent**, on either sign-in.
 
 - **A new session starts** with **New topic**, or when the model, folder, permission level, role setup or **How it runs**
   changes. If the CLI cannot go on in the old one, it starts a new one, is sent the whole chat, and the record says so.
 - **The CLI compacts its session itself** when its window is nearly full. After that it knows the earlier messages only
-  from its own summary, and details can be lost. **Summarise a long context at (%)** does not apply to it.
+  from its own summary, and details can be lost. **Summarise a long context at (%)** does not apply to it. For agy this
+  was not measured.
 - **Put a rule that must last** in the project's `AGENTS.md`.
 - **Press New topic for other work.** It starts fresh, and costs less.
 - **An answer that an agent's report wakes is a full run of the CLI on your plan**
   ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
 
-agy, Claude Code run **One run per model step**, and Claude Code or Codex on a model server of your own start each answer
-anew and are sent the whole chat. KOLONİ summarises that chat past **Summarise a long context at (%)** of the window set
-on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so set one on its role. One
-run per model step is never summarised: each step is sent a trimmed history.
+Claude Code run **One run per model step**, and Claude Code or Codex on a model server of your own start each answer anew
+and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past **Summarise a long context at
+(%)** of the window set on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so
+set one on its role. One run per model step is never summarised: each step is sent a trimmed history.
 
 **When the context fills during an answer**, and the Orchestrator was working alone, KOLONİ summarises its earlier work
 and starts the answer again, once, with a line in the chat. **Stop** stops that too. If it fills again, start a **New
@@ -293,6 +306,8 @@ topic** or set a smaller context window on the role. In these cases nothing is s
       Claude Code (either way) and Codex (as a session) did so past their own compaction and still knew the first
       message's word and rule. Codex no longer knew details of files it had read. Copilot past its compaction is not
       measured. A Codex thread grew to 166,000 of its 258,400 tokens without compacting.
+    - On 26 Dec 2026 agy 1.6.2 and 1.6.4 went on in their conversation in a new run and remembered it, on 1.6.2 with 11,276 of 15,916 input
+      tokens from the cache. How it shortens a conversation that fills its window is not measured.
     - By Copilot's price list of 22 Dec 2026, some models cost more per token once a prompt passes a size:
       claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as much for input past 272,000.
       claude-sonnet-5.6 costs the same throughout.

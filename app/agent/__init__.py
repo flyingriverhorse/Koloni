@@ -3346,7 +3346,12 @@ class AgentRunner(
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
-            raise ToolError(f"{request.name} is not available to the {title_of(ctx.role)} role")
+            plans = self._only_plans(ctx, (request.name,))
+            raise ToolError(
+                f"{request.name} is not available: {plans}"
+                if plans
+                else f"{request.name} is not available to the {title_of(ctx.role)} role"
+            )
         if request.name in self._off():  # (offered before it was switched off)
             raise ToolError(f"{request.name} is not available")
         return args

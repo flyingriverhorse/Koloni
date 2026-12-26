@@ -1,7 +1,7 @@
 // 0.2.3: the Chats page as a comb of what matters now and a list of the rest. A press on a cell and on a row opens the
 // chat; the filter works from the keyboard; it reads in both themes and holds at phone width.
 import { expect, test } from './fixtures'
-import { OWN, answerAsk, contrasts, messageBox, openFreshConversation, rail } from './helpers'
+import { OWN, answerAsk, contrasts, e2eProject, messageBox, openFreshConversation, rail } from './helpers'
 
 for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme: a chat that waits has a cell, one that is done a row; each opens, and the filter works by keyboard`, async ({
@@ -106,3 +106,52 @@ for (const theme of ['light', 'dark'] as const)
     await answerAsk(chat)
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
   })
+
+test('on a wide screen Chats, Memory, Tools and Usage fill the page, and the other chats stand two side by side', async ({
+  page,
+}) => {
+  await openFreshConversation(page)
+  const project_id = await e2eProject(page)
+  for (let made = 0; made < 3; made++)
+    expect((await page.request.post('/api/conversations', { data: { project_id }, headers: OWN })).ok()).toBe(true)
+  await page.setViewportSize({ width: 1920, height: 1000 })
+  await page.reload()
+  for (const [name, box] of [
+    ['Memory', '.memory-page'],
+    ['Tools', '.tools-page'],
+    ['Usage', '.usage-page'],
+    ['Chats', '.conv-page'],
+  ]) {
+    await rail(page, name).click()
+    const at = page.locator(box)
+    await expect(at.getByRole('heading', { name, exact: true })).toBeVisible()
+    // (Its padding of 32 on each side: every part between them is as wide as the page.)
+    const spare = (el: Element) =>
+      [...el.children]
+        .map(part => part.getBoundingClientRect().width)
+        .filter(Boolean) // (what is hidden has none)
+        .map(wide => el.clientWidth - 64 - wide)
+    const parts = await at.evaluate(spare)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(Math.max(...parts), name).toBeLessThan(1)
+    expect(await at.evaluate(el => el.scrollWidth <= el.clientWidth), name).toBe(true)
+  }
+
+  // Of a group's rows the arrows go the way they point.
+  const rows = page.locator('.conv-list').filter({ has: page.locator('li:nth-child(4)') })
+  const row = (nth: number) => rows.first().locator('.conv-row').nth(nth)
+  const [first, beside, under] = await Promise.all([0, 1, 2].map(async nth => (await row(nth).boundingBox())!))
+  expect(beside.y).toBe(first.y)
+  expect(beside.x).toBeGreaterThan(first.x + first.width)
+  expect([under.x, under.y > first.y]).toEqual([first.x, true])
+  await row(0).focus()
+  for (const [key, to] of [
+    ['ArrowDown', 2],
+    ['ArrowRight', 3],
+    ['ArrowUp', 1],
+    ['ArrowLeft', 0],
+  ] as const) {
+    await page.keyboard.press(key)
+    await expect(row(to), key).toBeFocused()
+  }
+})

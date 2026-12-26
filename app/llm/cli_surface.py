@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path
 
 from app.llm import own_check
+from app.llm.agy_words import HEARS_FROM
 from app.llm.copilot_own import PROTOCOL
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
@@ -78,7 +79,8 @@ async def checked(client):
     That is `client` itself, or its talker where its version was not measured and its first request
     went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
-    collaborate, and the Models page says it cannot open sub-agents. A version that cannot be read
+    collaborate, and the Models page says it cannot open sub-agents; before HEARS_FROM one that
+    reads no word while it works and keeps no conversation. A version that cannot be read
     gets `client` itself for Codex, Claude Code and agy; Copilot gets its talker (the old way)."""
     command = client.command
     if command == "copilot":
@@ -89,9 +91,14 @@ async def checked(client):
     version = await client._version()
     if command == "agy":  # (no protocol, but KOLONİ's tools only from BRIDGE_FROM on)
         found = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
-        if not found or tuple(map(int, found.groups())) >= BRIDGE_FROM:
+        number: tuple[int, ...] = tuple(map(int, found.groups())) if found else HEARS_FROM
+        if number >= BRIDGE_FROM:
             _said.pop(whose, None)
-            return client
+            if number >= HEARS_FROM:
+                return client
+            older = copy.copy(client)
+            older.hears = False  # (no hook that hands it words, each answer anew)
+            return older
         # (Ends as the Models card's louder words do: `cards.tsx`.)
         _said[whose] = (
             f"agy {version} cannot open sub-agents here (KOLONİ's tools reach agy "

@@ -92,6 +92,12 @@ log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
 
 
+BLANK_STEP = (
+    "steps: a step has no words. Send the whole plan again, each step as "
+    '{"step": "what is done in it", "status": "pending"} - status pending, inProgress or completed'
+)
+
+
 def shown_plan(steps: object) -> dict:
     """A plan as it is shown and kept (`model_native._plan`): each step on one line, masked, what
     nobody sees taken out, cut."""
@@ -190,10 +196,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
         (`shown_plan`): the chat's steps are the request's last such call. Changes nothing
         else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
-        where `steps` holds no step."""
+        where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
         plan = shown_plan(args.get("steps"))
         if not plan["plan"]:
             raise ToolError("steps: the plan's steps, each {step, status}")
+        if any(not one["step"].strip() for one in plan["plan"]):
+            raise ToolError(BLANK_STEP)
         kept = json.dumps({"steps": plan["plan"]}, ensure_ascii=False)
         self._set_call(ctx.cid, call_id, arguments=kept)
         self._planned[ctx.run_id] = ctx

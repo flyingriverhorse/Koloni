@@ -184,16 +184,16 @@
   position: absolute;
 }
 
-.jar-glass,
-.jar-edge,
-.jar-rim {
+.jar-pane,
+.jar-fold,
+.jar-mouth {
   fill: none;
   stroke: var(--glass);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
-.jar-glass {
+.jar-pane {
   fill: rgb(255 255 255 / 7%);
 }
 
@@ -202,12 +202,12 @@
   stroke-dasharray: 5 4;
 }
 
-.jar-edge {
+.jar-fold {
   stroke-width: 1;
   stroke-opacity: 0.45;
 }
 
-.jar-rim {
+.jar-mouth {
   stroke-width: 2.4;
 }
 
@@ -222,6 +222,11 @@
   stroke: #fff3c4;
   stroke-width: 1.4;
   stroke-opacity: 0.8;
+}
+
+/* (Thin: what the honey leaves on the glass as it flows back.) */
+.jar-film {
+  fill-opacity: 0.42;
 }
 
 .jar-bubble {
@@ -251,7 +256,7 @@
   stroke-opacity: 0.6;
 }
 
-.jar-label {
+.jar-tag {
   fill: var(--honey-lid);
 }
 

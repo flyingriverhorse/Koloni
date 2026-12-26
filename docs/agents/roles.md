@@ -148,7 +148,8 @@ it: on **Auto** the chat's level, or the model's own, applies. The pick stands o
 **Details** in its window.
 
 ??? note "Special cases"
-    An agy model whose name ends in its level, such as `gemini-3.8-flash-low`, is sent none. A model whose levels are not
+    An agy model saved by a name that ends in its level, such as `gemini-3.8-flash-low`, is sent none: pick
+    `gemini-3.8-flash` to choose the level here. A model whose levels are not
     known is sent none. An older role may still say "The Orchestrator may also go up to High (set earlier)"; **Remove**
     takes that away.
 
