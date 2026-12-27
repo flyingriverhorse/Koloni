@@ -19,7 +19,7 @@ AS_THEY_WERE = (
 WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
 )
-NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown, from the end: {{n}}."
+NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown: the last ones{{which}}."
 READ_MOST = 100  # steps of a call read at all
 
 
@@ -128,9 +128,9 @@ def brought_up(
     A list nobody numbered stays as it was sent. In a numbered one a step keeps its number
     (`_numbered`), and what a call leaves unsaid of it (`after`, `who`; `why` while its status is
     the same) stands, unless its words are others now. A step of an approved plan is never lost: it
-    keeps its words, and one the call dropped is left out - done, it stays done; where the call gave
-    no ids at all, it stands as it was, as nobody can tell which are dropped. One the plan did not
-    have is `added`."""
+    keeps its words, and one the call dropped is left out; where the call gave no ids at all, it
+    stands as it was, as nobody can tell which are dropped. One the plan did not have is `added`.
+    Any step that was done stays, done, where a call with ids drops it: models send what is left."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
         return _fitted(given, approved)
     was = {one["id"]: one for one in before if "id" in one}
@@ -139,7 +139,7 @@ def brought_up(
     for own, one in _numbered(given, was).items():
         old = was.get(own, {})
         stands = ("after", "who", "why") if old.get("status") == one["status"] else ("after", "who")
-        if one["step"] and _same(one["step"]) != _same(old.get("step", "")):
+        if own not in approved and one["step"] and _same(one["step"]) != _same(old.get("step", "")):
             stands = ()
         words = approved.get(own) or one["step"] or old.get("step", "")
         if own in approved and one["step"] and _same(one["step"]) != _same(words):
@@ -151,14 +151,15 @@ def brought_up(
             | ({"added": True} if approved and own not in approved else {})
         )
     dropped = []
-    for own in sorted(approved.keys() - {one["id"] for one in steps}):
+    done = {own for own, one in was.items() if one["status"] == "completed" and not unsaid}
+    for own in sorted((approved.keys() | done) - {one["id"] for one in steps}):
         one = was[own]
         if one["status"] not in OVER:
             dropped.append(own)
             if not unsaid:
                 one = {key: said for key, said in one.items() if key != "why"}
                 one["status"] = LEFT_OUT
-        last = max((one for one in approved if one < own), default=0)  # (the plan's one before it)
+        last = max((each["id"] for each in steps if each["id"] < own), default=0)
         at = next((n for n, each in enumerate(steps, 1) if each["id"] == last), 0)
         steps.insert(at, one)
     steps, not_fit = _fitted(steps, approved)
@@ -182,18 +183,19 @@ def _fitted(steps: list[dict], approved: dict[int, str]) -> tuple[list[dict], st
     if (over := len(steps) - PLAN_STEPS) <= 0:
         return steps, ""
     out = [at for at, one in enumerate(steps) if one.get("id") not in approved][-over:]
-    return [one for at, one in enumerate(steps) if at not in out], NOT_FIT.format(n=over)
+    which = " that are not of the approved plan" if approved else ""
+    return [one for at, one in enumerate(steps) if at not in out], NOT_FIT.format(which=which)
 
 
 def marked(own: list[dict], steps: list[dict]) -> list[dict]:
     """The list of an approved plan's steps with the statuses a CLI's own plan (`own`) gives those
-    it has in their words; nothing else of that plan. One left out stays so while it is only
-    pending there."""
+    it has in their words; nothing else of that plan. One done or left out stays so while it is
+    only pending there."""
     said = _numbered(own, {one["id"]: one for one in steps})
     found = []
     for one in steps:
         status = said.get(one["id"], one)["status"]
-        if status != one["status"] and (one["status"], status) != (LEFT_OUT, "pending"):
+        if status != one["status"] and not (one["status"] in OVER and status == "pending"):
             one = {key: kept for key, kept in one.items() if key != "why"} | {"status": status}
         found.append(one)
     return found

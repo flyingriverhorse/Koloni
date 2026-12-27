@@ -77,7 +77,7 @@ def test_the_orchestrators_plan_is_shown_masked_cut_and_gone_with_the_turn(
     late = client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
     assert tool_result(model.calls_of["Lead"][1], "p1") == PLAN_SHOWN.format(
         k=3, m=30
-    ) + NOT_FIT.format(n=1)
+    ) + NOT_FIT.format(which="")
     (shown,) = sent
     plan = shown["plan"]
     assert len(plan) == 30  # (31 asked)

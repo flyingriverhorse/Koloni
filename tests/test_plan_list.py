@@ -78,7 +78,11 @@ def test_a_step_left_out_is_none_and_the_users_own_lines_are_the_last():
     # (nothing under its details line: the page puts the user's choice after it)
     bare = f"1. A\n2. B\n3. C\n## Details\n\n\n{LEFT_OUT[0]}\n- 1. A\n\n{ADDED[0]}\n- x"
     assert approved_steps(bare) == {2: "B", 3: "C", 4: "x"}
-    # (words like the user's in the details are the model's)
+    # (a code block never closed: what the page put after it is still the user's; in one that is
+    # closed, and in the details, such words are the model's)
+    code = f"1. A\n2. B\n\n```\nx\n\n{LEFT_OUT[0]}\n- 1. A\n\n{ADDED[0]}\n- y"
+    assert approved_steps(code) == {2: "B", 3: "y"}
+    assert approved_steps(f"{code}\n```\n") == {1: "A", 2: "B"}
     said = f"1. A\n2. B\n\n## Details\n\nNote\n\n{ADDED[0]}\n- y"
     assert approved_steps(said) == {1: "A", 2: "B"}
     assert approved_steps("1. a \ue0007\ue000 `b`\n2. " + "**a " * 5000)[1] == "a 7 b"
@@ -132,7 +136,8 @@ def test_a_step_keeps_its_number_and_what_a_later_call_leaves_unsaid():
     ]
     steps, _told = plan_list.brought_up(given, before, {})
     assert steps == [
-        {**row(2, after=[], who="Coder", why="asked for"), "step": "part 2."},  # (1 is gone)
+        row(1, "completed"),  # (done, and not sent: it stays)
+        {**row(2, after=[1], who="Coder", why="asked for"), "step": "part 2."},
         {"id": 4, "step": "More", "status": "pending"},
         row(3, "completed", after=[]),  # (why it was taken up again is over with it)
         {"id": 5, "step": "Twice", "status": "pending"},
@@ -230,16 +235,55 @@ def test_other_words_under_an_old_number_take_nothing_over_from_it():
     assert steps == before
 
 
+def test_an_approved_step_in_other_words_keeps_all_that_was_said_of_it():
+    before = [row(1), row(2, "left_out", after=[1], who="Coder", why="not needed")]
+    given = [row(1), {"id": 2, "step": "The second part", "status": "left_out"}]
+    steps, told = plan_list.brought_up(given, before, {1: "Part 1", 2: "Part 2"})
+    assert steps == before and told == plan_list.WORDS_KEPT.format(ids="2")
+
+
+def test_a_done_step_stays_where_a_model_sends_only_what_is_left(
+    make_client, wait_run, project_dir
+):
+    """Seen live (haiku, no approved plan): ids 1-4, then 2-4, 3-4, and 4: one step of one."""
+    calls = [
+        [row(first, "completed"), *(row(n) for n in range(first + 1, 5))] for first in range(1, 5)
+    ]
+    script = [step(call("update_plan", {"steps": one}, f"p{at}")) for at, one in enumerate(calls)]
+    client, model = make_client([*script, text("Done.")])
+    cid, run_id = begin(client, project_dir)
+    kept = lists(wait_run(client, cid, run_id))
+    assert kept[-1] == {"steps": [row(n, "completed") for n in range(1, 5)]}
+    assert [len(one["steps"]) for one in kept] == [4, 4, 4, 4]
+    assert tool_result(model.calls[-1], "p3") == PLAN_SHOWN.format(k=4, m=4)
+    # One not done and not sent is gone; a call with no ids is a new list.
+    before = [row(1, "completed"), row(2), row(3)]
+    steps, _told = plan_list.brought_up([row(3)], before, {})
+    assert steps == [before[0], row(3)]
+    steps, _told = plan_list.brought_up([{"step": "New", "status": "pending"}], before, {})
+    assert steps == [{"id": 4, "step": "New", "status": "pending"}]
+
+
+def test_a_clis_own_plan_unticks_nothing_it_only_has_pending():
+    steps = [row(1, "completed"), row(2, "left_out", why="done by 1"), row(3, "inProgress")]
+    own = [{"step": f"Part {n}", "status": "pending"} for n in (1, 2, 3)]
+    assert plan_list.marked(own, steps) == [*steps[:2], row(3)]
+    again = [{"step": "Part 1", "status": "inProgress"}]
+    assert plan_list.marked(again, steps) == [row(1, "inProgress"), *steps[1:]]
+
+
 def test_past_thirty_steps_an_approved_one_is_never_the_one_that_goes():
     words = {n: f"Part {n}" for n in range(1, 31)}
     before = [row(n) for n in words]
     new = {"id": 31, "step": "Mend the build", "status": "inProgress"}
     for given in ([new, *before], [*before, new]):
         steps, told = plan_list.brought_up(plan_list.shown_steps(given), before, words)
-        assert steps == before and told == plan_list.NOT_FIT.format(n=1)
+        assert steps == before and told.endswith(
+            "Not shown: the last ones that are not of the approved plan."
+        )
     plain = [{"step": f"Part {n}", "status": "pending"} for n in range(33)]
     steps, told = plan_list.brought_up(plan_list.shown_steps(plain), [], {})
-    assert steps == plain[:30] and told == plan_list.NOT_FIT.format(n=3)
+    assert steps == plain[:30] and told == plan_list.NOT_FIT.format(which="")
 
 
 def test_with_no_ids_at_all_nobody_can_tell_what_was_dropped():

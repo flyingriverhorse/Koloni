@@ -49,6 +49,12 @@ def _under(lines: list[str], heads: tuple[str, ...]) -> list[int]:
     return found
 
 
+def _closes(line: str, code: str) -> bool:
+    """Whether the line ends a block that `code` opened: a fence as long or longer, alone."""
+    fence = _FENCE.match(line)
+    return bool(fence and fence[1].startswith(code) and not fence[2].strip())
+
+
 def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
     """An approved plan's lines; where those before its details and outside its code blocks are; the
     steps the user left out, as written; and where the lines they added are."""
@@ -56,8 +62,11 @@ def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
     plain, code = [], ""  # the lines before the details, outside code blocks (`code`: its fence)
     for at, line in enumerate(lines):
         fence = _FENCE.match(line)
-        if code:  # (over at a fence as long or longer, with nothing after it)
-            if fence and fence[1].startswith(code) and not fence[2].strip():
+        if code:  # (one never closed is over where the page put what the user chose)
+            if _closes(line, code) or (
+                line in (*LEFT_OUT, *ADDED)
+                and not any(_closes(one, code) for one in lines[at + 1 :])
+            ):
                 code = ""
         elif fence and not (fence[1][0] == "`" and "`" in fence[2]):
             code = fence[1]
@@ -68,9 +77,8 @@ def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
             break
         else:
             plain.append(at)
-    end = plain[-1] + 1 if plain else 0
-    out = {lines[at][2:].rstrip() for at in _under(lines[:end], LEFT_OUT)}
-    return lines, plain, out, _under(lines[:end], ADDED)
+    out = {lines[at][2:].rstrip() for at in _under(lines, LEFT_OUT) if at in plain}
+    return lines, plain, out, [at for at in _under(lines, ADDED) if at in plain]
 
 
 def approved_steps(text: str) -> dict[int, str]:
