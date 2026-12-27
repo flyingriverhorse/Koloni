@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { Category, RoleModel, RolesActivity } from '../api/types'
+import type { Category, ModelWindow, RoleModel, RolesActivity } from '../api/types'
 import { ranOn } from '../shell/modelName'
 import { groupsOf, ruleText } from './chart'
 import { modelLine } from './modelLine'
+import { windowOf, withSaid } from './reads'
 import { answer, cell, hive, open, panel, provider, role, show } from './testPage'
 
 // The Agents page: the Orchestrator's row, each role once as a cell in its category's frame, the one read beside them.
@@ -374,6 +375,83 @@ test('your number goes before the one found, is said and taken back, and gives w
   expect(await reads.findByText('big: the automatic number again, saved.')).toBeInTheDocument()
   await userEvent.click(await reads.findByRole('button', { name: 'Undo' }))
   expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', 8000)
+})
+
+test('a number saved stands as soon as the server kept it, whatever list is still being read; one refused never does', async () => {
+  const own = role({ id: 'c', name: 'Coder', provider_id: 'p1' })
+  const answers: ((yours: number | null) => Promise<void>)[] = []
+  const onWindows = vi.fn(
+    () =>
+      new Promise<ModelWindow[]>(done =>
+        answers.push(said_by_you =>
+          // (its provider's own model, and its default by name: one number for both)
+          act(async () =>
+            done(
+              ['', 'big'].map(model_id => ({
+                provider_id: 'p1',
+                model_id,
+                context_window: 1050000,
+                source: 'server',
+                said_by_you,
+              })),
+            ),
+          ),
+        ),
+      ),
+  )
+  let kept = () => {}
+  const onSayWindow = vi.fn(() => new Promise<void>(done => (kept = done)))
+  const local = provider('p1', 'Local', { default_model: 'big' })
+  const other = role({ id: 'o', name: 'Other', provider_id: 'p1', model_id: 'big' })
+  show([own, other], { categories, providers: [local], onWindows, onSayWindow })
+  await answers[0](null)
+  await open('Coder')
+  const reads = () => answer('How much it reads')
+  const set = async (tokens: string) => {
+    await userEvent.click(reads().getByRole('button', { name: 'Change how much big on Local reads' }))
+    const field = reads().getByLabelText('At most this many tokens big reads')
+    await userEvent.clear(field)
+    await userEvent.type(field, `${tokens}{Enter}`)
+  }
+  await set('8000')
+  // not before the server kept it
+  expect(reads().now).toBe('1,050,000 tokens, as big')
+  expect(reads().queryByText(/saved\./)).toBeNull()
+  await act(async () => kept())
+  expect(reads().getByText('big reads at most 8,000 tokens, saved.')).toBeInTheDocument()
+  expect(reads().now).toBe('8,000 tokens, as big')
+  expect(reads().getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  // a second one, and the list read after the first comes late: it does not put the first back
+  await set('9000')
+  await act(async () => kept())
+  expect(answers).toHaveLength(3) // (still being read again)
+  await answers[1](8000)
+  expect(reads().now).toBe('9,000 tokens, as big')
+  // every role on that model
+  await open('Other')
+  expect(reads().now).toBe('9,000 tokens, as big')
+  await userEvent.click(reads().getByRole('button', { name: /^Back to automatic \(1,050,000\)/ }))
+  await act(async () => kept())
+  expect(reads().now).toBe('1,050,000 tokens, as big')
+  await userEvent.click(reads().getByRole('button', { name: 'Undo' }))
+  await act(async () => kept())
+  expect(reads().now).toBe('9,000 tokens, as big')
+  // read since, the list is what counts again
+  await answers.at(-1)!(7000)
+  expect(reads().now).toBe('7,000 tokens, as big')
+  onSayWindow.mockRejectedValueOnce(new Error('The model says 8192 itself'))
+  await set('6000')
+  expect(await reads().findByRole('alert')).toHaveTextContent('The model says 8192 itself')
+  expect(reads().now).toBe('7,000 tokens, as big')
+})
+
+test('a number taken away where none is found is not known again', () => {
+  const row = { provider_id: 'p1', model_id: 'big', context_window: null, said_by_you: 8000 }
+  const taken = withSaid([row], [{ provider_id: 'p1', model_id: 'big', tokens: null }], [])
+  expect(windowOf(taken, row)).toBeUndefined()
+  // one that is in no list yet has its number too
+  const named = { provider_id: 'p1', model_id: 'new' }
+  expect(windowOf(withSaid([row], [{ ...named, tokens: 9000 }], []), named)?.tokens).toBe(9000)
 })
 
 test('where what the models read could not be looked up, that is said, and a number refused says why', async () => {

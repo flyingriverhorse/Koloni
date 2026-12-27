@@ -69,6 +69,20 @@ export function windowOf(windows: ModelWindow[], { provider_id, model_id }: MayR
   return automatic ? { tokens: automatic, yours: false, automatic, from: fromOf(row?.source) } : undefined
 }
 
+/** A number you said of a model and the server kept; null: the automatic one again. */
+export type Said = MayRun & { tokens: number | null }
+
+/** What was read, with what you said since. */
+export function withSaid(windows: ModelWindow[], said: Said[], providers: Provider[]): ModelWindow[] {
+  return said.reduce((rows, { provider_id, model_id, tokens }) => {
+    // (A provider's own model and its default are one: `window_said`, app/llm/providers.py.)
+    const own = providers.find(one => one.id === provider_id)?.default_model ?? ''
+    const same = (row: ModelWindow) => row.provider_id === provider_id && (row.model_id || own) === (model_id || own)
+    if (!rows.some(same)) return [...rows, { provider_id, model_id, context_window: null, said_by_you: tokens }]
+    return rows.map(row => (same(row) ? { ...row, said_by_you: tokens } : row))
+  }, windows)
+}
+
 /** How much a role's agents read, in a few words: as the model each runs on. */
 export function readsSaid(may: MayRun[], windows: ModelWindow[] | undefined): string {
   if (!windows || !may.length) return 'As its model'

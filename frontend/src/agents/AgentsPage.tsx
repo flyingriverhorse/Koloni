@@ -32,6 +32,7 @@ import { EXPERT_TOOLS, ROLE_TOOLS } from './roleTools'
 import { EMPTY, type RoleValues } from './roleValues'
 import type { Words } from './RoleWords'
 import { type Here, SIDES, sideOf } from './sides'
+import { type Said, withSaid } from './reads'
 import { useRead } from './useRead'
 import type { PatchRole, ReadRole } from './useRoleSaves'
 
@@ -287,17 +288,27 @@ function useReadings({ roles, providers = NO_PROVIDERS, onRecord, onRoleModels, 
   // (A tier may find another model once a provider changes.)
   const both = useMemo(() => [roles, providers], [roles, providers])
   const models = useRead(onRoleModels, both)
-  const [said, setSaid] = useState(0)
+  const [said, setSaid] = useState<Said[]>([])
   const named = JSON.stringify(roles.map(role => [role.provider_id, role.model_id, role.models]))
-  const onModels = useMemo(() => [providers, named, said], [providers, named, said])
-  const windows = useRead(onWindows, onModels)
+  const onModels = useMemo(() => [providers, named], [providers, named])
+  // Reading them asks every server: a number saved stands at once, over any list whose reading began before it was.
+  const readWindows = useMemo(
+    () => onWindows && (() => onWindows().then(rows => ({ rows, knows: said.length }))),
+    [onWindows, said],
+  )
+  const windows = useRead(readWindows, onModels)
   return {
     activity: typeof activity === 'string' ? null : activity,
     record: useRead(onRecord) ?? [],
     models: Array.isArray(models) ? Object.fromEntries(models.map(row => [row.role, row])) : undefined,
     modelsFailed: typeof models === 'string',
-    windows: typeof windows === 'string' ? ('failed' as const) : (windows ?? undefined),
-    windowSaid: () => setSaid(n => n + 1),
+    windows:
+      typeof windows === 'string'
+        ? ('failed' as const)
+        : windows
+          ? withSaid(windows.rows, said.slice(windows.knows), providers)
+          : undefined,
+    windowSaid: (one: Said) => setSaid(all => [...all, one]),
   }
 }
 
@@ -494,7 +505,9 @@ export function AgentsPage(props: Props) {
   }
   const moves = useMoves(props, act)
   const sayWindow: WindowsProps['onSayWindow'] =
-    props.onSayWindow && ((...one) => props.onSayWindow!(...one).then(windowSaid))
+    props.onSayWindow &&
+    ((provider_id, model_id, tokens) =>
+      props.onSayWindow!(provider_id, model_id, tokens).then(() => windowSaid({ provider_id, model_id, tokens })))
   const show = () => {
     beside.current?.focus({ preventScroll: true })
     if (beside.current) beside.current.scrollTop = 0
