@@ -48,7 +48,14 @@ for (const [width, title] of [
     for (const each of [a, b]) expect(each.x + each.width).toBeLessThanOrEqual(width)
 
     // (The file is left as it was.)
-    if (width <= 800) await page.getByRole('tab', { name: 'Chat', exact: true }).click()
+    if (width <= 800) {
+      // what is picked on the Canvas is told over it, and over no other tab
+      const inspector = page.locator('.inspector')
+      await page.locator('.react-flow__node', { hasText: 'Orchestrator' }).first().click()
+      await expect(inspector).toBeVisible()
+      await page.getByRole('tab', { name: 'Chat', exact: true }).click()
+      await expect(inspector).toBeHidden()
+    }
     await answerAsk(page.getByRole('region', { name: 'Chat' }))
     await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })

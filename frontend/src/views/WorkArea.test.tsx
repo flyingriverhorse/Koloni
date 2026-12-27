@@ -330,6 +330,15 @@ test('on a phone the Canvas is a tab of its own between the chat and the Workspa
   // (a turn picked in the Canvas's own list does not take you to the chat)
   act(() => useApp.getState().showTurn('r1'))
   expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+  // (an agent picked in the chat, or a file: the inspector lies over the Canvas, so that comes)
+  act(() => useApp.getState().showTab(''))
+  act(() => useApp.getState().select('agent:a1'))
+  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+  // (put away, the tab stays)
+  await userEvent.click(within(row()).getByRole('tab', { name: 'Chat' }))
+  act(() => useApp.getState().select(null))
+  expect(within(row()).getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(within(row()).getByRole('tab', { name: 'Canvas' }))
   act(() => {
     narrow = false
     for (const one of told) one()

@@ -901,6 +901,11 @@ p.hive-empty {
     --chat-w: 0px;
   }
 
+  /* (the inspector is of what is picked on the Canvas: over another tab it hid what was asked for) */
+  .stage:not(:has(> [data-map])) ~ .inspector {
+    display: none;
+  }
+
   .chat-top > [aria-label='Hide chat'] {
     display: none;
   }
