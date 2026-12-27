@@ -1,3 +1,5 @@
+import { LINES } from './projectLink'
+
 const URL = /^[a-z][\w+.-]*:\/\//i
 // A known extension, not any dotted end: `os.path` or `self.name` is code, not a file.
 const EXTENSION =
@@ -18,10 +20,16 @@ const POWERSHELL = /^(get|set|new|remove|select|invoke|start|stop|test|copy|move
 export function codeKind(text: string): 'path' | 'command' | null {
   if (URL.test(text)) return null
   const unquoted = text.match(/^(["'])(.+)\1$/)?.[2]
-  const name = unquoted ?? text
+  const name = (unquoted ?? text).replace(LINES, '')
   if ((unquoted || !/\s/.test(name)) && (/[/\\]/.test(name) || EXTENSION.test(name) || /^\.[a-z_]/i.test(name)))
     return 'path'
   const [first, ...rest] = text.split(' ')
   if (rest.length && rest.join('') && (PROGRAMS.has(first.toLowerCase()) || POWERSHELL.test(first))) return 'command'
   return null
+}
+
+/** The file an inline code span names, its line kept (`lib/shop.js:12`); null: a folder, a pattern, no path at all. */
+export function fileNamed(text: string): string | null {
+  const name = text.replace(/^(["'])(.+)\1$/, '$2')
+  return codeKind(text) === 'path' && EXTENSION.test(name.replace(LINES, '')) && !/[*?{}<>|$]/.test(name) ? name : null
 }

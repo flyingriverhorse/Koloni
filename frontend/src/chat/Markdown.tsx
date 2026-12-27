@@ -15,12 +15,14 @@ import ReactMarkdown, { type Components, type ExtraProps, type UrlTransform, def
 import remarkGfm from 'remark-gfm'
 import { api } from '../api/client'
 import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/highlight'
-import { useApp } from '../state/store'
-import { codeKind } from './codeKind'
+import { type PickedLines, useApp } from '../state/store'
+import { codeKind, fileNamed } from './codeKind'
 import { decoded, linkTo } from './projectLink'
 
 /** The words being rendered, and whether they are written to their end: a mermaid block reads them to see whether its fence has closed yet. */
 const Source = createContext({ text: '', written: false })
+/** Whether the words stand in a link already: a path in its text is no button of its own. */
+const InLink = createContext(false)
 
 /**
  * B-182: a link into an agent's working copy leads nowhere the user can open (nor may it: nothing of it is in the
@@ -49,8 +51,6 @@ const urlTransform: UrlTransform = (url, key, node) =>
  */
 function Link({ node: _node, href, children, ...props }: ComponentProps<'a'> & ExtraProps) {
   const root = useApp(s => s.projects.find(p => p.id === s.projectId)?.root_path ?? null)
-  const projectId = useApp(s => s.projectId)
-  const [notThere, setNotThere] = useState(false)
   const copied = typeof href === 'string' ? inCopy(href) : null
   if (copied) {
     const path = copied[1].replaceAll('\\', '/')
@@ -65,26 +65,69 @@ function Link({ node: _node, href, children, ...props }: ComponentProps<'a'> & E
   if (!to)
     return (
       <a href={href} {...props} target="_blank" rel="noopener noreferrer">
-        {children}
+        <InLink value={true}>{children}</InLink>
       </a>
     )
-  if ('local' in to || notThere || !projectId)
+  if ('local' in to) return <code className="md-path">{children}</code>
+  return (
+    <FileLink path={to.project} lines={to.lines}>
+      <InLink value={true}>{children}</InLink>
+    </FileLink>
+  )
+}
+
+/** A file of the project named in the words: a button that opens it, its text alone where the server does not read it. */
+function FileLink({
+  path,
+  lines,
+  code,
+  children,
+}: {
+  path: string
+  lines?: PickedLines
+  /** Written as code: it looks as any path in the words does. */
+  code?: boolean
+  children: ReactNode
+}) {
+  const projectId = useApp(s => s.projectId)
+  const [notThere, setNotThere] = useState(false)
+  if (notThere || !projectId)
     return (
       <code className="md-path" title={notThere ? 'Not a file of the project' : undefined}>
         {children}
       </code>
     )
-  const path = to.project
   const open = () =>
     api.get(`/projects/${projectId}/file?path=${encodeURIComponent(path)}`).then(
-      () => useApp.getState().openFiles(path, to.lines),
+      () => useApp.getState().openFiles(path, lines),
       () => setNotThere(true),
     )
   return (
     <button type="button" className="link-btn md-file" title={`${path}: open it in the Workspace`} onClick={open}>
-      {children}
+      {code ? <code className="md-path">{children}</code> : children}
     </button>
   )
+}
+
+/**
+ * An inline span that names a path or a command is coloured so (K-sohbet-renk), and one that names a file of the project
+ * opens it: models write `lib/shop.js:12` far oftener than a link. A fenced block's text ends in a line end; it keeps
+ * its own colouring.
+ */
+function Code({ node, className, ...props }: ComponentProps<'code'> & ExtraProps) {
+  const root = useApp(s => s.projects.find(p => p.id === s.projectId)?.root_path ?? null)
+  const linked = useContext(InLink)
+  const text = node ? textOf(node) : ''
+  const kind = text.endsWith('\n') ? null : codeKind(text)
+  const file = kind === 'path' && !linked && !inCopy(text) ? fileNamed(text) : null
+  const to = file && linkTo(encodeURI(file), root)
+  if (to && 'project' in to)
+    return (
+      <FileLink path={to.project} lines={to.lines} code>
+        {props.children}
+      </FileLink>
+    )
+  return <code {...props} className={kind ? `md-${kind}` : className} />
 }
 
 /**
@@ -109,13 +152,7 @@ const components: Components = {
     </span>
   ),
   a: Link,
-  // An inline span that names a path or a command is coloured so (K-sohbet-renk). A fenced block's text ends in a line
-  // end; it keeps its own colouring.
-  code: ({ node, className, ...props }) => {
-    const text = node ? textOf(node) : ''
-    const kind = text.endsWith('\n') ? null : codeKind(text)
-    return <code {...props} className={kind ? `md-${kind}` : className} />
-  },
+  code: Code,
   pre: function Pre({ node, ...props }) {
     const { text: source, written } = useContext(Source)
     const child = node?.children[0]

@@ -5,7 +5,7 @@ import { isBeside } from '../changes/copies'
 import type { DiffLine } from '../changes/parseDiff'
 import { showPage } from '../git/scm'
 import { type Entry, MenuButton } from '../git/ScmMenu'
-import { DID, GIT_SAYS, LIVE } from './changeGroups'
+import { GIT_SAYS, LIVE, didOf } from './changeGroups'
 import { ahead } from './reading'
 import type { ViewerProps } from './Viewer'
 import { clock, opensAsDocument, outside } from './views'
@@ -27,7 +27,7 @@ export function saidOf(viewer: ViewerProps, lines: DiffLine[] | null): string {
   const { change, inGit, gitStamp, branch, view } = viewer
   const count = (kind: DiffLine['kind']) => lines?.filter(line => line.kind === kind).length ?? 0
   const same = branch ? `as ${branch.replace(/^refs\/(heads|remotes)\//, '')} has it` : gitStamp && 'not changed'
-  const recorded = change ? DID[change.kind] : same
+  const recorded = change ? didOf(change, inGit) : same
   const what = inGit !== undefined && !ahead(change) ? GIT_SAYS[inGit] : recorded
   return [what, lines && `${count('add')} added`, lines && `${count('del')} removed`, ...madeOf(viewer), view?.note]
     .filter(Boolean)

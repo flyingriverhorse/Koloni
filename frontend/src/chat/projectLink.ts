@@ -64,7 +64,7 @@ function asPath(href: string): string | null {
 const relative = (path: string, root: string | null) => (root === null ? null : folded(path)?.join('/') || null)
 
 // The lines a link names after a file: `#L12`, `#L12-L18`, `:12`, `:12-18`; `:12:5`, its column let be.
-const LINES = /(?:#L|:)(\d+)(?:-L?(\d+)|:\d+)?$/
+export const LINES = /(?:#L|:)(\d+)(?:-L?(\d+)|:\d+)?$/
 
 export function linkTo(href: string, root: string | null): LinkTo {
   const whole = asPath(href)

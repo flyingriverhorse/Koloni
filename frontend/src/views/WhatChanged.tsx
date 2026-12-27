@@ -7,7 +7,7 @@ import type { DiffLine } from '../changes/parseDiff'
 import { useColours } from '../changes/useColours'
 import { showPage } from '../git/scm'
 import { useApp } from '../state/store'
-import { DID, GIT_SAYS } from './changeGroups'
+import { GIT_SAYS, didOf } from './changeGroups'
 import { Note } from './Drawn'
 import { Line, differing, manyLines } from './Lines'
 import { ahead, useDiff } from './reading'
@@ -229,7 +229,7 @@ function Said({
   onDecide,
 }: Pick<FileProps, 'file' | 'branch' | 'onDecide'> & { count: Count | null }) {
   const waits = change?.status === 'proposed'
-  const recorded = change && DID[change.kind]
+  const recorded = change && didOf(change, inGit)
   const did = inGit !== undefined && !ahead(change) ? GIT_SAYS[inGit] : recorded
   return (
     <>

@@ -93,6 +93,10 @@ export const shownIn = (conv: ConvState | null): string[] =>
     .filter(c => c.name === 'show' && c.status === 'succeeded')
     .flatMap(c => /^shown: (.+) is in the view/.exec(c.result ?? '')?.[1] ?? [])
 
+/** A thing in the view and how often an agent showed it: a file shown again is new again, though it was there before. */
+export const asShown = (conv: ConvState | null, v: Item): string =>
+  `${v.id} ${v.kind === 'server' ? 0 : shownIn(conv).filter(path => keyOf(path) === keyOf(v.path)).length}`
+
 /** What the list is read again for: a change made or decided, a file shown. */
 export function viewsStamp(conv: ConvState): string {
   return [
@@ -202,19 +206,19 @@ export function useViews(conv: ConvState | null, open: boolean) {
     null,
   )
   const served = conv ? servedOf(conv) : []
-  const servedNow = useRef(served)
+  const now = useRef({ conv, served })
   useEffect(() => {
-    servedNow.current = served
+    now.current = { conv, served }
   })
   const receive = useCallback(
     (views: View[]) => {
       if (!cid || projectId === undefined) return
       // What was already there when the list was first read is not new.
-      const initial = servedNow.current
+      const { conv, served } = now.current
       setRead(was =>
         was?.cid === cid && was.projectId === projectId
           ? { ...was, views }
-          : { cid, projectId, views, seen: new Set([...views, ...initial].map(v => v.id)) },
+          : { cid, projectId, views, seen: new Set([...views, ...served].map(v => asShown(conv, v))) },
       )
     },
     [cid, projectId],
@@ -222,10 +226,16 @@ export function useViews(conv: ConvState | null, open: boolean) {
   useViewList(conv, open ? 'open' : 'workspace', receive)
   const listed = read?.cid === cid && read.projectId === projectId ? read : null
   const views: Item[] = [...served, ...(listed?.views ?? [])]
-  const fresh = listed ? views.filter(v => !listed.seen.has(v.id)).map(v => v.id) : []
+  const fresh = listed ? views.filter(v => !listed.seen.has(asShown(conv, v))).map(v => v.id) : []
   /** These were seen: no longer new. */
   const see = useCallback(
-    (ids: string[]) => setRead(was => was && { ...was, seen: new Set([...was.seen, ...ids]) }),
+    (ids: string[]) =>
+      setRead(was => {
+        if (!was) return was
+        const { conv, served } = now.current
+        const these = [...served, ...was.views].filter(v => ids.includes(v.id))
+        return { ...was, seen: new Set([...was.seen, ...these.map(v => asShown(conv, v))]) }
+      }),
     [],
   )
   return { views, fresh, see }

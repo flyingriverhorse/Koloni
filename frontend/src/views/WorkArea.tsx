@@ -8,7 +8,7 @@ import { useWidth } from './TwoPane'
 import { WorkTabs } from './WorkTabs'
 import { Workspace } from './Workspace'
 import { CANVAS, NO_TABS, SPACE, tabShown, tabsIn } from './tabs'
-import { type Item, keyOf, shownIn, useViews } from './views'
+import { type Item, asShown, keyOf, shownIn, useViews } from './views'
 
 /** Narrower than this, the Workspace shows its files or what changed, one at a time; and a file has them beside it only from this on. */
 const SLIM = 700
@@ -44,15 +44,17 @@ function isShown(view: Item, conv: ConvState | null): boolean {
  */
 function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at: string) {
   const brought = useRef(new Set<string>())
-  const arrived = views.find(v => fresh.includes(v.id) && !brought.current.has(v.id) && isShown(v, conv))
+  // (each time it is shown: shown again, it comes again)
+  const arrived = views.find(v => fresh.includes(v.id) && !brought.current.has(asShown(conv, v)) && isShown(v, conv))
+  const once = arrived && asShown(conv, arrived)
   const arrivedAt = arrived && tabOf(arrived)
   useEffect(() => {
-    if (!arrived || !arrivedAt) return
-    brought.current.add(arrived.id)
+    if (!once || !arrivedAt) return
+    brought.current.add(once)
     useApp.getState().bringFile(arrivedAt, at === SPACE || (at === CANVAS && !onPhone()))
     // (as it arrives: not again as the user goes to another tab)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arrived, arrivedAt])
+  }, [once, arrivedAt])
 }
 
 /**

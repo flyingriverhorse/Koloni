@@ -272,6 +272,27 @@ test('what an agent shows opens on its tab in front of the Canvas, the focus lef
   expect(await within(treeOf()).findByRole('treeitem', { name: /^four\.html new/ })).toBeInTheDocument()
 }, 15_000) // (the list is read a second after each file shown)
 
+test('a file that was there before comes on its tab as an agent shows it, and again each time it is shown', async () => {
+  viewsListed = [view('v1', 'docs/notes.md', { status: 'applied' })]
+  const conv = opened()
+  render(<Page />)
+  await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
+  expect(tabs()).toEqual([])
+  const said = {
+    ...toolCall('t1', 'r1', 'show', 'succeeded'),
+    result: 'shown: docs/notes.md is in the view beside the chat',
+  }
+  const calls = (...ids: string[]) =>
+    act(() => useApp.setState({ conv: { ...conv, toolCalls: ids.map(id => ({ ...said, id })) } }))
+  calls('t1')
+  const tab = await screen.findByRole('tab', { name: 'notes.md' })
+  await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+  await userEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
+  expect(tab).toHaveAttribute('aria-selected', 'false')
+  calls('t1', 't2')
+  await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+}, 15_000)
+
 test('on a phone the first tab is the chat, always open; what an agent shows comes on a tab beside it, marked, not over what you write', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 800px)' }))
   const conv = opened()
