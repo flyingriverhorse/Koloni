@@ -151,7 +151,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 **"stopped: nothing of its work moved for {minutes} minutes"**
 : An agent working in the background changed no file, passed no failing command, opened no agent and learned nothing new,
-  for the minutes of **Stuck after this many minutes with no progress**, twice. See
+  for the minutes of **Stuck after**, twice. See
   [When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing).
 
 ??? note "Messages only old chats show"
@@ -244,7 +244,7 @@ allow, and downloads such as the speech models. See [Data and privacy](security/
 
 **A command hangs. Can I give it some input?**
 No: what it reads from its input ends at once, so most that ask for some stop there. One that waits for a window or the
-network has no time limit unless you set one. Press **Stop** on its row. The limit is **Longest command** (Settings › When you're asked › More).
+network has no time limit unless you set one. Press **Stop** on its row. The limit is **Longest command** (Settings › When you're asked, under Rarely needed).
 See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Can an agent read `.env` at Full auto?**

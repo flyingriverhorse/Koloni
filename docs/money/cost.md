@@ -7,10 +7,10 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 
 - **Give models a tier**, so that easy jobs go to a fast model ([Tiers](../models/tiers.md)).
 - **Turn off Agents may use** for an expensive model you want to pick only by hand.
-- **Set limits**: a **Monthly budget** and **Stop the work on a message over this many tokens**
+- **Set limits**: a **Monthly budget** and **Tokens one message's work may take**
   (Settings › Limits and money), and dollar limits on an API key (its **Limits** tab).
 - **Keep few agents**: lower **Agents at the same time** and **Sub-agents per request**
-  (Settings › Limits and money › More limits).
+  (Settings › Limits and money).
 - **Press New topic for other work.** It starts fresh, and costs less.
 - **Switch off tools you do not use**, and give an MCP server only to the roles that need it. Every tool's description is
   sent at every model step.

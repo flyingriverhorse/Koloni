@@ -4,7 +4,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
 : A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`). You choose it in Settings › How
-  agents work, under **More**. Where it is paid per token, it is asked at most 3 times in one answer unless you change
+  agents work, under **Rarely needed**. Where it is paid per token, it is asked at most 3 times in one answer unless you change
   that there. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
@@ -29,8 +29,8 @@ KOLONİ's own words, as they appear on screen.
 **Background agent**
 : An agent the Orchestrator opened without waiting for it. It may work on after the answer that opened it has ended;
   its report then wakes a new answer. Its own **Stop** or **Stop everything** ends it; **Stop** on the answer does
-  not. So do the token limit for its message and two time limits in Settings › Limits and money: **Stuck after this many
-  minutes with no progress** and **A background agent runs at most (hours)**, 8 unless you change it.
+  not. So do the token limit for its message and two time limits in Settings › Limits and money:
+  **Stuck after** and **A background agent runs at most**, 8 unless you change it.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Bell**

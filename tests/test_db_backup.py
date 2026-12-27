@@ -3,6 +3,7 @@ goes wrong does not take every conversation, memory and setting with it. Only wh
 will run; the last few copies are kept. And a routine copy at the start, one a day, the last few
 kept, whatever the schema: a long-lived install has one between releases too."""
 
+import os
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
@@ -46,10 +47,14 @@ def test_only_the_last_copies_are_kept(tmp_path):
     backups = tmp_path / "backups"
     backups.mkdir()
     for n in range(BACKUPS_KEPT + 2):
-        (backups / f"koloni-0060-2026010{n}T000000.db").write_bytes(b"old")
+        (backups / f"koloni-0060-2026010{n + 1}T000000.db").write_bytes(b"old")
     (backups / "notes.txt").write_text("not ours")
+    mine = backups / "koloni-keep-20250101T000000.db"  # (the user's own, older than them all)
+    mine.write_text("not ours")
+    os.utime(mine, (0, 0))
     upgrade_db(db)
-    kept = sorted(p.name for p in backups.glob("koloni-*.db"))
+    assert mine.exists()
+    kept = sorted(p.name for p in backups.glob("koloni-*.db") if p != mine)
     assert len(kept) == BACKUPS_KEPT
     assert any(name.startswith("koloni-0066-") for name in kept)  # the new one stays
     assert (backups / "notes.txt").exists()

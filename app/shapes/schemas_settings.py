@@ -1,7 +1,9 @@
 """The app's settings (Settings in one place): How agents work - what a new chat starts with too -,
 When you're asked, Limits and money, Memory and web and Notifications - the same in every project
-and chat (`app.db.settings_models.AppSettings`)."""
+and chat (`app.db.settings_models.AppSettings`). And Your data: what KOLONİ keeps on disk, and its
+old backups' deletion (`app.api.health`)."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
@@ -233,3 +235,63 @@ GONES = (
     (SPAWN_ASK_GONE, SPAWN_ASK_GONE_SAID),
     (HIDE_SECRETS_GONE, HIDE_SECRETS_GONE_SAID),
 )
+
+
+class KeptCopyOut(BaseModel):
+    """A working copy kept on disk for the user's word: its card (Discard there is
+    `POST /api/merges/{merge_id}/reject`), its chat, the agent whose work it holds and when it
+    was kept - two of one chat told apart."""
+
+    merge_id: str
+    conversation_id: str
+    title: str
+    agent: str
+    kept_at: datetime
+
+
+class OldBackupsOut(BaseModel):
+    """What Delete old backups deletes: how many of KOLONİ's own copies of the database, their MB
+    and the largest one's; when the newest was made, which stays, and its MB; and the mark of this
+    list, which is sent back."""
+
+    count: int
+    mb: float
+    largest_mb: float
+    kept_at: datetime
+    kept_mb: float
+    mark: str
+
+
+class DeleteBackupsIn(BaseModel):
+    """The mark of the list the user was asked about: no file is ever named."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mark: str = Field(max_length=64)
+
+
+class BackupsDeletedOut(BaseModel):
+    """How it went: how many are gone, and how many could not be deleted (open in another program).
+    `refused`, and nothing was deleted: the list is not the one asked about, or the one that would
+    stay is no sound KOLONİ database."""
+
+    deleted: int = 0
+    left: int = 0
+    refused: Literal["changed", "not_sound"] | None = None
+
+
+class StorageOut(BaseModel):
+    """What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
+    backups (each migration's and update's, and the daily ones: counted apart from
+    `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
+    the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
+    and `kept_mb` what they take (of `copies_mb`). `old_backups`: None where there is no backup but
+    the newest."""
+
+    db_mb: float | None
+    backups_mb: float | None
+    copies_mb: float | None
+    logs_mb: float | None
+    kept: list[KeptCopyOut] = []
+    kept_mb: float | None = None
+    old_backups: OldBackupsOut | None = None

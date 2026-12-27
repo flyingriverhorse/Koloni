@@ -2198,6 +2198,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merges/discard-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard All
+         * @description Discard the kept copies the user was asked about (Settings › Your data), one after another,
+         *     each as its own Discard does. One that is at work, whose chat is, that holds what its card does
+         *     not show (each time: the user has not seen the card), or is refused, stays with why; the others
+         *     go on. One that is no kept copy any more is passed over.
+         */
+        post: operations["discard_all_api_merges_discard_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merges/{merge_id}/approve": {
         parameters: {
             query?: never;
@@ -4930,6 +4953,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storage/delete-old-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Old Backups
+         * @description Delete the database's old backups, all but the newest, for good: those the user was shown
+         *     (`body.mark`), or none.
+         */
+        post: operations["delete_old_backups_api_storage_delete_old_backups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stories/{story_id}": {
         parameters: {
             query?: never;
@@ -5870,6 +5914,26 @@ export interface components {
             story_id?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * BackupsDeletedOut
+         * @description How it went: how many are gone, and how many could not be deleted (open in another program).
+         *     `refused`, and nothing was deleted: the list is not the one asked about, or the one that would
+         *     stay is no sound KOLONİ database.
+         */
+        BackupsDeletedOut: {
+            /**
+             * Deleted
+             * @default 0
+             */
+            deleted: number;
+            /**
+             * Left
+             * @default 0
+             */
+            left: number;
+            /** Refused */
+            refused?: ("changed" | "not_sound") | null;
         };
         /**
          * BoardAgent
@@ -6910,6 +6974,14 @@ export interface components {
             rows: components["schemas"]["Decision"][];
         };
         /**
+         * DeleteBackupsIn
+         * @description The mark of the list the user was asked about: no file is ever named.
+         */
+        DeleteBackupsIn: {
+            /** Mark */
+            mark: string;
+        };
+        /**
          * DiagramPictureIn
          * @description The user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
          *     diagram at `path`, base64; it is written beside it, by its name.
@@ -6924,6 +6996,25 @@ export interface components {
             format: "png" | "svg";
             /** Path */
             path: string;
+        };
+        /**
+         * DiscardAllIn
+         * @description The kept copies the user was asked about, by their cards: no other is discarded.
+         */
+        DiscardAllIn: {
+            /** Merge Ids */
+            merge_ids: string[];
+        };
+        /**
+         * DiscardedAllOut
+         * @description How many kept copies are gone, and each that stays with why. One that was decided meanwhile
+         *     is neither.
+         */
+        DiscardedAllOut: {
+            /** Discarded */
+            discarded: number;
+            /** Left */
+            left: components["schemas"]["NotDiscardedOut"][];
         };
         /** DiscussionMemberOut */
         DiscussionMemberOut: {
@@ -9466,6 +9557,13 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** NotDiscardedOut */
+        NotDiscardedOut: {
+            /** Merge Id */
+            merge_id: string;
+            /** Why */
+            why: string;
+        };
         /**
          * NotedChangeIn
          * @description The user's own words for a decision they change (1 to 1000 characters).
@@ -9494,6 +9592,29 @@ export interface components {
             type: "auto" | "fusion";
             /** Why */
             why?: string | null;
+        };
+        /**
+         * OldBackupsOut
+         * @description What Delete old backups deletes: how many of KOLONİ's own copies of the database, their MB
+         *     and the largest one's; when the newest was made, which stays, and its MB; and the mark of this
+         *     list, which is sent back.
+         */
+        OldBackupsOut: {
+            /** Count */
+            count: number;
+            /**
+             * Kept At
+             * Format: date-time
+             */
+            kept_at: string;
+            /** Kept Mb */
+            kept_mb: number;
+            /** Largest Mb */
+            largest_mb: number;
+            /** Mark */
+            mark: string;
+            /** Mb */
+            mb: number;
         };
         /**
          * OpenIn
@@ -11211,7 +11332,8 @@ export interface components {
          *     backups (each migration's and update's, and the daily ones: counted apart from
          *     `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
          *     the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
-         *     and `kept_mb` what they take (of `copies_mb`).
+         *     and `kept_mb` what they take (of `copies_mb`). `old_backups`: None where there is no backup but
+         *     the newest.
          */
         StorageOut: {
             /** Backups Mb */
@@ -11229,6 +11351,7 @@ export interface components {
             kept_mb?: number | null;
             /** Logs Mb */
             logs_mb: number | null;
+            old_backups?: components["schemas"]["OldBackupsOut"] | null;
         };
         /** StoryIn */
         StoryIn: {
@@ -15520,6 +15643,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_all_api_merges_discard_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardAllIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardedAllOut"];
                 };
             };
             /** @description Validation Error */
@@ -20108,6 +20264,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorageOut"];
+                };
+            };
+        };
+    };
+    delete_old_backups_api_storage_delete_old_backups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBackupsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsDeletedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
