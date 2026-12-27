@@ -1,12 +1,11 @@
 // The Workspace beside the Canvas (0.2.4): a file from Source control's small window on a tab of its own, its changes
 // walked, its lines picked and asked about; the list with Find a file and Changed; all that changed with no file open;
-// a folder without git; a phone's width. (No stand-in raises a change that waits - see 42c -: its Approve and Reject
-// under What changed are `WhatChanged.test.tsx`'s.)
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+// a folder without git; a phone's width; a change that waits, decided there.
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
-import { middleTabs, openFreshConversation, repoProject } from './helpers'
+import { contrasts, middleTabs, openFreshConversation, repoProject } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -29,6 +28,7 @@ async function aChangedShop(page: Page) {
   writeFileSync(path.join(root, 'pay', 'rates.py'), 'RATE = 2\n')
   rmSync(path.join(root, 'gone.py'))
   await openFreshConversation(page, { root })
+  return root
 }
 
 test('a file from the small window opens on its tab at what changed; its changes are walked, the lines taken out shown, three picked by their numbers and asked about; × goes back', async ({
@@ -159,4 +159,35 @@ test('on a phone: the chat is the first tab, the list and what changed take turn
   await expect(tab(page, 'steps.py')).toBeInViewport()
   await expect(space.getByRole('heading', { name: 'steps.py' })).toBeInViewport()
   expect(await fits(page)).toBe(true)
+})
+
+test('a change that waits stands first under What changed and is decided there; every text stands out, light and dark', async ({
+  page,
+}) => {
+  const root = await aChangedShop(page)
+  // (The one way to a waiting change with no CLI: a file of yours saved into the project where agents read their orders.)
+  mkdirSync(path.join(root, '.claude'))
+  mkdirSync(path.join(root, 'docs'))
+  symlinkSync(path.join(root, '.claude'), path.join(root, 'docs', 'attachments'), 'junction')
+  const note = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from('Say yes.\n') })
+  await page.locator('.att-menu-box input[type=file]').setInputFiles([note('first.txt'), note('second.txt')])
+  await page.getByLabel(/Save these to the project too/).check()
+  await page.getByLabel('Message', { exact: true }).fill('keep this picture, 23')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await tab(page, /^Workspace/).click()
+  const space = spaceOf(page)
+  const top = space.locator('.what-file').first()
+  await expect(top).toContainText(/first\.txt.*waits for you/, { timeout: 20_000 })
+
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
+    await expect.poll(async () => (await space.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+  }
+
+  await top.getByRole('button', { name: 'Approve' }).click()
+  // (the next is asked once this one is decided)
+  await expect(top).toContainText(/second\.txt.*waits for you/, { timeout: 20_000 })
+  await top.getByRole('button', { name: 'Reject' }).click()
+  await expect(space.getByText('1 file waits')).toHaveCount(0)
+  expect(readdirSync(path.join(root, '.claude'))).toEqual([expect.stringMatching(/first\.txt$/)])
 })
