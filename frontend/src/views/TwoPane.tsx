@@ -56,8 +56,6 @@ interface Props {
   onFolder(key: string, open: boolean): void
   /** Above the tree, under its title. */
   head?: ReactNode
-  /** The files hidden at first, as in a narrow window, till the user shows them (Source Control's diff). */
-  folded?: boolean
   /** Small buttons at a file's row's end (the Workspace's Show in folder); `current`: the row the arrows are on. */
   rowTools?(file: TreeFile, current: boolean): ReactNode
   children: ReactNode
@@ -188,14 +186,13 @@ export function TwoPane({
   isOpen,
   onFolder,
   head,
-  folded = false,
   rowTools,
   children,
 }: Props) {
   const box = useWidth()
   const tree = useRef<HTMLDivElement>(null)
-  // (hidden at first in a narrow window, or where asked to be: `folded`)
-  const hiddenFirst = (box.width ?? Infinity) < NARROW || folded
+  // (hidden at first in a narrow window)
+  const hiddenFirst = (box.width ?? Infinity) < NARROW
   // Hidden or shown by the user; till then, as wide as the window allows.
   const [shown, setShown] = useState<boolean | null>(null)
   // The button pressed goes with what it hid or showed: the focus goes to the other one.

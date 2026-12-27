@@ -21,7 +21,7 @@ beforeAll(() => {
   resetLookingForTests() // (the page's words to the server: none of an earlier file's still on its way)
   // (Its defaults by name: voice.test.tsx reads the module anew over what a browser kept, and that is its first state then.)
   useVoice.setState({ ...useVoice.getInitialState(), ...DEFAULTS }, true)
-  // (the Source Control bar's own store: closed, no git read yet)
+  // (Source control's own store: closed, no git read yet)
   useScm.setState(useScm.getInitialState(), true)
   // (the app's settings, 0.1.11: not read yet)
   useSettings.setState(useSettings.getInitialState(), true)

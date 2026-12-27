@@ -303,7 +303,7 @@ test('the state’s panel holds Stop everything while nothing runs; held, Resume
     expect((await page.request.post('/api/hold/resume', { headers: OWN })).ok()).toBe(true)
   }
 
-  // Changes: today's Source Control bar, under the canvas's row; its count is in its name.
+  // Changes: Source control's small window, under the canvas's row; its count is in its name.
   await page.setViewportSize({ width: 1440, height: 900 })
   const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
   await expect(page.locator('.canvas-branch')).toHaveText('main')

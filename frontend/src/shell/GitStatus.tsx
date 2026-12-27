@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { api } from '../api/client'
 import type { GitStatus as Git } from '../api/types'
 import { BranchPicker } from '../git/BranchPicker'
-import { forget, movedKey, take, useGit, useScm } from '../git/scm'
+import { forget, movedKey, showPage, take, useGit, useScm } from '../git/scm'
 import { useApp } from '../state/store'
 import { gitLabel, worktreesOf } from './gitMap'
 
@@ -25,8 +25,8 @@ export function BranchButton({ projectId }: { projectId: string }) {
 
 /**
  * The one read of the project's git (slice 70), with git only; it draws nothing itself: the Changes button, the picker and
- * the bar's sections on where the work is show what it read (`useScm`). Read again at each turn's end, as a picker or one of
- * those sections opens (and every few seconds while a picker is open, the page in sight), and after a click in the bar.
+ * Source control's Branches show what it read (`useScm`). Read again at each turn's end, as a picker or the branches open
+ * (and every few seconds while a picker is open, the page in sight), and after a press in Source control.
  */
 export function GitStatus({ projectId }: { projectId: string }) {
   // B-186: read again at a turn's end and as what reaches the project moves after it - a take in, an Undo, a commit.
@@ -43,8 +43,8 @@ export function GitStatus({ projectId }: { projectId: string }) {
       const scm = useScm.getState()
       // What is open keeps what it shows through a read with no answer (git slower than its 5 s on a big repository,
       // the server not reached): only where nothing was read yet, or nothing of it is open, is there no git.
-      // shortcut: a project that stops being a repository while its bar is open shows its last git until it is closed.
-      if (seen || !(scm.watching > 0 || scm.open) || scm.gitOf !== projectId) take(projectId, seen)
+      // shortcut: a project that stops being a repository while Source control is open shows its last git until it is closed.
+      if (seen || !(scm.watching > 0 || scm.open || scm.page) || scm.gitOf !== projectId) take(projectId, seen)
       // While a picker is open, a few seconds after each answer: a turn's agents move on, and an answer read just
       // before they did would stay (the 70 e2e under load). Not while the page is out of sight: the next look waits.
       // (the next read only once this one is in: a slow one is never cut short by it)
@@ -64,14 +64,13 @@ export function GitStatus({ projectId }: { projectId: string }) {
       clearTimeout(again)
     }
   }, [projectId, moved, asked])
-  // "Show git" in the chat: the bar opens, where the work is, with the focus in it (open already, too); git is read
+  // "Show git" in the chat: the full page opens, on Branches - where the work is -, with the focus in it; git is read
   // again for it.
   const took = useRef(shown)
   useEffect(() => {
     if (shown === took.current) return
     took.current = shown
-    useScm.setState({ focusAsked: true })
-    useScm.getState().setOpen(true)
+    showPage('branches')
     useScm.getState().readAgain()
   }, [shown])
   useEffect(() => forget, [])

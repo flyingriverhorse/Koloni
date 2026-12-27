@@ -3142,59 +3142,6 @@ fieldset.choice > label .choice-note {
   text-overflow: ellipsis;
 }
 
-.git-branches {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Each piece of work a box: what it is and how it stands in words, a line under it, its buttons at the right. */
-.git-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.git-what {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.git-what b {
-  font-weight: var(--weight-strong);
-}
-
-.git-what small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-/* How it stands, in words: the colour only adds to them. */
-.git-state {
-  font-size: var(--text-note);
-  font-weight: var(--weight-strong);
-}
-
-.git-state-ok {
-  color: var(--ok);
-}
-
-.git-state-wait {
-  color: var(--warn);
-}
-
-.git-state-q {
-  color: var(--muted);
-}
-
 .git-note {
   margin: 4px 0 0;
   font-size: var(--text-note);

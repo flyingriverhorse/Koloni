@@ -5,7 +5,7 @@ import { ApiError, api } from '../api/client'
 import type { GitStatus as Git, Merge } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { useApp } from '../state/store'
-import { agent, conversation, convState, fileChange, run } from '../test-fixtures'
+import { agent, conversation, convState, fileChange, gitState, run } from '../test-fixtures'
 import { MergeCard } from '../changes/MergeCard'
 import { useScm } from '../git/scm'
 import { SourceControl } from '../git/SourceControl'
@@ -16,7 +16,7 @@ afterEach(() => {
   cleanup()
   vi.useRealTimers()
   vi.restoreAllMocks()
-  useScm.setState({ open: false, focusAsked: false })
+  useScm.setState({ open: false, page: null, branch: null, git: null, gitOf: null })
 })
 
 /** The page's read of git, and the project panel's branch button, which shows it. */
@@ -203,14 +203,9 @@ test('other branches are compared with the project’s, and what an agent said i
     null,
   )
   expect(rows.map(r => [r.section, r.what, r.state, r.small])).toEqual([
-    [
-      'branches',
-      'Codex said it made the branch fix-login',
-      'not joined',
-      'in its own folder C:\\w\\fix · 3 commits ahead of main · said by Codex: goes into main',
-    ],
-    ['branches', 'Branch docs', 'joined ✓', 'already in main · d0c5 docs'],
-    ['branches', 'Remote branch spike', 'not joined', '1 commit ahead of main · 1 behind · nobody said where it goes'],
+    ['branches', 'fix-login', '', 'Codex said it made it · said to go into main · open in its own folder C:\\w\\fix'],
+    ['branches', 'docs', 'all in main', ''],
+    ['branches', 'spike', '', ''],
     ['said', 'Coder said it made the branch gone', 'not seen in git', 'tried'],
   ])
 })
@@ -312,12 +307,17 @@ test('the open picker reads git again a few seconds after each answer - not whil
   read.mockRestore()
 })
 
-test('a section of where the work is reads git again as it opens - and no more while it stays open', async () => {
+test('Branches reads git again as it opens - and no more while it stays open', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const read = vi
     .spyOn(api, 'get')
     .mockImplementation(
-      async (path: string) => (path.endsWith('/git') ? git({ branches: [branch('feature')] }) : null) as never,
+      async (path: string) =>
+        (path.endsWith('/git')
+          ? git({ branches: [branch('feature')] })
+          : path.endsWith('/state')
+            ? gitState()
+            : []) as never,
     )
   const reads = () => read.mock.calls.filter(([path]) => String(path).endsWith('/git')).length
   useApp.setState({ conv: null })
@@ -328,12 +328,12 @@ test('a section of where the work is reads git again as it opens - and no more w
       <SourceControl projectId="p" />
     </>,
   )
-  const others = await screen.findByRole('group', { name: 'Branches' })
+  const open = await screen.findByRole('button', { name: 'Branches' })
   await act(() => vi.advanceTimersByTimeAsync(500))
   const before = reads()
-  act(() => (others.querySelector('summary') as HTMLElement).click())
+  act(() => open.click())
   await waitFor(() => expect(reads()).toBe(before + 1))
-  expect(others).toHaveAttribute('open')
+  expect(screen.getByRole('button', { name: /^feature/ })).toBeInTheDocument()
   await act(() => vi.advanceTimersByTimeAsync(10_000))
   expect(reads()).toBe(before + 1)
   read.mockRestore()
@@ -347,10 +347,10 @@ test('what is open keeps what it shows through a read with no answer; with nothi
   await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
   expect(screen.queryByRole('button', { name: /^Branch: / })).toBeNull()
   expect(useScm.getState().git).toBeNull()
-  // Show git, in the chat: the Source Control bar opens, and git is read again for it.
+  // Show git, in the chat: Source control's page opens, on Branches, and git is read again for it.
   act(() => useApp.setState({ gitAsked: useApp.getState().gitAsked + 1 }))
   const button = await screen.findByRole('button', { name: /^Branch: main/ })
-  expect(useScm.getState().open).toBe(true)
+  expect(useScm.getState().page).toBe('branches')
   expect(read).toHaveBeenCalledTimes(2)
   act(() => button.click())
   const picker = await screen.findByRole('dialog', PICKER)
@@ -361,7 +361,7 @@ test('what is open keeps what it shows through a read with no answer; with nothi
   expect(read).toHaveBeenCalledTimes(5)
   expect(picker).toBeInTheDocument()
   expect(useApp.getState().gitBranch).toBe('main')
-  // The picker closed, the bar still open: its strip and sections keep what was read too.
+  // The picker closed, the page still open: it keeps what was read too.
   act(() => button.click())
   await act(() => vi.advanceTimersByTimeAsync(3500)) // (the one already asked for)
   const before = read.mock.calls.length
@@ -371,7 +371,7 @@ test('what is open keeps what it shows through a read with no answer; with nothi
   await act(() => vi.advanceTimersByTimeAsync(50))
   expect(useScm.getState().git?.branch).toBe('main')
   // Nothing open: no answer, no git.
-  act(() => useScm.getState().setOpen(false))
+  act(() => useScm.setState({ page: null }))
   act(() => useScm.getState().readAgain())
   await waitFor(() => expect(useScm.getState().git).toBeNull())
   expect(screen.queryByRole('button', { name: /^Branch: / })).toBeNull()
@@ -494,7 +494,7 @@ test('the branch picker: New branch and the local branches, the one the project 
   // (one open in another worktree: git switches to it only there)
   expect(side).toHaveAttribute('aria-disabled', 'true')
   expect(side).toHaveAttribute('title', 'open in its own folder C:/w/side: git switches to it only there')
-  // Nothing else is in it: no button, no other list - the old map's rows are in the Source Control bar.
+  // Nothing else is in it: no button, no other list - the old map's rows are on Source control's Branches.
   expect(within(picker).queryAllByRole('button')).toEqual([])
   expect(screen.queryByText('Where the work is')).toBeNull()
   await userEvent.click(side)
@@ -664,11 +664,11 @@ test('K-dal-takim D2: a koloni/ branch says the agents working on it', () => {
     ],
   })
   const rows = gitRows(git({ branches: [branch('koloni/login'), branch('fix-login')] }), state)
-  expect(rows.find(r => r.key === 'b:refs/heads/koloni/login')?.what).toBe('Branch koloni/login · agents Coder, Tester')
-  expect(rows.find(r => r.key === 'b:refs/heads/fix-login')?.what).toBe('Branch fix-login')
+  expect(rows.find(r => r.key === 'b:refs/heads/koloni/login')?.small).toBe('agents on it: Coder, Tester')
+  expect(rows.find(r => r.key === 'b:refs/heads/fix-login')?.small).toBe('')
 })
 
-test('where the work is, in the Source Control bar: the agents’ copies of this chat, the other branches and what was said - folded with a count and a line, each in words once opened', async () => {
+test('where the work is, on the page’s Branches: yours, the agents’ copies of this chat, the remote’s and what was said - switched to, or why not', async () => {
   const said = {
     agent: 'Coder',
     branch: 'gone',
@@ -684,27 +684,18 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
     branch('origin/feature', { ref: 'refs/remotes/origin/feature', remote: true }),
     branch('side', { worktree: 'C:/w/side' }),
   ]
-  // (the top bar's read of git, and the bar's own: a repository with nothing changed)
+  // (the top bar's read of git, and the page's own: a repository with nothing changed)
   const top = { now: git({ branches, reports: [said], current: branch('main', { ahead: 0 }) }) }
-  const own = {
-    branch: 'main',
-    detached: false,
-    upstream: null,
-    ahead: null,
-    behind: null,
-    stashes: 0,
-    staged: [],
-    changed: [],
-    untracked: [],
-    conflicted: [],
-    under_way: null,
-    identity: { name: 'The User', email: 'user@example.com' },
-    busy: null,
-    discards: [],
-  }
   const read = vi
     .spyOn(api, 'get')
-    .mockImplementation(async (path: string) => (path.endsWith('/git/state') ? own : top.now) as never)
+    .mockImplementation(
+      async (path: string) =>
+        (path.endsWith('/git/state')
+          ? gitState({ branch: 'main', remote: null })
+          : path.endsWith('/git')
+            ? top.now
+            : []) as never,
+    )
   const post = vi
     .spyOn(api, 'post')
     .mockRejectedValueOnce(new ApiError(409, 'Coder started meanwhile', 'Coder started meanwhile'))
@@ -718,74 +709,45 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
       merges: [merge('pending')],
     }),
   })
-  useScm.setState({ open: true })
+  useScm.setState({ page: 'branches' })
   render(
     <>
       <GitOf projectId="p" />
       <SourceControl projectId="p" />
     </>,
   )
-  const bar = await screen.findByRole('complementary', { name: 'Source control' })
-  const section = (name: string) => within(bar).getByRole('group', { name })
-  const fold = (name: string) => section(name).querySelector('summary') as HTMLElement
-  // Folded until asked for: each its name, its count, and a line of what is in it.
-  await within(bar).findByRole('group', { name: 'Branches' })
-  expect(
-    ['Agents’ copies', 'Branches', 'Said, not seen in git'].map(name => [
-      section(name).hasAttribute('open'),
-      fold(name).textContent,
-    ]),
-  ).toEqual([
-    [false, 'Agents’ copies1Docs writer · finished, waits for you'],
-    [false, 'Branches3feature · origin/feature · side'],
-    [false, 'Said, not seen in git1Coder said it made the branch gone'],
-  ])
-  expect(screen.queryByText('Where the work is')).toBeNull()
-  expect(bar.querySelector('.git-dot, .git-legend')).toBeNull()
-  // (Take in… is on the copy's card, in the agent's window)
-  await userEvent.click(fold('Agents’ copies'))
-  expect(section('Agents’ copies')).toHaveTextContent('Docs writer · finished, waits for you')
-  await userEvent.click(within(bar).getByRole('button', { name: 'Take in…' }))
-  expect(useApp.getState().selectedNodeId).toBe('agent:docs')
-  // K-dallar: a branch is looked at read only, a local one switched to.
-  const others = section('Branches')
-  const asked = read.mock.calls.length
-  await userEvent.click(fold('Branches'))
-  // (git is read again as a section opens)
-  await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(asked))
-  expect(others).toHaveTextContent('Branch feature · not joined1 commit ahead of main')
-  expect(within(others).getAllByRole('button', { name: 'Look' })).toHaveLength(3)
-  // (a remote's branch: Look only; one open in another worktree: git switches to it only there)
-  const switches = within(others).getAllByRole('button', { name: 'Switch to' })
-  expect(switches).toHaveLength(2)
-  expect(switches[1]).toBeDisabled()
-  expect(switches[1]).toHaveAttribute('title', 'open in its own folder C:/w/side: git switches to it only there')
-  await userEvent.click(within(others).getAllByRole('button', { name: 'Look' })[0])
-  expect(useApp.getState().filesRef).toBe('refs/heads/feature')
-  // A switch the server refuses says why where it was clicked; one it makes is the top bar's branch too.
-  await userEvent.click(switches[0])
-  expect(await within(others).findByRole('alert')).toHaveTextContent('Coder started meanwhile')
+  const card = (name: string) => within(screen.getByRole('region', { name }))
+  await screen.findByRole('region', { name: 'Your branches' })
+  expect(card('Agents’ copies').getByText('Docs writer')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Agents’ copies' })).toHaveTextContent('finished, waits for you')
+  expect(screen.getByRole('region', { name: 'Said, not seen in git' })).toHaveTextContent(
+    'Coder said it made the branch gone',
+  )
+  // A remote's branch is looked at, read only: it is no local one to switch to.
+  await userEvent.click(card('On a remote').getByRole('button', { name: /^origin\/feature/ }))
+  expect(card('The chosen branch').queryByRole('button', { name: 'Switch to it' })).toBeNull()
+  await userEvent.click(card('The chosen branch').getByRole('button', { name: 'Look at its files' }))
+  expect(useApp.getState().filesRef).toBe('refs/remotes/origin/feature')
+  // A switch the server refuses says why where it was pressed; one it makes is the top bar's branch too.
+  await userEvent.click(card('Your branches').getByRole('button', { name: /^feature/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Switch to it' }))
+  expect(await card('The chosen branch').findByRole('alert')).toHaveTextContent('Coder started meanwhile')
   const ownReads = () => read.mock.calls.filter(([path]) => String(path).endsWith('/git/state')).length
   const before = ownReads()
-  await userEvent.click(within(others).getAllByRole('button', { name: 'Switch to' })[0])
+  await userEvent.click(screen.getByRole('button', { name: 'Switch to it' }))
   expect(post).toHaveBeenLastCalledWith('/projects/p/git/switch', { name: 'feature', new: false })
   expect(await screen.findByRole('button', { name: 'Branch: feature' })).toBeInTheDocument()
   expect(useApp.getState().gitBranch).toBe('feature')
-  // (on another branch the bar's own lists are others: read again)
+  // (on another branch the page's own lists are others: read again)
   await waitFor(() => expect(ownReads()).toBeGreaterThan(before))
-  expect(within(others).queryByRole('alert')).toBeNull()
-  // Not while something holds the project: said in the section, and on its button.
+  // Not while something holds the project: said on its card, and on its button.
   const why = 'Coder is at work — wait for the answer to end'
   top.now = git({ branch: 'feature', branches: [branch('main')], switch_blocked: why })
   act(() => useScm.getState().readAgain())
-  expect(await within(others).findByText(`Can't switch branches now: ${why}.`)).toBeInTheDocument()
-  expect(within(others).getByRole('button', { name: 'Switch to' })).toBeDisabled()
-  expect(within(others).getByRole('button', { name: 'Switch to' })).toHaveAttribute('title', why)
-  // ⋯'s Open the Workspace (it was See changes, beside the bar's branch): the Workspace, on the project.
-  await userEvent.click(within(bar).getByRole('button', { name: 'Git commands' }))
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Open the Workspace' }))
-  expect(useApp.getState().filesOpen).toBe(true)
-  expect(useApp.getState().filesRef).toBeNull()
+  await userEvent.click(await card('Your branches').findByRole('button', { name: /^main/ }))
+  expect(await screen.findByText(`To switch: ${why}.`)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Switch to it' })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('button', { name: 'Switch to it' })).toHaveAttribute('title', `${why}.`)
   read.mockRestore()
   post.mockRestore()
 })
@@ -831,7 +793,7 @@ test('the picker says, with its field, that no branch matches what is typed, and
   expect(field).toHaveAccessibleDescription('No branch matches.')
 })
 
-test('another project’s git is not shown under this one until this one’s is read: no strip, no branch, no bar', () => {
+test('another project’s git is not shown under this one until this one’s is read: no branch, no count, no file', () => {
   vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}) as never)
   useApp.setState({ conv: null })
   useScm.setState({ open: true, git: git(), gitOf: 'A' })
@@ -842,30 +804,23 @@ test('another project’s git is not shown under this one until this one’s is 
     </>,
   )
   expect(screen.queryByRole('button', { name: /^Branch: / })).toBeNull()
-  expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
-  expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
-  expect(screen.queryByRole('group')).toBeNull()
+  expect(screen.getByRole('complementary', { name: 'Source control' })).toHaveTextContent('Reading git…')
+  expect(screen.queryByRole('listitem')).toBeNull()
 })
 
-test('Show git takes the focus to the bar’s heading - as it opens, and when it was open already', async () => {
+test('Show git opens the page on Branches, with the focus on its heading', async () => {
   vi.spyOn(api, 'get').mockImplementation(async (path: string) => (path.endsWith('/git') ? git() : null) as never)
   useApp.setState({ conv: null })
   render(
     <>
-      <button type="button">elsewhere</button>
       <GitOf projectId="p" />
       <SourceControl projectId="p" />
     </>,
   )
   await screen.findByRole('button', { name: /^Branch: main/ })
-  const showGit = () => act(() => useApp.getState().showGit())
-  showGit()
-  const heading = await screen.findByRole('heading', { name: 'Source control' })
-  await waitFor(() => expect(heading).toHaveFocus())
-  screen.getByRole('button', { name: 'elsewhere' }).focus()
-  showGit()
-  await waitFor(() => expect(heading).toHaveFocus())
-  expect(useScm.getState().focusAsked).toBe(false)
+  act(() => useApp.getState().showGit())
+  expect(await screen.findByRole('heading', { name: 'Source control' })).toHaveFocus()
+  expect(useScm.getState().page).toBe('branches')
 })
 
 test('New branch says where the branch is made; open, Create waits for a name', async () => {

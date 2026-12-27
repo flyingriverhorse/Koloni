@@ -62,6 +62,7 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "branch": "main",
         "detached": False,
         "born": True,
+        "head": run(repo, "rev-parse", "HEAD"),
         "upstream": None,
         "ahead": None,
         "behind": None,
@@ -71,8 +72,12 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "untracked": [],
         "conflicted": [],
         "under_way": None,
+        "merge_message": None,
         "identity": {"name": "The User", "email": "user@example.com"},
         "remotes": False,
+        "remote": None,
+        "pulls_from": None,
+        "upstream_here": False,
         "there": None,
     }
 
@@ -83,6 +88,97 @@ def test_a_repository_has_a_remote_once_git_lists_one(repo, tmp_path):
     assert git.state(repo)["remotes"] is False
     run(repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
     assert git.state(repo)["remotes"] is True
+
+
+@pytest.mark.parametrize(
+    ("name", "address", "called"),
+    [
+        ("origin", "https://github.com/someone/thing.git", "GitHub"),
+        ("origin", "git@github.com:someone/thing.git", "GitHub"),
+        ("origin", "https://evilgithub.com/someone/thing.git", "origin"),
+        ("work", "ssh://git@example.com/github.com/thing.git", "work"),
+    ],
+)
+def test_the_remote_is_called_github_only_where_its_address_is_github_s(
+    repo, name, address, called
+):
+    run(repo, "remote", "add", name, address)
+    assert git.state(repo)["remote"] == called
+
+
+def test_the_remote_named_is_the_one_the_branch_follows(repo, origin):
+    """Two remotes, the branch on the one that is not origin: that one is named (a remote's name
+    may hold a slash)."""
+    run(repo, "remote", "set-url", "origin", "https://github.com/someone/thing.git")
+    assert git.state(repo)["remote"] == "GitHub"
+    run(repo, "remote", "add", "team/shared", str(origin))
+    run(repo, "push", "-q", "-u", "team/shared", "main")
+    assert git.state(repo)["remote"] == "team/shared"
+
+
+def test_the_remote_is_called_by_where_a_push_goes(repo):
+    run(repo, "remote", "add", "origin", "https://github.com/someone/thing.git")
+    run(
+        repo,
+        "remote",
+        "set-url",
+        "--push",
+        "origin",
+        "https://user:hunter2@elsewhere.test/thing.git",
+    )
+    seen = git.state(repo)
+    assert seen["remote"] == "origin"
+    assert "hunter2" not in str(seen) and "elsewhere.test" not in str(seen)
+    run(repo, "remote", "set-url", "--push", "origin", "git@github.com:someone/thing.git")
+    assert git.state(repo)["remote"] == "GitHub"
+    # (two addresses, one of them elsewhere: not GitHub's alone)
+    run(repo, "remote", "set-url", "--add", "--push", "origin", "https://example.com/thing.git")
+    assert git.state(repo)["remote"] == "origin"
+
+
+def test_a_branch_that_follows_one_of_this_repository_is_on_no_remote(repo, origin):
+    run(repo, "switch", "-q", "-c", "side", "--track", "main")
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["remote"], seen["upstream_here"]) == ("main", None, True)
+    assert (seen["remotes"], seen["ahead"]) == (True, 0)
+
+
+def test_a_local_branch_called_as_a_remote_s_is_none_of_the_remote(repo, origin):
+    run(repo, "branch", "origin/x")
+    run(repo, "switch", "-q", "-c", "side", "main")
+    run(repo, "branch", "--set-upstream-to=refs/heads/origin/x")
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["remote"], seen["upstream_here"]) == ("origin/x", None, True)
+
+
+@pytest.mark.parametrize("key", ["remote.pushDefault", "branch.main.pushRemote"])
+def test_the_remote_set_for_pushes_is_the_one_named_as_a_push_goes_to_it(repo, origin, key):
+    run(repo, "remote", "add", "fork", "https://github.com/me/thing.git")
+    run(repo, "config", key, "fork")
+    seen = git.state(repo)
+    assert (seen["remote"], seen["pulls_from"]) == ("fork", "origin")
+    assert git.target(repo)["remote"] == "fork"
+    # (set to the one it follows: no other; to an address: that is shown to nobody)
+    run(repo, "config", key, "origin")
+    seen = git.state(repo)
+    assert (seen["remote"], seen["pulls_from"]) == ("origin", None)
+    run(repo, "config", key, "https://user:hunter2@elsewhere.test/thing.git")
+    assert "hunter2" not in str(git.state(repo))
+
+
+def test_a_remote_s_name_that_is_not_read_in_time_takes_nothing_else_with_it(
+    repo, origin, monkeypatch
+):
+    said = git._said
+
+    def spent(*args, **more):
+        if "get-url" in args:
+            raise git.Refused("git did not answer")
+        return said(*args, **more)
+
+    monkeypatch.setattr(git, "_said", spent)
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["remote"], seen["upstream_here"]) == ("origin/main", None, False)
 
 
 def test_each_change_is_in_the_list_it_belongs_to_and_one_staged_then_changed_is_in_both(repo):
@@ -160,6 +256,11 @@ def test_a_merge_that_met_a_conflict_is_under_way_and_its_file_is_conflicted(rep
     seen = git.state(repo)
     assert (seen["under_way"], paths(seen["conflicted"])) == ("a merge", [("a.txt", "U")])
     assert (seen["staged"], seen["changed"]) == ([], [])
+    # git's own message for it, without the comment that lists the files
+    # (some gits say "into main" too)
+    ready = (repo / ".git" / "MERGE_MSG").read_text()
+    assert "a.txt" in ready and ready.startswith("Merge branch 'other'")
+    assert seen["merge_message"] == ready.splitlines()[0]
 
 
 def test_a_folder_that_is_no_repository_shows_none(tmp_path):
@@ -937,13 +1038,22 @@ def test_an_amend_changes_the_last_commit_while_it_is_on_no_remote(repo, origin)
     git.commit_own(repo, "frist")
     (repo / "new.txt").write_bytes(b"forgotten\n")
     git.stage(repo, ["new.txt"])
-    git.commit_own(repo, "first", amend=True)
+    git.commit_own(repo, "first", amend=run(repo, "rev-parse", "--short", "HEAD"))
     assert run(repo, "log", "-1", "--format=%s") == "first"
     assert run(repo, "show", "--name-only", "--format=", "HEAD").split() == ["a.txt", "new.txt"]
     assert run(repo, "rev-list", "--count", "HEAD") == "2"
     run(repo, "push", "-q", "origin", "main")
-    assert refused(git.commit_own, repo, "rewritten", amend=True) == git.AMEND_PUSHED
+    last = run(repo, "rev-parse", "HEAD")
+    assert refused(git.commit_own, repo, "rewritten", amend=last) == git.AMEND_PUSHED
     assert run(repo, "log", "-1", "--format=%s") == "first"
+
+
+def test_an_amend_is_of_the_commit_the_user_was_shown_not_of_one_that_came_since(repo):
+    shown = run(repo, "rev-parse", "--short", "HEAD")
+    run(repo, "commit", "-q", "--allow-empty", "-m", "from outside")
+    newer = run(repo, "rev-parse", "HEAD")
+    assert "“from outside”" in refused(git.commit_own, repo, "mine", amend=shown)
+    assert run(repo, "rev-parse", "HEAD") == newer
 
 
 def test_a_commit_is_refused_while_a_rebase_is_under_way(repo):

@@ -68,6 +68,10 @@ class Unfinished(Refused):
     """...a merge git began and left open: conflicts to settle, then a commit (`pull`)."""
 
 
+class Moved(Refused):
+    """...for a push of another commit than the one the user was shown (`push`)."""
+
+
 class NotCommitted(Refused):
     """...for changes a worktree holds that are not committed (`merge_in`)."""
 
@@ -576,6 +580,7 @@ from app.git.control import (  # noqa: E402, F401
     _NOT_IN_A_NAME,
     A_MERGE,
     A_MERGE_COMMIT,
+    A_NEWER_ONE,
     AMEND_PUSHED,
     BECAME_A_FOLDER,
     CHANGED_SINCE,
@@ -586,6 +591,8 @@ from app.git.control import (  # noqa: E402, F401
     FILTERS_LOOKED,
     FIRST_COMMIT,
     IDENTITY_CHARS,
+    MARKS_LOOKED,
+    MESSAGE_CHARS,
     NO_ANSWER_HERE,
     NO_COMMIT,
     NO_IDENTITY,
@@ -617,6 +624,7 @@ from app.git.control import (  # noqa: E402, F401
     _kind,
     _listed_in,
     _may_commit,
+    _merge_message,
     _only_those,
     _parsed,
     _pushed,
@@ -642,6 +650,7 @@ from app.git.control import (  # noqa: E402, F401
     stage,
     staging_filters,
     state,
+    still_marked,
     thrown,
     undo_commit,
     unstage,
@@ -963,22 +972,28 @@ from app.git.sync import (  # noqa: E402, F401
     NO_UPSTREAM,
     NOT_TRACKED,
     NOTHING_TO_TRACK,
+    ON_GITHUB,
     PROTECTED,
     SYNC_SECONDS,
+    WAS_MOVED,
+    _at,
     _default,
-    _followed,
+    _goes,
     _head_branch,
     _home,
     _home_of,
     _open_there,
     _ran,
-    _setting,
+    _remote_names,
     _there,
+    _ways,
     fetch,
     give_up_merge,
+    outgoing,
     pull,
     push,
     target,
     there,
     track,
+    without_login,
 )

@@ -52,7 +52,9 @@ export function useConfirm() {
             className="btn btn-primary"
             autoFocus={!asked.safe}
             disabled={off}
-            onClick={() => {
+            onClick={event => {
+              // (the second half of the double click that asked is no answer: the box may open under it)
+              if (event.detail > 1) return
               setAsked(null)
               ;(onYes ?? asked.onYes)?.()
             }}

@@ -1,24 +1,29 @@
-/* Source Control (0.1.11): the project's repository in a bar at the right of the canvas, under its row, whose Changes button
-   opens it (theme/bar.css). */
+/* Source control, in two places that are never open at once: the small window beside the canvas, under its row, whose
+   Changes button opens it (theme/bar.css), and the full page over the canvas. */
 
-:root {
-  --scm-size: 400px;
+.scm-place {
+  display: contents;
 }
+
+.scm-place[hidden] {
+  display: none;
+}
+
+/* --- the small window ----------------------------------------------------------------------- */
 
 .scm {
   flex: none;
   display: flex;
   flex-direction: column;
-  width: var(--scm-size);
+  width: 372px;
   max-width: 100%;
   min-height: 0;
-  background: var(--panel);
+  background: var(--surface);
   border-left: 1px solid var(--border);
 }
 
-/* In a narrow window it lies over the page, as the inspector does. (The bar's
-   buttons that open the inspector or the Workspace close it below this width: SourceControl.tsx's OVER_THE_PAGE - keep
-   the two in step.) */
+/* In a narrow window it lies over the canvas, as the inspector does. (What it opens on the canvas closes it below this
+   width: scm.ts's OVER_THE_PAGE - keep the two in step.) */
 @media (max-width: 1199px) {
   .scm {
     position: absolute;
@@ -30,30 +35,26 @@
   }
 }
 
-/* (The bar's place in the row of the page: none of its own; and on another page the bar is kept, not shown.) */
-.scm-place {
-  display: contents;
-}
-
-.scm-place[hidden] {
-  display: none;
+@media (max-width: 800px) {
+  .scm {
+    left: 0;
+    width: auto;
+    border-left: 0;
+  }
 }
 
 .scm-head {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px 6px 4px 14px;
-  border-bottom: 1px solid var(--border);
+  gap: 6px;
+  padding: 10px 10px 8px 16px;
 }
 
-.scm-head .kicker {
-  margin: 0;
-}
-
-.scm-fill {
-  flex: 1;
+.scm-head h2 {
+  margin-right: auto;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
 }
 
 .scm-body {
@@ -62,106 +63,337 @@
   flex-direction: column;
   gap: 10px;
   min-height: 0;
-  padding: 10px 14px 16px;
+  padding: 2px 16px 14px;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
+
+.scm-foot {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.scm-foot button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.scm-foot button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* --- what both places have ------------------------------------------------------------------ */
 
 .scm-branch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  font-weight: var(--weight-title);
 }
 
-/* The branch, which opens the picker: a long name is cut short. */
-.scm-pick {
-  flex: 0 1 auto;
-  min-width: 0;
+.scm-branch > svg {
+  flex: none;
+}
+
+.scm-branch > span {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: var(--weight-strong);
 }
 
-.scm-pick[aria-expanded='true'] {
+.scm-branch[aria-expanded='true'] {
   border-color: var(--accent);
 }
 
-.scm-branch .muted,
+.scm-body > .scm-branch {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 7px 11px;
+}
+
+.scm-body > .scm-branch > svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+.scm-state,
+.scm-note,
+.scm-why {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.scm-why,
 .scm-note {
-  font-size: var(--text-meta);
+  font-size: var(--text-note);
 }
 
-.scm-note {
-  margin: 0;
+/* A button that cannot be pressed now: quiet, its reason in its title; it keeps the focus (Act.tsx). */
+.scm-place [data-off] {
+  color: var(--muted);
+  cursor: default;
 }
 
-/* The head's Ask Orchestrator: a small pill, as the draft has it. */
-.scm-ask {
-  margin-right: 4px;
-  padding: 2px 9px;
-  border-radius: 12px;
-  color: var(--accent);
-  font-size: var(--text-meta);
+.scm-place .btn[data-off] {
+  border-color: var(--border);
 }
 
-/* The message, and ✎ at its right: the Orchestrator writes it, from the staged diff. */
-.scm-message {
-  position: relative;
+.scm-place .btn[data-off]:hover {
+  background: transparent;
+}
+
+/* The one big button, filled. */
+.scm-place .scm-main {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+  font-weight: var(--weight-title);
+}
+
+.scm-place .scm-main:hover:not(:disabled, [data-off]) {
+  background: color-mix(in srgb, var(--accent-fill) 88%, var(--text));
+}
+
+.scm-place .scm-main[data-off],
+.scm-place .scm-main:disabled {
+  border-color: var(--border);
+  background: var(--accent-soft);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.scm-commit,
+.scm-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .scm-message textarea {
-  width: 100%;
-  padding-right: 34px;
+  display: block;
+  min-height: 66px;
+  border-color: var(--border-strong);
+  resize: vertical;
 }
 
 .scm-message textarea::placeholder {
   color: var(--muted);
 }
 
-.scm-pen {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 26px;
-  height: 26px;
+.scm-message .scm-why {
+  margin-top: 4px;
+  color: var(--warn);
 }
 
-/* The one main button under the message box - Commit, Sync Changes or Publish branch - filled in the accent, and ▾
-   joined to its right: the same control. */
 .scm-go {
   display: flex;
+  gap: 8px;
 }
 
-.scm-fill-btn {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--surface);
+.scm-go .btn {
+  padding: 8px 12px;
 }
 
-.scm-fill-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--text));
-}
-
-.scm-go > .scm-fill-btn:first-child {
+.scm-go > .scm-main {
   flex: 1;
   min-width: 0;
+  white-space: normal;
+}
+
+.scm-write {
+  align-self: flex-start;
+}
+
+.scm-identity label {
+  display: grid;
+  gap: 3px;
+  font-size: var(--text-note);
+}
+
+.scm-identity .btn {
+  align-self: flex-start;
+}
+
+/* What is to be known now: an agent at work, a conflict, what git said. */
+.scm-told {
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+
+.scm-told-warn {
+  border: 1px solid var(--warn);
+  background: none;
+}
+
+.scm-said {
+  max-height: 30vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.scm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.scm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.scm-empty > p {
+  color: var(--muted);
+}
+
+.scm-empty > b {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.scm-empty > .btn {
+  margin-top: 8px;
+}
+
+.scm-list-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin-top: 6px;
+}
+
+.scm-list-head h3 {
+  margin-right: auto;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+/* A changed file: its tick, its name over its folder and what is to be known of it, and what happened to it in a word. */
+.scm-files,
+.scm-commits,
+.scm-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scm-file {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 0 9px;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: var(--radius);
+}
+
+.scm-body .scm-file {
+  margin: 0 -8px;
+}
+
+.scm-record .scm-file {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.scm-file:hover {
+  background: var(--hover);
+}
+
+.scm-chosen,
+.scm-chosen:hover {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.scm-tick {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.scm-tick[aria-checked='true'],
+.scm-tick[aria-checked='mixed'] {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.scm-tick[aria-checked='mixed']::after {
+  content: '';
+  width: 9px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent-fg);
+}
+
+.scm-name {
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scm-name b,
+.scm-name small {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  white-space: nowrap;
 }
 
-.scm-ways {
-  flex: none;
-  padding-inline: 9px;
-  border-left-color: color-mix(in srgb, var(--surface) 45%, var(--accent));
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.scm-name b {
+  font-weight: var(--weight-strong);
 }
 
-/* A menu of the bar: its groups one under another, each under a small heading; an entry's name, and under it its rule
+.scm-name b svg {
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
+.scm-name small {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.scm-word {
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.scm-word-new {
+  color: var(--ok);
+}
+
+.scm-word-changed {
+  color: var(--accent);
+}
+
+.scm-word-deleted,
+.scm-word-conflict {
+  color: var(--warn);
+}
+
+/* Options' menu: its groups one under another, each under a small heading; an entry's name, and under it its rule
    or why it cannot be done now; one that cannot: quieter. A choice: its tick before its name. */
 .scm-menu {
   max-height: min(70vh, 560px);
@@ -207,461 +439,722 @@
   cursor: default;
 }
 
-.scm-said {
-  flex: 0 0 100%;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+/* --- the full page -------------------------------------------------------------------------- */
+
+/* The canvas is kept under it, not shown - and the small window is not drawn. */
+.workspace:has(> .scm-place > .scm-page) > :not(.scm-place) {
+  display: none;
 }
 
-.scm-commit,
-.scm-identity {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.scm-commit textarea {
-  resize: vertical;
-  font-family: inherit;
-}
-
-.scm-identity {
-  padding: 8px 10px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-}
-
-.scm-identity p {
-  margin: 0;
-  font-size: var(--text-meta);
-}
-
-.scm-identity .btn {
-  align-self: flex-start;
-}
-
-.scm-more {
-  font-size: var(--text-meta);
-}
-
-.scm-more summary {
-  cursor: pointer;
-  color: var(--muted);
-}
-
-/* A file's diff the bar opened, wide in the Workspace (FilesWindow's useWide): over the canvas only - from the open
-   chat's column, whose message box stays in sight, to the bar (the stage ends there) - where that leaves it some 420 px:
-   beside a 420 px chat and the 400 px bar, from a 1380 px window (measured: e2e/k-source-control). In a narrower window
-   it covers the whole stage, the chat too, as Expand - the user's own - does.
-   shortcut: 1380 px holds for the chat's default 420 px - a chat widened leaves the diff narrower (some 320 px at 1380,
-   the chat held to 60% of the stage); tie the rule to the room left beside the chat (a container query on the stage)
-   if that is met. */
-@media (min-width: 1380px) {
-  .chat:not(.chat-closed) ~ .view-panel-scm {
-    left: calc(var(--chat-w) + 14px);
-  }
-}
-
-/* GRAPH: one commit a row, 24 px high - its lanes drawn, its subject, who, and the branches and tags at it. */
-.scm-graph {
-  position: relative;
-}
-
-.scm-graph-fetch {
-  position: absolute;
-  top: 6px;
-  right: 0;
-  width: 26px;
-  height: 26px;
-}
-
-.scm-graph > details > summary {
-  padding-right: 30px;
-}
-
-.scm-commits {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* (in the bar's width whatever its names: the subject, then who and the chips, cut short - each whole in its title) */
-.scm-commits li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.scm-commits li > :not(svg) {
+.scm-page {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 16px 24px 48px;
+  overflow-y: auto;
 }
 
-.scm-lines {
-  flex: none;
+.scm-page > * + * {
+  margin-top: 14px;
 }
 
-.scm-lines path {
-  fill: none;
-  stroke-width: 2;
+.scm-page h1 {
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
 }
 
-.scm-lane-0 {
-  stroke: var(--code-title);
-  fill: var(--code-title);
-}
-
-.scm-lane-1 {
-  stroke: var(--accent);
-  fill: var(--accent);
-}
-
-.scm-lane-2 {
-  stroke: var(--code-keyword);
-  fill: var(--code-keyword);
-}
-
-/* A commit in a lane past the third: hollow, beyond them, joined to none (Graph.tsx). */
-.scm-lines .scm-beyond {
-  fill: var(--panel);
-  stroke-width: 1.6;
-}
-
-.scm-subject {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  text-overflow: ellipsis;
-}
-
-.scm-by {
-  flex: 0 1 auto;
-}
-
-/* (the whole row opens the commit: its subject's button reaches over it, under the chips and their titles) */
-.scm-commits li,
-.scm-commits .scm-ref {
-  position: relative;
-}
-
-.scm-commits .scm-subject {
-  flex: 0 3 auto;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.scm-commits .scm-subject::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-/* (inside: the row cuts what is past its edges) */
-.scm-commits .scm-subject:focus-visible {
-  outline-offset: -2px;
-}
-
-.scm-commits li:hover {
-  background: var(--hover);
-}
-
-.scm-commits .scm-subject[aria-current='true'] {
-  color: var(--accent);
-}
-
-.scm-commit-files {
-  padding: 8px 14px;
-}
-
-.scm-commit-files > * {
-  margin: 0 0 8px;
-}
-
-.scm-commit-files .diff {
-  border: 1px solid var(--border);
-}
-
-.scm-commit-files details > div {
-  margin-top: 4px;
-  overflow-x: auto;
-}
-
-/* A branch or tag at a commit: a small outlined chip, coloured by its kind - a branch here, a remote's, a tag. */
-.scm-ref {
-  flex: 0 1 auto;
-  padding: 0 6px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  font-size: var(--text-kicker);
-}
-
-.scm-ref-local {
-  color: var(--code-title);
-}
-
-.scm-ref-remote {
-  color: var(--code-keyword);
-}
-
-.scm-ref-tag {
-  color: var(--ok);
-}
-
-.scm-list ul,
-.scm-stashes {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.scm-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  margin: 0;
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-.scm-title .kicker {
-  margin: 0;
-}
-
-/* A list's head: ▾ / ▸, its name in small capitals and its count - one button that folds it. */
-.scm-fold {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 0 4px 0 0;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-
-.scm-fold:hover {
-  background: var(--hover);
-}
-
-.scm-twisty {
-  width: 10px;
-  color: var(--muted);
-  font-size: var(--text-kicker);
-}
-
-/* A file: its name (a button that opens its diff in the Workspace), its folder, what is said of it, its buttons, its
-   letter. */
-.scm-row {
+.scm-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 2px;
-  border-radius: 4px;
+  gap: 10px 14px;
 }
 
-.scm-row:hover {
-  background: var(--hover);
+.scm-top > .scm-branch {
+  max-width: 34ch;
 }
 
-/* The row whose diff is open in the Workspace. */
-.scm-row.scm-sel {
-  background: var(--accent-soft);
+.scm-top > .btn:last-child:nth-child(2) {
+  margin-left: auto;
 }
 
-/* In Staged changes and Changes a row's buttons are in sight while it is pointed at, holds the focus or is the one
-   open - always on a touch screen; hidden, they are still there for the keyboard and a screen reader. The letter and
-   the list's own buttons stay in sight. */
-.scm-hover .scm-row .scm-act {
-  opacity: 0;
+.scm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-right: auto;
 }
 
-.scm-hover .scm-row:hover .scm-act,
-.scm-hover .scm-row:focus-within .scm-act,
-.scm-hover .scm-sel .scm-act {
-  opacity: 1;
-}
-
-/* (any-pointer: a laptop with a touch screen hovers with its mouse, yet a finger taps what it cannot see) */
-@media (hover: none), (any-pointer: coarse) {
-  .scm-hover .scm-row .scm-act {
-    opacity: 1;
-  }
-}
-
-.scm-row small {
-  flex: none;
-  font-size: var(--text-meta);
-}
-
-/* A file's folder, after its name: cut short first. */
-.scm-row .scm-folder {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The last agent on record of a file, as a small chip. */
-.scm-who {
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-}
-
-.scm-path {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 2px 0;
-  overflow: hidden;
+.scm-tabs [role='tab'] {
+  padding: 6px 12px;
   border: 0;
+  border-radius: var(--radius);
   background: none;
-  color: var(--text);
-  font-size: var(--text-mono);
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* (a long path keeps its end: the file's name) */
-  direction: rtl;
-  unicode-bidi: plaintext;
-}
-
-button.scm-path:not(:disabled) {
+  color: var(--muted);
+  font-weight: var(--weight-strong);
   cursor: pointer;
 }
 
-/* The whole row opens the diff, as an editor's does: the name's button reaches over it (its focus ring stays on the
-   name); the row's buttons and what has a title of its own lie over that. */
-.scm-row {
-  position: relative;
-}
-
-button.scm-path:not(:disabled)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
-.scm-row > .scm-act,
-.scm-row > [title]:not(.scm-path) {
-  position: relative;
-}
-
-button.scm-path:not(:disabled):hover,
-button.scm-path[aria-current='true'] {
-  color: var(--accent);
-}
-
-.scm-secret {
-  color: var(--del);
-}
-
-.scm-act {
-  width: 24px;
-  height: 24px;
+.scm-tabs [role='tab']:hover {
   color: var(--text);
 }
 
-.scm-act:disabled {
-  color: var(--faint);
-  cursor: default;
+.scm-tabs [aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
-.scm-letter {
-  flex: none;
-  width: 14px;
-  font-family: var(--mono);
-  font-size: var(--text-mono);
-  font-weight: 600;
-  text-align: center;
+.scm-tabs small {
+  margin-left: 6px;
+  font-size: var(--text-note);
 }
 
-.scm-ok {
-  color: var(--ok);
+/* Where your work stands: four places on its way, and under them the next step. */
+.scm-way {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 13px 20px 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent-fill) 9%, var(--panel));
 }
 
-.scm-warn {
-  color: var(--accent);
-}
-
-.scm-del {
-  color: var(--del);
-}
-
-.scm-new {
-  color: var(--code-title);
-}
-
-/* Where the work is, under the file lists: each section a line - its name, its count and, while it is folded, what is
-   in it - with the rows of theme/commands.css (.git-row) under it once opened. */
-.scm-work {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.scm-work > summary {
+.scm-station {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 24px;
-  list-style: none;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 14px 0 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
 }
 
-.scm-work > summary::-webkit-details-marker {
+.scm-station > span:last-child {
+  min-width: 0;
+}
+
+.scm-station b {
+  display: block;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.scm-station:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scm-station small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-note);
+  overflow-wrap: anywhere;
+}
+
+/* (the way on to the next place: filled while something goes along it) */
+.scm-station::after {
+  content: '';
+  flex: 1 1 20px;
+  min-width: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.scm-station:nth-child(4)::after {
   display: none;
 }
 
-.scm-work > summary::before {
-  content: '▸';
+.scm-station.scm-full::after {
+  background: var(--accent-fill);
+}
+
+.scm-cell {
+  position: relative;
   flex: none;
-  width: 10px;
-  font-size: var(--text-kicker);
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 64px;
+  color: var(--muted);
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
 }
 
-.scm-work[open] > summary::before {
-  content: '▾';
+.scm-cell > * {
+  grid-area: 1 / 1;
 }
 
-.scm-work .kicker {
-  white-space: nowrap;
+.scm-cell > svg:first-child {
+  width: 100%;
+  height: 100%;
 }
 
-.scm-hint {
+.scm-cell path {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.scm-cell > svg:not(:first-child) path {
+  fill: currentColor;
+  stroke: none;
+}
+
+.scm-has .scm-cell {
+  color: var(--text);
+}
+
+.scm-has .scm-cell > svg:first-child path {
+  stroke: var(--accent-fill);
+}
+
+.scm-full .scm-cell {
+  color: var(--accent-fg);
+}
+
+.scm-full .scm-cell > span {
+  background: var(--accent-fill);
+}
+
+.scm-full .scm-cell > svg:first-child path {
+  fill: var(--accent-fill);
+  stroke: var(--accent-fill);
+}
+
+.scm-next {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 40px;
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.scm-next p {
+  font-weight: var(--weight-strong);
+}
+
+/* Two sides: what there is, and the chosen one. */
+.scm-two {
+  display: grid;
+  grid-template-columns: clamp(340px, 29vw, 560px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.scm-wide-left {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+.scm-col {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.scm-card {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.scm-card h2 {
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+  overflow-wrap: anywhere;
+}
+
+.scm-card > .scm-told {
+  margin-bottom: 10px;
+}
+
+.scm-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.scm-card-head h2 {
+  margin-right: auto;
+}
+
+.scm-find {
+  position: relative;
+}
+
+.scm-find svg {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  color: var(--muted);
+}
+
+.scm-find .input {
+  padding-left: 32px;
+}
+
+.scm-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 28px;
+  margin: 12px 0 2px;
+}
+
+.scm-group h3 {
+  margin-right: auto;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+  overflow-wrap: anywhere;
+}
+
+.scm-group small {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+/* The chosen file's lines. */
+.scm-lines-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.scm-lines-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+.scm-lines-title {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.scm-lines-title p {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.scm-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.scm-state .scm-link {
+  margin-left: 6px;
+}
+
+.scm-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.scm-side {
+  padding: 7px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+}
+
+.scm-lines {
+  overflow-x: auto;
+}
+
+.scm-lines > .scm-note {
+  padding: 14px 16px;
+}
+
+/* History: a commit a row, 48 px, a day over it 32 px (HistoryArea.tsx draws the lanes by these). */
+.scm-commits li {
+  position: relative;
+}
+
+.scm-graph {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.scm-graph path {
+  fill: none;
+  stroke-width: 2.5;
+}
+
+.scm-lane-0 {
+  stroke: var(--accent-fill);
+}
+
+.scm-lane-1 {
+  stroke: var(--ok);
+}
+
+.scm-lane-2 {
+  stroke: var(--code-title);
+}
+
+.scm-graph .scm-node.scm-lane-0 {
+  fill: var(--accent-fill);
+}
+
+.scm-graph .scm-node.scm-lane-1 {
+  fill: var(--ok);
+}
+
+.scm-graph .scm-node.scm-lane-2 {
+  fill: var(--code-title);
+}
+
+.scm-graph .scm-node.scm-hollow {
+  fill: var(--surface);
+}
+
+.scm-commits h3 {
+  display: flex;
+  align-items: end;
+  height: 32px;
+  padding: 0 0 4px var(--gx);
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-title);
+}
+
+.scm-commits button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px 0 var(--gx);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scm-commits button > span:first-child {
   flex: 1;
   min-width: 0;
+}
+
+.scm-commits b,
+.scm-commits small {
+  display: block;
   overflow: hidden;
-  text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.scm-work[open] .scm-hint {
-  display: none;
+.scm-commits b,
+.scm-branch-row b,
+.scm-plain-row b,
+.scm-rows b {
+  font-weight: var(--weight-strong);
 }
 
-.scm-work .git-branches {
+.scm-commits small,
+.scm-branch-row small,
+.scm-plain-row small,
+.scm-rows small {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.scm-commits button:hover,
+.scm-branch-row:hover {
+  background: var(--hover);
+}
+
+.scm-commits button[aria-current],
+.scm-branch-row[aria-current] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.scm-refs {
+  flex: 0 1 auto;
+  display: flex;
+  gap: 5px;
+  max-width: 60%;
+  min-width: 0;
+}
+
+.scm-ref {
+  min-width: 0;
+  max-width: 150px;
+  padding: 1px 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: var(--text-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scm-ref-remote {
+  border-style: dashed;
+}
+
+.scm-ref-here {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.scm-commit-files {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.scm-commit-files .scm-lines {
   margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
-.scm-work .git-row .btn {
+/* Branches. */
+.scm-branch-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto 150px;
+  gap: 2px 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scm-branch-row > svg {
+  color: var(--muted);
+}
+
+.scm-branch-row b,
+.scm-branch-row small,
+.scm-plain-row b,
+.scm-plain-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.scm-branch-row > .scm-ref {
+  justify-self: end;
+}
+
+.scm-apart {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.scm-stands {
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+  text-align: right;
+}
+
+.scm-stands-ok {
+  color: var(--ok);
+}
+
+.scm-stands-wait {
+  color: var(--warn);
+}
+
+.scm-plain-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 10px;
+}
+
+.scm-plain-row > span:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* Take back. */
+.scm-back {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.scm-rows {
+  margin-top: 8px;
+}
+
+.scm-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+
+.scm-rows li > span:first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.scm-rows b,
+.scm-rows small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.scm-rows .scm-buttons {
   margin-top: 0;
 }
 
-/* The branch picker (shell/usePanel.ts), from the project's panel and the bar's branch: a field, New branch, the
+/* All commands: a row's name over its sentence, git's own form at its right. */
+.scm-commands {
+  gap: 10px;
+  width: min(820px, calc(100vw - 32px));
+  padding: 16px;
+}
+
+.scm-commands header {
+  display: flex;
+  align-items: center;
+}
+
+.scm-commands h2 {
+  margin-right: auto;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.scm-commands .palette-list {
+  max-height: 56vh;
+}
+
+.scm-commands .palette-row {
+  align-items: center;
+}
+
+.scm-commands .palette-row > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.scm-commands .palette-row b {
+  font-weight: var(--weight-strong);
+}
+
+.scm-commands .palette-row small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-note);
+  overflow-wrap: anywhere;
+}
+
+.scm-commands [aria-disabled='true'] b {
+  color: var(--muted);
+}
+
+.scm-commands code {
+  flex: none;
+  max-width: 45%;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-mono);
+  overflow-wrap: anywhere;
+}
+
+.scm-commands-group {
+  padding: 10px 10px 2px;
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-title);
+}
+
+/* (One column under this width: ChangesArea.tsx brings a chosen file's lines into view there - keep the two in step.) */
+@media (max-width: 1000px) {
+  .scm-two,
+  .scm-wide-left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scm-way {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 0;
+  }
+
+  .scm-station:nth-child(2)::after {
+    display: none;
+  }
+
+  .scm-next {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .scm-page {
+    padding: 14px 12px 40px;
+  }
+
+  .scm-way {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 12px 14px;
+  }
+
+  .scm-station::after {
+    display: none;
+  }
+
+  .scm-cell {
+    width: 42px;
+    height: 48px;
+    font-size: var(--text-heading);
+  }
+
+  .scm-refs .scm-ref-remote,
+  .scm-commands code {
+    display: none;
+  }
+
+  .scm-branch-row {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+
+  .scm-apart {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+/* The branch picker (shell/usePanel.ts), from the project's panel and Source control's branch: a field, New branch, the
    local branches - the palette's rows, the one the project is on with its mark. */
 .git-pick {
   gap: 6px;

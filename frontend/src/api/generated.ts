@@ -3417,8 +3417,11 @@ export interface paths {
          * @description A push of the branch to its upstream is the click's own word. Three things are asked
          *     once more: a branch that is on no remote yet (it leaves the machine for the first time), a
          *     push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
-         *     set for pushes), and one to main, master or the remote's default branch. A yes holds for
-         *     the place it was asked about: where the target is another by now, it is asked again.
+         *     set for pushes), and one to main, master or the remote's default branch. The click holds for
+         *     the commit and the branch the page showed, and a yes for the place it was asked about too:
+         *     where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
+         *     So is a push with nothing else to ask that would not go where the page showed the branch to
+         *     follow - its remote was set to another meanwhile, or is an address, which no page names.
          */
         post: operations["git_push_api_projects__project_id__git_push_post"];
         delete?: never;
@@ -3440,7 +3443,8 @@ export interface paths {
          * Git Stage
          * @description Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
          *     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
-         *     the paths left out are answered (`left_out`). 422 where git refuses.
+         *     the paths left out are answered (`left_out`). So is a file in conflict with git's marks still
+         *     in it, unless `marks_too` (`marked`). 422 where git refuses.
          */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
         delete?: never;
@@ -7426,15 +7430,14 @@ export interface components {
         };
         /**
          * GitCommitIn
-         * @description Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+         * @description Make a commit. `amend`: the id of the last commit, as the user was shown it, to change that
+         *     one instead; refused where another one is the last by now. `anyway`: the user was asked about
+         *     the work under way (`GitCommitOut.busy`).
          *     `hooks` False: without the repository's commit hooks.
          */
         GitCommitIn: {
-            /**
-             * Amend
-             * @default false
-             */
-            amend: boolean;
+            /** Amend */
+            amend?: string | null;
             /**
              * Anyway
              * @default false
@@ -7614,7 +7617,10 @@ export interface components {
          * GitPushIn
          * @description Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
          *     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
-         *     place opens no other.
+         *     place opens no other. `head`: the commit the user was shown as that branch's last, by the page
+         *     or by the question - always said: no other one is sent. `upstream`: what the page showed the
+         *     branch to follow (`GitStateOut`), for a push that asks nothing: it goes there and nowhere
+         *     else.
          */
         GitPushIn: {
             /** Branch */
@@ -7624,6 +7630,8 @@ export interface components {
              * @default false
              */
             elsewhere: boolean;
+            /** Head */
+            head: string;
             /**
              * Protected
              * @default false
@@ -7638,6 +7646,8 @@ export interface components {
             remote?: string | null;
             /** To */
             to?: string | null;
+            /** Upstream */
+            upstream?: string | null;
         };
         /**
          * GitReportOut
@@ -7664,9 +7674,14 @@ export interface components {
         /**
          * GitStageIn
          * @description Stage files. `secrets_too`: the user was asked about the secrets among them
-         *     (`GitStagedOut.left_out`).
+         *     (`GitStagedOut.left_out`); `marks_too`: about the conflict marks still in them (`marked`).
          */
         GitStageIn: {
+            /**
+             * Marks Too
+             * @default false
+             */
+            marks_too: boolean;
             /** Paths */
             paths: string[];
             /**
@@ -7677,12 +7692,15 @@ export interface components {
         };
         /**
          * GitStagedOut
-         * @description What staging did. `left_out`: the secrets by their names that were not staged - ask, and
-         *     send them again.
+         * @description What staging did. `left_out`: the secrets by their names that were not staged; `marked`: the
+         *     files in conflict that were not, as git's marks still stand in them - ask, and send them
+         *     again.
          */
         GitStagedOut: {
             /** Left Out */
             left_out: string[];
+            /** Marked */
+            marked: string[];
         };
         /**
          * GitStashIn
@@ -7731,11 +7749,16 @@ export interface components {
         };
         /**
          * GitStateOut
-         * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
-         *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-         *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-         *     none does, there is nowhere to publish a branch to. `there`: the remote's branch of its name
-         *     ("origin/main"), where the branch has no upstream though that one is there.
+         * @description The repository as Source control shows it (`git.state`). `born` False: the branch
+         *     has no commit yet; else `head` is the last one's id. `busy`: why nothing is discarded now,
+         *     and a commit asks first - a turn of the project at work, a Take in that waits. `remotes`:
+         *     whether `git remote` lists any - where none does, there is nowhere to publish a branch to.
+         *     `remote`: what the page calls the one a push of the branch goes to: "GitHub", or its own name;
+         *     none where it is not known. `pulls_from`: the one the branch follows, only where its pushes are
+         *     set to go to another.
+         *     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
+         *     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
+         *     is there. `merge_message`: what git would write as the message of the merge under way.
          */
         GitStateOut: {
             /** Ahead */
@@ -7756,7 +7779,15 @@ export interface components {
             detached: boolean;
             /** Discards */
             discards: components["schemas"]["GitDiscardOut"][];
+            /** Head */
+            head: string | null;
             identity: components["schemas"]["GitIdentity"] | null;
+            /** Merge Message */
+            merge_message: string | null;
+            /** Pulls From */
+            pulls_from: string | null;
+            /** Remote */
+            remote: string | null;
             /** Remotes */
             remotes: boolean;
             /** Staged */
@@ -7771,6 +7802,8 @@ export interface components {
             untracked: components["schemas"]["GitEntryOut"][];
             /** Upstream */
             upstream: string | null;
+            /** Upstream Here */
+            upstream_here: boolean;
         };
         /**
          * GitSwitchIn
@@ -7791,14 +7824,22 @@ export interface components {
          *     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
          *     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
          *     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-         *     `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
-         *     there already ("origin/main"), only not tracked.
+         *     `remote`, `to`: what a push is of and where it goes; `head`, `count`: its last commit, and how
+         *     many it sends as this repository knows the remote (None: not known); `there`, of a "publish":
+         *     the branch is there already ("origin/main"), only not tracked.
+         *     The same is the `detail` of a push's 409: another commit, branch or place than the request
+         *     named. Nothing was sent, `said` says so, and it is asked anew - as "moved" where there is
+         *     nothing else to ask.
          */
         GitSyncOut: {
             /** Ask */
-            ask?: ("publish" | "elsewhere" | "protected") | null;
+            ask?: ("publish" | "elsewhere" | "protected" | "moved") | null;
             /** Branch */
             branch?: string | null;
+            /** Count */
+            count?: number | null;
+            /** Head */
+            head?: string | null;
             /** Remote */
             remote?: string | null;
             /** Said */

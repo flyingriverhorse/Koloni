@@ -9,6 +9,9 @@ import type {
   Command,
   Conversation,
   FileChange,
+  GitEntry,
+  GitState,
+  GitStatus,
   MemoryRecord,
   Message,
   ProjectMemory,
@@ -466,3 +469,52 @@ export async function openAgentFold(name: string, root: HTMLElement = document.b
   if (!fold.hasAttribute('open')) await userEvent.click(summary)
   return fold
 }
+
+/** One changed file, as git's lists have it. */
+export const gitEntry = (path: string, letter = 'M', over: Partial<GitEntry> = {}): GitEntry => ({
+  path,
+  letter,
+  was: null,
+  secret: false,
+  by: null,
+  ...over,
+})
+
+/** Source control's read: one file ticked, one changed, a new one and a secret; two commits not sent to GitHub. */
+export const gitState = (over: Partial<GitState> = {}): GitState => ({
+  branch: 'feat/halve',
+  detached: false,
+  born: true,
+  head: 'aaaa'.repeat(10),
+  upstream: 'origin/feat/halve',
+  ahead: 2,
+  behind: 0,
+  stashes: 0,
+  staged: [gitEntry('calc.py')],
+  changed: [gitEntry('README.md')],
+  untracked: [gitEntry('.env', '?', { secret: true }), gitEntry('notes.md', '?')],
+  conflicted: [],
+  under_way: null,
+  merge_message: null,
+  identity: { name: 'The User', email: 'user@example.com' },
+  remotes: true,
+  remote: 'GitHub',
+  pulls_from: null,
+  upstream_here: false,
+  there: null,
+  busy: null,
+  discards: [],
+  ...over,
+})
+
+/** The same repository as the top bar's read has it: how many files changed, and the branches. */
+export const gitTop = (over: Partial<GitStatus> = {}): GitStatus => ({
+  branch: 'feat/halve',
+  changed: 4,
+  worktrees: [{ path: 'C:/p', branch: 'feat/halve', here: true }],
+  branches: [],
+  current: null,
+  switch_blocked: null,
+  reports: [],
+  ...over,
+})

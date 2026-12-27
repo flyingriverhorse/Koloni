@@ -116,11 +116,12 @@ export type Board = Schemas['BoardOut']
 export type GitStatus = Schemas['GitOut']
 /** A file git says is changed in the working tree (K-degisenler): the Workspace's Changes tab. */
 export type GitChange = Schemas['GitChangeOut']
-/** The project's repository as the Source Control bar shows it (0.1.11): the branch and each list of files. */
+/** The project's repository as Source control shows it (0.1.11): the branch and each list of files. */
 export type GitState = Schemas['GitStateOut']
 export type GitEntry = Schemas['GitEntryOut']
 export type GitDiscarded = Schemas['GitDiscardedOut']
 export type GitCommitted = Schemas['GitCommitOut']
+export type GitStaged = Schemas['GitStagedOut']
 export type GitSynced = Schemas['GitSyncOut']
 export type GitStash = Schemas['GitStashOut']
 export type GitCommitRow = Schemas['GitCommitRowOut']

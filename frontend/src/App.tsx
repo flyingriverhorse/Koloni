@@ -42,7 +42,7 @@ import { RunStatus } from './shell/RunStatus'
 import { NotificationBell } from './shell/NotificationBell'
 import { TopBar } from './shell/TopBar'
 import { ScmButton, SourceControl } from './git/SourceControl'
-import { OPEN_CANVAS } from './git/scm'
+import { OPEN_CANVAS, leavePage, useScm } from './git/scm'
 import { BranchButton, GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
@@ -64,9 +64,17 @@ const HEALTH_POLL_MS = 15000
 // (A hash has no order: which of the two is newer is not known, so all three steps are said.)
 const UPDATED =
   'KOLONİ was updated: the page and the server differ. Build the page (npm run build), restart KOLONİ, then reload.'
-/** The chat on screen: its view shown, no Settings over it (`useLooking`). */
-const onScreen = (view: View, settingsOpen: boolean, id: string | undefined) =>
-  view === 'canvas' && !settingsOpen ? (id ?? null) : null
+/** Whether Source control's full page is open. It is over the canvas: any page asked for closes it - the Canvas too. */
+function useGitPage(view: View, projectId: string | null): boolean {
+  useEffect(() => {
+    if (view !== 'canvas' || !projectId) useScm.setState({ page: null })
+  }, [view, projectId])
+  return useScm(s => s.page !== null)
+}
+
+/** The chat on screen: its view shown, no Settings nor Source control's full page over it (`useLooking`). */
+const onScreen = (view: View, over: boolean[], id: string | undefined) =>
+  view === 'canvas' && !over.includes(true) ? (id ?? null) : null
 const REBUILT = "KOLONİ's page was rebuilt: reload to use it."
 /** A build's own mark: the entry script its index.html names, hashed by Vite anew each build (the dev server's never changes). */
 const entryOf = (page: Document) => page.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null
@@ -206,7 +214,8 @@ export function App() {
     if (pageAsk.opensSettings(section)) setSettingsOpen(true)
   }
   // herdr's rule: the chat on screen now, looked at or not - a notice is shown only where nobody looks (looking.ts).
-  useLooking(onScreen(view, settingsWanted, conv?.conversation.id))
+  const gitPage = useGitPage(view, projectId)
+  useLooking(onScreen(view, [settingsWanted, gitPage], conv?.conversation.id))
   // The first steps asked for again from Help.
   const [stepsAgain, setStepsAgain] = useState(false)
   const [rebuilt, setRebuilt] = useState(false)
@@ -222,6 +231,7 @@ export function App() {
   const show = (next: View) => {
     setView(next)
     setSettingsOpen(false)
+    useScm.setState({ page: null })
     if (next !== view) setPick(null)
   }
   const go = (where: View, id: string) => {
@@ -405,6 +415,7 @@ export function App() {
     const open = () => {
       setView('canvas')
       setSettingsOpen(false)
+      leavePage()
     }
     window.addEventListener(OPEN_CANVAS, open)
     return () => window.removeEventListener(OPEN_CANVAS, open)
@@ -525,7 +536,7 @@ export function App() {
     />
   )
 
-  const onCanvas = onScreen(view, settingsOpen, 'canvas') !== null
+  const onCanvas = onScreen(view, [settingsOpen, gitPage], 'canvas') !== null
   /** The strip over every page: what is left of the plans; the state, Stop, the bell and Help. */
   const topBar = () => (
     <TopBar
@@ -615,8 +626,7 @@ export function App() {
 
   /** What two chats of the folder both want, over the canvas. */
   const conflicts = () =>
-    view === 'canvas' &&
-    !settingsOpen && <ConflictStrip board={everywhere} conversationId={conv?.conversation.id ?? null} />
+    onCanvas && <ConflictStrip board={everywhere} conversationId={conv?.conversation.id ?? null} />
 
   /** The settings, as a page over the one shown. */
   const settingsPage = () =>
@@ -1068,7 +1078,7 @@ export function App() {
       near={near}
       // (the budget's note and a plan's: KOLONİ's both, read at All projects)
       onUsage={() => go('usage', 'all')}
-      shownId={view === 'canvas' && !settingsOpen ? (conv?.conversation.id ?? null) : null}
+      shownId={onScreen(view, [settingsOpen, gitPage], conv?.conversation.id)}
       onOpen={id => {
         void useApp.getState().openConversation(id)
         show('canvas')
@@ -1151,7 +1161,7 @@ export function App() {
         <div className="workspace" hidden={settingsOpen}>
           {/* (Memory's two parts are one page: what is typed in one stays as the other is shown.) */}
           <PageGuard key={view === 'knowledge' ? 'memory' : view}>{page()}</PageGuard>
-          {/* 0.1.11: Source Control, opened from the canvas's row; kept, not shown, on another page. */}
+          {/* Source control, opened from the canvas's row: beside the canvas, or its full page over it. */}
           {project && <SourceControl projectId={project.id} hidden={view !== 'canvas'} />}
         </div>
       </div>

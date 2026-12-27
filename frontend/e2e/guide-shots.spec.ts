@@ -1111,7 +1111,7 @@ test('the line of GitHub’s checks KOLONİ watches', async ({ page }) => {
   }
 })
 
-test('Source Control: a staged file’s diff beside the bar, the Graph in lanes', async ({ page }) => {
+test('Source control: the full page on a ticked file’s lines', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1580, height: 780 })
   const own = await newShop(page.request, { 'README.md': '# Tea shop\n' })
@@ -1146,22 +1146,15 @@ test('Source Control: a staged file’s diff beside the bar, the Graph in lanes'
     const opener = page.getByRole('button', { name: /^Changes: Source Control/ })
     await expect(opener).toBeVisible(READ)
     if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
-    const bar = page.getByRole('complementary', { name: 'Source control' })
-    const staged = bar.getByRole('region', { name: 'Staged changes' })
-    await expect(staged.getByRole('listitem')).toHaveCount(2, READ)
-    await expect(bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')).toHaveCount(5, READ)
-    // (the canvas out from behind the Workspace's window, which leaves a strip of it at each side)
-    await page.mouse.move(492, 650)
-    await page.mouse.down()
-    await page.mouse.move(492, 60, { steps: 5 })
-    await page.mouse.up()
-    await staged.getByRole('button', { name: 'cart.py', exact: true }).click()
-    const workspace = page.getByRole('region', { name: 'Workspace' })
-    await expect(workspace.locator('.changes-body')).toContainText('TEN', READ)
-    await bar.getByRole('textbox', { name: 'Commit message' }).fill('Add discount codes to the cart')
+    const small = page.getByRole('complementary', { name: 'Source control' })
+    await small.getByRole('textbox', { name: 'Commit message' }).fill('Add discount codes to the cart')
+    await small.getByRole('button', { name: 'cart.py', exact: true }).click(READ)
+    const full = page.getByRole('region', { name: 'Source control', exact: true })
+    await expect(full.getByRole('region', { name: 'cart.py', exact: true })).toContainText('TEN', READ)
     await page.mouse.move(2, 2)
     await settled(page)
     await picture(page, 'source-control')
+    await full.getByRole('button', { name: 'Back to the chat' }).click()
     await opener.click()
   } finally {
     await own.drop()

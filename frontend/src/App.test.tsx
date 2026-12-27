@@ -123,13 +123,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('Changes stands at the right end of the canvas’s row while the project is a git repository, not in the top bar', async () => {
+test('Changes stands at the right end of the canvas’s row, with how many files changed where git says it, not in the top bar', async () => {
   render(<App />)
   await screen.findByRole('tab', { name: 'demo' })
   await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
-  // (commands on this machine: not said any more; a folder that is no repository: no Changes button)
+  // (commands on this machine: not said any more; a folder that is no repository: the button, with no count)
   expect(screen.queryByText('this machine')).toBeNull()
-  expect(screen.queryByRole('button', { name: /^Changes: Source Control/ })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Changes: Source Control' })).toBeInTheDocument()
   cleanup()
   const git = {
     branch: 'main',

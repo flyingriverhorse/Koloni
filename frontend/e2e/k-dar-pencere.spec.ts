@@ -17,7 +17,7 @@ const cut = (page: Page) =>
 // K31, K47: the chat kept 340 px where a phone's width less the bars at its sides leaves it less, and was cut there.
 test('a window made as narrow as a phone cuts nothing of the chat or the top bar', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
-  // (A git project: Source Control's bar takes its width at the right too.)
+  // (A git project: its branch and how many files changed are in the canvas's row too.)
   await openFreshConversation(page, { root: repoProject('dar') })
   await page.getByLabel('Message', { exact: true }).fill(`look at src/some/deep/folder/${'long_name_'.repeat(6)}.py`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()

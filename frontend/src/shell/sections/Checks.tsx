@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
-import { api, errorText } from '../../api/client'
+import { useState } from 'react'
 import type { Project } from '../../api/types'
-import { useApp } from '../../state/store'
+import { useGitStart } from '../../git/start'
 import { GUIDE } from '../guide'
 import { ProjectMap } from '../ProjectMap'
 import { part, Row } from './part'
@@ -30,39 +29,7 @@ export function useTestsAndGit(project: Project) {
  * where the folder is in no repository (added before 0.2.0), the button that does it.
  */
 function GitStart({ project }: { project: Project }) {
-  const [said, setSaid] = useState(project.git_start ?? null)
-  const [offered, setOffered] = useState(false)
-  // Why no first commit is made here, where one is not (something staged, a place KOLONİ does not open).
-  const [whyNot, setWhyNot] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // (Asked again after each click: a first commit that failed is offered once more.)
-  const [asked, setAsked] = useState(0)
-  const at = `/projects/${project.id}/git-start`
-  useEffect(() => {
-    api.get<{ offered: boolean; why_not: string | null }>(at).then(
-      read => {
-        setOffered(read.offered === true)
-        setWhyNot(read.why_not ?? null)
-      },
-      () => setOffered(false),
-    )
-  }, [at, asked])
-  async function make() {
-    setBusy(true)
-    setError(null)
-    try {
-      const made = await api.post<Project>(at)
-      setSaid(made.git_start ?? null)
-      setAsked(n => n + 1)
-      // (Opened again later, the page reads the project from the store: it says this too.)
-      useApp.setState(s => ({ projects: s.projects.map(p => (p.id === made.id ? made : p)) }))
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { said, offered, whyNot, busy, error, make } = useGitStart(project)
   if (!said && !offered && !whyNot) return null
   return (
     <section aria-label="Git repository" className="field">
@@ -70,7 +37,7 @@ function GitStart({ project }: { project: Project }) {
       {whyNot && !said && <p className="choice-note">No first commit is made here: {whyNot}.</p>}
       {offered && (
         <>
-          <button type="button" className="btn btn-small" disabled={busy} onClick={make}>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => make()}>
             Make this a git repository
           </button>
           <span className="choice-note">
