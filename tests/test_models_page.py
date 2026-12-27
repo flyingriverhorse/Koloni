@@ -4,15 +4,18 @@ was picked, and the last full reading of a provider given back with nobody asked
 import pytest
 
 from app.api import providers as api
+from app.db.models import Conversation, Project, Provider
 from app.llm import catalog, own_models
 from tests.kept_helpers import WHY, spawn
 from tests.keyed import NO_ORIGIN
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN
+from tests.test_handoff import ended
 from tests.test_spawn import begin, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import tiered
+from tests.test_topics import db
 
 pytestmark = pytest.mark.no_po
 
@@ -111,6 +114,33 @@ def test_lately_says_the_jobs_and_why_as_recorded(team, wait_run, project_dir): 
     assert (job["why"], job["status"], job["taken"]) == (WHY, "completed", None)
     # Another model of the provider had none: nothing is made up for it.
     assert client.get(url, params={"model": "quick"}).json()["count"] == 0
+
+
+@pytest.mark.parametrize("off", [{"agents": False}, {"enabled": False}])
+def test_a_model_s_jobs_are_counted_the_same_once_it_is_closed_to_agents(client, project_dir, off):
+    full = "claude-opus-5-5"
+    with db(client) as session:
+        rows = [{"name": name, "agents": True} for name in ("haiku", full)]
+        on = {"name": "Claude", "kind": "claude_cli", "for_agents": True, "models": rows}
+        session.add(claude := Provider(**on))
+        session.add(project := Project(name="p", root_path=str(project_dir)))
+        session.flush()
+        session.add(talk := Conversation(project_id=project.id))
+        session.flush()
+        # (As its CLI reports it, in full, and as it was asked for.)
+        for model in ("claude-haiku-5-5", "claude-haiku-5-5-20261001", "haiku", full, full):
+            ended(session, talk.id, "t", provider_name="Claude", model_id=model)
+        session.commit()
+        provider = {"id": claude.id}
+
+    def counts():
+        url = f"/api/providers/{provider['id']}/lately"
+        return [client.get(url, params={"model": m}).json()["count"] for m in ("haiku", full)]
+
+    assert counts() == [3, 2]
+    for name in ("haiku", full):
+        assert change(client, provider, name=name, **off).is_success
+    assert counts() == [3, 2]
 
 
 def test_the_free_reading_gives_back_the_last_full_one_until_it_is_reached_otherwise(

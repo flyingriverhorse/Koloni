@@ -9,14 +9,16 @@ from pydantic import BaseModel
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
+from app.agent.model_gate import listed_as
 from app.api.deps import get_session, require_own_origin
 from app.api.providers import _cli_says, _copy, _listed, _provider, _stays_off, change_models
 from app.api.roles import NEVER_RAN
 from app.db.models import Agent, Merge, Provider, Run, now
 from app.llm import catalog, own_models
 from app.shapes.schemas import AgentStatus, Effort, ProviderModel, ProviderOut, ProviderPatch
-from app.teams.record import DAYS, _to_choose
+from app.teams.record import DAYS
 from app.teams.roles import find_role
+from app.teams.team import Entry
 
 router = APIRouter(prefix="/api/providers", tags=["models"])
 known = APIRouter(prefix="/api/models", tags=["models"])
@@ -129,7 +131,16 @@ def lately(provider_id: str, model: str, session: Session = Depends(get_session)
     provider = _provider(session, provider_id)
     row = own_models.row_of(provider, model) or {}
     names = {model, row.get("resolved")} - {None}
-    listed = _to_choose(session)
+    # (All of its list, not the guide's: a model closed to agents since had its jobs all the same.)
+    every = Entry(
+        provider_id=provider.id,
+        name=provider.name,
+        kind=provider.kind,
+        runs="",
+        note=None,
+        models=tuple((one["name"], None) for one in provider.models or []),
+        default=None if provider.models else provider.default_model,
+    )
     agents = [
         agent
         for agent in session.scalars(
@@ -142,7 +153,7 @@ def lately(provider_id: str, model: str, session: Session = Depends(get_session)
             )
             .order_by(Agent.created_at.desc(), literal_column("agents.rowid").desc())
         )
-        if agent.model_id in names or listed(agent) == model
+        if agent.model_id in names or listed_as(every, agent.model_id, agent.model_from) == model
     ]
     shown = agents[:JOBS]
     of_runs = select(Run.id, Run.conversation_id).where(Run.id.in_([a.run_id for a in shown]))
