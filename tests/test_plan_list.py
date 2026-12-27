@@ -242,6 +242,19 @@ def test_an_approved_step_in_other_words_keeps_all_that_was_said_of_it():
     assert steps == before and told == plan_list.WORDS_KEPT.format(ids="2")
 
 
+def test_a_number_the_user_struck_from_the_plan_is_passed_over():
+    approved = {1: "Part 1", 3: "Part 3"}
+    before = [{"id": n, "step": words, "status": "pending"} for n, words in approved.items()]
+    given = plan_list.shown_steps(
+        [{"id": 1, "status": "completed"}, {"id": 2, "status": "left_out"}, {"id": 3}]
+    )
+    steps, _told = plan_list.brought_up(given, before, approved)
+    assert [(one["id"], one["step"], one["status"]) for one in steps] == [
+        (1, "Part 1", "completed"),
+        (3, "Part 3", "pending"),
+    ]
+
+
 def test_a_done_step_stays_where_a_model_sends_only_what_is_left(
     make_client, wait_run, project_dir
 ):
