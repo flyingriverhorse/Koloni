@@ -760,6 +760,7 @@ export function App() {
       onTiers={useApp.getState().tiers}
       onSaveTiers={useApp.getState().saveTiers}
       onLimits={useApp.getState().limits}
+      every={BOARD_POLL_MS}
       onClaudeSetup={useApp.getState().claudeSetup}
       onUsage={usageEverywhere}
       prices={prices}
@@ -868,6 +869,7 @@ export function App() {
       budget={budget}
       providers={providers}
       onLimits={useApp.getState().limits}
+      every={BOARD_POLL_MS}
       prices={prices}
       cataloguePrices={cataloguePrices}
       onPrice={useApp.getState().savePrice}

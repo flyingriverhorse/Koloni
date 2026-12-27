@@ -81,7 +81,7 @@ test('Claude Code’s frame reads its plan now, says so while it reads, and a fa
   const card = screen.getByRole('region', { name: 'Claude Code' })
   const read = screen.getByRole('button', { name: 'Read Claude Code’s plan now' })
   // What it can cost, where Claude Code is too old to say it for nothing, is on the button.
-  expect(read).toHaveAccessibleDescription(/^An older Claude Code .* takes one short request on your plan$/)
+  expect(read).toHaveAccessibleDescription('A Claude Code that does not answer takes one short request on your plan')
   await userEvent.click(read)
   expect(read).toBeDisabled()
   expect(read).toHaveTextContent('Reading…')

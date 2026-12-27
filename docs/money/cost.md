@@ -29,7 +29,7 @@ What makes a job cost more, and what you can do about it. To see what was spent,
 | A web search or page read through a CLI | One run on your plan, more where a page is not read at first. It counts in no budget ([Memory and web](../settings.md#memory-and-web)). |
 | **Try a real run** (a CLI on the Models page) | One short run on your plan. |
 | **Research my models** (the Models page) | For each model open to agents a web search, and one short request where it found something. Always on a CLI's plan, never on a key paid per token. |
-| **Read now** for an older Claude Code | One short request on your plan, only where it cannot say what is left without one (2.1.358 can). |
+| **Read now** for a Claude Code that does not answer | One short request on your plan (2.1.358 answers without one). |
 | Learning a [knowledge](../knowledge.md) topic | Model requests, up to the limit you set. |
 | **Candidates** and **Evolve** | Each candidate is its own agent. Evolve opens a new set each round. |
 | Agents on a CLI at the same time | Each spends your subscription. |

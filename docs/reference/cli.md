@@ -11,7 +11,7 @@ What KOLONİ supports for each CLI, and which versions it was measured with. To 
 | agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | session, Native (reads, where it was saved so) | 1.3.3, 1.4.7, 1.4.8 |
 
 On a model server of your own, a new one starts as a session. KOLONİ reads the plan of all four without calling a
-model; only an older Claude Code may take one short request.
+model; only a Claude Code that does not answer takes one short request on your plan.
 
 ## Who decides on a Native CLI's steps
 

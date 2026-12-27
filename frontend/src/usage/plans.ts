@@ -27,7 +27,7 @@ const NOT_READ = 'Not read'
 const NO_LIMIT = 'Its CLI names no limit'
 /** What llm/limits.py says of a CLI that answered and named no limit: an unlimited Copilot, an agy too old to say. */
 // shortcut: told by the server's words, and one not known here reads "Not read"; a field of `Limits` when a CLI says it anew.
-const NAMED_NONE = /says nothing of|does not say|named no limit|no plan limits/
+const NAMED_NONE = /says nothing of|does not say|named no limit|gives no plan limits/
 
 function darkOf(told: Limits | string | undefined, main?: Plan['levels'][number]): string | null {
   if (told === undefined || (main && main.left !== null)) return null

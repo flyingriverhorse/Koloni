@@ -37,7 +37,12 @@ const unknown = (why: string): Limits => ({
   credits: null,
 })
 
-const show = (providers: Provider[], onLimits: (id: string, afresh: boolean) => Promise<Limits>, onModels = vi.fn()) =>
+const show = (
+  providers: Provider[],
+  onLimits: (id: string, afresh: boolean) => Promise<Limits>,
+  onModels = vi.fn(),
+  every?: number,
+) =>
   render(
     <UsagePage
       project={{ id: 'p', name: 'demo' } as Project}
@@ -47,6 +52,7 @@ const show = (providers: Provider[], onLimits: (id: string, afresh: boolean) => 
       providers={providers}
       onLimits={onLimits}
       onModels={onModels}
+      every={every}
     />,
   )
 const jar = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}\\.`) })
@@ -280,7 +286,7 @@ test('"Check now" asks Claude Code too, with no short run; its own reading has t
   show([codexCli, provider('k', 'Claude Code', 'claude_cli')], onLimits)
   const reading = await open('Claude Code')
   await waitFor(() => expect(reading).toHaveTextContent('Not read yet. Check now asks it.'))
-  const instead = 'with an older Claude Code that takes one short request on your plan'
+  const instead = 'a Claude Code that does not answer takes one short request on your plan'
   expect(reading).not.toHaveTextContent(instead)
   await userEvent.click(within(reading).getByRole('button', { name: 'Check now' }))
   await waitFor(() => expect(onLimits).toHaveBeenCalledTimes(4))
@@ -293,19 +299,45 @@ test('"Check now" asks Claude Code too, with no short run; its own reading has t
   expect(reading).toHaveTextContent(instead)
 })
 
-test('an account with no plan limits, such as an API key, is no failure: its jar and its reading say so', async () => {
-  show([provider('k', 'Claude Code', 'claude_cli')], () => Promise.resolve(unknown(NO_LIMITS)))
+test('one signed out or on an API key is no failure: its jar and its reading say so, and what was read before stays', async () => {
+  const before = { ...claude, failed: NO_LIMITS }
+  show([provider('k', 'Claude Code', 'claude_cli'), provider('b', 'Before', 'claude_cli')], id =>
+    Promise.resolve(id === 'k' ? unknown(NO_LIMITS) : before),
+  )
   expect(await jar('Claude Code')).toHaveAccessibleName('Claude Code. Its CLI names no limit, so no level')
   const reading = await open('Claude Code')
-  expect(reading).toHaveTextContent('This account has no plan limits, as with an API key')
+  expect(reading).toHaveTextContent(NO_LIMITS)
   expect(reading).not.toHaveTextContent(/Not known|Could not be read|one short request/)
+  await open('Before')
+  expect(reading).toHaveTextContent(`${NO_LIMITS}. Last read just now`)
+  expect(reading).toHaveTextContent('1% left')
+  expect(reading).not.toHaveTextContent(/Could not be read|one short request/)
 })
 
 test('one that answered and named no window is not said to be read by a request', async () => {
-  show([provider('k', 'Claude Code', 'claude_cli')], () => Promise.resolve(unknown(SAYS_NOTHING)))
+  show([provider('k', 'Claude Code', 'claude_cli'), provider('b', 'Before', 'claude_cli')], id =>
+    Promise.resolve(id === 'k' ? unknown(SAYS_NOTHING) : { ...claude, failed: SAYS_NOTHING }),
+  )
   const reading = await open('Claude Code')
   expect(reading).toHaveTextContent(`Not known: ${SAYS_NOTHING}`)
   expect(reading).not.toHaveTextContent('one short request')
+  await open('Before')
+  expect(reading).toHaveTextContent(`Could not be read just now: ${SAYS_NOTHING}`)
+  expect(reading).not.toHaveTextContent('one short request')
+})
+
+test('a page left open shows a reading that came in the background; Check now asks only what is switched on', async () => {
+  let landed = false
+  const onLimits = vi.fn((_id: string, _afresh: boolean) => Promise.resolve(landed ? codex : unknown('not read yet')))
+  const off = { ...provider('o', 'Off', 'agy_cli'), enabled: false }
+  show([codexCli, off], onLimits, vi.fn(), 20)
+  expect(await jar('Codex')).toHaveAccessibleName(/Not read/)
+  landed = true
+  await waitFor(async () => expect(await jar('Codex')).toHaveAccessibleName(/Week: 93% left/))
+  expect(onLimits).not.toHaveBeenCalledWith(expect.anything(), true)
+  await userEvent.click(screen.getByRole('button', { name: 'Check now' }))
+  await waitFor(() => expect(onLimits).toHaveBeenCalledWith('c', true))
+  expect(onLimits).not.toHaveBeenCalledWith('o', true)
 })
 
 test('a plan being read and a check under way say so', async () => {

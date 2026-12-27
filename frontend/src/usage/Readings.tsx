@@ -80,11 +80,12 @@ const NOT_READ = 'not read yet'
 /** When a plan was read and from where; and why it could not be just now, the last good reading kept. */
 function readWords(limits: Limits): string {
   if (limits.unknown === NOT_READ) return 'Not read yet. Check now asks it.'
-  if (limits.unknown === NO_LIMITS) return capital(NO_LIMITS)
+  if (limits.unknown === NO_LIMITS) return NO_LIMITS
   if (limits.unknown) return `Not known: ${limits.unknown}`
   const last = limits.read_at
     ? `${readAgo(limits.read_at)} (${asOf(limits.read_at)})${limits.source ? `, from ${limits.source}` : ''}`
     : 'when it was read is not known'
+  if (limits.failed === NO_LIMITS) return `${NO_LIMITS}. Last ${last}`
   if (limits.failed) return `Could not be read just now: ${limits.failed}. Last ${last}`
   return capital(last)
 }
@@ -101,7 +102,8 @@ function creditsWords(limits: Limits): string | null {
 function PlanNotes({ plan: { provider, told, step, past } }: { plan: Plan }) {
   const limits = typeof told === 'object' ? told : null
   const credits = limits && creditsWords(limits)
-  const unsaid = limits?.failed || (limits?.unknown && ![NOT_READ, NO_LIMITS, SAYS_NOTHING].includes(limits.unknown))
+  const why = limits?.failed || limits?.unknown
+  const unsaid = why && ![NOT_READ, NO_LIMITS, SAYS_NOTHING].includes(why)
   return (
     <>
       {limits?.windows
@@ -121,8 +123,8 @@ function PlanNotes({ plan: { provider, told, step, past } }: { plan: Plan }) {
       )}
       {provider.kind === 'claude_cli' && unsaid && (
         <p className="usage-note">
-          Read now on its Models card can still read it: with an older Claude Code that takes one short request on your
-          plan.
+          Read now on its Models card can still read it: a Claude Code that does not answer takes one short request on
+          your plan.
         </p>
       )}
     </>

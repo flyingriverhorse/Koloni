@@ -100,9 +100,7 @@ test('a gauge says only what is known: what is left of a plan’s narrowest wind
   expect(readingOf(claude, {}).value).toBe('…')
   // Why it is not known, in short (slice 81a-2).
   const unknown = (why: string): Limits => ({ ...limits([]), unknown: why })
-  expect(readingOf(claude, { limits: unknown(NO_LIMITS) }).label).toBe(
-    'This account has no plan limits, as with an API key',
-  )
+  expect(readingOf(claude, { limits: unknown(NO_LIMITS) }).label).toBe('Claude Code gives no plan limits here')
   expect(readingOf(codex, { limits: unknown('not read yet') }).label).toBe('Not read yet')
   // A reading that failed just now: the last one kept, and why under it; with none kept, why alone.
   expect(readingOf(codex, { limits: { ...limits([window_(300, 18)]), failed: 'Codex did not answer' } })).toMatchObject(

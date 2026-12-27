@@ -176,10 +176,6 @@
   box-shadow: 0 0 0 1px var(--hive-ink);
 }
 
-.mp-cost {
-  font-size: var(--text-meta);
-}
-
 .mp-note {
   padding: 8px 14px 0;
   color: var(--warn);

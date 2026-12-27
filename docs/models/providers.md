@@ -207,7 +207,7 @@ on the [Agents page](../agents/roles.md).
 ## Plan meters
 
 For Claude Code, Codex, agy and Copilot, the jar and the top bar show how much of the plan is left. **Read now** on the
-frame reads it again, without calling a model; only an older Claude Code may need one short request. See [Plan meters](../money/usage.md#plan-meters).
+frame reads it again, without calling a model; only a Claude Code that does not answer takes one short request on your plan. See [Plan meters](../money/usage.md#plan-meters).
 
 !!! warning "A used-up plan with credits goes on spending"
 

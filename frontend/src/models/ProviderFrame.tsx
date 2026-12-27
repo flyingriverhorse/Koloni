@@ -11,7 +11,7 @@ import type { JarText } from './modelText'
 const PAID = { subscription: 'Subscription', 'API key': 'API key', 'this machine': 'This computer' }
 
 /** What Read now may cost on Claude Code (llm/limits.py `Limits.read`). */
-const READ_NOW_MAY = 'An older Claude Code that cannot say it otherwise takes one short request on your plan'
+const READ_NOW_MAY = 'A Claude Code that does not answer takes one short request on your plan'
 
 interface Props {
   provider: Provider
@@ -24,8 +24,8 @@ interface Props {
   open: boolean
   signedOut: boolean
   busy: boolean
-  /** Reads its plan afresh; without one, `onCheck` looks again whether it can be used. No model is run, but for an
-   *  older Claude Code that does not answer without: one short request. */
+  /** Reads its plan afresh; without one, `onCheck` looks again whether it can be used. No model is run, but for a
+   *  Claude Code that does not answer without: one short request. */
   onRead?: () => void
   onCheck: () => void
   onOpen: (at?: 'limits' | 'setup') => void

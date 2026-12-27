@@ -107,9 +107,10 @@ end it is there too, with **Open the budget**. A plan that was never read is not
   called and it costs nothing of your plan.
 - **Check now**, above the jars on Usage, asks all four now, without calling a model either.
 - **Read now** on a provider's frame on the Models page reads that one.
-- **An older Claude Code that cannot say it that way** is read from its own runs here and your own sessions. Only your
-  **Read now** then takes one short request on your plan, and the reading says it came from a short run.
-- **An account with no plan limits**, such as Claude Code signed in with an API key, says so.
+- **A Claude Code that does not answer** is read from its own runs here and your own sessions. Only your **Read now**
+  then takes one short request on your plan, and the reading says it came from a short run.
+- **A Claude Code that is signed out, or runs on an API key,** gives no plan limits, and says so. Numbers read before stay,
+  with their time.
 - **Where a subscription steps down a tier**, its jar has a dashed line across it. With the honey under it the jar says "Picks go one tier
   lower" ([Limits](../models/limits.md)).
 - **A used-up plan that your account's credits carry on** says "on credits", and how many are left. What runs then spends

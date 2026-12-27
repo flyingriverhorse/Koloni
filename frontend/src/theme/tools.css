@@ -721,6 +721,17 @@
   border-radius: var(--radius-lg);
 }
 
+/* (On the board's edge --accent does not show in the light theme: a second ring, in the edge's own colour of words.) */
+.jar:focus-visible::after,
+.usage-jar:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--shelf-text);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 /* (The glass ends 10 above the drawing's foot, and stands on the board.) */
 .jar-drawn {
   position: absolute;
