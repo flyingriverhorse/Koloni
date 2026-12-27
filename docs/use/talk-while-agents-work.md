@@ -18,6 +18,8 @@ While an answer runs, the message box has two ways to send:
 
 With no answer running there is only **Send**, also while agents work on in the background.
 
+The work of a plan you approved takes your message too: "that is wrong, fix it" is read while the plan is carried out, not after it.
+
 What you write is your own word, as in any message. The Orchestrator decides what to do with it: answer you, hand the
 change to an agent, or do it itself. If it waits for an agent whose result it needs now, it reads your message once that
 agent is back.
@@ -32,7 +34,7 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
     |---|---|
     | the answer was ending | the Orchestrator had finished answering |
     | this answer takes no message now (it writes a plan) | the answer writes a plan ([Plan first](plan-first.md)) |
-    | this answer takes no message now (your click started it, not a message of yours) | the work of a plan you approved, or the answer **Change and redo** started |
+    | this answer takes no message now (your click started it, not a message of yours) | the answer **Change and redo** started |
     | this answer takes no message now (not one you started) | the answer was not started from your own page |
     | this answer takes no message now (a comparison) | a side of an old comparison ([Compare is gone](candidates.md#compare-is-gone)) |
     | it is for another topic | you wrote into another topic, or started a new one |

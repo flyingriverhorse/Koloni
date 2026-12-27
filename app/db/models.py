@@ -227,7 +227,7 @@ class Run(Base):
     # trigger's, a plan's, a task's, nor one an agent posted with a command.
     by_user: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The user's click started it, with no words of theirs (an approved plan's work, Change and
-    # redo): it takes work in as a plain chat's turn (`_takes_in`) - never the user's word.
+    # redo): it takes work in as a plain chat's turn - its message is never the user's word.
     users_click: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # An agent's report, or the end of GitHub's checks it watched (`CiWatch`), started it, no
     # message; `woken_by`: that agent's - or watch's - turn (`app.agent.chain`);

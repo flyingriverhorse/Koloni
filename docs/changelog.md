@@ -26,6 +26,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
 - **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](settings.md)).
+- **Chat**: **Send now** goes into the work of a plan you approved, as it goes into any answer: "that is wrong, fix it" is read at the next step, and counts as your own words. Before, it waited until the work was over, and with **Plan first** on it became a new plan that fixed nothing. The plan's own text is still nobody's word for a push, a role or a preference ([docs](use/talk-while-agents-work.md#send-now-and-after-this-turn)).
+- **Chat**: when you write into an answer that an agent's report started, the Orchestrator still has its list of steps before it and goes on with it.
+- **Agents**: your answer to the Orchestrator's question opens a switched-off role you name in it, also while it carries out a plan you approved ([docs](agents/roles.md#the-roles)).
 
 ## [0.2.3] - 2026-12-27
 

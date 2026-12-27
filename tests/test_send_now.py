@@ -236,7 +236,7 @@ def test_send_now_queues_with_why(make_client, wait_run, project_dir, monkeypatc
     assert why_with(task_id="t1") == "this answer takes no message now (a To-do task's turn)"
     assert why_with(by_user=False) == "this answer takes no message now (not one you started)"
     clicked = "this answer takes no message now (your click started it, not a message of yours)"
-    assert why_with(by_user=False, users_click=True) == clicked  # (an approved plan's work)
+    assert why_with(by_user=False, users_click=True) == clicked  # (Change and redo's)
     assert why_with(compare_id="x") == "this answer takes no message now (a comparison)"
     # Another topic: queued with why, the open turn untouched.
     other = now(client, cid, "about something else", new_topic=True)

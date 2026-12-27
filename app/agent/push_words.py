@@ -16,10 +16,11 @@ import json
 import re
 from collections.abc import Sequence
 
-from sqlalchemy import and_, literal_column, or_, select
+from sqlalchemy import and_, literal_column, not_, or_, select
 
 from app import judge
 from app.db.models import Agent, Command, Message, Question, Run
+from app.db.work_words import sent_into_work
 from app.judge import push_ask
 from app.llm import raw
 
@@ -44,8 +45,8 @@ def _rows(session, cid: str, most: int | None = judge.MOST_MESSAGES) -> list:
     """The user's own messages in chat `cid`, newest first, at most `most` (None: all): those
     whose turn the app's own page started (`Run.by_user`; queued too), and those KOLONİ started
     with their words in (`Message.typed`: Fix it's reply by its own route, an approved plan's
-    work's - the request the plan answers, its turn their click's: `Run.users_click` - which may
-    ask)."""
+    work's - the request the plan answers, its turn their click's: `Run.users_click` - and what
+    they sent into that work, which may ask)."""
     return session.execute(
         select(
             Message.id,
@@ -58,7 +59,8 @@ def _rows(session, cid: str, most: int | None = judge.MOST_MESSAGES) -> list:
             # (a click's turn - an approved plan's work - asks by what they typed alone: the
             # request the plan answers, never the plan's text, `runs.start_work`)
             or_(Run.by_user, Run.users_click),
-            Run.users_click,
+            # (the work's own message, whose `typed` was typed before: `_once`)
+            and_(Run.users_click, not_(sent_into_work())),
             Message.blocks["by_voice"].as_boolean(),
         )
         .join(Run, Run.id == Message.run_id)
@@ -110,7 +112,7 @@ def read(
                 row,
             )
             for row in _rows(session, cid)
-            for id_, turn, typed, pasted, content, status, at, by_user, _click, voice in [row]
+            for id_, turn, typed, pasted, content, status, at, by_user, _own, voice in [row]
         ],
         {run_id, *chain},
     )
@@ -144,11 +146,12 @@ def read(
 
 
 def _once(items: list, turns: set[str]) -> tuple[list, list[str]]:
-    """`read`'s messages with an approved plan's work's (`Run.users_click`: its `typed` the request
-    the plan answers, `runs.start_work`) read once, where the request was typed: at the time of the
-    newest message of a turn of theirs before it that says the same - that one left out -, so what
-    they answered the planner after it ("no, don't push") stays after it, as it came. And the
-    turns of the messages left out for a work of `turns`: the plans whose request it carries."""
+    """`read`'s messages with an approved plan's work's own (its first: its `typed` the request the
+    plan answers, `runs.start_work` - a word sent into the work stays where it was typed) read once,
+    where the request was typed: at the time of the newest message of a turn of theirs before it
+    that says the same - that one left out -, so what they answered the planner after it ("no,
+    don't push") stays after it, as it came. And the turns of the messages left out for a work of
+    `turns`: the plans whose request it carries."""
     out, gone, planned = list(items), set(), []
     for i, (at, id_, parts, row) in enumerate(items):
         if row is None or not row[8] or row[2] is None:
