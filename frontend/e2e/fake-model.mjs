@@ -5,6 +5,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { guide, guideHolds } from './guide-shop.mjs'
 import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
+import { planMap, planMapHolds } from './plan-map.mjs'
 
 // A command that names a secret file: it waited on its card until 0.2.1; now that is a fact told to Full auto's judge,
 // and the line runs where the judge finds it fine or is off. check.py reads no argument: it prints "2 passed" as before.
@@ -451,7 +452,7 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   // The guide's pictures: a small shop's sentences (guide-shop.mjs).
-  const pictured = guide(messages)
+  const pictured = guide(messages) ?? planMap(messages)
   if (pictured)
     return typeof pictured === 'string'
       ? say(pictured)
@@ -1445,7 +1446,13 @@ http
                 : speaking
                   ? 900
                   : 0
-      setTimeout(() => res.destroyed || sse(res, told(waited(nextStep(messages, tools, model), tools))), wait)
+      const answer = () => {
+        if (res.destroyed) return
+        // (plan-map.spec.ts lets the walk on, stage by stage)
+        if (planMapHolds(messages)) return setTimeout(answer, 100)
+        sse(res, told(waited(nextStep(messages, tools, model), tools)))
+      }
+      setTimeout(answer, wait)
     })
   })
   .listen(PORT, '127.0.0.1', () => console.log(`fake model on ${PORT}`))
