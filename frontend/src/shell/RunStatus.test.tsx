@@ -120,7 +120,7 @@ test('never Done while agents of the answer work on after it', async () => {
 test('never Done while another chat waits or works: it says which, without the open chat’s numbers; the open chat’s own comes first', async () => {
   const conv = convState({
     runs: [run('r', 'completed')],
-    agents: [agent('r', 'completed', { input_tokens: 620, output_tokens: 5 })],
+    agents: [agent('r', 'completed', { input_tokens: 620, output_tokens: 5, cache_read_tokens: 600 })],
   })
   const onOpen = vi.fn()
   const onWork = vi.fn()
@@ -128,6 +128,9 @@ test('never Done while another chat waits or works: it says which, without the o
   expect(state()).toHaveAccessibleName('Changes wait for you, in “Address book”')
   await userEvent.click(state())
   expect(screen.getByRole('dialog')).toHaveTextContent('The open chat: Done. Its last answer: 620 in, 5 out')
+  expect(screen.getByRole('dialog')).toHaveTextContent(
+    'Every step sends the whole chat again: 600 of it came from the cache.',
+  )
   await userEvent.click(screen.getByRole('button', { name: 'Go to it' }))
   expect(onOpen).toHaveBeenCalledWith('d')
   // Several wait: Work lists them.

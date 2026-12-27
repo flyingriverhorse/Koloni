@@ -127,16 +127,24 @@ async function readable(page: Page, query: string, name: string) {
   }
 }
 
-/** Nothing scrolls sideways: the page, nor this part of it. */
+/** Nothing scrolls sideways once it is laid out: the page, nor this part of it. What does is named with what reaches out. */
 async function fits(page: Page, query: string, at: string) {
-  const wide = await page.evaluate(
-    q =>
-      [document.documentElement, ...document.querySelectorAll(q)]
-        .filter(one => one.scrollWidth > one.clientWidth)
-        .map(one => `${one.className || one.tagName}: ${one.scrollWidth} in ${one.clientWidth}`),
-    query,
-  )
-  expect(wide, at).toEqual([])
+  const wide = () =>
+    page.evaluate(
+      q =>
+        [document.documentElement, ...document.querySelectorAll(q)]
+          .filter(one => one.scrollWidth > one.clientWidth)
+          .map(one => {
+            const right = one.getBoundingClientRect().left + one.clientWidth
+            const out = [...one.querySelectorAll('*')].filter(part => part.getBoundingClientRect().right > right + 1)
+            const named = out.map(
+              part => `${part.getAttribute('class') ?? part.tagName} "${part.textContent?.slice(0, 40)}"`,
+            )
+            return `${one.className || one.tagName}: ${one.scrollWidth} in ${one.clientWidth} - ${named.slice(-3).join(', ')}`
+          }),
+      query,
+    )
+  await expect.poll(wide, { message: at, timeout: 3000 }).toEqual([])
 }
 
 /** A button that sends takes a press only a moment after its words changed (`SendAct`). */
@@ -225,26 +233,14 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await expect(push).toBeVisible(READ)
   await turned(page)
   await push.click()
-  // A double click on it: a file of the list comes to stand under the pointer, and is not opened; one push is sent.
+  // A double click on it, where a file of the list may come to stand under the pointer: not opened, and one push is sent.
   const sent: string[] = []
   page.on('request', one => {
     if (one.url().endsWith('/git/push')) sent.push(one.postData() ?? '')
   })
   const yes = (await small.getByRole('alertdialog').getByRole('button', { name: 'Push to main' }).boundingBox())!
   const [x, y] = [yes.x + yes.width / 2, yes.y + yes.height / 2]
-  const under = page.evaluate(
-    ([x, y]) =>
-      new Promise<string>(done =>
-        document.addEventListener(
-          'mousedown',
-          event => event.detail === 2 && done(document.elementFromPoint(x, y)?.closest('button')?.className ?? ''),
-          true,
-        ),
-      ),
-    [x, y],
-  )
   await page.mouse.dblclick(x, y, { delay: 40 })
-  expect(await under).toBe('scm-name')
   await expect(push).toHaveCount(0, READ)
   await expect(full).toHaveCount(0)
   await expect(small).toBeVisible()

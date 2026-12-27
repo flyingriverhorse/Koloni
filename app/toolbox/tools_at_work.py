@@ -143,11 +143,11 @@ STEPS_SO_FAR = (
 PLAN_SHAPE = (
     "The user decides on it, so it is for them, in their language and in everyday words, with no "
     "file names, code or technical words they did not use themselves. First one sentence: what "
-    "they will have when it is done. Then the steps as one numbered list, at most five, each one "
-    "short sentence on what will be done. A small job needs no list: the one sentence is the whole "
-    "plan. Only where their choice changes the result: one line with that question, and what you "
-    "do if they do not answer. Write all of it, headings and details too, in the language of the "
-    "user's latest message, or in the one your instructions name."
+    "they will have when it is done. Then the steps as one numbered list, as few as the job has, "
+    "each one short sentence on one thing that will be done. A small job needs no list: the one "
+    "sentence is the whole plan. Only where their choice changes the result: one line with that "
+    "question, and what you do if they do not answer. Write all of it, headings and details too, "
+    "in the language of the user's latest message, or in the one your instructions name."
 )
 DETAILS = "## Details"
 

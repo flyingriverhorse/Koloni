@@ -134,7 +134,8 @@ KEPT_ENGLISH = (
 
 ASK_PROMPT = (
     "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "
-    "instead of guessing; do not ask what you can find out yourself."
+    "instead of guessing; do not ask what you can find out yourself. A word in it you cannot "
+    "place may be the name of something in the project: look there before you ask."
 )
 # Seen live: a Codex Orchestrator wrote "is this OK?" in its answer, went on without waiting,
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
