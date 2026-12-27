@@ -1,5 +1,5 @@
 import { CaretRight, GitBranch } from '@phosphor-icons/react'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, memo, useCallback, useEffect, useMemo, useState } from 'react'
 import type { FileChange, GitChange } from '../api/types'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { glanceAt } from '../changes/pieces'
@@ -51,13 +51,10 @@ export function WhatChanged(props: Props) {
   const { branch, git, folds, onFolds, projectId, stamp, onDecide, onAgain } = props
   const [counts, setCounts] = useState<Record<string, Count>>({})
   const onCount = useCallback((key: string, count: Count) => setCounts(was => ({ ...was, [key]: count })), [])
-  // (an agent's change git does not list may be long committed: under the rest, folded, not told as changed since)
-  const beyond = props.files.filter(one => git && !branch && !one.inGit && one.change?.status !== 'proposed')
+  const beyond = git && !branch ? props.files.filter(notListed) : []
   const files = props.files.filter(one => !beyond.includes(one))
   const openAt = (n: number) => folds[files[n].key] ?? n < OPEN_AT_FIRST
-  const anyOpen = files.some((_, n) => openAt(n))
   if (git === undefined) return null
-  const name = branch?.replace(/^refs\/(heads|remotes)\//, '')
   const row = (one: Changed, open: boolean) => (
     <FileChanged
       key={one.key}
@@ -73,52 +70,73 @@ export function WhatChanged(props: Props) {
   )
   return (
     <div className="what">
-      <div className="what-head">
-        <h2>{headingOf(files.length, name, onAgain !== null)}</h2>
-        {onAgain && (
-          <button type="button" className="btn btn-small" onClick={onAgain}>
-            Try again
-          </button>
-        )}
-        {files.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={() => onFolds({ ...folds, ...Object.fromEntries(files.map(one => [one.key, !anyOpen])) })}
-          >
-            {anyOpen ? 'Fold all' : 'Open all'}
-          </button>
-        )}
-        {git && !branch && (
-          <button type="button" className="btn btn-small" onClick={() => showPage('branches')}>
-            <GitBranch size={14} aria-hidden />
-            Look at another branch
-          </button>
-        )}
-      </div>
+      <Head
+        of={props}
+        count={files.length}
+        anyOpen={files.some((_, n) => openAt(n))}
+        onAll={open => onFolds({ ...folds, ...Object.fromEntries(files.map(one => [one.key, open])) })}
+      />
       <p className="muted what-said">
         {onAgain && 'Git did not answer. '}
         {files.length ? summary(files, counts, git, branch) : !onAgain && whyNothing(props)}
       </p>
       {files.map((one, n) => row(one, openAt(n)))}
-      {beyond.length > 0 && (
-        <>
-          <div className="what-head">
-            <h2>Changed by this chat’s agents, not listed by git</h2>
-          </div>
-          <p className="muted what-said">Committed since, ignored by git, or outside the project.</p>
-          {beyond.map(one => row(one, folds[one.key] ?? false))}
-        </>
-      )}
+      {beyond.length > 0 && <Beyond>{beyond.map(one => row(one, folds[one.key] ?? false))}</Beyond>}
       {files.length === 0 && !branch && props.readme && <Readme projectId={projectId} path={props.readme} />}
     </div>
   )
 }
 
-function headingOf(count: number, branch: string | undefined, failed: boolean): string {
+/** An agent's change git does not list. (It may be long committed: under the rest, folded, not told as changed since.) */
+const notListed = ({ inGit, change }: Changed) => !inGit && change?.status !== 'proposed'
+
+const Beyond = ({ children }: { children: ReactNode }) => (
+  <>
+    <div className="what-head">
+      <h2>Changed by this chat’s agents, not listed by git</h2>
+    </div>
+    <p className="muted what-said">Committed since, ignored by git, or outside the project.</p>
+    {children}
+  </>
+)
+
+function headingOf(count: number, branch: string | null, failed: boolean): string {
   if (count === 0) return failed ? 'What changed could not be read' : 'Nothing changed'
-  return branch ? `What ${branch} changed` : 'What changed'
+  return branch ? `What ${branch.replace(/^refs\/(heads|remotes)\//, '')} changed` : 'What changed'
 }
+
+/** What is shown, and what can be done with all of it. */
+const Head = ({
+  of: { branch, git, onAgain },
+  count,
+  anyOpen,
+  onAll,
+}: {
+  of: Props
+  count: number
+  anyOpen: boolean
+  onAll(open: boolean): void
+}) => (
+  <div className="what-head">
+    <h2>{headingOf(count, branch, onAgain !== null)}</h2>
+    {onAgain && (
+      <button type="button" className="btn btn-small" onClick={onAgain}>
+        Try again
+      </button>
+    )}
+    {count > 0 && (
+      <button type="button" className="btn btn-small" onClick={() => onAll(!anyOpen)}>
+        {anyOpen ? 'Fold all' : 'Open all'}
+      </button>
+    )}
+    {git && !branch && (
+      <button type="button" className="btn btn-small" onClick={() => showPage('branches')}>
+        <GitBranch size={14} aria-hidden />
+        Look at another branch
+      </button>
+    )}
+  </div>
+)
 
 /** "7 files, 20 lines added, 5 removed, since the last commit": the lines once every file is read. */
 function summary(files: Changed[], counts: Record<string, Count>, git: Props['git'], branch: string | null): string {
