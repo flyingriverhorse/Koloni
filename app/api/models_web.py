@@ -149,7 +149,10 @@ def _models(session: Session) -> list[tuple[str, str]]:
     found: dict[str, str] = {}
     for entry in guide(providers.values()):
         provider = providers[entry.provider_id]
-        for name, _note in entry.models:
+        # (One with no list is open with its own default.)
+        for name in [name for name, _note in entry.models] or [entry.default]:
+            if name is None:
+                continue
             runs = (own_models.row_of(provider, name) or {}).get("resolved")
             found[name] = found.get(name) or (runs if runs and runs != name else "")
     return list(found.items())
@@ -327,17 +330,25 @@ def _ask(request: Request, session: Session, provider: Provider, model: str) -> 
     """One question to the payer's `model`, with no tools, on record as KOLONİ's own."""
     factory = request.app.state.session_factory
     client = request.app.state.providers.client(provider, model)
-    # (Its session's sandbox lets it write in its own folder; a step's is read-only.)
-    if isinstance(client, CodexSessionClient):
+    # (Its session's sandbox lets it write in its own folder; a step's is read-only. And a step says
+    # nothing of its plan: that is read after each answer, with no model called - `_still_pays`.)
+    if silent := isinstance(client, CodexSessionClient):
         client = client.talker()
-    asked = (provider.name, mode_of(provider))
+    asked, payer_id = (provider.name, mode_of(provider)), provider.id
     write_in = kept.write_in(session, models_md.KEPT)
 
     async def ask(messages: list[dict]) -> str:
         first, *rest = messages
         if write_in:
             first = {**first, "content": f"{first['content']}\n\n{write_in}"}
-        return (await ask_own(factory, asked, client, model, [first, *rest]))[0]
+        said = (await ask_own(factory, asked, client, model, [first, *rest]))[0]
+        if silent:
+            with factory() as session:
+                payer = session.get(Provider, payer_id)
+                reading = payer and request.app.state.providers.limits.refresh(payer, now=True)
+            if reading:
+                await asyncio.shield(reading)
+        return said
 
     return ask
 

@@ -3,6 +3,7 @@ user wrote kept, and what a page says held to data. No CLI, no model and no web 
 
 import asyncio
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +13,7 @@ from app.agent import model_gate
 from app.api import models_web
 from app.config import REPO_ROOT
 from app.db.models import LimitReading, OwnRequest, Provider, Role
+from app.llm import limits as app_limits
 from app.llm import providers
 from app.llm.model_cli import CodexCliClient
 from app.llm.model_client import ModelUnavailable
@@ -155,6 +157,15 @@ def test_only_models_open_to_agents_are_looked_up_each_name_once(app_of, found):
     assert found["queries"] == [f"{name} {models_md.ABOUT}" for name in ("opus", "haiku")]
     # Nothing found is said, with no source and no model asked.
     assert [(one["text"], one["sources"]) for one in told["says"]] == [(None, []), (None, [])]
+
+
+def test_a_provider_with_no_list_is_looked_up_by_its_own_default(app_of, found):
+    client, _model = app_of([])
+    cli(client, "Listless", "claude_cli", default_model="sonnet")
+    cli(client, "Nameless", "claude_cli")
+    research(client)
+    ended(client)
+    assert [q.split()[0] for q in found["queries"]] == ["opus", "sonnet"]
 
 
 def test_a_stop_or_a_failure_before_any_is_finished_leaves_the_file_as_it_was(app_of, found):
@@ -390,8 +401,14 @@ def test_a_codex_run_as_a_session_is_asked_as_a_step_in_its_read_only_sandbox(ap
         return "", None
 
     monkeypatch.setattr(models_web, "ask_own", ask_own)
-    app = client.app
-    providers_ = SimpleNamespace(client=lambda _provider, _model: session_client)
+    app, limits = client.app, client.app.state.providers.limits
+
+    async def spent(_executable, _timeout, home=None):
+        full = {"usedPercent": 100, "windowDurationMins": 10080, "resetsAt": time.time() + 9999}
+        return {"rateLimits": {"primary": full}}
+
+    monkeypatch.setattr(app_limits, "app_server", spent)
+    providers_ = SimpleNamespace(client=lambda _provider, _model: session_client, limits=limits)
     state = SimpleNamespace(session_factory=app.state.session_factory, providers=providers_)
     request = SimpleNamespace(app=SimpleNamespace(state=state))
     with app.state.session_factory() as session:
@@ -400,6 +417,9 @@ def test_a_codex_run_as_a_session_is_asked_as_a_step_in_its_read_only_sandbox(ap
     asyncio.run(ask([{"role": "system", "content": "x"}]))
     (one,) = asked
     assert type(one) is CodexCliClient
+    # A step says nothing of its plan: it was read after it, and the next model is not looked up.
+    with pytest.raises(models_web.PlanSpent):
+        models_web._still_pays(app.state.session_factory, codex.id, "Codex")
 
 
 def test_a_key_paid_per_token_never_pays_nor_a_cli_not_known_to_be_on_a_plan(make_client, found):
