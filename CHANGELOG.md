@@ -21,6 +21,8 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-27
+
 ### Added
 
 - **Memory**: agents write down what they learned by themselves: one short sentence on what the next one would have to find out again, such as why something fails here, the command that makes it work, a way that did not work, or a correction of yours. No card asks you. The chat says **Learned: …** with **See** and **Undo**, which also brings back what the sentence replaced. What was tried can stand behind it, with the last test run and the files changed from KOLONİ's own record. An agent that would write again what you removed is told so first ([docs](docs/memory.md#who-writes-what)).
