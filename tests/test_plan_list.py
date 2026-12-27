@@ -242,11 +242,16 @@ def test_an_approved_step_in_other_words_keeps_all_that_was_said_of_it():
     assert steps == before and told == plan_list.WORDS_KEPT.format(ids="2")
 
 
-def test_a_number_the_user_struck_from_the_plan_is_passed_over():
+@pytest.mark.parametrize("words", ["", "Part 2"])
+def test_a_step_the_user_struck_from_the_plan_does_not_come_back(words):
     approved = {1: "Part 1", 3: "Part 3"}
     before = [{"id": n, "step": words, "status": "pending"} for n, words in approved.items()]
     given = plan_list.shown_steps(
-        [{"id": 1, "status": "completed"}, {"id": 2, "status": "left_out"}, {"id": 3}]
+        [
+            {"id": 1, "status": "completed"},
+            {"id": 2, "step": words, "status": "left_out"},
+            {"id": 3},
+        ]
     )
     steps, _told = plan_list.brought_up(given, before, approved)
     assert [(one["id"], one["step"], one["status"]) for one in steps] == [

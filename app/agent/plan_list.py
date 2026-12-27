@@ -138,8 +138,8 @@ def brought_up(
     unsaid = not any("id" in one for one in given)
     steps, reworded = [], []
     for own, one in _numbered(given, was).items():
-        if one["status"] == LEFT_OUT and not one["step"].strip() and own not in {**was, **approved}:
-            continue  # (a number it knows from the plan, struck there by the user: on no list)
+        if one["status"] == LEFT_OUT and own not in {**was, **approved}:
+            continue  # (never on the list: a step the user struck from the plan, as models tell it)
         old = was.get(own, {})
         stands = ("after", "who", "why") if old.get("status") == one["status"] else ("after", "who")
         if own not in approved and one["step"] and _same(one["step"]) != _same(old.get("step", "")):
