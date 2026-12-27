@@ -73,12 +73,13 @@ export function WhatChanged(props: Props) {
       <Head
         of={props}
         count={files.length}
+        beyond={beyond.length > 0}
         anyOpen={files.some((_, n) => openAt(n))}
         onAll={open => onFolds({ ...folds, ...Object.fromEntries(files.map(one => [one.key, open])) })}
       />
       <p className="muted what-said">
         {onAgain && 'Git did not answer. '}
-        {files.length ? summary(files, counts, git, branch) : !onAgain && whyNothing(props)}
+        {files.length ? summary(files, counts, git, branch) : !onAgain && whyNothing(props, beyond.length > 0)}
       </p>
       {files.map((one, n) => row(one, openAt(n)))}
       {beyond.length > 0 && <Beyond>{beyond.map(one => row(one, folds[one.key] ?? false))}</Beyond>}
@@ -109,16 +110,18 @@ function headingOf(count: number, branch: string | null, failed: boolean): strin
 const Head = ({
   of: { branch, git, onAgain },
   count,
+  beyond,
   anyOpen,
   onAll,
 }: {
   of: Props
   count: number
+  beyond: boolean
   anyOpen: boolean
   onAll(open: boolean): void
 }) => (
   <div className="what-head">
-    <h2>{headingOf(count, branch, onAgain !== null)}</h2>
+    <h2>{count === 0 && beyond ? 'Git lists no changes' : headingOf(count, branch, onAgain !== null)}</h2>
     {onAgain && (
       <button type="button" className="btn btn-small" onClick={onAgain}>
         Try again
@@ -152,7 +155,8 @@ function summary(files: Changed[], counts: Record<string, Count>, git: Props['gi
     .join(', ')
 }
 
-function whyNothing({ branch, git, empty }: Props): string {
+function whyNothing({ branch, git, empty }: Props, beyond: boolean): string {
+  if (beyond) return 'What git keeps is as the last commit has it.'
   if (branch) return 'It has nothing your branch does not. Pick a file on the left to read it.'
   if (empty)
     return 'This folder is empty. Say in the chat what you want to make: its files show here as they are written.'

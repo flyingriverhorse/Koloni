@@ -12,7 +12,7 @@ import { TwoPane, type TreeFile, keep, stored } from './TwoPane'
 import { Viewer } from './Viewer'
 import { type Changed, WhatChanged } from './WhatChanged'
 import type { FilesAt } from './WorkArea'
-import { CLOSED, LIVE, changeRows, changeTree, standsOn } from './changeGroups'
+import { CLOSED, LIVE, PLACE, changeRows, changeTree, standsOn } from './changeGroups'
 import { COPIES, PREVIEWS, fileTree } from './fileTree'
 import { type FoldersRead, useFolders, useFound, useGitList, useStamp } from './projectFiles'
 import { CANVAS, SPACE } from './tabs'
@@ -252,18 +252,20 @@ export function Workspace({
   const byWhom = (change: FileChange | undefined, view: View | undefined) =>
     change ? madeBy(change, who(change.agent_id)) : view ? who(view.agent_id) : null
   /**
-   * The change a file stands on. (One still in a copy only where the project has nothing changed of it; one that is over
-   * only where git sees nothing changed: what it sees is someone else's since.)
+   * The change a file stands on. (Where git sees it changed, not one still in a copy, nor one that is over: what it sees is
+   * someone else's since.)
    */
   const standing = (key: string) => {
-    const change = record.get(key) ?? latest.get(key)
-    return change && (LIVE.includes(change.status) || !inGit.has(key)) ? change : undefined
+    if (!inGit.has(key)) return record.get(key) ?? latest.get(key)
+    const change = record.get(key)
+    return change && PLACE[change.status as keyof typeof PLACE][0] !== CLOSED ? change : undefined
   }
   /** All that changed: what waits for you first, then as git lists it, then what this chat's agents made that it does not. */
   const changed = (): Changed[] => {
     const made = [...record].filter(([, c]) => LIVE.includes(c.status)).map(([k]) => k)
     return [...new Set([...waiting, ...inGit.keys(), ...made])].map(key => {
-      const change = standing(key)
+      const stands = standing(key)
+      const change = stands && (LIVE.includes(stands.status) || !inGit.has(key)) ? stands : undefined
       return {
         key,
         path: named.get(key) ?? key,

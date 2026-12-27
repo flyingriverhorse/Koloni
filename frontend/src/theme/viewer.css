@@ -266,6 +266,7 @@
 .line-ask > div {
   position: absolute;
   top: 4px;
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -273,6 +274,22 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--panel);
+}
+@media (max-width: 800px) {
+  /* (stuck to the left it cannot be scrolled to its end: folded where it is wider than what is beside the numbers) */
+  .line-ask {
+    left: 56px;
+    margin-left: 56px;
+  }
+  .line-ask > div {
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: calc(100vw - 124px);
+    padding: 2px;
+  }
+  .line-ask .btn-primary svg {
+    display: none;
+  }
 }
 
 /* The Workspace's list (views/FileList.tsx): Find a file, All files or Changed. */

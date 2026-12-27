@@ -408,6 +408,11 @@ test('a file of a change you said no to, that you edited since, is not said to b
   await waitFor(() => expect(asked.some(one => one.includes('/changes/diff'))).toBe(true))
   await waitFor(() => expect(space.querySelector('.viewer')).toHaveTextContent('changed, 0 added, 0 removed'))
   expect(space.querySelector('.viewer')).not.toHaveTextContent(/by Orchestrator|Rejected/)
+  // (one that met your edit is no more the agent's text, but still says so)
+  const met = fileChange('f1', 'r1', { status: 'conflict', path: 'src/a.py', diff: '@@ -1 +1 @@\n-a\n+b' })
+  act(() => useApp.setState(s => ({ conv: { ...s.conv!, fileChanges: [met] } })))
+  await waitFor(() => expect(space.querySelector('.viewer')).toHaveTextContent('Conflict — file changed on disk'))
+  expect(space.querySelector('.viewer')).not.toHaveTextContent('by Orchestrator')
 })
 
 test('git that could not be read is said, not that nothing changed; asked again it is shown', async () => {
@@ -435,6 +440,8 @@ test('what an agent changed that git does not list stands under What changed, sa
   act(() => useApp.getState().openFiles())
   expect(await screen.findByRole('region', { name: 'out/x.txt' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Changed by this chat’s agents, not listed by git' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Git lists no changes' })).toBeInTheDocument()
+  expect(screen.queryByText(/Nothing changed|The folder is as/)).toBeNull()
   expect(screen.queryByRole('region', { name: 'no.txt' })).toBeNull()
 })
 

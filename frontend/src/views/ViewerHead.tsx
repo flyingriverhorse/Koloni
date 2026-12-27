@@ -5,7 +5,7 @@ import { isBeside } from '../changes/copies'
 import type { DiffLine } from '../changes/parseDiff'
 import { showPage } from '../git/scm'
 import { type Entry, MenuButton } from '../git/ScmMenu'
-import { DID, GIT_SAYS } from './changeGroups'
+import { DID, GIT_SAYS, LIVE } from './changeGroups'
 import { ahead } from './reading'
 import type { ViewerProps } from './Viewer'
 import { clock, opensAsDocument, outside } from './views'
@@ -16,20 +16,20 @@ const SHORT = 12
 export type Mode = 'changes' | 'file' | 'preview'
 const MODE: Record<Mode, string> = { changes: 'Changes', file: 'File', preview: 'Preview' }
 
+/** By whom and when; nothing of a change not made, of a file git sees changed: that is someone else's. */
+function madeOf({ change, inGit, who }: ViewerProps) {
+  if (change && inGit !== undefined && !LIVE.includes(change.status)) return []
+  return [who && (change && isBeside(change) ? who : `by ${who}`), change && clock(change.created_at)]
+}
+
 /** Under its name: what became of it, how many lines, by whom and when. */
-export function saidOf({ change, inGit, gitStamp, branch, who, view }: ViewerProps, lines: DiffLine[] | null): string {
+export function saidOf(viewer: ViewerProps, lines: DiffLine[] | null): string {
+  const { change, inGit, gitStamp, branch, view } = viewer
   const count = (kind: DiffLine['kind']) => lines?.filter(line => line.kind === kind).length ?? 0
   const same = branch ? `as ${branch.replace(/^refs\/(heads|remotes)\//, '')} has it` : gitStamp && 'not changed'
   const recorded = change ? DID[change.kind] : same
   const what = inGit !== undefined && !ahead(change) ? GIT_SAYS[inGit] : recorded
-  return [
-    what,
-    lines && `${count('add')} added`,
-    lines && `${count('del')} removed`,
-    who && (change && isBeside(change) ? who : `by ${who}`),
-    change && clock(change.created_at),
-    view?.note,
-  ]
+  return [what, lines && `${count('add')} added`, lines && `${count('del')} removed`, ...madeOf(viewer), view?.note]
     .filter(Boolean)
     .join(', ')
 }

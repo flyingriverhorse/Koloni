@@ -308,6 +308,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     ['/etc/passwd'],
     ['file:///C:/Windows/win.ini'],
     ['file://server/share/x.pdf'],
+    ['file://server/x.py:12'],
     ['%2E%2E/outside.pptx'],
   ])('%s, outside the project, is its text: no link, no button, nothing asked', href => {
     inShop()
