@@ -32,6 +32,7 @@ from app.llm.model_cli import (
 from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import (
     SLOTS,
+    Commentary,
     ModelClient,
     ModelInfo,
     OpenAICompatClient,
@@ -157,7 +158,7 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
     ("codex_cli", "native"): (
         # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
         # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
-        # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
+        # shortcut: said also for a role that may not run commands (`no_shell`) - the safe side.
         "at Full auto, every step of its own: left to Codex's own sandbox and review (on Windows "
         "its commands reach the internet unreviewed), KOLONİ "
         "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
@@ -345,7 +346,7 @@ def dashed(name: object) -> bool:
     return isinstance(name, str) and name.strip().startswith("-")
 
 
-MAX_MODEL_NOTE = 120
+MAX_MODEL_NOTE = 240  # (two wishes; the tool and the Models page say it too)
 # How strong the user says a model is, weakest first. A model with no tier is in no
 # automatic choice: it is only ever named.
 TIERS = ("fast", "balanced", "strongest")
@@ -480,6 +481,13 @@ def is_on(provider: Provider, model: str | None) -> bool:
     )
 
 
+def window_said(provider: Provider, model: str | None) -> int | None:
+    """How many tokens a model of this provider reads at most, as the user said it
+    (`Provider.windows`); None: they did not. Where set it goes
+    before what the model or the catalogue says."""
+    return (provider.windows or {}).get(model or provider.default_model or "")
+
+
 def allowed(provider: Provider, model: str | None, tries: bool = False) -> None:
     """Raise NotListed unless this provider may run with this model.
     `tries`: for the chat's own model, which the user chose - one its CLI refused as not on the
@@ -591,7 +599,8 @@ class Refused:
 async def ask_once(client, model_id: str, messages: list[dict], **more):
     """Ask a model once with no tools, whatever kind of client it is: (what it said, the result).
     The result carries what it spent and the model that answered. A CLI at work with its own tools
-    speaks with them off (`talker`), and a session is run with none of KOLONİ's tools. `more` (such
+    speaks with them off (`talker`), and a session is run with none of KOLONİ's tools: what it says
+    between its steps (`Commentary`) is given only where it said nothing else. `more` (such
     as `max_tokens`) goes with a step only: not with a session, nor with a CLI at work with its own
     tools or one that compacts itself."""
     said: list[str] = []
@@ -609,7 +618,8 @@ async def ask_once(client, model_id: str, messages: list[dict], **more):
         more = {}
     if getattr(client, "session", False):
         result = await client.run_session(model_id, messages, [], no_tool, on_text)
-        return "".join(said).strip(), result
+        answer = [one for one in said if not isinstance(one, Commentary)] or said[-1:]
+        return "".join(answer).strip(), result
     step = await client.stream_step(model_id, messages, None, on_text, **more)
     return (step.content or "".join(said)).strip(), step
 
@@ -738,9 +748,9 @@ def fast_model(provider: Provider) -> str | None:
     return next((name for name in names if name and _may_run(provider, name)), None)
 
 
-def search_clients(session_factory, kinds: dict | None = None) -> list:
+def search_clients(session_factory, kinds: dict | None = None, only: str | None = None) -> list:
     """The CLIs a web search can be handed to, in the user's order (`kinds`: by provider kind, the
-    client to build - `READERS` for a page read).
+    client to build - `READERS` for a page read; `only`: that provider's alone).
     They are each Codex, Claude Code and agy provider that is not on a model server of the user's,
     on its fast model (`fast_model`) - where it may run with that model (`allowed`: switched on, and
     on its list where "Only these models" is on). agy reads only, however it is set to run.
@@ -753,6 +763,7 @@ def search_clients(session_factory, kinds: dict | None = None) -> list:
             for provider, model in ((one, fast_model(one)) for one in list_providers(session))
             # (Not one on a model server of the user's: it has no search of its own.)
             if provider.kind in kinds and not provider.base_url and model is not None
+            if only in (None, provider.id)
         ]
         return [
             kinds[provider.kind](

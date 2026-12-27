@@ -60,7 +60,7 @@ from app.shell.commands import (
 )
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
-from app.workspace import far_or_device, project_map
+from app.workspace import far_or_device, homes, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -630,7 +630,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 command_facts.takes_whole, command, cwd, root or Path(ctx.folder), runtime
             ):
                 why = command_facts.KOLONI_REACH
-        return not_run(why, NOT_RUN + command_facts.way_out(why, command)) if why else None
+        if not why:
+            return None
+        held = not_run(why, NOT_RUN + command_facts.way_out(why, command))
+        if homes.cli_home():  # (agy's: is it held only as its home is not the user's?)
+            with homes.users_home():
+                if await self._limited(ctx, command, cwd, urls, root) is None:
+                    held["told"] += f" {homes.not_the_users()}"
+        return held
 
     async def _risk_judged(
         self: "AgentRunner",
@@ -1082,7 +1089,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         only reads, is ordinary or the user's own test command, and where git
         tracks no link here that leads away (`_risk_links`)."""
         unread: list[tuple[str, str]] = []
-        below, harm, reads = await asyncio.to_thread(_first_look, command, cwd, root, known, unread)
+        # (the git tool's commit without its message, which names nothing git touches; a file it
+        # stages by its own name, whose links are followed)
+        stage = risk_judge.tool_stage(command) if tool else ""
+        read = stage if stage.startswith("git commit ") else command
+        below, harm, reads = await asyncio.to_thread(_first_look, read, cwd, root, known, unread)
         must = harm or asked or bool(unread)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1092,7 +1103,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
             off = {"kind": "risk", "verdict": "off", "why": why, "model": ""}
             return {**off, "looked": False, **_facts_of(facts)} if must else None
-        read = command_facts.read_cut(command)
+        read = command_facts.read_cut(read)
         links, led, pin = await asyncio.to_thread(
             _looked, "links", unread, ("", "", ""), self._risk_links, ctx, read, cwd, root, known
         )

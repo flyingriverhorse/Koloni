@@ -1,4 +1,4 @@
-// To-do's rough note (6 Nov; 0.1.8 as a tree; 0.1.10 always in sight under To-do's cards, its button Split into tasks):
+// To-do's rough note (6 Nov; 0.1.8 as a tree; 0.2.4 the second way of Add to To-do):
 // a rough note typed in its box, written by the scripted model as stories and their tasks - shown to change, each story
 // added only by the user's word (a goal the model names is not taken: 0.1.10); and "Plan it in a chat", which opens a
 // chat in the project whose first message asks for the Hive keeper.
@@ -29,10 +29,13 @@ test.afterEach(async ({ page }) => {
 test('a rough note is written as stories and tasks, added by your word; or planned in a chat', async ({ page }) => {
   await openFreshConversation(page)
   const half = await todo(page)
-  const box = half.getByRole('form', { name: 'Your rough note' })
+  await half.getByRole('button', { name: 'A rough note' }).click()
+  const box = half.getByRole('form', { name: 'A rough note' })
   await box.getByLabel('Your rough note').fill(NOTE)
   // Who writes them and what it costs, in sight.
-  await expect(box.locator('#draft-who')).toContainText('writes them: one request')
+  await expect(box.getByRole('button', { name: 'Split into tasks' })).toHaveAccessibleDescription(
+    /writes them: one request/,
+  )
   await box.getByRole('button', { name: 'Split into tasks', exact: true }).click()
   const drafts = page.getByRole('region', { name: 'Drafted tasks' })
   await expect(drafts.getByLabel('Goal')).toHaveCount(0)
@@ -44,7 +47,6 @@ test('a rough note is written as stories and tasks, added by your word; or plann
   await expect(drafts.getByRole('group', { name: 'Draft 2' }).getByLabel('Title')).toHaveValue('Add a password reset')
   const cards = half.getByRole('list', { name: 'Stories' })
   await expect(cards.getByText('Add a password reset')).toHaveCount(0) // nothing saved yet
-  await expect(box.getByLabel('Your rough note')).toHaveValue(NOTE)
   await first.getByLabel('Title').fill(ADDED)
   await login.getByRole('button', { name: 'Add', exact: true }).click()
   // A card of its own: the story - no goal over it - and the task, a bug, as the Hive keeper wrote it.
@@ -56,10 +58,13 @@ test('a rough note is written as stories and tasks, added by your word; or plann
   await expect(drafts).toBeHidden()
   await expect(cards.getByText('Add a password reset')).toHaveCount(0)
   const panel = await story(page, STORY)
-  await expect(panel.getByRole('listitem', { name: ADDED })).toContainText('bug')
+  await expect(panel.getByRole('button', { name: new RegExp(ADDED.replace(/[()]/g, '\\$&')) })).toBeVisible()
+  await expect(cards.getByRole('listitem', { name: ADDED })).toContainText('Bug')
   await panel.getByRole('button', { name: `Close ${STORY}` }).click()
 
-  // The other way: a chat in the project, its first message asking the Lead for the Hive keeper.
+  // The note is there again, as it was. The other way: a chat in the project, its first message asking the Lead for the Hive keeper.
+  await half.getByRole('button', { name: 'A rough note' }).click()
+  await expect(box.getByLabel('Your rough note')).toHaveValue(NOTE)
   await box.getByRole('button', { name: 'Plan it in a chat' }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(chat.getByText(`Have the Hive keeper break this into To-do tasks: ${NOTE}`)).toBeVisible()

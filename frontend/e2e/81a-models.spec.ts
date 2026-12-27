@@ -1,11 +1,10 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { OWN, contrasts, faintModels, openFreshConversation, openProvider, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// Slice 81a: the Models page - a card for each provider with a gauge of what is known now, each tier's models
-// in the order they are tried (moved and saved at once), and a provider's models, connection and limits in a
-// window of its own. No CLI is run (the one added has no command on this machine) and nothing leaves the
+// The Models page: a frame for each provider with its jar and its models' cells, the spare order at the foot (moved and
+// saved at once), and beside them the model or the provider being read. No CLI is run (the one added has no command on this machine) and nothing leaves the
 // machine: the API provider's address is never asked.
 const CLI = 'Claude Code 81a'
 const PAID = 'Paid 81a'
@@ -58,84 +57,106 @@ const balanced = async (request: APIRequestContext) =>
     .filter(model => ['sonnet', 'paid-chat'].includes(model))
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`cards say what is known, a tier's order is the user's, and a provider opens in a window (${theme})`, async ({
+  test(`frames say what is known, the spare order is the user's, and what is opened is read beside (${theme})`, async ({
     page,
     request,
   }) => {
+    test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     await rail(page, 'Models').click()
+    const beside = page.locator('.mp-reading')
+    const frame = (name: string) => page.getByRole('region', { name, exact: true })
+    const cell = (provider: string, name: string) =>
+      frame(provider)
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('button', { name, exact: true }) })
 
-    // The cards: how each is paid for, what its gauge knows, its models by tier.
-    const local = page.getByRole('button', { name: /^Local/ })
-    await expect(local).toContainText('this machine · default')
-    await expect(local).toContainText('running')
-    const cli = page.getByRole('button', { name: new RegExp(`^${CLI}`) })
-    await expect(cli).toContainText('subscription')
-    // Why its use is not known yet, in short (81a-2).
-    await expect(cli).toContainText('Known after its first run here')
-    await expect(cli).toContainText('not installed')
-    await expect(cli).toContainText('of 4 models')
-    await expect(page.getByRole('button', { name: new RegExp(`^${PAID}`) })).toContainText(/API key.*today/)
-    await expect(page.getByRole('button', { name: /Add a provider/ })).toBeVisible()
+    // The frames: how each is paid for, what its jar knows, whether each model can be used.
+    await expect(frame('Local')).toContainText('This computer')
+    await expect(frame('Local')).toContainText('default')
+    await expect(frame(CLI)).toContainText('Subscription, 4 models')
+    await expect(frame(CLI).getByRole('button', { name: `Limits of ${CLI}: ! not installed` })).toBeVisible()
+    await expect(cell(CLI, 'opus')).toContainText('not installed')
+    await expect(cell(CLI, 'sonnet')).toContainText('You: Most coding work.')
+    await expect(cell(CLI, 'sonnet')).toContainText(/\d+(k|M) context/)
+    await expect(frame(PAID).getByRole('button', { name: /^Limits of/ })).toHaveAccessibleName(
+      /spent today, paid per token/,
+    )
     await expect(page.getByText(/so the Orchestrator cannot pick one/)).toHaveCount(0)
-    await expect(page.getByText('How this works')).toHaveCount(0)
 
-    // The slots: a model of a CLI that is not there says so, greyed.
-    const opus = page.getByRole('region', { name: 'Strongest' }).getByRole('listitem').filter({ hasText: 'opus' })
-    await expect(opus).toContainText(`${CLI} · not installed`)
-    await expect(opus).toHaveClass(/tier-item-down/)
-    // Moved with its arrow, saved at once.
+    // The spare order: a model of a CLI that is not there says so.
+    await page.getByText('If a model cannot run: who is next').click()
+    const chip = (tier: string, model: string) =>
+      page.getByRole('region', { name: tier, exact: true }).getByRole('button', { name: new RegExp(`\\. ${model} `) })
+    await expect(chip('Strongest', 'opus')).toContainText(`${CLI} · not installed`)
+    // Moved with Alt and an arrow, saved at once; the keyboard stays on it.
     expect(await balanced(request)).toEqual(['sonnet', 'paid-chat'])
-    await page.getByRole('button', { name: 'Move paid-chat up' }).click()
+    await chip('Balanced', 'paid-chat').press('Alt+ArrowLeft')
     await expect.poll(() => balanced(request)).toEqual(['paid-chat', 'sonnet'])
+    await expect(chip('Balanced', 'paid-chat')).toBeFocused()
+    // Dragged into another list: its tier changes, then its place there is kept.
+    const from = (await chip('Balanced', 'paid-chat').boundingBox())!
+    const to = (await page.getByRole('region', { name: 'Fast', exact: true }).boundingBox())!
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
+    await page.mouse.up()
+    await expect(chip('Fast', 'paid-chat')).toBeVisible()
+    await expect
+      .poll(async () =>
+        ((await (await request.get('/api/tiers')).json()).fast as { model: string }[]).map(one => one.model),
+      )
+      .toContain('paid-chat')
+    await expect(cell(PAID, 'paid-chat').getByLabel('Tier of paid-chat')).toHaveValue('fast')
 
-    const paged = page.locator('.paged')
     await shot(page, `81a-models-${theme}`)
-    expect((await paged.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await shot(page, `81a-models-1280-${theme}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
-    // No card's words are cut.
-    expect(
-      await page
-        .locator('.provider-card *:not(.visually-hidden)')
-        .evaluateAll(all => all.filter(one => one.scrollWidth > one.clientWidth + 1).map(one => one.className)),
-    ).toEqual([])
+    expect(await faintModels(page)).toEqual([])
+    for (const width of [1280, 820, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await shot(page, `81a-models-${width}-${theme}`)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+      expect(await page.locator('.mp-body').evaluate(body => body.scrollWidth > body.clientWidth)).toBe(false)
+    }
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    // Its switch is on its card: off, greyed and said, its window not opened; on again.
+    // Its switch is on its bar: off, greyed and said, nothing opened; on again.
     const enabled = async () =>
       ((await (await request.get('/api/providers')).json()) as { name: string; enabled: boolean }[]).find(
         p => p.name === PAID,
       )?.enabled
-    const paidCard = page.getByRole('button', { name: new RegExp(`^${PAID}`) })
+    const read = await beside.getByRole('heading', { level: 2 }).textContent()
     await page.getByRole('switch', { name: `${PAID} on` }).click()
     await expect.poll(enabled).toBe(false)
-    await expect(paidCard).toHaveClass(/provider-off/)
-    await expect(paidCard).toContainText('switched off')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(frame(PAID)).toContainText('Off: nothing new starts here')
+    await expect(cell(PAID, 'paid-chat')).toContainText('provider off')
+    await expect(beside.getByRole('heading', { level: 2 })).toHaveText(read!)
     await shot(page, `81a-models-off-${theme}`)
     await page.getByRole('switch', { name: `${PAID} on` }).click()
     await expect.poll(enabled).toBe(true)
-    await expect(paidCard).not.toHaveClass(/provider-off/)
+    await expect(frame(PAID)).toContainText('API key')
 
-    // The window: its models first, each row unfolding to what is known of it and from where.
-    await cli.click()
-    const dialog = page.getByRole('dialog', { name: CLI })
-    await expect(dialog.getByRole('tab', { name: 'Models' })).toHaveAttribute('aria-selected', 'true')
-    const table = dialog.getByRole('table', { name: 'Models agents and you can pick' })
-    // Read first: names are text; a tier and whether agents may use a model are switched in the row.
-    await expect(dialog.getByRole('textbox')).toHaveCount(0)
-    const sonnet = table.getByRole('row').filter({ has: page.getByLabel('Tier of sonnet') })
-    await expect(sonnet).toContainText('plan')
-    await sonnet.getByRole('button', { name: 'What is known of sonnet' }).click()
-    const facts = table.locator('.model-facts')
-    await expect(facts).toContainText(/Context window[\d,]+ tokensfrom models\.dev/)
-    await expect(facts).toContainText(/Thinking levels.*from/)
-    await expect(dialog.getByLabel('Note of sonnet')).toHaveValue('Most coding work.')
-    await dialog.getByRole('switch', { name: 'Agents may use opus' }).uncheck()
-    await expect(dialog.getByRole('status').filter({ hasText: 'Agents may not use opus now.' })).toBeVisible()
+    // A model beside: your word, then under More what is known of it and from where.
+    await cell(CLI, 'sonnet').getByRole('button', { name: 'sonnet' }).click()
+    await expect(beside).toHaveAccessibleName('sonnet')
+    await expect(beside.getByLabel('Your word on sonnet')).toHaveValue('Most coding work.')
+    await expect(beside.getByText('No jobs yet.')).toBeVisible()
+    await beside.getByText('More: sizes, price, on or off, tier').click()
+    await expect(beside.locator('.mp-facts')).toContainText(/Context window[\d,]+ tokensfrom models\.dev/)
+    await expect(beside.locator('.mp-facts')).toContainText(/Thinking levels.*from/)
+    expect((await beside.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `81a-model-${theme}`)
+    // A word typed, then at once a click on another cell: it is kept, and that cell opens.
+    await beside.getByLabel('Your word on sonnet').fill('Most coding work, not reviews.')
+    await cell(CLI, 'haiku').getByRole('button', { name: 'haiku' }).click()
+    await expect(beside).toHaveAccessibleName('haiku')
+    await expect(cell(CLI, 'sonnet')).toContainText('You: Most coding work, not reviews.')
+    // A switch in a cell opens nothing, and keeps the keyboard.
+    const agents = cell(CLI, 'opus').getByRole('switch', { name: 'Agents may use opus' })
+    await agents.click()
+    await expect(agents).not.toBeChecked()
+    await expect(agents).toBeFocused()
+    await expect(beside).toHaveAccessibleName('haiku')
     await expect
       .poll(
         async () =>
@@ -144,34 +165,27 @@ for (const theme of ['light', 'dark'] as const) {
           )?.agents,
       )
       .toBe(false)
-    // The model without a tier is last, faded.
-    await expect(table.getByRole('row').last()).toHaveClass(/model-untiered/)
-    await shot(page, `81a-dialog-${theme}`)
-    expect((await dialog.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await shot(page, `81a-dialog-1280-${theme}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
-    await page.setViewportSize({ width: 1440, height: 900 })
 
-    await dialog.getByRole('tab', { name: 'Connection' }).click()
-    await expect(dialog.getByLabel('Path to the command')).toHaveValue('no-such-claude-for-81a')
-    // The provider's own settings and actions are here, with its Setup.
-    await expect(dialog.getByRole('region', { name: 'Setup' }).getByText('Not installed')).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Delete provider' })).toBeVisible()
+    // The provider beside: its models, its connection with its Setup, its limits.
+    await openProvider(page, CLI)
+    await expect(beside.getByRole('list', { name: 'Models agents and you can pick' })).toBeVisible()
+    await shot(page, `81a-provider-${theme}`)
+    expect((await beside.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await beside.getByRole('tab', { name: 'Connection' }).click()
+    await expect(beside.getByLabel('Path to the command')).toHaveValue('no-such-claude-for-81a')
+    await expect(beside.getByRole('region', { name: 'Setup' }).getByText('Not installed')).toBeVisible()
+    await expect(beside.getByRole('button', { name: 'Delete provider' })).toBeVisible()
     await shot(page, `81a-connection-${theme}`)
-    await dialog.getByRole('tab', { name: 'Limits' }).click()
-    await expect(dialog).toContainText('Step down a tier at')
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-    await expect(cli).toBeFocused()
-    // The slot says it: kept in its place, passed over.
-    await expect(opus).toContainText(`${CLI} · not installed · off for agents`)
+    await beside.getByRole('tab', { name: 'Limits' }).click()
+    await expect(beside).toContainText('Step down a tier at')
   })
 }
 
-// Slice 81a-2: a tier shows its first five, the rest on "+N more"; Codex's card says its plan is not read yet and
-// offers to read it (not pressed here: that would start Codex).
-test('a long tier folds after five, and Codex’s card says why its use is not known', async ({ page, request }) => {
+// Codex's frame says its plan is not read yet, or why not once it was looked for, and offers to read it.
+test('a list holds every model of its tier, and Codex’s frame says why its use is not known', async ({
+  page,
+  request,
+}) => {
   const models = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'].map(name => ({ name, tier: 'strongest' }))
   for (const data of [
     { name: MANY, kind: 'openai_compat', base_url: 'https://api.example.invalid/v1', models },
@@ -190,16 +204,15 @@ test('a long tier folds after five, and Codex’s card says why its use is not k
   await openFreshConversation(page)
   await rail(page, 'Models').click()
 
-  const slot = page.getByRole('region', { name: 'Strongest' })
-  await expect(slot.getByRole('listitem')).toHaveCount(5)
-  await slot.getByRole('button', { name: `+${strongest - 5} more` }).click()
-  await expect(slot.getByRole('listitem')).toHaveCount(strongest)
-  await expect(slot.getByRole('button', { name: 'Move m6 up' })).toBeEnabled()
-  await slot.getByRole('button', { name: 'Show fewer' }).click()
-  await expect(slot.getByRole('listitem')).toHaveCount(5)
+  await page.getByText('If a model cannot run: who is next').click()
+  const list = page.getByRole('region', { name: 'Strongest', exact: true })
+  await expect(list.getByRole('listitem')).toHaveCount(strongest)
+  await expect(list.getByRole('button', { name: / m6 / })).toBeVisible()
 
-  const codex = page.getByRole('button', { name: new RegExp(`^${CODEX}`) })
-  await expect(codex).toContainText('Not read yet')
+  const codex = page.getByRole('region', { name: CODEX, exact: true })
+  await expect(
+    codex.getByRole('button', { name: /^Limits of .*: \? (Not read yet|The codex command was not found)/ }),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: `Read ${CODEX}’s plan now` })).toBeVisible()
   await shot(page, '81a2-models')
 })

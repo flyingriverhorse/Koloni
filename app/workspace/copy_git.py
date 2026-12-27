@@ -147,7 +147,8 @@ def drop_project(project: Path, runtime_root: Path) -> None:
                 empty.rmdir()
         if area == copies.WORKTREES:
             with contextlib.suppress(git.Refused, OSError):
-                git.forget_worktrees(Path(project), [held], Path(runtime_root) / "no-hooks")
+                tops = git.real_tops([held])
+                git.forget_worktrees(Path(project), tops, Path(runtime_root) / "no-hooks")
     copies._PROJECTS.get(copies._runtime_key(runtime_root), set()).discard(
         os.path.realpath(project)
     )

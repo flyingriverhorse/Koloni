@@ -116,12 +116,13 @@ def test_a_woken_answer_hands_on_the_findings_of_an_earlier_answers_agent(
 
 
 def test_two_coders_ending_together_wake_one_answer(make_client, wait_run, project_dir):
-    g1, g2 = Gate(), Gate()
+    g1, g2, hold = Gate(), Gate(), Gate()
     client, model = make_client(
         {
             "Lead": [
                 step(bg("Coder", "do A", "s1"), bg("Tester", "do B", "s2")),
                 text("both at work"),
+                hold.step(text("one is done")),
                 text("both are done"),
                 text("never"),
             ],
@@ -133,7 +134,15 @@ def test_two_coders_ending_together_wake_one_answer(make_client, wait_run, proje
     wait_run(client, cid, run_id)
     g1.release()
     g2.release()
-    woken_one(client, cid)  # (first: it starts only after the reports are on record)
+    # (the woken answer is at work until both have reported: on a slow machine it was over before
+    # the second report, which then rightly woke another)
+    until(
+        client,
+        cid,
+        lambda s: statuses(s)["Coder"] == "completed" and statuses(s)["Tester"] == "completed",
+    )
+    hold.release()
+    woken_one(client, cid)
     snap = settled(client, cid)
     assert len(woken_runs(client, cid)) == 1, runs_of(snap)
     told = [one for call in model.calls_of["Lead"][2:] for one in call]

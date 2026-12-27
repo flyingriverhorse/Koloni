@@ -1,39 +1,77 @@
 import { Check, PencilSimple, X } from '@phosphor-icons/react'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
-import { PlanText } from './PlanWords'
-import { PlanSteps, usePlanSteps } from './PlanSteps'
-import { plannedBy, unlisted } from './planText'
+import { useApp } from '../state/store'
+import { cardKey, carry, useCardDraft } from './cardDrafts'
+import { Asked, PlanText } from './PlanWords'
+import { PlanAdd, PlanSteps, usePlanSteps } from './PlanSteps'
+import { askedIn, isShort, planSteps, planParts, plannedBy, unlisted } from './planText'
 
 interface Props {
   /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
-  /** It stands without its answer (Work): the card holds the plan's whole text itself. */
+  /** It stands without its answer (Work): the card holds the plan's text itself, in a part that scrolls. */
   alone?: boolean
+  /** The chat it is of; none: the open one. */
+  chat?: string
   /** Approve (`text`: the plan as edited) or reject (`text`: why). `overBudget`: the user's word to start the work over the month's budget. */
   onDecide: (decision: 'approve' | 'reject', text?: string, overBudget?: boolean) => Promise<void>
 }
 
-/** The plan's whole text in the card, folded unless `open`. */
-const whole = (text: string, open = false) => (
-  <details className="card-more" open={open}>
-    <summary>The plan</summary>
+type Plan = NonNullable<Run['plan']>
+type Steps = ReturnType<typeof usePlanSteps>
+
+/** What the card calls it: Spec and plan puts a design on the same card. */
+const nameOf = (plan: Plan) => (plan.design ? 'design' : 'plan')
+
+/** The plan's text in the card, folded. */
+const folded = (name: ReactNode, text: string) => (
+  <details className="card-more">
+    <summary>{name}</summary>
     <div className="markdown">
       <PlanText>{text}</PlanText>
     </div>
   </details>
 )
+const whole = (plan: Plan) => folded(<>The {nameOf(plan)}</>, plan.text)
+
+/** Where the card stands alone: what its boxes do not say, open where it is short. A long one, or one with the steps in
+ *  it, is folded - named, where it may be more to do - under what it asks. No boxes: all of it. */
+function Alone({ plan, steps }: { plan: Plan; steps: Steps | null }) {
+  const rest = steps?.has ? unlisted(plan.text) : plan.text
+  if (!rest) return null
+  if (!steps?.has || (rest !== plan.text && isShort(rest)))
+    return (
+      <div className="markdown">
+        <PlanText waits>{rest}</PlanText>
+      </div>
+    )
+  return (
+    <>
+      <div className="markdown">
+        <Asked>{askedIn(rest, planSteps(planParts(plan.text).plain) ?? [])}</Asked>
+      </div>
+      {folded(
+        <>
+          Read the whole {nameOf(plan)}
+          {!steps.covers && ': it says more than its steps'}
+        </>,
+        rest,
+      )}
+    </>
+  )
+}
 
 /** A plan that was decided, on record: approved, or rejected with why. */
-const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
+const decided = (plan: Plan, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
     {plan.status === 'approved'
-      ? 'Plan approved: its work starts as a new answer.'
-      : `Plan rejected${plan.why ? `: ${plan.why}` : '.'}`}
+      ? `${plan.design ? 'Design' : 'Plan'} approved: its work starts as a new answer.`
+      : `${plan.design ? 'Design' : 'Plan'} rejected${plan.why ? `: ${plan.why}` : '.'}`}
     <div className="mono">{plannedBy(plan)}</div>
     {children}
   </div>
@@ -43,7 +81,7 @@ const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
  * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, alone = false, onDecide }: Props) {
+export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: Props) {
   const plan = run.plan
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
@@ -56,12 +94,12 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
   }
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
   const own = !run.plan_turn
-  if (plan.status !== 'proposed') return decided(plan, own && whole(plan.text))
+  if (plan.status !== 'proposed') return decided(plan, own && whole(plan))
   // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
   if (own && !TERMINAL.has(run.status))
     return (
       <div role="note" className="msg-status mono">
-        The plan waits for you once this answer ends.
+        The {nameOf(plan)} waits for you once this answer ends.
       </div>
     )
   const above = stale ? plan.text : unlisted(plan.text)
@@ -69,43 +107,33 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
     <>
       {own && !alone && above && (
         <div className="msg msg-assistant markdown">
-          <PlanText>{above}</PlanText>
+          <PlanText waits>{above}</PlanText>
         </div>
       )}
-      <Proposed plan={plan} asked={own} stale={stale} alone={alone} onDecide={onDecide} />
+      <Proposed plan={plan} stale={stale} alone={alone} chat={chat} run={run.id} onDecide={onDecide} />
     </>
   )
 }
 
-function whatNext(stale: boolean, asked: boolean): string {
-  if (stale) return 'A later message has started since this plan: reject it, or ask again.'
-  return asked ? 'Approve here. A new message leaves this plan behind.' : 'Approve here — a new message plans again.'
+function whatNext(stale: boolean, what: string): string {
+  if (stale) return `A later message has started since this ${what}: reject it, or ask again.`
+  if (what === 'design') return 'Approve here, or write what you want changed: the design is made anew.'
+  return 'Approve here. A new message leaves this plan behind.'
 }
 
-/** `asked`: the user asked for the plan in words, with Plan first off (a new message then plans nothing). */
-function Proposed({
-  plan,
-  asked,
-  stale,
-  alone,
-  onDecide,
-}: Pick<Props, 'stale' | 'alone' | 'onDecide'> & { plan: NonNullable<Run['plan']>; asked: boolean }) {
-  const steps = usePlanSteps(plan.text)
-  const [editing, setEditing] = useState<string | null>(null)
-  // Why it is turned down: asked once Reject is pressed; null until then.
-  const [why, setWhy] = useState<string | null>(null)
+/** The user's word on a plan, on its way: `over` - the server held the work back over the month's budget: the user is asked. */
+function useDecide(card: string, onDecide: Props['onDecide']) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The server held the work back over the month's budget: the user is asked to go on.
   const [over, setOver] = useState<string | null>(null)
-  const approveButton = useRef<HTMLButtonElement>(null)
-
   async function decide(decision: 'approve' | 'reject', text?: string, overBudget = false) {
     setBusy(true)
     setError(null)
     setOver(null)
     try {
-      await (overBudget ? onDecide(decision, text, true) : onDecide(decision, text))
+      await carry(decision === 'approve' ? [`${card}edit`, `${card}add`] : [`${card}why`], () =>
+        overBudget ? onDecide(decision, text, true) : onDecide(decision, text),
+      )
     } catch (err) {
       const said = decision === 'approve' && !overBudget ? overWhat(err) : null
       if (said) setOver(said)
@@ -114,103 +142,163 @@ function Proposed({
       setBusy(false)
     }
   }
+  return { busy, error, over, setOver, decide }
+}
 
+type ProposedProps = Pick<Props, 'stale' | 'alone' | 'chat' | 'onDecide'> & { plan: Plan; run: string }
+
+function Proposed({ plan, stale = false, alone, chat, run, onDecide }: ProposedProps) {
+  const open = useApp(s => s.conv?.conversation.id ?? '')
+  const card = cardKey(chat ?? open, run)
+  const what = nameOf(plan)
+  const steps = usePlanSteps(plan.text, `${card}add`)
+  // (Each is there again where it was left half written, its box with it.)
+  const edit = useCardDraft(`${card}edit`, steps.text ?? plan.text)
+  const [editing, setEditing] = useState(!!useApp.getState().drafts[`${card}edit`])
+  // Why it is turned down: asked once Reject is pressed.
+  const why = useCardDraft(`${card}why`)
+  const [asked, setAsked] = useState(!!why.value)
+  const { busy, error, over, setOver, decide } = useDecide(card, onDecide)
+  const approveButton = useRef<HTMLButtonElement>(null)
   /** What Approve sends (`text`; undefined: as proposed) and says: the plan as edited, or by its steps. */
-  const approval =
-    editing === null ? steps : { text: editing, none: editing.trim() === '', label: 'Approve edited plan' }
-
-  /** The user's words to a plan: Approve (as it is, or edited), Edit, Reject - a plan gone stale can only be rejected. */
-  const words = (text: string) => (
-    <div className="change-actions">
-      {!stale && (
-        <button
-          ref={approveButton}
-          type="button"
-          className="btn btn-small btn-primary"
-          disabled={busy || approval.none}
-          onClick={() => decide('approve', approval.text)}
-        >
-          <Check size={13} />
-          {approval.label}
-        </button>
-      )}
-      {editing === null && !stale && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(steps.text ?? text)}>
-          <PencilSimple size={13} />
-          Edit
-        </button>
-      )}
-      <button
-        type="button"
-        className="btn btn-small"
-        disabled={busy}
-        onClick={() => (why === null ? setWhy('') : decide('reject', why.trim() || undefined))}
-      >
-        <X size={13} />
-        {why === null ? 'Reject' : 'Reject plan'}
-      </button>
-    </div>
-  )
+  const approval = editing
+    ? { text: edit.value, none: edit.value.trim() === '', label: `Approve edited ${what}` }
+    : steps
 
   return (
     <div className="cmd-approval">
-      <div className="kicker cmd-approval-kicker">{stale ? 'This plan was not decided' : 'Approve this plan?'}</div>
+      <div className="kicker cmd-approval-kicker">
+        {stale ? `This ${what} was not decided` : `Approve this ${what}?`}
+      </div>
       <div className="muted mono">{plannedBy(plan)}</div>
-      <div className="muted cmd-approval-note">{whatNext(stale, asked)}</div>
-      {alone && whole(plan.text, !steps.covers)}
-      {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
-      {editing !== null && !stale && (
+      <div className="muted cmd-approval-note">{whatNext(stale, what)}</div>
+      {editing && !stale ? (
         <textarea
-          aria-label="Plan"
+          aria-label={plan.design ? 'Design' : 'Plan'}
           className="input"
           rows={8}
           maxLength={200000}
-          value={editing}
+          value={edit.value}
           disabled={busy}
-          onChange={e => setEditing(e.target.value)}
+          {...edit.on}
         />
+      ) : (
+        <Body plan={plan} steps={stale ? null : steps} alone={alone} busy={busy} />
       )}
-      {why !== null && (
+      {asked && (
         <input
-          autoFocus
+          // (Pressed for, not when it is there again with what was typed.)
+          autoFocus={!why.value}
           className="input"
           aria-label="Why not (optional)"
           placeholder="Why not, in a sentence (optional)"
           maxLength={500}
-          value={why}
+          value={why.value}
           disabled={busy}
-          onChange={e => setWhy(e.target.value)}
+          {...why.on}
         />
       )}
-      {words(plan.text)}
+      <Words
+        {...{ what, stale, editing, asked, busy, approval }}
+        at={approveButton}
+        onApprove={() => void decide('approve', approval.text)}
+        onEdit={() => setEditing(true)}
+        onReject={() => (asked ? void decide('reject', why.value.trim() || undefined) : setAsked(true))}
+      />
       {error && (
         <div role="alert" className="alert">
           {error}
         </div>
       )}
       {over && (
-        <div role="group" aria-label={over} className="composer-warning composer-budget">
-          <span role="alert">{over}. Start the work anyway?</span>
-          <button
-            type="button"
-            className="btn btn-small"
-            autoFocus
-            onClick={() => void decide('approve', approval.text, true)}
-          >
-            Go on anyway
-          </button>
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={() => {
-              setOver(null)
-              approveButton.current?.focus()
-            }}
-          >
-            Cancel
-          </button>
-        </div>
+        <OverBudget
+          over={over}
+          onGoOn={() => void decide('approve', approval.text, true)}
+          onCancel={() => {
+            setOver(null)
+            approveButton.current?.focus()
+          }}
+        />
       )}
+    </div>
+  )
+}
+
+/** The user's words to a plan: Approve (as it is, or edited), Edit, Reject - one gone stale can only be rejected. */
+function Words({
+  at,
+  ...p
+}: {
+  what: string
+  stale: boolean
+  editing: boolean
+  asked: boolean
+  busy: boolean
+  approval: { none: boolean; label: string }
+  at: Ref<HTMLButtonElement>
+  onApprove: () => void
+  onEdit: () => void
+  onReject: () => void
+}) {
+  return (
+    <div className="change-actions">
+      {!p.stale && (
+        <button
+          ref={at}
+          type="button"
+          className="btn btn-small btn-primary"
+          disabled={p.busy || p.approval.none}
+          onClick={p.onApprove}
+        >
+          <Check size={13} />
+          {p.approval.label}
+        </button>
+      )}
+      {!p.editing && !p.stale && (
+        <button type="button" className="btn btn-small" disabled={p.busy} onClick={p.onEdit}>
+          <PencilSimple size={13} />
+          Edit
+        </button>
+      )}
+      <button type="button" className="btn btn-small" disabled={p.busy} onClick={p.onReject}>
+        <X size={13} />
+        {p.asked ? `Reject ${p.what}` : 'Reject'}
+      </button>
+    </div>
+  )
+}
+
+/** What there is to decide on: the steps as boxes - none where it can only be turned down (`steps` null) - and a line to
+ *  add; alone, the rest of its text with them, in a part that scrolls, so that what is pressed under it stays in sight. */
+function Body(p: { plan: Plan; steps: Steps | null; alone?: boolean; busy: boolean }) {
+  const { plan, steps, alone, busy } = p
+  const boxes = steps && <PlanSteps plan={steps} disabled={busy} />
+  return (
+    <>
+      {alone ? (
+        <div className="plan-long" tabIndex={0} role="group" aria-label={`The ${nameOf(plan)}`}>
+          {/* (First, as in the chat: under a long list it would lie out of sight.) */}
+          <Alone plan={plan} steps={steps} />
+          {boxes}
+        </div>
+      ) : (
+        boxes
+      )}
+      {steps && <PlanAdd plan={steps} disabled={busy} />}
+    </>
+  )
+}
+
+function OverBudget({ over, onGoOn, onCancel }: { over: string; onGoOn: () => void; onCancel: () => void }) {
+  return (
+    <div role="group" aria-label={over} className="composer-warning composer-budget">
+      <span role="alert">{over}. Start the work anyway?</span>
+      <button type="button" className="btn btn-small" autoFocus onClick={onGoOn}>
+        Go on anyway
+      </button>
+      <button type="button" className="btn btn-small" onClick={onCancel}>
+        Cancel
+      </button>
     </div>
   )
 }

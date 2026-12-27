@@ -36,8 +36,9 @@ TAKE_IN_SCHEMA = _fn(
     "fail take it out again with the git tool's revert of the MERGED commit, and say so. Left "
     "alone, it "
     "waits for the user on its card. KOLONİ does the work and records that you decided, which "
-    "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
-    "made), PUT IN (with no commit), PULL REQUEST (with its address), PUSHED (sent, no pull "
+    "way, and on which words. This tool's result, for you and not for the user, begins with "
+    "MERGED (with its commit, where one was made), PUT IN (with no commit), PULL REQUEST (with "
+    "its address), PUSHED (sent, no pull "
     "request opened yet), DISCARDED (with where the work is now), ALREADY IN, ALREADY DONE or "
     "DECIDED (on its card meanwhile), or WAITS: <why> - then "
     "nothing was done with it: tell the user so.",
@@ -294,6 +295,9 @@ CONFLICTED = (
     "then take it in"
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"
+# Discard all (Settings): a turn may still take the work in; the card does not show all it holds.
+CHAT_AT_WORK = "its chat is still at work"
+LOOK_FIRST = "it holds more than its card shows: open its chat to look at it first"
 IN_THE_WAY = (
     "the user's uncommitted changes are in the way ({files}): a merge waits until they are "
     "committed"

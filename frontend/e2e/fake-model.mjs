@@ -274,6 +274,17 @@ function relayKb(messages) {
   return null
 }
 
+// write_file over a file it has not read in this answer (0.2.3): told so, it reads the file and writes it again.
+function readFirst(messages, last) {
+  if (last.role !== 'tool') return null
+  const id = String(last.tool_call_id)
+  const called = one => messages.flatMap(m => m.tool_calls ?? []).findLast(call => call.id === one)
+  if (String(last.content).startsWith('not written: '))
+    return toolCall(`${id}-read`, 'read_file', { path: JSON.parse(called(id).function.arguments).path })
+  if (!id.endsWith('-read')) return null
+  return toolCall(`${id}-first`, 'write_file', JSON.parse(called(id.slice(0, -5)).function.arguments))
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -382,6 +393,8 @@ function nextStep(all, tools = [], model = '') {
   )
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
   const last = messages.at(-1)
+  const reads = readFirst(messages, last)
+  if (reads) return reads
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
   // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY - unless,
   // as a judge reads the user's words, they asked for it again in a message of their own (0.2.1: no Not done).
@@ -715,7 +728,7 @@ function nextStep(all, tools = [], model = '') {
     const given = /^The Orchestrator answers \(its own words, not the user's\): "(.*)"$/.exec(String(last.content))
     if (given) return say('Reviewed in ' + given[1] + ' mode.')
     // Sent a message after it finished, it takes another turn and answers.
-    if (last.role === 'user' && String(last.content).startsWith('Message from Lead')) {
+    if (last.role === 'user' && String(last.content).startsWith('Message from Orchestrator')) {
       return say('There are no tests to check.')
     }
     // Slice 84c: told to hand on what it finds, it ends its report with findings, each for a role.
@@ -793,7 +806,7 @@ function nextStep(all, tools = [], model = '') {
           : say('Wrote notes.txt.')
       }
       if (last.role === 'user')
-        return /^Message from Lead/.test(String(last.content))
+        return /^Message from Orchestrator/.test(String(last.content))
           ? toolCall('c62', 'read_file', { path: 'notes.txt' })
           : toolCall('c61', 'write_file', { path: 'notes.txt', content: 'second\n' })
       const came = String(last.content)
@@ -803,7 +816,7 @@ function nextStep(all, tools = [], model = '') {
       }
       return say(came.startsWith('applied') ? 'Added my line to notes.txt.' : `I could not: ${came}`)
     }
-    const again = messages.some(m => m.role === 'user' && String(m.content).startsWith('Message from Lead'))
+    const again = messages.some(m => m.role === 'user' && String(m.content).startsWith('Message from Orchestrator'))
     const before = messages.some(m => m.role === 'assistant' && String(m.content).includes('it says bye'))
     if (last.role === 'user') {
       return toolCall(again ? 'c51' : 'c50', 'write_file', {
@@ -868,6 +881,15 @@ function nextStep(all, tools = [], model = '') {
         way: 'plan',
         plan: 'You will have a dark page for the evenings.\n\n1. Add the dark colours\n2. Look at it in the browser',
         details: 'The Coder, in theme.ts. Risk: none, no other page changes.',
+      })
+    // (/spec and a job: its question, then the design on its card)
+    if (/^\/spec a night mode/.test(last.content)) return say('When shall it be dark? I would say in the evenings.')
+    if (/^for the evenings, name it night(.*)/.test(last.content))
+      return toolCall(`c23d${messages.length}`, 'agree_first', {
+        way: 'plan',
+        name: 'Night mode for the shop',
+        plan: 'You will have a dark page in the evenings.\n\n1. Add the night colours\n2. Add a switch',
+        details: `Why: bright pages at night.\n\nDone when\n1. The switch turns it on${/also a sound/.test(last.content) ? ', with a sound' : ''}`,
       })
     if (/^let us design the dark mode first/.test(last.content))
       return toolCall(`c23s${messages.length}`, 'agree_first', { way: 'spec' })
@@ -1109,10 +1131,9 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c11', 'spawn_agent', { role: 'Reviewer', task: 'Review hello.py; ask how strict to be' })
     }
     if (/hard/i.test(last.content)) {
-      // A hard job goes to the provider whose note in the team guide says it is for those.
-      const spawn = tools.find(tool => tool.function?.name === 'spawn_agent')?.function
-      const listed = `"Strong" (OpenAI-compatible server, API). The user's note: "Strongest; for hard reviews."`
-      if (!String(spawn?.description).includes(listed)) return say('The team guide did not reach me.')
+      // A hard job goes to the provider whose note in the list of models says it is for those.
+      const listed = `"Strong" (OpenAI-compatible server, API, on this computer). The user's note: "Strongest; for hard reviews."`
+      if (!String(messages[0].content).includes(listed)) return say('The team guide did not reach me.')
       return toolCall('c17', 'spawn_agent', {
         role: 'Reviewer',
         task: 'Review hello.py',

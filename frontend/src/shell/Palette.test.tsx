@@ -233,22 +233,21 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   // a role: the Agents page, open on it rather than on the first
   await pick('documenter')
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
   // a section of the settings (the app's since 0.1.11) - the focus on its heading, not given back to the box under it
   await pick('memory and web')
-  expect(screen.getByRole('form', { name: 'Memory and web' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Memory and web' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Web search' })).toBeInTheDocument()
   await new Promise(resolve => requestAnimationFrame(resolve))
   expect(screen.getByRole('heading', { name: 'Memory and web' })).toHaveFocus()
   // a conversation, by its name: it is opened on the canvas
   await pick('tidy')
   await waitFor(() => expect(asked).toContain('/api/conversations/c2?turns=40'))
-  expect(screen.queryByRole('form', { name: 'Memory and web' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Memory and web' })).not.toBeInTheDocument()
   expect(await screen.findByLabelText('Message')).toBeInTheDocument()
 })
 
-test('a section picked while the settings are open is shown, and what is not saved in another stays', async () => {
+test('a section picked while the settings are open is shown, and what was typed in another is saved as it is left', async () => {
   render(<App />)
   await screen.findByLabelText('Message')
   await userEvent.click(
@@ -259,16 +258,17 @@ test('a section picked while the settings are open is shown, and what is not sav
       name: /^Limits and money/,
     }),
   )
-  await userEvent.type(screen.getByLabelText('At most this many agents at work'), '3')
+  await userEvent.click(screen.getByRole('button', { name: /^Rarely needed/ }))
+  await userEvent.type(screen.getByLabelText('Agents at work, all chats together'), '3')
   await userEvent.keyboard('{Control>}k{/Control}')
   await userEvent.type(within(palette()!).getByRole('combobox'), 'notifications{Enter}')
-  expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
-  await userEvent.click(
-    within(screen.getByRole('navigation', { name: 'Settings sections' })).getByRole('button', {
-      name: /^Limits and money/,
-    }),
+  expect(screen.getByRole('heading', { name: 'When you’re asked' })).toBeInTheDocument()
+  await waitFor(() =>
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      '/api/settings',
+      expect.objectContaining({ method: 'PATCH', body: '{"max_agents":3}' }),
+    ),
   )
-  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('3')
 })
 
 test('a section of the settings picked over a page picked before leaves that page as it was: what is written in it stays; ⚙ opens the settings on their first section again', async () => {
@@ -280,11 +280,10 @@ test('a section of the settings picked over a page picked before leaves that pag
   }
   await pick('documenter')
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   const instructions = screen.getByRole('textbox', { name: 'Instructions' })
   await userEvent.type(instructions, ' Not saved yet.')
   await pick('notifications')
-  expect(screen.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'When you’re asked' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Close settings' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions Not saved yet.")
   await userEvent.click(
@@ -312,7 +311,7 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
     ['agents', 'How agents work'],
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
-    ['commands and secrets', 'When you’re asked › Commands and secrets'],
+    ['commands and secrets', 'When you’re asked › Planted test key (canary)'],
     ['asking and away', 'When you’re asked'],
     ['slash commands', 'How agents work'],
     ['new chats start with', 'Project › New chats start with'],
@@ -334,7 +333,7 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
   }
 })
 
-test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its More, or the rules', async ({
+test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its setting, or the rules', async ({
   signal,
 }) => {
   render(<App />)
@@ -348,14 +347,14 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   }
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
-  // Commands and secrets, both its parts (0.1.11): what stayed, under When you’re asked › More...
-  await go('commands and secrets', 'When you’re asked › Commands and secrets')
-  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
-  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
-  // ...and, second, what moved onto the Project page, opened in its window.
+  // Commands and secrets, both its parts (0.1.11): what stayed, a setting of When you’re asked now...
   await keys('{Control>}k{/Control}')
   await keys('commands and secrets', 'paste')
-  await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
+  await userEvent.click(within(palette()!).getByRole('option', { name: /^When you’re asked › Planted test key/ }))
+  expect(screen.getByLabelText(/^Planted test key/)).toBeVisible()
+  expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+  // ...and, first, what moved onto the Project page, opened in its window.
+  await go('commands and secrets', 'Project › Commands and secrets')
   expect(screen.getByLabelText('Secret variables commands may see')).toBeVisible()
   await go('runs without asking', 'Project › Runs without asking')
   expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
@@ -365,6 +364,76 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   await go('slash commands', 'How agents work › Slash commands')
   expect(screen.getByRole('heading', { name: 'Slash commands' })).toBeVisible()
   expect(screen.queryByRole('dialog', { name: /^Project · / })).toBeNull()
+})
+
+test('a setting is found as Find a setting finds it, once, and opened at its row; what is on another page opens that page', async ({
+  signal,
+}) => {
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const keys = live(signal)
+  const find = async (words: string) => {
+    await keys('{Control>}k{/Control}')
+    await keys(words, 'paste')
+    return within(palette()!)
+      .getAllByRole('option')
+      .map(one => one.querySelector('.palette-name')!.textContent)
+  }
+  for (const [words, first] of [
+    ['judge', 'When you’re asked › A judge looks at commands'],
+    ['budget', 'Limits and money › Monthly budget'],
+    ['export', 'Your data › Export everything'],
+    ['how many agents at once', 'Limits and money › Agents at the same time'],
+    ['dark', 'Left menu › Theme'],
+  ]) {
+    expect((await find(words))[0], words).toBe(first)
+    await keys('{Escape}')
+  }
+  // (named and found: listed once)
+  const named = await find('commands and secrets')
+  expect(new Set(named).size).toBe(named.length)
+  await keys('{Escape}')
+  await find('budget')
+  await keys('{Enter}')
+  expect(screen.getByRole('heading', { name: 'Limits and money' })).toBeVisible()
+  await waitFor(() => expect(screen.getByLabelText('Monthly budget')).toHaveFocus())
+  await find('dark')
+  await keys('{Enter}')
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Theme: switch to/ })).toHaveFocus())
+  await find('tier')
+  await keys('{Enter}')
+  expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull()
+  expect(
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Models' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a page or a setting called so stands before the chats that have the word; with nothing typed the chats stand first', async ({
+  signal,
+}) => {
+  answers['/api/conversations'] = [listed('c1', 'Try the judge'), listed('c2', 'Export and settings')]
+  render(<App />)
+  await screen.findByLabelText('Message')
+  const keys = live(signal)
+  const find = async (words: string) => {
+    await keys('{Control>}k{/Control}')
+    if (words) await keys(words, 'paste')
+    const names = within(palette()!)
+      .getAllByRole('option')
+      .map(one => one.querySelector('.palette-name')!.textContent!)
+    await keys('{Escape}')
+    return names
+  }
+  const judge = await find('judge')
+  expect(judge.slice(0, 3)).toEqual([
+    'When you’re asked › A judge looks at commands',
+    'When you’re asked › Judge model',
+    'Try the judge',
+  ])
+  expect((await find('export')).slice(0, 2)).toEqual(['Your data › Export everything', 'Export and settings'])
+  expect((await find('settings'))[0]).toBe('Settings')
+  const all = await find('')
+  expect(all.indexOf('Try the judge')).toBeLessThan(all.indexOf('How agents work'))
 })
 
 test('the Project page, closed, is not what Ctrl+K’s Settings opens next: Settings is, on its first section', async () => {
@@ -433,6 +502,16 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   }
   // (What the add-a-provider form asks as it opens: nothing known.)
   answers['/api/providers/suggest'] = { models: [], service: null, api: null, env: [], addresses: [] }
+  answers['/api/models/web'] = {
+    says: [],
+    models: 0,
+    payer: null,
+    why_not: null,
+    running: null,
+    missed: 0,
+    rest: 0,
+    undo: false,
+  }
   render(<App />)
   const steps = await screen.findByRole('region', { name: 'First steps' })
   const items = () => within(screen.getByRole('region', { name: 'First steps' })).getAllByRole('listitem')
@@ -445,7 +524,7 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   ])
   expect(current()).toBe(0)
   await userEvent.click(within(steps).getByRole('button', { name: 'Add a provider' }))
-  expect(await screen.findByRole('dialog', { name: 'Add a provider' })).toBeInTheDocument()
+  expect(await screen.findByRole('complementary', { name: 'Add a provider' })).toBeInTheDocument()
   // a provider that answers: the folder is the next
   answers['/api/health'] = { ...health, provider_id: 'pv' }
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().loadHealth()))
@@ -457,7 +536,7 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   await userEvent.click(
     within(screen.getByRole('region', { name: 'First steps' })).getByRole('button', { name: 'Choose a folder' }),
   )
-  expect(screen.getByRole('dialog', { name: 'This chat’s folders' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'This project' })).toBeInTheDocument()
   await userEvent.keyboard('{Escape}')
   // a folder: the message is the next, and its button takes the focus to the message box
   answers['/api/projects'] = [project]

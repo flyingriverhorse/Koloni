@@ -12,6 +12,7 @@ Plain functions: they read and write files."""
 
 import contextlib
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -26,6 +27,7 @@ FOLDER = ".koloni"
 # record (`_record_found`).
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
+_new_names = threading.Lock()  # one `write_new` at a time: two never choose the same free name
 
 
 def _text(root: str, rel: str) -> tuple[str | None, str | None]:
@@ -104,9 +106,29 @@ def write(root: str, name: str, text: str | None) -> None:
             )
             _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, text)
     except Refused as exc:
-        raise Refused(422, f"{rel} could not be written: {exc}") from None
+        why = (
+            "a link, or a place KOLONİ does not open, is in its path" if exc.status == 404 else exc
+        )
+        raise Refused(422, f"{rel} could not be written: {why}") from None
     except OSError as exc:  # (its reason only: its message names the user's folders - shown)
         raise Refused(422, f"{rel} could not be written: {exc.strerror or exc}") from None
+
+
+def write_new(root: str, folder: str, stem: str, text: str) -> str:
+    """`text` as a new file of the folder's `.koloni/<folder>/`: `<stem>.md`, numbered (`-2`) where
+    one is there - none is ever written over. Its path in the project. Refused as `write` is.
+    shortcut: a name another program takes between the look and the write is written over; link the
+    temp file into place if that is met."""
+    top = Path(root).resolve()
+    n, name = 1, f"{folder}/{stem}.md"
+    with _new_names:
+        if not top.is_dir():  # (never made again by the write)
+            raise Refused(422, f"{FOLDER}/{name} could not be written: the folder is gone")
+        while os.path.lexists(top / FOLDER / name):  # (a link there too, wherever it leads)
+            n += 1
+            name = f"{folder}/{stem}-{n}.md"
+        write(root, name, text)
+    return f"{FOLDER}/{name}"
 
 
 def save_rules(root: str, rules: str | None) -> None:

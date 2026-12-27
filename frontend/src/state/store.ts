@@ -4,23 +4,13 @@ import { openEvents } from '../api/sse'
 import type {
   Agent,
   Attachment,
-  Availability,
   BacklogDrafter,
   BacklogTask,
   BacklogTaskChange,
   Board,
   Day,
   DayWords,
-  CatalogueDraft,
   Compare,
-  CatalogueFill,
-  CatalogueUpdate,
-  LocalServer,
-  LocalServerConfig,
-  FilledProvider,
-  FillAll,
-  TierOrder,
-  Tiers,
   CataloguePrice,
   Command,
   Conversation,
@@ -31,8 +21,6 @@ import type {
   KnowledgeItem,
   KnowsMode,
   Limits,
-  ModelFacts,
-  Suggestion,
   PermissionMode,
   FileChange,
   BranchSaid,
@@ -60,7 +48,6 @@ import type {
   NewBacklogTask,
   ProjectMemory,
   Provider,
-  ProviderTest,
   RawLines,
   RecordRow,
   SkillRecordRow,
@@ -74,20 +61,20 @@ import type {
   Usage,
   Budget,
   RolesActivity,
+  RoleJobs,
   RolesHistory,
+  ModelWindow,
   BacklogDraft,
   Story,
   TodoTree,
   TodoTreeAdded,
   TodoTreeIn,
 } from '../api/types'
-import type { RoleValues } from '../agents/AgentsPage'
-import type { RoleChange } from '../agents/RolePanel'
+import type { RoleChange, RoleValues } from '../agents/roleValues'
 import type { MemoryActions } from '../memory/memoryActions'
-import type { CategoryActions } from '../agents/RoleLibrary'
+import { useRoleDrafts } from '../agents/drafts'
+import type { CategoryActions } from '../agents/RoleHive'
 import type { ModelChoice } from '../models/ModelPicker'
-import type { OfferedModels } from '../models/ModelNameInput'
-import type { NewProvider, ProviderChange } from '../models/ModelsPage'
 import type { ProjectSettingsValues } from '../shell/ProjectSettings'
 import type { SettingsPlace } from '../shell/Settings'
 import { startsNewTurn } from '../canvas/turns'
@@ -100,6 +87,7 @@ import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEven
 import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
+import { forgetProviderSaves, providerActions, type ProviderActions } from './providerActions'
 import { settingsTold } from './settings'
 import { boardReadBegan, clearBoardBatch, initialChat, refreshBoardOnEvent } from './chatRefresh'
 import { forgetLine, inLine, waitingRows } from './readyReads'
@@ -110,7 +98,7 @@ export type { BranchSaid }
 /** The tabs of the chat panel. */
 export type ChatTab = 'Chat' | 'Talk' | 'Notes'
 
-export interface AppStore extends CategoryActions, MemoryActions {
+export interface AppStore extends CategoryActions, MemoryActions, ProviderActions {
   ready: boolean
   /** Why the first load failed, if it did. */
   loadError: string | null
@@ -232,43 +220,9 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** `fresh` false (another chat opened): a provider read already is not asked again - the poll reads it. */
   loadHealth(fresh?: boolean): Promise<void>
   loadRoles(): Promise<void>
-  loadProviders(): Promise<void>
-  /** Provider edits; each throws ApiError with the server's reason. */
-  createProvider(values: NewProvider): Promise<string>
-  saveProvider(providerId: string, values: ProviderChange): Promise<void>
-  deleteProvider(providerId: string): Promise<void>
-  makeDefaultProvider(providerId: string): Promise<void>
-  testProvider(providerId: string, run?: boolean): Promise<ProviderTest>
-  /** Model names a provider can offer; never throws for a provider that lists none. */
-  providerModels(providerId: string): Promise<OfferedModels>
-  /** A team guide proposed from the catalogue; nothing is saved. Throws ApiError. */
-  fillFromCatalogue(providerId: string): Promise<CatalogueFill>
-  /** The same for a provider not added yet: the catalogue only. Throws ApiError. */
-  fillNewFromCatalogue(draft: CatalogueDraft): Promise<CatalogueFill>
-  /** Whether each model can be used now; runs no model. `free`: only whether a CLI's command is here; `again`: a CLI's own list read again. Throws ApiError. */
-  availability(providerId: string, free?: boolean, again?: boolean): Promise<Availability>
-  /** What is known of a model on a provider: the one being picked. Throws ApiError. */
-  modelFacts(providerId: string, model: string): Promise<ModelFacts>
-  /** For a provider not added yet: the catalogue's names, a service's address and key name. Throws ApiError. */
-  suggest(kind: string, baseUrl: string | null): Promise<Suggestion>
-  /** Downloads models.dev's list and keeps it as the catalogue: only ever the user's button. Throws ApiError. */
-  updateCatalogue(): Promise<CatalogueUpdate>
-  /** Which catalogue is read: its date and counts. Throws ApiError. */
-  catalogue(): Promise<CatalogueUpdate>
-  /** "Keep the catalogue fresh": downloaded again at the start once a week old. Throws ApiError. */
-  keepCatalogueFresh(on: boolean): Promise<CatalogueUpdate>
-  /** The model server on this machine: how it is and what it printed. Throws ApiError. */
-  localServer(): Promise<LocalServer>
-  /** Only ever the user's buttons: its program and arguments kept (when given), then it is started, stopped or started anew. Throws ApiError. */
-  runLocalServer(action: 'start' | 'stop' | 'restart', config?: LocalServerConfig): Promise<LocalServer>
-  /** Every provider's tiers proposed from the catalogue; nothing is saved. Throws ApiError. */
-  fillAll(): Promise<FillAll>
-  /** The proposal as the user left it, saved in one go. Throws ApiError. */
-  saveFillAll(providers: FilledProvider[]): Promise<void>
-  /** Each tier's models in the order they are tried. Throws ApiError. */
-  tiers(): Promise<Tiers>
-  /** That order as the user set it; the same models as now, each once. Throws ApiError. */
-  saveTiers(order: TierOrder): Promise<Tiers>
+  /** The same, as another window may have left them: not over a change made here meanwhile, nor while a role's words are
+   *  typed and not saved - a save of those over another window's change is refused by the role the page has. */
+  rereadRoles(): Promise<void>
   /** What the user says models cost: read when the Usage page opens. */
   prices: Price[]
   /** models.dev's price of the models in use, where the user wrote none: read with them. */
@@ -292,11 +246,12 @@ export interface AppStore extends CategoryActions, MemoryActions {
    * events of the project's other conversations do not come here, so it is read again every few seconds.
    */
   board: Board | null
-  /** Every chat's board, of every folder and of none (slice 86a): what waits for the user anywhere. Read with the board. */
+  /** Every chat's board, of every folder and of none (slice 86a): what waits for the user anywhere. Read with the board; `everywhereMisses`: reads in a row with no answer. */
   everywhere: Board | null
+  everywhereMisses: number
   loadBoard(source?: 'background'): Promise<void>
-  /** What is known of what is left of a provider's plan; `afresh` has it read now: Codex is asked, which starts it, or Claude Code runs one short turn. Throws ApiError. */
-  limits(providerId: string, afresh: boolean): Promise<Limits>
+  /** What is known of what is left of a provider's plan; `afresh` has it read now: its CLI is asked, no model is called - but, with `shortRun`, for a Claude Code that does not answer that: one short request. Throws ApiError. */
+  limits(providerId: string, afresh: boolean, shortRun?: boolean): Promise<Limits>
   /** The status line command the user adds to their Claude Code settings to keep its reading fresh. Throws ApiError. */
   claudeSetup(): Promise<ClaudeSessionSetup>
   /** For every role, what its agent would run on now in this conversation (null: in a new one); `levels`: with the levels each model takes, which asks the providers. Throws ApiError. */
@@ -313,16 +268,22 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Choose this conversation's model (its Orchestrator's). Throws ApiError. */
   setModelChoice(choice: ModelChoice): Promise<void>
   /** Role edits; each throws ApiError with the server's reason. */
-  saveRole(roleId: string, values: RoleValues): Promise<void>
   /** Answers with the role made. */
   createRole(values: RoleValues): Promise<Role>
   deleteRole(roleId: string): Promise<void>
-  resetRole(roleId: string): Promise<void>
-  /** A role's kind or on / off, changed at once. Throws ApiError. */
-  patchRole(roleId: string, change: RoleChange): Promise<void>
+  /** Each answers the role as it is after. */
+  resetRole(roleId: string, seen?: string): Promise<Role>
+  /** `seen`: the `updated_at` of the role this change was built on - changed since, it is refused (409) and nothing is written. */
+  patchRole(roleId: string, change: RoleChange, seen?: string): Promise<Role>
+  /** The role as the server has it now; undefined: gone. */
+  readRole(roleId: string): Promise<Role | undefined>
   /** What the Agents page draws from the record, and a role's latest jobs. Each throws ApiError. */
   roleActivity(): Promise<RolesActivity>
   roleHistory(days: number): Promise<RolesHistory>
+  roleJobs(roleId: string): Promise<RoleJobs>
+  /** How much each model reads, and the user's own number for one that says none. Each throws ApiError. */
+  modelWindows(): Promise<ModelWindow[]>
+  sayModelWindow(providerId: string, modelId: string, tokens: number | null): Promise<void>
   /** K-bilgi: the open project's Knowledge page (with every project's knowledge); null until read. */
   knowledge: KnowledgeItem[] | null
   knowledgeError: string | null
@@ -340,7 +301,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** A new expert at once: the role, its knowledge in the open project, the role using it in full. */
   createExpert(role: RoleValues, knowledge: Knowledge): Promise<Role>
   /** A role uses it in full, as a map, or (null) no more; the roles are read again. */
-  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<void>
+  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null, seen?: string): Promise<Role>
   /** The MCP servers the user connected: read when the Tools page opens. */
   mcpServers: McpServer[]
   loadMcpServers(): Promise<void>
@@ -351,8 +312,9 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Start a server once and keep the tools it lists (osv: osv.dev asked first; inProject: its files from a project, as the
    * reading before told them, which the user said to start anyway); answers what that reading found. Throws ApiError. */
   readMcpServer(serverId: string, osv: boolean, inProject?: Record<string, string | null>): Promise<McpRead>
-  /** Say which MCP servers (their names) a role's agents may use. Throws ApiError. */
-  setRoleServers(roleId: string, mcp: string[]): Promise<void>
+  /** The Tools page's change of a role: whole lists, built on the role as drawn, whose `updated_at` is `seen` - refused where
+   *  it was changed since. Throws ApiError. */
+  patchDrawnRole(roleId: string, change: RoleChange, seen: string): Promise<void>
   /** KOLONİ's own tools the Tools page switches on or off for every agent (slice 61). */
   builtinTools: BuiltinTool[]
   loadBuiltinTools(): Promise<void>
@@ -503,12 +465,15 @@ let memoryReads = 0
 /** How many hundreds of what is no longer in effect are read with it (Show older, on the Memory page). */
 let memoryPast = 1
 let backlogReads = 0
+let backlogReading = Promise.resolve()
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
-// Each provider's saves, one after another, its list read back before the next is sent: a save sends the whole model
-// list, so two at once could put the older list over the newer on the server or on the page.
-const providerSaves = new Map<string, Promise<unknown>>()
+
+async function readRoles() {
+  const [roles, categories] = await Promise.all([api.get<Role[]>('/roles'), api.get<Category[]>('/categories')])
+  return { roles, categories }
+}
 
 /** The project a page shows: the open one's, or every project (null) - picked, or with a plain chat or none open. */
 export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): string | null {
@@ -527,7 +492,7 @@ export function resetStoreForTests(): void {
   forgetBroughtUp()
   readyRows.clear()
   forgetLine()
-  providerSaves.clear()
+  forgetProviderSaves()
   healthOf = undefined
   forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
@@ -543,6 +508,9 @@ const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
 /** ...as a query: "?conversation_id=…", or "" with no chat open. */
 const inChat = (state: AppStore) =>
   openChatId(state) ? `?conversation_id=${encodeURIComponent(openChatId(state) ?? '')}` : ''
+
+/** The time of the role a change was built on, as its routes take it. */
+const sinceSeen = (seen?: string) => (seen ? `?updated_at=${encodeURIComponent(seen)}` : '')
 
 export const useApp = create<AppStore>()((set, get) => {
   async function refreshConversations(): Promise<ListedConversation[]> {
@@ -773,13 +741,17 @@ export const useApp = create<AppStore>()((set, get) => {
               if (!shown(id)) return void readyRows.delete(id)
               // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
               // cards are drawn from - 40 turns were megabytes a chat.
+              // (One that never answers gives its place back: a megabyte from a slow disk has its answer well before.)
+              const late = AbortSignal.timeout(30_000)
               try {
-                const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`))
+                const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`, late))
                 // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
                 if (!shown(id)) readyRows.delete(id)
                 set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
               } catch {
-                // (Not read again at every reading of the Board: when its row changes, or after a decision on it.)
+                // (Not read again at every reading of the Board: when its row changes, or after a decision on it -
+                // but for one given up on, which may only have been slow.)
+                if (late.aborted && readyRows.get(id) === mark) readyRows.delete(id)
               } finally {
                 if (fresh.has(id) && readyRows.get(id) === mark) readyRows.delete(id)
               }
@@ -834,16 +806,25 @@ export const useApp = create<AppStore>()((set, get) => {
       if (!projectId) return
       // Only the latest reading counts, as with the memory.
       const mine = ++backlogReads
-      try {
-        const [backlog, drafter, tree] = await Promise.all([
-          api.get<BacklogTask[]>('/projects/' + projectId + '/backlog'),
-          api.get<BacklogDrafter>('/projects/' + projectId + '/backlog/drafter' + inChat(get())),
-          api.get<TodoTree>('/projects/' + projectId + '/stories'),
-        ])
-        if (mine === backlogReads) set({ backlog, drafter, stories: tree.stories, backlogError: null })
-      } catch (err) {
-        if (mine === backlogReads) set({ backlogError: errorText(err) })
+      const read = async () => {
+        try {
+          const [backlog, drafter, tree] = await Promise.all([
+            api.get<BacklogTask[]>('/projects/' + projectId + '/backlog'),
+            api.get<BacklogDrafter>('/projects/' + projectId + '/backlog/drafter' + inChat(get())),
+            api.get<TodoTree>('/projects/' + projectId + '/stories'),
+          ])
+          if (mine === backlogReads) set({ backlog, drafter, stories: tree.stories, backlogError: null })
+        } catch (err) {
+          if (mine === backlogReads) set({ backlogError: errorText(err) })
+        }
       }
+      backlogReading = read()
+      // (One overtaken is over with the latest: who waits for its change finds it in the list.)
+      let last
+      do {
+        last = backlogReading
+        await last
+      } while (last !== backlogReading)
     },
 
     async addStory(title) {
@@ -1009,8 +990,16 @@ export const useApp = create<AppStore>()((set, get) => {
     browseFolders: path => api.post<FolderBrowse>('/folders/browse', path ? { path } : {}),
 
     async loadRoles() {
-      const [roles, categories] = await Promise.all([api.get<Role[]>('/roles'), api.get<Category[]>('/categories')])
-      set({ roles, categories })
+      set(await readRoles())
+    },
+
+    async rereadRoles() {
+      const { roles, categories } = get()
+      const read = await readRoles()
+      const typing = Object.keys(useRoleDrafts.getState().typed).length > 0
+      if (typing || get().roles !== roles || get().categories !== categories) return
+      // The same answer is not drawn again.
+      if (JSON.stringify(read) !== JSON.stringify({ roles, categories })) set(read)
     },
 
     // (Each answers the categories as they are now.)
@@ -1035,104 +1024,7 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => ({ categories: s.categories.filter(one => one.key !== key) }))
     },
 
-    async loadProviders() {
-      set({ providers: await api.get<Provider[]>('/providers') })
-    },
-
-    async createProvider(values) {
-      const { id } = await api.post<Provider>('/providers', values)
-      await get().loadProviders()
-      return id
-    },
-
-    saveProvider(providerId, values) {
-      // shortcut: no request times out (api/client.ts), so a save never answered holds the later ones; add one if seen.
-      const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
-        await api.patch(`/providers/${providerId}`, values)
-        await get().loadProviders()
-        void get().loadHealth()
-      })
-      providerSaves.set(
-        providerId,
-        saved.catch(() => {}),
-      )
-      return saved
-    },
-
-    async deleteProvider(providerId) {
-      await api.delete(`/providers/${providerId}`)
-      // Roles and the open conversation may have pointed at it.
-      await Promise.all([get().loadProviders(), get().loadRoles()])
-      const id = get().conv?.conversation.id
-      if (id) await get().openConversation(id)
-      void get().loadHealth()
-    },
-
-    async makeDefaultProvider(providerId) {
-      await api.post(`/providers/${providerId}/default`)
-      await get().loadProviders()
-      void get().loadHealth()
-    },
-
-    async testProvider(providerId, run = false) {
-      return api.post<ProviderTest>(`/providers/${providerId}/test${run ? '?run=true' : ''}`)
-    },
-
-    async providerModels(providerId) {
-      return api.get<OfferedModels>(`/providers/${providerId}/models`)
-    },
-
-    async fillFromCatalogue(providerId) {
-      return api.post<CatalogueFill>(`/providers/${providerId}/fill-from-catalogue`)
-    },
-
-    async fillNewFromCatalogue(draft) {
-      return api.post<CatalogueFill>('/providers/fill-from-catalogue', draft)
-    },
-
-    async availability(providerId, free = false, again = false) {
-      const asked = free ? '?free=true' : again ? '?again=true' : ''
-      return api.get<Availability>(`/providers/${providerId}/availability${asked}`)
-    },
-
-    async modelFacts(providerId, model) {
-      return api.get<ModelFacts>(`/providers/${providerId}/model-facts?model=${encodeURIComponent(model)}`)
-    },
-
-    async suggest(kind, baseUrl) {
-      return api.post<Suggestion>('/providers/suggest', { kind, base_url: baseUrl })
-    },
-
-    async updateCatalogue() {
-      return api.post<CatalogueUpdate>('/catalog/update')
-    },
-
-    async catalogue() {
-      return api.get<CatalogueUpdate>('/catalog')
-    },
-
-    async keepCatalogueFresh(on) {
-      return api.put<CatalogueUpdate>('/catalog/fresh', { keep_fresh: on })
-    },
-
-    async localServer() {
-      return api.get<LocalServer>('/local-server')
-    },
-
-    async runLocalServer(action, config) {
-      if (config) await api.put<LocalServer>('/local-server', config)
-      return api.post<LocalServer>(`/local-server/${action}`)
-    },
-
-    async fillAll() {
-      return api.post<FillAll>('/providers/fill-all')
-    },
-
-    async saveFillAll(providers) {
-      set({ providers: await api.post<Provider[]>('/providers/fill-all/save', { providers }) })
-    },
-    tiers: () => api.get<Tiers>('/tiers'),
-    saveTiers: order => api.put<Tiers>('/tiers', order),
+    ...providerActions(set, get),
 
     prices: [],
     cataloguePrices: [],
@@ -1180,6 +1072,7 @@ export const useApp = create<AppStore>()((set, get) => {
 
     board: null,
     everywhere: null,
+    everywhereMisses: 0,
 
     async loadBoard(source) {
       boardReadBegan()
@@ -1190,12 +1083,13 @@ export const useApp = create<AppStore>()((set, get) => {
       // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
       void api.get<Board>('/board').then(
         board => {
+          set({ everywhereMisses: 0 })
           if (asked < everywhereFloor) return
           everywhereFloor = asked
           if (JSON.stringify(board) !== JSON.stringify(get().everywhere)) set({ everywhere: board })
           void get().loadReadyChats()
         },
-        () => {}, // (the badge keeps its last reading)
+        () => set(s => ({ everywhereMisses: s.everywhereMisses + 1 })), // (the badge keeps its last reading)
       )
       const { projectId } = get()
       if (!projectId) return
@@ -1210,9 +1104,9 @@ export const useApp = create<AppStore>()((set, get) => {
       }
     },
 
-    limits: (providerId, afresh) =>
+    limits: (providerId, afresh, shortRun) =>
       afresh
-        ? api.post<Limits>(`/providers/${providerId}/limits/check`)
+        ? api.post<Limits>(`/providers/${providerId}/limits/check${shortRun ? '?short_run=true' : ''}`)
         : api.get<Limits>(`/providers/${providerId}/limits`),
     claudeSetup: () => api.post<ClaudeSessionSetup>('/limits/claude-session/setup'),
     roleModels: (conversationId, levels) => {
@@ -1233,11 +1127,6 @@ export const useApp = create<AppStore>()((set, get) => {
       if (saved) set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 
-    async saveRole(roleId, values) {
-      await api.patch(`/roles/${roleId}`, values)
-      await get().loadRoles()
-    },
-
     async createRole(values) {
       const made = await api.post<Role>('/roles', values)
       await get().loadRoles()
@@ -1249,18 +1138,29 @@ export const useApp = create<AppStore>()((set, get) => {
       await get().loadRoles()
     },
 
-    async resetRole(roleId) {
-      await api.post(`/roles/${roleId}/reset`)
+    async resetRole(roleId, seen) {
+      const after = await api.post<Role>(`/roles/${roleId}/reset${sinceSeen(seen)}`)
       await get().loadRoles()
+      return after
     },
 
-    async patchRole(roleId, change) {
-      await api.patch(`/roles/${roleId}`, change)
+    async patchRole(roleId, change, seen) {
+      const after = await api.patch<Role>(`/roles/${roleId}${sinceSeen(seen)}`, change)
       await get().loadRoles()
+      return after
+    },
+
+    async readRole(roleId) {
+      await get().loadRoles()
+      return get().roles.find(role => role.id === roleId)
     },
 
     roleActivity: () => api.get<RolesActivity>('/roles/activity'),
     roleHistory: days => api.get<RolesHistory>(`/roles/history?days=${days}`),
+    roleJobs: roleId => api.get<RoleJobs>(`/roles/${roleId}/jobs`),
+    modelWindows: () => api.get<ModelWindow[]>('/model-windows'),
+    sayModelWindow: (provider_id, model_id, context_window) =>
+      api.put('/model-windows', { provider_id, model_id, context_window }),
 
     knowledge: null,
     knowledgeError: null,
@@ -1309,10 +1209,11 @@ export const useApp = create<AppStore>()((set, get) => {
       await Promise.all([get().loadKnowledge(), get().loadRoles()])
       return made
     },
-    async useKnowledge(knowledgeId, roleId, mode) {
-      if (mode) await api.put(`/knowledge/${knowledgeId}/roles/${roleId}`, { mode })
-      else await api.delete(`/knowledge/${knowledgeId}/roles/${roleId}`)
+    async useKnowledge(knowledgeId, roleId, mode, seen) {
+      const at = `/knowledge/${knowledgeId}/roles/${roleId}${sinceSeen(seen)}`
+      const after = await (mode ? api.put<Role>(at, { mode }) : api.delete<Role>(at))
       await Promise.all([get().loadKnowledge(), get().loadRoles()])
+      return after
     },
 
     ownCommands: [],
@@ -1400,9 +1301,14 @@ export const useApp = create<AppStore>()((set, get) => {
       return read
     },
 
-    async setRoleServers(roleId, mcp) {
-      await api.patch(`/roles/${roleId}`, { mcp })
-      await get().loadRoles()
+    async patchDrawnRole(roleId, change, seen) {
+      // (Refused as changed since, the page shows the role as it is now: the user does it again over that.)
+      await get()
+        .patchRole(roleId, change, seen)
+        .catch(async (err: unknown) => {
+          await get().loadRoles()
+          throw err
+        })
     },
 
     builtinTools: [],

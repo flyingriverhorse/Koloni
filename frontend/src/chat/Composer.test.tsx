@@ -6,6 +6,7 @@ import type { OwnCommand, Provider, Role } from '../api/types'
 import { ModelPicker } from '../models/ModelPicker'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, convState, question, run } from '../test-fixtures'
+import { toBox } from './cardDrafts'
 import { Composer } from './Composer'
 
 // The drafts are kept in the store (slice 36): one test's is not the next one's.
@@ -66,7 +67,7 @@ test('while the Orchestrator asks, the message box says to answer above - open, 
   expect(screen.getByLabelText('Message')).not.toHaveAttribute('placeholder', 'Answer the question above…')
 })
 
-test('while running, Stop is a square with no words on the status line over the box, Send now in Send’s place; More keeps its name', () => {
+test('while running, Stop is a square with no words on the status line over the box, Send now in Send’s place; New chat keeps its name', () => {
   const { container } = render(<Composer {...props} running />)
   const stop = screen.getByRole('button', { name: 'Stop' })
   const queue = screen.getByRole('button', { name: 'Send now' })
@@ -75,7 +76,7 @@ test('while running, Stop is a square with no words on the status line over the 
   expect(stop.closest('.composer-status')).toBe(container.querySelector('.composer-box')!.firstElementChild)
   expect(queue).toHaveAttribute('title', 'Send now: the Orchestrator reads it while it answers')
   // Where their words are not shown, the names stay (and a tooltip says them).
-  expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('title', 'More')
+  expect(screen.getByRole('button', { name: 'New chat' })).toHaveAttribute('title', 'A new chat in this chat’s folder')
 })
 
 test('a failed send keeps the draft and shows the reason', async () => {
@@ -264,15 +265,34 @@ test('a send clears only its own conversation’s draft, and only once it has go
   expect(screen.getByLabelText('Message')).toHaveValue('keep me')
 })
 
-test('what was written while a message was going is not cleared when it has gone', async () => {
+test.each([
+  ['on the same line', 'and more', 'and more'],
+  ['on a new line', '{Shift>}{Enter}{/Shift}and more', 'and more'],
+  ['after an empty line, one break of the two gone', '{Shift>}{Enter}{Enter}{/Shift}and more', '\nand more'],
+  ['over it: another text, left as it is', '{Control>}a{/Control}another', 'another'],
+])('written while a message was going, %s: it stays, what was sent goes', async (_, keys, left) => {
   let done = () => {}
   const onSend = vi.fn(() => new Promise<void>(resolve => (done = resolve)))
   render(<Composer {...props} onSend={onSend} scope="c1" />)
-  await userEvent.type(screen.getByLabelText('Message'), 'first{Enter}')
-  await userEvent.type(screen.getByLabelText('Message'), ' and more')
+  const box = screen.getByLabelText('Message')
+  await userEvent.type(box, 'first.{Enter}')
+  await userEvent.type(box, keys)
   await act(async () => done())
-  expect(onSend).toHaveBeenCalledWith('first', false)
-  expect(screen.getByLabelText('Message')).toHaveValue('first and more')
+  expect(onSend).toHaveBeenCalledExactlyOnceWith('first.', false)
+  expect(box).toHaveValue(left)
+})
+
+test('a card’s words that came under the message while it was going stay, and what was sent is cleared', async () => {
+  let gone = () => {}
+  const onSend = vi.fn(() => new Promise<undefined>(resolve => (gone = () => resolve(undefined))))
+  const { setDraft } = useApp.getState()
+  render(<Composer {...props} scope="c" onSend={onSend} />)
+  await userEvent.type(screen.getByLabelText('Message'), 'hello there{Enter}')
+  setDraft('card:c:q:', 'say push', false)
+  act(() => void toBox('c', 'q'))
+  await act(async () => gone())
+  expect(screen.getByLabelText('Message')).toHaveValue('say push')
+  expect(useApp.getState().pastes.c).toEqual([[0, 8]])
 })
 
 test('before there is a conversation, a draft is the project’s: another project has its own', async () => {
@@ -601,6 +621,18 @@ test('/grill and /explain put their name in the box, sent as typed; with Plan fi
   expect(onSend).toHaveBeenCalledTimes(3)
 })
 
+test('/plan and /spec with a job after them are sent whole, and switch nothing here: the server reads them', async () => {
+  const [onSend, onPlanFirst] = [vi.fn().mockResolvedValue(true), vi.fn()]
+  render(<Composer {...props} onSend={onSend} onPlanFirst={onPlanFirst} />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  await userEvent.type(box, '/plan add an export{Enter}')
+  await userEvent.click(box)
+  await userEvent.paste('/spec a night mode')
+  await userEvent.keyboard('{Enter}')
+  expect(onSend.mock.calls.map(([sent]) => sent)).toEqual(['/plan add an export', '/spec a night mode'])
+  expect(onPlanFirst).not.toHaveBeenCalled()
+})
+
 test('/plan turns Plan first over, before a Planner role of the same start; without a conversation it is off', async () => {
   useApp.setState({ roles: roles('Planner') })
   const onPlanFirst = vi.fn()
@@ -614,7 +646,7 @@ test('/plan turns Plan first over, before a Planner role of the same start; with
   expect(box).toHaveValue('')
   // (/spec, from Plan first: Spec and plan in its place)
   await userEvent.type(box, '/spec')
-  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on')
+  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on - or write the job after it')
   await userEvent.keyboard('{Enter}')
   expect(onPlanFirst).toHaveBeenLastCalledWith('spec')
   rerender(<Composer {...props} />)
@@ -901,7 +933,7 @@ test('the note stays past its seconds while its link has the focus, and goes whe
 
 // --- 0.1.5: the "Kovan konsolu" ---------------------------------------------------------------------------------------
 
-test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it Workspace first, New topic, More, what waits elsewhere - no settings (0.1.11)', () => {
+test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it Workspace first, New topic, New chat, what waits elsewhere - no settings (0.1.11)', () => {
   const { container } = render(
     <Composer
       {...props}
@@ -930,7 +962,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Talk, D
     within(below)
       .getAllByRole('button')
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual(['Workspace 2 waiting', 'New topic', 'More', 'Open Work: 2 more wait elsewhere'])
+  ).toEqual(['Workspace 2 waiting', 'New topic', 'New chat', 'Open Work: 2 more wait elsewhere'])
   // The tab order is the box's: the status line, the message, the row, then under it.
   expect(
     screen.getByLabelText('Message').compareDocumentPosition(within(bar).getByRole('button', { name: 'Send' })) &

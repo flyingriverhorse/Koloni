@@ -109,6 +109,12 @@ export function usePastedBox() {
     /** The ranges of the value trimmed, as it is sent. */
     sent: () => sentRanges(box.value, box.ranges),
     onPaste: () => void (pasting.current = true),
+    /** Text pasted into another box that is this one's: put after what is here, marked as pasted. */
+    paste: (text: string) =>
+      setBox(was => {
+        const value = was.value.trim() ? `${was.value.trimEnd()}\n${lf(text)}` : lf(text)
+        return { value, ranges: shifted(was.value, value, was.ranges, true) }
+      }),
     onKeyDown: () => void (pasting.current = false),
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const value = lf(event.target.value)

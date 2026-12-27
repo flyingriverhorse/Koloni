@@ -14,7 +14,7 @@ interface Props {
   state: ConvState
   run: Run
   lead: Agent | undefined
-  /** The turn's answer, its last message of the Lead's with words: once the turn is over the foot copies it and reads it. */
+  /** The turn's answer, its last message of the Lead's with the words of all its parts (`answersOf`): once the turn is over the foot copies it and reads it. */
   answer: Message | undefined
   children: ReactNode
   /** What the turn did (TurnSummary), once it is over; null while it runs. */

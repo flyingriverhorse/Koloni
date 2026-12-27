@@ -29,7 +29,7 @@ def test_schemas_name_the_seven_tools_and_the_browsers():
 def test_read_file_numbers_lines_and_honours_offset_limit(ws):
     assert run_read_tool(ws, "read_file", {"path": "a.py", "offset": 2, "limit": 2}) == (
         "     2\tline 2\n     3\tline 3\n[showing lines 2-3 of 5]\n"
-        "[the file: LF line endings, ends with a newline; edit_file and write_file keep these]"
+        "[the file: LF line endings, ends with a newline; your file tools here keep these]"
     )
 
 
@@ -74,7 +74,7 @@ def test_read_file_ends_with_the_files_form_on_a_line_of_its_own(ws, monkeypatch
     (ws.root / "f.txt").write_bytes(data)
     *_, shown, form = run_read_tool(ws, "read_file", {"path": "f.txt"}).split("\n")
     assert shown.startswith("[showing lines 1-")
-    assert form == f"[the file: {said}; edit_file and write_file keep these]"
+    assert form == f"[the file: {said}; your file tools here keep these]"
 
 
 def test_list_and_search_format(ws):
@@ -109,6 +109,23 @@ def test_parse_arguments_rejects_non_objects(raw):
         parse_arguments(raw)
 
 
+def test_broken_arguments_say_where_they_break_and_show_no_secret_whole():
+    with pytest.raises(ToolError) as told:
+        parse_arguments('{"path": "a.py" "text": "x"}')
+    assert str(told.value) == (
+        "arguments must be a JSON object: Expecting ',' delimiter at character 17 of 28, near "
+        r'"py\" \"te"'
+    )
+    for raw in ('{"path": "a.py"', '{"path": "a.py" '):
+        with pytest.raises(ToolError, match="it ends too early, after .*py"):
+            parse_arguments(raw)
+    secret = "Zq81"  # (shorter than any KOLONİ holds for one: `raw.MIN_SECRET`)
+    for raw in (f'{{"a": {secret * 2}}}', f'{{"a": "b" {secret * 2}}}'):
+        with pytest.raises(ToolError, match="near") as told:
+            parse_arguments(raw)
+        assert secret * 2 not in str(told.value)
+
+
 def test_parse_arguments_accepts_empty_string_as_empty_object():
     assert parse_arguments("") == {}
     assert parse_arguments('{"path": "a"}') == {"path": "a"}
@@ -119,8 +136,9 @@ def test_write_and_edit_say_they_keep_a_files_line_endings_and_bom():
     said = {t["function"]["name"]: t["function"]["description"] for t in TOOL_SCHEMAS}
     for name in ("write_file", "edit_file"):
         assert "keeps its line endings (CRLF or LF) and its BOM" in said[name]
-        # B-155 (live): a night's Coder read a file's last bytes with PowerShell before adding a line.
-        assert "There is no need to read a file's bytes first." in said[name]
+    # B-155 (live): a night's Coder read a file's last bytes with PowerShell before adding a line.
+    assert "There is no need to read a file's bytes first." in said["edit_file"]
+    assert "read all of it with read_file in this answer first" in said["write_file"]
     assert "To add a line at the end, put the file's last line in old_string" in said["edit_file"]
 
 

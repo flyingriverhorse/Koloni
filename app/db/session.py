@@ -83,6 +83,23 @@ DAILY_KEPT = 3
 STAMP = "%Y%m%dT%H%M%S"
 
 
+def backup_made(db_path: Path, name: str) -> datetime | None:
+    """When the copy of that name in `backups/` was made, by its name; None for a name that is none
+    of KOLONİ's: `daily-<db>-<time>.db` (`back_up_daily`), `<db>-<schema>-<time>.db` (`_back_up`;
+    a schema is a number: `koloni-keep-<time>.db` is the user's), and `<db>-<time>.db`
+    (scripts/update.ps1 and .sh: the machine's own time, the others UTC)."""
+    db = re.escape(db_path.stem)
+    kinds = rf"(?:(daily-{db})|{db}(?:-(\d+))?)-(\d{{8}}T\d{{6}})\.db"
+    if (its := re.fullmatch(kinds, name, re.ASCII)) is None:
+        return None
+    daily, schema, at = its.groups()
+    try:
+        made = datetime.strptime(at, STAMP)
+        return made.replace(tzinfo=UTC) if daily or schema else made.astimezone(UTC)
+    except (ValueError, OSError, OverflowError):  # (no such day; a year the system has no zone for)
+        return None
+
+
 def upgrade_db(db_path: Path) -> None:
     """Bring the database at `db_path` to the newest schema (Alembic `head`); where one exists
     already and is to be changed, `_back_up` copies it first."""
@@ -109,9 +126,10 @@ def _back_up(db_path: Path, head: str | None) -> None:
         backups = db_path.parent / "backups"
         backups.mkdir(exist_ok=True)
         _copy(conn, backups / f"{db_path.stem}-{at}-{datetime.now(UTC).strftime(STAMP)}.db")
-    old = sorted(backups.glob(f"{db_path.stem}-*.db"), key=lambda p: p.stat().st_mtime)
+    ours = [p for p in backups.glob(f"{db_path.stem}-*.db") if backup_made(db_path, p.name)]
+    old = sorted(ours, key=lambda p: p.stat().st_mtime)
     for gone in old[:-BACKUPS_KEPT]:
-        gone.unlink()
+        gone.unlink(missing_ok=True)  # (Delete old backups may have had it: `app.old_backups`)
 
 
 def _copy(conn: sqlite3.Connection, to: Path) -> None:

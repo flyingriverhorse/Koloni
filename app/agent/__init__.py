@@ -69,7 +69,7 @@ from app.agent.approvals_mixin import ApprovalsMixin
 from app.agent.aside_mixin import AsideMixin
 from app.agent.at_work_mixin import AtWorkMixin
 from app.agent.attachments_mixin import AttachmentsMixin
-from app.agent.browser_mixin import BrowserMixin
+from app.agent.browser_mixin import UNDER_STEP, BrowserMixin
 from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import CandidatesMixin
@@ -78,7 +78,9 @@ from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
-from app.agent.claims_mixin import ClaimsMixin
+from app.agent.claims_mixin import NOT_AS_READ as NOT_AS_READ
+from app.agent.claims_mixin import NOT_READ as NOT_READ
+from app.agent.claims_mixin import ClaimsMixin, Seen
 from app.agent.computer_mixin import ComputerMixin, Desk
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
 from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
@@ -112,6 +114,7 @@ from app.agent.ctx import (
     _NobodyToAsk,
     _Slow,
     _Watch,
+    to_its_end,
 )
 from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
@@ -126,7 +129,7 @@ from app.agent.living_mixin import LivingMixin
 from app.agent.long_command_mixin import LongCommandMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
 from app.agent.loop_mixin import OVERFLOW as OVERFLOW
-from app.agent.loop_mixin import ROLE_WINDOW_LARGER as ROLE_WINDOW_LARGER
+from app.agent.loop_mixin import SET_WINDOW_LARGER as SET_WINDOW_LARGER
 from app.agent.loop_mixin import STARTED_AGAIN as STARTED_AGAIN
 from app.agent.loop_mixin import SUMMARISED_FOR_NEXT as SUMMARISED_FOR_NEXT
 from app.agent.loop_mixin import LoopMixin
@@ -305,6 +308,7 @@ from app.teams.roles import (
 from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
+from app.toolbox.arguments import unknown_arguments
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
     BACKLOG_TOOLS,
@@ -341,7 +345,7 @@ from app.workspace import (
     unified_diff,
     views,
 )
-from app.workspace.changes import DELETED_SHA, apply_change
+from app.workspace.changes import DELETED_SHA, apply_change, made_by
 from app.workspace.claims import Claims, place
 from app.workspace.project_view import standing as standing_files
 
@@ -470,9 +474,9 @@ PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
     f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
-    f"`{DETAILS}`, in English in every language: the files that will change, which role does which "
-    "part, cases, checks, risks. The page folds that part away. The work itself starts in a later "
-    "turn, once the user has approved the plan."
+    f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
+    "which role does which part, cases, checks, risks. The page folds that part away. The work "
+    "itself starts in a later turn, once the user has approved the plan."
 )
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).
@@ -502,20 +506,7 @@ SECRET_DENIED = (
     "would like instead."
 )
 
-# --- two agents do not change one file at a time (`app.workspace.claims`) ------------------------
-# After a wait: the change is not made over what the agent waited for has left.
-READ_AGAIN = (
-    "conflict: {name} has finished with {path}, and the file is not as you last read "
-    "it; read it again, then make your change"
-)
-# The same for a file the agent has not read (and that is there): nothing is said of what it read.
-READ_FIRST = (
-    "conflict: {name} has finished with {path}, and you have not read it as it is now; "
-    "read it again, then make your change"
-)
-# Without a wait: whoever changed the file since it was read was done before: nobody is named.
-NOT_AS_READ = "conflict: {path} is not as you last read it; read it again, then make your change"
-# (A wait that would never end is not begun: `claims_mixin.NEVER_ENDS`.)
+# --- two agents do not change one file at a time: `claims_mixin`, `app.workspace.claims` ----------
 
 # --- each sub-agent changes files in a copy of its own (`app.workspace.copies`) -------------------
 # Said once, with the result of the first change an agent makes in a copy.
@@ -859,9 +850,9 @@ class AgentRunner(
         # sub-agent id -> the levels its model said it takes (`_run_child`), for a sub-agent
         # asked a level (`_spawn`); None until its model was asked.
         self._took: dict[str, tuple[str, ...] | None] = {}
-        # Sub-agents whose opener named a provider or a model: moved within that provider alone
-        # (`_moved_on`), until their work is over.
-        self._named_there: set[str] = set()
+        # Sub-agents whose opener named a provider or a model -> whose word that was: the user's, of
+        # the "model" or the "provider" (`user_named`), else its "own" (`_moved_on`), till it ends.
+        self._named_there: dict[str, str] = {}
         # Sub-agents on KOLONİ's level for Auto, said at their first step (`_effort_sent`).
         self._auto_effort: set[str] = set()
         # agent id -> why its model just failed, as its provider said, and when that
@@ -928,6 +919,8 @@ class AgentRunner(
         self._touched: dict[str, float] = {}
         # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
+        # run id -> what is left of the plans, as that lead was told it (`_plans_told`)
+        self._plans_left: dict[str, str] = {}
         # Whether a turn's agents are told whose tests are whose (`_checks_told`): once a turn.
         self._checks_said: dict[str, frozenset[str]] = {}
         # (run id, whose work: None for the whole turn) -> what a turn that is over did
@@ -970,10 +963,12 @@ class AgentRunner(
         # Who holds which file, for every project: an agent about to change a file takes
         # it and keeps it until its work is over; another waits for it (`app.workspace.claims`).
         self.claims = Claims()
-        # agent id -> the files it has seen (read, or written itself), each as a digest
-        # of what it held then: what a whole write, and any change made after a wait, is
-        # checked against
-        self._seen: dict[str, dict[tuple[str, str], str | None]] = {}
+        # agent id -> the files it has seen (read with read_file, or written whole itself; an edit
+        # of one it had seen): what a whole write, and any change made after a wait, is checked
+        # against. An agent is new in each answer: what it remembers of an earlier one is not here.
+        self._seen: dict[str, dict[tuple[str, str], Seen]] = {}
+        # agent id -> the files it read in the step at work (an API model's: `_run_tools`)
+        self._just_read: dict[str, set[tuple[str, str]]] = {}
         # agent id -> how many files it is waiting for (one, but for a CLI that asks
         # for two things at once)
         self._held_up: dict[str, int] = {}
@@ -1059,6 +1054,8 @@ class AgentRunner(
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
         # The report each agent last handed back in REPORT_SCHEMA, valid (`_found`).
         self._schema_reports: dict[str, dict] = {}
+        # Each agent's messages its CLI said between its steps (`Commentary`): never its report.
+        self._commentary: dict[str, set[str]] = {}
         # The agents stopped with their helpers (`_halt`: Stop on one, say): each stops at its next
         # step, saying why.
         self._halted: set[str] = set()
@@ -1906,7 +1903,7 @@ class AgentRunner(
             card_closed.close(self._merge_decisions, session, asked, owner)
             left = session.scalars(
                 select(FileChange).where(
-                    FileChange.agent_id.in_(self._line_of(owner)),
+                    *made_by(self._line_of(owner)),
                     FileChange.status == "in_copy",
                     *_made_in(copy),
                 )
@@ -2090,7 +2087,7 @@ class AgentRunner(
                 )
                 merge.kept_in = None
                 closed = select(FileChange).where(
-                    FileChange.agent_id.in_(_line_on_record(session, ctx.agent_id)),
+                    *made_by(_line_on_record(session, ctx.agent_id)),
                     FileChange.status == "in_copy",
                     *_made_in(None, self._copies.get(ctx.agent_id)),
                 )
@@ -2192,9 +2189,15 @@ class AgentRunner(
         if not left:
             held = copies.place(runtime, name)  # (once gone, no folder says where)
             copies.forget(runtime, name)
-            with contextlib.suppress(OSError, ValueError):
-                copies.remove(runtime, name)
-            self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
+
+            async def gone() -> None:
+                async with self._way_in(root):  # (no reopen of its branch lands between the two)
+                    with contextlib.suppress(OSError, ValueError):
+                        # (off the event loop, as its branch is: seconds for thousands of files)
+                        await asyncio.to_thread(copies.remove, runtime, name)
+                    await self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
+
+            await to_its_end(gone())
         applied, payloads = self._kept_closed(ctx, merge_id, decision, files, asked, left)
         self._kept_said(ctx, payloads)  # (its line of where its work is, too)
         return True
@@ -2778,7 +2781,7 @@ class AgentRunner(
                 session.scalars(
                     select(FileChange)
                     .where(
-                        FileChange.agent_id.in_(self._line_of(ctx.agent_id)),
+                        *made_by(self._line_of(ctx.agent_id)),
                         FileChange.status == "in_copy",
                         FileChange.path == path,
                         *_made_in(copy, self._copies.get(ctx.agent_id)),
@@ -2803,26 +2806,6 @@ class AgentRunner(
         for kind, payload in payloads:
             self.bus.emit(ctx.cid, ctx.run_id, kind, payload)
         return failure
-
-    def _saw(self, ctx: Ctx, ws: Workspace, path: object) -> None:
-        """This agent has just read the file, or written it: what it holds now is what
-        the agent knows of it."""
-        found = place(ctx.folder, path)
-        if found is not None:
-            self._seen.setdefault(ctx.agent_id, {})[found[0]] = _digest_now(ws, found[1])
-
-    def _has_seen(self, ctx: Ctx, path: object) -> bool:
-        """Whether this agent has read the file, or written it, in its work so far."""
-        found = place(ctx.folder, path)
-        return found is not None and found[0] in self._seen.get(ctx.agent_id, {})
-
-    def _as_last_seen(self, ctx: Ctx, ws: Workspace, path: str) -> bool:
-        """Whether the file is as this agent last read or wrote it - or, for a file it
-        never read, is not there, as it was not when the agent asked."""
-        found = place(ctx.folder, path)
-        if found is None:
-            return True
-        return self._seen.get(ctx.agent_id, {}).get(found[0]) == _digest_now(ws, found[1])
 
     def _off(self) -> frozenset[str]:
         """The tools switched off on the Tools page."""
@@ -2987,8 +2970,10 @@ class AgentRunner(
             self._set_call(ctx.cid, call_id, arguments=read.arguments)  # (its row is read too)
         self._set_call(ctx.cid, call_id, status="running", started_at=now())
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
+        odd = ""
         try:
             args = self._refuse_call(ctx, call_id, request)
+            odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
             if request.name in READ_TOOLS:
                 output = _kept_framed(
@@ -3034,6 +3019,8 @@ class AgentRunner(
         if outside and self._orders(ctx, *outside, call_id=call_id):
             output = f"{injection.NOTE}\n{output}"
         output = self._counted(ctx, call_id, request, status, output)
+        if UNDER_STEP not in output:  # (the page reads its picture off the result's end)
+            output += odd
         # A secret given this turn is not read back another way either - out of a file a
         # command wrote it into. shortcut: hidden after a long line was cut
         # (`MAX_LINE_CHARS`), so one cut through is not; hide before cutting if that is seen.
@@ -3344,7 +3331,12 @@ class AgentRunner(
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
-            raise ToolError(f"{request.name} is not available to the {title_of(ctx.role)} role")
+            plans = self._only_plans(ctx, (request.name,))
+            raise ToolError(
+                f"{request.name} is not available: {plans}"
+                if plans
+                else f"{request.name} is not available to the {title_of(ctx.role)} role"
+            )
         if request.name in self._off():  # (offered before it was switched off)
             raise ToolError(f"{request.name} is not available")
         return args
@@ -3659,18 +3651,18 @@ class AgentRunner(
         cid = ctx.cid
         # (A plain chat's file is nobody's to claim: it has no folder.)
         found = (
-            place(ctx.folder, args.get("path"))
+            self._seen_as(ctx, ws, args.get("path"))
             if name == "read_file" and ctx.root is not None
             else None
         )
         stop = threading.Event()
 
-        def look() -> tuple[str, str | None]:
+        def look() -> tuple[str, str | None, str]:
             # What the agent is shown and the digest kept of it are of one and the same
             # content: another agent may write the file at any moment, and a digest
             # taken afterwards would be of a file this agent never saw.
             before = _digest_now(ws, found[1]) if found else None
-            shown = run_read_tool(ws, name, args, self.settings.search_seconds, stop)
+            shown = plain = run_read_tool(ws, name, args, self.settings.search_seconds, stop)
             # A CLI's settings: keys it holds, by their shape, hidden. A search's matching
             # lines (read_file of a file that shows a key waits on its card: `_outside`): only
             # the keys read_file asks about - masked, not asked: a search's lines are not
@@ -3685,13 +3677,13 @@ class AgentRunner(
             elif name == "search":
                 shown = hide_keys(shown)
             after = _digest_now(ws, found[1]) if found else None
-            return shown, before if before == after else "changed while it was read"
+            return shown, before if before == after else "changed while it was read", plain
 
         task = asyncio.ensure_future(asyncio.to_thread(look))
         try:
-            shown, digest = await asyncio.shield(task)
+            shown, digest, plain = await asyncio.shield(task)
             if found is not None:
-                self._seen.setdefault(ctx.agent_id, {})[found[0]] = digest
+                self._was_shown(ctx, found[0], digest, plain)
             return shown
         except asyncio.CancelledError:
             # The read is already running and cannot be taken back: let it finish and
@@ -3742,18 +3734,9 @@ class AgentRunner(
         copy = await self._working_copy(ctx, owner) if owner and not outside else None
         if copy is not None:
             ws = self._copy_ws(copy, planned)
-        read = self._has_seen(ctx, planned.path)
-        # Not written over what another agent left: the agent looks first. After a wait
-        # that goes for every change; without one, for a whole write of a file the agent
-        # has read - `edit_file` is made on what the file holds now, or fails for not
-        # finding its piece, and a file never read is written with no such look.
-        if (waited or (read and name == "write_file")) and not self._as_last_seen(
-            ctx, ws, planned.path
-        ):
-            if not waited:
-                return "failed", NOT_AS_READ.format(path=planned.path)
-            said = READ_AGAIN if read else READ_FIRST
-            return "failed", said.format(name=waited, path=planned.path)
+        known = self._known(ctx, ws, planned.path)
+        if (why := self._look_first(ctx, ws, planned.path, name, waited)) is not None:
+            return "failed", why
         if waited or copy is not None:
             try:
                 planned = plan_write(ws, name, args)
@@ -3790,7 +3773,7 @@ class AgentRunner(
         outcome, failure, payload = self._write_decided(change_id, "approve", ws, copy)
         self.bus.emit(cid, run_id, "file_change.updated", payload)
         if outcome == "applied":
-            self._saw(ctx, ws, planned.path)
+            self._wrote(ctx, ws, planned.path, name, known)
             # (In a copy: beside a CLI that works in the same one, as a sub-agent may.)
             await self._seen_by_watchers(ctx, {planned.path}, copy)
         return self._write_said(ctx, planned, outcome, failure, copy, owner)

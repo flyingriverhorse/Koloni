@@ -111,7 +111,7 @@ test('while a command runs the status line over the box and the Orchestrator’s
     ),
   ).toBe(true)
   await status.getByRole('button', { name: 'Stop', exact: true }).click()
-  await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
   await expect(status).toHaveText(/^Orchestrator is ready/)
 })
 
@@ -280,7 +280,10 @@ for (const theme of ['light', 'dark'] as const)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
     await openFreshConversation(page)
+    // (After a turn: New topic is beside New chat.)
+    await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
     const chat = page.getByRole('region', { name: 'Chat' })
+    await expect(chat.getByRole('button', { name: 'New topic', exact: true })).toBeVisible()
     for (const width of [340, 420, 760]) {
       const style = await page.addStyleTag({ content: `.stage { --chat-w: ${width}px !important; }` })
       await expect.poll(async () => Math.round((await chat.boundingBox())!.width)).toBe(width)
@@ -300,7 +303,7 @@ for (const theme of ['light', 'dark'] as const)
             return {
               at,
               height: Math.round(box.height),
-              past: box.right > end + 1,
+              past: box.right > end + 1 || row.scrollWidth > row.clientWidth + 1,
               lines: new Set(kids.map(c => Math.round(c.getBoundingClientRect().top / 12))).size,
             }
           }),

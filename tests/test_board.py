@@ -337,7 +337,7 @@ def test_a_note_of_the_agent_it_works_for_says_so_and_is_still_not_a_task(
     a.release()
     wait_run(client, cid, run_id)
     from_lead = (
-        "Note from Lead on the shared notebook (the agent you work for; written for every "
+        "Note from Orchestrator on the shared notebook (the agent you work for; written for every "
         'agent of this turn, not a task for you):\n\n"tabs, not spaces"'
     )
     first, second = model.calls_of["Coder"]
@@ -850,7 +850,7 @@ def test_the_next_turns_lead_gets_a_short_block_of_the_turn_before(
             [
                 PUSHED,
                 '- KOLONİ: "This turn is done. Done: Coder."',
-                '- Lead: "the lead\'s\\nown"',
+                '- Orchestrator: "the lead\'s\\nown"',
                 '- Coder: "found the bug"',
                 '- the user: "mind the tests"',
             ]
@@ -890,8 +890,8 @@ def test_the_block_never_passes_its_cap_quotes_notes_as_data_and_read_notes_has_
     assert len(block) <= PUSHED_CHARS and lines[0] == PUSHED and lines[-1] == MORE
     # (KOLONİ's says only that the turn is done: not given)
     # each note one line in quotes, its words as data however they look; the one cut short too
-    assert lines[1] == "- Lead: " + json.dumps(told)
-    said = [json.loads(line.removeprefix("- Lead: ")) for line in lines[1:-1]]
+    assert lines[1] == "- Orchestrator: " + json.dumps(told)
+    said = [json.loads(line.removeprefix("- Orchestrator: ")) for line in lines[1:-1]]
     assert said[1:4] == ["note 23", "note 22", "note 21"]
     assert said[-1].endswith("…") and said[-1].startswith("z")
     # all of it is there for read_notes

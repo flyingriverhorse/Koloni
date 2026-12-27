@@ -15,7 +15,8 @@ What needs your hands after an update, and what an update changes in your data. 
 
 **If you may want to go back**, keep a copy of your own<a id="a-copy-of-your-own"></a>: after the upgrade, copy the newest file
 that is not a `daily-…` one from `runtime/data/backups/` to another place. KOLONİ keeps the last five there, the update
-script's among them, and the last three `daily-…` ones, so an old one is deleted in time.
+script's among them, and the last three `daily-…` ones, so an old one is deleted in time. **Delete old backups** in
+Settings deletes all but the newest at once, the ones from before the upgrade too.
 
 To copy `runtime/data/koloni.db` itself, **stop KOLONİ first**. If `koloni.db-wal` and `koloni.db-shm` lie beside it, copy
 them with it: `koloni.db-wal` holds what is not yet in the database file. Put the three back together.
@@ -32,7 +33,7 @@ left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. |
+| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -73,7 +74,26 @@ replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/pro
 `past`, or as many as `?past=` asks for, and `past_total`.
 
 **Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
-offered for the Project notes there, and drops their table.
+offered for the Project notes there, and drops their table. 0253 gives the Researcher, Planner, Docs writer and Accessibility
+reviewer their new words, adds **Read pages** to the Dependency keeper, and moves the Data analyst to Data and the
+Performance engineer to Build. It leaves alone what you changed: your words, the tools you ticked off, the category you picked.
+
+**An approved plan leaves a file in your project** now, in `.koloni/plans/`, and an approved design in `.koloni/specs/`. If you do not want
+them in git, add those two folders to your `.gitignore` ([the document](../use/plan-first.md#the-document)).
+
+**How much a role reads is its model's number now.** A role had a **Context window** you could set by hand; it has none any
+more. Where a role had such a number and one model of its own, the upgrade puts the number on that model, for every role
+and chat that runs on it, and it goes on counting before the number the model says itself. You see it on **Agents** ›
+the role › **How much it reads** as **set by you**, and **Back to automatic** takes it away. Two roles on one model with different
+numbers: the smaller one is kept. The number of any other role is dropped, the Orchestrator's too, as it runs on more
+than one model. If you use a model server of your own that does not say its size, look once: **Agents** › the
+Orchestrator › **How much it reads** › **not known, set it** ([How much it reads](../agents/roles.md#how-much-it-reads)).
+
+**For scripts:** a role has no `context_window` any more. `GET` and `PUT /api/model-windows` read and set a model's.
+Migration 0254 moves the numbers.
+
+**A slash command of your own named `/plan` or `/spec`** no longer takes words after it: `/plan` and `/spec` with a job after them are the
+built-in ones' now.
 
 **A slash command of your own named `/grill` or `/explain`** comes after the built-in one now, and `/grill` with
 words after it is always the built-in's: rename yours in Settings
@@ -146,7 +166,8 @@ in an order, say so in your message, or keep it as a preference or in the projec
 **Write down which projects run their commands in Docker.** Afterwards no page of KOLONİ says which they were; only the
 copy of the database made before the upgrade still holds it. It is in `runtime/data/backups/`, named by the state your
 older version left: `koloni-0226-….db` from 0.2.0, a lower number from before. In 0.2.0 such a
-project has a `docker` tag beside the folder button. [What changes for them](#no-docker).
+project has a `docker` tag beside the folder button. Do not press **Delete old backups** in Settings before you have
+written them down: it deletes that copy too. [What changes for them](#no-docker).
 
 **Keep a copy of the database.** Going back without it does not bring back your recipes, teams and leads, which projects
 used Docker, or which chats were at Auto-edit files.

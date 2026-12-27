@@ -1339,5 +1339,5 @@ if (root.classList.contains('may')) {
     still()
   }
 }
-// for scripts/brand/stills.mjs, which puts the cards' things into this scene and measures its gaps
-export { T, VIEWS, box, hexagon, honeyLight, ink, light, physical, shown, sign, slab, stroke }
+// for scripts/brand/stills.mjs, which measures this scene's gaps
+export { T, shown }

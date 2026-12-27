@@ -1,10 +1,9 @@
-import { Article, CaretDown, ClockCountdown, DotsThree, PaperPlaneRight } from '@phosphor-icons/react'
+import { Article, ClockCountdown, PaperPlaneRight, Plus } from '@phosphor-icons/react'
 import {
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
-  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -89,7 +88,7 @@ interface Props {
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
   unseen?: string | null
-  /** A message's Candidates (`/candidates`, `/evolve`, More): why not here (null: they may be asked for), Settings' bounds. */
+  /** A message's Candidates (`/candidates`, `/evolve`): why not here (null: they may be asked for), Settings' bounds. */
   candidates?: { off: string | null; most: number | null; rounds: number | null }
   /** The Workspace window's button, at the end of the model's line (slice 42d). */
   workspace?: ReactNode
@@ -97,7 +96,7 @@ interface Props {
   waits?: { count: number; onOpen: () => void }
   /**
    * The closed chat's small box (slice 38e): the message box alone, one line, Enter sends.
-   * The rest is hidden, not gone: a choice half made under More stays.
+   * The rest is hidden, not gone.
    */
   compact?: boolean
 }
@@ -120,7 +119,7 @@ function placeholderOf(
   if (running) return 'Write to the Orchestrator - it reads it while it answers…'
   return projectId
     ? 'Ask about this project or request a change…'
-    : 'Ask anything - pick a folder with the folder button to work on files'
+    : 'Ask anything - give this chat a folder, from its tab, to work on files'
 }
 
 /** `send`'s call: without the word, as before - two arguments; with files, four; sent now (D2), five; with a paste, six. */
@@ -261,8 +260,7 @@ export function Composer({
       const added = files.length ? { attachments: files.map(one => one.id), save_to_project: save } : undefined
       const why = await sendWith(onSend, content, fresh, overBudget, added, into, pasted)
       if (typeof why === 'string') setQueued({ key: from, said: `Queued: ${why}` })
-      // Only what was sent is cleared: words written meanwhile stay. (The files go with their message.)
-      if (useApp.getState().drafts[from] === draft) useApp.getState().setDraft(from, '')
+      clearSent(from, draft) // (The files go with their message.)
       setFreshIn(null)
       dropRefused()
     } catch (err) {
@@ -271,6 +269,17 @@ export function Composer({
       else setError(errorText(err))
     } finally {
       setSending(was => was.filter(one => one !== from))
+    }
+  }
+
+  /** New chat, in this chat's folder: what is half written here stays this chat's draft. */
+  async function newChat() {
+    setError(null)
+    try {
+      await useApp.getState().newConversation()
+      input.current?.focus()
+    } catch (err) {
+      setError(errorText(err))
     }
   }
 
@@ -468,16 +477,9 @@ export function Composer({
           fresh={fresh}
           onFresh={() => setFreshIn(fresh ? null : scope)}
           other={topic === 'new' || !fresh ? other : null}
+          onNewChat={() => void newChat()}
           waits={waits}
-        >
-          <Wishes
-            off={candidates.off}
-            onFill={fill => {
-              setDraft(fill, true)
-              input.current?.focus()
-            }}
-          />
-        </ComposerBelow>
+        />
       </div>
     </div>
   )
@@ -710,6 +712,13 @@ function Notes(p: {
 const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
   set && ((to: PlanFirst) => void Promise.resolve(set(to)).catch(err => say(errorText(err))))
 
+/** Only what was sent is cleared: words written meanwhile stay, and a card's that came under it (`cardDrafts.toBox`). */
+function clearSent(key: string, sent: string) {
+  const { drafts, setDraft } = useApp.getState()
+  const left = drafts[key] ?? ''
+  if (left.startsWith(sent)) setDraft(key, left.slice(sent.length).replace(/^\n/, ''), true)
+}
+
 /** Where the words of a message that did not go are now: the box they were written in, else - written before the first
  *  chat - the box of the chat made for them, open now (`firstChat` carries them there). */
 function keptIn(from: string, words: string) {
@@ -876,9 +885,9 @@ function ComposerBar(p: {
 }
 
 /**
- * Under the box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, More - Candidates
- * and Evolve -, and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
- * where they are used, and ⚙ beside the folder button opens the Project page.)
+ * Under the box, quiet words (0.1.5): Workspace first, New topic, New chat, the other place a message could go,
+ * and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
+ * where they are used, and the project's tab opens the Project page.)
  */
 function ComposerBelow(p: {
   hidden: boolean
@@ -887,9 +896,9 @@ function ComposerBelow(p: {
   topic: ComposerTopic | 'new' | null
   fresh: boolean
   onFresh: () => void
+  onNewChat: () => void
   other: Props['other']
   waits?: Props['waits']
-  children: ReactNode
 }) {
   const named = p.topic !== null && p.topic !== 'new' ? p.topic : null
   const row = useTight()
@@ -913,13 +922,16 @@ function ComposerBelow(p: {
           <span className="composer-words">New topic</span>
         </button>
       )}
+      <button type="button" className="btn btn-small" title="A new chat in this chat’s folder" onClick={p.onNewChat}>
+        <Plus size={14} className="composer-icon" aria-hidden />
+        <span className="composer-words">New chat</span>
+      </button>
       {/* Not while "New topic" is pressed: one choice is undone at a time. */}
       {p.other && (
         <button type="button" className="btn btn-small composer-other" title={p.other.label} onClick={p.other.onPick}>
           {p.other.label}
         </button>
       )}
-      <More>{p.children}</More>
       <Waits waits={p.waits} />
     </div>
   )
@@ -962,85 +974,5 @@ function Waits({ waits }: { waits?: Props['waits'] }) {
       <b>{waits.count}</b> <span className="composer-waits-long">more {verb} elsewhere</span>
       <span className="composer-waits-short">{verb}</span>
     </button>
-  )
-}
-
-/**
- * What else can be done with a message, folded under one button: Candidates and Evolve. Each opens its own panel over the
- * row; Esc there closes that panel, and the next Esc, the button or a click elsewhere
- * closes More, the focus back on its button - unless a panel in it stays open, keeping a
- * change not saved. (Hidden, not gone: a form half written in it stays.)
- */
-function More({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const id = useId()
-  // Once a panel open in it has had its say on the same click (B-95: it may keep a change not saved,
-  // and folded away with More it seemed saved): More folds only if that panel closed.
-  const fold = useCallback(
-    () => setTimeout(() => !box.current?.querySelector('.allow-list-panel') && setOpen(false)),
-    [],
-  )
-
-  useEffect(() => {
-    if (!open) return
-    const onClick = (event: MouseEvent) => {
-      if (!box.current?.contains(event.target as Node)) fold()
-    }
-    document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
-  }, [open, fold])
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Escape' || !open) return
-    // (Only More: the chat it is in stays open.)
-    event.stopPropagation()
-    setOpen(false)
-    button.current?.focus()
-  }
-
-  return (
-    <div className="composer-more" ref={box} onKeyDown={onKeyDown}>
-      <button
-        ref={button}
-        type="button"
-        className="btn btn-small"
-        aria-expanded={open}
-        aria-controls={id}
-        title="More"
-        onClick={() => (open ? fold() : setOpen(true))}
-      >
-        <DotsThree size={14} weight="bold" className="composer-icon" />
-        <span className="composer-words">More</span>
-        <CaretDown size={12} className="composer-words" />
-      </button>
-      <div id={id} className="composer-more-panel" hidden={!open}>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-/**
- * More's Candidates and Evolve: each puts its command in the box (`/candidates `, `/evolve `), the task written after it -
- * as the `/` menu does; off with why where a message's Candidates cannot be asked for.
- */
-function Wishes({ off, onFill }: { off: string | null; onFill: (fill: string) => void }) {
-  return (
-    <span className="composer-wishes">
-      {(['Candidates', 'Evolve'] as const).map(name => (
-        <button
-          key={name}
-          type="button"
-          className="btn btn-small"
-          disabled={off !== null}
-          title={off ?? `${name}: write the task after /${name.toLowerCase()} and send`}
-          onClick={() => onFill(`/${name.toLowerCase()} `)}
-        >
-          {name}
-        </button>
-      ))}
-    </span>
   )
 }

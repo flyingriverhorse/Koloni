@@ -52,6 +52,10 @@ ENDED = (
 # drawn): nothing of it answers until a page is loaded again - each call said at once, not after
 # 30 s.
 CRASHED = "the page crashed the browser's tab"
+# What Chrome answers a read of a page that goes to another as it is read (macOS CI, once: a meta
+# refresh); `Browser.where` reads again, after each of these pauses.
+MOVED_ON = "Inspected target navigated or closed"
+MOVED_PAUSES = (0.1, 0.2, 0.4, 0.8)
 BLANK = "about:blank"
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 # What a browser that went out never resolves (`Browser.start`): this machine and its network
@@ -143,22 +147,38 @@ class BrowserError(Exception):
     """The browser could not do it; the message goes back to the agent."""
 
 
-def find_browser() -> list[str] | None:
+# Chrome, then Edge, in a folder Windows or macOS installs programs in.
+INSTALLED = {
+    "win32": ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"),
+    "darwin": (
+        "Google Chrome.app/Contents/MacOS/Google Chrome",
+        "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ),
+}
+
+
+def _program_folders(platform: str) -> list[Path]:
+    """Where programs are installed: for everyone, and the user's own."""
+    if platform == "win32":
+        roots = [os.environ.get(v) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+        return [Path(root) for root in roots if root]
+    return [Path("/Applications"), Path(os.path.expanduser("~/Applications"))]
+
+
+def find_browser(
+    platform: str = sys.platform, folders: list[Path] | None = None
+) -> list[str] | None:
     """The command that starts a browser: the stand-in KOLONI_BROWSER_FAKE names (a Python
-    script, for tests), else Chrome, else Edge - where Windows installs them (Program Files,
-    its x86, the user's own), or on PATH elsewhere. None: nothing to drive."""
+    script, for tests), else Chrome, else Edge - where Windows or macOS installs them (`folders`),
+    or on PATH anywhere but on Windows. None: nothing to drive."""
     fake = os.environ.get("KOLONI_BROWSER_FAKE")
     if fake:
         return [sys.executable, fake]
-    if sys.platform == "win32":
-        roots = [os.environ.get(v) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
-        for tail in (
-            r"Google\Chrome\Application\chrome.exe",
-            r"Microsoft\Edge\Application\msedge.exe",
-        ):
-            for root in filter(None, roots):
-                if (exe := Path(root) / tail).is_file():
-                    return [str(exe)]
+    for tail in INSTALLED.get(platform, ()):
+        for folder in _program_folders(platform) if folders is None else folders:
+            if (exe := folder / tail).is_file():
+                return [str(exe)]
+    if platform == "win32":
         return None
     for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge"):
         if found := shutil.which(name):
@@ -484,8 +504,7 @@ MAX_REFUSED = 8
 MAX_MESSAGE = 64 * 1024 * 1024
 MAX_DIALOG = 200
 SHOTS_KEPT = 7 * 24 * 3600
-_URL_JS = _tag("url") + "location.href"
-_TITLE_JS = _tag("title") + "document.title"
+_WHERE_JS = _tag("where") + "[location.href, document.title]"  # (in one: of the same page)
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
 _MOVED_JS = _tag("scrolly") + (  # (moved from %s, held a frame: on Linux it may land frames late)
     "(f => new Promise(r => { let n = 0, l = f; const k = () => scrollY != f && scrollY == l ? "
@@ -693,6 +712,9 @@ class Browser:
             # browser-wide WebRTC switch held (measured: a dead HTTP or SOCKS proxy with
             # disable_non_proxied_udp, --enforce-webrtc-ip-permission-check, CSP webrtc 'block').
             "--disable-features=IsolateSandboxedIframes",
+            # shortcut: macOS may ask for the user's keychain, where Chrome keeps the key of its
+            # cookies: a stand-in. Not measured on a Mac; look at the first start there.
+            *(["--use-mock-keychain"] if sys.platform == "darwin" else []),
             BLANK,
         ]
         try:
@@ -1037,8 +1059,16 @@ class Browser:
 
     async def where(self) -> str:
         """Where the page is, and its title: "http://127.0.0.1:5173/ - Vite App"."""
-        url, title = await self._eval(_URL_JS), await self._eval(_TITLE_JS)
-        return f"{url} - {title}" if title else str(url)
+        pauses = iter(MOVED_PAUSES)
+        while True:
+            try:
+                url, title = await self._eval(_WHERE_JS)
+                return f"{url} - {title}" if title else str(url)
+            except BrowserError as exc:
+                pause = next(pauses, None)
+                if pause is None or MOVED_ON not in str(exc):
+                    raise
+            await asyncio.sleep(pause)
 
     async def screenshot(self, marks: bool = False) -> tuple[bytes, str]:
         """The picture, and with `marks` the list of the numbers stamped on it for that picture

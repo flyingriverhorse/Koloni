@@ -107,11 +107,15 @@ async def git_stage(
 ):
     """Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
-    the paths left out are answered (`left_out`). 422 where git refuses."""
+    the paths left out are answered (`left_out`). So is a file in conflict with git's marks still
+    in it, unless `marks_too` (`marked`). 422 where git refuses."""
     project = _project(session, project_id)
+    root = Path(project.root_path)
     async with request.app.state.runner.switching(project.root_path):
-        left = await _done(git.stage, Path(project.root_path), body.paths, body.secrets_too)
-    return {"left_out": left}
+        marked = [] if body.marks_too else await _done(git.still_marked, root, body.paths)
+        paths = [path for path in body.paths if path not in marked]
+        left = await _done(git.stage, root, paths, body.secrets_too) if paths else []
+    return {"left_out": left, "marked": marked}
 
 
 @router.post("/unstage", status_code=204, dependencies=[Depends(require_own_origin)])
@@ -308,17 +312,44 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     """A push of the branch to its upstream is the click's own word. Three things are asked
     once more: a branch that is on no remote yet (it leaves the machine for the first time), a
     push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
-    set for pushes), and one to main, master or the remote's default branch. A yes holds for
-    the place it was asked about: where the target is another by now, it is asked again."""
+    set for pushes), and one to main, master or the remote's default branch. The click holds for
+    the commit and the branch the page showed, and a yes for the place it was asked about too:
+    where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
+    So is a push with nothing else to ask that would not go where the page showed the branch to
+    follow - its remote was set to another meanwhile, or is an address, which no page names."""
     root = Path(_project(session, project_id).root_path)
-    to = await _done(git.target, root)
-    where = {"branch": to["branch"], "remote": to["remote"], "to": to["to"]}
+    to, head, count = await _done(git.outgoing, root)
+    # (an address may stand in the remote's place, with a password in it: no page is told that)
+    remote = git.without_login(to["remote"])
+    where = {"branch": to["branch"], "remote": remote, "to": to["to"]}
+    now = {**where, "head": head, "count": count}
+    needs = [ask for ask in ("publish", "elsewhere", "protected") if to[ask]]
+
+    async def question(ask: str) -> dict:
+        there = await _done(git.there, root) if ask == "publish" else ""
+        return {"said": None, "ask": ask, "there": there or None, **now}
+
+    said_yes = body.publish or body.elsewhere or body.protected or body.remote or body.to
     same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
-    for ask in ("publish", "elsewhere", "protected"):
-        if to[ask] and not (getattr(body, ask) and same):
-            there = await _done(git.there, root) if ask == "publish" else ""
-            return {"said": None, "ask": ask, "there": there or None, **where}
-    return {"said": await _done(git.push, root, body.publish), **where}
+    # (what nothing is asked about goes where the page said, or is asked about)
+    # shortcut: a remote that is fetched under another name than its own (a refspec set by hand)
+    # never matches, and each push there is asked about; compare the refs if that bites.
+    astray = not needs and not said_yes and body.upstream != f"{to['remote']}/{to['to']}"
+    if (body.head, body.branch) != (head, to["branch"]) or (said_yes and not same) or astray:
+        again = await question(needs[0] if needs else "moved")
+        raise HTTPException(409, {**again, "said": git.WAS_MOVED})
+    for ask in needs:
+        if not getattr(body, ask):
+            return await question(ask)
+    try:
+        return {
+            "said": await asyncio.to_thread(git.push, root, body.publish, shown=(to, head)),
+            **now,
+        }
+    except git.Moved:  # (since the look above: looked at again, and asked)
+        return await git_push(project_id, body, session)
+    except git.Refused as refused:
+        raise HTTPException(422, str(refused)) from None
 
 
 @router.post("/track", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])

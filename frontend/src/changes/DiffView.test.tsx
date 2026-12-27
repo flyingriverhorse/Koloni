@@ -73,6 +73,18 @@ test('side by side: before on the left, after on the right, on one row, each wit
   expect(empty).toHaveClass('diff-add')
 })
 
+test('of a large file only the parts that changed are sent: a mark between them says how many lines are left out', () => {
+  const parts = [hunks, '@@ -40,3 +40,4 @@', ...numbered(40, 41), '+one more', ' line 42', ''].join('\n')
+  const { container } = render(<DiffView diff={parts} />)
+  expect(Array.from(container.querySelectorAll('.diff-fold')).map(one => one.textContent)).toEqual([
+    '11 unchanged lines',
+    '21 unchanged lines',
+  ])
+  expect(rowOf('one more')).toHaveTextContent(/^42\+added one more$/)
+  expect(rowOf('line 42')).toHaveTextContent(/^4243line 42$/)
+  expect(container.querySelector('.diff')?.lastElementChild).toHaveTextContent('line 42')
+})
+
 test('what lies between the changes as they are sent is counted; a click reads the whole file and shows it, or says why not', async () => {
   const readWhole = vi.fn(async () => whole)
   const { unmount } = render(<DiffView diff={hunks} readWhole={readWhole} />)

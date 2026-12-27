@@ -191,7 +191,7 @@ def test_a_plan_is_not_read_for_a_provider_switched_off(team):  # noqa: F811
     limits._asking = asked.append  # (no CLI is run: who would be asked is recorded)
     switch(client, agy, enabled=False)
     assert client.get(f"/api/providers/{agy}/limits").status_code == 200 and asked == []
-    # "Read now" - for Claude Code a model turn - is refused, and nothing is asked.
+    # "Read now" is refused, and nothing is asked.
     checked = client.post(f"/api/providers/{agy}/limits/check", headers=OWN)
     assert (checked.status_code, checked.json()["detail"]) == (409, "agy is switched off")
     assert asked == []

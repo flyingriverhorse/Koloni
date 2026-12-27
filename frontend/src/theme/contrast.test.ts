@@ -5,6 +5,12 @@ import { expect, test } from 'vitest'
 
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8')
 const base = readFileSync(new URL('./base.css', import.meta.url), 'utf8')
+const tools = readFileSync(new URL('./tools.css', import.meta.url), 'utf8')
+const usage = readFileSync(new URL('./usage.css', import.meta.url), 'utf8')
+const agents = readFileSync(new URL('./agents.css', import.meta.url), 'utf8')
+// The Agents page's own grounds: its rooms, the wood of a category's bar, a cell.
+const rooms = (selector: string) =>
+  colours(agents.slice(agents.indexOf(selector), agents.indexOf('}', agents.indexOf(selector))))
 // Every text colour of the theme, on every ground it is drawn on, by the WCAG 2 ratio: 4.5 or more.
 const block = (selector: string) => css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)))
 const colours = (text: string) =>
@@ -68,11 +74,67 @@ for (const [name, theme, layer] of [
     )
   })
 
+  test(`the words on the meadow's ground and on the shelf read in the ${name} theme`, () => {
+    for (const fg of ['--text', '--text-soft', '--warn'])
+      expect(ratio(theme[fg], theme['--meadow-ground']), fg).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--shelf-text'], theme['--shelf-edge']), 'the shelf').toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--jar-ink'], theme['--jar-paper']), 'a jar').toBeGreaterThanOrEqual(4.5)
+  })
+
+  test(`the words on a provider's bar, its shelf and its cells read in the ${name} theme`, () => {
+    for (const plank of ['--plank', '--plank-lit'])
+      expect(ratio(theme['--hive-ink'], theme[plank]), plank).toBeGreaterThanOrEqual(4.5)
+    for (const ground of ['--shelf', '--shelf-far', '--comb-cell'])
+      for (const fg of ['--text', '--muted', '--ok', '--warn', '--accent'])
+        expect(ratio(theme[fg], theme[ground]), `${fg} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  test(`the words on the open scene of KOLONİ's tools and its list read in the ${name} theme`, () => {
+    // Its ground is its own colour over the surface, as tools.css mixes it.
+    const pct = tools.match(
+      /\.scenes-over > \.open-panel \{\s*background: color-mix\(in srgb, var\(--lead\) (\d+)%, var\(--surface\)\)/,
+    )
+    for (const petal of ['parts', 'program', 'data', 'phone', 'docs', 'design']) {
+      const ground = over(rgb(theme[`--petal-${petal}`]), Number(pct![1]) / 100, theme['--surface'])
+      for (const fg of ['--text', '--text-soft', '--muted', '--accent', '--warn'])
+        expect(ratio(theme[fg], ground), `${fg} on --petal-${petal}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
   test(`a role's tool groups read on every ground, and the ground on them, in the ${name} theme`, () => {
     // The group's heading is in its colour; its mark and a tile's check are the ground on it.
     for (const group of ['files', 'commands', 'web', 'browser', 'computer', 'team', 'to-do', 'memory'])
       for (const bg of flats)
         expect(ratio(theme[`--tool-${group}`], theme[bg]), `--tool-${group} on ${bg}`).toBeGreaterThanOrEqual(4.5)
+  })
+
+  test(`the words on the Agents page's cells, rooms and bars read in the ${name} theme`, () => {
+    const own = { ...rooms(':root'), ...(name === 'dark' && rooms('.dark')) }
+    for (const fg of ['--text', '--text-soft', '--muted', '--accent', '--warn'])
+      expect(ratio(theme[fg], own['--ag-cell']), `${fg} in a cell`).toBeGreaterThanOrEqual(4.5)
+    for (const bg of ['--ag-wood', '--ag-wood-lit'])
+      expect(ratio(own['--ag-plank'], own[bg]), `the words on ${bg}`).toBeGreaterThanOrEqual(4.5)
+    // A role with no icon shows its letter on its category's colour; one with an icon has that colour on the cell - the
+    // pointer over it too -, on its room where it is off, and on the panel (a mark: 3 or more).
+    const pct = agents.match(/background: color-mix\(in srgb, var\(--c\) (\d+)%, var\(--text\)\)/)
+    const lit = agents.match(
+      /\.ag-cell:hover \.ag-wall \{\s*fill: color-mix\(in srgb, var\(--ag-cell\) (\d+)%, var\(--accent-fill\)/,
+    )
+    const hovered = over(rgb(own['--ag-cell']), Number(lit![1]) / 100, theme['--accent-fill'])
+    const marks = ['violet', 'amber', 'green', 'blue', 'rose', 'teal', 'brown', 'olive'].map(one => `--cat-${one}`)
+    for (const c of [...marks, '--muted']) {
+      const letter = over(rgb(theme[c]), Number(pct![1]) / 100, theme['--text'])
+      expect(ratio(own['--ag-cell'], letter), `a letter on ${c}`).toBeGreaterThanOrEqual(4.5)
+      for (const bg of [own['--ag-cell'], hovered, own['--ag-room'], own['--ag-room-lit'], theme['--surface']])
+        expect(ratio(theme[c], bg), `an icon in ${c} on ${bg}`).toBeGreaterThanOrEqual(3)
+    }
+    // At work: the ink on each step of the honey, and the letter's honey on the ink.
+    for (const honey of ['#ffc44d', '#f3a127', '#dd8212'])
+      expect(ratio(theme['--honey-ink'], honey), `the ink on ${honey}`).toBeGreaterThanOrEqual(4.5)
+    // (An empty frame says so on its room.)
+    for (const fg of ['--text', '--muted'])
+      for (const bg of ['--ag-room', '--ag-room-lit'])
+        expect(ratio(theme[fg], own[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
   })
 
   test(`every text reads on a hovered or chosen row, and in its tags, in the ${name} theme`, () => {
@@ -106,6 +168,12 @@ const lab = (hex: string) => {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
 }
 const distance = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]))
+
+test('the honey in a jar moves only where the system does not ask for less motion', () => {
+  const [still, moves] = usage.split('@media (prefers-reduced-motion: no-preference) {')
+  expect(moves).toMatch(/animation: jar-fill/)
+  expect(still).not.toMatch(/animation|transition|\.jar-wave/)
+})
 
 test('muted text is a visible step from faint text in the dark theme (K-38f1)', () => {
   // (The light theme's two are as close; only the dark one was asked for.)
@@ -170,12 +238,19 @@ for (const [name, theme] of [
   ['light', light],
   ['dark', dark],
 ] as const) {
-  test(`what is written on Usage's shelf and its jars' labels reads, in the ${name} theme`, () => {
-    for (const wall of ['--shelf', '--shelf-far'])
-      for (const fg of ['--text', '--muted', '--accent'])
-        expect(ratio(theme[fg], theme[wall]), `${fg} on ${wall}`).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(theme['--honey-ink'], theme['--honey-lid']), 'a label').toBeGreaterThanOrEqual(4.5)
-    expect(ratio(theme['--glass'], theme['--shelf']), 'a jar’s glass').toBeGreaterThanOrEqual(3)
+  test(`what is written on Usage's shelf reads, on its wall and on its board's edge, in the ${name} theme`, () => {
+    for (const fg of ['--text', '--muted', '--accent'])
+      expect(ratio(theme[fg], theme['--shelf-wall']), `${fg} on the wall`).toBeGreaterThanOrEqual(4.5)
+    // A plan's words, its warnings too, are in the shelf's own colour: --warn does not read on the edge.
+    expect(ratio(theme['--shelf-text'], theme['--shelf-edge']), 'on the edge').toBeGreaterThanOrEqual(4.5)
+    expect(usage.match(/\n\.usage-jar-words \{[^}]*\}/)?.[0]).toMatch(
+      /background: var\(--shelf-edge\)[^;]*;\s*color: var\(--shelf-text\);/,
+    )
+    expect(usage.match(/\n\.usage-hot \{[^}]*\}/)?.[0]).not.toMatch(/color/)
+  })
+
+  test(`the glass of the jar in Settings is seen, in the ${name} theme`, () => {
+    expect(ratio(theme['--glass'], theme['--shelf'])).toBeGreaterThanOrEqual(3)
   })
 
   test(`what is written on the memory's hive reads before its ground, and on the flat comb, in the ${name} theme`, () => {

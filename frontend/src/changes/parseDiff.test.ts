@@ -40,6 +40,15 @@ test('a second hunk restarts the numbering from its header', () => {
   expect(lines[6]).toMatchObject({ kind: 'add', newNo: 41 })
 })
 
+test('the line break a diff ends with is no line of the file', () => {
+  const head = ['--- a/f', '+++ b/f', '@@ -1 +1 @@', '-a']
+  expect(parseDiff([...head, '+b', ''].join('\n')).map(l => l.kind)).toEqual(['hunk', 'del', 'add'])
+  const marked = [...head, '+b', '\\ No newline at end of file', ''].join('\n')
+  expect(parseDiff(marked).map(l => l.kind)).toEqual(['hunk', 'del', 'add'])
+  // (An empty line the file does end with is one.)
+  expect(parseDiff([...head, '+b', '+', ''].join('\n')).at(-1)).toMatchObject({ kind: 'add', newNo: 2, text: '' })
+})
+
 test('empty context lines and the no-newline marker are handled', () => {
   const lines = parseDiff(
     ['--- a/f', '+++ b/f', '@@ -1,2 +1,2 @@', '', '-a', '\\ No newline at end of file', '+b'].join('\n'),

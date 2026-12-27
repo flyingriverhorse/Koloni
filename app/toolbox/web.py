@@ -921,16 +921,18 @@ async def results(
     spent=None,
     agy: bool = False,
     paid: bool = True,
+    cli: Callable | None = None,
 ) -> tuple[str, list[dict], str]:
     """Search the web: which way answered, at most eight results, and what is said where the
     user's SearXNG did not answer. The user's own SearXNG first where there is one, then the
     built-in search and a CLI - the CLI first where the project says so, agy among them only
     where it says so too (`agy`) - and last the Anthropic API, which is paid for by the search
-    (`spent` is told the tokens it reports; not `paid`: never asked). A way that gives nothing
-    is followed by the next; when none gives anything the WebError says why, and no result is
-    made up."""
+    (`spent` is told the tokens it reports; not `paid`: never asked). `cli`: who is asked in place
+    of the user's CLIs in their order (Research my models: one plan pays). A way that gives
+    nothing is followed by the next; when none gives anything the WebError says why, and no
+    result is made up."""
     words = query_of(query)
-    cli = (lambda asked: cli_search(asked, agy=True)) if agy else cli_search
+    cli = cli or ((lambda asked: cli_search(asked, agy=True)) if agy else cli_search)
     ways: list[tuple[str, Callable]] = [("DuckDuckGo", _duckduckgo), ("a CLI", cli)]
     if order == "cli":
         ways.reverse()
@@ -990,7 +992,8 @@ async def read_page(url: str, question: str, may: Callable[[str], bool] | None =
         return (
             f"Page {shown} read by {name} for {json.dumps(question, ensure_ascii=False)}: what "
             "its model made of the page for that question, not the page's own text - if it says "
-            "it could not open the page, call http_request for it.\n" + framed(said[:MAX_CHARS])
+            "it could not open the page, try http_request, if you have it.\n"
+            + framed(said[:MAX_CHARS])
         )
     why = "its address holds what looks like a secret" if shown != url else "no CLI read it"
     told = await request("GET", url, None, None, may)
@@ -1151,9 +1154,11 @@ async def _notify(name: str, text: str) -> None:
 
 # --- what is kept, and what a user may set -------------------------------------------------
 
-# A field named like this holds a secret, as far as a name can tell.
+# A field named like this holds a secret, as far as a name can tell - not `author=`, `keyword=`,
+# `assignee=` or `design=`, which only hold the letters of one (`authorization` is one).
 _SECRET = re.compile(
-    "token|key|secret|password|passwd|pass|pwd|auth|signature|sig|credential|session|jwt"
+    "token|key(?!word)|secret|password|passwd|pass|pwd|auth(?!or(?!i[sz]))|signature"
+    "|(?<!as)(?<!de)sig|sig(?!n)|credential|session|jwt"
     "|bearer|cookie",
     re.IGNORECASE,
 )

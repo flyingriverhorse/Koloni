@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
-from app.llm.model_native import READ_ONLY_RUNS
+from app.llm.codex_own import READ_ONLY_RUNS
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import OWN, by_call
@@ -25,6 +25,7 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_spawn import begin, reads_only, role_id, spawn
+from tests.turn_helpers import only_temp
 
 HERE = Path(__file__).parent
 CODEX = [sys.executable, str(HERE / "fake_codex_app_server.py")]
@@ -210,7 +211,7 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
     ((status, said),) = by_call(snap)
     seen = clis.record("Codex")
     assert status == "succeeded" and "read it" in said, said
-    assert seen["thread"]["sandbox"] == "read-only"
+    only_temp(seen)
     assert not set(pairwise(seen["argv"])) & NO_SHELL
     assert READ_ONLY_RUNS in seen["stdin"]  # (G138: it said it could run no test)
     assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
@@ -269,7 +270,7 @@ def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_and_no_judge_i
     assert judge.asked == [], judge.asked
     assert [status for status, _said in by_call(snap)] == ["succeeded"]
     seen = clis.record("Codex")
-    assert seen["thread"]["sandbox"] == "read-only"
+    only_temp(seen)
     assert not NO_SHELL & set(pairwise(seen["argv"]))  # its shell, read-only
     assert [(a["method"], a["answer"]) for a in seen["answers"]] == [
         ("item/commandExecution/requestApproval", {"decision": "accept"})

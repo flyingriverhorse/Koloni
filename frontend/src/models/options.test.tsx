@@ -81,6 +81,7 @@ test('a new Anthropic provider is added with its workspace only when one was typ
     const h = handlers()
     const { unmount } = render(<ModelsPage providers={[base]} {...h} />)
     await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
     await userEvent.type(screen.getByLabelText('Name'), 'Second')
     // no other kind has the field
     expect(screen.queryByLabelText('Workspace ID')).not.toBeInTheDocument()
@@ -165,6 +166,7 @@ test('a new native Claude Code provider is added with your own setup only when i
     const h = handlers()
     const { unmount } = render(<ModelsPage providers={[base]} {...h} />)
     await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
     await userEvent.type(screen.getByLabelText('Name'), 'Second')
     await userEvent.selectOptions(screen.getByLabelText('Kind'), 'claude_cli')
     await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')

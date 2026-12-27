@@ -1,34 +1,8 @@
 import { useState } from 'react'
-import type { AppSettings, AppSettingsPatch, Project } from '../../api/types'
+import type { Project } from '../../api/types'
 import { useApp } from '../../state/store'
-import { GUIDE } from '../guide'
 import { MiddleCut } from '../MiddleCut'
-import { type AppRows, WholeRow } from './AppRows'
-import { fromOf, Legend, Marked, More, part, Row, Said, useField } from './part'
-import { memorySaid } from './said'
-import { USUAL } from './usual'
-
-/** Settings › Memory and web (This project's before 0.1.11): how agents search - in
- *  every project, and a chat with no folder searches so too; under More, how much knowledge reads at most (The app's
- *  Agents before 0.1.11). (Where recall also looks is the Project page's: `useMemoryLinks`.) */
-export function useMemoryWeb(settings: AppSettings, rows: AppRows) {
-  const web = useWeb(settings)
-  const { treeFiles, treeMb } = rows
-  return part(
-    web.patch,
-    true,
-    <>
-      <Said title="Memory and web">{memorySaid(web.now)}</Said>
-      {web.view}
-      <More count={2} set={[treeFiles.set, treeMb.set].filter(one => one !== null)} bad={treeFiles.bad || treeMb.bad}>
-        <WholeRow setting={treeFiles} />
-        <WholeRow setting={treeMb} />
-      </More>
-      <Legend />
-    </>,
-    { others: [treeFiles.other, treeMb.other] },
-  )
-}
+import { Marked, part } from './part'
 
 /** The Project page › Memory (22c; This project's Memory and web › More before 0.1.11): the other projects
  *  whose memory an agent's recall also looks in - the whole list sent, only when changed. */
@@ -100,84 +74,3 @@ function OtherMemories({
 
 /** Past this many other projects the list scrolls in a box of its own, with how many are chosen over it. */
 const MANY = 8
-
-/** Where an agent's web search goes. */
-function useWeb(settings: AppSettings) {
-  const [searchUrl, setSearchUrl] = useField(settings.search_url ?? '')
-  const [searchOrder, setSearchOrder] = useField(settings.search_order)
-  const [searchAgy, setSearchAgy] = useField(settings.search_agy)
-  // Offered where there is an agy provider to search with, or it is already let search.
-  const agyShown = useApp(s => s.providers.some(one => one.kind === 'agy_cli')) || settings.search_agy
-  const patch: AppSettingsPatch = {
-    ...(searchUrl.trim() !== (settings.search_url ?? '') && { search_url: searchUrl.trim() }),
-    ...(searchOrder !== settings.search_order && { search_order: searchOrder }),
-    ...(searchAgy !== settings.search_agy && { search_agy: searchAgy }),
-  }
-  return {
-    patch,
-    now: { search_url: searchUrl, search_order: searchOrder },
-    view: (
-      <>
-        <h3>Web search</h3>
-        <Row
-          label="Search address (SearXNG)"
-          htmlFor="search-url"
-          doc={GUIDE.settingsMemoryWeb}
-          from={fromOf(searchUrl.trim(), settings.search_url ?? '', '')}
-          why="Your own SearXNG. An agent’s web search asks it first (turn on its JSON format). Empty: none."
-        >
-          <input
-            id="search-url"
-            className="input mono"
-            value={searchUrl}
-            maxLength={500}
-            placeholder="http://localhost:8888"
-            onChange={e => setSearchUrl(e.target.value)}
-          />
-        </Row>
-        <Row
-          label="Otherwise search with"
-          htmlFor="search-order"
-          from={fromOf(searchOrder, settings.search_order, USUAL.search_order)}
-          warn={
-            <span className="choice-note">
-              <span id="search-order-note">
-                The built-in search sends the query to DuckDuckGo. It is not an official service and can stop working.
-              </span>{' '}
-              <span id="search-order-more">
-                A CLI is your Codex or Claude Code provider (and agy, reading only, if you let it below). A search or a
-                page read through a CLI is a model run on your plan each (a read one more where the first reader cannot
-                open the page), on its fast model where you set one; KOLONİ’s token limits and budget do not count them.
-              </span>
-            </span>
-          }
-        >
-          <select
-            id="search-order"
-            className="input"
-            value={searchOrder}
-            aria-describedby="search-order-note search-order-more"
-            onChange={e => setSearchOrder(e.target.value as AppSettings['search_order'])}
-          >
-            <option value="cli">A CLI first, then the built-in search</option>
-            <option value="builtin">The built-in search first, then a CLI</option>
-          </select>
-        </Row>
-        {agyShown && (
-          <Marked from={fromOf(searchAgy, settings.search_agy, USUAL.search_agy)}>
-            <label className="choice">
-              <input type="checkbox" checked={searchAgy} onChange={e => setSearchAgy(e.target.checked)} />
-              <span>
-                Let agy search too
-                <span className="choice-note">
-                  While it searches, agy is not held to its search tool: it may read files on this machine or open pages
-                  unasked. Codex and Claude Code are held to it.
-                </span>
-              </span>
-            </label>
-          </Marked>
-        )}
-      </>
-    ),
-  }
-}

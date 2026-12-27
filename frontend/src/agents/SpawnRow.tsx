@@ -1,5 +1,6 @@
 import { Robot } from '@phosphor-icons/react'
 import type { Agent } from '../api/types'
+import { ranOn } from '../shell/modelName'
 import { StatusLabel } from '../shell/StatusLabel'
 import { AGENT_STATUS, titleOf } from './agentStatus'
 
@@ -11,19 +12,27 @@ interface Props {
   asks?: boolean
 }
 
-/** One sub-agent in a list: its role, what it was asked to do and how it is going. */
-export function SpawnRow({ agent, onSelect, asks = false }: Props) {
-  const [label, color] = asks ? ['changes wait for your decision', 'var(--warn)'] : AGENT_STATUS[agent.status]
-  // B-363: the task's own words - not the folder line a Lead opens its brief with ("Project folder: ./ (git repo…)"),
-  // nor KOLONİ's "KOLONİ opened you at the same time as…" (then role and status say it).
-  // shortcut: those two openings only; widen it if other boilerplate is seen to lead a task.
+/**
+ * What an agent was opened for, in a line: the short name its opener gave the job, else (B-363) its task's own words -
+ * not the folder line a Lead opens its brief with ("Project folder: ./ (git repo…)"), nor KOLONİ's "KOLONİ opened you
+ * at the same time as…" (then role and status say it).
+ * shortcut: those two openings only; widen it if other boilerplate is seen to lead a task.
+ */
+export function jobLine({ job, task }: { job?: string | null; task?: string | null }): string {
   const words = (one: string) => (/^\s*Project folder\b/i.test(one) ? (/[.)]\s+(\S.*)$/.exec(one)?.[1] ?? '') : one)
   const line =
-    (agent.task ?? '')
+    (task ?? '')
       .split('\n')
       .map(words)
       .find(one => one.trim()) ?? ''
-  const firstLine = agent.job ?? (line.startsWith('KOLONİ opened you') ? '' : line)
+  return job ?? (line.startsWith('KOLONİ opened you') ? '' : line)
+}
+
+/** One sub-agent in a list: its role, what it was asked to do and how it is going. */
+export function SpawnRow({ agent, onSelect, asks = false }: Props) {
+  const [label, color] = asks ? ['changes wait for your decision', 'var(--warn)'] : AGENT_STATUS[agent.status]
+  const firstLine = jobLine(agent)
+  const on = ranOn(agent.provider_name, agent.model_id, agent.model_from, agent.effort)
   return (
     <div className="tool-row">
       <button
@@ -48,6 +57,13 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
         )}
         <StatusLabel color={color}>{label}</StatusLabel>
       </button>
+      {/* Which model it was given, how hard it thinks, and why, in its opener's words. */}
+      {on && (
+        <div className="tool-row-note muted">
+          {on}
+          {agent.chosen_why && `: ${agent.chosen_why}`}
+        </div>
+      )}
     </div>
   )
 }

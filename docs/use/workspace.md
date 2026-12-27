@@ -422,7 +422,7 @@ waits opens on its diff with **Approve** and **Reject**. One in the project has 
 
 With git, Changes also shows what git sees changed since the last commit. Without git, or when git does not answer in time, it
 shows this chat's record and says so. The window looks for updates every two seconds. A link to a project file in an answer
-opens here too, and so does a file you click in [Source Control](source-control.md). While you **Look** at a
+opens here too, and so does **Open file** in [Source control](source-control.md#the-full-page). While you **Look** at a
 branch, its files are read only, with **Back to the project**.
 
 ### Show in folder and Open { #show-in-folder }

@@ -42,7 +42,8 @@ of its own. It is not lost. One already written into a CLI is [a case of its own
 | CLI | When it reads Send now |
 |---|---|
 | Claude Code, Codex, Copilot run **Native** | At once, in its current answer (measured 27 November 2026) |
-| agy, and any CLI run **One session per agent** | With the next result of a KOLONİ tool it calls. If it calls none, when that run ends, in one more run of the same answer |
+| agy (from 1.6.2) run **Native** | In its current answer, the next time it asks its model: after the step it is at |
+| Any CLI run **One session per agent** | With the next result of a KOLONİ tool it calls. If it calls none, when that run ends, in one more run of the same answer |
 
 ### A question waits for you
 
@@ -75,7 +76,8 @@ A report, or an agent's message, may come while the Orchestrator is answering:
 |---|---|
 | an API model, or Claude Code step by step | at its next step |
 | Claude Code (from 2.1.332), Codex, Copilot run **Native** | at once |
-| agy run **Native**, an older Claude Code, and any CLI run **One session per agent** | with the next result of a KOLONİ tool it calls; else in the answer the report wakes |
+| agy (from 1.6.2) run **Native** | after the step it is at |
+| an older Claude Code or agy, and any CLI run **One session per agent** | with the next result of a KOLONİ tool it calls; else in the answer the report wakes |
 
 It is handed over as that agent's words, in quotes, never as yours. If the CLI did not take it, it stays unread and wakes the
 next answer.
@@ -120,7 +122,7 @@ plan you approved, and of the work **Change and redo** starts.
 ### What stops an agent in the background { #what-stops-a-background-agent }
 
 - **Stop** on the answer stops the answer only. The answer says so: *"Coder still works - its report will start a new answer;
-  Stop everything ends that."* A [long command](#commands-in-the-background) KOLONİ runs for Codex goes on too, and the
+  Stop everything ends that."* A [long command](#commands-in-the-background) KOLONİ runs for Codex or agy goes on too, and the
   same line names it.
 - **Stop starts nothing by itself.** A report, or the end of GitHub's checks, that came while the stopped answer worked wakes
   no answer. The chat says *"Reports wait: you stopped this answer. They come to the answer to your next message."* One that
@@ -163,7 +165,7 @@ just before KOLONİ closed.
 <a id="a-cli-as-the-orchestrator"></a>
 
 ??? note "A CLI as the Orchestrator"
-    With Claude Code, Codex or Copilot as the Orchestrator, in any mode, the answer
+    With Claude Code, Codex, Copilot or agy as the Orchestrator, in any mode, the answer
     ends too and a report wakes the next one.
 
     - Run **Native** or as **One session per agent**, the woken answer goes on in the same session of the CLI
@@ -200,12 +202,12 @@ What a **Native** Orchestrator does with a long command, by its CLI:
 |---|---|---|
 | Claude Code | Its own tool runs it in the background, and the answer stays open | Claude Code goes on in the same answer |
 | GitHub Copilot | Its own tool runs it in the background, and the answer stays open | Copilot goes on in the same answer |
-| Codex | It waits for it, or has KOLONİ run it (**start_command**) and ends its answer | A new answer brings the exit code and the end of the output |
+| Codex, agy | It waits for it, or has KOLONİ run it (**start_command**) and ends its answer | A new answer brings the exit code and the end of the output |
 
-A command Codex starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
+A command Codex or agy starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
 that may keep running in a chat, and is listed under **Previews** too, with **Stop**. If an answer is at work when the
 command ends, that answer reads the result, and no new one starts. A command that you, the Orchestrator, **Stop everything**
-or the end of KOLONİ stopped starts no answer. If KOLONİ itself stops the answer (its token limit, say), it stops the
+or the end of KOLONİ stopped starts no answer. At its next start KOLONİ says in the chat which command its end cut off, and the next answer is told so too. If KOLONİ itself stops the answer (its token limit, say), it stops the
 command too, and its watch of GitHub's checks.
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
@@ -214,7 +216,7 @@ An Orchestrator on an API model says how a message to one of its agents goes:
 
 | How | The agent is not at work | The agent is at work |
 |---|---|---|
-| **reply** | It works on it while the Orchestrator waits | It gets it at its next step, or at once in Claude Code, Codex or Copilot |
+| **reply** | It works on it while the Orchestrator waits | It gets it at its next step, at once in Claude Code, Codex or Copilot, or after its present step in agy |
 | **leave** | It takes it up now; the Orchestrator goes on, and the reply comes as a note | It gets it at its next step, or takes it up as new work once it has finished |
 | **now** | As **leave** | Into its running work at once where its CLI takes it; else as **leave** |
 
@@ -231,12 +233,12 @@ An agent at work has **Stop** and **Message** on the canvas, in its window and i
   leaves there what it wrote. The Orchestrator is told not to open it again unless you ask.
 - **Message** opens its window at the box where you write to it.
 
-An agy agent run **Native** cannot hear messages while it works. Its box says so and sends your words to the Orchestrator.
+An agy agent that only reads cannot hear messages while it works. Its box says so and sends your words to the Orchestrator.
 
 ## When an agent ends and nobody is looking
 
 KOLONİ can show a desktop notice: "Reviewer finished: 2 findings", "Coder stopped", "Coder asks you a question". Switch it
-on in Settings › Notifications, **Show a desktop notification**. It holds the agent's name and how it ended, never its
+on in Settings › When you're asked, **Show a desktop notification**. It holds the agent's name and how it ended, never its
 words.
 
 It comes only while nobody looks at that chat: its tab is hidden, another window is in front, or another page of KOLONİ's is
@@ -266,21 +268,22 @@ data, with secrets masked.
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
 | **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
-| **agree_first** | Puts its plan on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
+| **agree_first** | Puts its plan or design on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
 | **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
 | **close_role** | Closes a role you switched off, and named here, again in this chat ([Roles](../agents/roles.md#the-roles)) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |
 | **suggest_preference** | Keeps a sentence of yours on how you want work done, for this project or for every project ([Memory](../memory.md#who-writes-what)) |
+| **note_model** | Writes what you say of a model into its note on the Models page, with **Undo** ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 | **watch_ci** | Watches GitHub's checks after a push. When they end, the result wakes an answer. The line "Watching GitHub's checks of #12 · 8 of 49 done" has a **Stop** ([more](../tools/built-in.md#waiting-for-githubs-checks)) |
 
 ??? note "The advisor"
-    - It is your **Advisor model** (Settings › How agents work, under More). With none chosen, it is a model on another provider
+    - It is your **Advisor model** (Settings › How agents work, under Rarely needed). With none chosen, it is a model on another provider
       than the Orchestrator's, the strongest first.
     - It is sent the Orchestrator's question and summary, its last 12 steps and who is at work, masked, and no tools. Its
       answer is data.
-    - Where it is paid per token it is asked at most 3 times in one answer, or as many as **Advisor asks in one answer,
-      where it is paid per token** says. On a subscription its asks are not counted, also not where the plan's limit is
+    - Where it is paid per token it is asked at most 3 times in one answer, or as many as **Advisor asks in one
+      answer** says. On a subscription its asks are not counted, also not where the plan's limit is
       reached and it runs on your credits.
     - Its requests count in the answer's cost and on [Usage](../money/usage.md).

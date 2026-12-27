@@ -13,10 +13,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.api.deps import get_session, require_own_origin
+from app.api.deps import Seen, check_seen, get_session, require_own_origin
 from app.api.usage import over_limit, over_month
 from app.config import is_local
-from app.db.models import Flag, Project, ProjectKnowledge, Provider, Role, now
+from app.db.models import Flag, Project, ProjectKnowledge, Provider, Role
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import (
@@ -283,7 +283,6 @@ def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depe
     forgotten(project.root_path, known)
     for role, _mode in users(session, row):
         role.knows = [one for one in role.knows if one["knowledge_id"] != row.id]
-        role.updated_at = now()
     session.delete(row)
     session.commit()
     return Response(status_code=204)
@@ -309,7 +308,6 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
         ]
     else:
         role.knows = [*was, {"knowledge_id": row.id, "mode": mode}]
-    role.updated_at = now()
 
 
 def _role(session: Session, role_id: str) -> Role:
@@ -322,10 +320,16 @@ def _role(session: Session, role_id: str) -> Role:
 
 @router.put("/knowledge/{knowledge_id}/roles/{role_id}", response_model=RoleOut, dependencies=OWN)
 def use_knowledge(
-    knowledge_id: str, role_id: str, body: KnowsIn, session: Session = Depends(get_session)
+    knowledge_id: str,
+    role_id: str,
+    body: KnowsIn,
+    seen: Seen = None,
+    session: Session = Depends(get_session),
 ):
-    """Make a role use a knowledge in the mode `mode`; 422 where the role cannot."""
+    """Make a role use a knowledge in the mode `mode`; 422 where the role cannot, 409 where it was
+    changed since `updated_at`."""
     role = _role(session, role_id)
+    check_seen(role, seen)
     use(session, role, _any_row(session, knowledge_id), body.mode)
     session.commit()
     return role
@@ -334,9 +338,12 @@ def use_knowledge(
 @router.delete(
     "/knowledge/{knowledge_id}/roles/{role_id}", response_model=RoleOut, dependencies=OWN
 )
-def stop_using(knowledge_id: str, role_id: str, session: Session = Depends(get_session)):
-    """Make a role stop using a knowledge."""
+def stop_using(
+    knowledge_id: str, role_id: str, seen: Seen = None, session: Session = Depends(get_session)
+):
+    """Make a role stop using a knowledge; 409 where it was changed since `updated_at`."""
     role = _role(session, role_id)
+    check_seen(role, seen)
     use(session, role, _any_row(session, knowledge_id), None)
     session.commit()
     return role

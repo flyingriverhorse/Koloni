@@ -3,6 +3,7 @@ file with one letter, and one file's diff against HEAD; null where the project s
 Every repository here is made by the test, in its own folder."""
 
 import os
+import subprocess
 
 import pytest
 
@@ -194,6 +195,152 @@ def test_a_folder_named_to_a_diff_brings_none_of_its_files_a_secret_least(client
         "-keep"
         in client.get(f"{base}/changes/diff", params={"path": "src/keep.txt"}).json()["diff"]
     )
+
+
+def test_a_commit_shows_what_it_changed_a_merge_what_it_brought(client, repo):
+    first = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "-c", "feature")
+    (repo / "src" / "keep.txt").write_text("keep\nmore\n")
+    (repo / "gone.txt").unlink()
+    (repo / ".env").write_text("TOKEN=s3cr3t-value\n")
+    run(repo, "add", "-f", "-A")
+    run(repo, "commit", "-q", "-m", "more")
+    second = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "main")
+    (repo / "main.txt").write_text("main\n")
+    run(repo, "add", "main.txt")
+    run(repo, "commit", "-q", "-m", "on main")
+    run(repo, "merge", "-q", "--no-ff", "-m", "merge", "feature")
+    merge = run(repo, "rev-parse", "HEAD").strip()
+    (repo / "hello.py").write_text("not committed\n")
+    base = f"/api/projects/{_project(client, repo)}"
+
+    def get(what, ref, **params):
+        return client.get(f"{base}/{what}", params={"ref": ref, **params})
+
+    brought = [{"path": "gone.txt", "status": "D"}, {"path": "src/keep.txt", "status": "M"}]
+    assert get("changes", second).json() == brought == get("changes", merge).json()
+    for commit in (second, merge):
+        diff = get("changes/diff", commit, path="src/keep.txt").json()["diff"]
+        assert "+more" in diff and " keep" in diff
+        secret = get("changes/diff", commit, path=".env")
+        assert secret.status_code == 404 and "s3cr3t" not in secret.text
+    # The first one: all of it is new.
+    assert {one["status"] for one in get("changes", first).json()} == {"A"}
+    assert "+keep" in get("changes/diff", first, path="src/keep.txt").json()["diff"]
+    assert get("changes/diff", first, path="pic.png").status_code == 415
+    # Only a commit's whole id (an annotated tag's is its commit's): never a word handed to git as it is,
+    # no tree, none not there.
+    tree = run(repo, "rev-parse", f"{first}^{{tree}}").strip()
+    for wrong in (
+        first[:7],
+        f"{first}^",
+        f"{first} ",
+        first.upper() + "\n",
+        tree,
+        "0" * 40,
+        "--all",
+    ):
+        for what in ("changes", "changes/diff"):
+            assert get(what, wrong, path="gone.txt").status_code == 404, (what, wrong)
+
+
+@pytest.mark.parametrize("to_file", [True, False])
+def test_a_file_in_a_folders_place_brings_none_of_the_folders_lines(client, repo, to_file):
+    # (git takes the one name for a pathspec: the folder's files come with it, a secret least)
+    def as_folder():
+        (repo / "a").mkdir()
+        (repo / "a" / ".env").write_text("TOKEN=s3cr3t\n")
+
+    def as_file():
+        (repo / "a").write_text("a file\n")
+
+    (as_folder if to_file else as_file)()
+    run(repo, "add", "-f", "-A")
+    run(repo, "commit", "-q", "-m", "one")
+    run(repo, "switch", "-q", "-c", "other")
+    run(repo, "rm", "-r", "-q", "a")
+    (as_file if to_file else as_folder)()
+    run(repo, "add", "-f", "-A")
+    run(repo, "commit", "-q", "-m", "two")
+    sha = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "main")
+    base = f"/api/projects/{_project(client, repo)}"
+    for ref in (sha, "refs/heads/other"):
+        answer = client.get(f"{base}/changes/diff", params={"ref": ref, "path": "a"})
+        assert answer.status_code == 404 and "s3cr3t" not in answer.text, ref
+        assert "folder of the same name" in answer.json()["detail"], ref
+
+
+def test_a_small_change_in_a_large_file_is_shown_by_its_parts(client, repo, monkeypatch):
+    lines = [f"line {n} of a file over the limit\n" for n in range(12_000)]
+    (repo / "big.txt").write_text("".join(lines))
+    run(repo, "add", "big.txt")
+    run(repo, "commit", "-q", "-m", "big")
+    run(repo, "switch", "-q", "-c", "other")
+    lines[100], lines[9_000] = "first change\n", "second change\n"
+    (repo / "big.txt").write_text("".join(lines))
+    base = f"/api/projects/{_project(client, repo)}/changes/diff"
+    asked = []
+    said = git._said
+    monkeypatch.setattr(git, "_said", lambda *a, **k: asked.append(a) or said(*a, **k))
+
+    def shown(**at):
+        answer = client.get(base, params={"path": "big.txt", **at})
+        assert answer.status_code == 200, (at, answer.text)
+        heads = [one for one in answer.json()["diff"].splitlines() if one.startswith("@@")]
+        assert [one.split(" @@")[0] for one in heads] == ["@@ -98,7 +98,7", "@@ -8998,7 +8998,7"]
+        assert "+second change" in answer.json()["diff"]
+
+    shown()
+    shown(side="worktree")
+    run(repo, "add", "big.txt")
+    shown(side="staged")
+    run(repo, "commit", "-q", "-m", "small change")
+    sha = run(repo, "rev-parse", "HEAD").strip()
+    run(repo, "switch", "-q", "main")
+    shown(ref=sha)
+    shown(ref="refs/heads/other")
+    # Under the limit: whole, and asked for once.
+    (repo / "hello.py").write_text("print('bye')\n")
+    asked.clear()
+    assert client.get(base, params={"path": "hello.py"}).status_code == 200
+    assert len([a for a in asked if "diff" in a]) == 1
+    # All of it changed: too large by its parts too. So is a new one git does not have.
+    (repo / "big.txt").write_text("".join(f"other {one}" for one in lines))
+    (repo / "new.txt").write_text("".join(lines))
+    for path in ("big.txt", "new.txt"):
+        answer = client.get(base, params={"path": path})
+        assert (answer.status_code, answer.json()["detail"]) == (
+            413,
+            "too large to show: over 256 KB",
+        )
+
+
+def test_a_name_that_is_no_plain_text_is_refused_in_words_not_an_empty_diff(client, repo):
+    blob = run(repo, "rev-parse", "HEAD:hello.py").strip()
+    stream = (
+        "commit refs/heads/odd\ncommitter a <a@a> 1 +0000\ndata 3\nodd\nfrom refs/heads/main\n"
+        f'M 100644 {blob} "by\\377te.txt"\n\n'
+    )
+    subprocess.run(
+        ["git", "fast-import", "--quiet"], cwd=repo, input=stream.encode(), check=True, timeout=60
+    )
+    base, ref = f"/api/projects/{_project(client, repo)}", {"ref": "refs/heads/odd"}
+    (one,) = client.get(f"{base}/changes", params=ref).json()
+    answer = client.get(f"{base}/changes/diff", params={**ref, "path": one["path"]})
+    assert answer.status_code == 404 and "cannot be read" in answer.json()["detail"]
+
+
+def test_the_last_commit_of_a_shallow_copy_is_not_taken_for_the_first(client, repo, tmp_path):
+    (repo / "hello.py").write_text("print('bye')\n")
+    run(repo, "commit", "-q", "-am", "second")
+    shallow = tmp_path / "shallow"
+    run(repo, "clone", "-q", "--depth", "1", repo.as_uri(), str(shallow))
+    sha = run(shallow, "rev-parse", "HEAD").strip()
+    answer = client.get(f"/api/projects/{_project(client, shallow)}/changes", params={"ref": sha})
+    assert answer.status_code == 404, answer.text
+    assert "not in this copy of the project" in answer.json()["detail"]
 
 
 def test_only_kolonis_own_in_koloni_is_no_change_listed(repo):

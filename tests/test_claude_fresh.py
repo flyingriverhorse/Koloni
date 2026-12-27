@@ -98,7 +98,7 @@ def test_read_now_after_a_reading_with_more_used_takes_its_place(here, monkeypat
         return {**info(0.05), "resetsAt": R}
 
     monkeypatch.setattr(app.llm.limits, "claude_turn", claude_turn)
-    told = client.post(f"/api/providers/{cc}/limits/check").json()
+    told = client.post(f"/api/providers/{cc}/limits/check?short_run=true").json()
     assert told["source"] == "a short run to read it"
     assert shown(client, cc) == ("a short run to read it", {"seven_day": 5})
     # And the user's session after it, with more used since: that is taken too.
@@ -138,7 +138,7 @@ def test_each_provider_with_its_own_folder_is_read_there_and_the_users_session_i
         return {**info(0.05), "resetsAt": R}
 
     monkeypatch.setattr(app.llm.limits, "claude_turn", claude_turn)
-    client.post(f"/api/providers/{work}/limits/check")
+    client.post(f"/api/providers/{work}/limits/check?short_run=true")
     assert asked == [client.app.state.settings.runtime_root / "cli-homes" / work]
     assert shown(client, work) == ("a short run to read it", {"seven_day": 5})
     assert client.get(f"/api/providers/{home}/limits").json().get("unknown")

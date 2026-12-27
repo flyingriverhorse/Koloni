@@ -41,8 +41,8 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # Orchestrator's at its own work in a project: 0.1.9 (run_checks went in 0.2.1); and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih; and read_page, a page read by a CLI: 0.2.0;
-    # and take_in, the Orchestrator's: 0.2.0)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 47
+    # and take_in, the Orchestrator's: 0.2.0; and note_model: 0.2.3)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 48
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
@@ -121,9 +121,9 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         REPORT_ONCE,
         TEAM_PROMPT,
     )
-    from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
+    from app.agent.context_mixin import AGAIN_PROMPT, ASKED_IN_WORDS, USER_AWAY
     from app.agent.questions_mixin import RECORDED
-    from app.agent.words import REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
+    from app.agent.words import AS_UNDERSTOOD, REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
     from app.toolbox.tools_at_work import (
@@ -140,6 +140,10 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     # with Windows PowerShell's, whichever shell this machine has - and its rule on asking, B-204;
     # and the line on the tests: the agents' and its own, a review a Reviewer it opens (0.2.1).)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
+    listed = (
+        "Models for sub-agents, by provider (the notes are the user's):\n"
+        '- "Local" (OpenAI-compatible server, API, on this computer). Default model: its own choice.'
+    )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
         1620
         + 77
@@ -147,6 +151,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         + len(WHO_SPLITS)
         + 1
         + len(" " + ASKED_IN_WORDS)
+        + len("\n\n" + AS_UNDERSTOOD)
         + len(" " + USER_AWAY.format(record=RECORDED))  # (a project's chat: note_decision)
         + sum(
             len(told) + 2
@@ -155,7 +160,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 MESSAGE_PROMPT,
                 PROVIDERS_PROMPT,
                 HAND_ON_PROMPT,
-                TEAM_PROMPT,
+                TEAM_PROMPT + AGAIN_PROMPT,
                 KEEP_PROMPT,
                 STEPS_PROMPT,
                 AGREE_PROMPT,
@@ -168,6 +173,8 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 TESTS_YOURS + " " + REVIEW_YOURS,
             )
         )
+        # (The list of models stands under TEAM_PROMPT since 0.2.3, not in spawn_agent.)
+        + len("\n\n" + listed)
         + len(" read big.txt (1 lines) (full: recall_output id=)")
         + 32
     )
@@ -186,6 +193,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     # (said in a line made from its call: K-gecmis-zengin)
     assert tool_msgs[0]["content"].startswith("[older tool output removed to save context]")
     assert "print('hi')" in tool_msgs[1]["content"]
+    assert listed in model.calls[0][0]["content"]
 
 
 def test_a_queued_message_follows_the_whole_earlier_turn_in_history(

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
@@ -24,7 +25,6 @@ from app.db.models import (
     Run,
     Skill,
     ToolCall,
-    now,
 )
 from app.extensions import skills
 from app.judge import as_json, injection, masking, risk_judge
@@ -95,13 +95,17 @@ def _script_shown(skill: Skill, script: str) -> tuple[str, str, int] | None:
 
 
 # How a skill gets a role once it is there: no tool of an agent's does it.
-GIVEN_BY_USER = (
-    'the user gives it to a role on the Tools page, tab Skills ("Roles that may use it")'
-)
+GIVEN_BY_USER = 'the user gives it to a role on the Tools page, tab Skills ("Who knows this")'
 # Told to the agent that added one for no role (`_add_skill`).
 FOR_NO_ROLE = (
     " No role has it yet, so no agent uses it, you included, in this chat or a later one: "
     f"{GIVEN_BY_USER} - say so in your answer."
+)
+
+# ...and to one whose skill was kept but given to none of its roles.
+NOT_GIVEN = (
+    'the skill "{name}" is added, but it was not given to {roles}: a role was changed somewhere '
+    f"else at that moment. Do not add it again: {GIVEN_BY_USER} - say so in your answer."
 )
 
 # Told to an agent whose role has skills, with each one's name and line.
@@ -404,8 +408,8 @@ class SkillsMixin:
         read, is what is kept. Its scripts ask (`scripts_run_unasked` False: each run judged)
         until the user lets them run unasked on the Tools page. "succeeded" and a line naming the
         skill and the roles it was given to. ToolError where `folder`, `github` or `roles` are not
-        as asked, the skill cannot be read or finished, one of that name already exists, or a role
-        is unknown."""
+        as asked, the skill cannot be read or finished, one of that name already exists, a role is
+        unknown, or - the skill kept - its role was changed at that moment."""
         folder, github, wanted = args.get("folder"), args.get("github"), args.get("roles") or []
         if not all(isinstance(where, str | None) for where in (folder, github)) or not (
             isinstance(wanted, list) and all(isinstance(name, str) for name in wanted)
@@ -447,14 +451,18 @@ class SkillsMixin:
                 skill = skills.add(session, self.settings.runtime_root, found, unasked=False)
             except skills.SkillError as exc:  # one of its name was added meanwhile
                 raise ToolError(str(exc)) from None
-            for name in roles:
-                role = find_role(session, name)
-                if role is not None and skill.name not in role.skills:
-                    role.skills = [*role.skills, skill.name]
-                    role.updated_at = now()
-            session.commit()
             payload = {"id": skill.id, "name": skill.name, "roles": roles}
+            try:
+                for name in roles:
+                    role = find_role(session, name)
+                    if role is not None and skill.name not in role.skills:
+                        role.skills = [*role.skills, skill.name]
+                session.commit()
+            except StaleDataError:  # (a role changed at that moment, on a page: `Role.updated_at`)
+                payload["roles"] = []
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)
+        if payload["roles"] != roles:
+            raise ToolError(NOT_GIVEN.format(name=found.name, roles=", ".join(titles)))
         given = f" and given to {', '.join(titles)}." if roles else f".{FOR_NO_ROLE}"
         return "succeeded", f"{ADDED.format(name=found.name)}{given}"
 

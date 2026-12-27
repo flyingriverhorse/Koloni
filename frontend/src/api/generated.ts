@@ -1681,13 +1681,14 @@ export interface paths {
         get?: never;
         /**
          * Use Knowledge
-         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot.
+         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot, 409 where it was
+         *     changed since `updated_at`.
          */
         put: operations["use_knowledge_api_knowledge__knowledge_id__roles__role_id__put"];
         post?: never;
         /**
          * Stop Using
-         * @description Make a role stop using a knowledge.
+         * @description Make a role stop using a knowledge; 409 where it was changed since `updated_at`.
          */
         delete: operations["stop_using_api_knowledge__knowledge_id__roles__role_id__delete"];
         options?: never;
@@ -1873,6 +1874,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp-servers/in-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In Use
+         * @description The servers with a call open right now, each with the agents that made one, by name.
+         *     (Read every few seconds while the page is open: through the agents at work, not over every
+         *     call on record.)
+         */
+        get: operations["in_use_api_mcp_servers_in_use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp-servers/package": {
         parameters: {
             query?: never;
@@ -1941,6 +1964,27 @@ export interface paths {
          *     have.
          */
         patch: operations["patch_server_api_mcp_servers__server_id__patch"];
+        trace?: never;
+    };
+    "/api/mcp-servers/{server_id}/last-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Last Use
+         * @description The last call of the server's tools that ran and ended, and the agent that made it; null:
+         *     none is on record. One from before the server was added was another's of its name.
+         */
+        get: operations["last_use_api_mcp_servers__server_id__last_use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/mcp-servers/{server_id}/read": {
@@ -2155,6 +2199,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merges/discard-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard All
+         * @description Discard the kept copies the user was asked about (Settings › Your data), one after another,
+         *     each as its own Discard does. One that is at work, whose chat is, that holds what its card does
+         *     not show (each time: the user has not seen the card), or is refused, stays with why; the others
+         *     go on. One that is no kept copy any more is passed over.
+         */
+        post: operations["discard_all_api_merges_discard_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merges/{merge_id}/approve": {
         parameters: {
             query?: never;
@@ -2236,6 +2303,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Windows
+         * @description How many tokens each model reads at most: `context_window` as the catalogue or its
+         *     server says it (asked only where that runs nothing and costs nothing), null where neither does;
+         *     and the user's own number for it (`said_by_you`), which goes before it.
+         */
+        get: operations["model_windows_api_model_windows_get"];
+        /**
+         * Say Window
+         * @description The user's own number for a model, used instead of what is found; null takes it away. For
+         *     every role and chat on that model, from the app's own page.
+         */
+        put: operations["say_window_api_model_windows_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/known": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models Known
+         * @description What every cell of the page shows of its model with nobody asked, and what tells the
+         *     user's own words from the catalogue's.
+         */
+        get: operations["models_known_api_models_known_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Web
+         * @description What the web says of each model as kept, and how a research stands.
+         */
+        get: operations["read_web_api_models_web_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read File
+         * @description The whole of `models.md`.
+         */
+        get: operations["read_file_api_models_web_file_get"];
+        /**
+         * Write File
+         * @description The user's own edit of `models.md`; 409 where it changed since the page opened it, or
+         *     is in an encoding that would lose letters.
+         */
+        put: operations["write_file_api_models_web_file_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Look the models up, in the background: the page reads how it goes. What it asks a model is on
+         *     Usage as "KOLONİ itself". With `rest`, only those the last one left.
+         */
+        post: operations["start_api_models_web_research_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description End the research at work: what it looked up until now is kept.
+         */
+        post: operations["stop_api_models_web_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description The file as it was before the last research.
+         */
+        post: operations["undo_api_models_web_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open": {
         parameters: {
             query?: never;
@@ -2252,6 +2473,29 @@ export interface paths {
          *     used or expired code is told as a request without the key is (401).
          */
         post: operations["open_page_api_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/open/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Link
+         * @description A new page key, for the page that asked: the old one, the code not used yet and the streams
+         *     opened on the old one end at once, and the window shows the new link. Refused where
+         *     KOLONI_PAGE_KEY gives the key (409), or where the new one cannot be kept (503): the old one
+         *     would be back at the next start. (No await: two of these never mix their keys.)
+         */
+        post: operations["new_link_api_open_new_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2687,9 +2931,9 @@ export interface paths {
         /**
          * Project Changes
          * @description What git says is changed, for the Changes tab (with `ref`, what that branch changed
-         *     since it left the project's branch). null where the project shows no git: the tab lists
-         *     KOLONİ's own record then. With `ref`, null where the project has no commit to compare from,
-         *     and 404 where git refuses.
+         *     since it left the project's branch, or that commit, by its whole id). null where the project
+         *     shows no git: the tab lists KOLONİ's own record then. With `ref`, null where the project has
+         *     no commit to compare from, and 404 where git refuses.
          */
         get: operations["project_changes_api_projects__project_id__changes_get"];
         put?: never;
@@ -2710,7 +2954,7 @@ export interface paths {
         /**
          * Project Change Diff
          * @description One file's diff. `side`: what is staged of the file, or what is not
-         *     staged yet; a branch (`ref`) has one side.
+         *     staged yet; a branch or a commit (`ref`) has one side.
          */
         get: operations["project_change_diff_api_projects__project_id__changes_diff_get"];
         put?: never;
@@ -3173,8 +3417,11 @@ export interface paths {
          * @description A push of the branch to its upstream is the click's own word. Three things are asked
          *     once more: a branch that is on no remote yet (it leaves the machine for the first time), a
          *     push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
-         *     set for pushes), and one to main, master or the remote's default branch. A yes holds for
-         *     the place it was asked about: where the target is another by now, it is asked again.
+         *     set for pushes), and one to main, master or the remote's default branch. The click holds for
+         *     the commit and the branch the page showed, and a yes for the place it was asked about too:
+         *     where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
+         *     So is a push with nothing else to ask that would not go where the page showed the branch to
+         *     follow - its remote was set to another meanwhile, or is an address, which no page names.
          */
         post: operations["git_push_api_projects__project_id__git_push_post"];
         delete?: never;
@@ -3196,7 +3443,8 @@ export interface paths {
          * Git Stage
          * @description Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
          *     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
-         *     the paths left out are answered (`left_out`). 422 where git refuses.
+         *     the paths left out are answered (`left_out`). So is a file in conflict with git's marks still
+         *     in it, unless `marks_too` (`marked`). 422 where git refuses.
          */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
         delete?: never;
@@ -3950,7 +4198,7 @@ export interface paths {
          *     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
          *     provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
          *     `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
-         *     on this machine - nothing is started and nobody is asked.
+         *     on this machine, and what the last full reading said - nothing is started, nobody is asked.
          */
         get: operations["availability_api_providers__provider_id__availability_get"];
         put?: never;
@@ -4026,6 +4274,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/providers/{provider_id}/lately": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lately
+         * @description The last jobs agents were given on this model, and how many in `DAYS` days: as recorded, no
+         *     score made of them.
+         */
+        get: operations["lately_api_providers__provider_id__lately_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/{provider_id}/limits": {
         parameters: {
             query?: never;
@@ -4036,9 +4305,9 @@ export interface paths {
         /**
          * Get Limits
          * @description What is known of what is left of the provider's plan: what was last read, by Codex,
-         *     Claude Code, the user's own Claude Code session, agy or Copilot. Only agy and Copilot,
-         *     which say it without a model turn, are asked for it - in the background, at most once
-         *     in ten minutes (`Limits.refresh`); this answers at once.
+         *     Claude Code, the user's own Claude Code session, agy or Copilot. The CLI is asked
+         *     for it, with no model turn - in the background, at most once in ten minutes
+         *     (`Limits.refresh`); this answers at once.
          */
         get: operations["get_limits_api_providers__provider_id__limits_get"];
         put?: never;
@@ -4060,15 +4329,37 @@ export interface paths {
         put?: never;
         /**
          * Check Limits
-         * @description The same, read afresh: Codex is asked (no model is called), Claude Code runs one
-         *     short turn. The user's, from the app's own page: a command an agent runs cannot have
-         *     it started. Not one switched off: Claude Code's would be a model turn.
+         * @description The same, read afresh: the CLI is asked, no model is called. With `short_run` (the Models
+         *     page's Read now) a Claude Code that does not answer that runs one short turn on the plan. The
+         *     user's, from the app's own page: a command an agent runs cannot have it started. Not one
+         *     switched off.
          */
         post: operations["check_limits_api_providers__provider_id__limits_check_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/providers/{provider_id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Model
+         * @description Change one model of the provider's list: only what is sent, every other row as it is kept
+         *     now - a page open for a while writes nothing old over them. 404 for one not on the list.
+         */
+        patch: operations["patch_model_api_providers__provider_id__model_patch"];
         trace?: never;
     };
     "/api/providers/{provider_id}/model-facts": {
@@ -4360,7 +4651,7 @@ export interface paths {
          * Patch Role
          * @description Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
          *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
-         *     refused; 409 for a name already taken.
+         *     refused; 409 for a name already taken, or a role changed since `updated_at`.
          */
         patch: operations["patch_role_api_roles__role_id__patch"];
         trace?: never;
@@ -4437,7 +4728,8 @@ export interface paths {
         /**
          * Reset Role
          * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-         *     limits, MCP server or skill of the user's; 409 for any other role.
+         *     limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+         *     `updated_at`.
          */
         post: operations["reset_role_api_roles__role_id__reset_post"];
         delete?: never;
@@ -4498,8 +4790,9 @@ export interface paths {
         put?: never;
         /**
          * Approve Plan
-         * @description The plan, as it was or as the user edited it, is approved: the work starts in a new
-         *     turn of the same topic that carries it, with the conversation's own model and tools.
+         * @description The plan, as it was or as the user edited it, is approved: it is kept as a document of the
+         *     project (`plan_document`), and the work starts in a new turn of the same topic that carries
+         *     it, with the conversation's own model and tools.
          */
         post: operations["approve_plan_api_runs__run_id__plan_approve_post"];
         delete?: never;
@@ -4519,8 +4812,9 @@ export interface paths {
         put?: never;
         /**
          * Reject Plan
-         * @description The plan is turned down, with why if the user said: nothing more runs of it. Reports that
-         *     waited while it did are read now.
+         * @description The plan is turned down, with why if the user said: nothing more runs of it, and the chat's
+         *     next answer is told (`PlanningMixin._plans_refused`). Reports that waited while it did are read
+         *     now.
          */
         post: operations["reject_plan_api_runs__run_id__plan_reject_post"];
         delete?: never;
@@ -4693,6 +4987,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storage/delete-old-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Old Backups
+         * @description Delete the database's old backups, all but the newest, for good: those the user was shown
+         *     (`body.mark`), or none.
+         */
+        post: operations["delete_old_backups_api_storage_delete_old_backups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stories/{story_id}": {
         parameters: {
             query?: never;
@@ -4738,6 +5053,27 @@ export interface paths {
          */
         put: operations["put_tiers_api_tiers_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tiers/notes/{message_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Model Note
+         * @description Undo on KOLONİ's "Noted on …" line: the model's note as it was before, the chat's line marked
+         *     undone - only from the app's own page.
+         */
+        post: operations["undo_model_note_api_tiers_notes__message_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5612,6 +5948,26 @@ export interface components {
             story_id?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * BackupsDeletedOut
+         * @description How it went: how many are gone, and how many could not be deleted (open in another program).
+         *     `refused`, and nothing was deleted: the list is not the one asked about, or the one that would
+         *     stay is no sound KOLONİ database.
+         */
+        BackupsDeletedOut: {
+            /**
+             * Deleted
+             * @default 0
+             */
+            deleted: number;
+            /**
+             * Left
+             * @default 0
+             */
+            left: number;
+            /** Refused */
+            refused?: ("changed" | "not_sound") | null;
         };
         /**
          * BoardAgent
@@ -6652,6 +7008,14 @@ export interface components {
             rows: components["schemas"]["Decision"][];
         };
         /**
+         * DeleteBackupsIn
+         * @description The mark of the list the user was asked about: no file is ever named.
+         */
+        DeleteBackupsIn: {
+            /** Mark */
+            mark: string;
+        };
+        /**
          * DiagramPictureIn
          * @description The user's "Save as PNG / SVG" - the picture the Workspace's viewer drew of the
          *     diagram at `path`, base64; it is written beside it, by its name.
@@ -6666,6 +7030,25 @@ export interface components {
             format: "png" | "svg";
             /** Path */
             path: string;
+        };
+        /**
+         * DiscardAllIn
+         * @description The kept copies the user was asked about, by their cards: no other is discarded.
+         */
+        DiscardAllIn: {
+            /** Merge Ids */
+            merge_ids: string[];
+        };
+        /**
+         * DiscardedAllOut
+         * @description How many kept copies are gone, and each that stays with why. One that was decided meanwhile
+         *     is neither.
+         */
+        DiscardedAllOut: {
+            /** Discarded */
+            discarded: number;
+            /** Left */
+            left: components["schemas"]["NotDiscardedOut"][];
         };
         /** DiscussionMemberOut */
         DiscussionMemberOut: {
@@ -7048,15 +7431,14 @@ export interface components {
         };
         /**
          * GitCommitIn
-         * @description Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+         * @description Make a commit. `amend`: the id of the last commit, as the user was shown it, to change that
+         *     one instead; refused where another one is the last by now. `anyway`: the user was asked about
+         *     the work under way (`GitCommitOut.busy`).
          *     `hooks` False: without the repository's commit hooks.
          */
         GitCommitIn: {
-            /**
-             * Amend
-             * @default false
-             */
-            amend: boolean;
+            /** Amend */
+            amend?: string | null;
             /**
              * Anyway
              * @default false
@@ -7236,7 +7618,10 @@ export interface components {
          * GitPushIn
          * @description Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
          *     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
-         *     place opens no other.
+         *     place opens no other. `head`: the commit the user was shown as that branch's last, by the page
+         *     or by the question - always said: no other one is sent. `upstream`: what the page showed the
+         *     branch to follow (`GitStateOut`), for a push that asks nothing: it goes there and nowhere
+         *     else.
          */
         GitPushIn: {
             /** Branch */
@@ -7246,6 +7631,8 @@ export interface components {
              * @default false
              */
             elsewhere: boolean;
+            /** Head */
+            head: string;
             /**
              * Protected
              * @default false
@@ -7260,6 +7647,8 @@ export interface components {
             remote?: string | null;
             /** To */
             to?: string | null;
+            /** Upstream */
+            upstream?: string | null;
         };
         /**
          * GitReportOut
@@ -7286,9 +7675,14 @@ export interface components {
         /**
          * GitStageIn
          * @description Stage files. `secrets_too`: the user was asked about the secrets among them
-         *     (`GitStagedOut.left_out`).
+         *     (`GitStagedOut.left_out`); `marks_too`: about the conflict marks still in them (`marked`).
          */
         GitStageIn: {
+            /**
+             * Marks Too
+             * @default false
+             */
+            marks_too: boolean;
             /** Paths */
             paths: string[];
             /**
@@ -7299,12 +7693,15 @@ export interface components {
         };
         /**
          * GitStagedOut
-         * @description What staging did. `left_out`: the secrets by their names that were not staged - ask, and
-         *     send them again.
+         * @description What staging did. `left_out`: the secrets by their names that were not staged; `marked`: the
+         *     files in conflict that were not, as git's marks still stand in them - ask, and send them
+         *     again.
          */
         GitStagedOut: {
             /** Left Out */
             left_out: string[];
+            /** Marked */
+            marked: string[];
         };
         /**
          * GitStashIn
@@ -7353,11 +7750,16 @@ export interface components {
         };
         /**
          * GitStateOut
-         * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
-         *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-         *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-         *     none does, there is nowhere to publish a branch to. `there`: the remote's branch of its name
-         *     ("origin/main"), where the branch has no upstream though that one is there.
+         * @description The repository as Source control shows it (`git.state`). `born` False: the branch
+         *     has no commit yet; else `head` is the last one's id. `busy`: why nothing is discarded now,
+         *     and a commit asks first - a turn of the project at work, a Take in that waits. `remotes`:
+         *     whether `git remote` lists any - where none does, there is nowhere to publish a branch to.
+         *     `remote`: what the page calls the one a push of the branch goes to: "GitHub", or its own name;
+         *     none where it is not known. `pulls_from`: the one the branch follows, only where its pushes are
+         *     set to go to another.
+         *     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
+         *     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
+         *     is there. `merge_message`: what git would write as the message of the merge under way.
          */
         GitStateOut: {
             /** Ahead */
@@ -7378,7 +7780,15 @@ export interface components {
             detached: boolean;
             /** Discards */
             discards: components["schemas"]["GitDiscardOut"][];
+            /** Head */
+            head: string | null;
             identity: components["schemas"]["GitIdentity"] | null;
+            /** Merge Message */
+            merge_message: string | null;
+            /** Pulls From */
+            pulls_from: string | null;
+            /** Remote */
+            remote: string | null;
             /** Remotes */
             remotes: boolean;
             /** Staged */
@@ -7393,6 +7803,8 @@ export interface components {
             untracked: components["schemas"]["GitEntryOut"][];
             /** Upstream */
             upstream: string | null;
+            /** Upstream Here */
+            upstream_here: boolean;
         };
         /**
          * GitSwitchIn
@@ -7413,14 +7825,22 @@ export interface components {
          *     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
          *     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
          *     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-         *     `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
-         *     there already ("origin/main"), only not tracked.
+         *     `remote`, `to`: what a push is of and where it goes; `head`, `count`: its last commit, and how
+         *     many it sends as this repository knows the remote (None: not known); `there`, of a "publish":
+         *     the branch is there already ("origin/main"), only not tracked.
+         *     The same is the `detail` of a push's 409: another commit, branch or place than the request
+         *     named. Nothing was sent, `said` says so, and it is asked anew - as "moved" where there is
+         *     nothing else to ask.
          */
         GitSyncOut: {
             /** Ask */
-            ask?: ("publish" | "elsewhere" | "protected") | null;
+            ask?: ("publish" | "elsewhere" | "protected" | "moved") | null;
             /** Branch */
             branch?: string | null;
+            /** Count */
+            count?: number | null;
+            /** Head */
+            head?: string | null;
             /** Remote */
             remote?: string | null;
             /** Said */
@@ -8228,6 +8648,29 @@ export interface components {
             /** Records */
             records: string[];
         };
+        /**
+         * McpInUseOut
+         * @description An MCP server with a call open right now, and the agents that made one.
+         */
+        McpInUseOut: {
+            /** Agents */
+            agents: string[];
+            /** Server Id */
+            server_id: string;
+        };
+        /**
+         * McpLastUseOut
+         * @description The last call of an MCP server's tools on record.
+         */
+        McpLastUseOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** McpReadIn */
         McpReadIn: {
             /** In Project */
@@ -8960,6 +9403,63 @@ export interface components {
             /** Takes */
             takes: boolean;
         };
+        /** ModelJob */
+        ModelJob: {
+            /** Agent Id */
+            agent_id: string;
+            /** By */
+            by: ("role" | "goes_on" | "order") | null;
+            /** Chosen */
+            chosen: boolean;
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Effort */
+            effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Job */
+            job: string | null;
+            /** Role Name */
+            role_name: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
+            /** Stopped By Koloni */
+            stopped_by_koloni: boolean;
+            /** Taken */
+            taken: string | null;
+            /** Task */
+            task: string | null;
+            /** Why */
+            why: string | null;
+        };
+        /** ModelKnown */
+        ModelKnown: {
+            /** Name */
+            name: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Retired */
+            retired: boolean;
+            /** Window */
+            window: number | null;
+        };
+        /** ModelLately */
+        ModelLately: {
+            /** Count */
+            count: number;
+            /** Days */
+            days: number;
+            /** Jobs */
+            jobs: components["schemas"]["ModelJob"][];
+        };
         /**
          * ModelPriceOut
          * @description For a million tokens sent, written, read again from the cache and written to it.
@@ -9044,6 +9544,70 @@ export interface components {
             /** Unknown Agents */
             unknown_agents: number;
         };
+        /** ModelWindowIn */
+        ModelWindowIn: {
+            /** Context Window */
+            context_window: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /**
+         * ModelWindowOut
+         * @description How many tokens a model reads at most.
+         */
+        ModelWindowOut: {
+            /** Context Window */
+            context_window: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Said By You */
+            said_by_you: number | null;
+            /** Source */
+            source?: string | null;
+        };
+        /** ModelsFile */
+        ModelsFile: {
+            /** Text */
+            text: string;
+        };
+        /** ModelsFileIn */
+        ModelsFileIn: {
+            /** Text */
+            text: string;
+            /** Was */
+            was: string;
+        };
+        /** ModelsKnown */
+        ModelsKnown: {
+            /** Models */
+            models: components["schemas"]["ModelKnown"][];
+            /** Stock Notes */
+            stock_notes: string[];
+        };
+        /** ModelsWeb */
+        ModelsWeb: {
+            /** Error */
+            error: string | null;
+            /** Missed */
+            missed: number;
+            /** Models */
+            models: number;
+            /** Payer */
+            payer: string | null;
+            /** Rest */
+            rest: number;
+            running: components["schemas"]["Researching"] | null;
+            /** Says */
+            says: components["schemas"]["WebSays"][];
+            /** Undo */
+            undo: boolean;
+            /** Why Not */
+            why_not: string | null;
+        };
         /**
          * MoveIn
          * @description Where a kept line goes: "project" (this project's rules) or "all" (Your preferences).
@@ -9089,6 +9653,13 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** NotDiscardedOut */
+        NotDiscardedOut: {
+            /** Merge Id */
+            merge_id: string;
+            /** Why */
+            why: string;
+        };
         /**
          * NotedChangeIn
          * @description The user's own words for a decision they change (1 to 1000 characters).
@@ -9117,6 +9688,29 @@ export interface components {
             type: "auto" | "fusion";
             /** Why */
             why?: string | null;
+        };
+        /**
+         * OldBackupsOut
+         * @description What Delete old backups deletes: how many of KOLONİ's own copies of the database, their MB
+         *     and the largest one's; when the newest was made, which stays, and its MB; and the mark of this
+         *     list, which is sent back.
+         */
+        OldBackupsOut: {
+            /** Count */
+            count: number;
+            /**
+             * Kept At
+             * Format: date-time
+             */
+            kept_at: string;
+            /** Kept Mb */
+            kept_mb: number;
+            /** Largest Mb */
+            largest_mb: number;
+            /** Mark */
+            mark: string;
+            /** Mb */
+            mb: number;
         };
         /**
          * OpenIn
@@ -9290,6 +9884,8 @@ export interface components {
         };
         /** PlanOut */
         PlanOut: {
+            /** Design */
+            design?: boolean | null;
             /** Model Id */
             model_id: string | null;
             /**
@@ -9597,6 +10193,55 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ProviderChange */
+        ProviderChange: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Changed
+             * @default []
+             */
+            changed: components["schemas"]["ProviderModel"][];
+            /** Day Limit */
+            day_limit?: number | null;
+            /** Default Model */
+            default_model?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Executable */
+            executable?: string | null;
+            /** For Agents */
+            for_agents?: boolean | null;
+            /** Max Running */
+            max_running?: number | null;
+            /** Mode */
+            mode?: string | null;
+            /** Models */
+            models?: components["schemas"]["ProviderModel"][] | null;
+            /** Month Limit */
+            month_limit?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Only Listed */
+            only_listed?: boolean | null;
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            /** Plan */
+            plan?: boolean | null;
+            /**
+             * Removed
+             * @default []
+             */
+            removed: string[];
+            /** Step Down At */
+            step_down_at?: number | null;
+        };
         /**
          * ProviderIn
          * @description A provider to add. `api_key` is kept only for an HTTP or Copilot one, and never sent back.
@@ -9747,45 +10392,6 @@ export interface components {
             updated_at: string;
             /** Version Note */
             version_note?: string | null;
-        };
-        /** ProviderPatch */
-        ProviderPatch: {
-            /** Api Key */
-            api_key?: string | null;
-            /** Base Url */
-            base_url?: string | null;
-            /** Day Limit */
-            day_limit?: number | null;
-            /** Default Model */
-            default_model?: string | null;
-            /** Enabled */
-            enabled?: boolean | null;
-            /** Executable */
-            executable?: string | null;
-            /** For Agents */
-            for_agents?: boolean | null;
-            /** Max Running */
-            max_running?: number | null;
-            /** Mode */
-            mode?: string | null;
-            /** Models */
-            models?: components["schemas"]["ProviderModel"][] | null;
-            /** Month Limit */
-            month_limit?: number | null;
-            /** Name */
-            name?: string | null;
-            /** Note */
-            note?: string | null;
-            /** Only Listed */
-            only_listed?: boolean | null;
-            /** Options */
-            options?: {
-                [key: string]: unknown;
-            } | null;
-            /** Plan */
-            plan?: boolean | null;
-            /** Step Down At */
-            step_down_at?: number | null;
         };
         /** ProviderTestOut */
         ProviderTestOut: {
@@ -9990,6 +10596,17 @@ export interface components {
             /** Turned Down */
             turned_down: number;
         };
+        /** Researching */
+        Researching: {
+            /** At */
+            at: number;
+            /** Name */
+            name: string;
+            /** Of */
+            of: number;
+            /** Payer */
+            payer: string;
+        };
         /**
          * RestoreOut
          * @description A restore staged for the next start (`app.backup`): when its export was made, whether
@@ -10008,8 +10625,6 @@ export interface components {
          * @description A new role. `knowledge` is refused: it is kept on the project's Knowledge page.
          */
         RoleIn: {
-            /** Context Window */
-            context_window?: number | null;
             /**
              * Description
              * @default
@@ -10059,6 +10674,8 @@ export interface components {
         };
         /** RoleJobOut */
         RoleJobOut: {
+            /** Chosen */
+            chosen: boolean;
             /** Chosen Why */
             chosen_why: string | null;
             /** Conversation Id */
@@ -10070,8 +10687,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Effort */
+            effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Id */
             id: string;
+            /** Job */
+            job: string | null;
             /** Model Id */
             model_id: string | null;
             /** Provider Name */
@@ -10152,8 +10773,6 @@ export interface components {
         RoleOut: {
             /** Builtin */
             builtin: boolean;
-            /** Context Window */
-            context_window: number | null;
             /**
              * Created At
              * Format: date-time
@@ -10214,8 +10833,6 @@ export interface components {
          * @description Changes to a role; a field left out is kept. `knowledge` is refused.
          */
         RolePatch: {
-            /** Context Window */
-            context_window?: number | null;
             /** Description */
             description?: string | null;
             /** Effort */
@@ -10811,7 +11428,8 @@ export interface components {
          *     backups (each migration's and update's, and the daily ones: counted apart from
          *     `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
          *     the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
-         *     and `kept_mb` what they take (of `copies_mb`).
+         *     and `kept_mb` what they take (of `copies_mb`). `old_backups`: None where there is no backup but
+         *     the newest.
          */
         StorageOut: {
             /** Backups Mb */
@@ -10829,6 +11447,7 @@ export interface components {
             kept_mb?: number | null;
             /** Logs Mb */
             logs_mb: number | null;
+            old_backups?: components["schemas"]["OldBackupsOut"] | null;
         };
         /** StoryIn */
         StoryIn: {
@@ -11415,6 +12034,21 @@ export interface components {
             target: string;
             /** Tool Call Id */
             tool_call_id: string;
+        };
+        /** WebSays */
+        WebSays: {
+            /** Day */
+            day: string;
+            /** Name */
+            name: string;
+            /** Sources */
+            sources: string[];
+            /** Text */
+            text: string | null;
+            /** Version */
+            version: string | null;
+            /** Yours */
+            yours: boolean;
         };
         /**
          * WorkAgent
@@ -14310,7 +14944,9 @@ export interface operations {
     };
     use_knowledge_api_knowledge__knowledge_id__roles__role_id__put: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 knowledge_id: string;
@@ -14346,7 +14982,9 @@ export interface operations {
     };
     stop_using_api_knowledge__knowledge_id__roles__role_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 knowledge_id: string;
@@ -14615,6 +15253,26 @@ export interface operations {
             };
         };
     };
+    in_use_api_mcp_servers_in_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpInUseOut"][];
+                };
+            };
+        };
+    };
     about_package_api_mcp_servers_package_post: {
         parameters: {
             query?: never;
@@ -14732,6 +15390,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_use_api_mcp_servers__server_id__last_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpLastUseOut"] | null;
                 };
             };
             /** @description Validation Error */
@@ -15067,6 +15756,39 @@ export interface operations {
             };
         };
     };
+    discard_all_api_merges_discard_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardAllIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardedAllOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     approve_api_merges__merge_id__approve_post: {
         parameters: {
             query?: never;
@@ -15193,6 +15915,221 @@ export interface operations {
             };
         };
     };
+    model_windows_api_model_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelWindowOut"][];
+                };
+            };
+        };
+    };
+    say_window_api_model_windows_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelWindowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    models_known_api_models_known_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsKnown"];
+                };
+            };
+        };
+    };
+    read_web_api_models_web_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    read_file_api_models_web_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsFile"];
+                };
+            };
+        };
+    };
+    write_file_api_models_web_file_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelsFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_models_web_research_post: {
+        parameters: {
+            query?: {
+                rest?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_models_web_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    undo_api_models_web_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
     open_page_api_open_post: {
         parameters: {
             query?: never;
@@ -15222,6 +16159,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_link_api_open_new_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenOut"];
                 };
             };
         };
@@ -18170,7 +19127,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProviderPatch"];
+                "application/json": components["schemas"]["ProviderChange"];
             };
         };
         responses: {
@@ -18319,6 +19276,39 @@ export interface operations {
             };
         };
     };
+    lately_api_providers__provider_id__lately_get: {
+        parameters: {
+            query: {
+                model: string;
+            };
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelLately"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_limits_api_providers__provider_id__limits_get: {
         parameters: {
             query?: never;
@@ -18352,7 +19342,9 @@ export interface operations {
     };
     check_limits_api_providers__provider_id__limits_check_post: {
         parameters: {
-            query?: never;
+            query?: {
+                short_run?: boolean;
+            };
             header?: never;
             path: {
                 provider_id: string;
@@ -18368,6 +19360,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LimitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_model_api_providers__provider_id__model_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderModel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderOut"];
                 };
             };
             /** @description Validation Error */
@@ -18806,7 +19833,9 @@ export interface operations {
     };
     patch_role_api_roles__role_id__patch: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 role_id: string;
@@ -18940,7 +19969,9 @@ export interface operations {
     };
     reset_role_api_roles__role_id__reset_post: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 role_id: string;
@@ -19394,6 +20425,39 @@ export interface operations {
             };
         };
     };
+    delete_old_backups_api_storage_delete_old_backups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBackupsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupsDeletedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_story_api_stories__story_id__delete: {
         parameters: {
             query?: never;
@@ -19499,6 +20563,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TiersOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_model_note_api_tiers_notes__message_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

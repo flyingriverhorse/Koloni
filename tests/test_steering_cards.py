@@ -123,7 +123,7 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
                 claims_spawn("Writer"),
                 text("done"),
             ],
-            "Writer": [step(write(AGENTS, "two")), text("B done")],
+            "Writer": [claims_read(AGENTS), step(write(AGENTS, "two")), text("B done")],
         },
     )
     judge = judge_on(client, TurnJudge(["fine", "risky"], hold={1}))
@@ -171,7 +171,7 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     first = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     one = claims_start(client, first)
     snap = until(client, first, lambda s: waits(s, "Lead") is not None)
-    assert waits(snap, "Lead") == ("Lead", AGENTS)
+    assert waits(snap, "Lead") == ("Orchestrator", AGENTS)
     go.write_text("", encoding="utf-8")
     wait_run(client, second, other, timeout=15)
     snap = wait_run(client, first, one, timeout=15)

@@ -1198,7 +1198,7 @@ def test_in_a_discussion_native_agy_speaks_reading_only(agy_app, wait_run, proje
     seen = agy_app.record()
     assert SKIP not in seen["argv"] and seen["argv"][-1] == "-p="
     prompt = json.loads(seen["stdin"])["message"]["content"]
-    assert "You are in a discussion with Lead" in prompt and "no command can run" in prompt
+    assert "You are in a discussion with Orchestrator" in prompt and "no command can run" in prompt
     told_of_kolonis(prompt)
     coder = snap["agents"][1]
     assert (coder["status"], coder["report"]) == ("completed", "I would keep hi.")
@@ -1243,7 +1243,7 @@ def test_an_agent_can_pick_reads_agy_at_any_level(agy_app, wait_run, project_dir
         "It is fine.",
     )
     # the guide said how it runs
-    described = json.dumps(default.tool_args[0])
+    described = default.calls[0][0]["content"]
     assert "reads with its own tools; started without leave to write or run" in described
 
 
@@ -2057,7 +2057,7 @@ def test_the_team_guide_says_how_agy_runs():
         "reads with its own tools; started without leave to write or run"
     ] * 2 + ["as a session, KOLONİ's tools", "with its own tools, on its own check"]
     assert describe(guide([row("reads")])).splitlines()[1] == (
-        '- "agy" (agy, reads with its own tools; started without leave to write or run). '
+        '- "agy" (agy, reads with its own tools; started without leave to write or run, on a plan). '
         "Default model: its own choice."
     )
     assert "changes nothing" not in describe(guide([row("reads")]))
@@ -2323,7 +2323,7 @@ def test_agy_is_given_its_level_flag_only_when_a_level_is_asked(tmp_path):
     asyncio.run(cli.stream_step("auto", said, None, quiet, effort="xhigh"))
     argv = read_record(record)["argv"]
     assert argv[argv.index("--effort") + 1] == "xhigh" and argv[-1] == "-p="
-    assert asyncio.run(cli.info()).efforts == ("low", "medium", "high", "xhigh", "max")
+    assert asyncio.run(cli.info()).efforts == ("low", "medium", "high", "xhigh")
 
 
 def test_an_agy_model_whose_name_fixes_its_level_takes_none():
@@ -2339,7 +2339,7 @@ def test_an_agy_model_whose_name_fixes_its_level_takes_none():
         assert facts("agy_cli", None, name)[0]["efforts"] == []
     for name in (None, "gemini-3.8-flash", "gemini-highland"):
         cli = AgyClient(None, name)
-        assert not cli.level_named and cli.efforts == ("low", "medium", "high", "xhigh", "max")
+        assert not cli.level_named and cli.efforts == ("low", "medium", "high", "xhigh")
     assert facts("agy_cli", None, "gemini-3.8-flash")[0]["efforts"] == list(cli.efforts)
 
 

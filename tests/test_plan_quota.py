@@ -15,6 +15,7 @@ import pytest
 
 import app.llm.limits
 import app.llm.model_native
+import app.llm.plan_left
 from app.db.models import LimitReading, Provider
 from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
 from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
@@ -183,7 +184,7 @@ def test_copilots_premium_counter_is_ai_credits_where_it_is_billed_by_tokens():
         written = json.loads(json.dumps(told, default=datetime.isoformat))  # (as it is kept)
         kept = LimitReading(account="", read_at=datetime.now(UTC), reading=written)
         session = SimpleNamespace(get=lambda _of, _key, kept=kept: kept)
-        assert app.llm.limits.plan_used(session, copilot) == "Copilot's plan 90% used"  # ty: ignore[invalid-argument-type]
+        assert app.llm.plan_left.plan_used(session, copilot) == "Copilot's plan 90% used"  # ty: ignore[invalid-argument-type]
         spent = {"name": "chat requests", "used_percent": 100}
         assert not app.llm.limits.at_limit({"windows": [spent, *told["windows"]]}, "auto")
 
@@ -352,24 +353,16 @@ async def test_a_reading_restored_from_before_a_restart_is_not_read_again_within
     assert asked == []
 
 
-async def test_only_agy_and_a_signed_in_copilot_are_read_in_the_background(monkeypatch):
+async def test_a_copilot_on_a_server_is_not_read(monkeypatch):
     asked = stand_ins(monkeypatch, [])
     limits = Limits()
-    for one in (
-        Provider(id="c", name="Codex", kind="codex_cli"),
-        Provider(id="k", name="Claude Code", kind="claude_cli"),
-        Provider(
-            id="s", name="Copilot local", kind="copilot_cli", base_url="http://127.0.0.1:8080/v1"
-        ),
-    ):
-        limits.refresh(one)
-    await asyncio.sleep(0)
-    assert asked == []
     on_server = Provider(
         id="s", name="Copilot local", kind="copilot_cli", base_url="http://127.0.0.1:8080/v1"
     )
+    assert limits.refresh(on_server) is None
     assert limits.last(on_server) == {"unknown": app.llm.limits.NO_PLAN}
     assert await limits.read(on_server) == {"unknown": app.llm.limits.NO_PLAN}
+    assert asked == []
 
 
 def test_the_plan_meters_look_starts_a_read_and_answers_at_once(make_client, monkeypatch):

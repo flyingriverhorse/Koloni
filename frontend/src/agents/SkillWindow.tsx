@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react'
-import { errorText } from '../api/client'
+import { useState } from 'react'
 import type { Role, Skill, SkillRecordRow } from '../api/types'
 import { modelName } from '../shell/modelName'
 import { money } from '../usage/cost'
 import { titleOf } from './agentStatus'
-import type { RoleChange } from './RolePanel'
 
 /** A row of the record says how its models did only from this many jobs (app/teams/record.py SCORED_FROM). */
-export const ENOUGH_JOBS = 5
+const ENOUGH_JOBS = 5
 
 /**
  * What a role lacks of what a skill's `allowed-tools` asks (skills.py `lacking`): a group none of whose tools it
@@ -62,7 +60,7 @@ const saidOf = (row: SkillRecordRow, measure: Measure) =>
         ? '–'
         : `${Math.round(row.steps)} steps`
 /** How its agents were given the skill: read by them, whole in their brief - or given and never read. */
-export const givenSaid = (row: SkillRecordRow) =>
+const givenSaid = (row: SkillRecordRow) =>
   [
     row.used && `read in ${row.used} of ${row.agents}`,
     row.in_brief && `given in full in its brief in ${row.in_brief} of ${row.agents}`,
@@ -117,133 +115,6 @@ export function SkillBars({ rows }: { rows: SkillRecordRow[] }) {
         )
       })}
       <p className="muted provider-note">30 days · Data, not an instruction.</p>
-    </div>
-  )
-}
-
-interface Props {
-  skill: Skill
-  /** Every role: where it is given, each with its box. */
-  roles: Role[]
-  /** KOLONİ's own tools, and the MCP servers, switched off on the Tools page. */
-  off: string[]
-  serversOff?: string[]
-  /** Throws ApiError. */
-  onRecord?: () => Promise<SkillRecordRow[]>
-  /** Gives or takes it, or a group of tools it asks for, on a role. Throws ApiError. */
-  onPatchRole?: (roleId: string, change: RoleChange) => Promise<void>
-}
-
-/** A skill unfolded under its row on the Tools page: what it is, what it asks, which roles have it, how it did. */
-export function SkillWindow({ skill, roles, off, serversOff, onRecord, onPatchRole }: Props) {
-  const [rows, setRows] = useState<SkillRecordRow[] | string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    let latest = true
-    onRecord?.().then(
-      read => latest && setRows(read.filter(row => row.skill === skill.name)),
-      err => latest && setRows(errorText(err)),
-    )
-    return () => {
-      latest = false
-    }
-  }, [onRecord, skill.name])
-  const patch = (role: Role, change: RoleChange) => {
-    setError(null)
-    onPatchRole?.(role.id, change).catch(err => setError(errorText(err)))
-  }
-  const asked = [...skill.needs.groups, ...skill.needs.mcp.map(server => `MCP server ${server}`)]
-  return (
-    <div className="skill-window" role="group" aria-label={`Skill ${skill.name}`}>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-      <dl className="seen-list">
-        <dt>What</dt>
-        <dd>{skill.description || <span className="muted">It says nothing of itself.</span>}</dd>
-        {/* With no allowed-tools nothing is said: it may run anywhere, or not - its record shows. */}
-        {asked.length + skill.needs.unknown.length > 0 && (
-          <>
-            <dt>Asks for</dt>
-            <dd className="chips">
-              {asked.map(one => (
-                <span key={one} className="chip">
-                  {one}
-                </span>
-              ))}
-              {skill.needs.unknown.map(one => (
-                <span
-                  key={one}
-                  className="chip mono"
-                  title="Not one of KOLONİ’s tools: it keeps the skill from no role"
-                >
-                  {one} (unknown)
-                </span>
-              ))}
-            </dd>
-          </>
-        )}
-        <dt>Roles that may use it</dt>
-        <dd className="skill-roles">
-          {roles.map(role => {
-            // As the role's tile had it (K-skill-uyum): one it cannot run there is not given, and says why.
-            const not = cannotRun(skill, role, off, serversOff)
-            const has = role.skills.includes(skill.name)
-            const missing = lacking(skill, role, off, serversOff)
-            return (
-              <span key={role.id} className="skill-role">
-                <label className="choice">
-                  <input
-                    type="checkbox"
-                    checked={has}
-                    disabled={!onPatchRole || (!!not && !has)}
-                    onChange={() =>
-                      patch(role, {
-                        skills: has ? role.skills.filter(name => name !== skill.name) : [...role.skills, skill.name],
-                      })
-                    }
-                  />
-                  <span>
-                    {not ? <span className="no">✗</span> : has && <span className="ok">✓</span>} {titleOf(role.name)}
-                    {not && <span className="muted"> ({not})</span>}
-                  </span>
-                </label>
-                {onPatchRole &&
-                  skill.enabled &&
-                  skill.needs.groups
-                    .filter(group => missing.includes(group))
-                    .map(group => (
-                      <button
-                        key={group}
-                        type="button"
-                        className="btn btn-small"
-                        onClick={() =>
-                          patch(role, {
-                            tools: [
-                              ...role.tools,
-                              ...skill.needs.tools[group].filter(tool => !role.tools.includes(tool)),
-                            ],
-                          })
-                        }
-                      >
-                        Give {titleOf(role.name)} {group}
-                      </button>
-                    ))}
-              </span>
-            )
-          })}
-        </dd>
-        <dt>Did lately</dt>
-        <dd>
-          {typeof rows === 'string' ? (
-            <span className="muted">The record could not be read: {rows}</span>
-          ) : (
-            rows && <SkillBars rows={rows} />
-          )}
-        </dd>
-      </dl>
     </div>
   )
 }

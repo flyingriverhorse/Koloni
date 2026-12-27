@@ -72,6 +72,7 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
+from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
@@ -407,6 +408,7 @@ class NativeMixin:
         self._wish_read(ctx)
         offered = self._offered(ctx, given, always=True, show=show)
         offered += [] if ro or reads else self._servers_offered(ctx)
+        ctx.arguments.update(arguments_of(offered))
         off = self._off()
         withheld = tuple(
             what
@@ -547,6 +549,9 @@ class NativeMixin:
         except ModelUnavailable:
             self._settle_session(ctx)
             raise
+        except asyncio.CancelledError:
+            watch.stopped = self._cut_off_by(ctx)
+            raise
         finally:
             self._slow_off(ctx)
             with contextlib.suppress(Exception):
@@ -608,9 +613,9 @@ class NativeMixin:
 
     def _window_said(self: "AgentRunner", ctx: Ctx, window: int | None) -> None:
         """Keep on the agent's record the context window its CLI's session says it is held to
-        (Copilot's), where its role sets none - not the catalogue's, which may be far larger
-        (`_idle_after`): KOLONİ compacts the history against it once the session starts anew.
-        Nothing where the CLI said no window."""
+        (Copilot's), where the user said none of its model - not the catalogue's, which may be
+        far larger (`_idle_after`): KOLONİ compacts the history against it once the session
+        starts anew. Nothing where the CLI said no window."""
         if window:
             self._set_agent(ctx.cid, ctx.agent_id, context_window=ctx.context_window or window)
 
@@ -633,14 +638,14 @@ class NativeMixin:
                     forget_session(one, self.settings.runtime_root)
 
     def _forget_other_topics(self: "AgentRunner", run: Run) -> None:
-        """Forget the sessions with a folder of their own (`session_folder`: Copilot's, Claude
-        Code's as a session) and Codex threads the chat's agents kept in its other topics (those
-        folders or rollout files, and the agents' record of them) as a turn starts in this one:
-        a session goes on only within its topic (`topics.previous_lead`), and none is left to pile
-        up once the user moved on (New topic, or back in an older one). Not those of a topic with a
-        trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude Code's
-        Native ones stay (they are in its sign-in folder, gone with the chat). On the user's own
-        sign-in the record alone is forgotten (`forget_session`)."""
+        """Forget the sessions with a folder of their own (`session_folder`: Copilot's,
+        agy's, Claude Code's as a session) and Codex threads the chat's agents kept in its other
+        topics (those folders or rollout files, and the agents' record of them) as a turn starts in
+        this one: a session goes on only within its topic (`topics.previous_lead`), and none is left
+        to pile up once the user moved on (New topic, or back in an older one). Not those of a topic
+        with a trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude
+        Code's Native ones stay (they are in its sign-in folder, gone with the chat). On the user's
+        own sign-in the record alone is forgotten (`forget_session`)."""
         if run.topic_id is None:
             return
         homes = self.settings.runtime_root / CLI_HOMES
@@ -830,7 +835,7 @@ class NativeMixin:
         return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
 
     def _servers_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """start_server (Codex: start_command too), with the tools that read and stop what it
+        """start_server (Codex, agy: start_command too), with the tools that read and stop what it
         started (`_serving_call`): the Orchestrator's of a native CLI that may run commands, at its
         own work in the project itself (`CommandRunner._may_serve`: a copy has none)."""
         if (

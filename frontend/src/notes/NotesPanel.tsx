@@ -80,7 +80,8 @@ export function NotesPanel({ state, onWrite }: Props) {
     setError(null)
     try {
       await onWrite(run.id, content)
-      setDraft('')
+      // (What was typed while the note went out stays.)
+      setDraft(now => (now.startsWith(draft) ? now.slice(draft.length) : now))
     } catch (err) {
       setError(errorText(err))
     } finally {

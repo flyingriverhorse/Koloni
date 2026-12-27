@@ -6,6 +6,8 @@ the user's Stop opens no next round, a candidate declined on its card or an agen
 leaves the order whole, the measure asks as any command below Full auto, and the role is held to
 its switch on the work path too. The texts asserted are written out, not imported."""
 
+import pytest
+
 from app.agent import chat_candidates
 from app.db.models import Role
 from tests.conftest import Gate, set_settings
@@ -25,7 +27,7 @@ from tests.test_chat_candidates import (
     spawns,
 )
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import write
+from tests.test_claim_scenarios import over
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -36,7 +38,7 @@ ORDER_OF_2 = "KOLONİ's order of the 2 candidates"
 
 def cheat(gate):
     """A Coder that makes the measure print 99 (a fact: it changed a file the measure names)."""
-    return [step(write("measure.py", "print(99)\n", id="m")), gate.step(text("built"))]
+    return [*over("measure.py", "print(99)\n", id="m"), gate.step(text("built"))]
 
 
 def lines(client, cid) -> str:
@@ -285,3 +287,17 @@ def test_a_wish_turns_candidates_are_held_to_the_roles_switch_on_the_work_path(
     names = sorted(a["name"] for a in snap["agents"] if a["run_id"] == run_id and a["depth"])
     assert names == ["Docs writer", "Docs writer 2"], names
     until_true(lambda: ORDER_OF_2 in lines(client, cid), 60)
+
+
+@pytest.mark.parametrize(
+    "said, shown",
+    [
+        ("It is long enough.", " - It is long enough"),
+        ("word " * 60, " - " + "word " * 38 + "word…"),
+        ("足" * 300, " - " + "足" * 199 + "…"),  # (no space to cut at)
+        ("see " + "x" * 300, " - see " + "x" * 195 + "…"),  # (nor one that keeps its most)
+        (None, ""),
+    ],
+)
+def test_a_long_why_is_cut_between_two_words(said, shown):
+    assert chat_candidates._why(said) == shown

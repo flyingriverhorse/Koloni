@@ -45,7 +45,7 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.teams.roles import shown_name
+from app.teams.roles import shown_name, title_of
 from app.teams.team import quoted
 from app.workspace import Workspace, WorkspaceError, project_files, views
 
@@ -551,7 +551,7 @@ def shown(record, who: str | None, state: State, elsewhere: str | None = None) -
         else (
             AUTO_BY.format(model=quoted(summariser(record.noted_by)))
             if record.origin == "auto"
-            else f"noted by the agent {quoted(shown_name(who))}"
+            else f"noted by the agent {quoted(title_of(who))}"
             if who
             else "noted by an agent"
         )
@@ -1585,7 +1585,7 @@ def exported(session: Session, project: Project) -> str:
             else (
                 AUTO_BY.format(model=plain_markdown(summariser(fact.noted_by)))
                 if fact.origin == "auto"
-                else f"noted by the agent {plain_markdown(shown_name(name))}"
+                else f"noted by the agent {plain_markdown(title_of(name))}"
                 if name
                 else "noted by an agent"
             )

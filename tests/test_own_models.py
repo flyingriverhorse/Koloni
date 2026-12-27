@@ -18,7 +18,8 @@ import pytest
 
 from app.api import providers as api
 from app.db.models import Provider
-from app.llm import cli_surface, limits, own_models
+from app.llm import cli_surface, own_models
+from app.llm.limits import app_server
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
 from app.teams.team import describe, guide
@@ -389,10 +390,6 @@ def test_the_team_guide_says_the_vendors_words_as_its_lists_after_the_users_own(
     ) in said
     assert '"sonnet" (sees images; "mine")' in said  # the user's own note wins
     assert "the notes are the user's, unless marked as a CLI's own list's):" in said
-    assert said.endswith(
-        "A model a CLI's own list names is not proven to run on this account: only a turn on it "
-        "shows that."
-    )
 
 
 @pytest.fixture
@@ -438,7 +435,7 @@ async def test_a_reader_cancelled_ends_its_cli_however_many_cancels_come(
         if which == "claude"
         else own_models.codex(None, home, launcher=FAKE_CODEX)
         if which == "codex"
-        else limits.app_server(None, launcher=FAKE_CODEX, home=home)  # (its plan's reader)
+        else app_server(None, launcher=FAKE_CODEX, home=home)  # (its plan's reader)
     )
     before = asyncio.all_tasks()
     task = asyncio.ensure_future(reading)

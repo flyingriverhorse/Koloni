@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.model_gate import for_agent
 from app.api import knowledge_page
-from app.api.deps import get_session, require_own_origin
+from app.api.deps import Seen, check_seen, get_session, require_own_origin
 from app.api.providers import apply_choice
 from app.db.models import (
     Agent,
@@ -69,9 +69,8 @@ from app.teams.team import (
 
 router = APIRouter(prefix="/api/roles", tags=["roles"])
 
-# (A reasoning level is one too: a higher one costs more, and is the user's to give. So is
-# a window: a larger one than the model's is refused by its server.)
-LIMITS = ("max_tokens", "effort", "max_effort", "context_window")
+# (A reasoning level is one too: a higher one costs more, and is the user's to give.)
+LIMITS = ("max_tokens", "effort", "max_effort")
 
 
 def clean_name(name: str, keep: str = "") -> str:
@@ -352,8 +351,11 @@ def jobs(role_id: str, session: Session = Depends(get_session)):
                 provider_name=agent.provider_name,
                 model_id=agent.model_id,
                 tier=agent.tier,
+                chosen=agent.chosen,
                 chosen_why=agent.chosen_why,
+                effort=agent.effort,
                 task=agent.task,
+                job=agent.job,
                 created_at=agent.created_at,
             )
             for agent, cid, title in rows
@@ -595,12 +597,17 @@ def apply_skills(session: Session, request: Request, role: Role, body: RolePatch
 # the app's address (the whole route, every field).
 @router.patch("/{role_id}", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
 def patch_role(
-    role_id: str, body: RolePatch, request: Request, session: Session = Depends(get_session)
+    role_id: str,
+    body: RolePatch,
+    request: Request,
+    seen: Seen = None,
+    session: Session = Depends(get_session),
 ):
     """Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
     and skills. Every field is the user's to change, from the app's own page. 422 for anything
-    refused; 409 for a name already taken."""
+    refused; 409 for a name already taken, or a role changed since `updated_at`."""
     role = _role(session, role_id)
+    check_seen(role, seen)
     if body.name is not None and clean_name(body.name, role.name) != role.name:
         if role.builtin:
             raise HTTPException(422, "built-in roles keep their name")
@@ -622,7 +629,6 @@ def patch_role(
     apply_mcp(session, request, role, body)
     apply_skills(session, request, role, body)
     apply_limits(session, request, role, body)
-    role.updated_at = now()
     session.commit()
     return role
 
@@ -640,10 +646,14 @@ def delete_role(role_id: str, request: Request, session: Session = Depends(get_s
 
 
 @router.post("/{role_id}/reset", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
-def reset_role(role_id: str, request: Request, session: Session = Depends(get_session)):
+def reset_role(
+    role_id: str, request: Request, seen: Seen = None, session: Session = Depends(get_session)
+):
     """Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-    limits, MCP server or skill of the user's; 409 for any other role."""
+    limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+    `updated_at`."""
     role = _role(session, role_id)
+    check_seen(role, seen)
     spec = BUILTIN_ROLES.get(roles.builtin_name(role))
     if not role.builtin or spec is None:
         raise HTTPException(409, "only built-in roles can be reset")
@@ -656,11 +666,10 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest
     role.pick_from, role.max_tokens = None, None
-    role.effort, role.max_effort, role.context_window = None, None, None
+    role.effort, role.max_effort = None, None
     role.mcp = []  # as it came: with no server of the user's
     role.skills = []  # nor any skill (built-in roles come with none)
     role.inside_cli = False
-    role.updated_at = now()
     session.commit()
     return role
 

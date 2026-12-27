@@ -5,11 +5,13 @@ Where KOLONİ keeps its files, so that you can back them up, look into them or d
 ## KOLONİ's own data: `runtime/`
 
 It is in KOLONİ's folder, or wherever `KOLONI_RUNTIME_ROOT` says. Git ignores it. Keep it private: the database holds
-your API keys in plain text.
+your API keys in plain text, and `page/` the key to KOLONİ's page.
 
 | Path | What it holds |
 |---|---|
 | `data/koloni.db` | The database: chats, agents, providers and their keys, memory, usage, settings. |
+| `data/models.md` | What the web says of your models, from **Research my models**, and what you wrote in it ([more](../models/providers.md#research)). |
+| `data/models-before.md` | That file as it was before the last research, for its **Undo**. |
 | `data/backups/` | Copies of the database: before an upgrade and by the update script (the last five), and at the first start of a day (`daily-…`, the last three). |
 | `logs/koloni.log` | The log. It rotates at 10 MB and keeps five old files. |
 | `attachments/` | Files you attached to messages, per chat. |
@@ -17,10 +19,11 @@ your API keys in plain text.
 | `copies/` | Sub-agents' working copies ([below](#outside-runtime)). |
 | `cli-homes/` | The CLIs' sign-ins and sessions that are KOLONİ's own ([below](#the-clis-sessions)). |
 | `server-homes/` | Empty settings folders for Claude Code and Codex on a model server of your own, with none of your sign-in. They are not removed. |
-| `agy-home/` | agy's home for one run, removed after it and at each start. |
+| `agy-home/` | agy's home for one run that keeps no session, removed after it and at each start. |
 | `voice/` | What you downloaded for [Voice](../use/voice.md): the speech models, the graphics card's part, and your choice at **Written down by**. No sound, and no word you said. |
 | `models_dev.json` | The model catalogue, once updated. |
 | `local-server.json` | The **Server** tab's settings, with the server's key if you gave it one. |
+| `page/koloni.key` | The key in KOLONİ's link ([what it is](../security/model.md#the-page-key)). Deleted, KOLONİ makes a new one at its next start. |
 | `before-restore/` | Your data as it was before a restore. KOLONİ never removes it. |
 
 ### The CLIs' sessions
@@ -32,6 +35,7 @@ goes on in it ([Topics](../memory.md#topics)).
 |---|---|
 | `<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**, with its login, its settings and its sessions. It goes with the provider. |
 | `copilot-sessions/<id>/` | The home of one GitHub Copilot session. |
+| `agy-sessions/<id>/` | The home of one agy session. Between two answers it holds agy's conversation: its messages, its notes and pictures, its list of conversations and an installation number. KOLONİ's keys and settings are written anew for each run. |
 | `claude-sessions/<id>/` | The empty folder in which Claude Code, run as **One session per agent**, is started. Claude Code finds a session only from the folder it began in. |
 
 KOLONİ removes a session once no answer will go on in it: when an answer starts a new one instead, when another topic
@@ -54,7 +58,8 @@ there ([Data and privacy](../security/privacy.md#your-own-cli-history)).
 - **MCP servers** start in `%LOCALAPPDATA%\KOLONI\mcp` on Windows, `~/Library/Caches/KOLONI/mcp` on macOS,
   `~/.cache/KOLONI/mcp` on Linux.
 - **The system's temp folder** holds a CLI run's settings, pictures and the key to KOLONİ's tools (`koloni-cli-…`), and
-  what KOLONİ's own short questions to a CLI need (`koloni-limits-…`). They are removed when the run ends.
+  what KOLONİ's own short questions to a CLI need (`koloni-limits-…`). The temporary files of a Codex that may not
+  write in the project are there too (`koloni_reads_…`). They are removed when the run ends.
 - **GitHub Copilot CLI** never uses your own `~/.copilot`. On GitHub's plan it signs in with the token you gave the
   provider, else with your own `gh` login.
 
@@ -65,7 +70,7 @@ project's own `.gitignore`. Files you save from a message go to `docs/attachment
 
 ## What an export holds
 
-**Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json` and `local-server.json`; the keys
+**Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json`, `models.md` and `local-server.json`; the keys
 KOLONİ stores in its settings only if you tick them in. A key ever written in a chat, an attached file, an agent's output
 or a command is in it either way. It does not hold your projects and their `.koloni/`, working copies, logs, CLI sign-ins,
-`voice/` or the database's backups. See [Backup and update](../backup-and-update.md).
+`voice/`, the page's key or the database's backups. See [Backup and update](../backup-and-update.md).

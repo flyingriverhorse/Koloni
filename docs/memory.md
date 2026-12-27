@@ -194,8 +194,9 @@ A wish goes to your preferences or the project's wishes only, not among the lear
 same words, it is not kept twice and no card asks you.
 
 To be asked first, set **New preferences from your words** to **Ask me first** (Settings › How agents
-work, under More). Then a card shows the line, with **This
-project**, **Every project** and **Not now**.
+work, under Rarely needed). Then a card shows the line, with **This
+project**, **Every project** and **Not now**. What you say of a model is not a preference: it goes into that
+[model's note](models/tiers.md#how-the-orchestrator-chooses) at once, with **Undo**.
 
 !!! warning "A wish kept by itself does not count for a judge"
     Agents follow it like your preferences. Words you only pasted or quoted reach them marked as not confirmed by you. Where a wish could let a command run or speak for you,
@@ -247,7 +248,7 @@ work.
 a short history, which costs less and does not mislead it. Go on in the topic when the message builds on what was just
 done.
 
-A line in the chat shows where the topic changes. Rename a topic with the pencil in **Recent** (top bar).
+A line in the chat shows where the topic changes. Rename a topic with the pencil in **Recent**, over the canvas.
 
 [![Who remembers what: one chat's two topics with the line New topic draws between them, and where earlier messages are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Copilot, Claude Code and Codex, run Native or as one session per agent, resuming their session from the topic's last answer](diagrams/topics.svg)](diagrams/topics.svg)
 
@@ -256,10 +257,10 @@ A line in the chat shows where the topic changes. Rename a topic with the pencil
 - **The Orchestrator** gets its own topic's messages. Of the chat's other topics it gets only the names, the last 20.
 - **A sub-agent** sees only its own work. The Orchestrator can go on with an agent of an earlier answer, but never with one of
   another topic.
-- **Claude Code, Codex and Copilot**, run **Native** or as **One session per agent**, go on in their own session and are
+- **Claude Code, Codex, Copilot and agy**, run **Native** or as **One session per agent**, go on in their own session and are
   sent only what is new. Another model, folder, permission level or setup starts a new session.
-- **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past **Summarise a
-  long context at (%)** of the window, 75 by default. This holds for agy, for a CLI run **One run per model step**, and
+- **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past
+  **Summarise a long context at** of the window, 75 by default. This holds for a CLI run **One run per model step**, and
   for Claude Code or Codex on a model server of your own.
 
 !!! warning "A long session loses details"

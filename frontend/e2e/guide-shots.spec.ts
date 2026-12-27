@@ -14,6 +14,7 @@ import {
   gitOf,
   level,
   openFreshConversation,
+  openProvider,
   projectPage,
   putAppBack,
   rail,
@@ -23,6 +24,7 @@ import {
   story,
   todo,
   voiceModels,
+  waitingCard,
 } from './helpers'
 import { APP_URL, CLAUDE_PLAN, E2E_ROOT, MODEL_NAME, PYTHON, REPO_ROOT } from './paths.mjs'
 
@@ -191,6 +193,17 @@ test('the main screen and the agent window', async ({ page }) => {
   await picture(page, 'agent-window')
 })
 
+test('the Agents page: the cells in their frames, the Reviewer read beside them', async ({ page }) => {
+  await openChat(page) // (the Reviewer worked in the test before this one)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await rail(page, 'Agents').click()
+  await page.getByRole('button', { name: /^Reviewer, on\./ }).click()
+  const panel = page.getByRole('complementary', { name: 'Role Reviewer' })
+  await expect(panel.getByRole('button', { name: /^Read files/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Reviewer, on\./ })).toHaveAccessibleName(/last on /)
+  await picture(page, 'agents-page')
+})
+
 /** What a set-up machine has beside Local, while `then` runs: Claude Code and Codex on their stand-ins, with what each
  *  says of its plan, and an API key; a tier for each model. */
 async function withProviders(page: Page, then: () => Promise<void>) {
@@ -251,26 +264,28 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await withProviders(page, async () => {
     await page.reload()
     await rail(page, 'Models').click()
-    await expect(page.getByRole('button', { name: /^Claude Code/ })).toContainText('42% left this week')
-    await expect(page.getByRole('button', { name: /^Codex/ })).toContainText('93% left this week')
-    await expect(page.getByRole('region', { name: 'Fast' }).getByRole('listitem')).toHaveCount(3)
-    await expect(page.getByRole('button', { name: '⑂ main' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 700 })
+    await expect(page.getByRole('button', { name: /^Limits of Claude Code: 42% left this week/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Limits of Codex: 93% left this week/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Left on your plans: / })).toBeVisible()
+    // (Your word on two of them, as a user writes it.)
+    for (const [name, word] of [
+      ['haiku', 'Only small things.'],
+      ['gpt-6.2-astra', 'Give it the big coding jobs.'],
+    ]) {
+      await page.getByRole('button', { name, exact: true }).click()
+      await page.getByLabel(`Your word on ${name}`).fill(word)
+      await page.getByLabel(`Your word on ${name}`).blur()
+      await expect(page.getByRole('listitem').filter({ hasText: `You: ${word}` })).toBeVisible()
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await picture(page, 'models')
-    // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
-    // beside it, when you're away; More's rows - 0.2.1: no row of what it does with a risky command, which is refused,
-    // nor of disposable deletes, which went.)
+    // (At When you’re asked - every project's since 0.1.11: Full auto's judge, its model, when you do not answer, and
+    // the picture of what they do.)
     const settings = await appSettings(page, 'When you’re asked')
-    await expect(settings.getByRole('checkbox', { name: /^Full auto’s judge/ })).toBeChecked()
+    await expect(settings.getByRole('switch', { name: 'A judge looks at commands' })).toBeChecked()
     await expect(settings.getByLabel('Judge model', { exact: true })).toBeEnabled()
-    // (0.2.0: Check what I said first's box is gone)
-    await expect(settings.getByRole('checkbox', { name: /^It also lets a delete or a push run/ })).toHaveCount(0)
-    await expect(settings.locator('.set-said')).toContainText('a small model looks at each command')
-    // (More open: its first row, the longest a command may take.)
-    const folded = settings.getByRole('button', { name: /^More ·/ })
-    if ((await folded.getAttribute('aria-expanded')) === 'false') await folded.click()
-    await expect(settings.getByLabel('Longest command (minutes)')).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 830 }) // (the page's foot whole)
+    await expect(settings.getByRole('button', { name: /^Rarely needed/ })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 900 }) // (the page's foot whole)
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
@@ -290,21 +305,15 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
   await withProviders(page, async () => {
     await page.reload()
     await rail(page, 'Models').click()
-    const open = async (name: string, tab: string) => {
-      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-      const dialog = page.getByRole('dialog', { name })
-      await dialog.getByRole('tab', { name: tab }).click()
-      return dialog
-    }
-    const codex = await open('Codex', 'Limits')
+    const codex = await openProvider(page, 'Codex', 'Limits')
     await codex.getByLabel('Step down a tier at … % of the plan').fill('80')
     await codex.getByRole('button', { name: 'Save limits' }).click()
     await expect(codex.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
     await cropped(page, 'cli-limits', [codex], -12) // (inside its round corners)
-    await page.keyboard.press('Escape')
 
-    const claude = await open('Claude Code', 'Connection')
+    const claude = await openProvider(page, 'Claude Code', 'Connection')
     await expect(claude.getByRole('group', { name: 'What each way does' })).toBeVisible()
+    await claude.locator('#provider-ways').scrollIntoViewIfNeeded()
     await cropped(
       page,
       'cli-how-it-runs',
@@ -315,12 +324,11 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
       ],
       6,
     )
-    await page.keyboard.press('Escape')
 
     const plan = readFileSync(CLAUDE_PLAN, 'utf8')
     writeFileSync(CLAUDE_PLAN, JSON.stringify({ ...JSON.parse(plan), signed_out: true }))
     try {
-      const setup = (await open('Claude Code', 'Connection')).getByRole('region', { name: 'Setup' })
+      const setup = (await openProvider(page, 'Claude Code', 'Connection')).getByRole('region', { name: 'Setup' })
       await setup
         .getByRole('button', { name: 'Check again' })
         .or(setup.getByRole('button', { name: /Ready/ }))
@@ -341,7 +349,8 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
 test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
   await openChat(page)
   const half = await todo(page)
-  const box = half.getByRole('form', { name: 'Your rough note' })
+  await half.getByRole('button', { name: 'A rough note' }).click()
+  const box = half.getByRole('form', { name: 'A rough note' })
   await box.getByLabel('Your rough note').fill('the login page breaks on mobile, and we need a password reset')
   await box.getByRole('button', { name: 'Split into tasks', exact: true }).click()
   const drafts = page.getByRole('region', { name: 'Drafted tasks' })
@@ -385,13 +394,13 @@ test('the To-do tree', async ({ page }) => {
     await page.request.patch(`/api/stories/${login}`, { headers: OWN, data: { closed: true } })
     await page.request.patch(`/api/backlog/${mail}`, { headers: OWN, data: { status: 'doing' } })
     const half = await todo(page)
-    await expect(half.getByRole('button', { name: 'Password reset: 0 of 2 done' })).toContainText('doing')
+    await expect(half.getByRole('listitem', { name: 'Send the reset mail' })).toContainText('doing')
+    // (Every story, the closed one too.)
+    await half.getByRole('button', { name: /^All / }).click()
     await expect(half.getByRole('button', { name: 'Login works on mobile: 2 of 2 done' })).toBeVisible()
-    // (0.1.10: Work's To-do tab - the stories' cards, the rough note and what the cells mean.)
-    await page.setViewportSize({ width: 1280, height: 1040 })
+    await page.setViewportSize({ width: 1280, height: 800 })
     await picture(page, 'ready-todo')
-    await page.setViewportSize({ width: 1280, height: 752 }) // (under the last card)
-    // (A story opened: its panel over To-do - its facts, its notebook, its tasks.)
+    // (A story opened: beside the list, its facts, its tasks, its notebook.)
     await story(page, 'Password reset')
     await picture(page, 'todo-tree')
   } finally {
@@ -466,7 +475,7 @@ test('Stop on a running command’s row', async ({ page }) => {
   }
 })
 
-test('the Project page, opened by ⚙ beside the folder button', async ({ page }) => {
+test('the Project page, opened from the project’s tab', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 780 }) // (its last parts, from a heading on)
   await openChat(page)
   const form = await projectPage(page)
@@ -727,16 +736,18 @@ test('Work › Decided for you: a decision the Orchestrator noted, with OK and C
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   const row = decided.getByRole('listitem').filter({ hasText: 'Use SQLite for the cart' })
   await expect(row).toContainText('Decided: Use SQLite for the cart', { timeout: 20_000 })
-  await expect(row.locator('.decision-who')).toHaveText('Orchestrator')
+  await expect(row).toContainText('Orchestrator')
+  // (Opened: its reason, its chat, Change.)
+  await row.getByRole('button', { expanded: false }).click()
   await expect(row.getByRole('button', { name: 'Change' })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 540 })
   await picture(page, 'ready-decided')
   // (Seen: the top bar's "decided" is not in the pictures after this one.)
-  await row.getByRole('button', { name: 'OK' }).click()
-  await expect(row.getByRole('button', { name: 'OK' })).toHaveCount(0)
+  await row.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(row.getByRole('button', { name: 'OK', exact: true })).toHaveCount(0)
 })
 
-test('the Tools page: its cells, a server watched, one trusted and one whose trust a reading took back; KOLONİ’s tools; skills', async ({
+test('the Tools page: its servers - one watched, one trusted, one turned off, one not started, one whose trust a reading took back; KOLONİ’s tools; skills', async ({
   page,
   request,
 }) => {
@@ -798,6 +809,16 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
   expect((await trust(postgresId, { query: 'free', list_tables: 'free', describe: 'ask', vacuum: 'off' })).ok()).toBe(
     true,
   )
+  // One turned off, and one only added: nothing of it started.
+  const wiki = await serve('wiki', [tool('search', 'Searches the wiki')])
+  expect(
+    (await request.patch(`/api/mcp-servers/${wiki}`, { headers: OWN, data: { enabled: false, trusted: true } })).ok(),
+  ).toBe(true)
+  const context7 = await request.post('/api/mcp-servers', {
+    headers: OWN,
+    data: { name: 'context7', command: ['npx', '-y', '@upstash/context7-mcp@4.9.19'] },
+  })
+  ids.push(wiki, (await context7.json()).id)
   // Two skills, uploaded (a folder's path would name this machine's folders).
   const upload = (name: string, line: string, text: string) =>
     request.post('/api/skills', {
@@ -836,34 +857,36 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
       }),
     )
     await rail(page, 'Tools').click()
-    const head = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
-    await expect(head('browser-tools')).toHaveAttribute('aria-expanded', 'true')
-    await page.getByRole('button', { name: 'Read its tools' }).click()
-    await expect(head('browser-tools')).toContainText('trust taken back')
-    // every card closed: their heads, their cells and their trust
+    const head = (name: string) => page.getByRole('button', { name: new RegExp(`^${name} `) })
     await head('browser-tools').click()
+    await page.getByRole('button', { name: 'Read its tools' }).click()
+    await expect(head('browser-tools')).toContainText('Changed: look again')
     await page.getByRole('button', { name: 'See the difference' }).click()
     await expect(page.getByText(/^New: evaluate\./)).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Servers 2 watching' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 650 })
+    await page.setViewportSize({ width: 1280, height: 700 })
     await picture(page, 'tools-servers')
-    // the trusted one open: its tools, each with its three marks
+    // the trusted one's panel: its tools, each with its three marks
     await head('postgres').click()
-    const postgres = page.getByRole('listitem').filter({ has: head('postgres') })
-    await expect(postgres.getByRole('table', { name: 'Tools of postgres' })).toBeVisible()
+    await page.getByRole('button', { name: 'Choose which tools' }).click()
+    await expect(page.getByRole('table', { name: 'Tools of postgres' })).toBeVisible()
     // (Taller than the window: a window it fits in, so that the page's own scroll box does not cut it.)
     await page.setViewportSize({ width: 1280, height: 1400 })
-    await picture(postgres, 'tools-server-open')
+    await picture(page.locator('#tools-panel-servers .open-panel'), 'tools-server-open')
     await page.setViewportSize({ width: 1280, height: 800 })
 
     await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
     await expect(page.getByRole('region', { name: 'KOLONİ’s tools' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 1576 })
+    const scene = page.getByRole('tab', { name: /^Look things up/ })
+    await scene.click()
+    await scene.evaluate(it => Promise.all(it.getAnimations({ subtree: true }).map(one => one.finished)).then(() => {}))
+    await page.setViewportSize({ width: 1280, height: 930 })
     await picture(page, 'tools-koloni')
 
     await page.getByRole('tab', { name: /^Skills/ }).click()
-    await expect(page.getByRole('button', { name: /^systematic-debugging/ })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 512 })
+    await page.getByRole('button', { name: /^Release notes/ }).click()
+    await expect(page.getByRole('region', { name: /^Writes a CHANGELOG entry/ })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 890 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
@@ -892,16 +915,12 @@ test.describe('the guide’s videos', () => {
       await beat(shown, 500)
       // (the line under the box: what waits elsewhere, and the way to Work)
       await shown.locator('.composer-waits').click()
-      const waits = shown.getByRole('region', { name: 'Waits for you' })
-      const row = waits.getByRole('group', { name: /the front page/ })
-      await expect(row).toBeVisible()
+      const newsletter = await waitingCard(shown, /the newsletter/)
       await poster()
       await beat(shown)
-      await waits
-        .getByRole('group', { name: /the newsletter/ })
-        .getByRole('button', { name: 'hello' })
-        .click()
-      await expect(waits.getByRole('group', { name: /the newsletter/ })).toHaveCount(0, { timeout: 15_000 })
+      await newsletter.getByRole('button', { name: 'hello' }).click()
+      await expect(newsletter).toHaveCount(0, { timeout: 15_000 })
+      const row = await waitingCard(shown, /the front page/)
       await beat(shown)
       await row.getByRole('button', { name: 'Open chat' }).click()
       // (the question's card is under the messages, not among them)
@@ -994,8 +1013,9 @@ test('Tools › KOLONİ’s tools: the group Computer', async ({ page }) => {
   await openChat(page)
   await rail(page, 'Tools').click()
   await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
-  await page.setViewportSize({ width: 1280, height: 1520 })
-  const group = page.locator('.tools-group').filter({ hasText: 'Where it works' })
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.getByRole('tab', { name: /^Use this computer/ }).click()
+  const group = page.locator('.open-panel').filter({ hasText: 'Where it works' })
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(1)
   await picture(group, 'tools-computer')
 })
@@ -1091,7 +1111,7 @@ test('the line of GitHub’s checks KOLONİ watches', async ({ page }) => {
   }
 })
 
-test('Source Control: a staged file’s diff beside the bar, the Graph in lanes', async ({ page }) => {
+test('Source control: the full page on a ticked file’s lines', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1580, height: 780 })
   const own = await newShop(page.request, { 'README.md': '# Tea shop\n' })
@@ -1123,25 +1143,18 @@ test('Source Control: a staged file’s diff beside the bar, the Graph in lanes'
     await openFreshConversation(page, { root: own.root })
     await say(page, 'Review the cart: is the total right?', 'Shall I have a Coder fix that?')
     const READ = { timeout: 15_000 }
-    const opener = page.getByRole('navigation', { name: 'Side bars' }).getByRole('button', { name: /^Source Control/ })
+    const opener = page.getByRole('button', { name: /^Changes: Source Control/ })
     await expect(opener).toBeVisible(READ)
     if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
-    const bar = page.getByRole('complementary', { name: 'Source control' })
-    const staged = bar.getByRole('region', { name: 'Staged changes' })
-    await expect(staged.getByRole('listitem')).toHaveCount(2, READ)
-    await expect(bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')).toHaveCount(5, READ)
-    // (the canvas out from behind the Workspace's window, which leaves a strip of it at each side)
-    await page.mouse.move(492, 650)
-    await page.mouse.down()
-    await page.mouse.move(492, 60, { steps: 5 })
-    await page.mouse.up()
-    await staged.getByRole('button', { name: 'cart.py', exact: true }).click()
-    const workspace = page.getByRole('region', { name: 'Workspace' })
-    await expect(workspace.locator('.changes-body')).toContainText('TEN', READ)
-    await bar.getByRole('textbox', { name: 'Commit message' }).fill('Add discount codes to the cart')
+    const small = page.getByRole('complementary', { name: 'Source control' })
+    await small.getByRole('textbox', { name: 'Commit message' }).fill('Add discount codes to the cart')
+    await small.getByRole('button', { name: 'cart.py', exact: true }).click(READ)
+    const full = page.getByRole('region', { name: 'Source control', exact: true })
+    await expect(full.getByRole('region', { name: 'cart.py', exact: true })).toContainText('TEN', READ)
     await page.mouse.move(2, 2)
     await settled(page)
     await picture(page, 'source-control')
+    await full.getByRole('button', { name: 'Back to the chat' }).click()
     await opener.click()
   } finally {
     await own.drop()

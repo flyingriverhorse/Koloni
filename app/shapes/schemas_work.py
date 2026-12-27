@@ -77,3 +77,17 @@ class WorkOut(BaseModel):
     waiting_more: int  # (of those that still stand, how many are not in `finished`)
     # How many pieces of work went into the project since the moment asked; None: none was asked.
     landed: int | None
+
+
+class McpInUseOut(BaseModel):
+    """An MCP server with a call open right now, and the agents that made one."""
+
+    server_id: str
+    agents: list[str]
+
+
+class McpLastUseOut(BaseModel):
+    """The last call of an MCP server's tools on record."""
+
+    agent: str
+    at: datetime

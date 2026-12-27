@@ -649,13 +649,24 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + 440
         + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(OWN_TESTS) + 2)
         + len(REMEMBER_PROMPT)
-        + 800  # (0.2.3: the filler grew two phrases; 640 to 960 pass, however long the folder is)
+        # (0.2.3: the filler grew two phrases, and each link names the Orchestrator, no longer the
+        # shorter "Lead": 810 to 1220 pass, however long the folder is)
+        + 1000
         # (0.2.0: every writer is told OWN_TESTS, 89 characters longer than 0.1.13's NEAR_TESTS: the
         # chain then fit whole, so the filler grew a phrase and the budget with it - measured)
         + 291
+        # (0.2.3: the list of models, 155 characters here, stands in the instructions, no longer in
+        # spawn_agent's description, which is not counted: 200 to 420 pass)
+        + 2 * 155
+        # (0.2.3: a fact the user asks to have kept in mind is, by remember: 90 to 150 pass)
+        + 117
+        # (0.2.3: what holds only today is said with two examples, and when an agent pays in words,
+        # no longer in a count; a word that cannot be placed is looked for in the project: the filler
+        # grew two phrases, the budget with it: 1300 to 1450 pass and more)
+        + 1370
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
-    filler = " lorem ipsum dolor sit amet" * 17
+    filler = " lorem ipsum dolor sit amet" * 19
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": f"TASK-1 start{filler}"}, "s1")),
         text("ok"),

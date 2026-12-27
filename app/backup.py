@@ -42,7 +42,7 @@ MANIFEST = "manifest.json"
 DB = "data/koloni.db"
 # What of the runtime folder is the user's: folders, then single files.
 FOLDERS = ("skills", "attachments")
-FILES = ("models_dev.json", "local-server.json")
+FILES = ("models_dev.json", "local-server.json", "data/models.md")
 # Where a restore waits for the next start, is while it is applied (`-<time>`), and where
 # the data it replaced is kept (`before-restore/<time>`).
 STAGED, PART, APPLYING = "restore", "restore.part", "restore.applying"
@@ -176,11 +176,13 @@ def export(runtime_root: Path, db_path: Path, out: Path, secrets: bool) -> dict:
             for name in FILES:
                 if not (runtime_root / name).is_file():
                     continue
-                text = (runtime_root / name).read_text("utf-8")
+                # (As they are: the user may have saved one of them in another encoding.)
+                data = (runtime_root / name).read_bytes()
                 if name == "local-server.json" and not secrets:
-                    text, masked = _server_without_key(text)
+                    text, masked = _server_without_key(data.decode("utf-8"))
+                    data = text.encode("utf-8")
                     need += ["the local model server's key"] if masked else []
-                archive.writestr(name, text)
+                archive.writestr(name, data)
                 parts.append(name)
             manifest = {
                 "koloni": version(),

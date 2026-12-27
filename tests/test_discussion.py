@@ -6,6 +6,7 @@ import sqlite3
 import threading
 from types import SimpleNamespace
 
+import pytest
 from alembic import command
 
 from app.config import load_settings
@@ -124,7 +125,7 @@ def test_three_agents_talk_in_rounds_and_each_sees_what_was_said(
     # each speaker was given the topic and everything said before it, and only reading tools
     first = prompt_of(model.calls_of["Coder"][1])
     assert "How should we fix the greeting?" in first and "(nothing yet)" in first
-    assert "Reviewer, Lead" in first  # who it is talking with
+    assert "Reviewer, Orchestrator" in first  # who it is talking with
     second = prompt_of(model.calls_of["Reviewer"][1])
     assert "Coder: Change the string." in second and "It is your turn" in second
     third = prompt_of(model.calls_of["Lead"][2])
@@ -144,7 +145,10 @@ def test_three_agents_talk_in_rounds_and_each_sees_what_was_said(
     # the one who opened it gets the whole of it back, and goes on with its work
     back = [m for m in model.calls_of["Lead"][-1] if m["role"] == "tool"][-1]["content"]
     assert back.startswith("The discussion ended: nobody had anything to add.")
-    assert "Round 1\nCoder: Change the string." in back and "Lead: I say: keep it short." in back
+    assert (
+        "Round 1\nCoder: Change the string." in back
+        and "Orchestrator: I say: keep it short." in back
+    )
     assert set(statuses(snap).values()) == {"completed"}
     assert snap["runs"][0]["status"] == "completed"
 
@@ -183,9 +187,9 @@ def test_what_was_said_stays_out_of_the_chat_and_in_each_members_memory(
     roles = [m["role"] for m in later]
     assert roles == ["system", "user", "assistant", "user", "user"]
     assert later[3]["content"].startswith(
-        'Message from Lead (the agent you work for):\n\nThe discussion "Tabs or spaces?" ended'
+        'Message from Orchestrator (the agent you work for):\n\nThe discussion "Tabs or spaces?" ended'
     )
-    assert "Coder: Tabs.\n\nReviewer: Spaces.\n\nLead: Spaces." in later[3]["content"]
+    assert "Coder: Tabs.\n\nReviewer: Spaces.\n\nOrchestrator: Spaces." in later[3]["content"]
     assert later[4]["content"].endswith("Go on then.")
     # the Lead's own speech is not replayed to it as something it said in the chat
     last = model.calls_of["Lead"][-1]
@@ -219,6 +223,29 @@ def test_a_role_name_opens_a_new_agent_for_the_discussion(make_client, wait_run,
         ("Researcher", "It prints hi."),
         ("Lead", "Fine by me."),
     ]
+
+
+def test_a_role_of_the_users_own_named_orchestrator_is_the_one_invited(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [discuss("Fine?", ["Orchestrator"], rounds=1), text("Yes."), text("done")],
+            "Orchestrator": [text("Mine says so.")],
+        }
+    )
+    made = client.post("/api/roles", json={"name": "Orchestrator", "tools": ["read_file"]})
+    assert made.status_code == 201, made.text
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert ("Orchestrator", "Mine says so.") in [p[1:3] for p in said(snap)]
+
+
+def test_one_that_cannot_join_is_named_by_its_title(make_client):
+    client, _model = make_client([])
+    ctx, lead = SimpleNamespace(agent_id="c"), SimpleNamespace(agent_id="l", name="Lead")
+    with pytest.raises(ToolError, match="^Orchestrator cannot join now"):
+        client.app.state.runner._discuss_joins(ctx, lead, {"l": "running"})
 
 
 # --- nobody changes anything while talking ------------------------------------------
@@ -266,7 +293,7 @@ def test_bad_invitations_are_tool_errors(make_client, wait_run, project_dir):
                     call("discuss", {"topic": "x", "with": ["Nobody"]}, "a"),
                     call("discuss", {"topic": "x", "with": []}, "b"),
                     call("discuss", {"topic": " ", "with": ["Reviewer"]}, "c"),
-                    call("discuss", {"topic": "x", "with": ["Lead"]}, "d"),
+                    call("discuss", {"topic": "x", "with": ["Orchestrator"]}, "d"),
                     call("discuss", {"topic": "x", "with": ["Reviewer"], "rounds": 21}, "e"),
                 ),
                 text("done"),

@@ -65,12 +65,12 @@
   font-weight: var(--weight-title);
 }
 
-/* The shelf: jars on a plank, their names on the paper under it. */
+/* The shelf: jars on a board, as the skills' (tools.css), each row on its own; the words on the board's edge. */
 .usage-shelf {
   grid-area: shelf;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--shelf) linear-gradient(var(--shelf-far), var(--shelf) 70%);
+  background: var(--shelf-wall);
 }
 
 .usage-shelf-head {
@@ -114,199 +114,117 @@
 }
 
 .usage-stand {
-  position: relative;
-  z-index: 1;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 2px;
-  height: 194px;
-  margin-bottom: -9px;
-}
-
-/* The light a full jar gives: less of it as it empties. */
-.usage-stand::before {
-  position: absolute;
-  inset: -6px -34px -20px;
-  background: radial-gradient(closest-side, var(--honey-glow), transparent);
-  content: '';
-  opacity: var(--full);
-  pointer-events: none;
+  height: 184px;
+  padding: 0 8px;
 }
 
 .usage-stand svg {
-  position: relative;
   flex: none;
-  overflow: visible;
-  transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-
-.usage-jar:hover svg,
-.usage-jar[aria-pressed='true'] svg {
-  transform: translateY(-3px);
 }
 
 .usage-jar-words {
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 35px 10px 15px;
-  background: var(--surface)
-    linear-gradient(var(--plank-lit), var(--plank) 19px, var(--plank-edge) 19px 24px, transparent 24px);
-  color: var(--muted);
+  padding: 20px 10px 14px;
+  background: var(--shelf-edge) linear-gradient(var(--shelf-board) 10px, transparent 0);
+  color: var(--shelf-text);
   font-size: var(--text-note);
   line-height: 1.45;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
 .usage-jar-words b {
-  color: var(--text);
   font-size: var(--text-body);
   font-weight: var(--weight-title);
 }
 
-.usage-jar:hover b {
-  color: var(--accent);
-}
-
-.usage-jar[aria-pressed='true'] .usage-jar-words {
-  box-shadow: inset 0 -3px var(--accent);
+.usage-jar[aria-pressed='true'] b {
+  text-decoration: underline 2px var(--accent-fill);
+  text-underline-offset: 4px;
 }
 
 .usage-hot {
-  color: var(--warn);
   font-weight: 500;
 }
 
-/* A jar: the glass, the honey in it, its lid and its paper label. */
-.jar-colours {
-  position: absolute;
+.usage-hot svg {
+  vertical-align: -2px;
 }
 
-.jar-glass,
-.jar-edge,
-.jar-rim {
-  fill: none;
-  stroke: var(--glass);
-  stroke-width: 2;
-  stroke-linejoin: round;
+/* What a jar of what is left has over a skill's (tools.css): honey at its level, a glass with no level known, the line
+   of a tier lower, and the label's words. */
+.jar-large {
+  width: 110px;
+  overflow: visible;
 }
 
-.jar-glass {
-  fill: rgb(255 255 255 / 7%);
+.jar-small {
+  width: 74px;
+  overflow: visible;
 }
 
-.jar-unread {
-  stroke-width: 1.6;
+.jar-level {
+  fill: var(--honey-8);
+}
+
+.jar-film {
+  fill-opacity: 0.62;
+}
+
+.jar-unread .jar-rim {
+  stroke: var(--muted);
   stroke-dasharray: 5 4;
 }
 
-.jar-edge {
-  stroke-width: 1;
-  stroke-opacity: 0.45;
-}
-
-.jar-rim {
-  stroke-width: 2.4;
-}
-
-.jar-light {
-  fill: none;
-  stroke: #fff;
-  stroke-linecap: round;
-  stroke-opacity: 0.4;
-}
-
-.jar-surface {
-  stroke: #fff3c4;
-  stroke-width: 1.4;
-  stroke-opacity: 0.8;
-}
-
-.jar-bubble {
-  fill: #fff;
-  fill-opacity: 0.3;
-  stroke: #fff2c0;
-  stroke-opacity: 0.75;
-  stroke-width: 0.7;
-}
-
-/* (Dark under a white dash: it is seen on the honey and on the empty glass, in both themes.) */
+/* (Light dashes on a dark line: seen on the honey and on the empty glass, in both themes.) */
 .jar-mark {
-  fill: none;
-  stroke: #fff;
-  stroke-dasharray: 3 3;
-  stroke-width: 1.6;
-  filter: drop-shadow(0 0 1px #2a1c08);
+  stroke: var(--jar-ink);
+  stroke-width: 2.6;
 }
 
-.jar-lid-top {
-  fill: #dcb06a;
-}
-
-.jar-lid-ring {
-  fill: none;
-  stroke: #8a5f2a;
-  stroke-opacity: 0.6;
-}
-
-.jar-label {
-  fill: var(--honey-lid);
+.jar-mark path + path {
+  stroke: var(--jar-paper);
+  stroke-dasharray: 4 4;
 }
 
 .jar-big,
 .jar-word {
-  fill: var(--honey-ink);
+  fill: var(--jar-ink);
   font-weight: var(--weight-title);
   text-anchor: middle;
 }
 
 .jar-word {
-  font-size: 11.5px;
   font-weight: 500;
 }
 
-.jar-stop-light {
-  stop-color: #fff0b0;
+/* The honey runs in to its level once, and its top moves as the pointer is over its button. */
+@media (prefers-reduced-motion: no-preference) {
+  .jar-level {
+    transition: transform 2.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+    animation: jar-fill 2.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+
+  .jar-wave {
+    transition: transform 2.2s ease-in-out;
+  }
+
+  button:hover .jar-wave {
+    transform: translateX(-50px);
+  }
 }
 
-.jar-stop-bright {
-  stop-color: #ffb42a;
-}
-
-.jar-stop-honey {
-  stop-color: #f08c10;
-}
-
-.jar-stop-deep {
-  stop-color: #ba5a07;
-}
-
-.jar-stop-dark {
-  stop-color: #a04a05;
-}
-
-.jar-stop-glow {
-  stop-color: #ffe27a;
-  stop-opacity: 0.85;
-}
-
-.jar-stop-none {
-  stop-color: #ffb42a;
-  stop-opacity: 0;
-}
-
-.jar-stop-wood {
-  stop-color: #b88343;
-}
-
-.jar-stop-wood-light {
-  stop-color: #d8a860;
-}
-
-.jar-stop-wood-dark {
-  stop-color: #65431c;
+@keyframes jar-fill {
+  from {
+    transform: translateY(170px);
+  }
 }
 
 /* What the APIs say: a line each, on the shelf's paper. */
@@ -732,6 +650,7 @@
   }
 
   .usage-stand {
+    padding: 0;
     zoom: 0.8;
   }
 
@@ -743,12 +662,6 @@
 
   .usage-strip {
     gap: 1px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .usage-stand svg {
-    transition: none;
   }
 }
 

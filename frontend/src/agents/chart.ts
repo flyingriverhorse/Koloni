@@ -1,19 +1,6 @@
 import type { DragEvent } from 'react'
-import {
-  type Category,
-  type Colour,
-  type Provider,
-  type Role,
-  type RoleModel,
-  type RolesActivity,
-  TIERS,
-} from '../api/types'
+import { type Category, type Colour, type Provider, type Role, TIERS } from '../api/types'
 import { modelName } from '../shell/modelName'
-
-/** What stands in the way of a role's agent where it runs now, in the server's words (`/roles/models`, B-89). Said before a run. */
-export function cannotOf(row: RoleModel | undefined): string[] {
-  return row?.cannot_run ? [`It would not run there now: ${row.cannot_run}`] : []
-}
 
 /** The palette a category's colour is picked from (schemas.Colour, slice 63b): each theme draws it its own way. */
 export const COLOURS: Colour[] = ['violet', 'amber', 'green', 'blue', 'rose', 'teal', 'brown', 'olive']
@@ -56,6 +43,8 @@ export const draggedRole = (event: DragEvent) => event.dataTransfer.getData('tex
 
 /** What opens a role - its card's button, the Orchestrator's Open: the focus goes back to it as the role is closed. */
 export const openerId = (roleId: string) => `role-open-${roleId}`
+/** The New role button. */
+export const NEW_ROLE = 'agents-new-role'
 
 const isBuiltin = (role: Role, name: string) => role.builtin && role.name === name
 /** The roles drawn under the Lead: all but the Lead itself. */
@@ -77,28 +66,4 @@ export function ruleText(
   if (role.tier) return `Always ${role.tier}`
   const [from, to] = [role.tier_min ?? TIERS[0], role.tier_max ?? TIERS[TIERS.length - 1]]
   return from === to ? `Always ${from}` : `Orchestrator · ${from}–${to}`
-}
-
-/** A card's second line: whose rule it is, where its last agent ran, or that none has. */
-export function lastLine(role: Role, last: RolesActivity['last'][string] | undefined): string {
-  if (role.tier || role.provider_id) return 'your rule'
-  if (!last) return 'Not used yet'
-  const where = last.model_id ? modelName(last.model_id) : (last.provider_name ?? 'model unknown')
-  return `Last: ${where}${last.tier ? `, ${last.tier}` : ''}`
-}
-
-/** What an agent of these tools may do, in plain words; the conversation's permission level says whether it asks. */
-export function mayDo(tools: string[]): string {
-  const has = (...names: string[]) => names.some(name => tools.includes(name))
-  return (
-    [
-      has('read_file', 'list_dir', 'search') && 'read and search',
-      has('write_file', 'edit_file') && 'write files',
-      has('run_command') && 'run commands',
-      has('web_search', 'http_request') && 'search the web',
-      has('spawn_agent') && 'hand work to others',
-    ]
-      .filter(Boolean)
-      .join(' · ') || 'nothing but talk'
-  )
 }

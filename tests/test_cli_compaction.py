@@ -1,7 +1,7 @@
 """KOLONİ compacts a CLI lead whose next turn starts anew, sent the whole history (no session
 kept to go on in: agy, a CLI as a session, Claude Code on the user's own folder, one that fell
 back); one that goes on in its session compacts that itself (`Agent.compacts_itself`). Against
-its role's window, else the catalogue's for its model; and whatever its size after a turn that
+the window the user said of its model, else the catalogue's; and whatever its size after a turn that
 was refused for its size."""
 
 import asyncio
@@ -27,7 +27,7 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_claude_native import FAKE, WRITE, hello, start
 from tests.test_claude_resume import fake  # noqa: F401
-from tests.test_spawn import role_id
+from tests.test_spawn import say_window
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 SUMMARY = "SUMMARY: the greeting was fixed"
@@ -57,15 +57,8 @@ def cli_chat(settings_env, project_dir, wait_run, fake):  # noqa: F811
             "/api/providers",
             json={"name": "CLI", "kind": "claude_cli", "mode": "native"},
         ).json()
-        if window:  # (None: its role sets none, as a new role's)
-            assert (
-                client.patch(
-                    f"/api/roles/{role_id(client, 'Lead')}",
-                    headers=ORIGIN,
-                    json={"context_window": window},
-                ).status_code
-                == 200
-            )
+        if window:  # (None: the user said none)
+            say_window(client, window, provider["id"])
         cid, run_id = start(client, project_dir, provider, "full_auto")
         wait_run(client, cid, run_id, timeout=30)
 
@@ -106,7 +99,7 @@ def cli_chat(settings_env, project_dir, wait_run, fake):  # noqa: F811
 
 def test_a_cli_lead_that_starts_anew_is_compacted_past_the_threshold(cli_chat, fake):  # noqa: F811
     # (Claude Code on the user's own folder: it starts each turn anew.)
-    turn = cli_chat(resumes=False, window=500)  # (its instructions alone fill that)
+    turn = cli_chat(resumes=False, window=1000)  # (its instructions alone fill that)
     assert turn("now the tests", "Tested.")[-1]["compacts_itself"] is False
     # (Summarised after its turn: the next waits for that, and goes on from it.)
     leads = turn("and the docs", "Documented.")
@@ -141,7 +134,7 @@ def catalogued(settings_env, window):
     )
 
 
-def test_with_no_window_on_its_role_it_is_compacted_against_the_catalogues(
+def test_with_no_window_said_of_it_it_is_compacted_against_the_catalogues(
     settings_env, cli_chat, fake
 ):  # noqa: F811
     catalogued(settings_env, 500)  # (its instructions alone fill that)
@@ -153,6 +146,16 @@ def test_with_no_window_on_its_role_it_is_compacted_against_the_catalogues(
     assert SUMMARY in told and "OLDWORD" not in told and "and the docs" in told
     # (Looked up after its turn only: the window on its record is still none of KOLONİ's.)
     assert leads[1]["context_window"] is None
+
+
+def test_the_number_the_user_said_comes_before_the_catalogues(settings_env, cli_chat, fake):  # noqa: F811
+    """Copilot's own way: the catalogue says far more than its session takes."""
+    catalogued(settings_env, 1_050_000)
+    turn = cli_chat(resumes=False, window=1000)
+    turn("now the tests", "Tested.")
+    leads = turn("and the docs", "Documented.")
+    assert leads[1]["summary"] == SUMMARY, leads[1]["summary_note"]
+    assert "OLDWORD" not in fake.stdin()
 
 
 def test_with_no_window_known_anywhere_it_is_not(cli_chat, fake):  # noqa: F811
@@ -427,7 +430,7 @@ def test_below_the_threshold_it_is_not(cli_chat, fake):  # noqa: F811
 
 
 def test_a_cli_lead_that_goes_on_in_its_session_is_not(cli_chat, fake):  # noqa: F811
-    turn = cli_chat(resumes=True, window=500)
+    turn = cli_chat(resumes=True, window=1000)
     leads = turn("now the tests", "Tested.")
     assert "--resume" in fake.starts()[-1]
     assert leads[-1]["compacts_itself"] is True and leads[-1]["summary"] is None

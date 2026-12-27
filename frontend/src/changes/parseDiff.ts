@@ -13,7 +13,8 @@ export function parseDiff(diff: string): DiffLine[] {
   let oldNo = 0
   let newNo = 0
   let inHunk = false
-  for (const raw of diff.split('\n')) {
+  // (The line break it ends with ends its last line: no empty one follows.)
+  for (const raw of diff.replace(/\n$/, '').split('\n')) {
     const header = HUNK.exec(raw)
     if (header) {
       oldNo = Number(header[1])

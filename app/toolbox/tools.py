@@ -9,9 +9,10 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import title_of
-from app.teams.team import CONVERSATION, describe, quoted, tier_range
+from app.teams.roles import DIAGRAM, INSTRUCTIONS_FOR, WRITE, title_of
+from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
+from app.toolbox.arguments import PICK_PROPERTIES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.computer_tools import fn as _fn
@@ -86,9 +87,10 @@ TOOL_SCHEMAS = [
     ),
     _fn(
         "write_file",
-        "Create a file or replace its whole content. A file it replaces keeps its line endings "
-        "(CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes "
-        "first. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: never write there.",
+        "Create a file or replace its whole content. A file that is there already: read all of "
+        "it with read_file in this answer first. It keeps its line endings (CRLF or LF) and its "
+        "BOM: write plain \\n. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: "
+        "never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
     ),
@@ -272,7 +274,7 @@ CREATE_ROLE_SCHEMA = _fn(
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},
-        "instructions": {"type": "string", "description": "How an agent in this role should work."},
+        "instructions": {"type": "string", "description": INSTRUCTIONS_FOR},
         "tools": {
             "type": "array",
             "items": {"type": "string"},
@@ -415,11 +417,15 @@ def plan_question(args: dict) -> tuple[str, list[str]]:
     return question, options
 
 
+# A role whose model, or whose list of models to try first, the user chose.
+CHOSEN_MODEL = " (the user chose its model: name no provider, model or tier)"
+
+
 def tier_rule(role) -> str:
     """What a role's line in spawn_agent says of the tiers it may be given, where that is
     not the whole range: nothing for most roles, so the list stays short."""
-    if role.provider_id:
-        return " (its own model: no tier)"
+    if role.provider_id or role.models:
+        return CHOSEN_MODEL
     if role.tier == CONVERSATION:
         return " (the conversation's model: no tier)"
     if role.tier:
@@ -446,11 +452,18 @@ MESSAGE_FOR = (
 )
 
 
+def _no_files(role) -> str:
+    """What a role's line in spawn_agent says of one with none of the tiles that write files (seen
+    live: a Tester opened to write tests)."""
+    return "" if any(tool in role.tools for tool in (*WRITE, *DIAGRAM)) else " (changes no files)"
+
+
 def spawn_schema(roles, team=()) -> dict:
     """The spawn_agent tool, listing the roles that exist right now - and, when the user lets
     agents choose any, the providers of the team guide."""
     listed = "\n".join(
-        f"- {title_of(role.name)} — {role.description}{tier_rule(role) if team else ''}"
+        f"- {title_of(role.name)} — {role.description}{_no_files(role)}"
+        f"{tier_rule(role) if team else ''}"
         for role in roles
     )
     description = (
@@ -467,35 +480,21 @@ def spawn_schema(roles, team=()) -> dict:
             "description": "What the sub-agent should do, with "
             "everything it needs to know: the goal; what done looks like (a check it can "
             "run, or a question its report must answer); the files or part of the "
-            "project; what it must not touch; the shape of the report you want. First line: the "
-            "job in a few words.",
+            "project; what it must not touch; the shape of the report you want. Say what must come "
+            "out, never which tool to use: its tools may have other names than yours. First line: "
+            "the job in a few words.",
         },
     }
     if team:
-        # With nothing to choose from: no provider, model or tier.
-        description += "\n" + describe(team)
-        properties["provider"] = {
-            "type": "string",
-            "description": "Optional: the name of one of the providers listed above, to "
-            "give the sub-agent that model instead of its role's own.",
-        }
-        properties["model"] = {
-            "type": "string",
-            "description": "Optional: one of the models listed above - of that provider, "
-            "where one is named. Left out, the provider's default model is used.",
-        }
-        properties["why"] = {
-            "type": "string",
-            "description": "With a tier, or a provider or model other than the role's own, "
-            "and with effort: one sentence (at most 300 characters) on why this job needs it. "
-            "The user reads it.",
-        }
+        # With nothing to choose from: no provider, model or tier. (The list of them is in the
+        # instructions, `describe`: a CLI may load a tool's description late, or cut it.)
+        properties |= PICK_PROPERTIES
         properties["tier"] = {
             "type": "string",
             "enum": list(TIERS),
-            "description": "Pick the tier for the job, within the role's range (fast to "
-            "strongest unless its line says otherwise), and say why. Left out: balanced. "
-            "Never for a role whose line says no tier: leave it out.",
+            "description": "Only where you name no model: the first of the user's reserve order "
+            "of this tier is taken, within the role's range (any unless its line says "
+            "otherwise). With neither: balanced.",
         }
     else:
         # (The reason for a level the opener picks, on the sub-agent's record.)
@@ -584,7 +583,7 @@ def who_line(
     facts = "; ".join(
         part for part in (where, status, f"task: {quoted(shown)}" if shown else None) if part
     )
-    return f"- {name} ({role} role): " + (f"{can}. {facts}" if can else facts)
+    return f"- {title_of(name)} ({title_of(role)} role): " + (f"{can}. {facts}" if can else facts)
 
 
 def discuss_schema(agents=()) -> dict:
@@ -1149,12 +1148,20 @@ WRITE_TOOLS = frozenset({"write_file", "edit_file"})
 
 
 def parse_arguments(raw: str) -> dict:
-    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error."""
+    """Decode the model's raw arguments ({} if blank); anything but a JSON object is an error, which
+    says where broken JSON breaks."""
     if not raw.strip():
         return {}
     try:
         value = json.loads(raw)
-    except ValueError:
+    except json.JSONDecodeError as exc:
+        # (7 characters, one fewer than the shortest secret: `raw.MIN_SECRET`)
+        near = json.dumps(raw[max(0, exc.pos - 4) : exc.pos + 3], ensure_ascii=False)
+        where = f"{exc.msg} at character {exc.pos + 1} of {len(raw)}, near"
+        if exc.pos >= len(raw.rstrip()):
+            where = "it ends too early, after"
+        raise ToolError(f"arguments must be a JSON object: {where} {near}") from None
+    except ValueError:  # (a number too long to read)
         value = None
     if not isinstance(value, dict):
         raise ToolError("arguments must be a JSON object")
@@ -1513,7 +1520,7 @@ def _form(ws: Workspace, path: str, bom: bool) -> str:
         + kind
         + (", ends with a newline" if ends else ", no final newline")
     )
-    return f"[the file: {said}; edit_file and write_file keep these]"
+    return f"[the file: {said}; your file tools here keep these]"
 
 
 def _search(ws: Workspace, args: dict, seconds: float, stop: threading.Event | None) -> str:

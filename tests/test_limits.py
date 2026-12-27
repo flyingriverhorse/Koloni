@@ -137,6 +137,36 @@ async def test_asked_twenty_times_at_once_codex_is_started_once(monkeypatch, tmp
     assert len((tmp_path / "started").read_text("utf-8").split()) == 2
 
 
+async def test_looking_at_codex_asks_it_once_for_each_sign_in_and_a_runs_word_is_newer(monkeypatch):
+    held, asked = asyncio.Event(), []
+
+    async def stand_in(executable, timeout, home=None):
+        asked.append(home)
+        await held.wait()
+        return told_by_codex(RESETS, used=9)
+
+    monkeypatch.setattr(app.llm.limits, "app_server", stand_in)
+    limits = Limits()
+    one, two = (Provider(id=i, name=i, kind="codex_cli") for i in "ab")
+    own = Provider(id="o", name="Own", kind="codex_cli", options={"sign_in": "koloni"})
+    looks = [limits.refresh(codex) for codex in (one, two, own) * 5]
+    await asyncio.sleep(0)
+    assert len(asked) == 2 and len(set(looks)) == 2
+    # A native run says it while Codex is being asked: that is the newer word.
+    limits.codex_said(account(one), told_by_codex(RESETS, used=12))
+    held.set()
+    await asyncio.gather(*set(looks))
+    used = [limits.last(codex)["windows"][0]["used_percent"] for codex in (one, two, own)]
+    assert used == [12, 12, 9]
+    # Not due again before ten minutes from the last word, a run's or its own.
+    limits._tried[account(one)] -= app.llm.limits.AUTO_EVERY + 1
+    limits.codex_said(account(one), told_by_codex(RESETS, used=13))
+    assert limits.refresh(two) is None and len(asked) == 2
+    limits._tried[account(one)] -= app.llm.limits.AUTO_EVERY + 1
+    await limits.refresh(two)
+    assert limits.last(one)["windows"][0]["used_percent"] == 9 and len(asked) == 3
+
+
 async def test_a_read_that_fails_leaves_the_last_good_one_with_its_time(monkeypatch):
     given = [
         told_by_codex(RESETS),
@@ -521,7 +551,7 @@ def test_claude_code_turned_away_at_its_limit_is_on_its_agent_and_on_the_usage_p
     assert (
         client.get(f"/api/providers/{claude['id']}/limits")
         .json()["unknown"]
-        .startswith("not run yet")
+        .startswith("not read yet")
     )
     cid, run_id = start(client, project_dir, claude, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=30)

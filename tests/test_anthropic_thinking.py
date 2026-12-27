@@ -171,6 +171,8 @@ async def test_no_thinking_where_nobody_hears_it_or_a_budget_would_not_fit():
     [
         ("claude-opus-5-5", {"type": "adaptive", "display": "summarized"}),  # (it thinks anyway)
         ("claude-fable-5", {"type": "adaptive", "display": "summarized"}),
+        ("claude-sonnet-5-6", {"type": "adaptive", "display": "summarized"}),
+        ("claude-opus-5-6", {"type": "adaptive", "display": "summarized"}),
         ("claude-opus-4-8", None),
         ("claude-sonnet-4-6", None),
         ("claude-haiku-4-5", None),

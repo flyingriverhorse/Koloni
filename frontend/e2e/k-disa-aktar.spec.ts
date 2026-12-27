@@ -20,7 +20,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.addInitScript(given => localStorage.setItem('koloni-theme', given), theme)
     await page.goto(LINK)
     await appSettings(page, 'Your data')
-    const panel = page.getByRole('region', { name: 'Your data' })
+    const panel = page.getByRole('region', { name: 'A backup' })
     await expect(
       panel.getByRole('checkbox', { name: 'Include API keys and secrets (keep this file safe)' }),
     ).not.toBeChecked()
@@ -29,7 +29,7 @@ for (const theme of ['light', 'dark'] as const)
 
     // Fetched with the key in its header and saved from the page: no address with the key in the browser's list of downloads.
     const downloading = page.waitForEvent('download')
-    await panel.getByRole('button', { name: 'Export everything' }).click()
+    await panel.getByRole('button', { name: 'Export' }).click()
     const download = await downloading
     expect(download.url()).toMatch(/^blob:/)
     expect(download.suggestedFilename()).toMatch(/^koloni-\d{4}-\d{2}-\d{2}\.zip$/)
@@ -45,8 +45,10 @@ for (const theme of ['light', 'dark'] as const)
     await expect
       .poll(async () => (await (await page.request.get('/api/hold')).json()).running, { timeout: 15_000 })
       .toBe(0)
-    for (const one of (await (await page.request.get('/api/storage')).json()).kept as { merge_id: string }[])
-      expect((await page.request.post(`/api/merges/${one.merge_id}/reject`, { headers: OWN })).ok()).toBe(true)
+    for (const one of (await (await page.request.get('/api/storage')).json()).kept as { merge_id: string }[]) {
+      const gone = await page.request.post(`/api/merges/${one.merge_id}/reject`, { headers: OWN })
+      expect(gone.ok(), `${one.merge_id}: ${await gone.text()}`).toBe(true)
+    }
     await panel.getByLabel('An export to restore').setInputFiles(file)
     const said = panel.getByRole('status')
     await expect(said).toContainText(

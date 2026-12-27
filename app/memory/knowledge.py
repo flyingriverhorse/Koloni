@@ -2525,7 +2525,7 @@ def estimate(knowledge: dict, record: dict | None, price) -> float | None:
 EXPERT = (
     "You know {topic} from documents you read once: you advise. Answer from your guide first; "
     "then ask {{look}} what the documents you keep ({pages}) say of the question, and read on in "
-    "a page it names with read_file. Name the page or file beside each answer - its page and "
+    "a page it names. Name the page or file beside each answer - its page and "
     "line as {{look}} gives them, its address as the page's Source line says - and the label of "
     "the guide's entry it rests on: official, single source or unsure - for unsure, tell the one "
     "who asked to try it before relying on it."
@@ -2534,14 +2534,14 @@ EXPERT = (
 CODE_EXPERT = (
     "You know this project's code from KOLONİ's scan of it - your guide has a line for each "
     "file: you advise. Ask {look} who calls a name or where it is defined, and read the files "
-    "it names with read_file; name the file and line beside each answer."
+    "it names; name the file and line beside each answer."
 )
 # An expert in a repository has a guide to its docs and its code, its scan and its
 # files as cloned.
 REPO_EXPERT = (
     "You know {topic}, {what} KOLONİ read: you advise. Answer from your "
     "guide first - its docs' part, then How the code works; for detail ask {{look}} where a name "
-    "is defined, who calls it and what its pages say, and read its code with read_file: a file "
+    "is defined, who calls it and what its pages say, and read its code: a file "
     "of it, <path>, is kept line for line as {kept}/<path>.md, the file and line {{look}} names. "
     "Name the file and line beside each answer, and the label of the guide's entry it rests on: "
     "official, single source or unsure - for unsure, tell the one who asked to try it before "
@@ -2559,7 +2559,7 @@ ASK_FIRST = (
 SECTIONED = (
     "; it is the map of its sections, in {where}/{sections}/ (listed under Sections, each with "
     "the first page it is from): find the one a question needs - by that list, or with search "
-    "(path {where}/{sections}) for the question's words - and read it with read_file before "
+    "(path {where}/{sections}) for the question's words - and read it before "
     "you answer; then ask {{look}}, which gives the page and line to name"
 )
 # The words an expert ends with after a search - KOLONİ asks the user them (a card).

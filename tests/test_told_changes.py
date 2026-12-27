@@ -322,6 +322,15 @@ def test_two_edits_one_look_saw_as_one_are_both_its_own():
     assert not is_told("a\nb\n", "A\nB\nu\n", [first, second])
 
 
+def test_a_new_file_written_with_windows_line_ends_is_its_own():
+    # (live, 25 Dec 2026: Copilot's apply_patch on Windows, every file it added)
+    made = {"kind": "add", "said": "a\nb\n"}
+    then = {"kind": "update", "said": "@@\n a\n-b\n+B\n"}
+    assert is_told(None, "a\r\nb\r\n", [made]) and is_told(None, "a\r\nB\r\n", [made, then])
+    assert not is_told(None, "a\r\nb\r\nu\r\n", [made])  # (the user's line in it)
+    assert not is_told("a\n", "a\r\nb\r\n", [made])
+
+
 def test_a_whole_text_is_its_own_only_over_the_text_it_was_put_over():
     given = {"content": "u\nnew\n"}
     over = {"kind": "update", "said": given, "on": sha256_text("old\n")}

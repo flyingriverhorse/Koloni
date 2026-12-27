@@ -58,6 +58,18 @@ def save_record(record: dict) -> None:
     mine.unlink(missing_ok=True)
 
 
+def read_moved(path: str) -> str:
+    # Windows can refuse a file for a moment right after it was moved into place: tried again for 5 s.
+    end = time.monotonic() + 5
+    while True:
+        try:
+            return Path(path).read_text(encoding="utf-8")
+        except PermissionError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.05)
+
+
 stdin = sys.stdin.buffer.read().decode("utf-8")
 cwd = Path.cwd()
 record = {
@@ -217,7 +229,7 @@ for number, action in enumerate(script):
         call_id = f"toolu_{number}"
         # (what the test wrote while it ran, an id KOLONİ gave, say: whole - by os.replace)
         if "args_file" in action:
-            action["args"] = json.loads(Path(action["args_file"]).read_text(encoding="utf-8"))
+            action["args"] = json.loads(read_moved(action["args_file"]))
         emit(
             {
                 "type": "assistant",

@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app import judge
 from app.agent import push_words
-from app.api.runs import APPROVED
+from app.agent.words import APPROVED
 from app.db.models import Agent, Message, Question, Run, now
 from tests.keyed import OWN
 from tests.test_chat_flow import text

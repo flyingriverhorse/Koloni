@@ -19,6 +19,7 @@ from app.config import REPO_ROOT
 from app.db.models import Attachment, Conversation, Flag, McpServer, Provider, Run, Skill
 from app.db.session import make_engine, make_session_factory
 from app.main import known_secrets
+from app.memory import models_md
 from app.todo.backlog import HOLD
 from app.workspace import copies
 from tests.keyed import TestClient
@@ -134,6 +135,14 @@ def test_export_holds_the_database_the_stores_and_a_manifest_and_no_secret(
         assert secret.encode() not in raw
     # ...from the copy only: the live database keeps them.
     assert KEY in _secrets_in(settings.db_path, settings)
+
+
+def test_a_file_the_user_saved_in_another_encoding_is_archived_as_it_is(client):
+    path = client.app.state.settings.runtime_root / models_md.FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes("# Benim sözüm: güçlü\r\n".encode("cp1254"))
+    with _export(client) as archive:
+        assert archive.read(models_md.FILE) == path.read_bytes()
 
 
 def test_export_with_the_secrets_keeps_them(client, tmp_path, settings):
@@ -281,6 +290,7 @@ def test_a_staged_restore_replaces_the_data_at_the_next_start_and_keeps_the_old(
     first = app.main.create_app(settings)
     with TestClient(first, base_url="http://127.0.0.1:8790") as client:
         _fill(first)
+        models_md.save(root, "# what I know of my models\n")
         with first.state.session_factory() as session:
             session.add(
                 Skill(
@@ -301,6 +311,7 @@ def test_a_staged_restore_replaces_the_data_at_the_next_start_and_keeps_the_old(
             session.add(Provider(name="Later", kind="openai_compat", base_url="http://y/v1"))
             session.commit()
         (root / "skills" / "later").mkdir()
+        models_md.save(root, "later\n")
         answer = client.post("/api/backup/restore", content=zipped, headers=OWN)
         assert answer.status_code == 200, answer.text
         told = answer.json()
@@ -327,6 +338,8 @@ def test_a_staged_restore_replaces_the_data_at_the_next_start_and_keeps_the_old(
         root / "skills" / "later"
     ).exists()
     (kept,) = (root / backup.KEPT).iterdir()
+    assert models_md.load(root) == "# what I know of my models\n"
+    assert models_md.load(kept) == "later\n"
     assert (kept / "data" / "koloni.db").is_file() and (kept / "skills" / "later").is_dir()
     # Applied once: the start after it finds nothing staged.
     assert backup.apply_staged(root, lambda: None) is False

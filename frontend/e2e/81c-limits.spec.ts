@@ -1,5 +1,6 @@
-import { expect, type APIRequestContext, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot, answerAsk } from './helpers'
+import { expect, type APIRequestContext, type Locator, test } from './fixtures'
+import { addProvider, openProvider, OWN, contrasts, openFreshConversation, rail, shot, answerAsk } from './helpers'
+import { FAKE_CLAUDE } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -35,7 +36,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     const made = await request.post('/api/providers', {
       headers: OWN,
-      data: { name: CLI, kind: 'claude_cli', executable: 'no-such-claude-for-81c' },
+      data: { name: CLI, kind: 'claude_cli', executable: FAKE_CLAUDE },
     })
     expect(made.ok()).toBe(true)
     const paid = await request.post('/api/providers', {
@@ -64,37 +65,30 @@ for (const theme of ['light', 'dark'] as const) {
     await openFreshConversation(page)
     await rail(page, 'Models').click()
 
-    const cli = page.getByRole('button', { name: new RegExp(`^${CLI}`) })
-    await expect(cli).toContainText('16% left this week')
-    // The plan's other windows, behind its card's ⓘ.
-    await expect(cli.locator('..').locator('.hint')).toContainText(
-      /Session 33% left · resets .+ · Fable this week 97% left/,
-    )
-    const card = page.getByRole('button', { name: new RegExp(`^${PAID}`) })
-    await expect(card).toContainText('$0 today')
+    const cli = page.getByRole('region', { name: CLI, exact: true })
+    const jar = (frame: Locator) => frame.getByRole('button', { name: /^Limits of/ })
+    await expect(jar(cli)).toHaveAccessibleName(/16% left this week/)
+    // The plan's other windows, behind its ⓘ.
+    await expect(cli.locator('.hint')).toContainText(/Session 33% left · resets .+ · Fable this week 97% left/)
+    const card = page.getByRole('region', { name: PAID, exact: true })
+    await expect(jar(card)).toHaveAccessibleName(/\$0 spent today, paid per token/)
 
-    // The API key's Limits: a day's most, saved; its card fills to it.
-    await card.click()
-    const dialog = page.getByRole('dialog', { name: PAID })
-    await dialog.getByRole('tab', { name: 'Limits' }).click()
+    // The API key's Limits: a day's most, saved; its jar says it.
+    const dialog = await openProvider(page, PAID, 'Limits')
     await expect(dialog.getByLabel('This key is a plan: count no money')).not.toBeChecked()
     await dialog.getByLabel('At most $ … a day').fill('5')
     await dialog.getByRole('button', { name: 'Save limits' }).click()
     await expect(dialog.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
     await shot(page, `81c-limits-key-${theme}`)
     expect((await dialog.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await page.keyboard.press('Escape')
-    await expect(card).toContainText('$0 / $5 today')
+    await expect(jar(card)).toHaveAccessibleName(/\$0 of \$5 spent today/)
 
     // The subscription's: a step down.
-    await cli.click()
-    const its = page.getByRole('dialog', { name: CLI })
-    await its.getByRole('tab', { name: 'Limits' }).click()
+    const its = await openProvider(page, CLI, 'Limits')
     await its.getByLabel('Step down a tier at … % of the plan').fill('80')
     await its.getByRole('button', { name: 'Save limits' }).click()
     await expect(its.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
     await shot(page, `81c-limits-plan-${theme}`)
-    await page.keyboard.press('Escape')
     const saved = (await (await request.get('/api/providers')).json()) as {
       name: string
       day_limit: number | null
@@ -107,7 +101,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 900 })
     expect(
       await page
-        .locator('.provider-card *:not(.visually-hidden)')
+        .locator('.mp-bar > *:not(.visually-hidden), .mp-jar')
         .evaluateAll(all => all.filter(one => one.scrollWidth > one.clientWidth + 1).map(one => one.className)),
     ).toEqual([])
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -115,17 +109,13 @@ for (const theme of ['light', 'dark'] as const) {
     // Copilot: the key is optional (its own gh sign-in is used without one), a model server of your
     // own folded away. Not added here: adding one would have the real Copilot asked whether it is
     // signed in.
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    const add = page.getByRole('dialog', { name: 'Add a provider' })
-    await add.getByLabel('Name').fill('Copilot 81c')
-    await add.getByLabel('Kind').selectOption('copilot_cli')
+    const add = await addProvider(page, 'GitHub Copilot')
     await expect(add.getByLabel('API key')).toBeVisible()
     await expect(add.getByText(/Leave empty to use your own GitHub sign-in \(gh\)/)).toBeVisible()
     await expect(add.getByLabel('Model server address')).toBeHidden()
     await shot(page, `81c-copilot-${theme}`)
     await add.getByText('Use a model server of your own instead (optional)').click()
     await expect(add.getByLabel('Model server address')).toBeVisible()
-    await page.keyboard.press('Escape')
   })
 }
 

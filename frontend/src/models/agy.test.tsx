@@ -47,6 +47,7 @@ const handlers = () => ({
 test('agy is listed under Experimental, and picking it says Google’s terms', async () => {
   render(<ModelsPage providers={[local]} {...handlers()} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   const offered = screen.getByRole('option', { name: 'agy (CLI)' })
   expect(offered.closest('optgroup')).toHaveAttribute('label', 'Experimental')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), offered)
@@ -63,7 +64,7 @@ const READS = 'Reads with its own tools; started without leave to write or run'
 
 const connectionOf = async (provider: Provider, h = handlers()) => {
   render(<ModelsPage providers={[local, provider]} {...h} />)
-  await userEvent.click(screen.getByRole('button', { name: /^agy/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of agy' }))
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
   return h
 }
@@ -72,6 +73,7 @@ test('agy is added by its command’s name and runs as a session unless native i
   const h = handlers()
   render(<ModelsPage providers={[local]} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'agy')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), await screen.findByRole('option', { name: 'agy (CLI)' }))
   expect(screen.getByLabelText('Path to the command')).toHaveAttribute(
@@ -130,7 +132,7 @@ test('native agy says that its own check decides, and has a level new chats star
 test('a check of agy only says the command was found', async () => {
   const h = handlers()
   render(<ModelsPage providers={[local, agy('reads')]} {...h} />)
-  await userEvent.click(screen.getByRole('button', { name: /^agy/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of agy' }))
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
   await userEvent.click(screen.getByRole('button', { name: 'Test' }))
   expect(await screen.findByText(/The agy command was found\. It was not run/)).toBeInTheDocument()
@@ -139,8 +141,8 @@ test('a check of agy only says the command was found', async () => {
 
 test.each([true, false])('agy’s card says Google’s terms forbid it, on or off (enabled: %s)', enabled => {
   render(<ModelsPage providers={[local, { ...agy('reads'), enabled }]} {...handlers()} />)
-  expect(document.getElementById('provider-card-p2')).toHaveTextContent(
+  expect(document.getElementById('provider-p2')).toHaveTextContent(
     'Google’s terms forbid using Antigravity through another app; your Google account may be suspended.',
   )
-  expect(document.getElementById('provider-card-p1')).not.toHaveTextContent('Antigravity')
+  expect(document.getElementById('provider-p1')).not.toHaveTextContent('Antigravity')
 })

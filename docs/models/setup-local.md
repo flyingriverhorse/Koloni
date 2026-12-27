@@ -13,7 +13,7 @@ start the server.
 
 ### Starting the server from KOLONİ
 
-1. Open the provider's window and its **Server** tab. It is there for a server on this machine.
+1. Open the provider's **Settings** and its **Server** tab. It is there for a server on this machine.
 2. Set **Program** to the full path of `llama-server`. The one on your PATH is filled in where there is one.
 3. Choose the **Model**. The list holds the `.gguf` files in the `models` folder next to that program.
 4. Check the values: **Context (-c)**, **GPU layers (-ngl)**, **Default thinking**, **Temperature**, **Top-p**, **Top-k**,
@@ -29,13 +29,13 @@ Until then `KOLONI_LOCAL_SERVER` can name the program ([Environment variables](.
 
 ## Other model servers
 
-Add any server that speaks the OpenAI API and supports tool calls the same way: **Add a provider**, **OpenAI-compatible
+Add any server that speaks the OpenAI API and supports tool calls the same way: **Add a provider**, **Your own model
 server**, and its address. Press **Test** to see whether the model can use tools. Such servers (Ollama, …) should work but
 are not tested. The **Server** tab starts only `llama-server`.
 
 ## After adding
 
-- Give the models a **Tier** and set **Agents may use** on the **Models** tab
+- Give the models a **Tier** and set **Agents** on their cells
   ([Tiers and Agents may use](tiers.md)).
 - **At most this many agents at once** follows the server: KOLONİ reads its number of slots when the first agent starts.
 - There is nothing to limit: a server on this machine spends no money and has no plan.

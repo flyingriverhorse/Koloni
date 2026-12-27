@@ -314,10 +314,14 @@ def changes(project: Path) -> list[dict] | None:
 SIDES = {"head": ["HEAD"], "staged": ["--cached"], "worktree": []}
 
 
-def diff(project: Path, rel: str, side: str = "head") -> str | None:
+# How many unchanged lines a diff keeps beside a change: all, or - of a file too large - a few.
+WHOLE, PARTS = 1_000_000, 3
+
+
+def diff(project: Path, rel: str, side: str = "head", around: int = WHOLE) -> str | None:
     """One file's unified diff against HEAD (or another of `SIDES`, for Source Control's two
-    lists), whole (every unchanged line in it, as a
-    file change's diff is read whole) - read only, as `changes`. None where HEAD has nothing
+    lists), whole (every unchanged line in it, as a file change's diff is read whole; `around`:
+    `PARTS`, a few beside each change) - read only, as `changes`. None where HEAD has nothing
     to compare it with: untracked, or no commit yet - the whole file is the change then.
     Refused where the project shows no git, or git does not answer in time.
     shortcut: a file renamed and changed shows as all added (its diff is against its new
@@ -353,7 +357,7 @@ def diff(project: Path, rel: str, side: str = "head") -> str | None:
         "--no-ext-diff",
         "--no-textconv",
         "--ignore-submodules=all",
-        "--unified=1000000",
+        f"--unified={around}",
         "--",
         rel,
         **off,
@@ -376,6 +380,65 @@ def _branch(project: Path, ref: str) -> tuple[str, float]:
     if listed is None or ref not in listed.splitlines():
         raise core.Refused("no such branch")
     return git, until
+
+
+# The tree with nothing in it, by how long the repository's ids are: before the first commit.
+EMPTY_TREE = {
+    40: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+    64: "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
+}
+
+
+def _compared(project: Path, ref: str) -> tuple[str, float, list[str]]:
+    """git, the look's time, and what `git diff` compares: a branch (`_branch`) with where it left
+    the project's; a commit, by its whole id, with its first parent - a merge: what it brought -,
+    the first one with nothing. Refused for any other word."""
+    if not core.AN_ID.fullmatch(ref):
+        return *core._branch(project, ref), [f"HEAD...{ref}"]
+    git, until = core._looking(project)
+    asked = (*core.NO_GRAPH, "rev-parse", "-q", "--verify")
+    if core._said(project, git, until, *asked, f"{ref}^{{commit}}") is None:
+        raise core.Refused("git has no such commit")
+    parent = core._said(project, git, until, *asked, f"{ref}^1")
+    if parent is None:
+        # (No parent - or one left out of a shallow clone: the commit's own header still names it.)
+        header = core._said(project, git, until, "cat-file", "commit", ref)
+        if header is None or "\nparent " in header.split("\n\n", 1)[0]:
+            raise core.Refused("the commit before it is not in this copy of the project")
+    return git, until, [(parent or "").strip() or core.EMPTY_TREE[len(ref)], ref]
+
+
+def _raw(
+    project: Path, git: str, until: float, two: list[str], *rel: str
+) -> list[tuple[str, dict | None]] | None:
+    """Each name `git diff` lists between `two` (`_compared`), or of those `rel` brings, with the
+    change as it is shown: None for a secret by its name, a link or a submodule on either side."""
+    said = core._said(
+        project,
+        git,
+        until,
+        "diff",
+        "--raw",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--ignore-submodules=all",
+        *two,
+        "--",
+        *rel,
+    )
+    if said is None:
+        return None
+    parts = said.split("\0")
+    found: list[tuple[str, dict | None]] = []
+    # (each ":<old mode> <new mode> <old id> <new id> <letter>", then its path)
+    for fields, path in zip(parts[::2], parts[1::2], strict=False):
+        words = fields.lstrip(":").split()
+        hidden = len(words) != 5 or is_secret(path) or {"120000", "160000"} & set(words[:2])
+        letter = words[-1] if words and words[-1] in ("A", "D") else "M"
+        found.append((path, None if hidden else {"path": path, "status": letter}))
+    return found
 
 
 def _tree(said: str) -> list[tuple[str, str, str, str, str]]:
@@ -434,53 +497,36 @@ def file_at(project: Path, ref: str, rel: str, most: int) -> bytes | int | None:
 
 
 def changes_at(project: Path, ref: str) -> list[dict] | None:
-    """What a branch changed since it left the project's (`git diff HEAD...<ref>`), for the
+    """What a branch changed since it left the project's, or a commit did (`_compared`), for the
     Changes tab as `changes` lists the working tree's - no secret by its name, no link or
     submodule on either side. None with no commit of the project's to compare from. Refused
-    as `_branch`."""
-    git, until = core._branch(project, ref)
-    said = core._said(
-        project,
-        git,
-        until,
-        "diff",
-        "--raw",
-        "-z",
-        "--no-renames",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--ignore-submodules=all",
-        f"HEAD...{ref}",
-    )
-    if said is None:
-        return None
-    parts = said.split("\0")
-    found = []
-    # (each ":<old mode> <new mode> <old id> <new id> <letter>", then its path)
-    for fields, path in zip(parts[::2], parts[1::2], strict=False):
-        words = fields.lstrip(":").split()
-        if (
-            len(words) == 5
-            and path
-            and not is_secret(path)
-            and not {"120000", "160000"} & set(words[:2])
-        ):
-            found.append({"path": path, "status": words[4] if words[4] in "AD" else "M"})
-    return sorted(found, key=lambda one: one["path"])
-
-
-def diff_at(project: Path, ref: str, rel: str) -> str | None:
-    """One file's diff from the project's branch to `ref` since they parted (`HEAD...<ref>`),
-    whole, as `diff` reads one. None with no commit to compare from. Refused as `_branch`.
-    Refused for a path that is not one file it lists (`changes_at`): git takes it for a
-    pathspec, and a folder would bring every file in it, a secret too.
-    shortcut: as `diff`, the whole diff is piped before its size is checked."""
-    listed = core.changes_at(project, ref)
+    as `_compared`."""
+    git, until, two = core._compared(project, ref)
+    listed = core._raw(project, git, until, two)
     if listed is None:
         return None
-    if rel not in {one["path"] for one in listed}:
-        raise core.Refused("not a file this branch changed")
-    git, until = core._branch(project, ref)
+    return sorted((one for _, one in listed if one), key=lambda one: one["path"])
+
+
+def diff_at(project: Path, ref: str, rel: str, around: int = WHOLE) -> str | None:
+    """One file's diff of a branch or a commit (`_compared`), whole or in parts (`around`),
+    as `diff` reads one. None with no commit to compare from. Refused as `_compared`.
+    Refused for a path that is not one file it lists (`changes_at`): git takes it for a
+    pathspec, and a folder - on one side alone, a file in its place on the other - would bring
+    every file in it, a secret too.
+    shortcut: as `diff`, the whole diff is piped before its size is checked."""
+    git, until, two = core._compared(project, ref)
+    listed = core._raw(project, git, until, two, rel)
+    if listed is None:
+        return None
+    if "\ufffd" in rel and not listed:
+        raise core.Refused("its name cannot be read as text, so its diff is not shown")
+    if len(listed) > 1 and rel in dict(listed):
+        raise core.Refused(
+            "it took the place of a folder of the same name, or gave way to one: no diff"
+        )
+    if [name for name, one in listed if one] != [rel]:
+        raise core.Refused("not a file it changed")
     return core._said(
         project,
         git,
@@ -490,8 +536,8 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
         "--no-ext-diff",
         "--no-textconv",
         "--ignore-submodules=all",
-        "--unified=1000000",
-        f"HEAD...{ref}",
+        f"--unified={around}",
+        *two,
         "--",
         rel,
     )

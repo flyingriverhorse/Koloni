@@ -219,7 +219,10 @@ def test_a_sub_agent_is_not_given_it(make_client, wait_run, project_dir):
         f"error: suggest_preference is not available: {NOT_OPEN}"
     )
     offered = [
-        ("(the role 'Lead')" in str(sent[0]["content"]), {t["function"]["name"] for t in tools})
+        (
+            "You are the Orchestrator agent" in str(sent[0]["content"]),
+            {t["function"]["name"] for t in tools},
+        )
         for sent, tools in zip(model.calls, model.tool_args, strict=True)
         if tools
     ]

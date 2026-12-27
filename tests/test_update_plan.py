@@ -136,3 +136,16 @@ def test_update_plan_is_the_orchestrators_alone(make_client, wait_run, project_d
     assert sum("update_plan" in one for one in offered) == len(model.calls_of["Lead"])
     assert all(STEPS_PROMPT in sent[0]["content"] for sent in model.calls_of["Lead"])
     assert not any(STEPS_PROMPT in sent[0]["content"] for sent in model.calls_of["Coder"])
+
+
+def test_a_step_with_no_words_is_refused_and_the_shape_said(make_client, wait_run, project_dir):
+    # (seen of agy, 26 Dec 2026: three calls of blank steps, and a page of blank lines)
+    blank = [{"step": "", "status": "pending"}, {"step": "Mend it", "status": "pending"}]
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(call("update_plan", {"steps": blank}, "p1")), text("done")]},
+    )
+    snap = wait_run(client, cid, run_id)
+    assert '"step": "what is done in it"' in tool_result(model.calls_of["Lead"][1], "p1")
+    assert [t["status"] for t in snap["tool_calls"]] == ["failed"]

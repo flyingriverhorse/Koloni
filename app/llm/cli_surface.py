@@ -15,12 +15,15 @@ import logging
 import re
 import shutil
 import tempfile
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from app.llm import own_check
+from app.llm.agy_words import HEARS_FROM
 from app.llm.copilot_own import PROTOCOL
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
+from app.llm.model_client import ModelUnavailable, OwnStop
 from app.llm.model_native import HOOK, PROTOCOLS
 from app.stops import to_its_end
 
@@ -78,7 +81,8 @@ async def checked(client):
     That is `client` itself, or its talker where its version was not measured and its first request
     went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
-    collaborate, and the Models page says it cannot open sub-agents. A version that cannot be read
+    collaborate, and the Models page says it cannot open sub-agents; before HEARS_FROM one that
+    reads no word while it works and keeps no conversation. A version that cannot be read
     gets `client` itself for Codex, Claude Code and agy; Copilot gets its talker (the old way)."""
     command = client.command
     if command == "copilot":
@@ -89,9 +93,14 @@ async def checked(client):
     version = await client._version()
     if command == "agy":  # (no protocol, but KOLONİ's tools only from BRIDGE_FROM on)
         found = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
-        if not found or tuple(map(int, found.groups())) >= BRIDGE_FROM:
+        number: tuple[int, ...] = tuple(map(int, found.groups())) if found else HEARS_FROM
+        if number >= BRIDGE_FROM:
             _said.pop(whose, None)
-            return client
+            if number >= HEARS_FROM:
+                return client
+            older = copy.copy(client)
+            older.hears = False  # (no hook that hands it words, each answer anew)
+            return older
         # (Ends as the Models card's louder words do: `cards.tsx`.)
         _said[whose] = (
             f"agy {version} cannot open sub-agents here (KOLONİ's tools reach agy "
@@ -195,6 +204,47 @@ async def handshake(client) -> dict | None:
             return await _answer(client.command, stdout)
     finally:
         await to_its_end(ended(client, starting, drained, workdir))
+
+
+async def asked[T](
+    client,
+    talk: Callable[[asyncio.StreamWriter, asyncio.StreamReader], Awaitable[T]],
+    timeout: float,
+) -> T:
+    """What `talk` reads of a CLI started with `client`'s own line, in an empty folder, to be asked
+    what is left of its plan. TimeoutError when all of it - its line being built and its start
+    included - takes longer than `timeout`; then, as on every other path, it is ended before this
+    returns (`_end`: a few seconds at most). ModelUnavailable when it cannot be started or ends."""
+    workdir = Path(tempfile.mkdtemp(prefix="koloni-limits-"))
+    starting: asyncio.Future | None = None
+    complaints: asyncio.Future | None = None
+    try:
+        async with asyncio.timeout(timeout):
+            command, shim = client._command()
+            arguments = await asyncio.to_thread(client._arguments, workdir)
+
+            # Not given up half-way: a CLI that was started is one that is ended below.
+            async def start() -> tuple:
+                return await client._start([*command, *arguments], shim, workdir)
+
+            starting = asyncio.ensure_future(start())
+            try:
+                process, _job = await asyncio.shield(starting)
+            except OSError as exc:
+                raise OwnStop(
+                    f"{client.label} could not be started: {exc.strerror or exc}"
+                ) from None
+            stdin, stdout, errors = process.stdin, process.stdout, process.stderr
+            assert stdin is not None and stdout is not None and errors is not None  # piped
+            complaints = asyncio.ensure_future(_unheard(errors))
+            return await talk(stdin, stdout)
+    except (BrokenPipeError, ConnectionResetError, ValueError):
+        raise ModelUnavailable(
+            f"{client.label} ended without saying what is left of its plan"
+        ) from None
+    finally:
+        # On every path, however many cancels come: the CLI and anything it started end here.
+        await to_its_end(ended(client, starting, complaints, workdir))
 
 
 async def ended(client, starting: asyncio.Future | None, reader: asyncio.Future | None, workdir):

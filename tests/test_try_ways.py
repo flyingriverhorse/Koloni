@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import chat_candidates
-from app.agent.words import APPROVED
+from app.agent.words import PLAN_GO
 from app.db.models import Conversation, Role, Run
 from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
 from tests.conftest import Gate, set_settings
@@ -196,7 +196,7 @@ def test_the_work_of_an_approved_plan_may_start_it(make_client, wait_run, projec
     wait_run(client, cid, run_id, 30)
     work = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN).json()["run_id"]
     snap = wait_run(client, cid, work, 30)
-    assert any(m["content"].startswith(APPROVED) for m in snap["messages"] if m["run_id"] == work)
+    assert any(m["content"].startswith(PLAN_GO) for m in snap["messages"] if m["run_id"] == work)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "with spawn_agent" in result, result
     assert "Candidates started by the Orchestrator." in said(client, cid)

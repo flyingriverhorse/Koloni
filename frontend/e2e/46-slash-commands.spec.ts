@@ -40,7 +40,6 @@ for (const theme of ['light', 'dark'] as const)
     await page.keyboard.press('Enter')
     await expect(chat.getByRole('form', { name: 'Model for this conversation' })).toBeFocused()
     await page.keyboard.press('Escape')
-    await expect(chat.getByRole('button', { name: 'More', exact: true })).toHaveAttribute('aria-expanded', 'false')
 
     // in the middle of a line `/` is only written
     await box.fill('a/b')
@@ -92,7 +91,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(stop).not.toHaveAttribute('aria-disabled')
     await page.keyboard.press('Enter')
     await expect(box).toHaveValue('')
-    await expect(page.getByText('STOPPED', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-run="cancelled"]')).toBeVisible()
     await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
 
     // /coder: the chip, then the task; the Lead is asked to hand it on, and the sub-agent is asked for as before

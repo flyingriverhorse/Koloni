@@ -19,17 +19,31 @@ export function Licence({ skill }: { skill: Pick<SkillFound, 'license'> }) {
 }
 
 /** Its SKILL.md, folded, with the files beside it. */
-export function SkillText({ skill }: { skill: SkillFound }) {
+function SkillText({ skill }: { skill: SkillFound }) {
   return (
     <details className="more">
       <summary>Show SKILL.md</summary>
-      <pre className="cmd-approval-command spawn-task">{skill.text}</pre>
-      <div className="muted cmd-approval-note">
-        {skill.files.length} files, {sizeText(skill.size)}: <span className="mono">{skill.files.join(', ')}</span>
-      </div>
+      <SkillBody skill={skill} />
     </details>
   )
 }
+
+/** Its SKILL.md whole, and the files beside it. */
+export function SkillBody({ skill }: { skill: SkillFound }) {
+  return (
+    <>
+      <pre className="cmd-approval-command spawn-task">{skill.text}</pre>
+      <div className="muted cmd-approval-note">
+        {skill.files.length} {skill.files.length === 1 ? 'file' : 'files'}, {sizeText(skill.size)}:{' '}
+        <span className="mono">{skill.files.join(', ')}</span>
+      </div>
+    </>
+  )
+}
+
+/** What letting its scripts run without asking is a yes to. */
+export const LEAVE_NOTE =
+  'Saying yes to this is agreeing to run them. Any other command goes to Full auto’s judge as before, and once a file of the skill has changed since it was added its scripts go to the judge too, told so.'
 
 /** Whether its scripts run without asking: the user's word, given as the skill is added (on unless taken away). Before it is added, each script is there to be read. */
 export function ScriptsLeave({
@@ -70,8 +84,7 @@ export function ScriptsLeave({
         <span>
           Run the scripts of {skill.name} without asking
           <span id={`${id}-note`} className="choice-note">
-            Saying yes to this is agreeing to run them. Any other command goes to Full auto’s judge as before, and once
-            a file of the skill has changed since it was added its scripts go to the judge too, told so.
+            {LEAVE_NOTE}
           </span>
         </span>
       </label>
@@ -120,7 +133,8 @@ export function SkillShown({ skill }: { skill: SkillPreview }) {
       </div>
       {skill.description && <div className="spawn-line">{skill.description}</div>}
       <div className="muted cmd-approval-note">
-        From <span className="mono">{skill.source}</span>: {skill.files.length} files, {sizeText(skill.size)}.
+        From <span className="mono">{skill.source}</span>: {skill.files.length}{' '}
+        {skill.files.length === 1 ? 'file' : 'files'}, {sizeText(skill.size)}.
       </div>
       {skill.injection_rules && skill.injection_rules.length > 0 && (
         <div role="note" className="cmd-approval-note">

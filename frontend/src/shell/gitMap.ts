@@ -1,17 +1,11 @@
 import { titleOf } from '../agents/agentStatus'
 import type { GitStatus } from '../api/types'
-import { since } from '../board/columns'
 import { copyFiles, copyLine, copyStands } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 
-/** Where the work is (slice 70; sample A, 7 Nov): the open chat's copies, the other branches, and what was said - the
- *  Source Control bar's sections under its file lists, by these names. */
-export type Section = 'copies' | 'branches' | 'said'
-export const SECTIONS: [Section, string][] = [
-  ['copies', 'Agents’ copies'],
-  ['branches', 'Branches'],
-  ['said', 'Said, not seen in git'],
-]
+/** Where the work is (slice 70; sample A, 7 Nov): the open chat's copies, the other branches, and what was said - for
+ *  Source control's Branches. */
+type Section = 'copies' | 'branches' | 'said'
 
 /** One piece of work: what it is, how it stands in words, a line under it, and its one button. */
 export interface Row {
@@ -24,23 +18,21 @@ export interface Row {
   small: string
   /** See changes: the copy's diff in the Workspace; Take in… and Look: the agent's window, where its card is. */
   act?: { label: 'See changes' | 'Take in…' | 'Look'; agentId: string; copy: boolean }
-  /** K-dallar: a branch's row - Look, and Switch to for a local one. */
+  /** K-dallar: a branch's row - Look at its files, and Switch to it for a local one. */
   branch?: GitStatus['branches'][number]
 }
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const line = (...parts: (string | number | null | false | undefined)[]) => parts.filter(Boolean).join(' · ')
-/** K-dallar: a branch's last commit, "a1b2c3d fix the login · 2 h ago" - the subject is the repository's words. */
-export const lastCommit = (b: { sha: string | null; subject: string | null; last_at: string | null }) =>
-  line([b.sha, b.subject].filter(Boolean).join(' '), b.last_at && `${since(b.last_at)} ago`)
-/** The top bar's words: "⑂ main · 4 changed · 1 worktree". */
-export function gitLabel(git: GitStatus): string {
+/** "2 worktrees": the others than the project's own; '' with none. */
+export function worktreesOf(git: GitStatus): string {
   const others = git.worktrees.filter(w => !w.here).length
-  return line(
-    '⑂ ' + (git.branch || 'no branch'),
-    git.changed > 0 && `${git.changed} changed`,
-    others > 0 && many(others, 'worktree'),
-  )
+  return others > 0 ? many(others, 'worktree') : ''
+}
+
+/** The branch button's title: "⑂ main · 4 changed · 1 worktree". */
+export function gitLabel(git: GitStatus): string {
+  return line('⑂ ' + (git.branch || 'no branch'), git.changed > 0 && `${git.changed} changed`, worktreesOf(git))
 }
 
 /**
@@ -120,7 +112,10 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
   return rows
 }
 
-/** The repository's other branches and worktrees, each held against what an agent said of it. */
+/**
+ * The repository's other branches and worktrees, by name: whether all of it is in yours, and - held against what an
+ * agent said of it - who made it, who works on it and where it goes. How far it is from yours is the branch's own.
+ */
 function branchRows(git: GitStatus, state: ConvState | null): Row[] {
   const trunk = git.branch || 'the project'
   const said = (branch: string, worktree: string | null) =>
@@ -131,41 +126,32 @@ function branchRows(git: GitStatus, state: ConvState | null): Row[] {
     const report = b.remote ? undefined : said(b.name, b.worktree)
     const crew = b.remote ? null : team(state, b.name)
     // shortcut: a branch's worktree folder has no Open - it is the repository's word (an agent may have written it)
-    // and is not handed to the system to open; and "joined" has no date (git keeps none of a merge that moved no
+    // and is not handed to the system to open; and "all in main" has no date (git keeps none of a merge that moved no
     // commit). Add an Open that the server checks, and the merge's date from its commit, if missed.
-    const what = report
-      ? `${titleOf(report.agent)} said it made the branch ${b.name}`
-      : `${b.remote ? 'Remote branch' : 'Branch'} ${b.name}${crew ? ` · agents ${crew}` : ''}`
-    if (b.joined)
-      return {
-        key: `b:${b.ref}`,
-        section: 'branches',
-        what,
-        state: 'joined ✓',
-        tone: 'ok',
-        small: line(`already in ${trunk}`, lastCommit(b)),
-        branch: b,
-      }
-    const goes = report?.merge_into
-      ? `said by ${titleOf(report.agent)}: goes into ${report.merge_into}`
-      : 'nobody said where it goes'
     const small = line(
-      b.worktree && `in its own folder ${b.worktree}`,
-      b.ahead != null && `${many(b.ahead, 'commit')} ahead of ${trunk}`,
-      b.behind && `${b.behind} behind`,
-      lastCommit(b),
-      goes,
+      report && `${titleOf(report.agent)} said it made it`,
+      !b.joined && report?.merge_into && `said to go into ${report.merge_into}`,
+      crew && `agents on it: ${crew}`,
+      b.worktree && `open in its own folder ${b.worktree}`,
     )
-    return { key: `b:${b.ref}`, section: 'branches', what, state: 'not joined', tone: 'q', small, branch: b }
+    return {
+      key: `b:${b.ref}`,
+      section: 'branches',
+      what: b.name,
+      state: b.joined ? `all in ${trunk}` : '',
+      tone: b.joined ? 'ok' : 'q',
+      small,
+      branch: b,
+    }
   })
   for (const w of git.worktrees.filter(w => !w.here && !w.branch))
     rows.push({
       key: `w:${w.path}`,
       section: 'branches',
-      what: `A worktree at ${w.path}`,
-      state: 'not joined',
+      what: `A folder of its own at ${w.path}`,
+      state: 'on no branch',
       tone: 'q',
-      small: 'on no branch · nobody said where it goes',
+      small: '',
     })
   return rows
 }

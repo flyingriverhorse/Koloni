@@ -101,7 +101,7 @@ export function RoleTicks({
 }: {
   item: KnowledgeItem
   roles?: Role[]
-  onUse?: (knowledgeId: string, roleId: string, mode: KnowsMode | null) => Promise<void>
+  onUse?: (knowledgeId: string, roleId: string, mode: KnowsMode | null) => Promise<unknown>
 }) {
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
@@ -253,10 +253,10 @@ function codeCap(listed: string[], typed: string, knowledge: Knowledge | null): 
 }
 
 /** What the form starts from: the knowledge as saved, or a new one's defaults. */
-function startOf(knowledge: Knowledge | null) {
+function startOf(knowledge: Knowledge | null, typed?: string) {
   const chosen = knowledge?.learn_with
   return {
-    sources: (knowledge?.sources ?? []).join('\n'),
+    sources: typed ?? (knowledge?.sources ?? []).join('\n'),
     pages: String(knowledge?.max_pages ?? 500),
     usd: String(knowledge?.max_usd ?? 0.5),
     withModel: chosen ? `${chosen.provider_id} ${chosen.model_id}` : OWN,
@@ -347,6 +347,9 @@ interface SourcesProps {
   onSave: (sent: Sent) => void
   learn?: (sent: Sent | null, dirty: boolean) => ReactNode
   onDirty?: (dirty: boolean) => void
+  /** The sources typed before, and what hears them typed: kept outside, while the page is left. */
+  typed?: string
+  onTyped?: (text: string) => void
   /** "+ Add knowledge": the kind chosen on top, the page cap under More, and its web search left to the server until it is touched. */
   kinds?: boolean
   /** Under its sources field (the add window's topic). */
@@ -368,6 +371,8 @@ export function Sources({
   onSave,
   learn,
   onDirty,
+  typed: typedBefore,
+  onTyped,
   kinds,
   children,
   foot,
@@ -376,7 +381,7 @@ export function Sources({
   const id = useId()
   const [kind, setKind] = useState<Kind>('site')
   const chosenKind = KINDS.find(one => one.key === kind)!
-  const start = startOf(knowledge)
+  const start = startOf(knowledge, typedBefore)
   const [sources, setSources] = useState(start.sources)
   const [pages, setPages] = useState(start.pages)
   const [usd, setUsd] = useState(start.usd)
@@ -456,7 +461,10 @@ export function Sources({
           value={sources}
           placeholder={kinds ? chosenKind.hint : undefined}
           aria-describedby={`${id}-sources-note`}
-          onChange={e => setSources(e.target.value)}
+          onChange={e => {
+            setSources(e.target.value)
+            onTyped?.(e.target.value)
+          }}
         />
         <span id={`${id}-sources-note`} className="muted">
           One a line: the documents’ address (https://…), a file or folder of the project, or{' '}

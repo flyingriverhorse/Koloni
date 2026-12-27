@@ -1082,6 +1082,17 @@ def refuse_above_shown(conversation: Conversation, shown: str | None) -> None:
         raise HTTPException(409, ABOVE_SHOWN.format(now=now_at, shown=LEVEL_NAMES[shown]))
 
 
+# `/plan` or `/spec` with the job after it: that job is agreed on first, whatever the chat's own
+# choice. Read off the message, wherever it was typed: neither gives leave for anything.
+AGREED_FIRST = re.compile(r"/(plan|spec)\s+\S", re.IGNORECASE)
+
+
+def _asked_first(content: str) -> str | None:
+    """Which of the two a message asks for: "plan", "spec"; None: neither."""
+    found = AGREED_FIRST.match(content)
+    return found[1].lower() if found else None
+
+
 def _users_turn(
     request: Request,
     session: Session,
@@ -1093,19 +1104,30 @@ def _users_turn(
     """`post_message`'s turn, and its message (not committed): Send now (`now`) - the user's
     own word (an agent's would be taken for theirs) - into the turn at work where it takes one
     (`takes_word`: from there to `word_came` nothing is awaited), else a turn of its own, with
-    why where it was sent now. (run, message, the open turn's id or None, why or "")."""
+    why where it was sent now. (run, message, the open turn's id or None, why or "").
+    `/plan <job>` plans in a turn of its own, the chat's choice left as it is; `/spec <job>` turns
+    Spec and plan on, as its switch does: it takes several messages.
+    shortcut: `/spec` stays on after its job; put the choice before it back once a chat keeps it."""
     if body.now:
         require_own_origin(request)
     content = body.content.strip()
+    first = _asked_first(content)
+    if first == "spec":  # (their own page's, as leaving Plan first has to be: `post_message`)
+        conversation.plan_first = "spec"
     into, why = (
-        request.app.state.runner.takes_word(conversation.id, topic_id) if body.now else (None, "")
+        request.app.state.runner.takes_word(conversation.id, topic_id)
+        if body.now and not first
+        else (None, "")
     )
     if into is not None:
         message = Message(
             conversation_id=conversation.id, run_id=into, role="user", content=content
         )
         session.add(message)
-        return session.get_one(Run, into), message, into, ""
+        open_run = session.get_one(Run, into)
+        if body.spoken:  # (an answer begun in writing is said aloud from here on)
+            open_run.spoken = body.spoken.model_dump()
+        return open_run, message, into, ""
     run, message = new_turn(
         session,
         conversation.id,
@@ -1116,7 +1138,7 @@ def _users_turn(
         # approved plan never plan first - nor a plain chat, with no project to plan in, nor
         # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
         # its candidates each writing a plan (`chat_candidates`).
-        plan_turn=conversation.plan_first == "plan"
+        plan_turn=(conversation.plan_first == "plan" or first == "plan")
         and project is not None
         and (body.candidates is None or _plans(conversation, body)),
     )
@@ -1149,6 +1171,8 @@ async def _as_answer(
     if not body.now or not content or len(content) > ANSWER_MOST:
         return None
     if body.attachments or body.candidates or body.new_topic or body.over_budget:
+        return None
+    if _asked_first(content):  # (a job of its own)
         return None
     pasted = _pasted(body)
     if body.typed is not None or pasted is None:

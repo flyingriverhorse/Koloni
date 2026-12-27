@@ -30,7 +30,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app import git
@@ -426,13 +426,15 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
 
 
 def _why(said: object) -> str:
-    """The Orchestrator's why as KOLONİ's line says it: " - " and its words on one line, masked,
-    cut (`waiting.cleaned`); "" for none."""
+    """The Orchestrator's why as KOLONİ's line says it: " - " and its words on one line, masked
+    (`waiting.cleaned`), a long one cut between two words; "" for none."""
     from app.agent.waiting import cleaned  # (it imports the agent's modules)
 
-    words = (
-        cleaned(said, WHY_MOST).rstrip(" .") if isinstance(said, str) else ""
-    )  # (the line's own ".")
+    words = cleaned(said, WHY_MOST) if isinstance(said, str) else ""
+    at = words.rfind(" ")
+    if len(words) == WHY_MOST and words.endswith("…") and at > WHY_MOST // 2:
+        words = words[:at].rstrip(" ,;:.") + "…"
+    words = words.rstrip(" .")  # (the line's own ".")
     return f" - {words}" if words else ""
 
 
@@ -798,6 +800,6 @@ def _answer_of(runner: "AgentRunner", run_id: str) -> tuple[str, str | None]:
             select(Message.content)
             .join(Agent, Agent.id == Message.agent_id)
             .where(Message.run_id == run_id, Message.role == "assistant", Agent.depth == 0)
-            .order_by(Message.created_at.desc())
+            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             .limit(1)
         )

@@ -36,7 +36,7 @@ from app.db.models import (
 )
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
-from app.llm import model_native
+from app.llm import model_native, model_notes
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
@@ -56,10 +56,14 @@ from app.toolbox.tools_at_work import (
     HEARD_FROM,
     KEPT_HERE_TOLD,
     LINE_MOST,
+    MODEL_NOTED,
+    MODEL_NOTED_ALREADY,
+    MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
+    NOTE_MODEL_SCHEMA,
     NOTED,
     OWN_SENTENCE,
     OWN_WORDS,
@@ -86,6 +90,12 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
+
+
+BLANK_STEP = (
+    "steps: a step has no words. Send the whole plan again, each step as "
+    '{"step": "what is done in it", "status": "pending"} - status pending, inProgress or completed'
+)
 
 
 def shown_plan(steps: object) -> dict:
@@ -147,6 +157,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
+        schemas.append(NOTE_MODEL_SCHEMA)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
@@ -171,6 +182,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
+        if name == "note_model":
+            return self._note_model(ctx, args)
         if name == "watch_ci":
             return await self._watch_ci(ctx, args)
         if name == "take_in":
@@ -183,10 +196,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
         (`shown_plan`): the chat's steps are the request's last such call. Changes nothing
         else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
-        where `steps` holds no step."""
+        where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
         plan = shown_plan(args.get("steps"))
         if not plan["plan"]:
             raise ToolError("steps: the plan's steps, each {step, status}")
+        if any(not one["step"].strip() for one in plan["plan"]):
+            raise ToolError(BLANK_STEP)
         kept = json.dumps({"steps": plan["plan"]}, ensure_ascii=False)
         self._set_call(ctx.cid, call_id, arguments=kept)
         self._planned[ctx.run_id] = ctx
@@ -440,7 +455,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
     def _spec_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """How to agree on the work first, where the chat has Spec and plan on (`SPEC_AND_PLAN`) -
         as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
-        with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
+        with no folder, nor in a plan answer Plan first queued before the switch, nor in the work
+        of an approved one: that is agreed on, and its message says how it goes. Where it is not
         on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
         a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
         and /explain are (`TALKS_PROMPT`); and in an approved plan's work, to show its steps
@@ -450,12 +466,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         talks = not (run.plan_turn or ctx.answering or ctx.discussion)
         work = bool(ctx.root) and talks
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
-        told = [SPEC_AND_PLAN.format(today=date.today().isoformat())] if on and work else []
+        agreed = work and (on or run.users_click) and plan_work(session, run.id)
+        told = []
+        if on and work and not agreed:
+            told.append(SPEC_AND_PLAN.format(today=date.today().isoformat()))
         if self._by_words(session, ctx):
-            told = [*(told or [AGREE_PROMPT]), WAYS_PROMPT]
+            told += [WAYS_PROMPT] if on else [AGREE_PROMPT, WAYS_PROMPT]
         if talks and not (ctx.depth or run.task_id):
             told.append(TALKS_PROMPT)
-        if work and run.users_click and plan_work(session, run.id):
+        if agreed and run.users_click:
             told.append(PLAN_STEPS)
         return "\n\n".join(told)
 
@@ -595,6 +614,51 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         answer = {"added": added, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
         heard = HEARD_FROM.format(fact=not_own) if not_own else OWN_WORDS
         return answer.format(line=quoted(said), heard=heard)
+
+    def _note_model(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The note_model tool: a word of the user's on a model, kept as its note (`model_notes`).
+        Only from a turn they started from KOLONİ's page, with a `quote` found in one sentence of
+        their own prose of it, as suggest_preference's; the wording is the Orchestrator's ("this"
+        says nothing to who reads it later), shown with that sentence in the chat, with Undo.
+        shortcut: written at once also where new preferences are to be asked first; a card of its
+        own if that is missed."""
+        model, note, quote = (args.get(key) for key in ("model", "note", "quote"))
+        if not isinstance(model, str) or not isinstance(note, str):
+            raise ToolError("model and note: both are needed")
+        if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
+            raise ToolError(f"quote: {OWN_SENTENCE}")
+        if injection.scan(note):
+            raise ToolError(READS_AS_ORDERS)
+        with self._factory() as session:
+            if not session.get_one(Run, ctx.run_id).by_user:
+                raise ToolError(NOT_THEIRS)
+            theirs = preference_words.users_own(session, ctx.run_id)
+            message, sentence = preference_words.sentence_of(theirs, quote) or ("", "")
+            # (Nobody looks at it on a card first, as at a preference: words of others are refused.)
+            if (
+                not sentence
+                or preference_words.not_own(message, sentence) == preference_words.SHOWN
+                or preference_words.pasted(session, ctx.run_id, message, sentence)
+            ):
+                raise ToolError(f"quote: {OWN_SENTENCE} - typed by them, not pasted or quoted")
+            try:
+                line, before, was = model_notes.write(session, model.strip(), note, sentence)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from None
+            if not line:
+                return MODEL_NOTED_ALREADY
+            told = Message(
+                conversation_id=ctx.cid,
+                run_id=ctx.run_id,
+                role="koloni",
+                content=line,
+                blocks=before,
+            )
+            session.add(told)
+            session.commit()
+            shown = message_out(told)
+        self.bus.emit(ctx.cid, ctx.run_id, "message.completed", shown)
+        return MODEL_NOTED + (MODEL_NOTED_OVER.format(was=was) if was else "")
 
 
 def _heard(

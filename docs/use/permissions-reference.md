@@ -44,7 +44,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
 | changes a branch, or git state, that another agent's work stands on | risky, unless your words ask for it |
-| runs a skill's script without your leave (the skill changed, or its box is unticked) | risky, unless your words ask for that script now. If the skill was added on your words and has not changed, its scripts are ordinary for that role |
+| runs a skill's script without your leave (the skill changed, or you did not let its scripts run without asking) | risky, unless your words ask for that script now. If the skill was added on your words and has not changed, its scripts are ordinary for that role |
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
 | is longer than 4,000 characters | risky, unless what is shown makes clear that the rest is plain data |
@@ -72,7 +72,7 @@ Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOL
 
 | Refused | Not refused |
 |---|---|
-| **KOLONİ's own data**, a read too: the `data` folder in its runtime folder (database, backups), `cli-homes`, `agy-home`, `server-homes`, a restore's folders, its git's hooks folder, `local-server.json`, `skills`, `voice`. However the path is spelt, and by `KOLONI_RUNTIME_ROOT` too | A word or a commit message that only holds such a name; the rest of the runtime folder (logs, attachments); a skill's script run by the agent's skill tool |
+| **KOLONİ's own data**, a read too: the `data` folder in its runtime folder (database, backups), `cli-homes`, `agy-home`, `server-homes`, a restore's folders, its git's hooks folder, `local-server.json`, `page` (the page's key), `skills`, `voice`. However the path is spelt, and by `KOLONI_RUNTIME_ROOT` too, or by the variable that gives a **Native** CLI its folder there (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`) | A word or a commit message that only holds such a name; the rest of the runtime folder (logs, attachments); a skill's script run by the agent's skill tool |
 | **KOLONİ's runtime folder taken whole**: a recursive copy, search, archive, delete or move of it, or interpreter code that names it. Only at Full access and for a CLI run Native; at Full auto the judge is told instead | A folder that **holds** it (`cp -r ~ backup`), `ls` of it, a file written into it |
 | **A change of KOLONİ's own code folder**, its `.venv` with it: anything there that KOLONİ cannot read as only a read. Interpreter code that names the folder. A read of a secret there (its `.env`, its git config, a search of the whole folder) | A plain read of the code (`cat`, `ls`, `git log`, a search of a folder in it) |
 | **KOLONİ's own address**: its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0`, this machine's name or an address of a private network, in any spelling | Any other port: that is an agent's own server |
@@ -171,10 +171,10 @@ read risky where your words do not call for it.
 A **fine** covers the same read by the same agent for the rest of the answer, while your words stay as they were.
 
 **A path you type opens its folder.** When your message holds a file's full path, or a folder's, that folder is open to
-read for the rest of the chat (**Also in this chat**), with no judge and no row in Decided for you. Everything in it is
+read for the rest of the chat (**Other folders this chat may use**), with no judge and no row in Decided for you. Everything in it is
 then read and searched, whatever it holds, but for a file with a secret's name. A folder too wide for that is never
 opened so: your home folder, a drive's root, APPDATA, `~/.config`, your key folders, or one that holds any of them. To add
-a folder yourself, use the folder button.
+a folder yourself, use [the project's panel](chat-and-canvas.md#the-folder-button).
 
 ### Never opened by a file tool { #never-opened }
 
@@ -274,13 +274,13 @@ Agents page.
 ### What limits sub-agents { #what-limits-sub-agents }
 
 - **Sub-agents per request** (6 at first) and **Sub-agent levels** hold one answer.
-- **Stop the work on a message over this many tokens** stops a whole answer in its middle. A CLI run **Native** says what
+- **Tokens one message's work may take** stops a whole answer in its middle. A CLI run **Native** says what
   it used only as its answer ends, so its tokens count only before the next answer begins.
 - A role's **At most this many tokens** stops that agent alone.
 - A provider's day or month limit: no agent opens on a provider past it.
 - The monthly [budget](../money/usage.md) is checked before a new message and a woken answer, not in the middle of one.
   It counts only models with a price.
-- **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** hold each agent.
+- **Stuck after** and **A background agent runs at most** hold each agent.
 
 An agent on a provider paid per token, where its role's first model is not on one, is marked **paid per token** in the
 chat. A sub-agent that Claude Code or Copilot opens by itself is never a card.
@@ -427,15 +427,16 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 - agy 1.5.18 had no check of its own here, 1.6.2 has; it can differ by account.
 
 ??? note "What agy's sandbox lets run (agy 1.6.2 on Windows, 22 December 2026)"
-    The project's own `.venv` ran, and so did the installed Python, node and git. A sub-agent's copy links to your
+    The project's own `.venv` ran, and so did the installed Python by its full path, node and git. The `py` launcher and
+    the Microsoft Store's `python` find no Python there (26 December 2026). A sub-agent's copy links to your
     project's real `.venv` and `node_modules`, and KOLONİ opens those folders to the sandbox. Whether a command can
     write there is **not measured**. If it can, `pip install` or `npm ci` in the copy changes your real folder, and
     nobody reads that command first.
 
     Another program outside the project may be refused ("Access is denied"), such as a virtual environment you keep
     elsewhere. agy may ask its own check to run it outside; else run agy as a session, or use Full access. For the
-    Orchestrator you can also add its folder as **read & write** with
-    [the folder button](chat-and-canvas.md#the-folder-button) (not measured). A sub-agent is not given such folders.
+    Orchestrator you can also add its folder as **read and write** in
+    [the project's panel](chat-and-canvas.md#the-folder-button) (not measured). A sub-agent is not given such folders.
 
 ## How a command is read { #how-a-command-is-read }
 

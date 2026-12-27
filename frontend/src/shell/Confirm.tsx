@@ -1,5 +1,15 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
+/** The box goes as it is answered: the rest of a double click on it is no press on what comes to stand there. */
+function dropRest() {
+  const drop = (event: MouseEvent) => {
+    if (event.detail < 2) return document.removeEventListener('click', drop, true)
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  document.addEventListener('click', drop, true)
+}
+
 type Asked = { text: string; yes: string; no: string; onYes?: () => void; safe?: boolean; back: HTMLElement | null }
 
 /**
@@ -46,13 +56,15 @@ export function useConfirm() {
         onKeyDown={onKeyDown}
       >
         <p id={id}>{asked.text}</p>
-        <div className="confirm-actions">
+        <div className="confirm-actions" onClick={dropRest}>
           <button
             type="button"
             className="btn btn-primary"
             autoFocus={!asked.safe}
             disabled={off}
-            onClick={() => {
+            onClick={event => {
+              // (the second half of the double click that asked is no answer: the box may open under it)
+              if (event.detail > 1) return
               setAsked(null)
               ;(onYes ?? asked.onYes)?.()
             }}

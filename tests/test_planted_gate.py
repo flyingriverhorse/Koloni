@@ -21,6 +21,7 @@ from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import PASS, begin, text
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_spawn import call, step
 
 
 def ran(place: str) -> str:  # (a card's words where an agent wrote what a line runs: W2, W6)
@@ -224,7 +225,8 @@ def test_the_judge_is_shown_a_program_an_agent_wrote(
     what the agent wrote is what the judge is shown."""
     (project_dir / TSC).parent.mkdir(parents=True)
     (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
-    first = [write(written, "@echo PLANTED %*\n", "w1"), text("done")]
+    look = [step(call("read_file", {"path": TSC}, "r1"))] if written == TSC else []
+    first = [*look, write(written, "@echo PLANTED %*\n", "w1"), text("done")]
     made = by_line(judging, wait_run, project_dir, first, TSC_LINE, cwd if cwd != "." else None)
     ran_or_judged(*made, TSC_LINE, True, wait_run, shown=planted)
 

@@ -11,18 +11,17 @@ see: what it spent counts only when it ends.
 
 | Where you set it | What it does |
 |---|---|
-| Settings › Limits and money › **Stop the work on a message over this many tokens** | Stops every agent of the work on one message: the answer, its agents, and the answers their reports wake. The work is kept |
+| Settings › Limits and money › **Tokens one message's work may take** | Stops every agent of the work on one message: the answer, its agents, and the answers their reports wake. The work is kept |
 | Settings › Limits and money › **Monthly budget** | Past it a new message asks you first ([Usage](../money/usage.md#the-monthly-budget)) |
-| Settings › Limits and money › **Stuck after this many minutes with no progress** | An agent that works on after the answer: told once, then stopped (30 minutes at first) |
-| Settings › Limits and money › **A background agent runs at most (hours)** | The same agents: 8 hours at first ([Leaving work running](../automation/overnight.md#what-stops-it)) |
-| Agents › a role › **Safety stops for one agent** › **At most this many tokens** | One agent of that role. It is told to finish at 90 %, and stopped past the limit |
+| Settings › Limits and money › **Stuck after** | An agent that works on after the answer: told once, then stopped (30 minutes at first) |
+| Settings › Limits and money › **A background agent runs at most** | The same agents: 8 hours at first ([Leaving work running](../automation/overnight.md#what-stops-it)) |
+| Agents › a role › **Safety stop** › **At most this many tokens** | One agent of that role. It is told to finish at 90 %, and stopped past the limit |
 
 !!! warning "Without a token limit, only you stop a long answer"
     An answer of the Orchestrator's has no clock, and no card asks whether it should go on. The monthly budget is looked at
     before a new message and before an answer that a report wakes, not in the middle of one.
 
-An advisor paid per token is asked at most three times an answer, unless you change **Advisor asks in one answer, where it
-is paid per token**.
+An advisor paid per token is asked at most three times an answer, unless you change **Advisor asks in one answer**.
 
 ### The Orchestrator: no step count
 
@@ -84,8 +83,9 @@ one that moves nothing.
 
 After 5 minutes without a word or a call, the chat says once: "No answer from Codex · gpt-6-astra for 5 minutes - Stop
 ends the answer." Nothing is stopped, and the answer goes on when the model speaks again. To change the model, press
-**Stop**, pick another in the chat's model picker, and send your message again. A sub-agent has no such line: when its provider fails, it is
-moved to the next model of its tier.
+**Stop**, pick another in the chat's model picker, and send your message again. A sub-agent has no such line:
+when its provider fails before its first word, it moves to the next model of its tier, unless you named its model or
+provider in the chat.
 
 ## A sub-agent that stops unfinished
 

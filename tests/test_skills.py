@@ -406,7 +406,7 @@ def test_a_skill_let_in_by_the_judge_asks_for_its_scripts(
     # (for no role: nobody uses it, and the agent is told so and who can change it)
     told = snap["tool_calls"][0]["result"]
     assert told.startswith('added the skill "tidy". No role has it yet, so no agent uses it'), told
-    assert 'on the Tools page, tab Skills ("Roles that may use it")' in told
+    assert 'on the Tools page, tab Skills ("Who knows this")' in told
     (kept,) = client.get("/api/skills").json()
     assert kept["scripts_run_unasked"] is False
 

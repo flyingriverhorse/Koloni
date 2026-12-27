@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { dayAndTime, failureText } from '../agents/failure'
 import type { Limits, Project, Provider } from '../api/types'
 import { day } from '../memory/memoryText'
-import { apiLine, asOf, NO_PLAN, readAgo } from './limitsText'
+import { apiLine, asOf, NO_LIMITS, NO_PLAN, readAgo, SAYS_NOTHING } from './limitsText'
 import { UsagePage } from './UsagePage'
 
 const provider = (id: string, name: string, kind: Provider['kind']) => ({ id, name, kind }) as Provider
@@ -37,7 +37,12 @@ const unknown = (why: string): Limits => ({
   credits: null,
 })
 
-const show = (providers: Provider[], onLimits: (id: string, afresh: boolean) => Promise<Limits>, onModels = vi.fn()) =>
+const show = (
+  providers: Provider[],
+  onLimits: (id: string, afresh: boolean) => Promise<Limits>,
+  onModels = vi.fn(),
+  every?: number,
+) =>
   render(
     <UsagePage
       project={{ id: 'p', name: 'demo' } as Project}
@@ -47,6 +52,7 @@ const show = (providers: Provider[], onLimits: (id: string, afresh: boolean) => 
       providers={providers}
       onLimits={onLimits}
       onModels={onModels}
+      every={every}
     />,
   )
 const jar = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}\\.`) })
@@ -93,7 +99,7 @@ test('each plan has jars of what is left, and what is not known now has no honey
     onLimits,
   )
   const honey = (button: HTMLElement) =>
-    Array.from(button.querySelectorAll('svg'), one => one.querySelector('.jar-unread') === null)
+    Array.from(button.querySelectorAll('.usage-stand svg'), one => !one.matches('.jar-unread'))
   await waitFor(async () => expect(await jar('Codex')).toHaveAccessibleName(/^Codex\. Week: 93% left\. /))
   expect(await jar('Codex')).toHaveTextContent('93%Week')
   expect(await jar('Codex')).toHaveTextContent('1,234.56 credits beside it')
@@ -151,26 +157,13 @@ const week = (used: number | null, over: Partial<Limits['windows'][number]> = {}
   ...over,
 })
 
-test('with reduced motion the honey stands at its level at once and nothing is drawn after; else it runs in', async () => {
-  const frame = vi.spyOn(window, 'requestAnimationFrame')
-  const matchMedia = vi.fn((query: string) => ({ matches: query.includes('reduce') }))
-  vi.stubGlobal('matchMedia', matchMedia)
-  try {
-    const { unmount } = show([codexCli], async () => codex)
-    await screen.findByText(/^Week: refills/)
-    const honey = async () => (await jar('Codex')).querySelector('svg g')!
-    expect(await honey()).toBeVisible()
-    expect((await honey()).querySelector('path')).toHaveAttribute('d', expect.stringMatching(/^M/))
-    await userEvent.hover(await jar('Codex'))
-    expect(frame).not.toHaveBeenCalled()
-    unmount()
-    matchMedia.mockReturnValue({ matches: false })
-    show([codexCli], async () => codex)
-    await waitFor(() => expect(frame).toHaveBeenCalled())
-  } finally {
-    vi.unstubAllGlobals()
-    frame.mockRestore()
-  }
+test('the honey stands by what is left; a jar used up or not known has none', async () => {
+  show([codexCli], async () => ({ ...codex, windows: [week(0), week(58), week(100), week(null)] }))
+  await screen.findByText(/^Week: refills/)
+  const drawn = Array.from((await jar('Codex')).querySelectorAll('.usage-stand svg'))
+  const levels = drawn.map(one => one.querySelector<SVGElement>('.jar-level')?.style.transform.match(/[\d.]+/)?.[0])
+  // (Down from the drawing's top: the glass ends at 162.)
+  expect(levels.map(level => level && Number(level).toFixed(1))).toEqual(['58.0', '118.3', undefined, undefined])
 })
 
 test('a line shows where a plan’s picks go a tier lower: past it its jar and its reading say so', async () => {
@@ -285,22 +278,66 @@ test('opening the page reads nothing afresh; "Check now" does, and a reading tha
   expect(onLimits.mock.calls.map(([, afresh]) => afresh)).toEqual([false, true, true, true, true])
 })
 
-test('"Check now" never reads Claude Code afresh: that runs a turn, which only its own Read now on the Models page does (87)', async () => {
-  const onLimits = vi.fn((_id: string, _afresh: boolean) => Promise.resolve(unknown('not read yet')))
+test('"Check now" asks Claude Code too, with no short run; its own reading has the button', async () => {
+  const old = 'Claude Code would not say what is left of its plan'
+  const onLimits = vi.fn((id: string, afresh: boolean) =>
+    Promise.resolve(id === 'k' && afresh ? { ...codex, failed: old } : unknown('not read yet')),
+  )
   show([codexCli, provider('k', 'Claude Code', 'claude_cli')], onLimits)
-  await userEvent.click(await screen.findByRole('button', { name: 'Check now' }))
+  const reading = await open('Claude Code')
+  await waitFor(() => expect(reading).toHaveTextContent('Not read yet. Check now asks it.'))
+  const instead = 'a Claude Code that does not answer takes one short request on your plan'
+  expect(reading).not.toHaveTextContent(instead)
+  await userEvent.click(within(reading).getByRole('button', { name: 'Check now' }))
   await waitFor(() => expect(onLimits).toHaveBeenCalledTimes(4))
   expect(onLimits.mock.calls.slice(2)).toEqual([
     ['c', true],
-    ['k', false],
+    ['k', true],
   ])
-  // ...and its reading says why, with no button of its own there
-  const why = 'Check now does not ask Claude Code, because that takes a request on your plan.'
+  // One that did not say it can still be read, and what that takes is said.
+  await waitFor(() => expect(reading).toHaveTextContent(`Could not be read just now: ${old}`))
+  expect(reading).toHaveTextContent(instead)
+})
+
+test('one signed out or on an API key is no failure: its jar and its reading say so, and what was read before stays', async () => {
+  const before = { ...claude, failed: NO_LIMITS }
+  show([provider('k', 'Claude Code', 'claude_cli'), provider('b', 'Before', 'claude_cli')], id =>
+    Promise.resolve(id === 'k' ? unknown(NO_LIMITS) : before),
+  )
+  expect(await jar('Claude Code')).toHaveAccessibleName('Claude Code. Its CLI names no limit, so no level')
   const reading = await open('Claude Code')
-  expect(reading).toHaveTextContent(why)
-  expect(within(reading).queryByRole('button', { name: 'Check now' })).toBeNull()
-  await open('Codex')
-  expect(reading).not.toHaveTextContent(why)
+  expect(reading).toHaveTextContent(NO_LIMITS)
+  expect(reading).not.toHaveTextContent(/Not known|Could not be read|one short request/)
+  await open('Before')
+  expect(reading).toHaveTextContent(`${NO_LIMITS}. Last read just now`)
+  expect(reading).toHaveTextContent('1% left')
+  expect(reading).not.toHaveTextContent(/Could not be read|one short request/)
+})
+
+test('one that answered and named no window is not said to be read by a request', async () => {
+  show([provider('k', 'Claude Code', 'claude_cli'), provider('b', 'Before', 'claude_cli')], id =>
+    Promise.resolve(id === 'k' ? unknown(SAYS_NOTHING) : { ...claude, failed: SAYS_NOTHING }),
+  )
+  const reading = await open('Claude Code')
+  expect(reading).toHaveTextContent(`Not known: ${SAYS_NOTHING}`)
+  expect(reading).not.toHaveTextContent('one short request')
+  await open('Before')
+  expect(reading).toHaveTextContent(`Could not be read just now: ${SAYS_NOTHING}`)
+  expect(reading).not.toHaveTextContent('one short request')
+})
+
+test('a page left open shows a reading that came in the background; Check now asks only what is switched on', async () => {
+  let landed = false
+  const onLimits = vi.fn((_id: string, _afresh: boolean) => Promise.resolve(landed ? codex : unknown('not read yet')))
+  const off = { ...provider('o', 'Off', 'agy_cli'), enabled: false }
+  show([codexCli, off], onLimits, vi.fn(), 20)
+  expect(await jar('Codex')).toHaveAccessibleName(/Not read/)
+  landed = true
+  await waitFor(async () => expect(await jar('Codex')).toHaveAccessibleName(/Week: 93% left/))
+  expect(onLimits).not.toHaveBeenCalledWith(expect.anything(), true)
+  await userEvent.click(screen.getByRole('button', { name: 'Check now' }))
+  await waitFor(() => expect(onLimits).toHaveBeenCalledWith('c', true))
+  expect(onLimits).not.toHaveBeenCalledWith('o', true)
 })
 
 test('a plan being read and a check under way say so', async () => {
@@ -394,6 +431,9 @@ test('what a plan’s credits do is said: beside it, unlimited, or in use since 
   expect(using).toContain('It runs on credits: 15,476.37 left. A limit is used up, and what runs now spends them.')
   const [none] = await at(100, { balance: '0', has_credits: false, unlimited: false })
   expect(none).not.toMatch(/credits/i)
+  // said to have some, with none left: nothing goes on with them
+  const [spent] = await at(100, { balance: '0', has_credits: true, unlimited: false })
+  expect(spent).not.toMatch(/on credits/i)
 })
 
 test('how long ago a reading was made is said in minutes, hours, days, then its date', () => {

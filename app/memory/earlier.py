@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.db.models import Agent, BacklogTask, Conversation, DiscussionMember, Message, Run
 from app.judge import injection
-from app.teams.roles import shown_name
+from app.teams.roles import title_of
 from app.teams.team import quoted
 
 logger = logging.getLogger(__name__)
@@ -103,7 +103,7 @@ class Said:
     @property
     def who(self) -> str:
         """Who said it, as shown: "You" for the user, else the agent's shown name."""
-        return YOU if self.agent is None else shown_name(self.agent)
+        return YOU if self.agent is None else title_of(self.agent)
 
     @property
     def kind(self) -> str:

@@ -43,6 +43,7 @@ function open(availability: Availability | null, fill = vi.fn(), provider: Provi
   const h = {
     onCreate: vi.fn().mockResolvedValue(undefined),
     onSave: vi.fn().mockResolvedValue(undefined),
+    onModel: vi.fn().mockResolvedValue(undefined),
     onDelete: vi.fn().mockResolvedValue(undefined),
     onTest: vi.fn(),
     onFill: fill,
@@ -65,7 +66,8 @@ test('Fill from the catalogue puts the proposal in the list unsaved, says what w
   const h = open(told(), fill)
   await userEvent.click(screen.getByRole('button', { name: 'Fill from the catalogue' }))
   expect(fill).toHaveBeenCalledWith('c1')
-  expect(screen.getByText('gpt-6-astra')).toBeInTheDocument()
+  // (shown beside alone: its frame keeps the saved list)
+  expect(within(screen.getByRole('region', { name: 'Codex' })).queryByText('gpt-6-astra')).toBeNull()
   expect(screen.getByLabelText('Tier of gpt-6-astra')).toHaveValue('strongest')
   expect(screen.getByText(/not saved yet/)).toHaveTextContent('2 left out')
   // A change made to a proposal waits for it: nothing is saved before its own Save.
@@ -73,15 +75,53 @@ test('Fill from the catalogue puts the proposal in the list unsaved, says what w
   expect(h.onSave).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Save these models' }))
   // (a model added joins the provider's way: agents may use its others)
-  expect(h.onSave.mock.calls[0][1].models).toEqual([
-    { name: 'my-model', note: 'mine', tier: 'fast', agents: true },
-    { name: 'gpt-6-astra', note: 'Most capable', tier: 'balanced', agents: true },
-  ])
+  expect(h.onSave).toHaveBeenCalledWith('c1', {
+    changed: [{ name: 'gpt-6-astra', note: 'Most capable', tier: 'balanced' }],
+    removed: [],
+  })
   expect(await screen.findByText('The proposed models are saved.')).toBeInTheDocument()
   expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument()
 })
 
-test('beside each model: usable, or not usable with its why', async () => {
+test('a proposal’s Save says only what is new in it: a blank filled, a model taken off, one closed to agents elsewhere', async () => {
+  const listed = {
+    ...codex,
+    models: [
+      { name: 'my-model', note: 'mine', tier: null, agents: true },
+      { name: 'old', note: null, tier: 'fast' as const, agents: false },
+      { name: 'same', note: null, tier: 'fast' as const, agents: true },
+    ],
+  }
+  const fill = vi.fn().mockResolvedValue({
+    models: [
+      { name: 'my-model', note: 'mine', tier: 'fast', agents: true },
+      { name: 'old', note: null, tier: 'fast', agents: false },
+      { name: 'same', note: null, tier: 'fast', agents: true },
+      // (added in another window since this one was read, and closed to agents there)
+      { name: 'elsewhere', note: null, tier: 'balanced', agents: false },
+    ],
+    left_out: 0,
+  })
+  const h = open(told(), fill, listed)
+  await userEvent.click(screen.getByRole('button', { name: 'Fill from the catalogue' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Remove old' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save these models' }))
+  expect(h.onSave).toHaveBeenCalledWith('c1', {
+    changed: [
+      { name: 'my-model', tier: 'fast' },
+      { name: 'elsewhere', tier: 'balanced', agents: false },
+    ],
+    removed: ['old'],
+  })
+})
+
+/** A model's cell in its provider's frame. */
+const cell = (name: string) =>
+  within(screen.getByRole('region', { name: 'Codex' }))
+    .getByRole('button', { name })
+    .closest('li')!
+
+test('on each model’s cell: usable, or not usable with its why', async () => {
   open(
     told({
       models: [
@@ -89,14 +129,15 @@ test('beside each model: usable, or not usable with its why', async () => {
         { name: 'other', state: 'usable', why: null, retired: true, hidden: false },
       ],
     }),
+    vi.fn(),
+    { ...codex, models: [...codex.models, { name: 'other', note: null, tier: null, agents: true }] },
   )
-  const mark = await screen.findByRole('img', { name: 'Cannot be used: not offered by the provider now' })
-  expect(mark).toHaveAttribute('title', 'Cannot be used: not offered by the provider now')
-  await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
-  await userEvent.type(screen.getByLabelText('New model’s name'), 'other{Enter}')
-  expect(screen.getByRole('img', { name: 'Usable now' })).toBeInTheDocument()
+  await waitFor(() => expect(cell('my-model')).toHaveTextContent('not offered now'))
   // models.dev says it is being retired: marked, and still in the list
-  expect(screen.getAllByText('being retired')).toHaveLength(1)
+  expect(cell('other')).toHaveTextContent('usable, being retired')
+  await userEvent.click(within(cell('other')).getByRole('button', { name: 'other' }))
+  expect(screen.getByRole('complementary')).toHaveTextContent('Usable now. The Orchestrator may pick it.')
+  expect(screen.getByRole('complementary')).toHaveTextContent('Being retired: models.dev says so.')
 })
 
 test('a model not known to be usable is marked so, with why', async () => {
@@ -113,9 +154,9 @@ test('a model not known to be usable is marked so, with why', async () => {
       ],
     }),
   )
-  expect(
-    await screen.findByRole('img', { name: 'Not known if usable: the provider does not list its models' }),
-  ).toHaveTextContent('?')
+  await waitFor(() => expect(cell('my-model')).toHaveTextContent('not checked yet'))
+  await userEvent.click(within(cell('my-model')).getByRole('button', { name: 'my-model' }))
+  expect(screen.getByRole('complementary')).toHaveTextContent('Not checked yet: the provider does not list its models.')
 })
 
 test('a CLI that is not installed: its install command to copy and its docs; Check reads it again', async () => {
@@ -225,30 +266,28 @@ test('Setup: while a CLI is added it says what comes next; added, its window goe
   const onAvailability = vi.fn().mockResolvedValue(told({ signed_in: false }))
   render(<Adding onAvailability={onAvailability} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   expect(screen.queryByRole('region', { name: 'Setup' })).toBeNull() // (a server: not a CLI)
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'codex_cli')
   expect(setup().textContent).toBe('Next: once you add it, KOLONİ shows here what is still to install or sign in to.')
   await userEvent.type(screen.getByLabelText('Name'), 'Codex 2')
   await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
-  expect(await screen.findByRole('dialog', { name: 'Codex 2' })).toBeInTheDocument()
+  expect(await screen.findByRole('complementary', { name: 'Codex 2' })).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Connection' })).toHaveAttribute('aria-selected', 'true')
   expect(setup()).toHaveFocus()
   expect(await screen.findByText('Not signed in')).toBeInTheDocument()
   expect(onAvailability).toHaveBeenCalledWith('c9')
-  // Closed, the focus is back on what opened it.
-  await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('button', { name: /Add a provider/ })).toHaveFocus()
 })
 
-test('a server added closes its window, as ever', async () => {
+test('a server added leaves the form: its frame stands on the page', async () => {
   const added: Provider = { ...ADDED, kind: 'openai_compat', base_url: 'http://127.0.0.1:8080/v1', mode: null }
   render(<Adding added={added} onAvailability={vi.fn().mockResolvedValue(told({ installed: null }))} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Codex 2')
   await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
-  expect(await screen.findByRole('button', { name: /^Codex 2/ })).toBeInTheDocument()
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByRole('region', { name: 'Codex 2' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('complementary')).toHaveAccessibleName('my-model'))
 })
 
 test('Setup: a Check again that fails says why, and can be pressed again', async () => {
@@ -320,15 +359,14 @@ test('"Copied" goes back to "Copy" after a few seconds', async () => {
   }
 })
 
-test('a note being typed is saved as it is left, so a fill never proposes over an edit not saved', async () => {
+test('a word being typed is saved as the box is left, so a fill never proposes over an edit not saved', async () => {
   const fill = vi.fn().mockResolvedValue({ models: [{ name: 'my-model', note: 'mine!', tier: 'fast' }], left_out: 0 })
   const h = open(told(), fill)
-  await userEvent.click(screen.getByRole('button', { name: 'What is known of my-model' }))
-  await userEvent.type(screen.getByLabelText('Note of my-model'), '!')
+  await userEvent.click(within(cell('my-model')).getByRole('button', { name: 'my-model' }))
+  await userEvent.type(screen.getByLabelText('Your word on my-model'), '!')
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of Codex' }))
+  expect(h.onModel).toHaveBeenCalledWith('c1', { name: 'my-model', note: 'mine!' })
   await userEvent.click(screen.getByRole('button', { name: 'Fill from the catalogue' }))
-  expect(h.onSave).toHaveBeenCalledWith('c1', {
-    models: [{ name: 'my-model', note: 'mine!', tier: 'fast', agents: true }],
-  })
   expect(fill).toHaveBeenCalledWith('c1')
 })
 
@@ -346,6 +384,7 @@ test('a new provider is filled from the catalogue once its kind and address say 
     onFillNew: fillNew,
   }
   render(<ModelsPage providers={[]} picked="new" {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   // An OpenAI-compatible server's catalogue is the service's at its address: none until there is one.
   expect(screen.queryByRole('button', { name: 'Fill from the catalogue' })).not.toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'codex_cli')
@@ -378,6 +417,7 @@ test('a new provider at an address with no catalogue is told its models come onc
       onFillNew={fillNew}
     />,
   )
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Address'), 'http://127.0.0.1:8080/v1')
   await userEvent.click(screen.getByRole('button', { name: 'Fill from the catalogue' }))
   expect(fillNew).toHaveBeenCalledWith({ kind: 'openai_compat', base_url: 'http://127.0.0.1:8080/v1', models: [] })
@@ -389,7 +429,7 @@ test('a new provider at an address with no catalogue is told its models come onc
 
 const ownFolder: Provider = { ...codex, options: { sign_in: 'koloni' } as Provider['options'] }
 
-test('Setup: a provider with its own sign-in folder says how to log in there; Check again finds it done and keeps the focus', async () => {
+test('Setup: a provider with its own sign-in folder says how to log in there; Check again finds it done, and its first model is opened', async () => {
   const login = {
     command: "$env:CODEX_HOME='C:\\koloni\\runtime\\cli-homes\\c1'; codex login",
     cmd: 'set "CODEX_HOME=C:\\koloni\\runtime\\cli-homes\\c1"\ncodex login',
@@ -423,9 +463,12 @@ test('Setup: a provider with its own sign-in folder says how to log in there; Ch
   await userEvent.click(again)
   expect(h.onAvailability).toHaveBeenCalledTimes(2)
   await act(async () => answer(told({ login })))
-  expect(await screen.findByRole('button', { name: 'Ready' })).toHaveAttribute('aria-expanded', 'true')
+  // Signed in just now: what its first model is good for is the next thing to say, and the keyboard is there.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'my-model', level: 2 })).toHaveFocus())
+  await userEvent.click(screen.getByRole('button', { name: /^Settings of/ }))
+  await onConnection()
+  await userEvent.click(await screen.findByRole('button', { name: 'Ready' }))
   expect(setup()).toHaveTextContent('Signed inin this provider’s own folder')
-  expect(screen.getByRole('button', { name: 'Check again' })).toHaveFocus()
   // Done, its command is folded: for another account, or to sign in again.
   expect(within(setup()).getByText(login.command)).not.toBeVisible()
   await userEvent.click(within(setup()).getByText('To sign in again, or with another account'))
@@ -515,6 +558,25 @@ test('Setup: a saved path with nothing at it says that, and offers no installer'
   expect(within(setup()).queryByRole('link')).toBeNull()
 })
 
+// (An id may hold ":" itself, as a local server's do: only the first two part the address.)
+test.each(['my-model', 'qwen3:4b', 'a:b:c'])('a chat’s See in Models opens that model: %s', async name => {
+  const none = { onCreate: vi.fn(), onSave: vi.fn(), onDelete: vi.fn(), onTest: vi.fn() }
+  const models = ['first', name].map(one => ({ name: one, note: null, tier: null, agents: true }))
+  render(<ModelsPage providers={[{ ...codex, models }]} picked={`model:c1:${name}`} {...none} />)
+  expect(screen.getByRole('complementary')).toHaveAccessibleName(name)
+  expect(within(screen.getByRole('complementary')).getByRole('heading', { name })).toHaveFocus()
+  expect(within(cell(name)).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('an address of a model that is gone opens its provider, one of a provider that is gone the first model', () => {
+  const none = { onCreate: vi.fn(), onSave: vi.fn(), onDelete: vi.fn(), onTest: vi.fn() }
+  const { unmount } = render(<ModelsPage providers={[codex]} picked="model:c1:gone" {...none} />)
+  expect(screen.getByRole('complementary')).toHaveAccessibleName('Codex')
+  unmount()
+  render(<ModelsPage providers={[codex]} picked="model:c2:my-model" {...none} />)
+  expect(screen.getByRole('complementary')).toHaveAccessibleName('my-model')
+})
+
 test('Setup: a chat’s Open Setup opens the provider on its Connection, at the box', async () => {
   render(
     <ModelsPage
@@ -530,9 +592,8 @@ test('Setup: a chat’s Open Setup opens the provider on its Connection, at the 
   expect(screen.getByRole('tab', { name: 'Connection' })).toHaveAttribute('aria-selected', 'true')
   expect(setup()).toHaveFocus()
   expect(await screen.findByText('Not signed in')).toBeInTheDocument()
-  // Closed and opened again from its card, it is as ever: its models, the window focused.
-  await userEvent.keyboard('{Escape}')
-  await userEvent.click(screen.getByRole('button', { name: /^Codex/ }))
+  // Opened again from its frame, it is as ever: its models, its name focused.
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of Codex' }))
   expect(screen.getByRole('tab', { name: 'Models' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByRole('dialog')).toHaveFocus()
+  expect(within(screen.getByRole('complementary')).getByRole('heading', { name: 'Codex' })).toHaveFocus()
 })

@@ -69,6 +69,10 @@ export type Colour = Category['colour']
 export type RolesActivity = Schemas['RolesActivityOut']
 /** The Agents page's History: jobs by role and the latest jobs (`/roles/history`). */
 export type RolesHistory = Schemas['RolesHistoryOut']
+/** A role's latest agents and its last 30 days (`/roles/{id}/jobs`). */
+export type RoleJobs = Schemas['RoleJobsOut']
+/** How much a model reads, and the number the user said of it. */
+export type ModelWindow = Schemas['ModelWindowOut']
 export type Agent = Schemas['AgentOut']
 /** A count of an agent's own tool calls or messages: the same failure, result or message, so many times. A fact, not a judgement. */
 export type Sign = Schemas['SignOut']
@@ -78,6 +82,9 @@ export type SkillRecordRow = Schemas['SkillRecordRow']
 /** A program that speaks MCP, added by the user: its command, the names of its variables and its tools as last read. */
 export type McpServer = Schemas['McpServerOut']
 export type McpTool = Schemas['McpToolOut']
+/** The agents with a call of a server open right now, and the last call of one on record. */
+export type McpInUse = Schemas['McpInUseOut']
+export type McpLastUse = Schemas['McpLastUseOut']
 export type BuiltinTool = Schemas['BuiltinToolOut']
 export type ComputerAccess = Schemas['ComputerAccessOut']
 export type ComputerWay = Schemas['ComputerWay']
@@ -109,11 +116,12 @@ export type Board = Schemas['BoardOut']
 export type GitStatus = Schemas['GitOut']
 /** A file git says is changed in the working tree (K-degisenler): the Workspace's Changes tab. */
 export type GitChange = Schemas['GitChangeOut']
-/** The project's repository as the Source Control bar shows it (0.1.11): the branch and each list of files. */
+/** The project's repository as Source control shows it (0.1.11): the branch and each list of files. */
 export type GitState = Schemas['GitStateOut']
 export type GitEntry = Schemas['GitEntryOut']
 export type GitDiscarded = Schemas['GitDiscardedOut']
 export type GitCommitted = Schemas['GitCommitOut']
+export type GitStaged = Schemas['GitStagedOut']
 export type GitSynced = Schemas['GitSyncOut']
 export type GitStash = Schemas['GitStashOut']
 export type GitCommitRow = Schemas['GitCommitRowOut']
@@ -176,6 +184,9 @@ export type AnswerLanguage = Schemas['AnswerLanguage']
 export type JudgeOut = Schemas['JudgeOut']
 export type AdvisorOut = Schemas['AdvisorOut']
 export type Storage = Schemas['StorageOut']
+export type OldBackupsOut = Schemas['OldBackupsOut']
+export type BackupsDeleted = Schemas['BackupsDeletedOut']
+export type DiscardedAll = Schemas['DiscardedAllOut']
 export type ProjectFile = Schemas['ProjectFileOut']
 export type OthersInstructions = Schemas['OthersInstructionsOut']
 export type ProjectMap = Schemas['ProjectMapOut']
@@ -190,6 +201,12 @@ export type CatalogueFill = Schemas['CatalogueFillOut']
 export type CatalogueDraft = Schemas['CatalogueFillIn']
 /** What is known of a model, each fact with where it came from; null where it is not. */
 export type ModelFacts = Schemas['ModelFactsOut']
+/** A model's last jobs, each with why it was picked, and how many there were. */
+export type ModelLately = Schemas['ModelLately']
+/** What the Models page tells the user's own words from: the notes a catalogue fill writes. */
+export type ModelsKnown = Schemas['ModelsKnown']
+/** What the web says of each model (`models.md`), and how a research of them goes. */
+export type ModelsWeb = Schemas['ModelsWeb']
 /** What a model may take besides text (slice 85b). */
 export type ModelInput = Schemas['ModelInputOut']['kind']
 export const INPUTS: ModelInput[] = ['image', 'video', 'audio', 'pdf']

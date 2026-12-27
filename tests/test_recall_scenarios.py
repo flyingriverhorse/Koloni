@@ -85,7 +85,7 @@ def test_what_was_said_in_an_earlier_turn_is_found_from_another_conversation(
     users, leads, coders, tools = recalled(snap)
     # whose words they are is said, and that they come from earlier turns
     assert "every Tuesday" in users and "You" in users and "earlier turns" in users
-    assert "the ledger keeps it" in leads and "Lead" in leads
+    assert "the ledger keeps it" in leads and "Orchestrator" in leads
     assert "the parser is in lexer.py" in coders and "Coder" in coders
     assert "Friday" not in users  # another project's turns are not this one's
     assert "turnip" not in tools  # what a tool returned is nobody's word here

@@ -4,10 +4,12 @@ Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), 
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
+from collections.abc import Collection
+
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
-from app.toolbox.tools import READ_TOOLS
+from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
@@ -45,6 +47,17 @@ GOES_ON_HERE = (
     "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
     "this answer cover both. If you have written the answer to that already, what you gave there "
     "to say aloud is read before this one's: say only the rest here.)"
+)
+
+# An open job the Orchestrator goes on with unasked: the user sees at its start how it was taken,
+# while there is time to put it right (the owner, 25 Dec 2026). To the Orchestrator only, and not
+# in a plan turn: there the plan waits for their word.
+AS_UNDERSTOOD = (
+    'When a request leaves open what the result should be ("clean this up", "improve the page") '
+    "and you go on without asking, your first words to the user, once, in the first answer to that "
+    "request, before you change anything or open an agent, are one or two sentences on how you "
+    "understood it: what they want, what for, and so what you will do. Then carry on without "
+    "waiting for a yes. A request that says what it wants, and a question, need none."
 )
 
 # Told to the Orchestrator only, after the user's words of a turn that asked for it
@@ -214,7 +227,7 @@ TURN_ANSWERED = (
     "the turn is over: the Orchestrator gave its last answer, and no agent is opened after it"
 )
 
-# What cannot reach an agent at work in its CLI (Copilot's and agy's own sessions).
+# What cannot reach an agent at work in its CLI (an agy that only reads).
 CANT_UNDO = "can't be undone: "  # (a Change's: not said of a message)
 NOT_HEARD = CANT_UNDO + "{name} works on in its CLI, which hears nothing more"
 
@@ -273,20 +286,46 @@ NAMED_FOLDERS = (
     "change something there only where the user asks for it. Give a path there in full (absolute)."
 )
 
+# Left out of SYSTEM_PROMPT for an agent with no writing tool: its role says to change no file.
+MAKES_CHANGES = ", and to make the\nchanges the user asks for"
+# What a CLI at work with its own tools is told of instead: it has no run_command. (26 Dec 2026,
+# live: in 2 of 33 runs gpt-6-luna said it had no such tool and ran nothing.)
+KOLONIS_SHELL, OWN_SHELL = "Use run_command to", "Use your own shell to"
+
+
+def runs_commands(model: object, tools: Collection[str]) -> bool:
+    """Whether an agent on `model` whose role has `tools` can run a command (an agy that only
+    reads can run none, whatever its role)."""
+    return "run_command" in tools and not getattr(model, "reads", False)
+
+
+def true_for(said: str, model: object, tools: Collection[str]) -> str:
+    """`said` (SYSTEM_PROMPT) as it is true for an agent on `model` whose role has `tools`:
+    whether it changes files, whether it runs commands, and whose shell it has."""
+    if getattr(model, "reads", False) or not WRITE_TOOLS & set(tools):
+        said = said.replace(MAKES_CHANGES, "")
+    if not runs_commands(model, tools):  # (its last paragraph is on commands alone)
+        return said.partition(f"\n\n{KOLONIS_SHELL}")[0]
+    if getattr(model, "native", False):  # ({where} is KOLONİ's shell)
+        said = said.replace(KOLONIS_SHELL, OWN_SHELL).replace("{where} ", "")
+    return said
+
+
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
 # "with run_command": a CLI Orchestrator runs tests in its own shell.
 TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. When the work is together and its tests are worth running, run the project's tests "
-    "yourself - the user's test command where one is given, else as the project's own files "
-    "(README, CI, package.json) run them - and say plainly what ran, how it ended, what failed and "
-    "what was not run; where the user said not to run tests, do not. When the user ties a step to "
-    'the tests ("if the tests pass, commit / push / merge"), run them first on the work as it is '
-    "in the project and take that step only if every test command passed after your last change; "
-    "otherwise fix the work or tell the user. Where you cannot run commands yourself, have an "
-    "agent run them or say they were not run."
+    "counts. Code you change yourself gets its test from you in the same answer, unasked: add or "
+    "update one, or say why none fits, unless the user wants none. When the work is together and "
+    "its tests are worth running, run the project's tests yourself - the user's test command where "
+    "one is given, else as the project's own files (README, CI, package.json) run them - and say "
+    "plainly what ran, how it ended, what failed and what was not run; where the user said not to "
+    'run tests, do not. When the user ties a step to the tests ("if the tests pass, commit / push '
+    '/ merge"), run them first on the work as it is in the project and take that step only if '
+    "every test command passed after your last change; otherwise fix the work or tell the user. "
+    "Where you cannot run commands yourself, have an agent run them or say they were not run."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -327,40 +366,49 @@ TALK_PROMPT = (
     "gets them. How they asked you to speak always goes first. What you write to an agent stays as "
     "technical as its work needs."
 )
-# Spec and plan (`Conversation.plan_first` "spec"; the owner, 23 Dec 2026: "as here" - no card, no
-# stages, no gate): how the Orchestrator agrees on the work, said at every step of an answer in a
-# project, whatever runs it (`LeadToolsMixin._spec_told`). KOLONİ checks none of it. "This text": a
-# session kept from before is sent its instructions as they stand now, so off is this one gone.
+# How a job goes by its design's document, KOLONİ's (`approved_work`) or the Orchestrator's own.
+_BY_DESIGN = (
+    "A big job: first write a plan of your own to .koloni/plans/ under the same file name - the "
+    "steps in order, the files, who does each - and go by it; do not ask about it. When the work "
+    'is done, in this answer or a later one, go through "Done when" in the document and mark each '
+    "there with how it was shown. In the chat say only what the user has now, how to try it and "
+    "what is missing: of Done when only a point that is not met, or that they must look at."
+)
+_MARK = (
+    "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
+    "gets its full path to read, and is told not to change it."
+)
+# Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
+# yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
+# answer in a project, whatever runs it (`LeadToolsMixin._spec_told`), but in an approved work's.
+# When to ask, and how big a job is, it judges: KOLONİ holds the card and writes the document.
+# "This text": a session kept from before is sent its instructions as they stand now, so off is this
+# one gone.
 SPEC_AND_PLAN = (
     "The user turned Spec and plan on in this chat (it holds as long as this text is here): they "
-    "want to agree on a job with you before it is done. So before the first change to a file of "
-    "theirs: the design is written, and they said yes to it.\n"
+    "want to agree with you on the design of a job before it is done.\n"
     "- Only a job with one obvious result (a rename, a typo, a line changed as they said) and a "
-    "question go without a document: do it.\n"
+    "question go without: do it.\n"
     "- Any other job, one you could finish quickly too, is agreed on first: wherever you would "
-    "choose something the user will see or live with. Read the project, then ask the user only "
-    "what would change the result, one question a message; never what you can find out yourself.\n"
-    "- Once it is clear, write the design to .koloni/specs/{today}-<name>.md. It begins as you "
-    "would tell the user: what they will have, in one or two sentences, and at most five short "
-    "steps. Then the rest: what is wanted and why, what is left out, the ways you weighed and the "
-    'one chosen, the decisions, and "Done when", a numbered list of what can be shown at the '
-    "end.\n"
-    "- In the chat say only what they will have, in one or two plain sentences, and where the "
-    "document is, and ask whether to go ahead: never the design itself, nor on a question's card. "
-    "Change nothing else until they say so. If they already told you not to ask, decide yourself, "
-    "say in the document what you decided, and go on.\n"
-    "- Then write the plan to .koloni/plans/ under the same file name: the steps in order, the "
-    "files, who does each step and which Done when it is for. Do not ask about the plan again. An "
-    "agent you open gets its own part of it in its task, and the full paths of the plan and the "
-    "spec: its copy of the project may not hold them. Mark each step in the plan file as soon as "
-    "it is done; before you say the work is done, look that none is left open. Whether to run "
-    "tests or open a Reviewer is yours to judge.\n"
-    "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
-    "- When a report or a finished check wakes you, go on with the work under way; start no new "
-    "document.\n"
-    "- When the work is done, in this answer or a later one, end your last message with the spec's "
-    "Done when list: one line for each number, done and how that was shown, not done and why, or "
-    "for the user to look at."
+    "choose something the user will see or live with. Read the project, then ask what would change "
+    "the result, one question a message, each with what you recommend; never what you can find out "
+    "yourself. For a big job also show the two or three ways there are, with the one you would "
+    "take. Until they approve, change nothing and write no document.\n"
+    "- When nothing is open, call agree_first with way plan. `plan` is what they will have, in one "
+    "or two plain sentences, and the steps. `details` is the rest, as short as the job is small: "
+    'why, what is left out, the ways weighed and the one chosen, the decisions, and "Done when", '
+    "a numbered list of what can be shown at the end. The card shows it and asks: do not write the "
+    "design in your answer, nor ask there whether to go ahead. KOLONİ writes the approved design "
+    "to .koloni/specs/, and the work starts as a new answer: write it nowhere else, unless they or "
+    "the project's own instructions name another place.\n"
+    "- If they write to you instead of deciding, or want something else later, make the design "
+    "anew and call agree_first again: a yes is to the design it was given for.\n"
+    "- If they told you not to ask, there is no question and no card: decide yourself, write the "
+    "design with its steps (`- [ ]`) and what you decided to .koloni/specs/{today}-<name>.md, in "
+    "their language, and go on. Where you have no agree_first, say the design in the chat in "
+    "short, and write it there after their yes. " + _MARK + " " + _BY_DESIGN + "\n"
+    "- When a report or a finished check wakes you, go on with the work under way; begin no new "
+    "design."
 )
 # /grill and /explain (0.2.3): told in every answer of the Orchestrator's own, so that the user's
 # words do as the command does, and it holds over the rounds. Told, not held: nothing is refused.
@@ -369,7 +417,8 @@ TALKS_PROMPT = (
     "Two ways to talk with the user, by the command or where they ask for the same in words. "
     "Change no file and open no agent that writes.\n"
     "- /grill, before a job: they want to be questioned about it until nothing that matters is "
-    "open. Here a few numbered questions at a time are fine: in your answer, which ends there. "
+    "open. Here a few numbered questions at a time are fine, every one with the answer you "
+    "recommend: in your answer, which ends there. "
     "What the project already answers, look up and do not ask. Go on from what they say, round "
     "after round; write no document. When nothing is open, or they have had enough, list in short "
     "what was decided and ask whether to start, make a plan or write a spec. If they said to "
@@ -381,9 +430,22 @@ TALKS_PROMPT = (
     "ask one at a time and say kindly what was off."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
-# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
+# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it, and the
+# page: `approvedPlan`, frontend/src/chat/planText.ts).
 PLAN_GO = "Go ahead: carry out the approved plan below."
 APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
+APPROVED_DESIGN = f"{PLAN_GO}\n\nThe approved design:\n"
+
+
+def approved_work(plan: str, design: bool, document: str | None) -> str:
+    """The message an approved plan's work starts with; `document`: the full path KOLONİ wrote it
+    to. In the message, not the instructions: a later answer on the same work reads it too."""
+    told = f"KOLONİ wrote it to {document} - the document of this work. {_MARK}"
+    told += f" {_BY_DESIGN}" if design else ""
+    head = APPROVED_DESIGN if design else APPROVED
+    return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
+
+
 # ...and its Orchestrator besides, in its instructions (`LeadToolsMixin._spec_told`): seen live, an
 # approved plan of four steps was carried out with none shown.
 PLAN_STEPS = (
@@ -466,8 +528,8 @@ STOP_ASKED = (
     "when that is over"
 )
 STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: the answer's Stop stops it"
-# Copilot's and agy's own sessions hear nothing while they work - the user's word about one
-# goes to the Orchestrator instead.
+# An agy that only reads hears nothing while it works - the user's word about one goes to the
+# Orchestrator instead.
 LEAD_TOLD_ABOUT = (
     "KOLONİ: the user's word to you about {name}, which can't hear messages while it works "
     "- their own word: {words}"
@@ -553,3 +615,29 @@ def linked_words(own_check: bool, linked: bool) -> str:
     check's (`Ctx.own_check`) or KOLONİ's judge's."""
     told = LINKED_IN + (UNREAD_THERE if own_check else JUDGED_THERE)
     return told + (RUN_LINKED + ("." if own_check else JUDGED_RUN) if linked else "")
+
+
+# Said to the Orchestrator only: a sub-agent's "user" is the agent that wrote its task. (Once
+# the user wrote in Turkish and was answered in English; an Orchestrator went on in French after
+# a refusal, and one wrote its notes in Turkish to a user who wrote English. 26 Dec 2026,
+# gpt-6-luna: 5 of 11 small English requests answered in Turkish or Latvian; 0 of 8 as it is now.)
+LANGUAGE_PROMPT = (
+    "Answer in the language the user writes in: that of the words of their latest message, in "
+    "every note and answer of this turn, a one-line one too - not the language of a file, a "
+    "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
+    "time zone: an English message gets an English answer."
+)
+
+# Before the list of the models for sub-agents (`team.describe`). The order - quality, plan, speed -
+# is the user's own (25 Dec 2026). What is left of the plans goes after the user's message
+# (`plans_left`).
+TEAM_PROMPT = (
+    "For each sub-agent choose model and effort from the list below: first the quality its job "
+    "needs (tiers go from fast, the lightest, to strongest), then what is left of the plan, then "
+    "speed; a plan before paid per token. A model the user names comes first, then their notes, "
+    "then what was measured. A role whose model the user chose keeps it, unless they name another."
+)
+AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
+    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
+    "stronger model, and say why. Important work may be checked by a different model than wrote it."
+)

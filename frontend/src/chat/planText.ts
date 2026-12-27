@@ -15,8 +15,10 @@ export interface PlanStep {
 /** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
 const DETAILS = '## Details'
 
-/** How the message an approved plan's work starts with begins (`APPROVED`, app/agent/words.py). */
-const APPROVED = 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\n'
+/** How the message an approved plan's work starts with begins (`approved_work`, app/agent/words.py), with where KOLONİ
+ *  wrote it and how the work goes by it. */
+const APPROVED =
+  /^Go ahead: carry out the approved plan below\.\n\n(?:KOLONİ wrote it to .*\n\n)?The approved (plan|design):\n/
 
 /** How the lines over what the user left out and what they added end (`chosenPlan`). */
 const LEFT_OUT = 'the user left them out:'
@@ -25,12 +27,9 @@ const ADDED = 'The user added, in their own words:'
 /** A plan's text parted: what the user reads and decides on, and what stands under its `## Details` line for the one who
  *  does the work. Null `details`, the text whole: no such line (one in other words is none), or nothing before or after it. */
 export function planParts(text: string): { plain: string; details: string | null } {
-  let code = false
   const lines = text.split('\n')
-  const at = lines.findIndex(line => {
-    if (FENCE.test(line)) code = !code
-    return !code && line.trimEnd() === DETAILS
-  })
+  const code = inCode(lines)
+  const at = lines.findIndex((line, nth) => !code[nth] && line.trimEnd() === DETAILS)
   const plain = lines.slice(0, at).join('\n').trim()
   const details = lines
     .slice(at + 1)
@@ -39,7 +38,20 @@ export function planParts(text: string): { plain: string; details: string | null
   return at > 0 && plain && details ? { plain, details } : { plain: text, details: null }
 }
 
-const FENCE = /^\s*(```|~~~)/
+/** (A backtick after the backticks: code inside a line, not a block's fence.) */
+const FENCE = /^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$/
+
+/** Which lines are of a code block, its fences too: it is over at a fence as long or longer, with nothing after it. */
+function inCode(lines: string[]): boolean[] {
+  let open = ''
+  return lines.map(line => {
+    const [, fence = '', after = ''] = FENCE.exec(line) ?? []
+    const was = open
+    if (!open) open = fence
+    else if (fence.startsWith(open) && !after.trim()) open = ''
+    return Boolean(was || open)
+  })
+}
 
 /** "1. Read it", "2) Read it", "Step 3: Read it", "**4. Read it** — why": the number, and the words after it. No heading. */
 const NUMBERED = /^(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
@@ -74,15 +86,9 @@ function stepOf(line: string, words: string): PlanStep {
 
 /** The text's lines outside its code blocks. */
 function written(text: string): string[] {
-  let code = false
-  return text
-    .split('\n')
-    .filter(line => {
-      const fence = FENCE.test(line)
-      if (fence) code = !code
-      return !code && !fence
-    })
-    .map(line => line.trimEnd())
+  const lines = text.split('\n')
+  const code = inCode(lines)
+  return lines.filter((_line, nth) => !code[nth]).map(line => line.trimEnd())
 }
 
 /** Whether `line` heads a numbered part that no box stands for: "## Phase 2" anywhere, "## 2. Files" after a step. */
@@ -135,6 +141,42 @@ export function unlisted(text: string): string {
   return details ? `${rest}\n\n${DETAILS}\n\n${details}` : rest
 }
 
+/** About as many lines as a card shows of what a plan says beside its steps with nothing folded. */
+const SHORT = 6
+/** Whether that is short, as its card shows it. shortcut: reckoned at 70 letters a line, not measured: a phone's lines
+ *  hold fewer, and wide letters (Chinese) take two; measure the drawn text if that bites. */
+export const isShort = (text: string): boolean =>
+  planParts(text)
+    .plain.split('\n')
+    .reduce((sum, line) => sum + Math.ceil(line.trim().length / 70), 0) <= SHORT
+
+/** Where a paragraph ends: at an empty line, or before a list's line or a heading. */
+const PARAGRAPH = /\n\s*\n|\n(?=\s*(?:[-*+]|\d{1,9}[.)])\s|#{1,6} )/
+
+/** What a question mark says nothing in: code inside a line, a link's address, a bare one (its last mark is the sentence's). */
+const ADDRESS =
+  /(`+)(?!`)[^]*?(?<!`)\1(?!`)|\]\((?:[^()]|\([^()]*\))*\)|^\[[^\]]+\]: .*$|<\w+:[^>\s]*>|(?:https?:\/\/|www\.)[^\s？؟]*[^\s？؟?.,:;!'"*_~)]/gm
+
+/**
+ * The paragraphs and list lines of a plan's text with a question mark in them, outside code and links' addresses, as
+ * written: a card shows them open where it folds the rest, as the user may answer before they approve. The lines of
+ * `steps`, which are its boxes, are left out.
+ * shortcut: code set off by four spaces, with no fence, is read as words: a question mark in it stands open too.
+ */
+export function askedIn(text: string, steps: PlanStep[] = []): string[] {
+  let code = false
+  const words = text.split('\n').map(line => {
+    const fence = FENCE.test(line)
+    if (fence) code = !code
+    return fence || code || steps.some(step => step.line === line.trimEnd()) ? '' : line.trim()
+  })
+  return words
+    .join('\n')
+    .split(PARAGRAPH)
+    .filter(said => /[?？؟]/.test(said.replace(ADDRESS, '')))
+    .map(said => said.trim())
+}
+
 /** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its
  *  details, which stay as they were written: they are told of too where a step is out. */
 export function chosenPlan(text: string, out: string[], added: string[]): string {
@@ -158,14 +200,16 @@ export function chosenPlan(text: string, out: string[], added: string[]): string
 
 /** The message an approved plan's work starts with, as the chat says it: what the user did, and the plan as it was
  *  approved. Null: any other message. */
-export function approvedPlan(message: string): { said: string; plan: string } | null {
-  if (!message.startsWith(APPROVED)) return null
-  const plan = message.slice(APPROVED.length)
+export function approvedPlan(message: string): { what: string; said: string; plan: string } | null {
+  const [head, what] = APPROVED.exec(message) ?? []
+  if (!head) return null
+  const plan = message.slice(head.length)
   const { plain } = planParts(plan)
   const under = (head: string) => plain.split(`${head}\n`)[1]?.split('\n\n')[0].split('\n').length ?? 0
   const out = under(LEFT_OUT)
   const all = (planSteps(plain)?.length ?? 0) + under(ADDED) // (as its button counted them)
-  return { said: out ? `Approved the plan: ${all - out} of ${all} steps` : 'Approved the plan', plan }
+  const said = `Approved the ${what}`
+  return { what, said: out ? `${said}: ${all - out} of ${all} steps` : said, plan }
 }
 
 /** A message's words where only the first of them are shown (the canvas's You box, Recent, a change's heading). */

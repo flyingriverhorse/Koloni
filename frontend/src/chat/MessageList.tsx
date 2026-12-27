@@ -65,7 +65,7 @@ import { answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine } from './AskCard'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
-import { type Group, type Piece, splitTurn } from './splitTurn'
+import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
 import { CompareView } from './CompareView'
@@ -99,10 +99,12 @@ interface Props {
   onDecideCompare?: (compareId: string, runId: string | null) => Promise<Compare>
   /** Show a message's work on the canvas: its turn. */
   onShowTurn?: (runId: string) => void
-  /** Open the Source Control bar, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
+  /** Open Source control's Branches, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
   onShowGit?: () => void
   /** Open a CLI's Setup on the Models page, by its provider's id: from an answer that failed as it is not signed in. */
   onSetup?: (providerId: string) => void
+  /** Open a provider's window on the Models page, by its id: from KOLONİ's line on a model's note. */
+  onModels?: (providerId: string) => void
 }
 
 /** A side of a comparison as its section names it: "provider · model", from its lead's record. */
@@ -140,7 +142,7 @@ const UNFOLDED = [
   /^Merged .+'s work over changes in /,
   /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
   /^Evolve ended after round \d+ of \d+/,
-  /^(Learned|From memory|Kept for this project|Added to your preferences): /, // (each with its way back or See)
+  /^(Learned|From memory|Kept for this project|Added to your preferences|Noted on .+): /, // (each with its way back or See)
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
@@ -274,6 +276,7 @@ type Handlers = Required<
     | 'onShowTurn'
     | 'onShowGit'
     | 'onSetup'
+    | 'onModels'
   >
 >
 /** A call as the chat shows it (`callView`). */
@@ -397,7 +400,13 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
-      return <QuestionCard question={row.item} onAnswer={answer => on.onAnswer(row.item.id, answer)} />
+      return (
+        <QuestionCard
+          question={row.item}
+          chat={state.conversation.id}
+          onAnswer={answer => on.onAnswer(row.item.id, answer)}
+        />
+      )
     case 'change':
       return (
         <ChangeLine
@@ -424,7 +433,14 @@ function turnCard(
 ): ReactNode {
   switch (row.what) {
     case 'plan':
-      return <PlanCard alone run={row.item} onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)} />
+      return (
+        <PlanCard
+          alone
+          run={row.item}
+          chat={state.conversation.id}
+          onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)}
+        />
+      )
     case 'merge':
       return (
         <MergeCard
@@ -517,7 +533,7 @@ function UserWords({ text, files }: { text: string; files: Attachment[] }) {
       {approved ? (
         <>
           <UserText>{approved.said}</UserText>
-          <PlanDetails title="The plan">{approved.plan}</PlanDetails>
+          <PlanDetails title={`The ${approved.what}`}>{approved.plan}</PlanDetails>
         </>
       ) : (
         text && <UserText>{text}</UserText>
@@ -613,8 +629,8 @@ const OPENERS = new Set<Message['role']>(['user', 'trigger'])
  * A Lead's words as the turn's answer (`msg-answer`): once the turn is over - while it runs, each step's words could be
  * its answer until the next step writes.
  */
-const answerLook = (message: Message, answer: Message | undefined, run: Run | undefined) =>
-  message === answer && run && TERMINAL.has(run.status) ? ' msg-answer' : ''
+const answerLook = (message: Message, answer: Message[] | undefined, run: Run | undefined) =>
+  answer?.includes(message) && run && TERMINAL.has(run.status) ? ' msg-answer' : ''
 
 /** Its words: while the turn runs without the label of a line to say, which the server takes off at the turn's end. */
 const answerText = (message: Message, run: Run | undefined) =>
@@ -683,6 +699,7 @@ export function MessageList({
   onShowTurn,
   onShowGit,
   onSetup,
+  onModels,
 }: Props) {
   const backlog = useTodo()
   const on: Handlers = {
@@ -955,9 +972,10 @@ export function MessageList({
   }
   const rowsOf = (calls: ToolCall[]) =>
     calls.flatMap(callPiece).map(piece => <Fragment key={piece.key}>{piece.node}</Fragment>)
-  // Each turn's answer: its last message of the Lead's with words. It opens with its point, and its foot copies and reads it.
-  const answerOf = new Map(
-    ordered.filter(m => m.role === 'assistant' && m.content && !waitsForRest(m, ordered)).map(m => [m.run_id, m]),
+  // Each turn's answer, in its parts. It opens with its point, and its foot copies and reads it.
+  const answerOf = answersOf(
+    ordered.filter(m => m.role !== 'assistant' || !waitsForRest(m, ordered)),
+    callsOf,
   )
   const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
   // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
@@ -966,8 +984,8 @@ export function MessageList({
    * A finished turn's groups (0.1.5): its steps before its answer folded into one line once there are two, what of them
    * stays in sight after it in its order (a group split in two keeps its key: kept, it stays mounted), the answer on.
    */
-  const turnBody = (run: Run, answer: Message | undefined, inside: Group[]): ReactNode[] => {
-    const split = answer && TERMINAL.has(run.status) ? splitTurn(inside, answer.id) : null
+  const turnBody = (run: Run, answer: Message[] | undefined, inside: Group[]): ReactNode[] => {
+    const split = answer && TERMINAL.has(run.status) ? splitTurn(inside, answer[0].id) : null
     if (!split?.fold) return inside.map(drawGroup)
     const spent = run.started_at && run.ended_at ? took(Date.parse(run.ended_at) - Date.parse(run.started_at)) : null
     // shortcut: a row opened by hand comes back closed inside the fold (its open is its own); keep it if that is missed.
@@ -997,7 +1015,8 @@ export function MessageList({
     const run = runs.get(runId)
     if (!run) return inside.map(drawGroup)
     const lead = state.agents.find(a => a.run_id === runId && a.depth === 0)
-    const answer = answerOf.get(runId)
+    const parts = answerOf.get(runId)
+    const answer = parts && { ...parts.at(-1)!, content: parts.map(one => one.content).join('\n\n') }
     const summary =
       run.started_at && TERMINAL.has(run.status) && !run.compare_id ? (
         <TurnSummary
@@ -1025,7 +1044,7 @@ export function MessageList({
         goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
         wordsEnd={endsInWords(inside, answer)}
       >
-        {turnBody(run, answer, inside)}
+        {turnBody(run, parts, inside)}
         {queued}
       </TurnCard>,
     ]
@@ -1075,7 +1094,9 @@ export function MessageList({
     ) : run?.plan_turn && !planWords(message, run) ? null : (
       <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
         {run?.plan_turn ? (
-          <PlanText written={message.status === 'complete'}>{planWords(message, run)}</PlanText>
+          <PlanText written={message.status === 'complete'} waits={run.plan?.status === 'proposed'}>
+            {planWords(message, run)}
+          </PlanText>
         ) : (
           <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
         )}
@@ -1125,7 +1146,7 @@ export function MessageList({
     if (KOLONI_LINES.has(message.role))
       return {
         folds: !UNFOLDED.some(line => line.test(message.content)),
-        node: <KoloniLine message={message} onShowGit={onShowGit} />,
+        node: <KoloniLine message={message} onShowGit={onShowGit} onModels={onModels} />,
       }
     if (!message.content || compare) return null
     return {

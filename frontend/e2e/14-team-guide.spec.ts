@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { openAgentFold, openFreshConversation, windowFromPanel } from './helpers'
+import { addProvider, openAgentFold, openFreshConversation, openProvider, windowFromPanel } from './helpers'
 import { MODEL_URL } from './paths.mjs'
 
 async function ask(page: Page, text: string) {
@@ -14,10 +14,10 @@ test('the user puts a provider in the team guide, the lead picks it for a sub-ag
 
   // The guide: a provider agents may choose, what it is good for, and its models.
   await page.getByRole('button', { name: 'Models', exact: true }).click()
-  await page.getByRole('button', { name: /Add a provider/ }).click()
+  await addProvider(page, 'Another service')
   await page.getByLabel('Name').fill('Strong')
   await page.getByLabel('Address').fill(`${MODEL_URL}/v1`)
-  await page.getByLabel('What it is good for').fill('Strongest; for hard reviews.')
+  await page.getByLabel('Your word on all its models together').fill('Strongest; for hard reviews.')
   await expect(page.getByText('28 / 300')).toBeVisible()
   await expect(page.getByLabel('Never run a model that is not on this list')).toBeDisabled()
   await page.getByRole('button', { name: 'Add a model' }).click()
@@ -27,26 +27,29 @@ test('the user puts a provider in the team guide, the lead picks it for a sub-ag
   const use = page.getByRole('switch', { name: 'Agents may use fake-qwen' })
   await expect(use).not.toBeChecked()
   await use.check()
-  await page.getByRole('button', { name: 'What is known of fake-qwen' }).click()
   await page.getByLabel('Note of fake-qwen').fill('the big one')
   await page.getByLabel('Never run a model that is not on this list').check()
   await page.getByRole('button', { name: 'Add provider' }).click()
 
   // It was saved as it was written.
-  await page.getByRole('button', { name: /^Strong/ }).click()
-  await expect(page.getByRole('switch', { name: 'Agents may use fake-qwen' })).toBeChecked()
-  await page.getByRole('tab', { name: 'Connection' }).click()
-  await expect(page.getByLabel('What it is good for')).toHaveValue('Strongest; for hard reviews.')
+  const frame = page.getByRole('region', { name: 'Strong', exact: true })
+  await expect(frame).toContainText('You: the big one')
+  await expect(frame.getByRole('switch', { name: 'Agents may use fake-qwen' })).toBeChecked()
+  await openProvider(page, 'Strong', 'Connection')
+  await expect(page.getByLabel('Your word on all its models together')).toHaveValue('Strongest; for hard reviews.')
   await expect(page.getByLabel('Never run a model that is not on this list')).toBeChecked()
-  await page.keyboard.press('Escape')
 
-  // The lead reads the guide in spawn_agent and picks the provider for a hard job.
+  // The Orchestrator reads the list in its instructions and picks the provider for a hard job.
   await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await ask(page, 'a hard job: look at the greeting')
   // (0.2.1: no card asks before it opens - its pick, and why, are on its record)
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible()
   await expect(chat.getByText('Open this sub-agent?')).toHaveCount(0)
+  // Its line in the chat says the model, the level and why.
+  await expect(
+    chat.getByText(/^Strong · fake-qwen( · \w+)?: A hard review: the note says Strong is for those\.$/),
+  ).toBeVisible()
   await chat.getByRole('button', { name: /Reviewer.*Review hello.py/ }).click()
   // (its model and provider, and who chose them: under its window's Details)
   const own = await windowFromPanel(page)
@@ -59,8 +62,7 @@ test('the user puts a provider in the team guide, the lead picks it for a sub-ag
 
   // put the list back so later runs start from the defaults
   await page.getByRole('button', { name: 'Models', exact: true }).click()
-  await page.getByRole('button', { name: /^Strong/ }).click()
-  await page.getByRole('tab', { name: 'Connection' }).click()
+  await openProvider(page, 'Strong', 'Connection')
   await page.getByRole('button', { name: 'Delete provider' }).click()
-  await expect(page.getByRole('button', { name: /^Strong/ })).toHaveCount(0)
+  await expect(frame).toHaveCount(0)
 })

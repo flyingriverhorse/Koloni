@@ -17,6 +17,7 @@ if importlib.util.find_spec("app.llm.limits") is None:  # skipped until the code
 
 import app.llm.limits  # noqa: E402, I001
 from app.llm.model_client import ModelUnavailable  # noqa: E402
+from tests.conftest import scaled  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
@@ -114,8 +115,7 @@ def test_a_codex_that_cannot_say_is_unknown(limits, given):
     assert told.get("unknown") and not told.get("windows")
 
 
-# Not claude_cli: Read now runs one short Claude Code turn for it (test_claude_fresh_scenarios);
-# nor agy_cli, whose /quota says it (test_plan_quota). Copilot here is on a model server.
+# Not claude_cli, which says it when asked (test_claude_usage); nor agy_cli, whose /quota says it (test_plan_quota). Copilot here is on a model server.
 @pytest.mark.parametrize("kind", ["copilot_cli", "openai_compat"])
 def test_what_no_cli_says_is_unknown_and_nothing_is_asked(limits, kind):
     client, answer_with, asked = limits
@@ -125,22 +125,25 @@ def test_what_no_cli_says_is_unknown_and_nothing_is_asked(limits, kind):
     assert told.get("unknown") and not told.get("windows") and asked == []
 
 
-def test_looking_asks_nothing_and_only_the_users_own_page_has_it_read_afresh(limits):
-    """A GET - which a command an agent runs can make too - starts no CLI: it gives the
-    last reading. Reading afresh is the user's, from the app's own page."""
+def test_looking_has_it_read_once_and_only_the_users_own_page_has_it_read_afresh(limits):
+    """A GET - which a command an agent runs can make too - gives the last reading, and has the
+    CLI asked at most once in ten minutes. Reading afresh is the user's, from the app's own page."""
     client, answer_with, asked = limits
     answer_with(told_by_codex(int(time.time()) + 3600))
     codex = provider(client, "codex_cli", "Codex")
-    seen = client.get(f"/api/providers/{codex}/limits")
-    assert seen.status_code == 200 and seen.json().get("unknown") and asked == []
+    assert client.get(f"/api/providers/{codex}/limits").json()["unknown"]
+    deadline = time.monotonic() + scaled(5)
+    while client.get(f"/api/providers/{codex}/limits").json()["plan"] != "pro":
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
     assert (
         client.post(f"/api/providers/{codex}/limits/check", headers={"Origin": ""}).status_code
         == 403
-        and asked == []
     )
+    assert len(asked) == 1
     assert client.post(f"/api/providers/{codex}/limits/check").json()["plan"] == "pro"
     assert client.get(f"/api/providers/{codex}/limits").json()["plan"] == "pro"
-    assert len(asked) == 1
+    assert len(asked) == 2
 
 
 # --- why an agent failed -------------------------------------------------------------------

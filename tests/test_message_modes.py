@@ -277,7 +277,9 @@ def test_a_sub_agents_how_and_one_to_an_earlier_turns_agent_are_sent_as_replies_
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     told = tool_result(model.calls_of["Coder"][1], "m1")
     # (the Lead waits for it: at work, handed it at its next step - no side answer, F640)
-    assert told.startswith(AS_REPLY.format(how="leave")) and "noted: Lead is at work" in told
+    assert (
+        told.startswith(AS_REPLY.format(how="leave")) and "noted: Orchestrator is at work" in told
+    )
     assert message_modes.EARLIER.format(how="now").startswith('how "now": an agent of an earlier')
 
 

@@ -14,7 +14,7 @@ from collections.abc import AsyncGenerator, Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 
 from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
@@ -24,7 +24,7 @@ from app.agent.merge import (
     _as_dict,
     _file_now,
 )
-from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
+from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
 from app.judge.masking import masked
@@ -60,6 +60,8 @@ NEVER_ENDED = "the CLI started this and never said how it ended: not known wheth
 NOT_SAID = "how it ended is not known: the CLI did not say"
 # ...of a command KOLONİ ended with its answer (`commands_cut`), and the chat's line of it.
 CUT_WITH_ANSWER = "KOLONİ ended it with the answer"
+CUT_WITH_KOLONI = "KOLONİ closed while it ran"
+CUT_WITH_CLI = "its CLI was stopped"
 CUT_LINE = (
     "KOLONİ ended the command {name} had left in the background, and the answer it kept open: "
     "nothing was printed or said for {minutes:.2g} minutes."
@@ -396,6 +398,11 @@ class ObserveMixin:
             said = {one[0]: how if one[0] in named else IN_THE_PROJECT for one in found}
         else:
             said = {one[0]: how for one in found}
+        unnamed = [one for one in found if said[one[0]] == IN_THE_PROJECT]
+        if copy is None and unnamed:
+            theirs = self._other_chats(ctx, unnamed)
+            found = [one for one in found if one[0] not in theirs]
+            said = {one[0]: said[one[0]] for one in found}
         hidden = {path for path in said if said[path] == IN_THE_PROJECT and secret_in_project(path)}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
@@ -464,6 +471,34 @@ class ObserveMixin:
             )
         return hidden | {relative for relative, _before, _after in found}
 
+    def _other_chats(
+        self: "AgentRunner", ctx: Ctx, found: list[tuple[str, str | None, str | None]]
+    ) -> set[str]:
+        """Which of these files hold just what an answer of another chat, at work in the project
+        during this one, wrote there last by its own record: that chat's work, on record once - as
+        what KOLONİ writes for another chat's agent is (`_seen_by_watchers`). None this answer has
+        a later record of: put back since, by whom is not known.
+        shortcut: one this look finds before the other's CLI has told of it is still not known
+        whose; hold the look if that is seen often."""
+        if not (beside := self._runs_beside(ctx.run_id)):
+            return set()
+        with self._factory() as session:
+            wrote = session.execute(
+                select(FileChange.path, FileChange.after_sha, FileChange.run_id)
+                .where(
+                    FileChange.run_id.in_([*beside, ctx.run_id]),
+                    FileChange.status == "applied",
+                    or_(FileChange.run_id == ctx.run_id, told_changes.on_record()),
+                )
+                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+            )
+            last = {path: None if run == ctx.run_id else sha for path, sha, run in wrote}
+        return {
+            path
+            for path, _before, after in found
+            if last.get(path) == (sha256_text(after) or DELETED_SHA)
+        }
+
     def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str, sha: str) -> str:
         """A change found on disk while a CLI that does not ask first worked is to a file
         another agent holds: nothing could be held back, so it is said. Returns what the
@@ -531,6 +566,9 @@ class ObserveMixin:
                 "failed",
                 f"not offered inside Claude Code: {item.get('why')}",
             )
+            return
+        if kind == "web_agent_given":  # (`agents_line`)
+            watch.web_agent = True
             return
         if kind == "own_refusal":
             self._observe_refused(ctx, transcript, watch, item)
@@ -1210,17 +1248,32 @@ class ObserveMixin:
                 # (One approved that never ran was cut off by the turn's end.)
                 cut = row.started_at is None
                 state, said = ("interrupted", UNFINISHED) if cut else (how, why)
+                by = watch.cut
                 if not cut and row.output:  # (moved to the background: `_observe_command`)
                     unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
-                    state, said = "unknown", f"{unasked}{watch.cut or NOT_SAID}"
+                    by = watch.cut or watch.stopped
+                    state, said = "unknown", f"{unasked}{by or NOT_SAID}"
                 if row.status in ("proposed", "approved", "running"):
-                    row.status, row.ended_at = "killed" if watch.cut else state, now()
+                    row.status, row.ended_at = "killed" if by else state, now()
                     session.commit()
                 payload = command_event(row)
             self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
-            state = "interrupted" if watch.cut else state
+            state = "interrupted" if by else state
             self._set_call(ctx.cid, call_id, status=state, result=said, ended_at=now())
         watch.commands.clear()
+
+    def _cut_off_by(self: "AgentRunner", ctx: Ctx) -> str:
+        """What cut an agent's CLI off, as its commands left in the background are told to end.
+        shortcut: on Linux and macOS a command its CLI put in a session of its own may outlive it;
+        not measured - say only that the CLI was stopped there if one is seen to."""
+        if self._closing:
+            return CUT_WITH_KOLONI
+        if ctx.run_id in self._over:
+            return CUT_WITH_ANSWER
+        if stop := self._stop_of(ctx.agent_id):
+            return stop
+        # (its answer's own task is cancelled by the user's Stop alone, past the two above)
+        return STOPPED_BY.format(who="the user") if self._turn_ends(ctx) else CUT_WITH_CLI
 
     def _close_asked_change(
         self: "AgentRunner",

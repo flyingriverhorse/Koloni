@@ -32,10 +32,12 @@ It has three tabs:
   ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)).
 - **The row under your words**: **Attach** ([Attachments](attachments.md)), the [permission level](permissions.md),
   **Auto-read**, **Talk** and **Dictate** ([Voice](voice.md)), and **Send**.
-- **Under the box**: **Workspace**, **New topic**, **More** (**Candidates** and **Evolve**), and how many things wait
-  elsewhere in this project, which opens [Work](ready.md).
+- **Under the box**: **Workspace**, **New topic**, **New chat**, and how many things wait elsewhere in this project, which
+  opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
+- **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
+  at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
   `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
@@ -60,8 +62,9 @@ A chat's own settings stand where they are used ([a chat's own settings](../sett
 - **Stop** on the answer ends that answer. Agents it opened in the background work on.
 - **Stop** on a command's row ends that command alone. Its agent is told and goes on. For a CLI's own command it ends the
   CLI's answer.
-- **Stop everything**, in the top bar, asks first. It stops every answer and agent in every chat, and nothing starts by
-  itself until you press **Held · Resume**. Your own messages still run.
+- **Stop**, in the top bar on every page while anything runs in any chat, asks first. It stops every answer and agent in
+  every chat, and nothing starts by itself until you press **Resume**, which then stands in its place. Your own messages
+  still run. When nothing runs, **Stop everything** is in the panel of [the state](#the-top-bar) beside it.
 
 An agent on a branch keeps its work there, on its card ([when an agent stops](workspace.md#when-an-agent-stops)).
 
@@ -69,26 +72,48 @@ An agent on a branch keeps its work there, on its card ([when an agent stops](wo
 
 *A command that runs, with its own Stop.*
 
+### The top bar { #the-top-bar }
+
+A thin bar over every page. From the left:
+
+- **What is left of your plans**, a small jar for each CLI that told it ([Plan meters](../money/usage.md#plan-meters)).
+- **The state, in words**: "Coder at work", "Orchestrator waits for you", "Done", "Held", or "Reconnecting…" while KOLONİ
+  does not answer. What goes on in the open chat comes first. Else it says what waits or works in another chat, and in
+  which: it says "Done" only when nothing runs or waits anywhere. Click it for a panel: **Go to it**, where something waits, the
+  answer's tokens, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
+  "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
+  shows what was read last.
+- **Stop**, while anything runs; **Resume**, while everything is held.
+- **The bell** and **Help**.
+
+In a narrow window the tokens go first, then the plans' names, then every plan but the one with the least left. The state is
+said at every width, and **Stop** or **Resume** keeps its place: at the narrowest Stop is an icon, Resume its word.
+
 ### The bell { #the-bell }
 
 The bell in the top bar collects what happens out of sight: something begins to wait in another chat, an answer ends, a
 queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. It holds
 the last 50, and is empty again after a reload. Nothing is said of the chat you have on screen. Desktop notices are
-switched on in Settings › Notifications.
+switched on in Settings › When you're asked.
 
 ### What the chat shows
 
 - **An answer** has a small head (who answered, with which model, when), its steps and its words. Click the name in the
   head for the Orchestrator's window.
+- **How it understood you.** Where your request leaves open what should come out ("clean this up"), the Orchestrator
+  is told to begin with a sentence or two on how it took it, and it goes on without waiting for a yes. If it took it
+  wrong, put it right with [Send now](talk-while-agents-work.md#send-now-and-after-this-turn) while it works.
 - **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
   left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
   line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
-  its output comes, or when it failed.
+  its output comes, or when it failed. What an agent says between its steps stands where it said it, also with Claude
+  Code or Codex, run Native or as a session.
 - **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
-  the first reason under it. What waits for you stays outside, in sight.
+  the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
+  Orchestrator kept a sentence for later as it wrote it.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
   table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
 - **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:
@@ -153,42 +178,59 @@ KOLONİ has no Undo button for an answer. Taking work back is git's:
   its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Each change has **Revert** on
   its row in **Changes**. It puts the file back unless it was edited since.
-- **Your own last commit**, not pushed yet: **Undo the last commit** in [Source Control](source-control.md) keeps its
-  changes staged.
+- **Your own last commit**, not pushed yet: **Undo this commit**, under **Take back** in [Source control](source-control.md#take-back), keeps its
+  changes, ticked.
 - **Several answers back**: ask for each commit to be reverted, newest first, or use git yourself.
 
 The Orchestrator's revert is refused if it could touch your own work: something is staged, a merge or a rebase is under
 way, or you have changes or untracked files where it would write. If it does not revert cleanly, nothing is left half
 done. The chat stays as it is. What commands did, and notes put in memory, are not taken back.
 
-### The context button
+### How full each agent is { #the-context-button }
 
-**context 62%** in the top bar shows how full each agent's context is, of its model's window. For an Orchestrator on an
-API model it has **Compact now**, which summarises the older part. A CLI compacts itself, or KOLONİ does it
+**context 62%** in the top bar is how full the Orchestrator's context is, of its model's window. Click it: the panel says it
+for each agent. For an Orchestrator on an API model it has **Compact now**, which summarises the older part. A CLI compacts itself, or KOLONİ does it
 ([which](../models/setup-cli.md#going-on-from-the-last-turn)). "context –" means that nothing was measured.
 
 ## Tabs above the canvas
 
-Each open folder is a tab. Its dot turns orange while a chat in that folder waits for you. **+** goes to another folder.
-Closing a tab closes no chat.
+Each open project is a tab. One you are not in says **waits** while a chat of it waits for you. **Full access** on the open
+tab is the level of the chat you are in. Where only other chats of a project run at it, its tab says how many: **1 chat at
+Full access**. The open one also has its chat's name: click the name for the project's latest chats and **New chat**.
 
-## The folder button
+- **+** opens another project: one you used before, **Choose a folder on this computer**, or **Chat without a folder**.
+  Those already open are not listed.
+- Tabs with no room are under **+3**, which says how many of them wait.
+- **×** closes a tab: point at one that is not open, or use the list under **+3**. For the open one, **Close this tab** is in
+  the project's panel (below). Delete closes the tab you are on with the keyboard. Its chats and their work go on. The only
+  tab stays.
+- **+2** on the open tab counts the other folders its chat may use; the project's panel lists them.
 
-It is at the top left. Its panel, **This chat's folders**, shows the main folder, where agents work and commands run, with
-**Change**, **Open a folder…** and **No folder · a plain chat**. A chat that has messages keeps its folder: picking
-another opens a new chat there.
+Under the tabs the canvas has a row of its own: **Recent**, the chat's latest messages, and at its right end **Changes**,
+which opens [Source control](source-control.md) in a small window. The branch's name stands beside it where there is room.
 
-**Also in this chat** lists other folders its agents may use, each **read** or **read & write** (click to switch):
+## The project's panel { #the-folder-button }
 
-- **+ Add a folder** adds one, read only at first. Agents are told to change nothing there, and
+Click the open project's name on its tab. The panel shows its folder, where agents work and commands run, with
+**New chat**, **Project page** and the **Branch** ([branches](source-control.md#branches)), with how many worktrees there are.
+
+**Change main folder** gives this chat another folder, or none. A chat with messages keeps its folder, so a new chat opens in
+the one you pick. Where KOLONİ refuses the change, it says why and offers a new chat there. A chat with no folder is given
+one here.
+
+**Other folders this chat may use** lists folders beside the project, each **read** or **read and write** (click to switch):
+
+- **Add a folder** adds one, read only at first. Agents are told to change nothing there, and
   [the judge looks](permissions.md#a-file-step-outside-the-ordinary) if one tries.
 - **A folder you name in a message** is opened to read too, marked **named in a message**. Its agents may change something
   there only where you ask for it.
-- **Keep for this project** and **Save as this folder's default** keep the list. A folder that was only named counts as
+- **Keep for this project** and **Also in new chats** keep the list. A folder that was only named counts as
   read only once you keep it.
 
-**⚙** beside the button opens the folder's [Project page](project-page.md). In a chat with no folder it opens **Runs without
-asking in this chat**.
+**Work in one part only**, for a project whose [map](project-page.md) has parts, has this chat's agents start and run their commands in one of them.
+
+**Project page** opens the project's [own settings](project-page.md). In a chat with no folder, **Runs without asking in this
+chat** stands in its place.
 
 ## The canvas
 
@@ -200,7 +242,7 @@ report started, under that agent - or under all of those that started it. The wo
 agents of one answer side by side, as many as can still be read on the canvas, at most five. The rest go in rows under
 them, their lines at their sides, down the gap between them: a dashed one from whoever opened them, moving while that
 agent works, and a solid one from each whose report started the next answer. Where the answer is over and its agents
-still work, the Orchestrator's box says "Answered · 2 agents at work", and so does the top bar. An answer that a report
+still work, the Orchestrator's box says "Answered · 2 agents at work", and the top bar "2 agents at work". An answer that a report
 starts does not move the canvas away from what you look at.
 
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its
@@ -226,7 +268,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
 ??? note "More on the canvas"
     - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
       ([Plan first](plan-first.md#on-the-canvas)).
-    - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
+    - Files you attached stand beside your message, one under the other - or under it, where the work goes down and the canvas is
+      narrow. Five or more are one box, "5 files".
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where
       the work is drawn to the right, one step before it.
     - What an agent noted, shared or remembered stands on a card right beside its box, joined by a short line. Where the
@@ -245,7 +288,7 @@ From the top: its report; **What it did**, told in a few plain steps you can unf
 **Every step as recorded**.
 
 While the agent works, the window has **Stop** and **Message**, and a box at its foot sends your word into its work. An
-agy agent run Native cannot hear messages while it works: its box sends your word to the Orchestrator.
+agy agent that only reads cannot hear messages while it works: its box sends your word to the Orchestrator.
 
 ![The Reviewer's agent window: who asked it what, its report and numbers, what it did in plain steps](../images/agent-window.png)
 

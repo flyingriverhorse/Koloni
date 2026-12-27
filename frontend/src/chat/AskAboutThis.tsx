@@ -6,7 +6,7 @@ import { linesIn, type Picked, quoteOf, writerOf } from './askAbout'
 
 /**
  * Slice 80: text selected in a `[data-ask]` place - a file view, a diff, the chat's messages (its value: the file's path,
- * or empty) - shows a small "Ask about this" by it. It puts a quote into the message box, which goes to the Orchestrator
+ * or empty; `data-ask-commit`: of that commit) - shows a small "Ask about this" by it. It puts a quote into the message box, which goes to the Orchestrator
  * as any message. The first Tab goes to it, and Esc puts it away; it never takes the selection (read as it changes).
  */
 export function AskAboutThis() {
@@ -37,7 +37,11 @@ export function AskAboutThis() {
       if (held.current.dismissed) return setShown(null)
       const box = range.getBoundingClientRect()
       setShown({
-        picked: { path: root.getAttribute('data-ask') || null, ...linesIn(root, range, said) },
+        picked: {
+          path: root.getAttribute('data-ask') || null,
+          commit: root.getAttribute('data-ask-commit'),
+          ...linesIn(root, range, said),
+        },
         x: box.right,
         y: box.bottom,
       })
@@ -74,7 +78,9 @@ export function AskAboutThis() {
     const state = useApp.getState()
     // (the branch the Workspace reads: one looked at, else the project's own)
     const branch = (state.filesRef ?? state.gitBranch)?.replace(/^refs\/heads\//, '') ?? null
-    const quote = quoteOf(picked, picked.path ? await writerOf(picked.path) : null, picked.path ? branch : null)
+    // (a commit's lines are of the file as it was there: neither the branch nor who wrote it last is theirs)
+    const now = picked.commit ? null : picked.path
+    const quote = quoteOf(picked, now ? await writerOf(now) : null, now ? branch : null)
     const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
     const was = state.drafts[key] ?? ''
     state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)

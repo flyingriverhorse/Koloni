@@ -9,8 +9,10 @@ Something with your voice, or with an agent on your computer? See [Voice](use/vo
 ## Starting and opening
 
 **"Open KOLONİ from the link in its window"**
-: You opened an old tab or a bookmark. Each start of KOLONİ makes a new link. Copy the one in its window
-  (`KOLONİ is open at http://127.0.0.1:8790/#key=…`) and paste it there.
+: This browser has no key for KOLONİ, or an old one: KOLONİ was not opened in it yet (a private window counts, and so does
+  `localhost` in place of `127.0.0.1`), its site data was cleared, or a [new link](settings.md#the-link) was made. Copy the
+  link in KOLONİ's window (`KOLONİ is open at http://127.0.0.1:8790/#key=…`) and paste it there. If KOLONİ is open in
+  another browser, copy it there instead: Settings › **Your data** › **Copy the link**. A restart alone does not ask for it.
 
 **"KOLONİ cannot reach its server"**
 : Check that KOLONİ still runs in its window, then press **Try again**.
@@ -24,7 +26,7 @@ Something with your voice, or with an agent on your computer? See [Voice](use/vo
   [another port](getting-started/install.md#another-port), with its own `KOLONI_RUNTIME_ROOT`.
 
 **"KOLONİ serves your keys and files with no TLS: bind to this machine (KOLONI_HOST=… is not), or run the image."**
-: `KOLONI_HOST` names an address other than this computer. Use `127.0.0.1` (the default), `::1` or `localhost`, or run the
+: `KOLONI_HOST` names an address other than this computer. Use `127.0.0.1` (the default) or `localhost`, or run the
   Docker image.
 
 **"KOLONİ can take no more connections (its listening socket broke): it closes. Start it again."**
@@ -149,7 +151,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 **"stopped: nothing of its work moved for {minutes} minutes"**
 : An agent working in the background changed no file, passed no failing command, opened no agent and learned nothing new,
-  for the minutes of **Stuck after this many minutes with no progress**, twice. See
+  for the minutes of **Stuck after**, twice. See
   [When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing).
 
 ??? note "Messages only old chats show"
@@ -242,7 +244,7 @@ allow, and downloads such as the speech models. See [Data and privacy](security/
 
 **A command hangs. Can I give it some input?**
 No: what it reads from its input ends at once, so most that ask for some stop there. One that waits for a window or the
-network has no time limit unless you set one. Press **Stop** on its row. The limit is **Longest command** (Settings › When you're asked › More).
+network has no time limit unless you set one. Press **Stop** on its row. The limit is **Longest command** (Settings › When you're asked, under Rarely needed).
 See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Can an agent read `.env` at Full auto?**

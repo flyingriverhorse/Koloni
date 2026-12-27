@@ -227,13 +227,16 @@ test('the Work page has the question and the copy to take in, each saying what i
     />
   )
   render(<Page />)
-  const waiting = screen.getByRole('region', { name: 'Waits for you' })
+  const waiting = screen.getByRole('region', { name: 'Waits for you now' })
   expect(within(waiting).getByText('Which greeting?')).toBeInTheDocument()
   expect(within(waiting).getByText("Teams' work is ready")).toBeInTheDocument()
   // (0.2.1: an old chat's command still "proposed" is no card here)
   expect(within(waiting).queryByText('npm test')).toBeNull()
-  expect(Array.from(waiting.querySelectorAll('.ready-item-kind'), kind => kind.textContent).sort()).toEqual([
+  // (One shown at a time, the other drawn and hidden; each named by what it is.)
+  const cards = Array.from(waiting.querySelectorAll('.wk-card'))
+  expect(cards.map(card => card.getAttribute('aria-label')?.split(':')[0]).sort()).toEqual([
     'Question',
     'Ready to take in',
   ])
+  expect(cards.filter(card => !card.hasAttribute('hidden'))).toHaveLength(1)
 })

@@ -112,12 +112,18 @@ export function balance(written: string): string {
 export function onCredits({ windows, credits }: Limits): string | null {
   const full = windows.some(w => !w.stale && w.used_percent !== null && w.used_percent >= 100)
   if (!full || !(credits?.has_credits === true || credits?.unlimited === true)) return null
+  if (!credits.unlimited && credits.balance && Number(credits.balance) === 0) return null // (said to have some: 0 left)
   const left = credits.unlimited ? 'unlimited' : credits.balance ? `${balance(credits.balance)} left` : null
   return left ? `on credits: ${left}` : 'on credits'
 }
 
 /** What an OpenAI-compatible server says of itself where it says nothing of its limits (llm/limits.py NO_PLAN): no row. */
 export const NO_PLAN = 'a model server does not say what is left of a plan'
+
+/** What Claude Code's answer means signed out or on an API key: it is the same for both (llm/claude_usage.py NO_LIMITS). */
+export const NO_LIMITS = 'Claude Code gives no plan limits here: it is signed out, or it runs on an API key'
+/** What it says of one that answered and named no window (SAYS_NOTHING there): a request would not say more. */
+export const SAYS_NOTHING = "Claude Code's answer says nothing of its plan"
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 

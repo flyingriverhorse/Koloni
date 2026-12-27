@@ -25,8 +25,8 @@ export interface Ears {
   onLevel?: (loud: number) => void
   /** The microphone has given nothing but plain silence so far, or now it gives more. */
   onSilent?: (silent: boolean) => void
-  /** It is over, once: null, or why. */
-  onEnd: (error: string | null) => void
+  /** It is over, once: null, or why. `finished`: all that was said before `finish` is written down. */
+  onEnd: (error: string | null, finished: boolean) => void
 }
 
 export interface Listening {
@@ -66,13 +66,13 @@ export function listen(ears: Ears, dictates = false): Listening {
   let works = false
   let mic = 0 // (which opening of a microphone: one that comes late is closed)
 
-  function end(error: string | null) {
+  function end(error: string | null, finished = false) {
     if (over) return
     over = true
     unwatch()
     close()
     if (current === mine) current = null
-    ears.onEnd(error)
+    ears.onEnd(error, finished)
   }
 
   function onSound(sound: Int16Array<ArrayBuffer>) {
@@ -110,7 +110,7 @@ export function listen(ears: Ears, dictates = false): Listening {
       const heard = await api.upload<Heard>(`/voice/hear?listener=${listener}${query}`, new Blob(sound))
       if (over) return
       ears.onHeard(heard)
-      if (ends) end(null)
+      if (ends) end(null, true)
     } catch (err) {
       end(errorText(err))
     } finally {
@@ -153,6 +153,7 @@ export function listen(ears: Ears, dictates = false): Listening {
     finish() {
       last = true
       close()
+      close = () => {}
       void send()
     },
     stop: mine.stop,

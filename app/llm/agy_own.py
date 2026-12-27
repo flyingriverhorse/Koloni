@@ -32,6 +32,15 @@ NOT_HERE = (
 # its first words may. Wait for it before the task is given once that is measured.
 APPLIED_SECONDS = 20.0
 
+# What it is told of its sandbox at Full auto on Windows (measured on 1.6.2, 26 Dec 2026: it tried
+# `py` and said that Python is not installed).
+IN_SANDBOX = (
+    "Your commands run in your own sandbox. In it the `py` launcher and a bare `python` that is "
+    "the Microsoft Store's find no Python: that does not mean Python is not installed. Run the "
+    "project's own .venv, or a python.exe by its full path. A program that needs the network or a "
+    "driver (ping) may fail there too."
+)
+
 # What it is told in its next turn of the steps its own check refused in the last one.
 MOST_GO_ONS = 5  # in one run
 GO_ON = (

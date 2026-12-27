@@ -68,7 +68,7 @@ START_SERVER_SCHEMA = _fn(
 )
 
 
-# ...and its one for a long command, on Codex alone (`LongCommandMixin`).
+# ...and its one for a long command, on Codex and agy (`LongCommandMixin`).
 START_COMMAND_SCHEMA = _fn(
     "start_command",
     "Start a long command that goes on after your answer, such as a whole test suite or a build. "

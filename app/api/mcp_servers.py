@@ -5,12 +5,13 @@ import asyncio
 import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import literal_column, select
+from sqlalchemy import and_, literal_column, select
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
+from app.agent.words import AGENT_TERMINAL
 from app.api.deps import get_session, require_own_origin
-from app.db.models import McpServer, Role, now
+from app.db.models import Agent, McpServer, Role, ToolCall, now
 from app.extensions import mcp_client, package_look
 from app.shapes.schemas import (
     McpReadIn,
@@ -22,6 +23,7 @@ from app.shapes.schemas import (
     PackageOut,
     PackageSeenOut,
 )
+from app.shapes.schemas_work import McpInUseOut, McpLastUseOut
 
 router = APIRouter(prefix="/api/mcp-servers", tags=["mcp servers"])
 OWN = [Depends(require_own_origin)]
@@ -34,6 +36,9 @@ STALE = (
     "(and say again which run without asking)"
 )
 CHANGED_WHILE_READ = "The server's command or variables changed while it was read: read it again."
+# Read already, and maybe still downloading: one start of a server at a time, by its id.
+READING: set[str] = set()
+READ_ALREADY = "Its tools are being read already. A first download can take a few minutes."
 # What is trusted is the tools the user read: none read yet, or read for another command or
 # other variables, is nothing to trust.
 NOT_READ = (
@@ -144,6 +149,51 @@ def list_servers(session: Session = Depends(get_session)):
         select(McpServer).order_by(McpServer.created_at, literal_column("mcp_servers.rowid"))
     )
     return [shown(server) for server in servers]
+
+
+@router.get("/in-use", response_model=list[McpInUseOut])
+def in_use(session: Session = Depends(get_session)):
+    """The servers with a call open right now, each with the agents that made one, by name.
+    (Read every few seconds while the page is open: through the agents at work, not over every
+    call on record.)"""
+    calls = session.execute(
+        select(ToolCall.name, Agent.name, Agent.role_name)
+        .join(Agent, and_(Agent.run_id == ToolCall.run_id, Agent.id == ToolCall.agent_id))
+        .where(
+            Agent.status.not_in(AGENT_TERMINAL),
+            ToolCall.status == "running",
+            ToolCall.origin == "koloni",
+        )
+        .order_by(Agent.created_at, literal_column("agents.rowid"))
+    ).all()
+    servers = {name: key for key, name in session.execute(select(McpServer.id, McpServer.name))}
+    found: dict[str, list[str]] = {}
+    for tool, name, role in calls:
+        # (`mcp_client.schema`'s name: a server's own has no "_".)
+        server_id = servers.get(tool.split("__")[0]) if "__" in tool else None
+        if server_id and (name or role) not in found.setdefault(server_id, []):
+            found[server_id].append(name or role)
+    return [{"server_id": server_id, "agents": agents} for server_id, agents in found.items()]
+
+
+@router.get("/{server_id}/last-use", response_model=McpLastUseOut | None)
+def last_use(server_id: str, session: Session = Depends(get_session)):
+    """The last call of the server's tools that ran and ended, and the agent that made it; null:
+    none is on record. One from before the server was added was another's of its name."""
+    server = _server(session, server_id)
+    last = session.execute(
+        select(Agent.name, Agent.role_name, ToolCall.started_at)
+        .join(Agent, Agent.id == ToolCall.agent_id)
+        .where(
+            ToolCall.name.startswith(f"{server.name}__", autoescape=True),
+            ToolCall.origin == "koloni",
+            ToolCall.status.in_(("succeeded", "failed")),
+            ToolCall.started_at >= server.created_at,
+        )
+        .order_by(ToolCall.started_at.desc())
+        .limit(1)
+    ).first()
+    return last and {"agent": last[0] or last[1], "at": last[2]}
 
 
 @router.post("", response_model=McpServerOut, status_code=201, dependencies=OWN)
@@ -274,10 +324,23 @@ async def read_server(
         body is None or body.in_project != files
     ):
         return {"server": shown(server), "new": [], "changed": [], "gone": [], "in_project": files}
+    if server_id in READING:
+        raise HTTPException(409, READ_ALREADY)
+    READING.add(server_id)
+    try:
+        return await _read(request, session, server, files, body is not None and body.osv)
+    finally:
+        READING.discard(server_id)
+
+
+async def _read(
+    request: Request, session: Session, server: McpServer, files: dict[str, str | None], osv: bool
+) -> dict:
+    """`read_server`'s start and what is kept of it, once nothing is left to ask."""
     found: dict[str, list[str]] = {"new": [], "changed": [], "gone": []}
     listed, failed, malware, refused = None, None, None, None
     started_as = (list(server.command), dict(server.env))
-    package = package_look.package_of(server.command) if body and body.osv else None
+    package = package_look.package_of(server.command) if osv else None
     if package is not None:
         registry, name, version = package
         try:

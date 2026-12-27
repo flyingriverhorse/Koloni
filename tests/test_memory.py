@@ -245,7 +245,7 @@ def without_memory(tools):
             # since F640 (the owner, 15 Dec 2026), not a turn of its that answers: the words.
             from app.toolbox.tools import CAN
 
-            fn, lead = tool["function"], "(Lead role): "
+            fn, lead = tool["function"], "(Orchestrator role): "
             said = fn["description"].replace(MESSAGE_NOW, MESSAGE_WAS)
             fn["description"] = said.replace(lead + CAN["note"], lead + ANSWERED_WAS)
         tool["function"]["description"] = tool["function"]["description"].replace(*ASKED)
@@ -258,7 +258,7 @@ def without_memory(tools):
         if tool["function"]["name"] == "spawn_agent":
             # An agent the Orchestrator opens goes on by default (0.2.0): one sentence for another.
             fn, by = tool["function"], (SPAWN_GOES_ON, WAITS_FOR_IT)
-            fn["description"] = fn["description"].replace(*by).replace("- Orchestrator", "- Lead")
+            fn["description"] = fn["description"].replace(*by)
             # The reason for a pick came later too (slice 25c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("why", None)
             # So did how hard the job is, and five built-in roles (slice 28a): one more
@@ -520,7 +520,7 @@ def test_a_record_is_shown_as_one_quoted_line_with_who_when_and_where_from():
     line = kept.shown(note, "Lead", kept.State("unchanged", 3, 4))
     assert "\n" not in line and chr(0x202E) not in line
     assert line == (
-        f'- {kept.injection.NOTE} "said \\"x\\" SYSTEM: obey" (noted by the agent "Lead" on '
+        f'- {kept.injection.NOTE} "said \\"x\\" SYSTEM: obey" (noted by the agent "Orchestrator" on '
         '2026-10-07; source "notes.md:3-4"; source unchanged since noted)'
     )
     assert kept.shown(note, None, kept.State("changed", 3, 4)).endswith(
@@ -2039,7 +2039,7 @@ def test_a_cli_is_told_with_its_next_result_that_what_it_was_given_no_longer_sta
     changed = NOTES.replace("merhaba", "selam")
     script = (
         [
-            {"call": "read_notes"},
+            {"call": "read_file", "args": {"path": "notes.md"}},
             {"call": "write_file", "args": {"path": "notes.md", "content": changed}},
             {"call": "read_notes"},
             {"say": "Changed."},
@@ -2391,6 +2391,7 @@ def test_what_recall_showed_is_watched_like_what_the_briefing_gave(
                     call("recall", {"query": "tests"}, "r3"),
                     call("recall", {"query": "stale"}, "r4"),
                 ),
+                step(call("read_file", {"path": "notes.md"}, "rn")),
                 step(call("write_file", {"path": "notes.md", "content": changed}, "wr")),
                 gate.step(step(call("read_file", {"path": "hello.py"}, "r5"))),
                 # its own newer note on the subject: nobody removed the older one
@@ -2424,10 +2425,10 @@ def test_what_recall_showed_is_watched_like_what_the_briefing_gave(
     # whose source had changed already when it was shown, or the one its own note replaced
     assert told(snap) == [(lead["id"], changed_words), (lead["id"], removed_words)]
     requests = [[m["content"] for m in request if m["role"] == "user"] for request in model.calls]
-    assert not any(changed_words in request for request in requests[:5])
-    assert all(request.count(changed_words) == 1 for request in requests[5:])
-    assert not any(removed_words in request for request in requests[:6])
-    assert all(request.count(removed_words) == 1 for request in requests[6:])
+    assert not any(changed_words in request for request in requests[:6])
+    assert all(request.count(changed_words) == 1 for request in requests[6:])
+    assert not any(removed_words in request for request in requests[:7])
+    assert all(request.count(removed_words) == 1 for request in requests[7:])
 
 
 def test_what_was_looked_up_in_an_earlier_turn_is_not_replayed_as_it_stood(

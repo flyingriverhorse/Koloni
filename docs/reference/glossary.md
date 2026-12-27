@@ -4,7 +4,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
 : A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`). You choose it in Settings › How
-  agents work, under **More**. Where it is paid per token, it is asked at most 3 times in one answer unless you change
+  agents work, under **Rarely needed**. Where it is paid per token, it is asked at most 3 times in one answer unless you change
   that there. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
@@ -29,8 +29,8 @@ KOLONİ's own words, as they appear on screen.
 **Background agent**
 : An agent the Orchestrator opened without waiting for it. It may work on after the answer that opened it has ended;
   its report then wakes a new answer. Its own **Stop** or **Stop everything** ends it; **Stop** on the answer does
-  not. So do the token limit for its message and two time limits in Settings › Limits and money: **Stuck after this many
-  minutes with no progress** and **A background agent runs at most (hours)**, 8 unless you change it.
+  not. So do the token limit for its message and two time limits in Settings › Limits and money:
+  **Stuck after** and **A background agent runs at most**, 8 unless you change it.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Bell**
@@ -151,8 +151,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Page key**
 : A secret that the KOLONİ page sends with every request, so that a program on your machine cannot
-  approve cards or change settings in your place. It changes each time KOLONİ starts. Open KOLONİ
-  from the link in its window.
+  approve cards or change settings in your place. It is in the link in KOLONİ's window, which each browser
+  needs once. It stays the same until you make a [new link](../settings.md#the-link).
 
 **Part**
 : In the project map, a folder with its own project file (such as `pyproject.toml` or
@@ -178,7 +178,7 @@ KOLONİ's own words, as they appear on screen.
   as notes. See [Memory](../memory.md#project-notes).
 
 **Project page**
-: A project's own page, opened by ⚙ beside the folder button, from the Chats page or with
+: A project's own page, opened from the project's tab over the canvas, from the Chats page or with
   Ctrl+K: the secrets its commands may see, its map, tests and git, and **Delete project**. See [The Project
   page](../use/project-page.md).
 
@@ -229,15 +229,15 @@ KOLONİ's own words, as they appear on screen.
 
 **Spec and plan**
 : The third choice under **Before the work starts**: for any job but a small, obvious one the Orchestrator first agrees
-  with you on a design, written in `.koloni/specs/`, then writes the plan and works by it. It asks in the chat, with no
-  card. See [Spec and plan](../use/plan-first.md#spec-and-plan).
+  with you on a design. It asks what is open, then the design waits on a card for your word. Approved, it is kept in
+  `.koloni/specs/`. See [Spec and plan](../use/plan-first.md#spec-and-plan).
 
 **Spoken**
 : The mark on a message you said with **Talk**. See [Voice](../use/voice.md).
 
 **Stop everything**
-: The button in the top bar that stops every answer and agent in every chat and holds what starts by
-  itself. While it holds, it reads **Held · Resume**. See
+: **Stop** in the top bar, or in the panel of the state beside it when nothing runs: it stops every answer and agent in
+  every chat and holds what starts by itself. While it holds, **Resume** stands in its place. See
   [Chat and canvas](../use/chat-and-canvas.md#stopping).
 
 **Story**
@@ -259,7 +259,7 @@ KOLONİ's own words, as they appear on screen.
   [Voice](../use/voice.md).
 
 **Thinking**
-: How hard a role's model thinks, set on its Model card: **Auto** or **One fixed level**, from Off to Max. See
+: How hard a role's model thinks, set on its Overview: **Auto** or **One fixed level**, from Off to Max. See
   [Roles](../agents/roles.md#editing-a-role).
 
 **Tier**
@@ -285,8 +285,8 @@ KOLONİ's own words, as they appear on screen.
   background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Where the work is**
-: Three folded sections of the [Source Control](../use/source-control.md#where-the-work-is) bar: the
-  agents' copies in this chat, the other branches, and what an agent said that git does not show.
+: **Branches** on [Source control](../use/source-control.md#where-the-work-is)'s full page: your branches, the
+  agents' copies in this chat, the remote's branches, and what an agent said that git does not show.
 
 **Work**
 : The page on the rail: what stops you, with its count; what was decided for you; who is at work; what finished. Its

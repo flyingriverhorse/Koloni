@@ -226,7 +226,7 @@ def test_ask_advisor_is_the_orchestrators_alone(judging, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     offered = [
         (
-            "(the role 'Lead')" in str(sent[0]["content"]),
+            "You are the Orchestrator agent" in str(sent[0]["content"]),
             [t["function"]["name"] for t in tools or []],
         )
         for sent, tools in zip(lead.calls, lead.tool_args, strict=True)

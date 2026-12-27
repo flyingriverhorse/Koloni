@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { openAgentFold, openFreshConversation, OWN, rail, shot } from './helpers'
+import { openAgentFold, openFreshConversation, rail, sayWindow, shot } from './helpers'
 
 /** The lines of facts, as they read: each name, then its value. */
 const rows = (root: Locator) => root.locator('.agent-sum > *').allTextContents()
@@ -108,12 +108,8 @@ test('an agent whose older messages were summarised in its turn has that line on
   page,
   request,
 }) => {
-  const lead = async () =>
-    (await (await request.get('/api/roles')).json()).find((r: { name: string }) => r.name === 'Lead')
   // A window the fake model's 800 tokens fill past three quarters: its older part is summarised in the turn.
-  expect(
-    (await request.patch(`/api/roles/${(await lead()).id}`, { data: { context_window: 1000 }, headers: OWN })).ok(),
-  ).toBe(true)
+  await sayWindow(request, 1000)
   try {
     await openFreshConversation(page)
     await page.getByLabel('Message', { exact: true }).fill('Fill the context.')
@@ -152,7 +148,7 @@ test('an agent whose older messages were summarised in its turn has that line on
     await expect((await openAgentFold(own, 'Every step as recorded')).getByText(/read_file/).first()).toBeVisible()
   } finally {
     // Put back, failed or not, so that later runs start from the defaults.
-    expect((await request.post(`/api/roles/${(await lead()).id}/reset`, { headers: OWN })).ok()).toBe(true)
+    await sayWindow(request, null)
   }
 })
 

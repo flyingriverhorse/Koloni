@@ -5,6 +5,7 @@ it waits in the queue with why. A word is in exactly one place: the open turn, o
 own."""
 
 import asyncio
+import json
 import threading
 import time
 from dataclasses import replace
@@ -68,6 +69,36 @@ def test_send_now_while_the_lead_waits_wakes_it_in_the_same_turn(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert len(model.calls_of["Lead"]) == 4  # the word, then the Coder's end: a step each
     assert said_in(model.calls_of["Lead"][3], "A done") == 1
+
+
+def test_a_word_spoken_into_an_answer_started_in_writing_is_answered_aloud(
+    make_client, wait_run, project_dir
+):
+    a = Gate()
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                text("asked"),
+                text("Coder is still at work"),
+                text("Coder is done.\n\nSay: It is done."),
+            ],
+            "Coder": [a.step(text("A done"))],
+        },
+    )
+    until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
+    spoken = {"style": "short and friendly"}
+    posted = now(client, cid, "how is it going?", spoken=spoken, by_voice=True)
+    assert posted.json()["run"]["id"] == run_id, posted.text
+    until(client, cid, lambda s: said(s, "Coder is still at work"))
+    a.release()
+    snap = wait_run(client, cid, run_id)
+    assert "Say:" not in json.dumps(model.calls_of["Lead"][1])  # (written so far)
+    assert "Say:" in json.dumps(model.calls_of["Lead"][2])
+    (last,) = said(snap, "Coder is done.")
+    assert last["spoken"] == "It is done."
 
 
 def test_door_unit_interleavings(make_client, wait_run, project_dir):

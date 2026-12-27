@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 from app.memory import knowledge
 from app.toolbox import web
+from tests.conftest import scaled
 from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
 from tests.test_experts_scenarios import (
@@ -222,11 +223,11 @@ def test_reading_stops_at_its_time_and_keeps_what_it_read(monkeypatch, project_d
 
     async def slow(method, url, headers, body, ip):
         if url.startswith(f"{SITE}/pay/") and not url.endswith(".txt"):
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(scaled(0.15))
         return await raw(method, url, headers, body, ip)
 
     monkeypatch.setattr(web, "raw", slow)
-    monkeypatch.setattr(knowledge, "READING_SECONDS", 0.5)
+    monkeypatch.setattr(knowledge, "READING_SECONDS", scaled(0.5))
     record, _asked = deep(project_dir, known())
     assert 0 < len(read(record)) < 10 and record["unread"] == 10 - len(read(record))
 

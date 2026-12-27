@@ -399,7 +399,7 @@ def test_the_index_is_brought_up_to_date_when_the_app_starts(make_client, wait_r
     again, _model = make_client([])
     found = again.get(f"/api/projects/{pid}/memory/search", params={"q": "before-the-slice"})
     assert [(said["who"], said["excerpt"]) for said in found.json()["turns"]] == [
-        ("Lead", "The BEFORE-THE-SLICE answer.")
+        ("Orchestrator", "The BEFORE-THE-SLICE answer.")
     ]
 
 
@@ -820,7 +820,7 @@ def test_an_agent_reads_it_in_quotes_with_whose_words_they_are(db):
         assert sorted(lines) == sorted(
             [
                 f'- "Say \\"done\\" when the LEDGER is closed." (said by the user, "You", {where}',
-                f'- "The ledger closes at midnight." (said by the agent "Lead" {where}',
+                f'- "The ledger closes at midnight." (said by the agent "Orchestrator" {where}',
                 f'- "ledger: see books.py" (said by the agent "Co\\"der" {where}',
             ]
         )
@@ -864,7 +864,7 @@ def test_recall_shows_the_memory_first_and_then_the_earlier_turns(
     assert [record["text"] for record in found["memory"]] == ["The greeting is spelled merhaba."]
     assert {(said["who"], said["conversation_id"]) for said in found["turns"]} == {
         ("You", first),
-        ("Lead", first),
+        ("Orchestrator", first),
         ("You", second),
     }
     assert all(

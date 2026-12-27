@@ -178,33 +178,6 @@ class FolderBrowseOut(BaseModel):
     more: bool
 
 
-class KeptCopyOut(BaseModel):
-    """A working copy kept on disk for the user's word: its card (Discard there is
-    `POST /api/merges/{merge_id}/reject`), its chat, the agent whose work it holds and when it
-    was kept - two of one chat told apart."""
-
-    merge_id: str
-    conversation_id: str
-    title: str
-    agent: str
-    kept_at: datetime
-
-
-class StorageOut(BaseModel):
-    """What KOLONİ's own data takes on this machine, in MB: the database (its WAL too), its
-    backups (each migration's and update's, and the daily ones: counted apart from
-    `db_mb`), the working copies, the log. None: not counted in time. `kept`: the copies kept for
-    the user's word - never deleted unasked, so they pile up only by their cards - oldest first,
-    and `kept_mb` what they take (of `copies_mb`)."""
-
-    db_mb: float | None
-    backups_mb: float | None
-    copies_mb: float | None
-    logs_mb: float | None
-    kept: list[KeptCopyOut] = []
-    kept_mb: float | None = None
-
-
 class HealthOut(BaseModel):
     model_reachable: bool
     model_id: str | None
@@ -407,8 +380,8 @@ class PlanOut(BaseModel):
     # The model that wrote it, as it said; whether it was the guide's strongest (else the chat's).
     model_id: str | None
     strongest: bool
-    # Why the user turned it down, in their words; None where they gave no reason.
-    why: str | None = None
+    why: str | None = None  # Why the user turned it down, in their words, if they said.
+    design: bool | None = None  # Spec and plan's: a design, agreed on before the work.
 
 
 class RunOut(Out):
@@ -2148,8 +2121,6 @@ class RoleOut(Out):
     # model's own, and no most.
     effort: Effort | None
     max_effort: Effort | None
-    # How many tokens its agents' model reads at most, as the user set it; None: as found.
-    context_window: int | None
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: list[str]
     # The skills (their names) its agents are given.
@@ -2195,7 +2166,6 @@ class RoleIn(BaseModel):
     max_tokens: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     effort: Effort | None = None
     max_effort: Effort | None = None
-    context_window: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     inside_cli: bool = False
 
 
@@ -2225,8 +2195,6 @@ class RolePatch(BaseModel):
     # Sent as null: the model's own, no most. Left out: kept.
     effort: Effort | None = None
     max_effort: Effort | None = None
-    # Sent as null: as found. Left out: kept.
-    context_window: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     # The names of the MCP servers the role may use; left out: kept.
     mcp: list[str] | None = Field(default=None, max_length=200)
     # The names of the skills its agents are given; left out: kept.
@@ -2440,8 +2408,13 @@ class RoleJobOut(BaseModel):
     provider_name: str | None
     model_id: str | None
     tier: Tier | None
+    # Its opener named the model it ran on: with no `chosen_why`, it gave no reason.
+    chosen: bool
     chosen_why: str | None
+    # The reasoning level sent to its model; None: none was.
+    effort: Effort | None
     task: str | None
+    job: str | None  # the short name its opener gave it
     created_at: datetime
 
 
@@ -3499,7 +3472,8 @@ class LimitsOut(BaseModel):
     # Why it could not be read afresh just now: the rest is the last good reading.
     failed: str | None = None
     # Where Claude Code said it: "its last run" (a run of its own here), "a short run to
-    # read it" (Read now) or "your Claude Code session" (the user's own, its status line).
+    # read it" (Read now, of one that does not answer without a run) or "your Claude Code
+    # session" (the user's own, its status line). None: asked, with no model called.
     source: str | None = None
     plan: str | None = None
     windows: list[LimitWindow] = []

@@ -34,18 +34,23 @@ from app.agent.summary import (
     compact_at,
 )
 from app.agent.words import (
+    AGAIN_PROMPT,
+    AS_UNDERSTOOD,
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
+    LANGUAGE_PROMPT,
     NAMED_FOLDERS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
     TALK_PROMPT,
+    TEAM_PROMPT,
     TESTS_YOURS,
     UNFINISHED,
+    true_for,
 )
 from app.checked import ledger
 from app.checked.proof import PROOF_CALL
@@ -67,11 +72,11 @@ from app.executors.host import shell_name, shell_writes
 from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
-from app.memory import earlier, knowledge, knows, project_notes
+from app.memory import earlier, knowledge, knows, models_md, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
-from app.teams.team import guide, quoted
+from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
+from app.teams.team import describe, guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
@@ -112,13 +117,6 @@ PLAIN_READS_PROMPT = (
     "each time, and allows that one read only."
 )
 
-# Said to the Orchestrator only: a sub-agent's "user" is the agent that wrote its task. (Once
-# the user wrote in Turkish and was answered in English; an Orchestrator went on in French after
-# a refusal, and one wrote its notes in Turkish to a user who wrote English.)
-LANGUAGE_PROMPT = (
-    "Answer in the language the user writes in: that of their latest message, in every note "
-    "and answer of this turn - not the language of a file, a tool's result or an earlier turn."
-)
 # With "Answer in" set, every agent is told to write in it (`kept.write_in`, in the Orchestrator's
 # place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
 # "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.
@@ -136,7 +134,8 @@ KEPT_ENGLISH = (
 
 ASK_PROMPT = (
     "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "
-    "instead of guessing; do not ask what you can find out yourself."
+    "instead of guessing; do not ask what you can find out yourself. A word in it you cannot "
+    "place may be the name of something in the project: look there before you ask."
 )
 # Seen live: a Codex Orchestrator wrote "is this OK?" in its answer, went on without waiting,
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
@@ -220,12 +219,17 @@ HAND_ON_PROMPT = (
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
-# How much of a job gets a sub-agent (the split of a big one is the role's
-# own `SPLITS`); what a task carries is spawn_agent's `task` input (`spawn_schema`).
+# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 BRIEF_PROMPT = (
-    "A question or a lookup you answer yourself, and work that would end in about three tool "
-    "calls you do yourself: no sub-agent for those. A comparison, or a review from different "
-    "angles, takes two to four sub-agents."
+    'Where the user says an agent is to do it ("have an agent write a test"), call spawn_agent, '
+    "however small it is: never do it yourself then, whatever your role says of small jobs. Only "
+    "if that agent could not do it, see why in its report: send it on with what it lacked or, "
+    "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
+    "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
+    "is done sooner than explained, a small change among it, and open an agent where it pays: "
+    "parts that do not need each other and can go on side by side, much to read of which you need "
+    "only the outcome, a look by one who did not write it, a comparison or a review with angles "
+    "that each need a look of their own."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
@@ -344,16 +348,11 @@ MESSAGE_PROMPT = (
     "You can talk to the other agents of this turn with message_agent: carry on with a "
     "sub-agent that has finished, or ask the agent you work for when your task is unclear."
 )
-# Said to an agent that can open sub-agents, with or without a team guide: asked for a
+# Said to an Orchestrator that can open sub-agents, with or without a team guide: asked for a
 # provider that is not there, it says what there is rather than run into the tool's error.
 PROVIDERS_PROMPT = (
-    "If the user asks for a provider or model that spawn_agent does not list, say "
-    "which ones it lists - or that it lists none - instead of trying it."
-)
-TEAM_PROMPT = (
-    "Give a sub-agent another model from the list in spawn_agent only when the user asks "
-    "for it by name, when the job is beyond your own model, or when it is the kind of job "
-    "a note there describes; otherwise leave provider and model out."
+    "If the user asks for a provider or model that is not in your list of models for "
+    "sub-agents, say what the list has - or that you have none - instead of trying it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder
@@ -553,6 +552,7 @@ class _Said:
     run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
+    plans_left: str = ""  # goes after those (`_plans_told`)
     wish: str = ""  # after the first of them, "" once said (`_wish_told`)
     opens: dict[str, str] = field(default_factory=dict)  # each turn's first row
     # For a chain: where each link's part of the history begins, in step with `links`.
@@ -724,9 +724,9 @@ class ContextMixin:
         it. A CLI's Orchestrator only where its next turn starts anew, sent the whole history (none
         kept to go on in: `Agent.compacts_itself` - nor after a turn that failed, which leaves no
         session: `_cli_session`), measured by that history's size - what its CLI reports
-        counts its own instructions, cache and steps. Against its role's window, else the
-        catalogue's for its model (`_catalogued_window`); with neither only Compact now
-        compacts it, or a refusal for its size."""
+        counts its own instructions, cache and steps. Against the window the user said of its
+        model, else the one it said itself, else the catalogue's (`_catalogued_window`); with
+        none only Compact now compacts it, or a refusal for its size."""
         if not _koloni_compacts(ctx.model) or self._living.get(ctx.run_id):
             return None  # (agents of it at work past it hold its places: the next one compacts)
         cli = getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False)
@@ -734,11 +734,11 @@ class ContextMixin:
             lead = session.get_one(Agent, ctx.agent_id)
             if lead.compacts_itself:
                 return None
-            # (A CLI's Orchestrator has its role's window only in its ctx: no step recorded it.)
+            # (The user's word for a CLI's model is only in its ctx: no step recorded it.)
             sent, window = (
                 lead.input_tokens,
-                lead.context_window
-                or ctx.context_window
+                ctx.context_window
+                or lead.context_window
                 or (self._catalogued_window(session, ctx, lead.model_id) if cli else None),
             )
             # What KOLONİ asks a model for a turn counts in what the turn may spend.
@@ -773,9 +773,9 @@ class ContextMixin:
     def _catalogued_window(
         self: "AgentRunner", session: Session, ctx: Ctx, model_id: str | None
     ) -> int | None:
-        """The catalogue's window for the model a CLI's Orchestrator ran on, where its role sets
-        none: Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
-        known - nothing is made up, and it is compacted as before (`_idle_after`).
+        """The catalogue's window for the model a CLI's Orchestrator ran on: Claude Code's, Codex's
+        and Copilot's are in models.dev under their vendors'. None: not known - nothing is made up,
+        and it is compacted as before (`_idle_after`).
         shortcut: none for agy, a CLI on a model server of the user's, or a model the
         CLI names its own way ("claude default"). What Codex says of its window in a turn
         (`modelContextWindow`) is on its agent's record only for a kept turn (`_window_said`, read
@@ -1085,7 +1085,7 @@ class ContextMixin:
                     .where(Run.conversation_id == cid)
                 )
             )
-            family = {agent.id: (agent.name, agent.parent_agent_id) for agent in agents}
+            family = {agent.id: (title_of(agent.name), agent.parent_agent_id) for agent in agents}
             run_of = {agent.id: agent.run_id for agent in agents}
             if ctx.depth == 0:
                 system = self._history_lead(session, ctx, has, system, others)
@@ -1192,6 +1192,7 @@ class ContextMixin:
             records = self._history_records(session, ctx, rows, links)
             # (Not in a discussion, nor answering a sub-agent: only its answer is said.)
             to_say = "" if ctx.depth or ctx.in_turn else self._to_say(session, turn)
+            plans_left = self._plans_told(session, ctx) if "spawn_agent" in has else ""
         h = _Said(
             ctx,
             has,
@@ -1207,10 +1208,12 @@ class ContextMixin:
             notes_of,
             run_of=run_of,
             to_say=to_say,
+            plans_left=plans_left,
             wish="" if quiet else self._wish_told(ctx, has),
             opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
+        self._plans_refused(ctx, rows, nudged)
         turn_before = self._history_walk(
             h, rows, calls, records, nudged, started_by, speech, carried
         )
@@ -1283,7 +1286,7 @@ class ContextMixin:
         system = (
             PLAIN_PROMPT.format(reads=reads)
             if root is None
-            else SYSTEM_PROMPT.format(root=here, where=where)
+            else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(root=here, where=where)
         )
         system += f"\n{DONE_PROMPT}" if ctx.depth else ""
         system = self._history_folders(session, ctx, project, system)
@@ -1296,6 +1299,7 @@ class ContextMixin:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
             system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
+        system += "" if ctx.depth or (turn and turn.plan_turn) else f"\n\n{AS_UNDERSTOOD}"
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "update_plan" in has:
@@ -1350,11 +1354,14 @@ class ContextMixin:
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str
     ) -> str:
         """`system` with how an agent that opens others does it."""
-        system += "\n\n".join(("", PROVIDERS_PROMPT, HAND_ON_PROMPT, BRIEF_PROMPT))
+        system += "\n\n".join(("", HAND_ON_PROMPT, BRIEF_PROMPT))
         if ctx.depth == 0:
-            system += "\n\n" + REPORT_ONCE
-        if guide(list_providers(session)):
-            system += "\n\n" + TEAM_PROMPT
+            system += "\n\n".join(("", PROVIDERS_PROMPT, REPORT_ONCE))
+        # (Read at every step, as the tool's own: what the user unticks is gone at once.)
+        if team := guide(list_providers(session), models_dev.load(self.settings.runtime_root)):
+            again = "" if ctx.depth else AGAIN_PROMPT
+            says = models_md.told(self.settings.runtime_root)
+            system += f"\n\n{TEAM_PROMPT}{again}\n\n{describe(team, says)}"
         if ctx.depth == 0 and turn is not None and turn.started_at is not None:
             # As it stood when the turn began, made once: the same at every step.
             measured = self._measured.get(ctx.run_id)
@@ -1742,7 +1749,7 @@ class ContextMixin:
         )
         name = family.get(sender or "", ("another agent", None))[0]
         if sender in h.far:
-            relation, name = "elsewhere", h.far[sender] or name
+            relation, name = "elsewhere", title_of(h.far[sender] or "") or name
         # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
         said = row.content
         if sender in h.run_of and h.run_of[sender] != row.run_id:
@@ -1792,8 +1799,8 @@ class ContextMixin:
         if row.role == "user" and len(messages) > before:
             messages[-1] = words = _ById(messages[-1])
             if row.run_id == ctx.run_id:
-                words["content"] += h.to_say + h.wish
-                h.wish = ""
+                words["content"] += h.to_say + h.wish + h.plans_left
+                h.wish = h.plans_left = ""
             words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})

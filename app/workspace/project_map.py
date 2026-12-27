@@ -41,7 +41,7 @@ MOST_BRIEF = 800
 # The folders whose documents a Lead is told of beside the root's, and how many.
 DOCS = ("docs", "doc")
 MOST_DOCS, MOST_HEADING, HEAD_READ = 30, 80, 4096
-DOCS_HEAD = "Documents in the project — read one with read_file when the task needs it:"
+DOCS_HEAD = "Documents in the project — read one when the task needs it:"
 ROOT = "./"
 # The root as a part where no marker makes it one: the user set its test (`edited`).
 ROOT_PART = {
@@ -338,11 +338,25 @@ def named(found: dict | None, text: str, part: str | None = None) -> str | None:
     return found_in[0] if len(found_in) == 1 else None
 
 
-def told(part: str, found: dict | None) -> str:
+def told(part: str, found: dict | None, runs_commands: bool = True, *, chat: bool = False) -> str:
     """What an agent working in a part is told of where it works, by the map (with `edited`; None:
-    not made yet). File paths stay from the project root, as for every
-    agent: what it may read and write is judged by them, and nothing of that changes in a part."""
+    not made yet); `chat`: the Orchestrator of a chat the user set to it. File paths stay from the
+    project root, as for every agent: what it may read and write is judged by them, and nothing of
+    that changes in a part. One that runs no commands is told nothing of where they run."""
     known = next((one for one in (found or {}).get("parts", ()) if one["path"] == part), None)
+    # (haiku, told only where it works, put the work at the root)
+    asked = (
+        "The user set this chat to one part of the project: what they ask for goes there, and "
+        "other folders stay as they are, unless they name one. "
+        if chat
+        else ""
+    )
+    if not runs_commands:
+        return (
+            f"{asked}You work in the project's part {_quoted(part)}; its test command is "
+            f"{_test_said(known)}, run in that folder. Paths in your tools are from the project "
+            f"root (as {_quoted(part + 'x.py')})."
+        )
     # (git runs unasked only at the root: `risk_judge.git_below`)
     runs = f'runs in {_quoted(part)} (for git, give cwd ".")'
     unasked = (  # (`own_test`: the user's map command)
@@ -351,7 +365,7 @@ def told(part: str, found: dict | None) -> str:
         else ""
     )
     return (
-        f"You work in the project's part {_quoted(part)}; its test command is "
+        f"{asked}You work in the project's part {_quoted(part)}; its test command is "
         f"{_test_said(known)}, run in that folder{unasked}. Paths in your tools, a "
         f"command's cwd too, are from the project root (as {_quoted(part + 'x.py')}). KOLONİ's "
         f"run_command given no cwd {runs}; a shell of your own starts at the project root: "

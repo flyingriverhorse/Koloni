@@ -11,6 +11,7 @@ import os
 import socket
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -403,6 +404,36 @@ def chrome_waits(monkeypatch):
     monkeypatch.setattr(browser, "LOAD_WAIT", 40.0)
 
 
+MAC = {
+    "chrome": "Google Chrome.app/Contents/MacOS/Google Chrome",
+    "edge": "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+}
+WINDOWS = {
+    "chrome": "Google/Chrome/Application/chrome.exe",
+    "edge": "Microsoft/Edge/Application/msedge.exe",
+}
+
+
+@pytest.mark.parametrize("platform, at", [("darwin", MAC), ("win32", WINDOWS)])
+def test_a_browser_is_found_where_the_system_installs_it(monkeypatch, tmp_path, platform, at):
+    monkeypatch.delenv("KOLONI_BROWSER_FAKE", raising=False)
+    monkeypatch.setattr(browser.shutil, "which", lambda name: None)
+    everyones, own = folders = [tmp_path / "Applications", tmp_path / "home" / "Applications"]
+
+    def install(folder, name):
+        exe = folder / at[name]
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"")
+        return [str(exe)]
+
+    assert browser.find_browser(platform, folders) is None
+    edge = install(everyones, "edge")
+    assert browser.find_browser(platform, folders) == edge
+    # Chrome first, the user's own too.
+    chrome = install(own, "chrome")
+    assert browser.find_browser(platform, folders) == chrome
+
+
 def REAL(test):
     """A test on the real Chrome or Edge of this machine (skipped where there is none), with
     the waits of a busy one (`chrome_waits`)."""
@@ -432,7 +463,12 @@ async def test_the_real_chrome_opens_reads_clicks_types_and_takes_a_picture(serv
         assert "clicked" in await one._eval(browser._TEXT_JS)
         assert await one.type("#name", "Murat ş") == "typed into input#name[name=name]"
         assert (await one.key("Enter")).endswith(f"{served}?name=Murat+%C5%9F - Tiny")
-        assert (await one.scroll(300)) == "scrolled +300; the page is at y=300"
+        # (a slow Mac on CI drew no frame within the 0.5 s it waits, and said so: it moves later)
+        assert (await one.scroll(300)).startswith("scrolled +300; the page is at y=")
+        end = time.monotonic() + scaled(5)
+        while await one._eval("scrollY") != 300 and time.monotonic() < end:
+            await asyncio.sleep(0.05)
+        assert await one._eval("scrollY") == 300
         lines = one.console().splitlines()
         assert "console.error: oops" in lines and "console.log: btn" in lines
         assert any(line.startswith("error: Error: boom (http") for line in lines)
@@ -512,7 +548,7 @@ async def test_the_real_chrome_marks_what_is_in_view_and_a_mark_clicks_where_its
             "mark 2",
         )
         await one.click_at(*await one.point(None, None, None, None, 1))
-        assert await one._eval(browser._TITLE_JS) == "icon"
+        assert await one._eval("document.title") == "icon"
     finally:
         await one.close()
 
@@ -535,9 +571,9 @@ async def test_the_real_chrome_clicks_far_words_on_a_page_that_scrolls_smoothly(
     try:
         await one.open(page.resolve().as_uri())
         await one.click_at(*await one.point(None, "Far", None, None))
-        assert await one._eval(browser._TITLE_JS) == "far"
+        assert await one._eval("document.title") == "far"
         await one.click_at(*await one.point("#down", None, None, None))
-        assert await one._eval(browser._TITLE_JS) == "down"
+        assert await one._eval("document.title") == "down"
     finally:
         await one.close()
 
@@ -556,7 +592,11 @@ async def test_a_window_that_moves_frames_after_the_wheel_is_read_where_it_came_
         await one._eval(
             "requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(0, 300)))"
         )
-        assert await one._world(browser._MOVED_JS % 0, wait=True) == "300"
+        for _ in range(20):  # (a Mac runner drew no frame in the read's 0.5 s, and it said so)
+            at = await one._world(browser._MOVED_JS % 0, wait=True)
+            if "no frame came" not in at:
+                break
+        assert at == "300"
     finally:
         await one.close()
 
@@ -577,7 +617,8 @@ async def test_the_real_chrome_scrolls_a_page_that_replaced_its_frames_and_timer
     try:
         await one.open(page.resolve().as_uri())
         said = await asyncio.wait_for(one.scroll(300), scaled(5))
-        assert said == "scrolled +300; the page is at y=300"
+        # (A Mac runner drew no frame in the read's 0.5 s: the answer says so, and is right.)
+        assert said.split(" (no frame came")[0] == "scrolled +300; the page is at y=300"
     finally:
         await one.close()
 
@@ -737,6 +778,47 @@ async def test_a_dropped_connection_ends_the_browser_at_once(fake, tmp_path):
         assert one.gone
         with pytest.raises(browser.BrowserError, match="the browser ended"):
             await one.read()
+    finally:
+        await one.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("moves", [2, 99])
+async def test_a_page_that_goes_elsewhere_as_its_address_is_read_is_read_again(
+    fake, tmp_path, monkeypatch, moves
+):
+    """macOS CI, once: a meta refresh landed as `where` read the address, and the agent was given
+    Chrome's "Inspected target navigated or closed". Only that read is sent again, not for ever."""
+    (tmp_path / "proj").mkdir()
+    page = tmp_path / "proj" / "page.html"
+    page.write_text("<title>There</title>")
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    command = browser.find_browser()
+    assert command is not None
+    await one.start(command, Workspace(str(tmp_path / "proj")), set())
+    asked, send, moved_on = [], one._send, "Inspected target navigated or closed"
+
+    async def moved(method, params=None, session=None):
+        if method == "Runtime.evaluate":
+            asked.append(params["expression"])
+            if len(asked) <= moves:
+                raise browser.BrowserError(f"{method}: {moved_on}")
+        return await send(method, params, session)
+
+    monkeypatch.setattr(one, "_send", moved)
+    try:
+        if moves == 2:
+            assert await one.open(page.as_uri()) == f"{page.as_uri()} - There"
+            assert len(asked) == 3
+        else:
+            with pytest.raises(browser.BrowserError, match=moved_on):
+                await one.open(page.as_uri())
+            assert 1 < len(asked) < 10
+        asked.clear()
+        moves = 1
+        with pytest.raises(browser.BrowserError, match=moved_on):
+            await one.point("#go", None, None, None)  # (what looks for a click's place: once)
+        assert len(asked) == 1
     finally:
         await one.close()
 

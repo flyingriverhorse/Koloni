@@ -1,10 +1,11 @@
 import { expect, type APIRequestContext, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { openProvider, OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
 import { APP_PORT, APP_URL } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// Slice 87: Claude Code's reading kept fresh. No claude is ever run here: the status line's reading is posted as
+// Slice 87: Claude Code's reading kept fresh. No real claude is ever run here (`claude` on PATH is the stand-in, which
+// does not say its limits when asked): the status line's reading is posted as
 // KOLONİ's script posts it (from Node, with no Origin); Read now is answered in the page, on a provider whose
 // command does not exist; and the default command's own checks (--help, auth status) are answered in the page too.
 const CLI = 'Claude Code 87'
@@ -78,25 +79,24 @@ for (const theme of ['light', 'dark'] as const) {
 
     await openFreshConversation(page)
     await rail(page, 'Models').click()
-    const card = page.getByRole('button', { name: new RegExp(`^${CLI}\\s*subscription`) })
-    await expect(card).toContainText('7% left this week')
-    await expect(card.locator('..').locator('.hint')).toContainText('read just now, from your Claude Code session')
+    const frame = page.getByRole('region', { name: CLI, exact: true })
+    await expect(frame.getByRole('button', { name: /^Limits of/ })).toHaveAccessibleName(/7% left this week/)
+    await expect(frame.locator('.hint')).toContainText('read just now, from your Claude Code session')
 
     // Read now, on the one whose command does not exist: answered in the page.
-    const elsewhere = page.getByRole('button', { name: new RegExp(`^${ELSEWHERE}`) })
+    const elsewhere = page.getByRole('region', { name: ELSEWHERE, exact: true })
     const readNow = page.getByRole('button', { name: `Read ${ELSEWHERE}’s plan now` })
-    await expect(readNow).toHaveAccessibleDescription('one short request')
+    await expect(readNow).toHaveAccessibleDescription(/takes one short request on your plan$/)
     await readNow.click()
-    await expect(elsewhere).toContainText('60% left this week')
-    await expect(elsewhere.locator('..').locator('.hint')).toContainText('in a short run to read it')
+    await expect(elsewhere.getByRole('button', { name: /^Limits of/ })).toHaveAccessibleName(/60% left this week/)
+    await expect(elsewhere.locator('.hint')).toContainText('in a short run to read it')
     expect(read).toBe(1)
     await shot(page, `87-cards-${theme}`)
 
-    // The window: what to add to Claude Code's settings, to copy.
-    await card.click()
-    const dialog = page.getByRole('dialog', { name: CLI })
-    await dialog.getByRole('tab', { name: 'Limits' }).click()
-    const part = dialog.getByRole('region', { name: 'Keep it fresh from your Claude Code sessions' })
+    // Its Limits: what to add to Claude Code's settings, to copy.
+    const part = (await openProvider(page, CLI, 'Limits')).getByRole('region', {
+      name: 'Keep it fresh from your Claude Code sessions',
+    })
     await expect(part).toContainText('"statusLine": {"type":"command","command":')
     await expect(part).toContainText(`koloni_statusline.py\\" --koloni http://127.0.0.1:${APP_PORT} --key ${key}`)
     await expect(part).toContainText(

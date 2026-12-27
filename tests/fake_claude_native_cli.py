@@ -71,6 +71,11 @@ time it is sent back (none left: it stops again at once).
 "structured" (89p): what its results hand back with --json-schema, one each (`hand_in`;
 "gave_up": a result that says its own schema retries ran out), each after the first only on a
 user line, "again_say" said before it; "handed" the hook's word on each StructuredOutput.
+
+Started to be asked what is left of its plan (`app.llm.claude_usage`: no step's arguments), it answers
+`get_usage` with the plan's "usage" (as measured on 2.1.358, 27 Dec 2026), or that it does not know
+the request where there is none; "hang": it never answers, "die": it ends. Of such a start only
+"<record>.usage" says (one JSON line each).
 """
 
 import json
@@ -103,6 +108,24 @@ if sys.argv[1:] == ["--version"]:
     sys.exit(0)
 
 argv = sys.argv[1:]
+if "--input-format" in argv and not {"--mcp-config", "--json-schema"} & set(argv):
+    usage = told.get("usage")
+    start = {"argv": argv, "pid": os.getpid(), "folder": os.environ.get("CLAUDE_CONFIG_DIR")}
+    with open(told["record"] + ".usage", "a", encoding="utf-8") as starts:
+        starts.write(json.dumps(start | {"key": "ANTHROPIC_API_KEY" in os.environ}) + "\n")
+    if usage == "die":
+        sys.exit("Error: unknown option")
+    for raw in sys.stdin.buffer:
+        asks = json.loads(raw)
+        if usage == "hang":
+            continue
+        said = {"commands": []} if asks["request"]["subtype"] == "initialize" else usage
+        answer = {"subtype": "success", "response": said}
+        if said is None:
+            answer = {"subtype": "error", "error": "Unsupported control request subtype: get_usage"}
+        answer["request_id"] = asks["request_id"]
+        print(json.dumps({"type": "control_response", "response": answer}), flush=True)
+    sys.exit(0)
 plan = json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
 cwd = Path.cwd()
 if plan.get("signed_out"):

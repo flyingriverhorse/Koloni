@@ -351,7 +351,7 @@ def test_a_skill_added_as_the_user_asked_is_told_so_to_the_judge_in_another_chat
     assert (path, script_text.strip(), left) == ("tidy/scripts/check.py", "print('ok')", 0)
     # (the refusal says where the user allows it for good)
     told = next(m["content"] for m in model.calls[-1] if m.get("tool_call_id") == "s1")
-    assert 'the box "Run the scripts of tidy without asking"' in told, told
+    assert '"Run without asking" in the panel of tidy' in told, told
     # A file of it changed since: as before - told so, its user's words not.
     (skill,) = client.get("/api/skills").json()
     Path(skill["folder"], "SKILL.md").write_text("changed", encoding="utf-8")

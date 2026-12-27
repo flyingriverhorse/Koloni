@@ -12,8 +12,8 @@
 Offered only where the sender is woken by what comes later: the Orchestrator of an API model, as
 `spawn_agent`'s background (`_background_offered`). Elsewhere it is sent as a reply, and said so.
 Reach is `_reachable`'s alone: `how` only picks among what it lets (a CLI at work with no door -
-agy - stays out of reach; one not at work is "leave" for "now" too). Every end of a left message
-is told its sender: read, its reply, or why it was not taken up.
+an agy that only reads - stays out of reach; one not at work is "leave" for "now" too). Every end
+of a left message is told its sender: read, its reply, or why it was not taken up.
 """
 
 from __future__ import annotations

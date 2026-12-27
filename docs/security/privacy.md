@@ -7,7 +7,7 @@ sends no telemetry. It listens on `127.0.0.1` only. In Docker that holds only wh
 ## What leaves your machine
 
 Each of these happens when you set it up, ask for it, or an agent does it as part of its work. Some of the downloads
-further down also start by themselves: the model catalogue, and what is left of an agy or Copilot plan.
+further down also start by themselves: the model catalogue, and what is left of a Claude Code, Codex, agy or Copilot plan.
 
 | What leaves | To whom | When |
 |---|---|---|
@@ -31,8 +31,9 @@ further down also start by themselves: the model catalogue, and what is left of 
 | The model catalogue | models.dev | You press **Update catalogue**; and at a start once your copy is a week old, unless **Keep the catalogue fresh** is off or `KOLONI_CATALOGUE_REFRESH=0` |
 | Skills | GitHub | You read or add one |
 | The check of an MCP package: its name | npm or PyPI, and osv.dev for known malware | You ask for it |
+| **Research my models**: the names of your models | Your SearXNG if you set one, DuckDuckGo, or the search of the CLI whose plan pays; then the pages found, and what they say to that CLI | You press it |
 | Knowledge: pages, research searches, a repository | The sites, GitHub | You press **Learn** |
-| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
+| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. Claude Code, Codex, agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
 
 **Your voice stays here.** What you say is written down on this computer, and answers are read aloud on it. No sound goes
 to a speech service, and KOLONİ keeps none. The written words are a message like any other: they go to the model
@@ -55,7 +56,7 @@ Most of what KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME
 
 !!! warning "Keep `runtime/` private"
     API keys are kept in **plain text** in the database, its backups and `before-restore/`, and in `local-server.json` if
-    you gave the **Server** tab one. KOLONİ never sends them back to the browser, and hides them in logs and in command
+    you gave the **Server** tab one. The key to KOLONİ's page is in `page/koloni.key`. KOLONİ never sends them back to the browser, and hides them in logs and in command
     output. An export leaves them out unless you tick them in, but **a key that was ever written in a chat, an attached
     file, an agent's output or a command is in the export either way**.
 

@@ -26,7 +26,7 @@ from app.shell.commands import SHARED_GIT
 from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import calls, write
+from tests.test_claim_scenarios import calls, over, write
 from tests.test_git_view import run
 from tests.test_parallel import until
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -1017,7 +1017,7 @@ def test_at_full_auto_a_branch_that_changes_gitignore_waits_for_the_user(
     client, cid, run_id = on_branch(
         make_client,
         repo,
-        [step(write(".gitignore", ".venv/\n!.env\n")), text("A done")],
+        [*over(".gitignore", ".venv/\n!.env\n"), text("A done")],
         then=[take(id="t")],
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)

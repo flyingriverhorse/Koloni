@@ -363,7 +363,7 @@ def test_a_note_to_a_waiting_agent_lets_it_show_at_its_next_step(
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     (left,) = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert left["result"].startswith("noted: Lead is at work"), left
+    assert left["result"].startswith("noted: Orchestrator is at work"), left
     (shown,) = [t for t in snap["tool_calls"] if t["name"] == "show"]
     assert shown["status"] == "succeeded", shown["result"]
     assert [view["path"] for view in client.get(f"/api/conversations/{cid}/views").json()] == [

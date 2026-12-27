@@ -1,11 +1,17 @@
-import { type CSSProperties, useState } from 'react'
+import { CaretDown, Warning } from '@phosphor-icons/react'
+import { type CSSProperties, type ReactNode, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { errorText } from '../api/client'
-import type { BuiltinTool } from '../api/types'
-import { ROLE_TOOLS, groupsHere } from '../agents/roleTools'
-import { Cell } from '../shell/Cell'
-import { builtinRuns, runsCell } from './cells'
+import type { BuiltinTool, ComputerAccess as Access } from '../api/types'
+import { ROLE_TOOLS, type RoleTool, groupsHere, switchedOff } from '../agents/roleTools'
+import { GUIDE } from '../shell/guide'
+import { Hint } from '../shell/Hint'
+import { openInView } from './inView'
 import { ComputerAccess } from './ComputerAccess'
 import { ComputerWay } from './ComputerWay'
+import { Scene, type SceneId } from './Scenes'
+import { tabReached } from './tabKeys'
+import { useComputerAccess } from './useComputerAccess'
 
 /** Its name as a role's tile says it. */
 const tileOf = (name: string) => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name
@@ -31,7 +37,7 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
   },
   computer: {
     label: 'Use this computer',
-    line: 'Every tool of this group: agents see and use the programs open here; off, none is given to any agent',
+    line: 'Agents see and use the programs open here; off, no agent is given any of its tools',
   },
   computer_light: {
     label: 'Light at the screen’s edges',
@@ -39,113 +45,364 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
   },
 }
 
-/** Where a switchable tool no role's tile lists goes: with the tools it reads after. */
-const GROUP_OF: Record<string, string> = {
-  read_attachment: 'Files',
-  recall_output: 'Commands',
-  computer: 'Computer',
-  computer_light: 'Computer',
+type Group = RoleTool['group']
+type Item = Pick<RoleTool, 'name' | 'label' | 'line'>
+
+/** A scene: what it shows, the groups of a role's Tools tab that are in it, and the tool no role's tile lists. */
+const SCENES: { id: SceneId; name: string; says: string; colour: string; groups: Group[]; more?: string }[] = [
+  {
+    id: 'files',
+    name: 'Files',
+    says: 'Read and change your project',
+    colour: 'parts',
+    groups: ['Files'],
+    more: 'read_attachment',
+  },
+  {
+    id: 'run',
+    name: 'Run commands',
+    says: 'Tests, builds and git',
+    colour: 'program',
+    groups: ['Commands'],
+    more: 'recall_output',
+  },
+  {
+    id: 'see',
+    name: 'Look at your app',
+    says: 'Open pages, click, take pictures',
+    colour: 'data',
+    groups: ['Browser'],
+  },
+  { id: 'web', name: 'Look things up', says: 'Search the web and read pages', colour: 'phone', groups: ['Web'] },
+  {
+    id: 'computer',
+    name: 'Use this computer',
+    says: 'See and use your open programs',
+    colour: 'docs',
+    groups: ['Computer'],
+  },
+  {
+    id: 'team',
+    name: 'Work together',
+    says: 'Ask, share work, remember',
+    colour: 'design',
+    groups: ['Team', 'To-do', 'Memory'],
+  },
+]
+type SceneOf = (typeof SCENES)[number]
+
+/** Its colour: the scene's lines, and the ground of the open one and its list. */
+const leadOf = (scene: SceneOf) => ({ '--lead': `var(--petal-${scene.colour})` }) as CSSProperties
+
+/** A tool the server lists, in the page's words; by its name where it has none yet. */
+const itemOf = (name: string): Item => ({ name, ...(BUILT_IN[name] ?? { label: name, line: '' }) })
+
+/** A scene's tools by group: a role's tiles, and with the first the one no tile lists, where the server has it. */
+const listsOf = (scene: SceneOf, tools: BuiltinTool[]): [Group, Item[]][] =>
+  scene.groups.map((group, at) => [
+    group,
+    [
+      ...ROLE_TOOLS.filter(tool => tool.group === group).map(tool => ({ ...tool, ...BUILT_IN[tool.name] })),
+      ...tools.filter(tool => at === 0 && tool.name === scene.more).map(tool => itemOf(tool.name)),
+    ],
+  ])
+
+/** The computer's two switches that are no tool of it: over its list, and under it. */
+const COMPUTER = 'computer'
+const LIGHT = 'computer_light'
+const placed = (name: string) =>
+  name === COMPUTER ||
+  name === LIGHT ||
+  ROLE_TOOLS.some(tool => tool.name === name) ||
+  SCENES.some(scene => scene.more === name)
+
+const has = (item: Item, wanted: string) => `${item.name}\n${item.label}\n${item.line}`.toLowerCase().includes(wanted)
+const named = (item: Item, wanted: string) => `${item.name}\n${item.label}`.toLowerCase().includes(wanted)
+
+/** The scene that has what is searched for: a tool of that name first, then the scene's own words, then a tool's line. */
+const sceneWith = (scenes: { scene: SceneOf; items: Item[] }[], wanted: string) =>
+  scenes.find(({ items }) => items.some(item => named(item, wanted))) ??
+  scenes.find(({ scene }) => `${scene.name}\n${scene.says}`.toLowerCase().includes(wanted)) ??
+  scenes.find(({ items }) => items.some(item => has(item, wanted)))
+
+/** The line of a scene that says it opens: how many tools it has, how many of them are off (all: its own line says it),
+ * or were found. */
+const countOf = (items: Item[], off: string[], wanted: string) => {
+  const found = wanted ? items.filter(item => has(item, wanted)).length : 0
+  if (found) return `${found} found`
+  const gone = items.filter(item => off.includes(item.name)).length
+  return `${items.length} ${items.length === 1 ? 'tool' : 'tools'}${gone && gone < items.length ? ` · ${gone} off` : ''}`
 }
 
-/** A row of the tab: a role's tile, or a switchable tool no tile lists. */
-interface Row {
-  name: string
-  label: string
-  line: string
-}
-
-/** Each group's rows, as a role's Tools tab has them, the switchable ones no tile lists among them - or in "Other". */
-function groupsOf(tools: BuiltinTool[]): [string, Row[]][] {
-  const extra = tools.filter(tool => !ROLE_TOOLS.some(one => one.name === tool.name))
-  const rows = (group: string): Row[] => [
-    ...ROLE_TOOLS.filter(tool => tool.group === group),
-    ...extra
-      .filter(tool => (GROUP_OF[tool.name] ?? 'Other') === group)
-      .map(tool => ({
-        name: tool.name,
-        label: BUILT_IN[tool.name]?.label ?? tool.name,
-        line: BUILT_IN[tool.name]?.line ?? '',
-      })),
-  ]
-  return [...groupsHere(tools), 'Other']
-    .map(group => [group, rows(group)] as [string, Row[]])
-    .filter(([, of]) => of.length)
+interface Props {
+  tools: BuiltinTool[]
+  onSwitch: (name: string, on: boolean) => Promise<void>
+  /** What is typed in the search over the page. */
+  wanted: string
+  /** Opens the Agents page, where each is given its tools. */
+  onAgents: () => void
 }
 
 /**
- * KOLONİ's own tools (0.1.10), grouped as a role's Tools tab has them, each with its cell: how it runs. A role's tools
- * are given on its Tools tab; the few with a switch here are switched off for every agent, whatever its role lists.
+ * KOLONİ's own tools: six scenes of what agents do with them, as tabs over the list of the one open. The few tools
+ * that can be taken from every agent, whatever its role lists, have their switch at their own row.
  */
-export function BuiltIn({
-  tools,
-  onSwitch,
-}: {
-  tools: BuiltinTool[]
-  onSwitch: (name: string, on: boolean) => Promise<void>
-}) {
+export function BuiltIn({ tools, onSwitch, wanted, onAgents }: Props) {
   const [error, setError] = useState<string | null>(null)
+  const [open, setOpen] = useState<SceneId>('files')
+  const [asked, setAsked] = useState(wanted)
+  const here = groupsHere(tools)
+  const scenes = SCENES.filter(scene => scene.groups.every(group => here.includes(group))).map(scene => ({
+    scene,
+    // (The computer's two switches are found by the search, and no tool in its count.)
+    items: listsOf(scene, tools).flatMap(([, items]) => items),
+    more: scene.id === 'computer' ? tools.filter(({ name }) => name === COMPUTER || name === LIGHT) : [],
+  }))
+  const access = useComputerAccess(here.includes('Computer'))
+  // (Without Web requests no page is read for a question either.)
+  const none = switchedOff(tools)
+  const off = none.includes('http_request') ? [...none, 'read_page'] : none
+  const others = tools.filter(tool => !placed(tool.name)).map(tool => itemOf(tool.name))
+  const found = wanted
+    ? sceneWith(
+        scenes.map(({ scene, items, more }) => ({ scene, items: [...items, ...more.map(tool => itemOf(tool.name))] })),
+        wanted,
+      )
+    : undefined
+  if (asked !== wanted) {
+    setAsked(wanted)
+    if (found) setOpen(found.scene.id)
+  }
+  const shown = scenes.find(({ scene }) => scene.id === open) ?? scenes[0]
+  const pick = (id: SceneId) => {
+    flushSync(() => setOpen(id))
+    openInView(`tools-scene-${id}`)
+  }
+  const row = (item: Item) => (
+    <ToolRow
+      key={item.name}
+      item={item}
+      on={tools.find(tool => tool.name === item.name)?.on}
+      off={off.includes(item.name)}
+      found={!!wanted && has(item, wanted)}
+      onSwitch={on => {
+        setError(null)
+        onSwitch(item.name, on).catch(err => setError(errorText(err)))
+      }}
+    />
+  )
   return (
     <section className="tools-builtin" aria-label="KOLONİ’s tools">
+      <p className="muted tools-lead">
+        What your agents can do. You choose which of them may{' '}
+        <button type="button" className="link-btn" onClick={onAgents}>
+          on the Agents page
+        </button>
+        ; a switch here takes a tool from every one.{' '}
+        <Hint doc={GUIDE.builtInTools}>
+          No step waits for your yes: in a Full auto chat a second model looks first at what is out of the ordinary.
+          Claude Code’s, Codex’s and agy’s own web tools, and Codex’s apps, switch off with Search the web and Web
+          requests. While one of the two is off, a command that reaches the internet (curl, git clone, an https address)
+          is not run, and its row says why. Codex run Native at Full auto is only told.
+        </Hint>
+      </p>
+      {wanted && !found && !others.some(item => has(item, wanted)) && (
+        <p className="what-else-none" role="status">
+          None of KOLONİ’s own tools has these words. A server or a skill may: look on their tabs.
+        </p>
+      )}
       {error && (
         <div role="alert" className="alert">
           {error}
         </div>
       )}
-      <div className="tools-groups">
-        {groupsOf(tools).map(([group, rows]) => (
-          <div
-            key={group}
-            className="tool-block tools-group"
-            style={{ '--c': `var(--tool-${group.toLowerCase()}, var(--muted))` } as CSSProperties}
-          >
-            <h4>
-              <span className="tool-mark" aria-hidden="true">
-                {group[0]}
-              </span>
-              {group}
-            </h4>
-            {rows.map(row => {
-              const switched = tools.find(tool => tool.name === row.name)
-              const line = (switched && BUILT_IN[row.name]?.line) || row.line
-              return (
-                <div key={row.name} className="tools-tool">
-                  <Cell {...runsCell(builtinRuns(switched?.on ?? true))} />
-                  <span className="tools-tool-text">
-                    {switched ? <label htmlFor={`builtin-${row.name}`}>{row.label}</label> : row.label}
-                    <span id={`builtin-${row.name}-line`} className="choice-note">
-                      {line}
-                    </span>
-                  </span>
-                  {switched ? (
-                    <input
-                      id={`builtin-${row.name}`}
-                      type="checkbox"
-                      role="switch"
-                      className="switch"
-                      aria-label={row.label}
-                      aria-describedby={line ? `builtin-${row.name}-line` : undefined}
-                      checked={switched.on}
-                      onChange={() => {
-                        setError(null)
-                        onSwitch(row.name, !switched.on).catch(err => setError(errorText(err)))
-                      }}
-                    />
-                  ) : (
-                    <span className="muted tools-by-role" title="Given on a role’s Tools tab">
-                      by role
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-            {group === 'Computer' && (
-              <ComputerAccess>
-                <ComputerWay />
-              </ComputerAccess>
-            )}
-          </div>
-        ))}
+      <div className="scenes-over">
+        <div
+          className="scenes"
+          role="tablist"
+          aria-label="What agents can do"
+          onKeyDown={event => {
+            const to = tabReached(
+              event,
+              scenes.findIndex(one => one === shown),
+              scenes.length,
+            )
+            if (to === undefined) return
+            const { id } = scenes[to].scene
+            pick(id)
+            document.getElementById(`tools-scene-${id}`)?.focus({ preventScroll: true })
+          }}
+        >
+          {scenes.map(({ scene, items }) => (
+            <SceneTab
+              key={scene.id}
+              scene={scene}
+              count={countOf(items, off, wanted)}
+              gone={items.every(item => off.includes(item.name))}
+              lacks={scene.id === 'computer' && (access?.lacks?.length ?? 0) > 0}
+              open={scene === shown.scene}
+              onOpen={() => pick(scene.id)}
+            />
+          ))}
+        </div>
+        <ScenePanel scene={shown.scene} tools={tools} access={access} row={row} />
       </div>
+      {others.length > 0 && (
+        <section className="open-panel" aria-labelledby="tools-others">
+          <h3 id="tools-others">Other tools</h3>
+          <ul className="scene-can">
+            {others.map(item => (
+              <li key={item.name}>{row(item)}</li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
+  )
+}
+
+/** A scene as the tab of its list. */
+function SceneTab({
+  scene,
+  count,
+  gone,
+  lacks,
+  open,
+  onOpen,
+}: {
+  scene: SceneOf
+  count: string
+  /** Every tool of it is switched off. */
+  gone: boolean
+  /** macOS has not given a permission it needs. */
+  lacks: boolean
+  open: boolean
+  onOpen: () => void
+}) {
+  return (
+    <button
+      id={`tools-scene-${scene.id}`}
+      type="button"
+      role="tab"
+      className={`scene${gone ? ' scene-off' : ''}`}
+      style={leadOf(scene)}
+      aria-selected={open}
+      aria-controls="tools-scene-open"
+      tabIndex={open ? 0 : -1}
+      onClick={onOpen}
+    >
+      <Scene id={scene.id} />
+      <b>{scene.name}</b>{' '}
+      {lacks && !gone ? (
+        <small className="scene-lacks">
+          <Warning size={12} weight="fill" aria-hidden /> Needs a permission from macOS
+        </small>
+      ) : (
+        <small>{gone ? 'Switched off for every agent' : scene.says}</small>
+      )}{' '}
+      <span className="scene-count">
+        {count} <CaretDown size={11} weight="bold" aria-hidden />
+      </span>
+    </button>
+  )
+}
+
+/** A tool: its name and line, and its switch where it can be taken from every agent (`on` is known), else who gives it. */
+function ToolRow({
+  item,
+  on,
+  off,
+  found,
+  onSwitch,
+}: {
+  item: Item
+  on: boolean | undefined
+  off: boolean
+  found: boolean
+  onSwitch: (on: boolean) => void
+}) {
+  const id = `builtin-${item.name}`
+  const name = found ? <mark>{item.label}</mark> : item.label
+  if (on === undefined)
+    return (
+      <div className="tool-switch">
+        <div>
+          <b>{name}</b> <span className="muted">{off ? 'switched off' : item.line}</span>
+        </div>
+        {/* (Show you a file is every agent's, whatever its role: app/teams/roles.py.) */}
+        <span className="muted tool-by">{item.name === 'show' ? 'every agent' : 'set by role'}</span>
+      </div>
+    )
+  return (
+    <div className="tool-switch">
+      <div>
+        <label htmlFor={id}>
+          <b>{name}</b>
+        </label>{' '}
+        <span id={`${id}-line`} className="muted">
+          {item.line}
+        </span>
+      </div>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        className="switch"
+        aria-label={item.label}
+        aria-describedby={item.line ? `${id}-line` : undefined}
+        checked={on}
+        onChange={() => onSwitch(!on)}
+      />
+    </div>
+  )
+}
+
+/** The list under the scenes: every tool of the one open, and for the computer what it may do and where it works. */
+function ScenePanel({
+  scene,
+  tools,
+  access,
+  row,
+}: {
+  scene: SceneOf
+  tools: BuiltinTool[]
+  access: Access | null
+  row: (item: Item) => ReactNode
+}) {
+  const lists = listsOf(scene, tools)
+  const computer = scene.id === 'computer'
+  return (
+    <div
+      id="tools-scene-open"
+      role="tabpanel"
+      className="open-panel"
+      style={leadOf(scene)}
+      aria-labelledby="tools-scene-name"
+    >
+      {/* (Seen where the scenes are in rows, and this list is not right under its own; the computer's switch says it.) */}
+      <h3 id="tools-scene-name" className={`open-panel-head scene-name${computer ? ' visually-hidden' : ''}`}>
+        {scene.name}
+      </h3>
+      {computer && <div className="open-panel-part">{row(itemOf(COMPUTER))}</div>}
+      {lists.map(([group, items]) => (
+        <div key={group} className="open-panel-part">
+          {/* As a role's Tools tab names them, where there is more than one. */}
+          {lists.length > 1 && <h4>{group}</h4>}
+          <ul className="scene-can">
+            {items.map(item => (
+              <li key={item.name}>{row(item)}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {computer && (
+        <>
+          <ComputerAccess access={access}>
+            <ComputerWay />
+          </ComputerAccess>
+          {tools.some(tool => tool.name === LIGHT) && <div className="open-panel-part">{row(itemOf(LIGHT))}</div>}
+        </>
+      )}
+    </div>
   )
 }
