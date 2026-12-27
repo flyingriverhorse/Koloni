@@ -189,7 +189,7 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
 
 test('Chats is drawn from the board read as it opens, not from the last one: a chat just looked at has left its comb', async () => {
   render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
+  await screen.findByRole('tab', { name: 'demo' })
   const loadBoard = vi.fn(async () => {})
   useApp.setState({ loadBoard })
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
