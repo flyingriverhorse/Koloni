@@ -332,6 +332,30 @@ def test_an_answer_that_goes_on_reads_all_that_was_said():
     )
 
 
+def test_when_it_is_done_is_masked_cut_and_met_only_by_what_shows_it():
+    points, told = plan_list.shown_points(
+        [
+            {"point": f"It {SECRET}" + " runs" * 60, "met": True, "shown_by": "14 of 14 pass"},
+            {"point": "It fits a phone", "met": True, "shown_by": " "},
+            {"point": "It is fast", "met": "true", "shown_by": "not tried"},
+            {"point": " ", "met": True, "shown_by": "x"},
+            None,
+        ]
+    )
+    assert len(points[0]["point"]) == 200 and SECRET not in points[0]["point"]
+    assert (points[0]["met"], points[0]["shown_by"]) == (True, "14 of 14 pass")
+    assert points[1:] == [
+        {"point": "It fits a phone", "met": False},
+        {"point": "It is fast", "met": False, "shown_by": "not tried"},
+    ]
+    assert told == plan_list.NOT_MET.format(points="“It fits a phone”")
+    assert plan_list.shown_points("no") == plan_list.shown_points(None) == ([], "")
+    assert plan_list.told([row(1)], points[1:]) == (
+        "1. Part 1 (pending)\nIt is done when (done_when):\n- It fits a phone (not met)\n"
+        "- It is fast (not met; shown_by: not tried)"
+    )
+
+
 # --- an approved plan's work ----------------------------------------------------------------------
 
 
@@ -528,6 +552,20 @@ def test_codexs_own_plan_takes_no_approved_plans_place(chat, kind, wait_run):  #
     ]
 
 
+@pytest.mark.parametrize("kind", ["codex"])
+@pytest.mark.parametrize("native", [True])
+def test_codexs_own_plan_leaves_when_it_is_done(chat, kind):  # noqa: F811
+    steps = [{"step": "Look", "status": "inProgress"}, {"step": "Do it", "status": "pending"}]
+    points = [{"point": "It runs", "met": False}]
+    ticked = [{"step": "Look", "status": "completed"}, {"step": "Do it", "status": "completed"}]
+    said = calling(kind, "update_plan", steps=steps, done_when=points)
+    chat.stand.plan([said, {"plan": ticked}, {"say": "Done."}])
+    assert lists(chat("look and do it")) == [
+        {"steps": steps, "done_when": points},
+        {"steps": ticked, "done_when": points},
+    ]
+
+
 def test_a_second_approved_plan_has_a_list_of_its_own(make_client, wait_run, project_dir):
     client, _model = make_client(
         [text("1. A\n2. B"), text("Done."), text("1. C\n2. D\n3. E"), text("Done.")]
@@ -579,6 +617,7 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
     gate = Gate()
     said = {
         "steps": [row(1, "inProgress", who="Coder"), row(2, after=[1], who="Tester")],
+        "done_when": [{"point": "A is in", "met": False}],
     }
     later = {"steps": [{"id": 1, "step": "Part 1", "status": "completed"}, row(2, "inProgress")]}
     client, model = make_client(
@@ -599,7 +638,7 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
     until_true(lambda: work in client.app.state.runner._answer_over)
     gate.release()
     woken = woken_one(client, cid, 30)
-    told = STEPS_SO_FAR.format(steps=plan_list.told(said["steps"]))
+    told = STEPS_SO_FAR.format(steps=plan_list.told(said["steps"], said["done_when"]))
     assert "2. Part 2 (pending; after 1; who: Tester)" in told
     of_woken = model.calls_of["Lead"][3:]
     bare = [m for m in of_woken[0] if m["role"] == "assistant" and not m.get("content")]
@@ -613,8 +652,38 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
                 row(1, "completed", who="Coder"),
                 row(2, "inProgress", after=[1], who="Tester"),
             ],
+            "done_when": said["done_when"],  # (left unsaid, it stands)
         }
     ]
+
+
+def test_a_woken_answer_can_still_say_what_showed_it(make_client, wait_run, project_dir):
+    """All steps done and a point still open: the answer a report wakes is told of the list."""
+    gate = Gate()
+    done = {
+        "steps": [row(1, "completed"), row(2, "completed")],
+        "done_when": [{"point": "A is in", "met": True}],
+    }
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", done, "p1"), bg("Coder", "do A", "s1")),
+                text("Coder is at work on it"),
+                text("A is in."),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    until_true(lambda: run_id in client.app.state.runner._answer_over)
+    gate.release()
+    woken_one(client, cid, 30)
+    settled(client, cid, 30)
+    assert plan_list.NOT_MET.format(points="“A is in”") in tool_result(
+        model.calls_of["Lead"][1], "p1"
+    )
+    assert "- A is in (not met)" in model.calls_of["Lead"][2][0]["content"]
 
 
 def test_an_agents_record_says_its_step_and_a_message_may_move_it(

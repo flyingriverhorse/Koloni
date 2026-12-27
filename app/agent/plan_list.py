@@ -5,6 +5,8 @@ agent to an order.
 
 Plain functions: they read and write no record."""
 
+from collections.abc import Iterable
+
 from app.judge import masking
 from app.llm.model_native import PLAN_STATUSES, PLAN_STEPS, PLAN_WORDS
 
@@ -20,7 +22,9 @@ WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
 )
 NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown: the last ones{{which}}."
+NOT_MET = " Not ticked, as nothing was said that shows it (shown_by): {points}."
 READ_MOST = 100  # steps of a call read at all
+POINTS = 10  # of `done_when`, most
 
 
 def number(said: object) -> int | None:
@@ -54,6 +58,22 @@ def shown_steps(said: object) -> list[dict]:
         step |= {key: words for key in ("who", "why") if (words := _words(one.get(key)))}
         steps.append(step)
     return steps
+
+
+def shown_points(said: object) -> tuple[list[dict], str]:
+    """`done_when` of a call as it is shown and kept - `point`, `met`, and `shown_by` where it was
+    said -, and what the call's result says of it: a point nothing shows is not met."""
+    points, bare = [], []
+    for one in said[:POINTS] if isinstance(said, list) else ():
+        if not isinstance(one, dict) or not (point := _words(one.get("point")).strip()):
+            continue
+        met, shown = one.get("met") is True, _words(one.get("shown_by")).strip()
+        if met and not shown:
+            bare.append(f"“{point}”")
+        points.append(
+            {"point": point, "met": met and bool(shown)} | ({"shown_by": shown} if shown else {})
+        )
+    return points, NOT_MET.format(points=", ".join(bare)) if bare else ""
 
 
 def _same(words: str) -> str:
@@ -210,8 +230,9 @@ def _listed(ids: list[int]) -> str:
     return ", ".join(map(str, ids))
 
 
-def told(steps: list[dict]) -> str:
-    """A list as an answer that goes on with it reads it, all that was said of its steps in it."""
+def told(steps: list[dict], points: Iterable[dict] = ()) -> str:
+    """A list as an answer that goes on with it reads it, all that was said of its steps in it, and
+    under it when the request is done (`shown_points`)."""
     lines = []
     for one in steps:
         said = [one["status"]]
@@ -220,4 +241,8 @@ def told(steps: list[dict]) -> str:
         said += [f"{key}: {one[key]}" for key in ("who", "why") if key in one]
         head = f"{one['id']}." if "id" in one else "-"
         lines.append(f"{head} {one['step']} ({'; '.join(said)})")
+    lines += ["It is done when (done_when):"] if points else []
+    for one in points:
+        shown = f"; shown_by: {one['shown_by']}" if "shown_by" in one else ""
+        lines.append(f"- {one['point']} ({'met' if one['met'] else 'not met'}{shown})")
     return "\n".join(lines)
