@@ -3684,6 +3684,7 @@ fieldset.choice > label .choice-note {
 
 .project-page .settings-order {
   flex: 1 1 12rem;
+  padding-bottom: 0;
   overflow-wrap: anywhere;
 }
 
