@@ -196,6 +196,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **CLIs**: a Reviewer, a Tester or another role that may not write files can run the project's tests on Codex **Native**. Its commands now have a temp folder of their own; the project stays read-only. Before, every test that made a temporary folder failed there, and the Orchestrator told you the tests do not pass ([docs](docs/agents/roles.md#what-a-role-may-do)).
 - **Tools**: an agent's browser that opens a page which at once goes on to another gives the agent the address it came to. Now and then it gave an error, "Inspected target navigated or closed".
+- **Chat**: a line you begin in the notebook's box while your note is still being posted stays there. It was emptied with the note.
 - **Work**: one waiting chat that KOLONİ cannot read no longer holds back the others. After 30 seconds without an answer the next chats are read, and that one is tried again. Before, three such chats kept the cards of all the others away.
 
 ### Security
