@@ -93,7 +93,7 @@ test('each plan has jars of what is left, and what is not known now has no honey
     onLimits,
   )
   const honey = (button: HTMLElement) =>
-    Array.from(button.querySelectorAll('svg'), one => one.querySelector('.jar-unread') === null)
+    Array.from(button.querySelectorAll('.usage-stand svg'), one => !one.matches('.jar-unread'))
   await waitFor(async () => expect(await jar('Codex')).toHaveAccessibleName(/^Codex\. Week: 93% left\. /))
   expect(await jar('Codex')).toHaveTextContent('93%Week')
   expect(await jar('Codex')).toHaveTextContent('1,234.56 credits beside it')
@@ -151,26 +151,13 @@ const week = (used: number | null, over: Partial<Limits['windows'][number]> = {}
   ...over,
 })
 
-test('with reduced motion the honey stands at its level at once and nothing is drawn after; else it runs in', async () => {
-  const frame = vi.spyOn(window, 'requestAnimationFrame')
-  const matchMedia = vi.fn((query: string) => ({ matches: query.includes('reduce') }))
-  vi.stubGlobal('matchMedia', matchMedia)
-  try {
-    const { unmount } = show([codexCli], async () => codex)
-    await screen.findByText(/^Week: refills/)
-    const honey = async () => (await jar('Codex')).querySelector('svg g')!
-    expect(await honey()).toBeVisible()
-    expect((await honey()).querySelector('path')).toHaveAttribute('d', expect.stringMatching(/^M/))
-    await userEvent.hover(await jar('Codex'))
-    expect(frame).not.toHaveBeenCalled()
-    unmount()
-    matchMedia.mockReturnValue({ matches: false })
-    show([codexCli], async () => codex)
-    await waitFor(() => expect(frame).toHaveBeenCalled())
-  } finally {
-    vi.unstubAllGlobals()
-    frame.mockRestore()
-  }
+test('the honey stands by what is left; a jar used up or not known has none', async () => {
+  show([codexCli], async () => ({ ...codex, windows: [week(0), week(58), week(100), week(null)] }))
+  await screen.findByText(/^Week: refills/)
+  const drawn = Array.from((await jar('Codex')).querySelectorAll('.usage-stand svg'))
+  const levels = drawn.map(one => one.querySelector<SVGElement>('.jar-level')?.style.transform.match(/[\d.]+/)?.[0])
+  // (Down from the drawing's top: the glass ends at 162.)
+  expect(levels.map(level => level && Number(level).toFixed(1))).toEqual(['58.0', '118.3', undefined, undefined])
 })
 
 test('a line shows where a plan’s picks go a tier lower: past it its jar and its reading say so', async () => {

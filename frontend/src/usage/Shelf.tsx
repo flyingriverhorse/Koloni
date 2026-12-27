@@ -1,8 +1,8 @@
-import type { CSSProperties } from 'react'
+import { Warning } from '@phosphor-icons/react'
 import type { Budget, Limits, Provider } from '../api/types'
 import { cents } from '../shell/tokens'
 import { apiLine, limitName, limitWord, onCredits, readAgo, balance, refills, stepsDown } from './limitsText'
-import { Jar, JarColours, type JarProps } from './Jar'
+import { Jar, type JarProps } from './Jar'
 import type { Plan } from './plans'
 import { atMost, budgetLeft, capital, type Open, overBy, same, toGo, type View } from './view'
 
@@ -13,7 +13,7 @@ interface Item {
   jars: JarProps[]
   /** What each jar says, for a screen reader: they are pictures. */
   said: string
-  /** The lines under its name; `hot`: in the warning colour, which its words say too. */
+  /** The lines under its name; `hot`: a warning, with its sign. */
   lines: { text: string; hot?: boolean }[]
 }
 
@@ -150,7 +150,6 @@ export function Shelf({
       </div>
       {items.length > 0 && (
         <div className="usage-jars">
-          <JarColours />
           {items.map(item => (
             <button
               key={item.view.id ?? item.view.of}
@@ -160,7 +159,7 @@ export function Shelf({
               aria-label={[item.name, item.said, ...item.lines.map(line => line.text)].filter(Boolean).join('. ')}
               onClick={event => onOpen(item.view, event.currentTarget)}
             >
-              <span className="usage-stand" style={{ '--full': (item.jars[0].left ?? 0) / 100 } as CSSProperties}>
+              <span className="usage-stand">
                 {item.jars.map((jar, nth) => (
                   <Jar key={nth} {...jar} />
                 ))}
@@ -169,7 +168,7 @@ export function Shelf({
                 <b>{item.name}</b>
                 {item.lines.map((line, nth) => (
                   <span key={nth} className={line.hot ? 'usage-hot' : undefined}>
-                    {line.text}
+                    {line.hot && <Warning size={12} weight="fill" aria-hidden />} {line.text}
                   </span>
                 ))}
               </span>
