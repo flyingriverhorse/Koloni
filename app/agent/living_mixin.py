@@ -1010,12 +1010,15 @@ class LivingMixin:
             self._koloni_line(cid, run_id, WAKE_LEFT)
 
     def _woken_told(self: "AgentRunner", session, ctx: Ctx) -> str:
-        """What a woken answer's Orchestrator is told (`_history_lead`): nobody wrote to it now."""
+        """What a woken answer's Orchestrator is told (`_history_lead`): nobody wrote to it now -
+        once a word of the user's came into it, only its request's steps, which go on."""
         if ctx.depth or ctx.answering or ctx.discussion:
             return ""
         run = session.get(Run, ctx.run_id)
-        if run is None or not run.woken or run.by_user:
+        if run is None or not run.woken:
             return ""
+        if run.by_user:
+            return self._steps_told(session, ctx)
         # The answer the user last asked for, where it is no part of this one's request too.
         newest = select(Run.id).where(Run.conversation_id == run.conversation_id, ~Run.woken)
         newest = newest.order_by(Run.created_at.desc(), literal_column("runs.rowid").desc())

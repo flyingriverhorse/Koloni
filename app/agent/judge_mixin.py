@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import case, literal_column, or_, select
 
 from app import git, judge, levels
 from app.agent import push_words
@@ -23,6 +23,7 @@ from app.agent.push_words import NO_LEAVE
 from app.agent.waiting import paths_said
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.db.turn_models import CiWatch
+from app.db.work_words import sent_into_work
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
 from app.judge.push_here import held_at, still_holds
@@ -316,11 +317,12 @@ class JudgeMixin:
         """What the judge reads (`judge.said`), each masked: the user's preferences they confirmed
         (`preference_words.confirmed`: no line added by itself - it never loosens), this project's
         `rules` as saved, and their own messages in chat `cid` - those whose turn the app's own page
-        started (`Run.by_user`), not one KOLONİ or an agent wrote as theirs -; and with them those
-        of its messages a run may rest on, as the judge is shown them (the last perhaps cut): each
-        whose turn did not end `NO_LEAVE` (stopped, failed or cut off by a restart). Such a turn's
-        words are read all the same, but give no leave. Where there are any, their answers to the
-        Orchestrator's own questions and their Tells too ("answered": `push_words.heard`)."""
+        started (`Run.by_user`) and what they typed into an approved plan's work, not one KOLONİ or
+        an agent wrote as theirs -; and with them those of its messages a run may rest on, as the
+        judge is shown them (the last perhaps cut): each whose turn did not end `NO_LEAVE` (stopped,
+        failed or cut off by a restart). Such a turn's words are read all the same, but give no
+        leave. Where there are any, their answers to the Orchestrator's own questions and their
+        Tells too ("answered": `push_words.heard`)."""
         found = JudgeMixin._users_messages(session, cid)
         shown = [raw.hidden(content) for content, _status in found]
         said = judge.said(
@@ -341,15 +343,17 @@ class JudgeMixin:
     @staticmethod
     def _users_messages(session, cid: str) -> list:
         """The user's own messages in chat `cid` a judge reads (`_users_said`), newest first, at
-        most `judge.MOST_MESSAGES`: each (content, its turn's status)."""
+        most `judge.MOST_MESSAGES`: each (content, its turn's status) - of one sent into an
+        approved plan's work only what they typed (`sent_into_work`)."""
         return session.execute(
-            select(Message.content, Run.status)
+            select(case((Run.by_user, Message.content), else_=Message.typed), Run.status)
+            .select_from(Message)
             .join(Run, Run.id == Message.run_id)
             .where(
                 Message.conversation_id == cid,
                 Message.role == "user",
                 Message.agent_id.is_(None),
-                Run.by_user.is_(True),
+                or_(Run.by_user, sent_into_work()),
             )
             .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
             .limit(judge.MOST_MESSAGES)
