@@ -50,7 +50,9 @@ def test_the_models_are_in_the_instructions_and_what_is_left_after_the_users_mes
     assert '- "Codex" (' in system and "left, read" not in system
     left = (
         "\n\n(KOLONİ: What is left of the plans your sub-agents' models run on: Codex: 60% of its "
-        "5 hours, 93% of its week, 75% of its Opus week left, read 5 min ago.)"
+        "5 hours, 93% of its week, 75% of its Opus week left, read 5 min ago. This note is "
+        "KOLONİ's, not the user's: write everything, your last words too, in the language of these "
+        'words of theirs: "please check my greeting".)'
     )
     said = [m["content"] for m in first if m["role"] == "user"]
     assert said[-1].endswith(left)
@@ -64,6 +66,30 @@ def test_the_models_are_in_the_instructions_and_what_is_left_after_the_users_mes
     wait_run(client, cid, run_id["run"]["id"])
     users = [m["content"] for m in default.calls[-1] if m["role"] == "user"]
     assert users[-1].endswith("Codex: not known.)") and "left, read" not in users[0]
+
+
+def test_the_note_after_the_message_names_its_language_by_the_users_own_words(team, wait_run):  # noqa: F811
+    client, default, _fast = team([text("a")] * 5)
+    reading(client, team.providers["Codex"]["id"], 7)
+    own = {"Origin": str(client.base_url).rstrip("/")}
+    cid = client.post("/api/conversations", json={}).json()["id"]
+
+    def noted(words, pasted=()):
+        sent = {"content": words, "pasted": [list(one) for one in pasted]}
+        run = client.post(f"/api/conversations/{cid}/messages", headers=own, json=sent).json()
+        wait_run(client, cid, run["run"]["id"])
+        return [m["content"] for m in default.calls[-1] if m["role"] == "user"][-1]
+
+    asked = "calc.py'ye bölme fonksiyonu ekle"
+    quoted = f'too, in the language of these words of theirs: "{asked}".)'
+    assert noted(asked).endswith(quoted)
+    # What they pasted is not theirs, and one word tells nothing.
+    log = "Traceback: division by zero\n"
+    assert noted(log + asked, [(0, len(log))]).endswith(quoted)
+    assert noted("ok").endswith("left, read just now.)")
+    assert noted("x " * 200).endswith('"' + "x " * 40 + '".)')
+    assert client.put("/api/answer-in", headers=own, json={"answer_in": "Türkçe"}).is_success
+    assert noted("Add a test, please").endswith("your last words too, in Türkçe.)")
 
 
 def test_with_no_plan_among_them_nothing_is_said_of_one(team, wait_run, project_dir):  # noqa: F811

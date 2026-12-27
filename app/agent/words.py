@@ -663,6 +663,15 @@ LANGUAGE_PROMPT = (
     "time zone: an English message gets an English answer."
 )
 
+# ...and at the end of KOLONİ's own English note that follows the user's message (`_plans_told`).
+# Told only by the words above, haiku ended 17 of 36 small Turkish jobs in English (a Session,
+# 27 Dec 2026); with this, 11 of 42. This note put before the user's words made it worse (9 of 12).
+# shortcut: only where that note stands, a CLI's plan was read; its own note if API models drift too
+NOT_THIS_NOTES = (
+    "This note is KOLONİ's, not the user's: write everything, your last words too, in {language}."
+)
+AS_THESE = "the language of these words of theirs: {words}"
+
 # Before the list of the models for sub-agents (`team.describe`). The order - quality, plan, speed -
 # is the user's own (25 Dec 2026). What is left of the plans goes after the user's message
 # (`plans_left`).

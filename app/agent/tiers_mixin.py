@@ -11,15 +11,16 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.cards import _in_its_chat, _then
 from app.agent.ctx import Ctx
 from app.agent.model_gate import on_list, reported_off
-from app.agent.words import MAX_WHY
+from app.agent.words import AS_THESE, MAX_WHY, NOT_THIS_NOTES
 from app.api.usage import month_spend, over_month, past_its_limit
-from app.db.models import Agent, Conversation, Project, Provider, Run
+from app.db.models import Agent, Conversation, Message, Project, Provider, Run
 from app.db.settings_models import app_settings
 from app.llm import not_on_plan
 from app.llm.limits import another_account, has_room
@@ -390,8 +391,25 @@ class TiersMixin:
             providers = list_providers(session)
             offered = {entry.provider_id for entry in guide(providers)}
             left = plans_left(session, [p for p in providers if p.id in offered])
+            left += self._in_language(session, ctx) if left else ""
             told = self._plans_left[ctx.run_id] = f"\n\n(KOLONİ: {left})" if left else ""
         return told
+
+    def _in_language(self: "AgentRunner", session: Session, ctx: Ctx) -> str:
+        """`NOT_THIS_NOTES` with the language of "Answer in", else with the user's own first words
+        of the turn, what they pasted left out; "" where they wrote none, or too few to tell by."""
+        if not (language := kept.answer_in(session)):
+            own = select(Message.typed, Message.pasted).where(
+                Message.run_id == ctx.run_id, Message.typed.is_not(None)
+            )
+            typed, pasted = session.execute(own.limit(1)).first() or ("", None)
+            for start, end in reversed(pasted or ()):
+                typed = f"{typed[:start]} {typed[end:]}"
+            words = " ".join(typed.split())
+            if words.count(" ") < 2:
+                return ""
+            language = AS_THESE.format(words=quoted(words[:80]))
+        return " " + NOT_THIS_NOTES.format(language=language)
 
     def _refused(self: "AgentRunner", ctx: Ctx, exc: ModelUnavailable) -> bool:
         """Whether the failure is a CLI refusing the agent's model as not on the account
