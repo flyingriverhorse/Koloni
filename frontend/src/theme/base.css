@@ -315,73 +315,7 @@ textarea {
   outline: none;
 }
 
-.topbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  /* Where the project, "Turn 1 of 2", the turn's state and the buttons beside it have no room on one line, the
-     state and the buttons take a line of their own rather than lie over the turn button (slice 65). */
-  flex-wrap: wrap;
-  row-gap: 4px;
-  min-height: 52px;
-  padding: 8px 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-
-.topbar-title {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-/* The title asks little room of the line: it takes what is left, up to its whole text, and is cut short to fit - never
-   to nothing (B-174: "/ |"), where the line would rather wrap. */
-.topbar-title strong {
-  flex-grow: 1;
-  width: 0;
-  min-width: 4em;
-  max-width: max-content;
-  font-weight: var(--weight-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.topbar-right {
-  display: flex;
-  align-items: center;
-  /* Where even a line of its own is too narrow (paused triggers and a turn's state at 700 px), its items take
-     another line rather than go past the window's edge. */
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 14px;
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-/* The plans' use (K-42d-sag): "Claude ▬ 42%  Codex ▬ 8%", one button to Usage. */
-.plan-use {
-  gap: 10px;
-}
-
-.plan-use-meter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* A provider's own name, cut short where long: the whole of it is in its title. */
-.plan-use-name {
-  max-width: 16ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+/* A meter's bar: how full it is. */
 .plan-use-bar {
   width: 48px;
   height: 6px;
@@ -396,110 +330,9 @@ textarea {
   background: var(--accent-fill);
 }
 
-/* A plan near its end (80%, where Usage's meter turns too) is seen at every width. */
-.plan-use-hot {
-  color: var(--warn);
-  font-weight: var(--weight-strong);
-}
-
+/* A plan near its end (80%, where Usage's meter turns too). */
 .plan-use-hot .plan-use-bar > span {
   background: var(--warn);
-}
-
-/* K-dar-cubuk: where the plans' use has no room beside the title and the turn's state, it takes a thin strip of its
-   own under the bar, the whole width, so that the bar keeps to one line; the right side's other items stay in it.
-   shortcut: the width is where two plans stop fitting beside a folder, a turn that waits for you and a trigger on
-   (B-195: under 1200 px, as it was, the bar took two lines up to 1680 px with them); measure the bar itself (a
-   container query) if plans are often fewer or more. */
-@media (max-width: 1799px) {
-  /* (A bar with no plan read is left as it was.) */
-  .topbar:has(.plan-use) {
-    justify-content: flex-end;
-  }
-
-  .topbar-right:has(> .plan-use) {
-    display: contents;
-  }
-
-  /* Past the bar's padding to both edges: 100% and the 32 px its margins take back; as far under the bar's line as
-     the padding over it. */
-  .plan-use {
-    order: 1;
-    flex-basis: calc(100% + 32px);
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 2px 14px;
-    margin: 4px -16px -8px;
-    padding: 3px 16px 4px;
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    color: var(--muted);
-    font-size: var(--text-meta);
-    font-weight: var(--weight-body);
-  }
-
-  .plan-use-meter {
-    gap: 5px;
-  }
-
-  .plan-use-bar {
-    width: 28px;
-    height: 4px;
-  }
-}
-
-/* Very narrow, the name and its % alone: the bar is kept at no width, as gone it would run the two together. */
-@media (max-width: 600px) {
-  /* (K31: the project, its git, the chat's name and its turns go past a phone's edge on one line.) */
-  .topbar-title {
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .plan-use-meter {
-    gap: 2px;
-  }
-
-  .plan-use-bar {
-    width: 0;
-  }
-}
-
-/* So that the bar keeps to one line while a turn runs, down to 1000 px (B-174), the lesser things give way in steps:
-   under 1400 px Stop everything shows its icon alone (theme/hold.css); under 1250 px the turn's
-   tokens go (they are in its summary in the chat and on the canvas's nodes); under 1100 px the lead's context.
-   (B-195: 1400 and 1250, as measured with a turn that waits for you and a trigger on.)
-   shortcut: fixed widths for a bar whose items vary; the turn's state with an agent's name in it ("WAITS FOR YOU ·
-   Planner", some 60 px more) still takes two lines just over each step (1400-1450, 1250-1290, 1100-1160 px,
-   measured). A container query would not help: the bar is as wide as the window less a constant, and it could not
-   style the bar itself (`.topbar:has(...)`). Measure the bar (a ResizeObserver that steps a class on it while it
-   wraps) if that is met. */
-@media (max-width: 1249px) {
-  .topbar-tokens {
-    display: none;
-  }
-}
-
-/* shortcut: in a narrow window the lead's context is left to its agent window, so that the bar keeps to one line
-   (slice 65, B-174); give it a place there if it is missed. */
-@media (max-width: 1099px) {
-  .topbar-context {
-    display: none;
-  }
-}
-
-/* The lead's context opens each agent's: a button that reads as the text it was. */
-button.topbar-context {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-button.topbar-context:hover {
-  color: var(--text);
-  text-decoration: underline;
 }
 
 .context-note {
@@ -612,7 +445,8 @@ ul.banner-why {
   flex: 1;
   min-width: 0;
   position: relative;
-  overflow: hidden;
+  /* (Not upward: the open chat and the turn list reach over the canvas's row, theme/bar.css.) */
+  overflow-x: clip;
 }
 
 /* Open, the chat is a column as wide as the user left it (ChatPanel writes --chat-open-w): 340px
@@ -1190,125 +1024,6 @@ p.hive-empty {
 
 .view-tab-close:hover {
   background: var(--hover);
-}
-
-/* The tabs over the canvas, one per project (slices 86d, 86e), as the Changes window's; one that waits for you is in the
-   colours of a "waits" tag. Each is never narrower than TAB_MIN (openTabs.ts): those with no room go into "+N". */
-.open-chats {
-  flex: none;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  min-width: 0;
-  padding: 4px 8px 0;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-
-.open-chats [role='tablist'] {
-  display: flex;
-  gap: 1px;
-  min-width: 0;
-}
-
-.open-chat {
-  flex: 0 1 220px;
-  min-width: 120px;
-  display: flex;
-  align-items: center;
-  border-radius: 6px 6px 0 0;
-  color: var(--muted);
-}
-
-.open-chat-open {
-  background: var(--surface);
-  box-shadow: inset 0 1.5px 0 var(--accent);
-  color: var(--text);
-}
-
-.open-chat-waits {
-  background: color-mix(in srgb, var(--warn) 17%, var(--panel));
-  color: var(--warn);
-}
-
-.open-chat-open.open-chat-waits {
-  box-shadow: inset 0 1.5px 0 var(--warn);
-}
-
-.open-chat-tab {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 4px 0 10px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: var(--text-note);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.open-chat-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.open-chat-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.open-chat-close {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-right: 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.open-chat-close:hover {
-  background: var(--hover);
-}
-
-.open-chats-more {
-  flex: none;
-  margin-bottom: 3px;
-}
-
-/* "+", to another folder's tab (slice 86e): ADD_W in openTabs.ts is this and the row's gap. */
-.open-chats-add {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  margin-bottom: 1px;
-}
-
-.open-chats-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* (In a column its 220 px would be its height.) */
-.open-chats-list .open-chat {
-  flex: none;
-  border-radius: var(--radius);
 }
 
 /* (.view-last-on: the "Last on this file" line, K-devir-4 - drawn as the path line is, under its own name) */

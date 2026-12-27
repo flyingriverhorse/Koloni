@@ -198,7 +198,7 @@ test.describe('on a large window', () => {
       // (Stopped, so that nothing runs on into the next test.)
       if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
         await chat.getByRole('button', { name: 'Stop', exact: true }).click()
-      await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
     }
   })
 

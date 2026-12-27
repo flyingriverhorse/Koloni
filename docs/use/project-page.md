@@ -6,11 +6,11 @@ project.
 
 ## Open it
 
-Click **⚙** beside the folder button at the top left, or press Ctrl+K and type "project". On the [Chats](chats.md#the-list) page,
+Click the project's name on its tab over the canvas, then **Project page**, or press Ctrl+K and type "project". On the [Chats](chats.md#the-list) page,
 **Project page** is over the list, or at each folder's heading under **All projects**.
 
-The page opens over what you are doing. Esc, its ✕ or a click beside it closes it. A chat with no folder has no Project page: its ⚙
-opens **Runs without asking in this chat**.
+The page opens over what you are doing. Esc, its ✕ or a click beside it closes it. A chat with no folder has no Project page: its tab
+has **Runs without asking in this chat**.
 
 ![The Project page in a window over the chat: its head, Project · shop with the folder's path and its ✕; scrolled to New chats here start with - its folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
 
@@ -66,7 +66,7 @@ that is no repository yet has the button **Make this a git repository** ([Source
 
 | Setting | What it does |
 |---|---|
-| **Other folders** | The folders a new chat starts with, besides the project. Add one from a chat's folder button with **Keep for this project**. Remove it here |
+| **Other folders** | The folders a new chat starts with, besides the project. Add one from [the project's panel](chat-and-canvas.md#the-folder-button) with **Keep for this project**. Remove it here |
 
 A new chat's permission level, model and **Before the work starts** are in Settings, for every project:
 [A new chat starts with](../settings.md#a-new-chat-starts-with).

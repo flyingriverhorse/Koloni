@@ -41,7 +41,8 @@ export function planParts(text: string): { plain: string; details: string | null
   return at > 0 && plain && details ? { plain, details } : { plain: text, details: null }
 }
 
-const FENCE = /^\s*(```|~~~)/
+/** (A backtick after the backticks: code inside a line, not a block's fence.) */
+const FENCE = /^\s*(```[^`]*$|~~~)/
 
 /** "1. Read it", "2) Read it", "Step 3: Read it", "**4. Read it** — why": the number, and the words after it. No heading. */
 const NUMBERED = /^(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
@@ -135,6 +136,42 @@ export function unlisted(text: string): string {
   if (list.length !== steps.length || after[0] || /^\s/.test(after.find(Boolean) ?? '')) return text
   const rest = [...lines.slice(0, first), ...after].join('\n').trim()
   return details ? `${rest}\n\n${DETAILS}\n\n${details}` : rest
+}
+
+/** About as many lines as a card shows of what a plan says beside its steps with nothing folded. */
+const SHORT = 6
+/** Whether that is short, as its card shows it. shortcut: reckoned at 70 letters a line, not measured: a phone's lines
+ *  hold fewer, and wide letters (Chinese) take two; measure the drawn text if that bites. */
+export const isShort = (text: string): boolean =>
+  planParts(text)
+    .plain.split('\n')
+    .reduce((sum, line) => sum + Math.ceil(line.trim().length / 70), 0) <= SHORT
+
+/** Where a paragraph ends: at an empty line, or before a list's line or a heading. */
+const PARAGRAPH = /\n\s*\n|\n(?=\s*(?:[-*+]|\d{1,9}[.)])\s|#{1,6} )/
+
+/** What a question mark says nothing in: code inside a line, a link's address, a bare one (its last mark is the sentence's). */
+const ADDRESS =
+  /(`+)(?!`)[^]*?(?<!`)\1(?!`)|\]\((?:[^()]|\([^()]*\))*\)|^\[[^\]]+\]: .*$|<\w+:[^>\s]*>|(?:https?:\/\/|www\.)[^\s？؟]*[^\s？؟?.,:;!'"*_~)]/gm
+
+/**
+ * The paragraphs and list lines of a plan's text with a question mark in them, outside code and links' addresses, as
+ * written: a card shows them open where it folds the rest, as the user may answer before they approve. The lines of
+ * `steps`, which are its boxes, are left out.
+ * shortcut: code set off by four spaces, with no fence, is read as words: a question mark in it stands open too.
+ */
+export function askedIn(text: string, steps: PlanStep[] = []): string[] {
+  let code = false
+  const words = text.split('\n').map(line => {
+    const fence = FENCE.test(line)
+    if (fence) code = !code
+    return fence || code || steps.some(step => step.line === line.trimEnd()) ? '' : line.trim()
+  })
+  return words
+    .join('\n')
+    .split(PARAGRAPH)
+    .filter(said => /[?？؟]/.test(said.replace(ADDRESS, '')))
+    .map(said => said.trim())
 }
 
 /** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its

@@ -43,7 +43,11 @@ for (const theme of ['light', 'dark'] as const) {
 
     await resume.click()
     await held.getByRole('button', { name: 'Resume' }).click()
-    await expect(bar.getByRole('button', { name: 'Stop everything' })).toBeVisible()
+    // (Nothing is held: Stop everything is on the bar while another chat runs, else in the state's panel.)
+    await expect(resume).toHaveCount(0)
+    const stop = bar.getByRole('button', { name: 'Stop everything' })
+    if (!(await stop.isVisible())) await bar.locator('.now').click()
+    await expect(page.getByRole('button', { name: 'Stop everything' })).toBeVisible()
     expect((await (await page.request.get('/api/hold')).json()).held).toBe(false)
   })
 

@@ -95,15 +95,15 @@ export function useReport(projectId: string, agentId: string) {
   return read
 }
 
-/** What happened since the last look, after "Since you last looked:"; `decided` null: more than is known. */
+/** What happened since the last look, under "Since you last looked"; `decided` null: more than is known. */
 export function sinceSentence(landed: number, decided: number | null, working: number): string {
   const parts = [
     landed > 0 && `${count(landed, 'piece')} of work went into the project`,
     decided === null
-      ? 'decisions were made'
+      ? 'Decisions were made'
       : decided > 0 && `${count(decided, 'decision')} ${decided === 1 ? 'was' : 'were'} made`,
   ].filter(Boolean)
-  if (parts.length === 0) parts.push('nothing new')
+  if (parts.length === 0) parts.push('Nothing new')
   if (working > 0) parts.push(`${count(working, 'agent')} ${working === 1 ? 'is' : 'are'} at work`)
   return `${parts.join(', ')}.`
 }

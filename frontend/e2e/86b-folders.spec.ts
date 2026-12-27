@@ -1,11 +1,11 @@
-// Slice 86b in the browser: a folder added to this chat (since 0.2.1's k-yol-kartsiz no agent asks for one) is counted
-// by the folder button and listed in its panel ("Also in this chat"), taken off with ×; in a chat with no folder, a file
+// Slice 86b in the browser: a folder added to this chat (since 0.2.1's k-yol-kartsiz no agent asks for one) is listed in
+// its project's panel ("Other folders this chat may use"), taken off with ×; in a chat with no folder, a file
 // the user named is read on Full auto's judge's word, no card, and no folder is put on any list. K-buyuk-proje: the
 // panel sets the chat to a part.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, LINK, openFreshConversation, OWN, shot } from './helpers'
+import { contrasts, LINK, openFreshConversation, OWN, shot, projectPanel, projectTab } from './helpers'
 import { OUTSIDE_DIR, PROJECT_DIR } from './paths.mjs'
 
 const SHELF = path.join(OUTSIDE_DIR, 'shelf86b')
@@ -16,26 +16,21 @@ for (const theme of ['light', 'dark'] as const)
     mkdirSync(SHELF, { recursive: true })
     const id = await openFreshConversation(page)
     const chat = page.getByRole('region', { name: 'Chat' })
-    // No row under the top bar: the folder button alone, with no count while the chat has no other folder.
-    const folder = page.getByRole('button', { name: /^Folder: / })
-    await expect(folder).not.toHaveAccessibleName(/more folder/)
+    const panel = page.getByRole('dialog', { name: 'This project' })
+    const also = panel.getByRole('region', { name: 'Other folders this chat may use' })
+    await projectPanel(page)
+    await expect(also).toContainText('None. Agents see only this project.')
 
     const added = await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { read_in: [SHELF] } })
     expect(added.ok()).toBe(true)
     await page.reload()
 
-    // Counted on the folder button and listed in its panel, to read; taken off with ×, it is the chat's no more.
-    await expect(folder).toHaveAccessibleName(/, and 1 more folder in this chat$/)
-    await expect(folder).toContainText('+1')
-    expect((await folder.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await folder.click()
-    const also = page
-      .getByRole('dialog', { name: 'This chat’s folders' })
-      .getByRole('region', { name: 'Also in this chat' })
-    await expect(also.getByRole('button', { name: `Access to ${SHELF}: read; click for read & write` })).toHaveText(
+    // Listed in the project's panel, to read; taken off with ×, it is the chat's no more.
+    await projectPanel(page)
+    await expect(also.getByRole('button', { name: `Access to ${SHELF}: read; click for read and write` })).toHaveText(
       'read',
     )
-    const pieces = await page.getByRole('dialog', { name: 'This chat’s folders' }).evaluate(contrasts)
+    const pieces = await panel.evaluate(contrasts)
     expect(pieces.filter(piece => piece.ratio < 4.5)).toEqual([])
     if (process.env.KOLONI_SHOTS) await shot(page, `86b-folders-${theme}`)
     // Kept for the project (K-75-kalan): on its default, which its new chats start with - taken back after, for the next run.
@@ -46,7 +41,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.request.patch(`/api/projects/${pid}`, { data: { read_in: [] }, headers: OWN })
     await also.getByRole('button', { name: `Remove ${SHELF} from this chat` }).click()
     await expect(also.getByRole('button', { name: `Remove ${SHELF} from this chat` })).toHaveCount(0)
-    await expect(folder).not.toHaveAccessibleName(/more folder/)
+    await expect(also).toContainText('None. Agents see only this project.')
     expect((await (await page.request.get(`/api/conversations/${id}`)).json()).conversation.read_in).toEqual([])
   })
 
@@ -60,7 +55,7 @@ test('in a chat with no folder a file the user names is read with no card, and n
   const id: string = (await made.json()).id
   await page.goto('about:blank')
   await page.goto(LINK)
-  await expect(page.getByRole('button', { name: 'Folder: No folder' })).toBeVisible()
+  await expect(projectTab(page)).toHaveAccessibleName(/^No folder/)
   const chat = page.getByRole('region', { name: 'Chat' })
 
   await page.getByLabel('Message', { exact: true }).fill(`summarise the report, 86b: ${report}`)
@@ -73,7 +68,7 @@ test('in a chat with no folder a file the user names is read with no card, and n
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`the folder button’s panel sets the chat to a part of its folder, by keyboard, and back to the whole project (${theme})`, async ({
+  test(`the project’s panel sets the chat to a part of its folder, by keyboard, and back to the whole project (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
@@ -85,8 +80,8 @@ for (const theme of ['light', 'dark'] as const)
       (await (await page.request.get(`/api/conversations/${id}`)).json()).conversation.part
     try {
       const id = await openFreshConversation(page)
-      await page.getByRole('button', { name: /^Folder: / }).click()
-      const panel = page.getByRole('dialog', { name: 'This chat’s folders' })
+      const panel = await projectPanel(page)
+      await panel.getByText('Work in one part only').click()
       const picker = panel.getByRole('combobox', { name: 'Agents work in' })
       await expect(picker).toHaveValue('')
       await picker.focus()

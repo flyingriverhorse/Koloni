@@ -6,6 +6,7 @@ import type { OwnCommand, Provider, Role } from '../api/types'
 import { ModelPicker } from '../models/ModelPicker'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, convState, question, run } from '../test-fixtures'
+import { toBox } from './cardDrafts'
 import { Composer } from './Composer'
 
 // The drafts are kept in the store (slice 36): one test's is not the next one's.
@@ -264,15 +265,34 @@ test('a send clears only its own conversation’s draft, and only once it has go
   expect(screen.getByLabelText('Message')).toHaveValue('keep me')
 })
 
-test('what was written while a message was going is not cleared when it has gone', async () => {
+test.each([
+  ['on the same line', 'and more', 'and more'],
+  ['on a new line', '{Shift>}{Enter}{/Shift}and more', 'and more'],
+  ['after an empty line, one break of the two gone', '{Shift>}{Enter}{Enter}{/Shift}and more', '\nand more'],
+  ['over it: another text, left as it is', '{Control>}a{/Control}another', 'another'],
+])('written while a message was going, %s: it stays, what was sent goes', async (_, keys, left) => {
   let done = () => {}
   const onSend = vi.fn(() => new Promise<void>(resolve => (done = resolve)))
   render(<Composer {...props} onSend={onSend} scope="c1" />)
-  await userEvent.type(screen.getByLabelText('Message'), 'first{Enter}')
-  await userEvent.type(screen.getByLabelText('Message'), ' and more')
+  const box = screen.getByLabelText('Message')
+  await userEvent.type(box, 'first.{Enter}')
+  await userEvent.type(box, keys)
   await act(async () => done())
-  expect(onSend).toHaveBeenCalledWith('first', false)
-  expect(screen.getByLabelText('Message')).toHaveValue('first and more')
+  expect(onSend).toHaveBeenCalledExactlyOnceWith('first.', false)
+  expect(box).toHaveValue(left)
+})
+
+test('a card’s words that came under the message while it was going stay, and what was sent is cleared', async () => {
+  let gone = () => {}
+  const onSend = vi.fn(() => new Promise<undefined>(resolve => (gone = () => resolve(undefined))))
+  const { setDraft } = useApp.getState()
+  render(<Composer {...props} scope="c" onSend={onSend} />)
+  await userEvent.type(screen.getByLabelText('Message'), 'hello there{Enter}')
+  setDraft('card:c:q:', 'say push', false)
+  act(() => void toBox('c', 'q'))
+  await act(async () => gone())
+  expect(screen.getByLabelText('Message')).toHaveValue('say push')
+  expect(useApp.getState().pastes.c).toEqual([[0, 8]])
 })
 
 test('before there is a conversation, a draft is the project’s: another project has its own', async () => {

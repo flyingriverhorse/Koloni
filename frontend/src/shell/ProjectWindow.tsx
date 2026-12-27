@@ -13,7 +13,7 @@ export interface PageAsk {
 }
 
 /**
- * Where the Project page's window is asked for (0.1.11): ⚙ beside the folder button, the Chats page, Ctrl+K and the
+ * Where the Project page's window is asked for (0.1.11): the project's tab, the Chats page, Ctrl+K and the
  * links that name a place of it all ask through the store's `askSettings`, as Settings' places are asked; `take` keeps
  * those of the page and leaves the rest to Settings. A place of Settings asked from the window (a link in it) hides
  * the window, kept as Settings keeps its sections, so what is typed in it stays until it is shown again or closed. Its

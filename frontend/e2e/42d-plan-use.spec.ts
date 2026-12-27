@@ -51,9 +51,9 @@ test('at 700 px the top bar shows what is left of the plans beside a turn, all o
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const bar = page.getByRole('banner')
   const use = bar.getByRole('button', {
-    name: /^Left on your plans: .*Claude Code 42d 58% of 5 hours, Codex 42d 92% of 5 hours.*; open Usage$/,
+    name: /^Left on your plans: .*Claude Code 42d 58% left of 5 hours; Codex 42d 92% left of 5 hours/,
   })
-  await expect(use).toContainText('Claude Code 42d58% leftCodex 42d92% left')
+  await expect(use).toContainText('Claude Code 42d58%Codex 42d92%')
   const state = bar.locator('[data-run="waiting_approval"]')
   await expect(state).toBeVisible()
   // It fits: nothing on the right is pushed past the window's edge.
@@ -67,5 +67,6 @@ test('at 700 px the top bar shows what is left of the plans beside a turn, all o
   await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 
   await use.click()
+  await page.getByRole('dialog', { name: 'What is left' }).getByRole('button', { name: 'Open Usage' }).click()
   await expect(page.getByRole('region', { name: 'What is left' })).toContainText('Claude Code 42d')
 })

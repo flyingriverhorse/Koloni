@@ -42,7 +42,7 @@ export function useNewChats(project: Project) {
           ))}
         </ul>
         <span className="choice-note">
-          A folder is added from a chat’s folder button: “Keep for this project”. {GIVEN}
+          A folder is added from the project’s tab, in a chat: “Keep for this project”. {GIVEN}
         </span>
       </Row>
     </>,
