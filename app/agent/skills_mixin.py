@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -26,6 +26,7 @@ from app.db.models import (
     Skill,
     ToolCall,
 )
+from app.db.work_words import sent_into_work
 from app.extensions import skills
 from app.judge import as_json, injection, masking, risk_judge
 from app.llm import catalog, models_dev, raw
@@ -344,16 +345,17 @@ class SkillsMixin:
     def _skill_words(self: "AgentRunner", ctx: Ctx, skill: Skill) -> str | None:
         """What the user typed (`typed_said`: nothing they pasted) in the message an agent added a
         skill on (add_skill), as it is kept; "" where that was in another project's chat and the
-        judge let the add go on those words; None where it did not look then, or they typed none -
+        judge let the add go on those words; in an approved plan's work, what they had sent into it
+        by then (`sent_into_work`); None where it did not look then, or they typed none -
         the skill was added on the Tools page, or that chat is gone."""
         with self._factory() as session:
             # (the call that made it: the one under way as its row was written)
             found = session.execute(
-                select(ToolCall.id, ToolCall.run_id, Conversation.project_id)
+                select(ToolCall.id, ToolCall.run_id, Conversation.project_id, ToolCall.started_at)
                 .join(Run, Run.id == ToolCall.run_id)
                 .join(Conversation, Conversation.id == Run.conversation_id)
                 .where(
-                    Run.by_user.is_(True),
+                    or_(Run.by_user, Run.users_click),
                     Run.created_at <= skill.created_at,
                     ToolCall.name == "add_skill",
                     ToolCall.status == "succeeded",
@@ -367,7 +369,12 @@ class SkillsMixin:
             here = session.get_one(Conversation, ctx.cid).project_id
             said = session.execute(
                 select(Message.typed, Message.pasted)
+                .join(Run, Run.id == Message.run_id)
                 .where(
+                    or_(
+                        Run.by_user,
+                        and_(sent_into_work(), Message.created_at <= found.started_at),
+                    ),
                     Message.run_id == found.run_id,
                     Message.role == "user",
                     Message.agent_id.is_(None),

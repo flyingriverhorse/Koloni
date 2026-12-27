@@ -5,13 +5,14 @@ import json
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 
 from app.agent import lead_questions
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
+from app.db.work_words import sent_into_work
 from app.teams.roles import closed, find_role, list_roles, names_said, title_of, typed_said
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import CLOSED_AGAIN
@@ -92,22 +93,23 @@ class OpenHereMixin:
         message was written and when it was said: of a message from the app's own page
         (`Run.by_user`) what they typed (`typed_said`), and their answers to the Orchestrator's own
         questions (G115). A message sent into an answer at work (Send now) counts only where the
-        page marked what of it was pasted: else whose words it holds is not known. Never an
-        agent's words."""
+        page marked what of it was pasted: else whose words it holds is not known. Of an approved
+        plan's work only such a message (`sent_into_work`). Never an agent's words."""
         here = Run.conversation_id == session.get_one(Run, run_id).conversation_id
         words: dict[str, list[tuple]] = {}
+        into_work: list[tuple] = []  # (apart: it makes no answer in that work a word of theirs)
         begun: set[str] = set()
-        for run, woken, place, at, said, typed, pasted in session.execute(
+        for run, woken, click, place, at, said, typed, pasted in session.execute(
             select(
-                *(Run.id, Run.woken, RUN_PLACE, Message.created_at),
+                *(Run.id, Run.woken, Run.users_click, RUN_PLACE, Message.created_at),
                 *(Message.content, Message.typed, Message.pasted),
             )
             .join(Message, Message.run_id == Run.id)
-            .where(here, Run.by_user, Message.role == "user")
+            .where(here, or_(Run.by_user, sent_into_work()), Message.role == "user")
             .order_by(RUN_PLACE, Message.created_at, literal_column("messages.rowid"))
         ):
-            # (no message of theirs began a woken answer: each in it was sent into it)
-            sent_in = woken or run in begun
+            # (no message of theirs began a woken answer or a work: each in it was sent into it)
+            sent_in = woken or click or run in begun
             begun.add(run)
             if typed is None and said.startswith(f"{KOLONIS}:"):
                 continue  # (its own, in an answer Send now made the user's: an agent's words)
@@ -115,7 +117,7 @@ class OpenHereMixin:
             if sent_in and not marked:
                 continue
             told = typed_said(typed, pasted) if marked else said
-            words.setdefault(run, []).append((place, at, told))
+            (into_work if click else words.setdefault(run, [])).append((place, at, told))
         answered = select(Question.run_id, RUN_PLACE).join(Run, Run.id == Question.run_id)
         answers = [
             (place, words[head][0][1], at or words[head][0][1], told)
@@ -123,7 +125,11 @@ class OpenHereMixin:
             if (head := chain_of(session, run)[0]) in words
             for at, told in lead_questions.answers_at(session, [run])
         ]
-        said_all = [(place, at, at, told) for sent in words.values() for place, at, told in sent]
+        said_all = [
+            (place, at, at, told)
+            for sent in (into_work, *words.values())
+            for place, at, told in sent
+        ]
         return [*said_all, *answers]
 
     def _close_role(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:

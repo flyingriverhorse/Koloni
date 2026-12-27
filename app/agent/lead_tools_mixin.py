@@ -626,13 +626,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     def _suggest_preference(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The suggest_preference tool: a line for the user's preferences or this project's rules
-        from their own words, in a turn they started from KOLONİ's page. Only a `quote` found in one
-        sentence of their own prose of this turn (`preference_words.sentence_of`: not a fenced,
-        `>`-quoted, indented or backticked line - what they pasted) in what they typed of their
-        messages (`preference_words.users_own`) may be added by itself; any other waits on the
-        card with the model's `line` - its `quote` where it sent none - (`_heard`) and the note
-        that it is the Orchestrator's wording (`preference_words.WORDED`): a wish for this project
-        goes into the project's rules on the user's This project (`preference_words.by_click`).
+        from their own words, in a turn they started from KOLONİ's page or an approved plan's work
+        they wrote into. Only a `quote` found in one sentence of their own prose of this turn
+        (`preference_words.sentence_of`: not a fenced, `>`-quoted, indented or backticked line -
+        what they pasted) in what they typed of their messages (`preference_words.users_own`) may be
+        added by itself; any other waits on the card with the model's `line` - its `quote` where it
+        sent none - (`_heard`) and the note that it is the Orchestrator's wording
+        (`preference_words.WORDED`): a wish for this project goes into the project's rules on the
+        user's This project (`preference_words.by_click`).
         The Orchestrator judges `standing` and `scope`; what KOLONİ does with a sentence of theirs
         is `preference_words.decided`'s:
         - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
@@ -659,7 +660,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             raise ToolError(STANDING_SCOPE)
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            if project is None or not session.get_one(Run, ctx.run_id).by_user:
+            if project is None or not preference_words.users_own(session, ctx.run_id):
                 raise ToolError(NOT_THEIRS)
             sentence, did, not_own, worded = _heard(session, ctx, quote, standing, scope)
             self._refuse_of_a_role(session, ctx, did)
@@ -712,7 +713,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     def _note_model(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The note_model tool: a word of the user's on a model, kept as its note (`model_notes`).
-        Only from a turn they started from KOLONİ's page, with a `quote` found in one sentence of
+        Only from a turn suggest_preference takes one from, with a `quote` found in one sentence of
         their own prose of it, as suggest_preference's; the wording is the Orchestrator's ("this"
         says nothing to who reads it later), shown with that sentence in the chat, with Undo.
         shortcut: written at once also where new preferences are to be asked first; a card of its
@@ -725,9 +726,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if injection.scan(note):
             raise ToolError(READS_AS_ORDERS)
         with self._factory() as session:
-            if not session.get_one(Run, ctx.run_id).by_user:
-                raise ToolError(NOT_THEIRS)
             theirs = preference_words.users_own(session, ctx.run_id)
+            if not theirs:
+                raise ToolError(NOT_THEIRS)
             message, sentence = preference_words.sentence_of(theirs, quote) or ("", "")
             # (Nobody looks at it on a card first, as at a preference: words of others are refused.)
             if (

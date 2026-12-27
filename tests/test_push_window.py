@@ -6,6 +6,7 @@ that can only take an ask back."""
 
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app import judge
@@ -237,3 +238,41 @@ def test_the_plans_request_is_read_once(make_client, project_dir):
     ], said
     assert [one.text for one in said].count(REQUEST) == 1, said
     assert not any(REQUEST in one.text for one in said if one.asked or one.answer), said
+
+
+@pytest.mark.parametrize("before", [NO, "Push it now."])
+def test_a_word_typed_into_the_plans_work_stays_where_it_was_typed(
+    make_client, project_dir, before
+):
+    """K127: only the work's first message is the request the plan answers. A word sent into it that
+    says what an older message of theirs said is no copy of that one: "don't" after the request."""
+    client, _model = make_client([text("ok")] * 2)
+    cid = chat_at(client, project_dir)
+    _sent(client, cid, before)
+    _sent(client, cid, REQUEST)
+    with client.app.state.session_factory() as session:
+        work = Run(conversation_id=cid, users_click=True, status="running")
+        session.add(work)
+        session.flush()
+        for content, typed in ((APPROVED + "1. Fix the footer.", REQUEST), (before, before)):
+            session.add(
+                Message(
+                    conversation_id=cid,
+                    run_id=work.id,
+                    role="user",
+                    content=content,
+                    typed=typed,
+                    pasted=[],
+                    created_at=now(),
+                )
+            )
+            session.flush()
+        session.commit()
+        said, _short = push_words.read(session, cid, work.id)
+        assert push_words.wrote(session, cid, before)
+        assert not push_words.wrote(session, cid, "1. Fix the footer.")
+    assert [(one.text, one.when, one.asks) for one in said] == [
+        (before, "earlier", True),
+        (REQUEST, "now", True),
+        (before, "now", True),
+    ], said

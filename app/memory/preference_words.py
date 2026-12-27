@@ -10,13 +10,14 @@ preferences and this project's rules."""
 import re
 import unicodedata
 
-from sqlalchemy import func, literal_column, select, update
+from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.orm import Session
 
 from app import judge
 from app import memory as kept
-from app.db.models import Memory, Message, Project, UserPreferences, now
+from app.db.models import Memory, Message, Project, Run, UserPreferences, now
 from app.db.turn_models import Flag
+from app.db.work_words import sent_into_work
 from app.judge import masking
 from app.workspace import koloni
 
@@ -146,13 +147,17 @@ def pasted(session: Session, run_id: str, message: str, sentence: str) -> bool:
 
 
 def users_own(session: Session, run_id: str) -> list[str]:
-    """The user's own words of a turn, newest first - its messages of role "user" with no agent -
-    but of a message the page wrote around a model's words (Fix it: `Message.typed`), only what
-    the user typed ("": nothing of it is theirs)."""
+    """The user's own words of a turn, newest first - its messages of role "user" with no agent,
+    where they started it from the page (`Run.by_user`); in an approved plan's work only what they
+    sent into it (`sent_into_work`); [] in any other - but of a message the page wrote around a
+    model's words (Fix it: `Message.typed`), only what the user typed ("": nothing of it is
+    theirs)."""
     return list(
         session.scalars(
             select(func.coalesce(Message.typed, Message.content))
+            .join(Run, Run.id == Message.run_id)
             .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))
+            .where(or_(Run.by_user, sent_into_work()))
             .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
         )
     )
