@@ -4,7 +4,7 @@ In a git project, every agent the Orchestrator opens works on a git branch of it
 until that work is taken in: by the Orchestrator, or by your click.
 
 This page has four parts: [the way of the work](#the-way-of-the-work), [working copies](#working-copies),
-[the branch's card](#branches) and [the Workspace window](#the-workspace), where you look at files.
+[the branch's card](#branches) and [the Workspace](#the-workspace), where you look at files.
 
 ## From an agent's branch to GitHub { #the-way-of-the-work }
 
@@ -406,28 +406,58 @@ whose line ends alone differ (`core.autocrlf` on Windows) counts as no change of
 
 ## The Workspace
 
-The **Workspace** button, the first under the message box, shows the project's files and what agents changed. Its number is
-what waits for you in this chat.
+The **Workspace** is a tab beside the **Canvas**. It shows the project's files and what changed in them. Its number is what
+waits for you in this chat. Each file you open gets a tab of its own beside it.
 
-- **Files**: the project's files. Open files show as tabs.
-- **Changes**: what changed, in groups by what you have to do: **Waits for you**, **At work**, **Kept**, **In the project**,
-  **Not by an agent**, **Needs a look** and **Closed**. Each change says what happened ("changed", "new", "deleted"), and
-  stands under its agent and your message.
-- **Previews**: the dev servers agents started.
-- **Working copies**: what each agent's own folder holds.
+![The Workspace beside the chat: the list of files at the left, and What changed with one file under another](../images/workspace.png)
 
-In **Changes**, **Next waiting ▸** goes through the files that wait, and **Show folders as a tree** groups them. A file that
-waits opens on its diff with **Approve** and **Reject**. One in the project has **Revert**. An agent's copy has **Take in…** or
-**Look**, which go to its card.
+**The list** at the left:
 
-With git, Changes also shows what git sees changed since the last commit. Without git, or when git does not answer in time, it
-shows this chat's record and says so. The window looks for updates every two seconds. A link to a project file in an answer
-opens here too, and so does **Open file** in [Source control](source-control.md#the-full-page). While you **Look** at a
-branch, its files are read only, with **Back to the project**.
+- **Find a file** looks through the names of all files of the project, not through their text. It cannot search a branch you
+  look at.
+- **All files** is the project's folders. A file that changed says so: "changed", "new", "deleted", or "waits" when it waits
+  for you. Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
+  folder holds.
+- **Changed** lists only what changed, in groups by what you have to do: **Waits for you**, **At work**, **Kept**,
+  **In the project**, **Not by an agent**, **Needs a look** and **Closed**. **Show folders as a tree** puts the files in their
+  folders. An agent's copy opens on what it holds, with **Take in…** or **Look**, which go to its card.
+
+**What changed** stands beside the list while no file is open: all changes, one file under another. What waits for you comes
+first, with **Approve** and **Reject**. The first eight files are open, with at most 60 lines each. A file's name opens it in a
+tab, and a line's number opens it at that line. Where nothing changed, you see the project's README.
+
+With git, this is what changed since the last commit, your own edits too. Without git, or when git does not answer in time, it
+is what this chat's agents changed: your own edits are not listed.
+
+### A file in its tab { #a-file }
+
+![A file in its tab: the lines that changed, three lines picked, and Ask about these lines](../images/workspace-file.png)
+
+- **Changes** shows the lines that changed, side by side or in **One column**. **File** shows all of it, with a mark where
+  lines were removed: press it to see them. A page, picture or document has **Preview**.
+- **The two arrows** go to the change before and the next one.
+- **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
+  message, with the file's name. In the box you can type a line, or lines such as `34-37`.
+- A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
+- **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
+  agent changed, **Put it back as it was**. Without git that is the button **Revert**.
+
+**What an agent shows you** opens in a tab. It comes to the front while you look at the Canvas or the Workspace. While you
+read a file it waits in its tab, with a mark. A change that waits for you only gets a marked tab: its card in the chat asks
+you already.
+
+**Files also open** from a link in an answer (`src/shop.py:12` opens at line 12), from the small window of
+[Source control](source-control.md), and with **Open file** on its full page.
+
+**The tabs**: **×**, or Delete on the keyboard, closes one. From three files on there is **Close all**. Esc goes back to the
+Canvas. **Full width** closes the chat, and **Hide files** closes the list. On a phone the first tab is the **Chat**, and the list
+and what changed are shown one at a time.
+
+While you **Look** at a branch, its files are read only, with **Back to the project**.
 
 ### Show in folder and Open { #show-in-folder }
 
-A file of the project has two small buttons: over it when it is open, and at its row's end in **Files** and **Changes**.
+For a file of the project they are under **More** when it is open, and at its row's end in the list.
 
 - **Show in folder** opens your file manager with the file selected (on Linux, its folder). KOLONİ runs nothing of the
   file.
@@ -448,7 +478,7 @@ you trust it. Office opens a file made on this computer without Protected View, 
     card. Both refuse a secret, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
     in `.koloni/` (the agents' working copies, their browser's files), a path on a network share, and a path with a
     character your system could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason
-    stands beside the button.
+    is shown over the file, or beside the button.
 
 ### A page's scripts { #page-scripts }
 

@@ -54,7 +54,8 @@ From top to bottom:
 - **Push** beside the big button, while commits wait to be sent.
 - **Write it for me** writes a request into the chat's message box, and says so here: the Orchestrator then writes the message and
   commits. Nothing is sent until you send it.
-- **The changed files**: a tick, the name, and "new", "changed", "deleted", "renamed" or "in conflict" in words.
+- **The changed files**: a tick, the name, and "new", "changed", "deleted", "renamed" or "in conflict" in words. A click on the name opens the
+  file in a tab of the [Workspace](workspace.md#a-file), on what changed in it.
 - **Full page**, and at the bottom **History**, **Branches** and **Take back**: each opens the full page there.
 
 In a narrow window it lies over the canvas.

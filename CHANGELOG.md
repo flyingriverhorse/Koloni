@@ -23,10 +23,19 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).
+- **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
+- **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
+- **Workspace**: **Find a file** by its name in the whole project.
+- **Chat**: a link to a line of a file, such as `src/shop.py:12`, opens the file at that line.
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](docs/use/candidates.md)).
 
 ### Changed
 
+- **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](docs/use/workspace.md#the-workspace)).
+- **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.
+- **Workspace**: a file that changed opens on its **Changes**, and **File** shows all of it. In a git project **Revert** is **Put it back as it was**, under **More**.
+- **Source control**: a file in the small window opens in its tab.
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](docs/agents/roles.md)).
 
 ### Fixed

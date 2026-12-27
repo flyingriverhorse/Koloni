@@ -1121,6 +1121,38 @@ test('the line of GitHub’s checks KOLONİ watches', async ({ page }) => {
   }
 })
 
+test('the Workspace: what changed beside the list, and three lines of a file picked', async ({ page }) => {
+  await page.setViewportSize({ width: 1580, height: 800 })
+  const own = await newShop(page.request, { 'ideas.md': 'Gift cards\n' })
+  const put = (name: string, text: string) => writeFileSync(path.join(own.root, name), text)
+  try {
+    put('cart.py', DISCOUNTED['cart.py'])
+    put('test_cart.py', DISCOUNTED['test_cart.py'])
+    put('codes.md', '# Codes\n\nTEN takes ten percent off.\n')
+    rmSync(path.join(own.root, 'ideas.md'))
+    await openFreshConversation(page, { root: own.root })
+    await say(page, 'Review the cart: is the total right?', 'Shall I have a Coder fix that?')
+    await page.getByRole('tab', { name: /^Workspace/ }).click()
+    const space = page.getByRole('region', { name: 'Workspace' })
+    await expect(space.getByText(/^4 files, \d+ lines added, \d+ removed, since the last commit$/)).toBeVisible()
+    await page.mouse.move(2, 2)
+    await settled(page)
+    await picture(page, 'workspace')
+    await space.getByRole('treeitem', { name: /^cart\.py/ }).click()
+    const number = (line: number) => space.locator(`[data-line="${line}"] .diff-no`).last()
+    await number(14).hover()
+    await page.mouse.down()
+    await number(16).hover()
+    await page.mouse.up()
+    await expect(space.getByRole('button', { name: 'Ask about these lines' })).toBeVisible()
+    await page.mouse.move(2, 2)
+    await settled(page)
+    await picture(page, 'workspace-file')
+  } finally {
+    await own.drop()
+  }
+})
+
 test('Source control: the full page on a ticked file’s lines', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1580, height: 800 })
@@ -1158,8 +1190,9 @@ test('Source control: the full page on a ticked file’s lines', async ({ page }
     if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
     const small = page.getByRole('complementary', { name: 'Source control' })
     await small.getByRole('textbox', { name: 'Commit message' }).fill('Add discount codes to the cart')
-    await small.getByRole('button', { name: 'cart.py', exact: true }).click(READ)
+    await small.getByRole('button', { name: 'Full page' }).click()
     const full = page.getByRole('region', { name: 'Source control', exact: true })
+    await full.getByRole('button', { name: 'cart.py', exact: true }).click(READ)
     await expect(full.getByRole('region', { name: 'cart.py', exact: true })).toContainText('TEN', READ)
     await page.mouse.move(2, 2)
     await settled(page)
