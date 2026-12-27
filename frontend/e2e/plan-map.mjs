@@ -134,7 +134,10 @@ function next(messages) {
       0,
       'Customers can keep up to five addresses and pick one at the checkout.',
     ]
-    return { stage, said: calls }
+    // (Three open at once: which Coder asks is as they were named.)
+    const asker = /a question for you - (.+?) asks/.exec(messages.map(m => String(m.content)).join('\n'))?.[1]
+    const named = ([name, args]) => (args.to === 'Coder 2' && asker ? [name, { ...args, to: asker }] : [name, args])
+    return { stage, said: typeof calls === 'string' ? calls : calls.map(named) }
   }
   const asked = words.findLastIndex(text => text === ASKED)
   if (asked < 0) return null
