@@ -105,12 +105,12 @@ judge, told where the links lead. Your own test command does not go. What is not
 
 ### A command that hangs { #a-command-that-hangs }
 
-A command has no time limit unless you set one (Settings › When you're asked › More › **Longest command**) or the agent
+A command has no time limit unless you set one (Settings › When you're asked › Rarely needed › **Longest command**) or the agent
 gives one. A command that never ends counts as work going on, so nothing stops it for being slow or silent:
 
 - **In a chat you watch**: press **Stop** on the command's row, or on the answer.
-- **An agent that works on after its answer** is not stopped as stuck while its command runs. **A background agent runs at
-  most (hours)** ends it: 8 unless you change it, never if you empty it.
+- **An agent that works on after its answer** is not stopped as stuck while its command runs.
+  **A background agent runs at most** ends it: 8 unless you change it, never if you empty it.
 - **Codex run Native**: **Longest command** ends its own commands too, a minute late, and its answer with them. With none
   set, a hanging one holds the answer until you press **Stop**. One that Codex never says it started is ended after 11
   minutes.

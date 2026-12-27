@@ -4,9 +4,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { Board, Budget } from '../api/types'
 import { Composer } from '../chat/Composer'
-import { renderApp } from '../shell/appHarness'
 import { NotificationBell } from '../shell/NotificationBell'
 import { resetStoreForTests } from '../state/store'
+import { openSettings } from '../test-settings'
 import { BudgetPill } from './Budget'
 import { UsagePage } from './UsagePage'
 
@@ -130,38 +130,36 @@ test('without a budget there is a dashed jar to set one, where work has a price;
 })
 
 test('the monthly budget is set and taken away in Limits and money, an amount above zero or nothing - KOLONİ’s (0.1.11)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave, {}, { section: 'limits' })
+  const LIMITS = { picked: { section: 'limits' as const, n: 1 } }
+  const { sent, unmount } = await openSettings({}, LIMITS)
   const field = screen.getByLabelText('Monthly budget')
   expect(field).toHaveAccessibleDescription(
-    /For this calendar month’s messages, in every project and in chats with no folder\. In the currency of your prices .* At 80% you are told\. At 100% a new message asks before its work starts/,
+    /^At 80% you are told\. At 100% a new message asks before its work starts\. For this calendar month’s messages, in every project and in chats with no folder\. In the currency of your prices/,
   )
   for (const wrong of ['0', '-5', 'ten']) {
     await userEvent.clear(field)
-    await userEvent.type(field, wrong)
+    await userEvent.type(field, `${wrong}{Enter}`)
     expect(field).toBeInvalid()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   }
+  expect(sent).toEqual([])
   await userEvent.clear(field)
-  await userEvent.type(field, '12,5')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ monthly_budget: 12.5 })
+  await userEvent.type(field, '12,5{Enter}')
+  expect(sent).toEqual([['/settings', { monthly_budget: 12.5 }]])
   unmount()
-  const { unmount: again } = renderApp(onSave, { monthly_budget: 12.5 }, { section: 'limits' })
+  // With the spend read, its currency is named beside the amount.
+  const read = await openSettings({ monthly_budget: 12.5 }, { ...LIMITS, spend: spend() })
   expect(screen.getByLabelText('Monthly budget')).toHaveValue('12.5')
-  again()
-  // With the spend read, its currency is named.
-  const { unmount: third } = renderApp(onSave, { monthly_budget: 12.5 }, { section: 'limits', spend: spend() })
-  expect(screen.getByLabelText('Monthly budget')).toHaveAccessibleDescription(/ - now USD\./)
+  expect(document.getElementById('set-row-monthly_budget')).toHaveTextContent(/USD$/)
   await userEvent.clear(screen.getByLabelText('Monthly budget'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ monthly_budget: null })
-  third()
-  // With prices in two currencies, where it is set it says each is held on its own.
-  renderApp(onSave, { monthly_budget: 12.5 }, { section: 'limits', spend: spend(two) })
+  await userEvent.keyboard('{Enter}')
+  expect(read.sent).toEqual([['/settings', { monthly_budget: null }]])
+  read.unmount()
+  // With prices in two currencies it says the budget is held for each on its own.
+  await openSettings({ monthly_budget: 12.5 }, { ...LIMITS, spend: spend(two) })
   expect(screen.getByLabelText('Monthly budget')).toHaveAccessibleDescription(
-    / - now EUR and USD, the budget held for each on its own\. At 80% you are told\./,
+    /Your prices are in EUR and USD: the budget is held for each on its own\./,
   )
+  vi.restoreAllMocks()
 })
 
 test('over the budget a message waits for the user’s word: Go on sends it over, Cancel keeps it', async () => {

@@ -120,7 +120,7 @@ export function startLevel(app: AppSettings | null, providers: Provider[], provi
  * it is made with it (`firstChat`). With Settings not read (not yet, or the read failed) the level is not known: null,
  * never a guess - and no first message makes a chat then (`firstChat.sendInto`).
  * shortcut: a chosen model that cannot be used now is shown before the chat exists, which then starts on the Models
- * page's first (Settings' row says so); look it up here (`NewChatStart.usable`) if that confuses.
+ * page's first (Settings' row says so); look it up here (`settings/newChat.usable`) if that confuses.
  */
 export function startOf(chat: Conversation | undefined, app: AppSettings | null, providers: Provider[] = []): Start {
   if (chat) return chat

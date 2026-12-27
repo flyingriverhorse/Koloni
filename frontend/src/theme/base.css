@@ -2106,39 +2106,6 @@ button.turn-name:hover {
 }
 
 /* (In More, whose buttons keep to one line: its notes wrap.) */
-.voice-panel {
-  white-space: normal;
-}
-
-/* Whole answer / Summary: a group with its name, drawn as the panel's other parts. */
-.voice-modes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.voice-modes legend {
-  margin-bottom: 8px;
-  padding: 0;
-}
-
-/* The Voice panel's fields: a name, and its control beside it. */
-.voice-fields {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 6px 10px;
-  width: 100%;
-  font-size: var(--text-body);
-}
-
-.voice-fields input[type='range'] {
-  accent-color: var(--accent);
-}
-
 /* Try the microphone, under its choice. */
 .mic-try {
   grid-column: 2;
@@ -2156,14 +2123,6 @@ button.turn-name:hover {
   flex-basis: 100%;
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.voice-style {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  font-size: var(--text-body);
 }
 
 /* Where the talk goes over to another topic: a thin line with the topic's name on it. */

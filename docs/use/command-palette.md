@@ -8,8 +8,8 @@ It finds:
 - **Pages**: Canvas, Chats, Work › Agents’ work, Work › To-do, Agents, Models, Tools, Memory, Knowledge, Usage, Settings.
 - **Conversations**, by title.
 - **Roles**, **Models** and **Tool servers**.
-- **Settings**: each section, and parts inside one (**How agents work › Slash commands**, **When you're asked › Commands
-  and secrets**, **Limits and money › More limits**). Some are also found by an old name.
+- **Settings**: each section, and each setting inside one, in plain words as in [Find a setting](../settings.md#find-a-setting):
+  `judge`, `budget`, `export`. One of that name stands before your chats. Some are also found by an old name.
 - **Project**: the [Project page](project-page.md) and its parts (**Project › Runs without asking**), while a chat with a
   folder is open.
 - **Help**: **Show the first steps**.

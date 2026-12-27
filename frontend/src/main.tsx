@@ -21,6 +21,7 @@ import './theme/board.css'
 import './theme/cell.css'
 import './theme/tools.css'
 import './theme/scm.css'
+import './theme/settings.css'
 
 // A new link pasted into this tab changes only the hash: the page starts again, with its key.
 window.addEventListener('hashchange', () => {

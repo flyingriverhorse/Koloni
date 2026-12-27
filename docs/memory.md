@@ -194,7 +194,7 @@ A wish goes to your preferences or the project's wishes only, not among the lear
 same words, it is not kept twice and no card asks you.
 
 To be asked first, set **New preferences from your words** to **Ask me first** (Settings › How agents
-work, under More). Then a card shows the line, with **This
+work, under Rarely needed). Then a card shows the line, with **This
 project**, **Every project** and **Not now**. What you say of a model is not a preference: it goes into that
 [model's note](models/tiers.md#how-the-orchestrator-chooses) at once, with **Undo**.
 
@@ -259,8 +259,8 @@ A line in the chat shows where the topic changes. Rename a topic with the pencil
   another topic.
 - **Claude Code, Codex, Copilot and agy**, run **Native** or as **One session per agent**, go on in their own session and are
   sent only what is new. Another model, folder, permission level or setup starts a new session.
-- **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past **Summarise a
-  long context at (%)** of the window, 75 by default. This holds for a CLI run **One run per model step**, and
+- **Every other model** is sent the topic's history in each answer. KOLONİ summarises the older part past
+  **Summarise a long context at** of the window, 75 by default. This holds for a CLI run **One run per model step**, and
   for Claude Code or Codex on a model server of your own.
 
 !!! warning "A long session loses details"
