@@ -5,15 +5,21 @@ import json
 import re
 from pathlib import Path
 
+from app.agent.limits_mixin import CEILING_HOURS, STUCK_MINUTES
+from app.agent.summary import COMPACT_AT
 from app.db.models import Project
 from app.db.settings_models import AppSettings
+from app.memory.knowledge import MAX_CLONE_BYTES, MAX_CLONE_FILES
+from app.memory.preference_words import MODES
+from app.toolbox.advisor import ASKS_MOST
 
 USUAL = Path(__file__).resolve().parents[1] / "frontend/src/shell/sections/usual.ts"
 
 
-def _page_defaults() -> dict[str, object]:
+def _page_defaults(table: str = "USUAL") -> dict[str, object]:
     text = USUAL.read_text(encoding="utf-8")
-    block = text[text.index("export const USUAL = {") : text.index("} as const")]
+    start = text.index(f"export const {table} = {{")
+    block = text[start : text.index("} as const", start)]
     pairs = re.findall(r"^  (\w+): (.+),$", block, re.M)
     return {key: json.loads(value.replace("'", '"')) for key, value in pairs}
 
@@ -34,3 +40,15 @@ def test_every_default_the_page_says_is_the_model_s():
     assert len(page) >= 27, page
     for name, value in page.items():
         assert _model_default(name) == value, name
+
+
+def test_the_defaults_kept_by_endpoints_of_their_own_are_the_server_s():
+    assert _page_defaults("OWN_USUAL") == {
+        "compact_at": COMPACT_AT,
+        "asks_most": ASKS_MOST,
+        "from_words": MODES[0],
+        "stuck_minutes": STUCK_MINUTES,
+        "turn_hours": CEILING_HOURS,
+        "max_files": MAX_CLONE_FILES,
+        "max_mb": MAX_CLONE_BYTES // 2**20,
+    }

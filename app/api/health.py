@@ -10,13 +10,20 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_session
+from app import old_backups
+from app.api.deps import get_session, require_own_origin
 from app.config import REPO_ROOT
 from app.db.models import Agent, Conversation, Merge, Run
 from app.executors.host import shell_name, store_pwsh_note
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
 from app.llm.providers import NotListed, allowed, list_providers
-from app.shapes.schemas import HealthOut, KeptCopyOut, StorageOut
+from app.shapes.schemas import HealthOut
+from app.shapes.schemas_settings import (
+    BackupsDeletedOut,
+    DeleteBackupsIn,
+    KeptCopyOut,
+    StorageOut,
+)
 from app.toolbox import web
 from app.workspace import copies
 
@@ -159,4 +166,16 @@ def storage(request: Request, session: Session = Depends(get_session)):
             for merge, _in, chat, title, name, role, at in kept
         ],
         kept_mb=_megabytes([Path(folder) for _merge, folder, *_ in kept]),
+        old_backups=old_backups.shown(db),
     )
+
+
+@router.post(
+    "/storage/delete-old-backups",
+    response_model=BackupsDeletedOut,
+    dependencies=[Depends(require_own_origin)],
+)
+def delete_old_backups(body: DeleteBackupsIn, request: Request):
+    """Delete the database's old backups, all but the newest, for good: those the user was shown
+    (`body.mark`), or none."""
+    return old_backups.delete_old(request.app.state.settings.db_path, body.mark)

@@ -32,10 +32,12 @@ It has three tabs:
   ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)).
 - **The row under your words**: **Attach** ([Attachments](attachments.md)), the [permission level](permissions.md),
   **Auto-read**, **Talk** and **Dictate** ([Voice](voice.md)), and **Send**.
-- **Under the box**: **Workspace**, **New topic**, **More** (**Candidates** and **Evolve**), and how many things wait
-  elsewhere in this project, which opens [Work](ready.md).
+- **Under the box**: **Workspace**, **New topic**, **New chat**, and how many things wait elsewhere in this project, which
+  opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
+- **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
+  at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
   `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
@@ -92,7 +94,7 @@ said at every width, and **Stop** or **Resume** keeps its place: at the narrowes
 The bell in the top bar collects what happens out of sight: something begins to wait in another chat, an answer ends, a
 queued message starts, the monthly budget reaches 80%, or a CLI's plan nears its limit. Each note has **Open**. It holds
 the last 50, and is empty again after a reload. Nothing is said of the chat you have on screen. Desktop notices are
-switched on in Settings › Notifications.
+switched on in Settings › When you're asked.
 
 ### What the chat shows
 

@@ -40,7 +40,6 @@ for (const theme of ['light', 'dark'] as const)
     await page.keyboard.press('Enter')
     await expect(chat.getByRole('form', { name: 'Model for this conversation' })).toBeFocused()
     await page.keyboard.press('Escape')
-    await expect(chat.getByRole('button', { name: 'More', exact: true })).toHaveAttribute('aria-expanded', 'false')
 
     // in the middle of a line `/` is only written
     await box.fill('a/b')
