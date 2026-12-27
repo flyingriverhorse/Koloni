@@ -2816,12 +2816,16 @@ class AgentRunner(
         with self._factory() as session:
             return tools_off(session)
 
-    def _caps(self, ctx: Ctx) -> tuple[str, ...]:
+    def _now(self, ctx: Ctx) -> frozenset[str]:
+        """This agent's tools less those switched off since it began."""
+        return frozenset(ctx.tools) - self._off()
+
+    def _caps(self, ctx: Ctx, off: frozenset[str] | None = None) -> tuple[str, ...]:
         """What a sub-agent this agent opens may be given at most: its own role's tiles within the
         turn's - every tool but those switched off on the Tools page; a chat with no folder's
         (`PLAIN_TOOLS`), no notification where they are off (`_lead_tools`), a turn of plans'
         candidates' reads (`candidates_plans`). Never its opener's tiles: the Orchestrator's say
-        only what it is offered itself."""
+        only what it is offered itself. `off`: in place of what the Tools page has off."""
         tools = ALL_TOOLS if ctx.root is not None else PLAIN_TOOLS
         if candidates_plans.of(self, ctx.run_id):
             reads = (*PLAN_TOOLS, *candidates_plans.WEB_READS)
@@ -2829,7 +2833,7 @@ class AgentRunner(
         with self._factory() as session:
             if ctx.root is not None and not app_settings(session).notify_desktop:
                 tools = tuple(tool for tool in tools if tool != "notify")
-            off = tools_off(session)
+            off = tools_off(session) if off is None else off
         return tuple(tool for tool in tools if tool not in off)
 
     async def _claim(
@@ -3586,6 +3590,8 @@ class AgentRunner(
         name, why = args.get("name"), args.get("why")
         # shortcut: not for a CLI working with its own tools - its shell's environment is set
         # when it starts; hand the value on there if a native agent ever needs one.
+        if (why_not := self._serving_not(ctx)) and "run_command" in ctx.tools:
+            raise ToolError(f"ask_secret is not available: {why_not}")
         if "run_command" not in ctx.tools or getattr(ctx.model, "native", False):
             raise ToolError("ask_secret is only for an agent that runs commands with run_command")
         if (

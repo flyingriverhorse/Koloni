@@ -156,15 +156,16 @@ def tools_off(session: Session) -> frozenset[str]:
 # Told to an agent whose role has a tool that is switched off: its role's own words may name it, and
 # a file is written with a command where no tool writes.
 OFF_TOLD = (
-    "\n\nThe user switched these tools off on the Tools page, for every agent: {tools}. Whatever "
-    "else is said here, do without them, do the same no other way, and say in your answer what "
-    "could not be done."
+    "\n\nThe user switched these tools off on the Tools page, for every agent: {tools}. Use what "
+    "you still have. Do not get round a switch with a command, and if the task needed one that is "
+    "off, say so in your answer."
 )
 OFF_ASKING = " What you would have asked, decide yourself and say what you decided."
 
 
 def off_told(session: Session, role_name: str, off: frozenset[str]) -> str:
-    """`OFF_TOLD` for an agent of that role, of its tiles in `off` (`tools_off`); "" for none."""
+    """`OFF_TOLD` for an agent of that role, of its tiles in `off`; "" for none. (`off`: those of
+    `tools_off` it would have, `TalkMixin._off_told`.)"""
     role = find_role(session, role_name)
     here = off & {*switches()} & {*(role.tools if role else ())}  # (not one this computer has not)
     if not here:

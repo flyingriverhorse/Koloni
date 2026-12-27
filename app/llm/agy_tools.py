@@ -63,16 +63,19 @@ AGY_OTHERS = (
     "git_commit",
 )
 # Its tools KOLONİ takes away, by what an agent is started without (`run_native`'s `withheld`): its
-# web tools switched off on the Tools page, its own sub-agents where its model is closed to agents,
+# web tools switched off on the Tools page, its own sub-agents where Open sub-agents is off there or
+# its model is closed to agents,
 # and all that runs code or starts agents where the role runs no commands.
 # Its hook names its search `search_web` (measured, 1.6.2). shortcut: they hold by these names; its
 # init lists the others, its model was offered none of them. Add a name once its hook says one.
+AGY_AGENTS = ("invoke_subagent", "browser_subagent", "define_subagent", "swarm")
 AGY_WITHHELD = {
     "run": AGY_OTHERS,
     "read_only": AGY_OTHERS,
     "search": ("search_web",),
     "fetch": ("read_url_content", "open_browser_url", "read_browser_page", "browser_subagent"),
-    "agents": ("invoke_subagent", "browser_subagent", "define_subagent", "swarm"),
+    "agents": AGY_AGENTS,
+    "spawn": AGY_AGENTS,
 }
 WITHHELD = {
     "run": "your role runs no commands, and this tool runs code or starts agents",
@@ -80,6 +83,7 @@ WITHHELD = {
     "search": "web search is switched off on the Tools page",
     "fetch": "reading web pages is switched off on the Tools page",
     "agents": "this model is closed to agents, sub-agents of your own among them",
+    "spawn": "opening agents is switched off on the Tools page, your own sub-agents too",
 }
 CANNOT_TELL = "KOLONİ cannot tell what this tool would do, so it does not run"
 # Where its tools name the file they work on, as measured: write_to_file's "TargetFile"

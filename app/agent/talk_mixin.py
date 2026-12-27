@@ -20,10 +20,11 @@ from app.agent import asks_open, candidates_plans, lead_questions, message_modes
 from app.agent.cards import _cannot_write
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
-from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
+from app.agent.words import ANSWER_TOOLS, CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
 from app.db.models import (
     Agent,
     BoardPost,
+    Conversation,
     Message,
     Run,
     ShownFile,
@@ -41,7 +42,17 @@ from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import closed, list_roles, on_record_as, title_of, tools_off
+from app.teams.roles import (
+    LEARN,
+    LOOKUP,
+    closed,
+    find_role,
+    list_roles,
+    off_told,
+    on_record_as,
+    title_of,
+    tools_off,
+)
 from app.teams.team import guide, quoted
 from app.todo import backlog, topics
 from app.toolbox import web
@@ -165,8 +176,9 @@ class TalkMixin:
         where keep_running itself runs, a To-do task's turn too, since its server's card was the
         user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
         them, not with KOLONİ's."""
-        if "run_command" not in ctx.tools:
-            return f"not to the {title_of(ctx.role)} role"
+        if "run_command" not in self._now(ctx):
+            its = self._not_its_role(ctx, {"run_command"})
+            return its or f"not to the {title_of(ctx.role)} role"
         if ctx.answering:
             return "not while answering a message"
         return None
@@ -294,7 +306,8 @@ class TalkMixin:
             tools,
             roles,
             reachable,
-            always,
+            # (an Orchestrator that opens nobody has only those there are now)
+            always and (ctx.depth > 0 or "spawn_agent" in tools),
             team,
             others,
             earlier,
@@ -361,12 +374,27 @@ class TalkMixin:
             schemas = [*schemas, READ_ATTACHMENT_SCHEMA]
         return schemas
 
+    def _off_told(self: "AgentRunner", session, ctx: Ctx, run: Run | None, off) -> str:
+        """`roles.off_told` of the tools in `off` this agent would have now: a plain chat, a plan
+        answer, a reply and a role that uses no knowledge have fewer than the role's tiles."""
+        from app.agent import PLAN_TOOLS  # (it imports this module)
+
+        may = {*self._caps(ctx, frozenset())}
+        if run is not None and run.plan_turn and not ctx.depth:
+            may &= {*PLAN_TOOLS}
+        if ctx.answering or ctx.discussion:
+            may &= ANSWER_TOOLS
+        project_id = session.get_one(Conversation, ctx.cid).project_id
+        if not knows.used_here(session, find_role(session, ctx.role), project_id):
+            may -= {LEARN, LOOKUP}
+        return off_told(session, ctx.role, off & may)
+
     def _earlier(self: "AgentRunner", ctx: Ctx) -> list[topics.Earlier]:
         """The agents of earlier turns of the topic that this agent can go on with, read off the
         record each time: for the Orchestrator at its own work, the ones `topics.continuable`
         finds; [] for anyone else. Going on with an agent is opening one: an Orchestrator whose
         role may not open agents (no spawn_agent) is offered none and reaches none."""
-        if ctx.depth != 0 or ctx.answering or "spawn_agent" not in ctx.tools:
+        if ctx.depth != 0 or ctx.answering or "spawn_agent" not in self._now(ctx):
             return []
         with self._factory() as session:
             return topics.continuable(session, ctx.run_id)
@@ -407,7 +435,7 @@ class TalkMixin:
         how = ""
         if (
             message_id in self._notes
-            and "message_agent" in ctx.tools
+            and "message_agent" in self._now(ctx)
             and any(other.agent_id == sender for other, _kind in self._reachable(ctx))
         ):
             how = f'; reply with message_agent(to="{name}")'

@@ -39,7 +39,7 @@ from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Ru
 from app.db.settings_models import app_settings
 from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
-from app.teams.roles import ALL_TOOLS, LEAD, can_change_things, tools_off
+from app.teams.roles import ALL_TOOLS, LEAD, WRITE, can_change_things, tools_off
 from app.toolbox.tools import ToolError
 
 if TYPE_CHECKING:
@@ -52,6 +52,10 @@ NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start an answer of their own: send it without Send now"
 ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
 NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
+NO_WORK = (
+    "Candidates could change nothing: Write files, Edit files and Run commands are switched off on "
+    "the Tools page"
+)
 # ... and but with Plan first on (plans change nothing): each candidate works on a branch.
 NO_GIT = (
     "Candidates need the project to be a git repository (its top folder, a commit, on a branch): "
@@ -258,8 +262,8 @@ def refused(
 ) -> str | None:
     """Why candidates cannot start in this chat, in the user's words - by their command or by the
     Orchestrator's try_ways alike: no folder, more than Settings' Candidates at most, an
-    Orchestrator that opens no agents, a folder git holds no branch for (`plans`: they write
-    nothing and need none). None: they can."""
+    Orchestrator that opens no agents, candidates that could neither write nor run, a folder
+    git holds no branch for (`plans`: they write nothing and need none). None: they can."""
     if project_of(session, conversation) is None:
         return NEEDS_A_FOLDER
     allowed = app_settings(session).candidates_most
@@ -269,6 +273,8 @@ def refused(
     has = lead.tools if lead else ALL_TOOLS
     if "spawn_agent" not in has or "spawn_agent" in tools_off(session):
         return NO_SPAWN
+    if not plans and {*WRITE, "run_command"} <= tools_off(session):
+        return NO_WORK
     # (Not on a branch, N candidates would write in one folder: none is opened that way.)
     return None if plans or _branches(session, conversation) else NO_GIT
 

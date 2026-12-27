@@ -7,6 +7,7 @@ import json
 import pytest
 
 from app.agent.approvals_mixin import CLAUDE_WEB_OF
+from app.agent.planning_mixin import SWITCHED_OFF
 from app.config import load_settings
 from app.llm.claude_skills import WEB_FETCH
 from tests.test_chat_flow import text
@@ -143,17 +144,21 @@ def test_a_run_is_given_kolonis_own_web_agent_and_no_role(
     assert rows == []  # (nothing of it is said in the chat)
 
 
-@pytest.mark.parametrize("more", [{"off": "http_request"}, {"version": "2.1.310"}])
+@pytest.mark.parametrize(
+    "more, why",
+    [({"off": "http_request"}, SWITCHED_OFF), ({"version": "2.1.310"}, "no page is opened here")],
+)
 def test_a_run_with_no_web_fetch_or_an_older_claude_code_is_given_none(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
     more,
+    why,
 ):
     (row,) = asked_by(claude_app, wait_run, project_dir, [opens()], **more)
     assert agents_given(claude_app.record()["argv"]) is None
     assert (hooked(claude_app), row["status"]) == (["deny"], "denied")
-    assert "no page is opened here" in row["result"]
+    assert why in row["result"]
 
 
 def test_the_switch_off_lets_no_role_without_the_tile_open_a_page(
@@ -171,7 +176,6 @@ def test_the_switch_off_lets_no_role_without_the_tile_open_a_page(
     change = {"provider_id": provider["id"], "tools": ["read_file", "web_search"]}
     role = role_id(client, "Researcher")
     assert client.patch(f"/api/roles/{role}", json=change, headers=OWN).status_code == 200
-    from app.agent.approvals_mixin import NO_WEB_AGENT
     from app.db.models import Flag
 
     runner = client.app.state.runner
@@ -189,7 +193,7 @@ def test_the_switch_off_lets_no_role_without_the_tile_open_a_page(
     assert agents_given(claude_app.record()["argv"]) == {"web-fetch": WEB_FETCH}
     assert hooked(claude_app) == ["deny", "deny"]
     rows = [one for one in snap["tool_calls"] if one["name"].startswith("claude__")]
-    assert all(NO_WEB_AGENT in one["result"] for one in rows) and len(rows) == 2
+    assert all(SWITCHED_OFF in one["result"] for one in rows) and len(rows) == 2
 
 
 def test_the_tiles_that_open_a_page_are_these():

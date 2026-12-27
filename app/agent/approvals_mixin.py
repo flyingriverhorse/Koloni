@@ -8,7 +8,7 @@ import fnmatch
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
 
@@ -36,6 +36,7 @@ from app.llm.claude_skills import WEB_AGENT
 from app.llm.codex_own import IN_READ_ONLY
 from app.llm.model_native import (
     CLAUDE_AGENTS,
+    CLAUDE_OF,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -104,9 +105,9 @@ ONLY_READS = (
 # latter to work in a worktree or the cloud, or in a run that was not given KOLONİ's.
 NO_PAGES = "the {role} role opens no web pages: tick Web requests or Read pages on it"
 NOT_APART = "web-fetch only reads pages here: start it without isolation"
-NO_WEB_AGENT = (
-    "no page is opened here: Web requests is off on the Tools page, or Claude Code is old"
-)
+NO_WEB_AGENT = "no page is opened here: this Claude Code is too old to be given web-fetch"
+# ...one of a kind that is switched off on the Tools page, while the CLI has others left.
+OWN_OFF = f"{{tool}} is not available: {SWITCHED_OFF}. Use what you still have"
 
 # ...where another agent holds the file: a CLI asked in its hook does not wait.
 HELD_NOW = (
@@ -128,7 +129,20 @@ KOLONI_IN_SEARCH = (
     "search a narrower folder that leaves it out"
 )
 
+
 # A tool whose files or command line KOLONİ's limits read where it is asked about them (`_approve`).
+def claude_off(off: Collection[str]) -> set[str]:
+    """Claude Code's own tools of the kinds switched off on the Tools page (`off`), but those a kind
+    still on has too (Glob: List folders and Search). A page is read by Read pages, whatever else
+    gives WebFetch.
+    shortcut: Look at images alone leaves Read, which shows a picture as it shows a text; and with
+    Read gone its own Edit may refuse a file it has not read (not measured)."""
+    kept = {own for kind, tools in CLAUDE_OF.items() if kind not in off for own in tools}
+    if "read_page" in off:
+        kept.discard("WebFetch")
+    return {own for kind in off for own in CLAUDE_OF.get(kind, ())} - kept
+
+
 _READ_BY_KIND = frozenset({*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT, *CLAUDE_WRITES, *CLAUDE_READS})
 
 
@@ -624,7 +638,7 @@ class ApprovalsMixin:
         at = (cwd if where is None else where) if isinstance(cwd, str) and cwd else unnamed
         at = None if far else at
         noted = {"command": command, **({"cwd": cwd} if cwd else {})}
-        if "run_command" not in ctx.tools:
+        if "run_command" not in self._now(ctx):
             why = self._not_its_role(ctx, ("run_command",)) or (
                 f"the {title_of(ctx.role)} role may not run commands"
             )
@@ -854,9 +868,10 @@ class ApprovalsMixin:
         named: str,
     ) -> dict | None:
         """`_approve_write`'s refusals by the role: a role with no write tool (the Orchestrator's
-        too: its tiles, as any role's), and an agent started read-only (it writes with KOLONİ's
-        write tools). Returns the refusal as `deny` gives it, or None where none applies."""
-        if not any(name in ctx.tools for name in WRITE_TOOLS):
+        too: its tiles, as any role's), an agent started read-only (it writes with KOLONİ's
+        write tools), and a kind of write that is switched off on the Tools page. Returns the
+        refusal as `deny` gives it, or None where none applies."""
+        if not self._now(ctx) & WRITE_TOOLS:
             other = self._not_its_role(ctx, WRITE_TOOLS)
             why = other or f"the {title_of(ctx.role)} role may not change files"
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
@@ -864,6 +879,10 @@ class ApprovalsMixin:
         if reads_only(ctx.model, ctx.tools):
             # Started read-only, it writes with KOLONİ's write tools, not its own.
             why = READ_ONLY_WRITE.format(who=who, role=title_of(ctx.role), tool=tool)
+            self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
+            return deny(why, fixed=True)
+        if tool in claude_off(self._off()):
+            why = OWN_OFF.format(tool=tool)
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
         return None
@@ -883,35 +902,44 @@ class ApprovalsMixin:
         web_agent: bool,
     ) -> dict | None:
         """`_approve`'s refusals of any other tool, a read's above all: None where none refuses it,
-        and `_approve` goes on. Refused: a tool KOLONİ does not know (an MCP server of the user's, a
-        sub-agent), for a role not allowed both to run commands and to change files; in a working
-        copy, a read of the project itself or a secret's (`_kept_from_a_copy`; what the copy shares
-        with the project, and its `.koloni/` but KOLONİ's own in it, may be read) or of another
-        part; outside the project, KOLONİ's own places (`_native_outside`); a Grep or Glob over a
-        folder that holds KOLONİ's own checkout or record, or a search or listing that reads its
-        browser profile, at every level, with the place to leave out."""
-        lacks = [
-            what
-            for what, has in (
-                ("Run commands tile", "run_command" in ctx.tools),
-                ("write tiles", any(name in ctx.tools for name in WRITE_TOOLS)),
-            )
-            if not has
-        ]
-        # (Its web reads write nothing: let through where the role holds that web tile.)
-        web = {CLAUDE_WEB_OF[tile] for tile in ctx.tools if tile in CLAUDE_WEB_OF}
-        off = bool(lacks) and self._not_its_role(ctx, ("run_command", *WRITE_TOOLS)) == SWITCHED_OFF
-        lack = " nor ".join(lacks) + (f" ({SWITCHED_OFF})" if off else "")
-        reach, why = tool in web, f"the {title_of(ctx.role)} role has no {lack}"
-        said = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
+        and `_approve` goes on. Refused: a kind switched off on the Tools page (`claude_off`), its
+        own sub-agents with Open sub-agents (but the one that reads a page); a tool KOLONİ does not
+        know (an MCP server of the user's, a sub-agent), for a role not allowed both to run commands
+        and to change files; in a working copy, a read of the project itself or a secret's
+        (`_kept_from_a_copy`; what the copy shares with the project, and its `.koloni/` but KOLONİ's
+        own in it, may be read) or of another part; outside the project, KOLONİ's own places
+        (`_native_outside`); a Grep or Glob over a folder that holds KOLONİ's checkout or record,
+        a search or listing that reads its browser profile, at every level, with the place to
+        leave out."""
+        off, mine = self._off(), self._now(ctx)
+        cli = getattr(ctx.model, "command", "claude")
+        its = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]  # (its name on record)
         # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one: of
         # a role without the web tile it is refused for that.)
         asks = tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT
+        opens = tool in CLAUDE_AGENTS and not asks
+        if (opens and "spawn_agent" in off) or ("WebFetch" if asks else tool) in claude_off(off):
+            why = OWN_OFF.format(tool=WEB_AGENT if asks else tool)
+            self._note(ctx, transcript, its, given, "denied", why, parent=under)
+            return deny(why, fixed=True)
+        lacks = [
+            f"{what} ({SWITCHED_OFF})"
+            if self._not_its_role(ctx, tiles) == SWITCHED_OFF
+            else f"{what} {tile}"
+            for what, tile, tiles in (
+                ("Run commands", "tile", {"run_command"}),
+                ("write", "tiles", WRITE_TOOLS),
+            )
+            if not mine & tiles
+        ]
+        # (Its web reads write nothing: let through where the role holds that web tile.)
+        web = {CLAUDE_WEB_OF[tile] for tile in mine if tile in CLAUDE_WEB_OF}
+        lack = " nor ".join(lacks)
+        reach, why = tool in web, f"the {title_of(ctx.role)} role has no {lack}"
+        said = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
         if lacks and (asks or tool == "WebFetch" and not reach):
             why = (
-                (NO_WEB_AGENT if "http_request" in self._off() else NO_PAGES).format(
-                    role=title_of(ctx.role)
-                )
+                NO_PAGES.format(role=title_of(ctx.role))
                 if "WebFetch" not in web
                 else NOT_APART
                 if given.get("isolation")
@@ -923,17 +951,7 @@ class ApprovalsMixin:
         if tool not in CLAUDE_READS and not reach and lacks:
             # A tool KOLONİ does not know - an MCP server of the user's, a sub-agent - may
             # write or run anything. A role that may not do both gets none of them.
-            self._note(
-                ctx,
-                transcript,
-                re.sub(
-                    r"[^A-Za-z0-9_-]", "_", f"{getattr(ctx.model, 'command', 'claude')}__{tool}"
-                )[:64],
-                given,
-                "denied",
-                why,
-                parent=under,
-            )
+            self._note(ctx, transcript, its, given, "denied", why, parent=under)
             return deny(said)
         named: list[str] = []
         globbed: list[str] = []
@@ -977,17 +995,7 @@ class ApprovalsMixin:
                         path=in_copy, part=copy.part, project=copy.project
                     )
             if why:
-                self._note(
-                    ctx,
-                    transcript,
-                    re.sub(
-                        r"[^A-Za-z0-9_-]", "_", f"{getattr(ctx.model, 'command', 'claude')}__{tool}"
-                    )[:64],
-                    given,
-                    "denied",
-                    why,
-                    parent=under,
-                )
+                self._note(ctx, transcript, its, given, "denied", why, parent=under)
                 return deny(why)
         # A look outside the project: never one of KOLONİ's own places.
         looks = {"Grep": "search", "Glob": "search", "LS": "list_dir"}

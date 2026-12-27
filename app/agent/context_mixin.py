@@ -75,13 +75,13 @@ from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, models_md, project_notes
 from app.shell.commands import recallable
-from app.teams import board, handoff, record, roles
+from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT
+from app.toolbox.tools_at_work import KEEP_ALONE_PROMPT, KEEP_PROMPT, REMEMBER_PROMPT, STEPS_PROMPT
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
@@ -1096,7 +1096,7 @@ class ContextMixin:
             else:
                 messages = self._history_sub(session, ctx, has, system, off, links)
             self._history_told(ctx, has, messages, briefing, write_in, skills)
-            messages[0]["content"] += roles.off_told(session, ctx.role, off)
+            messages[0]["content"] += self._off_told(session, ctx, turn, off)
             # The triggers that started turns of this conversation, by the turn.
             started_by = dict(
                 session.execute(
@@ -1304,12 +1304,12 @@ class ContextMixin:
             system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
         system += "" if ctx.depth or (turn and turn.plan_turn) else f"\n\n{AS_UNDERSTOOD}"
         if "suggest_preference" in has:
-            system += "\n\n" + KEEP_PROMPT
+            system += "\n\n" + (KEEP_PROMPT if "note_model" in has else KEEP_ALONE_PROMPT)
         if "update_plan" in has:
             system += "\n\n" + STEPS_PROMPT
         if "remember" in has:
             system += "\n\n" + REMEMBER_PROMPT
-        if "message_agent" in ctx.tools:
+        if "message_agent" in (ctx.tools if ctx.depth or "spawn_agent" in ctx.tools else has):
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)

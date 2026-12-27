@@ -60,11 +60,13 @@ from app.toolbox.tools_at_work import (
     MODEL_NOTED_ALREADY,
     MODEL_NOTED_OVER,
     NOT_KEPT_TOLD,
+    NOT_OPEN,
     NOT_REPLACED,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
     NOTE_MODEL_SCHEMA,
     NOTED,
+    OF_AGENTS,
     OWN_SENTENCE,
     OWN_WORDS,
     PLAN_SHOWN,
@@ -77,6 +79,7 @@ from app.toolbox.tools_at_work import (
     STANDING_NOTED,
     STANDING_SCOPE,
     STEPS_SO_FAR,
+    SUGGEST_ALONE_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
@@ -137,27 +140,48 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     def _at_work_open(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the tools beside the turn's agents are this agent's - offered
-        (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work
-        whose tools let it open agents - not a sub-agent, an answer, a discussion, a plan turn
-        (`PLAN_TOOLS`) or a role with no spawn_agent.
-        update_plan and git's pr_comments hold to more where they are called."""
-        return not (ctx.depth or ctx.answering or ctx.discussion) and "spawn_agent" in ctx.tools
+        (`_at_work_offered`) and taken (`_at_work_call`) alike: the Orchestrator at its own work -
+        not a sub-agent, an answer, a discussion or a plan turn (but one that opens candidates).
+        Those about agents (`OF_AGENTS`) go by `_opens_agents` too; update_plan and git's
+        pr_comments hold to more where they are called."""
+        if ctx.depth or ctx.answering or ctx.discussion:
+            return False
+        if self._opens_agents(ctx):
+            return True
+        with self._factory() as session:
+            return not session.scalar(select(Run.plan_turn).where(Run.id == ctx.run_id))
+
+    def _opens_agents(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether this is the Orchestrator at its own work and it may open agents now: its role's
+        tile, and the switch on the Tools page."""
+        own = not (ctx.depth or ctx.answering or ctx.discussion)
+        return own and "spawn_agent" in self._now(ctx)
+
+    def _as_offered(self: "AgentRunner", ctx: Ctx, name: str) -> None:
+        """ToolError where one of the tools beside the turn's agents is not this agent's now."""
+        if not self._at_work_open(ctx):
+            raise ToolError(f"{name} is not available: {NOT_OPEN}")
+        if name in OF_AGENTS and not self._opens_agents(ctx):
+            why = self._not_its_role(ctx, {"spawn_agent"}) or "its role does not have it"
+            raise ToolError(f"{name} is not available without spawn_agent: {why}")
 
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
-        """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
-        agents (spawn_agent is offered: not a plan turn) - each where it
-        is this one's. The same all through a turn: the tools are the prompt cache's first part."""
+        """`_at_work_offered`'s part: the tools of the Orchestrator at its own work (not a plan
+        turn), those about agents (`OF_AGENTS`) where it may open them - each where it is this
+        one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
+        opens = self._opens_agents(ctx)
         with self._factory() as session:
-            if self._said_in_chat(session, ctx.run_id):  # (closed again too: the same all through)
+            if opens and self._said_in_chat(session, ctx.run_id):  # (closed again too)
                 schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
-        schemas.append(SUGGEST_PREFERENCE_SCHEMA)
-        schemas.append(NOTE_MODEL_SCHEMA)
+        schemas += (
+            [SUGGEST_PREFERENCE_SCHEMA, NOTE_MODEL_SCHEMA] if opens else [SUGGEST_ALONE_SCHEMA]
+        )
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
@@ -471,7 +495,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if on and work and not agreed:
             told.append(SPEC_AND_PLAN.format(today=date.today().isoformat()))
         if self._by_words(session, ctx):
-            told += [WAYS_PROMPT] if on else [AGREE_PROMPT, WAYS_PROMPT]
+            told += [] if on else [AGREE_PROMPT]
+            told += [WAYS_PROMPT] if self._opens_agents(ctx) else []
         if talks and not (ctx.depth or run.task_id):
             told.append(TALKS_PROMPT)
         if agreed and run.users_click:

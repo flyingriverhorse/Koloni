@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import time
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Collection, Sequence
 from dataclasses import dataclass, field, fields
 from itertools import groupby
 from pathlib import Path
@@ -306,9 +306,9 @@ def _step(op: str, args: dict) -> dict:
     return {"window": _whole(args, "window"), **STEPS[op](args)}
 
 
-def _several(ctx: Ctx, args: dict) -> list[tuple[str, dict, str | None]]:
+def _several(tools: Collection[str], args: dict) -> list[tuple[str, dict, str | None]]:
     """The steps of one call: what each is, its arguments as the helper takes them, and the name its
-    element is found by. ToolError for a wrong one, before any is done."""
+    element is found by. ToolError for a wrong one, or one not in `tools`, before any is done."""
     given = args["steps"]
     if not isinstance(given, list) or not 0 < len(given) <= MOST_STEPS:
         raise ToolError(f"steps is a list of 1 to {MOST_STEPS} steps")
@@ -321,8 +321,8 @@ def _several(ctx: Ctx, args: dict) -> list[tuple[str, dict, str | None]]:
                 raise ToolError('each is an object, such as {"element": 4}')
             kinds = (("text", "type"), ("keys", "keys"), ("dy", "scroll"))
             op = next((op for key, op in kinds if one.get(key) is not None), "press")
-            if f"computer_{op}" not in ctx.tools:
-                raise ToolError(f"your role has no computer_{op}")
+            if f"computer_{op}" not in tools:
+                raise ToolError(f"you have no computer_{op}")
             name = _words_given(one, "name") if one.get("name") is not None else None
             if name is not None and (op in ("keys", "scroll") or one.get("element") is not None):
                 raise ToolError("a name is given in place of an element's number")
@@ -553,7 +553,7 @@ class ComputerMixin:
         """Several steps in one call. Each goes the whole way of a step alone (`_step_done`), its
         judge told those done before it. The first that fails, is refused, or finds the window
         elsewhere ends the call; it says which were done, and shows what they led to."""
-        steps, then, desk = _several(ctx, args), _then(args), self._desk
+        steps, then, desk = _several(self._now(ctx), args), _then(args), self._desk
         window, stopped = _whole(args, "window"), desk.stopped
         did: list[str] = []
         short: list[tuple[str, str]] = []
@@ -689,8 +689,9 @@ class ComputerMixin:
         """What a step led to, to go behind its own words: the window once it stopped changing, by
         its reading or its picture (`how`), and the windows of its program that came. Looked at by
         the way of a step of its own, but a step done never comes back as failed: what cannot be
-        shown is said, and nobody is asked for it. Not `pictures`: by readings alone."""
-        if how == "nothing":
+        shown is said, and nobody is asked for it. Not `pictures`: by readings alone. Nothing for
+        an agent with neither computer_look nor computer_read."""
+        if how == "nothing" or not {"computer_look", "computer_read"} & self._now(ctx):
             return ""
         looks = (SETTLES, pictures)
         parts, shot = await self._window_now(ctx, ws, call_id, window, how, *looks)
@@ -721,23 +722,27 @@ class ComputerMixin:
         starts: bool = False,
     ) -> tuple[list[str], tuple[base.Target, dict] | None]:
         """A window once it stopped changing: its reading, and its picture where that is asked for
-        or the reading shows next to nothing - to an agent whose model takes one."""
+        or the reading shows next to nothing - to an agent whose model takes one. Each only with the
+        tool that gives it, the other in its place where one is off."""
+        now_ = self._now(ctx)
+        reads, pictures = "computer_read" in now_, pictures and "computer_look" in now_
         with self._factory() as session:
             sees = pictures and "image" in self._takes(session, ctx, self._in_results(ctx))[0]
         parts, shot, few = [], None, False
         step = {"window": window, "settle": settle, "starts": starts}
         try:
-            if how == "read" or not sees:
+            if reads and (how == "read" or not sees):
                 _seen, said = await self._step_done(ctx, ws, call_id, "read", {**step})
                 self._first_look(ctx)
                 shown = SAME if said["same"] else self._from_window("\n".join(said["lines"]))
                 parts.append(NOW.format(window=window, shown=shown))
                 few = len(said["lines"]) <= base.FEW
-            if sees and (how == "look" or few):
+            if sees and (how == "look" or few or not reads):
                 shot = await self._step_done(ctx, ws, call_id, "look", {**step, "part": None})
         except (base.ComputerError, ToolError) as exc:
             parts.append(NOT_NOW.format(window=window, why=raw.hidden(str(exc))))
-        self._desk.way[window] = "look" if shot else "read"
+        if parts or shot:
+            self._desk.way[window] = "look" if shot else "read"
         return parts, shot
 
     def _joined(
@@ -1202,7 +1207,7 @@ class ComputerMixin:
         itself. Gives the line with the step; None for a step that does nothing to it."""
         op, step = does
         if _pastes(op, step, one.kind):
-            raise ToolError(NO_PASTE if "run_command" in ctx.tools else NEEDS_COMMANDS)
+            raise ToolError(NO_PASTE if "run_command" in self._now(ctx) else NEEDS_COMMANDS)
         new = Line(did=[] if self._opened_here(ctx, one) else [BEFORE])
         was = self._desk.typed.get(one.window, new)
         # (a click on the terminal's own text may go to another pane of it)

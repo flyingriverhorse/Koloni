@@ -1006,7 +1006,9 @@ class TakeInMixin(TakeInWaysMixin):
     # --- the tool ---------------------------------------------------------------------
 
     def _take_in_here(self: "AgentRunner", ctx: Ctx) -> bool:
-        return ctx.root is not None and self._takes_in(ctx.run_id)
+        return (
+            ctx.root is not None and self._takes_in(ctx.run_id) and "spawn_agent" in self._now(ctx)
+        )
 
     def _take_in_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_lead_offered`'s part: take_in, where the turn takes work in (`_takes_in`)."""

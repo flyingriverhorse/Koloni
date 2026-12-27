@@ -106,7 +106,8 @@ class PlanningMixin:
         """`_lead_offered`'s part."""
         with self._factory() as session:
             if self._by_words(session, ctx):
-                schemas += [AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA]
+                schemas.append(AGREE_FIRST_SCHEMA)
+                schemas += [TRY_WAYS_SCHEMA] if self._opens_agents(ctx) else []
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),
@@ -297,13 +298,16 @@ class PlanningMixin:
 
     def _not_its_role(self: "AgentRunner", ctx: Ctx, tools: Collection[str]) -> str | None:
         """What refuses `tools` to an agent whose own role has one of them: `NOT_IN_A_PLAN` for a
-        plan turn's Orchestrator, `SWITCHED_OFF` for one off on the Tools page. None: the role."""
+        plan turn's Orchestrator, `SWITCHED_OFF` where the Tools page took it: no plan's approval
+        gives that one back. None: the role."""
         with self._factory() as session:
             role = find_role(session, ctx.role)
             ticked = set(tools) & set(role.tools if role else ALL_TOOLS)
-            if not ctx.depth and session.get_one(Run, ctx.run_id).plan_turn:
-                return NOT_IN_A_PLAN if ticked else None
-            return SWITCHED_OFF if ticked & tools_off(session) else None
+            off = tools_off(session)
+            plans = select(Run.plan_turn).where(Run.id == ctx.run_id)
+            if ticked - off and not ctx.depth and session.scalar(plans):
+                return NOT_IN_A_PLAN
+            return SWITCHED_OFF if ticked & off else None
 
     def _plan_holds(self: "AgentRunner", ctx: Ctx, tool: str, reads: frozenset[str]) -> str | None:
         """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.

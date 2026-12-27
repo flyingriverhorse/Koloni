@@ -200,8 +200,8 @@ def told_away(model) -> str:
 def test_where_note_decision_is_not_offered_or_shown_the_away_word_says_in_your_answer(
     make_client, wait_run, project_dir
 ):
-    # A plan turn (no note_decision offered), an Orchestrator role with no spawn_agent (none
-    # either); a chat with no folder has it, as Work lists its rows too.
+    # A plan turn (no note_decision offered); an Orchestrator that opens no agents has it, and a
+    # chat with no folder, as Work lists its rows too.
     client, model = make_client({"Lead": [text("my plan")]})
     cid, run_id = begin(client, project_dir, mode="full_auto", plan_first=True)
     assert wait_run(client, cid, run_id)["runs"][0]["plan_turn"]
@@ -214,7 +214,7 @@ def test_where_note_decision_is_not_offered_or_shown_the_away_word_says_in_your_
     assert client.patch(lead, json={"tools": left}, headers=OWN).status_code == 200
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
-    assert told_away(model) == RECORDED_IN_ANSWER
+    assert told_away(model) == RECORDED
 
     assert client.patch(lead, json={"tools": tools}, headers=OWN).status_code == 200
     client, model = make_client({"Lead": [text("hello")]})
