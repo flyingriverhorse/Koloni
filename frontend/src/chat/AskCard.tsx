@@ -7,7 +7,8 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
 import type { ConvState } from '../state/applyEvent'
-import { type ChatTab, useApp } from '../state/store'
+import type { ChatTab } from '../state/store'
+import { cardKey, carry, keepOver, useCardDraft } from './cardDrafts'
 import { ASK_CARD_ID, firstLine, leadQuestions } from './chatLine'
 
 interface Props {
@@ -21,10 +22,6 @@ interface Props {
 /** Your own answer's choice: the row after the options. */
 const OWN = '\u0000own'
 
-/** What is chosen of a question, and your own words for it. */
-type Draft = { choice: string | null; own: string }
-const NO_DRAFT: Draft = { choice: null, own: '' }
-
 /**
  * The Orchestrator's question, just over the message box (0.1.5, as VS Code has it): who asks and in which turn, its
  * options numbered, your own answer as the last row, and Submit. Keys 1-9 pick an option, Enter sends; ‹ 1/2 › while it
@@ -36,13 +33,13 @@ export function AskCard({ conv, open, tab, onAnswer }: Props) {
   const [shown, setShown] = useState<string | null>(null)
   // Folded in a chat, by its id: another chat's card is open.
   const [folds, setFolds] = useState<Record<string, boolean>>({})
-  // Each question's choice and words, by its id: going between two keeps both.
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  // Each question's choice, by its id: going between two keeps it. (Your own words are kept as the message box's are.)
+  const [choices, setChoices] = useState<Record<string, string>>({})
   const asks = conv ? leadQuestions(conv) : []
   const chat = conv?.conversation.id ?? ''
   const unfold = useCallback(() => setFolds(was => ({ ...was, [chat]: false })), [chat])
   const focus = useAskedFor(asks, setShown, unfold)
-  useWentOnKept(conv, drafts)
+  useOverKept(conv)
   if (!conv || asks.length === 0) return null
   const question = asks.find(q => q.id === shown) ?? asks[0]
   const folded = folds[conv.conversation.id] ?? false
@@ -77,8 +74,9 @@ export function AskCard({ conv, open, tab, onAnswer }: Props) {
           key={question.id}
           question={question}
           focus={focus}
-          draft={drafts[question.id] ?? NO_DRAFT}
-          onDraft={draft => setDrafts(was => ({ ...was, [question.id]: draft }))}
+          box={cardKey(chat, question.id)}
+          chosen={choices[question.id]}
+          onChoose={choice => setChoices(was => ({ ...was, [question.id]: choice }))}
           onAnswer={answer => onAnswer(question.id, answer)}
         />
       )}
@@ -128,23 +126,12 @@ function useAskedFor(asks: Question[], show: (id: string) => void, unfold: () =>
 }
 
 /**
- * Your own words written on a question that went on while you typed (its minutes ended: the card closes): moved into
- * the chat's message box, after what is there, so sending them is your next message to the Orchestrator - not lost.
+ * Your own words typed on a card of the chat that is over with them not sent - its minutes ended, it was answered
+ * elsewhere, or by an option -: moved into the chat's message box, after what is there, so sending them is your next
+ * message to the Orchestrator - not lost.
  */
-function useWentOnKept(conv: ConvState | null, drafts: Record<string, Draft>) {
-  const moved = useRef(new Set<string>())
-  useEffect(() => {
-    if (!conv) return
-    const chat = conv.conversation.id
-    for (const q of conv.questions) {
-      const own = drafts[q.id]?.own.trim()
-      if (q.status !== 'went_on' || !own || moved.current.has(q.id)) continue
-      moved.current.add(q.id)
-      const { drafts: boxes, setDraft } = useApp.getState()
-      const was = boxes[chat] ?? ''
-      setDraft(chat, was.trim() ? `${was}${was.endsWith('\n') ? '' : '\n'}${own}` : own, true)
-    }
-  }, [conv, drafts])
+function useOverKept(conv: ConvState | null) {
+  useEffect(() => keepOver(conv), [conv])
 }
 
 /** "Orchestrator asks · 10:42": who asks, and when its turn began. */
@@ -162,8 +149,10 @@ function AskedBy({ conv, question }: { conv: ConvState; question: Question }) {
 function AskForm(p: {
   question: Question
   focus: { wanted: string | null; done: () => void }
-  draft: Draft
-  onDraft: (draft: Draft) => void
+  /** Where your own words for it are kept. */
+  box: string
+  chosen: string | undefined
+  onChoose: (choice: string) => void
   onAnswer: (answer: string) => Promise<void>
 }) {
   const { question, onAnswer } = p
@@ -174,8 +163,9 @@ function AskForm(p: {
     first.current?.focus()
     done()
   }, [wanted, question.id, done])
-  const { choice, own } = p.draft
-  const setChoice = (to: string) => p.onDraft({ ...p.draft, choice: to })
+  const { value: own, on } = useCardDraft(p.box)
+  const choice = p.chosen ?? (own ? OWN : null)
+  const setChoice = p.onChoose
   const name = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -189,7 +179,7 @@ function AskForm(p: {
     setBusy(true)
     setError(null)
     try {
-      await onAnswer(answer)
+      await carry(choice === OWN ? [p.box] : [], () => onAnswer(answer))
       document.querySelector<HTMLElement>('.composer-input')?.focus()
     } catch (err) {
       setError(errorText(err))
@@ -262,7 +252,11 @@ function AskForm(p: {
               placeholder={question.options.length > 0 ? 'Or answer in your own words…' : 'Your answer…'}
               value={own}
               disabled={busy}
-              onChange={e => p.onDraft({ choice: OWN, own: e.target.value })}
+              {...on}
+              onChange={e => {
+                setChoice(OWN)
+                on.onChange(e)
+              }}
             />
           </div>
         </div>
