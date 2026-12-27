@@ -8,8 +8,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
-- **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, numbered, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](use/plan-first.md#after-you-approve)).
-- **Chat**: no step of an approved plan gets lost. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](use/plan-first.md#after-you-approve)).
+- **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 
 ### Changed
 

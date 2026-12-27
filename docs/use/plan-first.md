@@ -69,11 +69,13 @@ Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4
 runs as it does for any message:
 
 - KOLONİ keeps what you approved as [a document in your project](#the-document).
-- **Its steps are your list from the first moment.** KOLONİ puts them over the message box itself, numbered, in your plan's words:
+- **Its steps are your list from the first moment.** KOLONİ puts them over the message box itself, in your plan's words:
   without those you left out, with the lines you added. The Orchestrator marks each as it goes
   ([The steps of a job](chat-and-canvas.md#the-steps-of-a-job)).
-- **No approved step gets lost.** One the Orchestrator drops stays in the list, struck through: "Left out: the file says it already",
-  or "Left out: no reason given". One your plan did not have says "Added on the way".
+- **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
+  drops stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did
+  not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
+  its answer.
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
 - The Orchestrator takes the work in when it judges it ready. If you want to look first, say so in the chat.

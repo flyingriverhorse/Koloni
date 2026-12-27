@@ -147,7 +147,7 @@ the work goes on they are one line right above the message box, in view however 
 work, and who is at work and since when. Click the line for the whole list. Click again, or press Escape, to close it.
 
 - **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
-- **After you approve a plan** its steps are the list. KOLONİ writes them there itself, numbered, before the Orchestrator
+- **After you approve a plan** its steps are the list. KOLONİ writes them there itself, before the Orchestrator
   begins; from then on the Orchestrator marks them. A plan that is not one list of 2 to 30 steps is listed by the Orchestrator,
   as any job is.
 - **Left out** stands under a step that is not done any more, struck through, with the reason: "Left out: the file says it
