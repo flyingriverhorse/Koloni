@@ -221,7 +221,9 @@ HAND_ON_PROMPT = (
 # How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 BRIEF_PROMPT = (
     'Where the user says an agent is to do it ("have an agent write a test"), call spawn_agent, '
-    "however small it is: never do it yourself then, whatever your role says of small jobs. "
+    "however small it is: never do it yourself then, whatever your role says of small jobs. Only "
+    "if that agent could not do it, see why in its report: send it on with what it lacked, or "
+    "finish the job yourself and say so. That is yours to decide, no question to the user. "
     "Otherwise a question, a lookup and work of about three tool calls are yours. A comparison, or "
     "a review from different angles, takes two to four sub-agents."
 )

@@ -317,14 +317,15 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 # "with run_command": a CLI Orchestrator runs tests in its own shell.
 TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
-    "counts. When the work is together and its tests are worth running, run the project's tests "
-    "yourself - the user's test command where one is given, else as the project's own files "
-    "(README, CI, package.json) run them - and say plainly what ran, how it ended, what failed and "
-    "what was not run; where the user said not to run tests, do not. When the user ties a step to "
-    'the tests ("if the tests pass, commit / push / merge"), run them first on the work as it is '
-    "in the project and take that step only if every test command passed after your last change; "
-    "otherwise fix the work or tell the user. Where you cannot run commands yourself, have an "
-    "agent run them or say they were not run."
+    "counts. Code you change yourself gets its test from you in the same answer, unasked: add or "
+    "update one, or say why none fits. When the work is together and its tests are worth running, "
+    "run the project's tests yourself - the user's test command where one is given, else as the "
+    "project's own files (README, CI, package.json) run them - and say plainly what ran, how it "
+    "ended, what failed and what was not run; where the user said not to run tests, do not. When "
+    'the user ties a step to the tests ("if the tests pass, commit / push / merge"), run them '
+    "first on the work as it is in the project and take that step only if every test command "
+    "passed after your last change; otherwise fix the work or tell the user. Where you cannot run "
+    "commands yourself, have an agent run them or say they were not run."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.

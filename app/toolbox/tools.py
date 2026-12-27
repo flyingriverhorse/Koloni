@@ -480,8 +480,9 @@ def spawn_schema(roles, team=()) -> dict:
             "description": "What the sub-agent should do, with "
             "everything it needs to know: the goal; what done looks like (a check it can "
             "run, or a question its report must answer); the files or part of the "
-            "project; what it must not touch; the shape of the report you want. First line: the "
-            "job in a few words.",
+            "project; what it must not touch; the shape of the report you want. Say what must come "
+            "out, never which tool to use: its tools may have other names than yours. First line: "
+            "the job in a few words.",
         },
     }
     if team:
