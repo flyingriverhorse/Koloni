@@ -17,13 +17,14 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select
 
 from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _Transcript, _Watch
-from app.agent.lead_tools_mixin import shown_plan
 from app.agent.merge import (
     TooLarge,
     _as_dict,
     _file_now,
 )
+from app.agent.plan_list import shown_steps
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
@@ -525,6 +526,17 @@ class ObserveMixin:
             self._send(ctx, held_by, said, delivered=False, koloni=True)
         return "; " + CHANGED_WHILE_HELD.format(name=self._name_of(holder))
 
+    def _own_plan_kept(
+        self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", steps: list[dict]
+    ) -> None:
+        """The Orchestrator's plan as its CLI's own tool showed it (Codex's), kept as its steps -
+        not in an approved plan's work: that plan's steps are the request's, and its own list has
+        no ids to tell them by. It shows in its window alone there."""
+        with self._factory() as session:
+            _last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        if not approved:
+            self._note(ctx, transcript, "update_plan", {"steps": steps}, "succeeded", None)
+
     async def _observe(
         self: "AgentRunner",
         ctx: Ctx,
@@ -537,9 +549,8 @@ class ObserveMixin:
         kind = item.get("type")
         if kind == "live":  # (`run_native`: shown, on no record - but the Orchestrator's plan)
             if item.get("plan") and ctx.depth == 0:  # (as its update_plan call: the Steps card)
-                item = shown_plan(item["plan"])
-                kept = {"steps": item["plan"]}
-                self._note(ctx, transcript, "update_plan", kept, "succeeded", None)
+                item = {**item, "plan": shown_steps(item["plan"])}
+                self._own_plan_kept(ctx, transcript, item["plan"])
             self._show_live(ctx, item)
             return
         self._touch(ctx)

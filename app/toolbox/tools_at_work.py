@@ -100,9 +100,8 @@ SAID_MOST = 300  # characters of an agent's last words
 # The Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
 UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
-    "Show the user your plan for this turn, in your own words: its steps, each pending, "
-    "inProgress or completed - the whole plan each time it changes. "
-    "The user sees it over the message box and in your answer; it changes nothing else. "
+    "Show the user your plan for this request, in your own words: all its steps, each time it "
+    "changes. They see it over the message box and in your answer; it changes nothing else. "
     "At most 30 steps of 200 characters.",
     {
         "steps": {
@@ -110,24 +109,59 @@ UPDATE_PLAN_SCHEMA = _fn(
             "items": {
                 "type": "object",
                 "properties": {
+                    "id": {
+                        "type": "integer",
+                        "description": "Its number, which it keeps; a new step takes the next.",
+                    },
                     "step": {"type": "string", "description": "What is done in it."},
-                    "status": {"type": "string", "enum": ["pending", "inProgress", "completed"]},
+                    "status": {
+                        "type": "string",
+                        "enum": ["pending", "inProgress", "completed", "left_out"],
+                        "description": "left_out: not needed any more. Never drop it.",
+                    },
+                    "after": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "The ids of the steps it waits for.",
+                    },
+                    "who": {"type": "string", "description": "The role for it, or Orchestrator."},
+                    "why": {
+                        "type": "string",
+                        "description": "Why it is left out, new or taken up again.",
+                    },
                 },
                 "required": ["step", "status"],
             },
-        }
+        },
+        "done_when": {
+            "type": "array",
+            "description": "Two to four points that show the work is done.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "point": {"type": "string"},
+                    "met": {"type": "boolean"},
+                    "shown_by": {"type": "string", "description": "What showed it met."},
+                },
+                "required": ["point"],
+            },
+        },
     },
     ["steps"],
 )
 PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
+# spawn_agent's and message_agent's, for the one that has update_plan (`Agent.step`).
+STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan step this is for."}
 # The Orchestrator's rule beside the tool (`ContextMixin._history_system`, where it is offered):
 # measured (25 Dec 2026), with the tool and no sentence, no CLI called it. Seen live: five steps
-# ticked at once at the end of a job, and a last one, the tests, left open after "39 passed".
+# ticked at once at the end of a job, and a last one, the tests, left open after "39 passed". And
+# (27 Dec 2026) not told where a finding goes, luna opened a new step for it (2 of 2; told: none).
 STEPS_PROMPT = (
     "For a job of three steps or more, show the user your steps with update_plan before you begin: "
-    "they watch it while you work. Call it again to mark each step completed as soon as it is "
-    "done, before you start the next, and the last one too, once it is done, before your closing "
-    "words. A small job or a question needs none."
+    "they watch it while you work. Mark each completed as soon as it is done, before you start the "
+    "next, and the last one too, before your closing words. When a check finds a fault in a "
+    "completed step, that step is inProgress again, with why - no new step - and those that must "
+    "look again are pending. A small job or a question needs none."
 )
 
 # ...and in an answer a report woke, the request's list as it stood (`LeadToolsMixin._steps_told`).

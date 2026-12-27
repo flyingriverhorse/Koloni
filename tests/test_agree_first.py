@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.planning_mixin import HELD, NOT_ASKED, ON_ITS_CARD, SPEC_ON, PlanningMixin
-from app.agent.words import PLAN_GO, PLAN_STEPS
+from app.agent.words import PLAN_GO, PLAN_LISTED
 from app.db.models import Run
 from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
 from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
@@ -114,8 +114,9 @@ def test_its_details_stand_last_under_their_line_and_go_with_the_work(
     snap = wait_run(client, cid, work)
     (sent,) = [m for m in snap["messages"] if m["run_id"] == work and m["role"] == "user"]
     assert sent["content"].endswith(f"\n\nThe approved plan:\n{whole}")
-    # (only the plan's work is told to show its steps)
-    told = [PLAN_STEPS in sent[0]["content"] for sent in model.calls]
+    # (only the plan's work is told of its steps, and its details are none)
+    listed = PLAN_LISTED.format(steps="1. Add the export\n2. Test it")
+    told = [listed in sent[0]["content"] for sent in model.calls]
     assert told == [False, False, True]
 
 

@@ -4,6 +4,7 @@ Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), 
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
+import re
 from collections.abc import Collection
 
 from app.shell.command_runner import CARRY_ON
@@ -460,8 +461,20 @@ def approved_work(plan: str, design: bool, document: str | None) -> str:
     return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
 
 
+def approved_text(message: str) -> str:
+    """The plan or design as the user approved it, out of such a message."""
+    return re.split(r"\n\nThe approved (?:plan|design):\n", message, maxsplit=1)[-1]
+
+
 # ...and its Orchestrator besides, in its instructions (`LeadToolsMixin._spec_told`): seen live, an
-# approved plan of four steps was carried out with none shown.
+# approved plan of four steps was carried out with none shown. The first where KOLONİ wrote its
+# steps on the list (`_plan_listed`) - told to write them itself, luna made 3 or 4 of 6 -, else the
+# second.
+PLAN_LISTED = (
+    "This answer carries out an approved plan. The user sees its steps as your list:\n{steps}\n"
+    "Before the first, send the list with update_plan: the same ids and words, and for each what "
+    "it waits for (after) and who does it. Then again as each is done."
+)
 PLAN_STEPS = (
     "This answer carries out an approved plan. If it has several steps, show them with update_plan "
     "before the first and again as each is done: the user's own steps, in the plan's words, none "

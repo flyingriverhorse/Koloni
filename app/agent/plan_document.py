@@ -29,6 +29,10 @@ _STEP = re.compile(
     r"|#{1,6} +(?:\*\*)?step +(\d{1,2})(?:[.):]| +[—–-]) +\S",
     re.IGNORECASE,
 )
+# A heading with a number that is no step: such a plan has no boxes (`PART`, `unboxed` there).
+_PART = re.compile(r"#{1,6} +(?:\*\*)?([^\W\d_]+ +)?\d{1,2}(?!\d)")
+_CODE = re.compile(r"`([^`]+)`")
+_BOLD = re.compile(r"""(^|[\s("'“‘[])\*\*(?=\S)(.*?\S)\*\*(?=[\s.,:;!?)\]"'”’]|$)""")
 _FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
 WORDS, CHARACTERS = 6, 40  # of a document's name, most
 
@@ -45,11 +49,9 @@ def _under(lines: list[str], heads: tuple[str, ...]) -> list[int]:
     return found
 
 
-def as_document(text: str) -> str:
-    """An approved plan's text, word for word: each step a box (`- [ ]`), one the user left out
-    struck through (that it is not to be done stands under the steps, as approved), each line they
-    added a box too. Numbered lines that are not one list, 1 to n, stay as they are, and so does
-    everything under `DETAILS`."""
+def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
+    """An approved plan's lines; where those before its details and outside its code blocks are; the
+    steps the user left out, as written; and where the lines they added are."""
     lines = text.replace("\r\n", "\n").split("\n")
     plain, code = [], ""  # the lines before the details, outside code blocks (`code`: its fence)
     for at, line in enumerate(lines):
@@ -65,7 +67,54 @@ def as_document(text: str) -> str:
             plain.append(at)
     end = plain[-1] + 1 if plain else 0
     out = {lines[at][2:].rstrip() for at in _under(lines[:end], LEFT_OUT)}
-    own = _under(lines[:end], ADDED)
+    return lines, plain, out, _under(lines[:end], ADDED)
+
+
+def approved_steps(text: str) -> list[str]:
+    """The steps of an approved plan, as its card had them as boxes (`planSteps` there, held to it
+    by tests/data/plan_steps.json): the words of each, none the user left out, their own lines last.
+    [] where the card had none: nothing says which lines are its steps."""
+    lines, plain, out, own = _read(text)
+    steps: list[tuple[str, str]] = []
+    headings = False
+    for at in plain:
+        line = lines[at].rstrip()
+        found = _STEP.match(line)
+        if not found:
+            if (part := _PART.match(line)) and (part[1] or steps):
+                return []
+            continue
+        headings = headings if steps else bool(found[2])
+        if bool(found[2]) != headings or int(found[1] or found[2]) != len(steps) + 1:
+            return []
+        bold = "**" if "**" in found[0] else ""  # (it began before the number)
+        steps.append((line, bold + line[found.end() - 1 :]))
+    if len(steps) < 2:
+        return []
+    left = [words for line, words in steps if line not in out]
+    return [_unmarked(words) for words in (*left, *(lines[at][2:] for at in own))]
+
+
+def _unmarked(words: str) -> str:
+    """Words with their bold and code marks taken off, never a mark in code or of a name (`plain`
+    there)."""
+    code: list[str] = []
+
+    def held(found: re.Match) -> str:
+        code.append(found[1])
+        return f"\ue000{len(code) - 1}\ue000"
+
+    # (cut: a list's step holds 200 characters)
+    words = _BOLD.sub(r"\1\2", _CODE.sub(held, words[:1000].replace("\ue000", "")))
+    return re.sub("\ue000(\\d+)\ue000", lambda at: code[int(at[1])], words).strip()
+
+
+def as_document(text: str) -> str:
+    """An approved plan's text, word for word: each step a box (`- [ ]`), one the user left out
+    struck through (that it is not to be done stands under the steps, as approved), each line they
+    added a box too. Numbered lines that are not one list, 1 to n, stay as they are, and so does
+    everything under `DETAILS`."""
+    lines, plain, out, own = _read(text)
     steps = [(at, int(one[1] or one[2])) for at in plain if (one := _STEP.match(lines[at]))]
     if [number for _at, number in steps] == list(range(1, len(steps) + 1)):
         for at, _number in steps:
