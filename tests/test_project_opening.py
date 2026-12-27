@@ -213,8 +213,9 @@ def test_show_in_folder_hands_the_file_manager_the_file(client, project, project
     }
 
 
-def test_a_folder_of_the_project_is_shown_too(client, project, started):
-    assert reveal(client, project, "sub").status_code == 204
+@pytest.mark.parametrize("path", ["sub", ".env"])  # (a file named like a secret: the user's own)
+def test_a_folder_of_the_project_is_shown_too(client, project, started, path):
+    assert reveal(client, project, path).status_code == 204
     assert len(started) == 1
 
 
