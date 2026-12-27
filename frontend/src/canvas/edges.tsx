@@ -22,6 +22,8 @@ export type LineData = {
   way?: Way
   /** To or from one of a group in rows: its corners, one end on the side of a box, as the layout found them. */
   points?: Pt[]
+  /** ...of a map of steps: no dot where it meets a box, and what it says in the middle of its longest leg. */
+  map?: boolean
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -135,9 +137,9 @@ export function LaneEdge({
     ? flip(outerSpot(corners.map(flip)))
     : outerSpot(corners)) ?? { x, y }
   // Where it meets a box's side (`points`).
-  const side = data?.points?.find(
-    (p, i, all) => (all[i + 1] ?? all[i - 1]).y === p.y && (i === 0 || i === all.length - 1),
-  )
+  const side = data?.map
+    ? undefined
+    : data?.points?.find((p, i, all) => (all[i + 1] ?? all[i - 1]).y === p.y && (i === 0 || i === all.length - 1))
   return (
     <>
       {/* (At work, on a trunk with others: not through its dashes.) */}
@@ -185,9 +187,18 @@ function roundPath(
 }
 
 /** A line of a group in rows, and its label: on the trunk, in the gap over the row its box stands in. */
-function trunkPath(points: Pt[]): [string, number, number] {
+function trunkPath(points: Pt[], map?: boolean): [string, number, number] {
+  if (map) return mapPath(points)
   const turn = points[points.length - 2]
   return [through(points), turn.x, turn.y - 46]
+}
+
+/** A line of a map of steps, and its label: in the middle of its longest leg. */
+function mapPath(points: Pt[]): [string, number, number] {
+  const legs = points.slice(1).map((to, i) => ({ from: points[i], to }))
+  const long = ({ from, to }: (typeof legs)[number]) => Math.hypot(to.x - from.x, to.y - from.y)
+  const { from, to } = legs.reduce((most, leg) => (long(leg) > long(most) ? leg : most))
+  return [through(points), (from.x + to.x) / 2, (from.y + to.y) / 2]
 }
 
 /**
@@ -202,7 +213,7 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
   const bracket = from === targetPosition && !!data?.messages
-  if (data?.points) return trunkPath(data.points)
+  if (data?.points) return trunkPath(data.points, data.map)
   if (data?.way) return roundPath(ends, data.way, data.findings !== undefined)
   const down = from === Position.Bottom && targetPosition === Position.Top && sourceX !== targetX
   const [path, x, y] = getSmoothStepPath({

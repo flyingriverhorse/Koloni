@@ -39,6 +39,7 @@ import {
   abreast,
   bestColumns,
   EDGE,
+  farthest,
   FIT_MAX_ZOOM,
   isWait,
   keepInside,
@@ -48,6 +49,8 @@ import {
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
+import { withPlanMaps } from './planMap'
+import { GoalNode, StepNode } from './PlanNodes'
 import { SharedNode } from './SharedNode'
 import { SAID, SAID_LINES, SaidBox } from './Said'
 import { saidSide } from './saidSide'
@@ -84,6 +87,8 @@ import { answersOf, currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './
 const edgeTypes = { lane: LaneEdge, round: LaneEdge, level: LevelEdge }
 
 const nodeTypes = {
+  step: StepNode,
+  goal: GoalNode,
   request: RequestNode,
   agent: AgentNode,
   discussion: DiscussionNode,
@@ -190,11 +195,11 @@ function atWork(data: object): boolean {
   return status === 'running' || status === 'waiting' || running === true
 }
 
-/** The node of the last answer's Orchestrator, of a request of several answers; null for one of one. */
-function lastOf(state: ConvState, runId: string): string | null {
+/** The node of the last answer's Orchestrator, of a request of several answers or drawn as a map; null for any other. */
+function lastOf(state: ConvState, runId: string, map: boolean): string | null {
   const run = state.runs.find(one => one.id === runId)
   const runs = run ? answersOf(state, run) : []
-  if (runs.length < 2) return null
+  if (runs.length < 2 && !map) return null
   const leads = runs.flatMap(one => state.agents.filter(a => a.run_id === one.id && a.depth === 0))
   return leads.length > 0 ? `agent:${leads[leads.length - 1].id}` : null
 }
@@ -237,8 +242,19 @@ const planLine = (e: GraphEdge): Edge => ({
   style: { stroke: 'var(--border-strong)', strokeWidth: 1.5, strokeDasharray: DASH.plan },
 })
 
-/** A card stands by its agent, and is lit, not selected (K-shared-bagli). */
-const standing = (n: GraphNode) => n.kind === 'shared' && { draggable: false, selectable: false, focusable: false }
+/** A card stands by its agent, and is lit, not selected (K-shared-bagli); a step has a button of its own. */
+const standing = (n: GraphNode) =>
+  n.kind === 'shared'
+    ? { draggable: false, selectable: false, focusable: false }
+    : isStep(n) && { selectable: false, focusable: false }
+/** (shortcut: a step picked opens its agent's window; its own panel is the next slice of the map.) */
+const isStep = (n: GraphNode | undefined) => n?.kind === 'step' || n?.kind === 'goal'
+
+/** The graph with its steps as big as they were measured to be. */
+function measured({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }, sizes: Sizes) {
+  if (!nodes.some(isStep)) return { nodes, edges }
+  return { nodes: nodes.map(n => (isStep(n) && sizes[n.id] ? { ...n, size: sizes[n.id] } : n)), edges }
+}
 
 /** A talk line's two ends, in one order: who talked with whom, whichever spoke first. */
 const pairOf = (e: GraphEdge) => [e.source, e.target].sort((a, b) => a.localeCompare(b)).join('|')
@@ -288,27 +304,33 @@ const edgeLabel = (e: GraphEdge): string | undefined =>
 
 /** How thick a line is: lit, at work or talk or to a card, waiting, or any other. */
 const edgeWidth = (e: GraphEdge, lit: GraphEdge[] | null, talking: boolean): number =>
-  lit?.includes(e) ? 3 : e.active || talking || e.shared ? 2 : e.waits ? 1 : 1.5
+  lit?.includes(e) ? 3 : e.active || talking || e.shared || e.step ? 2 : e.waits ? 1 : 1.5
 
 /** How a line is dashed, by what it is (`DASH`); undefined, a solid line. */
-const edgeDash = (e: GraphEdge, talking: boolean): string | undefined =>
-  e.shared
-    ? e.shared.dotted
-      ? DASH.shared
+const edgeDash = (e: GraphEdge, talking: boolean, map: boolean): string | undefined =>
+  e.step
+    ? e.step === 'waits'
+      ? DASH.step
       : undefined
-    : talking
-      ? DASH.talkLine
-      : e.handed
-        ? DASH.handed
-        : e.findings !== undefined
-          ? DASH.findings
-          : e.waits
-            ? DASH.waits
-            : e.talk
-              ? DASH.talk
-              : e.spawn
-                ? DASH.spawn
-                : undefined
+    : e.shared
+      ? e.shared.dotted
+        ? DASH.shared
+        : undefined
+      : talking
+        ? DASH.talkLine
+        : e.handed
+          ? DASH.handed
+          : e.findings !== undefined
+            ? map
+              ? undefined
+              : DASH.findings
+            : e.waits
+              ? DASH.waits
+              : e.talk
+                ? DASH.talk
+                : e.spawn
+                  ? DASH.spawn
+                  : undefined
 
 /** What lights its lines and the nodes at their ends when picked. */
 const FOCUSED: ReadonlySet<string> = new Set(['agent', 'discussion'])
@@ -407,12 +429,21 @@ export function CanvasView({
   const topic = state?.topics.find(one => one.id === topicId && one.trigger_id === null) ?? null
   // K-ortak-klasor: the shared folder - what of it an old chat's turn wrote is on the cards (K-shared-bagli).
   const outputs = useOutputs(state)
-  const whole = useMemo(() => (state ? deriveGraph(state, outputs) : { nodes: [], edges: [] }), [state, outputs])
+  const whole = useMemo(
+    () => (state ? withPlanMaps(state, deriveGraph(state, outputs)) : { nodes: [], edges: [] }),
+    [state, outputs],
+  )
   const own = useMemo(() => oneTurn(whole, current), [whole, current])
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
   const [folds, setFolds] = useState<Folds>(() => (conversationId ? readFolds(conversationId) : {}))
   // The turn as it is drawn.
-  const graph = useMemo(() => foldGraph(own, folds), [own, folds])
+  const folded = useMemo(() => foldGraph(own, folds), [own, folds])
+  // What React Flow measured each node to be. The nodes are rebuilt from the records on
+  // every render, and a node handed back without its size is hidden until measured again.
+  const [sizes, setSizes] = useState<Sizes>({})
+  const graph = useMemo(() => measured(folded, sizes), [folded, sizes])
+  // The request's steps are drawn as a map (planMap.ts).
+  const map = graph.nodes.some(isStep)
   const { direction, down, turn } = useDirection()
   // Going down, how many agents stand side by side: what the canvas's width has room for (`recount`).
   const [columns, setColumns] = useState(5)
@@ -468,9 +499,6 @@ export function CanvasView({
       }),
     ),
   )
-  // What React Flow measured each node to be. The nodes are rebuilt from the records on
-  // every render, and a node handed back without its size is hidden until measured again.
-  const [sizes, setSizes] = useState<Sizes>({})
   const flow = useRef<ReactFlowInstance | null>(null)
   const userMoved = useRef(false)
   const container = useRef<HTMLDivElement>(null)
@@ -485,7 +513,7 @@ export function CanvasView({
   // for a request of one, always drawn whole.
   const lastAnswer = useRef<string | null>(null)
   useEffect(() => {
-    lastAnswer.current = state && current ? lastOf(state, current) : null
+    lastAnswer.current = state && current ? lastOf(state, current, map) : null
   })
   // The user asked for all of it (Fit View): new work does not take that view from them.
   const wantsAll = useRef(false)
@@ -538,10 +566,13 @@ export function CanvasView({
   }, [graph, down, recount])
   // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
+  // How far a map's lines run right of its boxes, and under them.
+  const far = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const past = graph.edges.filter(e => laid.ways[e.id])
     const left = past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE))
     lines.current = Math.min(0, ...left, leftmost(laid) - EDGE)
+    far.current = map ? farthest(laid) : { x: 0, y: 0 }
   })
   /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
@@ -550,7 +581,8 @@ export function CanvasView({
     const bounds = flow.current?.getNodesBounds(nodes)
     if (!bounds) return null
     const x = Math.min(bounds.x, lines.current)
-    return { ...bounds, x, width: bounds.x + bounds.width - x }
+    const width = Math.max(bounds.x + bounds.width, far.current.x) - x
+    return { x, y: bounds.y, width, height: Math.max(bounds.y + bounds.height, far.current.y) - bounds.y }
   }, [])
 
   /** A view for the box picked: with those beside it as the work goes down (`keepRow`) - in a view of the user's own the
@@ -982,7 +1014,7 @@ export function CanvasView({
       return laid.lines[e.id]
         ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    if (laid.trunks[e.id]) return roundLine(e, { ...data, points: laid.trunks[e.id] })
+    if (laid.trunks[e.id]) return roundLine(e, { ...data, findings: e.findings, map, points: laid.trunks[e.id] })
     if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.messages) return { type: 'lane', data }
@@ -1100,7 +1132,7 @@ export function CanvasView({
           // A hand-off to a sub-agent reads differently from an agent's own output.
           // A member's line to its discussion: a finer, dotted line. An agent that waits for a file another
           // holds: a thin dashed line to that agent, for as long as it waits. To a card: an agent's dotted.
-          strokeDasharray: edgeDash(e, talking),
+          strokeDasharray: edgeDash(e, talking, map),
         },
       }
     })
@@ -1233,6 +1265,7 @@ export function CanvasView({
                 const source = graph.nodes.find(n => n.id === node.id)
                 // (A card lights the two: K-shared-bagli.)
                 if (source?.kind === 'shared') return setLight({ id: node.id, under: selectedNow.current })
+                if (isStep(source)) return
                 setTalk(null)
                 setLight(null)
                 // A closed box with something waiting for the user inside opens at one click.

@@ -1,14 +1,22 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Agent, Run, ToolCall } from '../api/types'
 import { answersOf, atWorkIn, headsOf } from '../canvas/turns'
-import { TERMINAL, type ConvState, type PlanRow as Step } from '../state/applyEvent'
+import { TERMINAL, type ConvState, type PlanPoint, type PlanRow as Step } from '../state/applyEvent'
 
 /**
  * A request's list of steps, as the Orchestrator showed it last in any of its answers. `working` while an answer or an
  * agent of it is at work or waits for the user, `stopped` where its last answer failed or was stopped with steps left,
- * else `over`. `turns`: somebody is at work right now - not only waited for.
+ * else `over`. `turns`: somebody is at work right now - not only waited for. `points`: when it is done. `calls`: every
+ * list of the request, oldest first, the last one this.
  */
-export type StepList = { steps: Step[]; look: 'working' | 'stopped' | 'over'; turns: boolean; runIds: string[] }
+export type StepList = {
+  steps: Step[]
+  points: PlanPoint[]
+  look: 'working' | 'stopped' | 'over'
+  turns: boolean
+  runIds: string[]
+  calls: ToolCall[]
+}
 
 export const doneOf = (steps: Step[]) => steps.filter(step => step.status === 'completed').length
 /** The steps still part of the job: those left out are shown, and counted nowhere. */
@@ -18,12 +26,12 @@ export const standing = (steps: Step[]) => steps.filter(step => step.status !== 
 const showsSteps = (call: ToolCall) =>
   call.name === 'update_plan' && ['pending', 'running', 'succeeded'].includes(call.status)
 
-/** The steps a call holds, as KOLONİ kept them (`plan_list.py`: masked, cut). A list of one step is none. */
-function stepsOf(call: ToolCall | undefined): Step[] | null {
+/** What a call shows, as KOLONİ kept it (`plan_list.py`: masked, cut). A list of one step is none. */
+export function shownBy(call: ToolCall | undefined): Pick<StepList, 'steps' | 'points'> | null {
   if (!call) return null
   try {
-    const { steps } = JSON.parse(call.arguments) as { steps: Step[] }
-    return steps.length > 1 ? steps : null
+    const { steps, done_when: points = [] } = JSON.parse(call.arguments) as { steps: Step[]; done_when?: PlanPoint[] }
+    return steps.length > 1 ? { steps, points } : null
   } catch {
     return null
   }
@@ -63,8 +71,14 @@ function listsOf(state: ConvState): Lists {
       .flatMap(one =>
         shows.filter(call => call.run_id === one.id && call.status === 'succeeded').sort((a, b) => a.seq - b.seq),
       )
-    const steps = stepsOf(mine.at(-1)) // (the newest, where it is of one step too: K66)
-    if (steps) lists.set(mine[0].id, { steps, runIds: answers.map(one => one.id), ...lookOf(state, steps, answers) })
+    const last = shownBy(mine.at(-1)) // (the newest, where it is of one step too: K66)
+    if (last)
+      lists.set(mine[0].id, {
+        ...last,
+        runIds: answers.map(one => one.id),
+        calls: mine,
+        ...lookOf(state, last.steps, answers),
+      })
   }
   const hidden = new Set(shows.map(call => call.id).filter(id => !lists.has(id)))
   return { calls: state.toolCalls.filter(call => !hidden.has(call.id)), lists }

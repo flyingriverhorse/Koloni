@@ -1,0 +1,278 @@
+import type { GraphEdge, GraphNode } from './deriveGraph'
+import type { Direction, Layout } from './layout'
+import type { GoalData, StepData } from './planMap'
+
+/**
+ * Where a map of steps (planMap.ts) stands: the Orchestrator over the middle of it, your message on its one side and what no
+ * step has on its other, the steps in their rows, and under them when it is done. Every line runs square through the gaps
+ * between the boxes. Reckoned the way the work goes (`main`) and across it (`cross`), so that to the right is the same map
+ * lying down.
+ */
+
+export const STEP_W = 230
+export const GOAL_W = 482
+
+/** Between two rows, with room for this many lines side by side; for each more; between two boxes of a row. */
+const ROW = 40
+const RAILS = 2
+const RAIL = 10
+const BESIDE = 36
+/** How far a line going back runs outside the boxes. */
+const OUT = 24
+
+interface Point {
+  x: number
+  y: number
+}
+interface Size {
+  width: number
+  height: number
+}
+/** A box, reckoned along the work and across it: from its corner. */
+interface Box {
+  id: string
+  main: number
+  cross: number
+  long: number
+  wide: number
+}
+/** A corner of a line: along the work, and across it. */
+type Corner = [main: number, cross: number]
+
+export const isMap = (nodes: GraphNode[]) => nodes.some(node => node.kind === 'step')
+
+/** How big the box of a step, or of when it is done, is: as measured (`size`), before that by its words. */
+export function mapSize(node: GraphNode): Size {
+  if (node.size) return node.size
+  if (node.kind === 'goal') {
+    return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
+  }
+  const { name, agent, line, tries, more } = node.data as StepData
+  const lines = (text: string, most: number) => Math.min(2, Math.ceil(text.length / most))
+  const rows = tries.length + (more ? 1 : 0) + (agent && !tries.length ? 1 : 0)
+  return { width: STEP_W, height: 20 + lines(name, 26) * 19 + rows * 20 + lines(line, 32) * 18 + 6 }
+}
+
+/** `all` in rows of at most `most`, as even as they come. */
+function broken<T>(all: T[], most: number): T[][] {
+  const per = Math.ceil(all.length / Math.ceil(all.length / most))
+  return Array.from({ length: Math.ceil(all.length / per) }, (_, i) => all.slice(i * per, (i + 1) * per))
+}
+
+/** `sizeOf`: how big any box is; one of files has put what it holds into `sizes` and `positions` by then. */
+export function planLayout(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  direction: Direction,
+  columns: number,
+  { sizeOf, positions, sizes }: Pick<Layout, 'positions' | 'sizes'> & { sizeOf: (node: GraphNode) => Size },
+): Layout {
+  const down = direction === 'down'
+  const boxOf = (node: GraphNode): Box => {
+    const { width, height } = sizeOf(node)
+    return { id: node.id, main: 0, cross: 0, long: down ? height : width, wide: down ? width : height }
+  }
+  const of = (...kinds: GraphNode['kind'][]) =>
+    nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
+  const lead = nodes.find(node => node.kind === 'agent')!
+  const top = boxOf(lead)
+  const rows = [[top], ...rowsOf(nodes, edges, down ? columns : Infinity, boxOf), of('goal')].filter(row => row.length)
+  rows.forEach(centre)
+  const inGap = railsOf(rows, edges)
+  // The message, with its files, before the Orchestrator; behind it what no step has.
+  const before = of('request', 'attachment', 'files')
+  const behind = nodes.filter(node => node !== lead && ['agent', 'discussion'].includes(node.kind)).map(boxOf)
+  const wide = Math.max(0, ...before.map(box => box.wide))
+  stack(before, top.cross - BESIDE - wide)
+  stack(behind, top.cross + top.wide + BESIDE)
+  let main = 0
+  rows.forEach((row, i) => {
+    for (const box of row) box.main = main
+    const long = Math.max(...row.map(box => box.long), ...(i ? [] : [...before, ...behind].map(b => b.main + b.long)))
+    main += long + gapOf(inGap[i])
+  })
+  const all = [...rows.flat(), ...before, ...behind]
+  const at = new Map(all.map(box => [box.id, box]))
+  const start = Math.min(...all.map(box => box.cross))
+  const point = ([along, across]: Corner): Point =>
+    down ? { x: across - start, y: along } : { x: along, y: across - start }
+  const trunks: Layout['trunks'] = {}
+  for (const edge of edges) {
+    const [from, to] = [at.get(edge.source), at.get(edge.target)]
+    if (!from || !to) continue
+    const way =
+      edge.findings !== undefined
+        ? wayBack(rows, from, to)
+        : edge.step
+          ? wayOn(rows, inGap, from, to)
+          : across(from, to)
+    trunks[edge.id] = way.map(point)
+  }
+  return {
+    positions: { ...positions, ...Object.fromEntries(all.map(box => [box.id, point([box.main, box.cross])])) },
+    sizes,
+    lines: {},
+    ways: {},
+    groups: [],
+    trunks,
+  }
+}
+
+/** The steps' rows, each broken where more would stand side by side than have room, and in the order of what they wait for. */
+function rowsOf(nodes: GraphNode[], edges: GraphEdge[], most: number, boxOf: (node: GraphNode) => Box): Box[][] {
+  const steps = nodes.filter(node => node.kind === 'step')
+  const rowOf = (node: GraphNode) => (node.data as StepData).row
+  const place = new Map<string, number>()
+  const rows: Box[][] = []
+  for (const row of [...new Set(steps.map(rowOf))].sort((a, b) => a - b)) {
+    const under = (node: GraphNode) => {
+      const over = edges.filter(e => e.step && e.target === node.id).flatMap(e => place.get(e.source) ?? [])
+      return over.length ? over.reduce((sum, at) => sum + at, 0) / over.length : 0
+    }
+    const here = steps.filter(node => rowOf(node) === row).sort((a, b) => under(a) - under(b))
+    // (From the middle, as they are drawn.)
+    here.forEach((node, i) => place.set(node.id, i - (here.length - 1) / 2))
+    rows.push(...broken(here.map(boxOf), most))
+  }
+  return rows
+}
+
+function centre(row: Box[]) {
+  let cross = -(row.reduce((sum, box) => sum + box.wide + BESIDE, -BESIDE) / 2)
+  for (const box of row) {
+    box.cross = cross
+    cross += box.wide + BESIDE
+  }
+}
+
+/** One after the other along the work, from the Orchestrator's own place. */
+function stack(boxes: Box[], cross: number) {
+  let main = 0
+  for (const box of boxes) {
+    Object.assign(box, { main, cross })
+    main += box.long + 14
+  }
+}
+
+const middle = (box: Box) => box.cross + box.wide / 2
+const rowWith = (rows: Box[][], box: Box) => rows.findIndex(row => row.includes(box))
+
+/** Of each gap - under the row of that number - the boxes lines in it lead to: each its own rail, so that two lines that
+ *  lead to different steps never run on each other. */
+function railsOf(rows: Box[][], edges: GraphEdge[]): string[][] {
+  const rails: string[][] = rows.map(() => [])
+  const boxes = new Map(rows.flat().map(box => [box.id, box]))
+  for (const edge of edges.filter(one => one.step)) {
+    const [from, to] = [boxes.get(edge.source), boxes.get(edge.target)]
+    if (!from || !to) continue
+    const [a, b] = [rowWith(rows, from), rowWith(rows, to) - 1]
+    if (a === b && middle(from) === middle(to)) continue
+    for (const gap of new Set([a, b])) if (!rails[gap].includes(to.id)) rails[gap].push(to.id)
+  }
+  return rails
+}
+
+const gapOf = (rails: string[]) => ROW + Math.max(0, rails.length - RAILS) * RAIL
+
+/** A line from a box to one in a later row: out of its foot, along the gap under it, past the rows between where none of
+ *  their boxes stands, along the gap over the other and in at its top. */
+function wayOn(rows: Box[][], inGap: string[][], from: Box, to: Box): Corner[] {
+  const [a, b] = [rowWith(rows, from), rowWith(rows, to)]
+  const [out, into] = [middle(from), middle(to)]
+  const rail = (gap: number) => {
+    const at = inGap[gap].indexOf(to.id) + 1
+    const foot = rows[gap + 1][0].main - gapOf(inGap[gap])
+    return foot + (gapOf(inGap[gap]) * (at || 1)) / (inGap[gap].length + 1)
+  }
+  const past = rows.slice(a + 1, b).flat()
+  const lane = laneBy(past, out, into)
+  const corners: Corner[] = [
+    [from.main + from.long, out],
+    [rail(a), out],
+    [rail(a), lane],
+    [rail(b - 1), lane],
+    [rail(b - 1), into],
+    [to.main, into],
+  ]
+  return straightened(corners)
+}
+
+/** Where a line goes past these boxes: straight on, or straight down to where it leads, else in the nearest gap. */
+function laneBy(past: Box[], out: number, into: number): number {
+  const room = 8
+  const free = (cross: number) => past.every(box => cross < box.cross - room || cross > box.cross + box.wide + room)
+  if (!past.length || free(into)) return into
+  if (free(out)) return out
+  const beside = past.flatMap(box => [box.cross - BESIDE / 2, box.cross + box.wide + BESIDE / 2]).filter(free)
+  const far = (cross: number) => Math.abs(cross - out) + Math.abs(cross - into)
+  return beside.reduce((best, one) => (far(one) < far(best) ? one : best))
+}
+
+/** Back to an earlier step, round the outside of all that stands between. */
+function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
+  const [a, b] = [rowWith(rows, from), rowWith(rows, to)]
+  const between = rows.slice(Math.min(a, b), Math.max(a, b) + 1).flat()
+  const lane = Math.max(...between.map(box => box.cross + box.wide)) + OUT
+  /** Out of a box's side to the lane: over the row it stands in where another stands beside it there. */
+  const side = (box: Box, row: number): Corner[] => {
+    const [end, at] = [box.cross + box.wide, box.main + box.long / 2]
+    if (!rows[row].some(other => other.cross > box.cross))
+      return [
+        [at, end],
+        [at, lane],
+      ]
+    return [
+      [at, end],
+      [at, end + BESIDE / 2],
+      [box.main - 8, end + BESIDE / 2],
+      [box.main - 8, lane],
+    ]
+  }
+  return straightened([...side(from, a), ...side(to, b).reverse()])
+}
+
+/** Between two that stand beside each other: out of the one's side, into the other's. */
+function across(from: Box, to: Box): Corner[] {
+  const [a, b] = from.cross < to.cross ? [from, to] : [to, from]
+  const half = (a.cross + a.wide + b.cross) / 2
+  const at = (box: Box) => box.main + box.long / 2
+  const corners = straightened([
+    [at(a), a.cross + a.wide],
+    [at(a), half],
+    [at(b), half],
+    [at(b), b.cross],
+  ])
+  return a === from ? corners : corners.reverse()
+}
+
+/** Without the corners at which it does not turn. */
+function straightened(corners: Corner[]): Corner[] {
+  const apart = corners.filter(([m, c], i) => !i || m !== corners[i - 1][0] || c !== corners[i - 1][1])
+  return apart.filter(([m, c], i) => {
+    const [before, after] = [apart[i - 1], apart[i + 1]]
+    if (!before || !after) return true
+    return !(before[0] === m && m === after[0]) && !(before[1] === c && c === after[1])
+  })
+}
+
+/** A line with an end the user dragged elsewhere: from the one's foot to the other's top, turning half way. */
+export function draggedLine(edge: GraphEdge, from: Point & Size, to: Point & Size, down: boolean): Point[] {
+  const box = (one: Point & Size): Box =>
+    down
+      ? { id: '', main: one.y, cross: one.x, long: one.height, wide: one.width }
+      : { id: '', main: one.x, cross: one.y, long: one.width, wide: one.height }
+  const [a, b] = [box(from), box(to)]
+  const half = (a.main + a.long + b.main) / 2
+  const corners =
+    edge.findings !== undefined
+      ? wayBack([[a], [b]], a, b)
+      : edge.step
+        ? straightened([
+            [a.main + a.long, middle(a)],
+            [half, middle(a)],
+            [half, middle(b)],
+            [b.main, middle(b)],
+          ])
+        : across(a, b)
+  return corners.map(([main, cross]) => (down ? { x: cross, y: main } : { x: main, y: cross }))
+}

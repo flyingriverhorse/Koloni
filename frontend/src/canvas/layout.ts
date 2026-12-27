@@ -1,4 +1,5 @@
 import type { AgentData, GraphEdge, GraphNode } from './deriveGraph'
+import { draggedLine, isMap, mapSize, planLayout } from './planLayout'
 import type { SharedData } from './sharedColumn'
 
 /** How the lines that are not plain are dashed: on the canvas, and in its legend. */
@@ -11,6 +12,7 @@ export const DASH = {
   talkLine: '1 5',
   shared: '2 3',
   plan: '4 4',
+  step: '5 5',
 }
 
 export const NODE_W = 220
@@ -409,6 +411,12 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
     return size
   }
 
+  // (One turn's at a time, as the canvas draws it.)
+  if (isMap(nodes)) {
+    const size = (node: GraphNode) => (node.kind === 'agent' ? box(node) : sizeOf(node, box))
+    return planLayout(nodes, edges, direction, columns, { sizeOf: size, positions, sizes })
+  }
+
   let top = 0
   for (const runId of new Set(nodes.map(n => n.runId))) {
     const own = nodes.filter(n => n.runId === runId)
@@ -509,6 +517,9 @@ export const EDGE = 8
 export const FIT_MAX_ZOOM = 1.25
 /** The least a picture is drawn at by itself where that brings all its width in: under it names cannot be read. */
 export const LEAST_ZOOM = 0.55
+/** The least a box's words are read at: a request of several answers, or a map of steps, is not drawn smaller by itself
+ *  (viewport.ts `newestEnd`). */
+export const READ_ZOOM = 0.7
 /** How far the room may change before the rows do. */
 const STEADY = 24
 
@@ -525,6 +536,8 @@ export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, 
     const wide = (columns: number) => (width - 2 * EDGE) / pictures[columns - 1].width
     const zoom = (columns: number) =>
       Math.min(wide(columns), (room.height - 2 * EDGE) / pictures[columns - 1].height, FIT_MAX_ZOOM)
+    const readAt = (least: number) => [5, 4, 3, 2].find(columns => wide(columns) >= least)
+    if (isMap(nodes)) return readAt(READ_ZOOM) ?? readAt(LEAST_ZOOM) ?? 1
     // (With their cards under them if need be.)
     const oneRow = [PER_ROW, PER_ROW - 1].find(columns => !pictures[columns - 1].groups && wide(columns) >= LEAST_ZOOM)
     if (oneRow) return oneRow
@@ -538,6 +551,12 @@ export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, 
 /** How far left the lines beside the rows go. */
 export const leftmost = ({ ways, trunks }: Pick<Layout, 'ways' | 'trunks'>) =>
   Math.min(...Object.values(ways).map(way => way.x), ...Object.values(trunks).flatMap(line => line.map(p => p.x)))
+/** How far right of the boxes, and under them, a line that goes back to an earlier step runs, with what it says. */
+export const farthest = ({ trunks }: Pick<Layout, 'trunks'>): Point => {
+  const corners = Object.values(trunks).flat()
+  return { x: Math.max(...corners.map(p => p.x)) + SAID / 2, y: Math.max(...corners.map(p => p.y)) }
+}
+const SAID = 72
 
 /** How much of the canvas a layout takes, the lines beside its rows with it. */
 function reachOf(nodes: GraphNode[], { positions, sizes, ways, trunks }: Layout): Size {
@@ -546,9 +565,10 @@ function reachOf(nodes: GraphNode[], { positions, sizes, ways, trunks }: Layout)
     .map(n => ({ ...positions[n.id], ...(sizes[n.id] ?? sizeOf(n, () => NODE)) }))
   const left = Math.min(...boxes.map(b => b.x), leftmost({ ways, trunks }) - EDGE)
   const top = Math.min(...boxes.map(b => b.y))
+  const far = isMap(nodes) ? farthest({ trunks }) : { x: -Infinity, y: -Infinity }
   return {
-    width: Math.max(...boxes.map(b => b.x + b.width)) - left,
-    height: Math.max(...boxes.map(b => b.y + b.height)) - top,
+    width: Math.max(far.x, ...boxes.map(b => b.x + b.width)) - left,
+    height: Math.max(far.y, ...boxes.map(b => b.y + b.height)) - top,
   }
 }
 
@@ -1008,9 +1028,12 @@ const messageOf = (nodes: GraphNode[], file: GraphNode) =>
     ? nodes.find(one => one.kind === 'request' && one.runId === file.runId && one.into === file.into)
     : undefined
 
-/** How big a message, its plan, one of its files or their box is. */
-const sizeOf = (node: GraphNode, box: (group: GraphNode) => Size): Size =>
-  node.kind === 'files' ? box(node) : node.kind === 'attachment' ? { width: NODE_W, height: FILE_H } : NODE
+/** How big a message, its plan, one of its files or their box, or a step is. */
+function sizeOf(node: GraphNode, box: (group: GraphNode) => Size): Size {
+  if (node.kind === 'files') return box(node)
+  if (node.kind === 'step' || node.kind === 'goal') return mapSize(node)
+  return node.kind === 'attachment' ? { width: NODE_W, height: FILE_H } : NODE
+}
 
 const overlaps = (a: Point & Size, b: Point & Size) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
@@ -1103,8 +1126,10 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
     lines[id] = { x1: line.x1 + from.x, y1: line.y1 + from.y, x2: line.x2 + to.x, y2: line.y2 + to.y }
   }
   const stands = (id: string) => Math.hypot(wentBy(id).x, wentBy(id).y) < PUT
-  const round = edges.filter(e => auto.ways[e.id] && stands(e.source) && stands(e.target))
   const drawn = { ...positions, ...put, ...Object.fromEntries(placed) }
+  if (isMap(nodes))
+    return { ...auto, positions: drawn, trunks: mapLines(nodes, edges, { ...auto, positions: drawn }, stands) }
+  const round = edges.filter(e => auto.ways[e.id] && stands(e.source) && stands(e.target))
   return {
     positions: drawn,
     sizes,
@@ -1113,6 +1138,28 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
     trunks: trunksOf(nodes, edges, { positions: drawn, sizes, groups: auto.groups }),
     ways: Object.fromEntries(round.map(e => [e.id, auto.ways[e.id]])),
   }
+}
+
+/** A map's lines: as laid out where both ends stand there still, else from box to box. */
+function mapLines(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  { positions, sizes, trunks }: Layout,
+  stands: (id: string) => boolean,
+): Layout['trunks'] {
+  const byId = new Map(nodes.map(node => [node.id, node]))
+  const rect = (id: string) => ({ ...positions[id], ...(sizes[id] ?? sizeOf(byId.get(id)!, () => NODE)) })
+  // (Which way the work goes: from the Orchestrator's foot, or its side.)
+  const first = edges.find(e => e.step && trunks[e.id])
+  const down = !first || trunks[first.id][0].x === trunks[first.id][1].x
+  return Object.fromEntries(
+    edges
+      .filter(e => trunks[e.id])
+      .map(e => [
+        e.id,
+        stands(e.source) && stands(e.target) ? trunks[e.id] : draggedLine(e, rect(e.source), rect(e.target), down),
+      ]),
+  )
 }
 
 /** A place inside a box of this size for a node of that size: the nearest to where it was. */
