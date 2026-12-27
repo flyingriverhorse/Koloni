@@ -353,12 +353,11 @@ async def test_a_reading_restored_from_before_a_restart_is_not_read_again_within
     assert asked == []
 
 
-async def test_only_agy_and_a_signed_in_copilot_are_read_in_the_background(monkeypatch):
+async def test_neither_codex_nor_a_copilot_on_a_server_is_read_in_the_background(monkeypatch):
     asked = stand_ins(monkeypatch, [])
     limits = Limits()
     for one in (
         Provider(id="c", name="Codex", kind="codex_cli"),
-        Provider(id="k", name="Claude Code", kind="claude_cli"),
         Provider(
             id="s", name="Copilot local", kind="copilot_cli", base_url="http://127.0.0.1:8080/v1"
         ),

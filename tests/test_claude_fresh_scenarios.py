@@ -7,7 +7,8 @@ other sessions are not in it. "Let's add a Read now, or is there something to au
 
 Contract:
 - Read now: `POST /api/providers/{id}/limits/check` (the app's own page only, as for Codex) on a
-  Claude Code provider runs ONE short Claude Code turn through `app.limits.claude_turn(executable,
+  Claude Code provider that does not say it without a model turn (`app.llm.claude_usage`, 0.2.3:
+  test_claude_usage.py; here it never does) runs, with `short_run`, ONE short Claude Code turn through `app.limits.claude_turn(executable,
   timeout)` - the cheapest model, no tools, a one-word answer - which returns the `rate_limit_info`
   of the turn's last `rate_limit_event` (or raises ModelUnavailable / TimeoutError). Its reading has
   `source` "a short run to read it". A failure keeps the last reading and says why (`failed`), as
@@ -91,7 +92,7 @@ def test_read_now_runs_one_short_turn_and_its_reading_says_so(claude):
     answer_with(info(0.93))
     cc = provider(client, "claude_cli", "Claude Code")
     assert client.get(f"/api/providers/{cc}/limits").json().get("unknown") and asked == []
-    told = client.post(f"/api/providers/{cc}/limits/check").json()
+    told = client.post(f"/api/providers/{cc}/limits/check?short_run=true").json()
     assert asked == [None]
     assert told["source"] == "a short run to read it" and told["read_at"]
     week = next(w for w in told["windows"] if w["name"] == "seven_day")
@@ -115,9 +116,9 @@ def test_a_read_now_that_fails_keeps_the_last_reading_and_says_why(claude, given
     client, answer_with, _asked = claude
     cc = provider(client, "claude_cli", "Claude Code")
     answer_with(info(0.5))
-    first = client.post(f"/api/providers/{cc}/limits/check").json()
+    first = client.post(f"/api/providers/{cc}/limits/check?short_run=true").json()
     answer_with(given)
-    told = client.post(f"/api/providers/{cc}/limits/check").json()
+    told = client.post(f"/api/providers/{cc}/limits/check?short_run=true").json()
     assert told["failed"] and told["windows"] == first["windows"]
 
 
@@ -130,7 +131,7 @@ def test_a_read_now_that_says_nothing_new_is_still_read_now(claude):
     client.post(SESSION, json=both, headers={"Origin": ""})
     before = client.get(f"/api/providers/{cc}/limits").json()["read_at"]
     answer_with({**info(week["used_percentage"] / 100), "resetsAt": week["resets_at"]})
-    told = client.post(f"/api/providers/{cc}/limits/check").json()
+    told = client.post(f"/api/providers/{cc}/limits/check?short_run=true").json()
     assert told["source"] == "a short run to read it"
     # the window it named is read now; the one it did not keeps when it was read
     by_name = {w["name"]: w for w in told["windows"]}

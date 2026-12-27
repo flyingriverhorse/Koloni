@@ -262,8 +262,8 @@ def registries_and_osv_are_never_reached(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def claude_is_never_run_to_read_its_limits(monkeypatch):
-    """Read now's short Claude Code turn would start the real claude: a test that wants it
-    stands it in. Not a ModelUnavailable, which a Read now would take for a failed reading."""
+    """Claude Code asked for its limits, or Read now's short turn, would start the real claude: a
+    test that wants either stands it in. Not a ModelUnavailable, which a Read now would take for a failed reading."""
     import app.llm.limits
 
     async def refused(executable, timeout, home=None):
@@ -271,11 +271,12 @@ def claude_is_never_run_to_read_its_limits(monkeypatch):
 
     monkeypatch.setattr(app.llm.limits, "claude_turn", refused)
 
-    # Nor the real agy or Copilot, which a look at their limits reads in the background, nor
+    # Nor the real Claude Code, agy or Copilot, which a look at their limits reads in the background, nor
     # Copilot asked whether it is signed in (a provider's check): not known, as unstarted.
-    async def unread(*args):
-        raise ModelUnavailable("a test reached agy's or Copilot's quota without standing it in")
+    async def unread(*args, **more):
+        raise ModelUnavailable("a test reached a CLI's own word on its plan without standing it in")
 
+    monkeypatch.setattr(app.llm.limits, "claude_usage", unread)
     monkeypatch.setattr(app.llm.limits, "agy_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_signed_in", unread)

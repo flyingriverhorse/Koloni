@@ -4305,9 +4305,9 @@ export interface paths {
         /**
          * Get Limits
          * @description What is known of what is left of the provider's plan: what was last read, by Codex,
-         *     Claude Code, the user's own Claude Code session, agy or Copilot. Only agy and Copilot,
-         *     which say it without a model turn, are asked for it - in the background, at most once
-         *     in ten minutes (`Limits.refresh`); this answers at once.
+         *     Claude Code, the user's own Claude Code session, agy or Copilot. Claude Code, agy and Copilot
+         *     are asked for it, with no model turn - in the background, at most once in ten minutes
+         *     (`Limits.refresh`); this answers at once.
          */
         get: operations["get_limits_api_providers__provider_id__limits_get"];
         put?: never;
@@ -4329,9 +4329,10 @@ export interface paths {
         put?: never;
         /**
          * Check Limits
-         * @description The same, read afresh: Codex is asked (no model is called), Claude Code runs one
-         *     short turn. The user's, from the app's own page: a command an agent runs cannot have
-         *     it started. Not one switched off: Claude Code's would be a model turn.
+         * @description The same, read afresh: the CLI is asked, no model is called. With `short_run` (the Models
+         *     page's Read now) a Claude Code that does not answer that runs one short turn on the plan. The
+         *     user's, from the app's own page: a command an agent runs cannot have it started. Not one
+         *     switched off.
          */
         post: operations["check_limits_api_providers__provider_id__limits_check_post"];
         delete?: never;
@@ -19341,7 +19342,9 @@ export interface operations {
     };
     check_limits_api_providers__provider_id__limits_check_post: {
         parameters: {
-            query?: never;
+            query?: {
+                short_run?: boolean;
+            };
             header?: never;
             path: {
                 provider_id: string;

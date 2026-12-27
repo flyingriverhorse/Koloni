@@ -521,7 +521,7 @@ def test_claude_code_turned_away_at_its_limit_is_on_its_agent_and_on_the_usage_p
     assert (
         client.get(f"/api/providers/{claude['id']}/limits")
         .json()["unknown"]
-        .startswith("not run yet")
+        .startswith("not read yet")
     )
     cid, run_id = start(client, project_dir, claude, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=30)
