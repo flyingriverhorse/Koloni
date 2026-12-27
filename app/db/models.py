@@ -23,17 +23,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, object_session
 
+from app.db.clock import later, now
 from app.db.note_marks import NoteMarks
 
 
 def new_id() -> str:
     """A new random id: 32 hex characters."""
     return uuid.uuid4().hex
-
-
-def now() -> datetime:
-    """The current time, in UTC."""
-    return datetime.now(UTC)
 
 
 class UtcDateTime(TypeDecorator):
@@ -1097,6 +1093,9 @@ class Provider(Base):
     # What KOLONİ learned sending a model an attachment: {model: {"image": true,
     # "video": false}} - taken, or refused. Not in `models`: the page saves those rows whole.
     tried_inputs: Mapped[dict | None] = mapped_column(JSON, default=None)
+    # How many tokens a model reads at most, as the user said it - before what is found:
+    # {model: 32768}. Not in `models`: the page saves those rows whole.
+    windows: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copilot on GitHub's plan: what its account offered when last asked (`app.llm.copilot_offers`,
     # `Limits._offered`) - {"models": [...], "tiers": [...]}. None: not asked yet.
     offers: Mapped[dict | None] = mapped_column(JSON, default=None)
@@ -1181,7 +1180,8 @@ class Role(Base):
     # of them; None: the model's own, and no most.
     effort: Mapped[str | None] = mapped_column(String(8), default=None)
     max_effort: Mapped[str | None] = mapped_column(String(8), default=None)
-    # How many tokens its agents' model reads at most, as the user set it; None: as found.
+    # Read by nothing since 0.2.3 (emptied by migration 0254): how much an agent reads is its
+    # model's own (`Provider.windows` where the user said it).
     context_window: Mapped[int | None] = mapped_column(Integer, default=None)
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
@@ -1195,7 +1195,11 @@ class Role(Base):
     # but no agent of KOLONİ's - it stops only with its Lead. Off unless the user turns it on.
     inside_cli: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
+    # Set by itself with each change, and checked by the same UPDATE: a change made over a role that
+    # was changed since it was read is refused whole (StaleDataError, a 409), so none puts back what
+    # another took away.
     updated_at: Mapped[datetime] = mapped_column(default=now)
+    __mapper_args__ = {"version_id_col": updated_at, "version_id_generator": later}
 
     @property
     def knows_shown(self) -> list[dict]:

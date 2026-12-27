@@ -1681,13 +1681,14 @@ export interface paths {
         get?: never;
         /**
          * Use Knowledge
-         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot.
+         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot, 409 where it was
+         *     changed since `updated_at`.
          */
         put: operations["use_knowledge_api_knowledge__knowledge_id__roles__role_id__put"];
         post?: never;
         /**
          * Stop Using
-         * @description Make a role stop using a knowledge.
+         * @description Make a role stop using a knowledge; 409 where it was changed since `updated_at`.
          */
         delete: operations["stop_using_api_knowledge__knowledge_id__roles__role_id__delete"];
         options?: never;
@@ -2296,6 +2297,33 @@ export interface paths {
          *     still as it was put in; else 409, naming the one that is not.
          */
         post: operations["undo_api_merges__merge_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Model Windows
+         * @description How many tokens each model reads at most: `context_window` as the catalogue or its
+         *     server says it (asked only where that runs nothing and costs nothing), null where neither does;
+         *     and the user's own number for it (`said_by_you`), which goes before it.
+         */
+        get: operations["model_windows_api_model_windows_get"];
+        /**
+         * Say Window
+         * @description The user's own number for a model, used instead of what is found; null takes it away. For
+         *     every role and chat on that model, from the app's own page.
+         */
+        put: operations["say_window_api_model_windows_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4618,7 +4646,7 @@ export interface paths {
          * Patch Role
          * @description Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
          *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
-         *     refused; 409 for a name already taken.
+         *     refused; 409 for a name already taken, or a role changed since `updated_at`.
          */
         patch: operations["patch_role_api_roles__role_id__patch"];
         trace?: never;
@@ -4695,7 +4723,8 @@ export interface paths {
         /**
          * Reset Role
          * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-         *     limits, MCP server or skill of the user's; 409 for any other role.
+         *     limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+         *     `updated_at`.
          */
         post: operations["reset_role_api_roles__role_id__reset_post"];
         delete?: never;
@@ -9473,6 +9502,31 @@ export interface components {
             /** Unknown Agents */
             unknown_agents: number;
         };
+        /** ModelWindowIn */
+        ModelWindowIn: {
+            /** Context Window */
+            context_window: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /**
+         * ModelWindowOut
+         * @description How many tokens a model reads at most.
+         */
+        ModelWindowOut: {
+            /** Context Window */
+            context_window: number | null;
+            /** Model Id */
+            model_id: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Said By You */
+            said_by_you: number | null;
+            /** Source */
+            source?: string | null;
+        };
         /** ModelsFile */
         ModelsFile: {
             /** Text */
@@ -10529,8 +10583,6 @@ export interface components {
          * @description A new role. `knowledge` is refused: it is kept on the project's Knowledge page.
          */
         RoleIn: {
-            /** Context Window */
-            context_window?: number | null;
             /**
              * Description
              * @default
@@ -10580,6 +10632,8 @@ export interface components {
         };
         /** RoleJobOut */
         RoleJobOut: {
+            /** Chosen */
+            chosen: boolean;
             /** Chosen Why */
             chosen_why: string | null;
             /** Conversation Id */
@@ -10591,8 +10645,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Effort */
+            effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Id */
             id: string;
+            /** Job */
+            job: string | null;
             /** Model Id */
             model_id: string | null;
             /** Provider Name */
@@ -10673,8 +10731,6 @@ export interface components {
         RoleOut: {
             /** Builtin */
             builtin: boolean;
-            /** Context Window */
-            context_window: number | null;
             /**
              * Created At
              * Format: date-time
@@ -10735,8 +10791,6 @@ export interface components {
          * @description Changes to a role; a field left out is kept. `knowledge` is refused.
          */
         RolePatch: {
-            /** Context Window */
-            context_window?: number | null;
             /** Description */
             description?: string | null;
             /** Effort */
@@ -14848,7 +14902,9 @@ export interface operations {
     };
     use_knowledge_api_knowledge__knowledge_id__roles__role_id__put: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 knowledge_id: string;
@@ -14884,7 +14940,9 @@ export interface operations {
     };
     stop_using_api_knowledge__knowledge_id__roles__role_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 knowledge_id: string;
@@ -15803,6 +15861,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MergeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_windows_api_model_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelWindowOut"][];
+                };
+            };
+        };
+    };
+    say_window_api_model_windows_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelWindowIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -19680,7 +19789,9 @@ export interface operations {
     };
     patch_role_api_roles__role_id__patch: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 role_id: string;
@@ -19814,7 +19925,9 @@ export interface operations {
     };
     reset_role_api_roles__role_id__reset_post: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 role_id: string;

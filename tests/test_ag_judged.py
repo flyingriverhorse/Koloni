@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from app.agent import skills_mixin
 from app.agent.browser_mixin import _page_shown
 from app.agent.outside_mixin import (
     MCP_ASK,
@@ -20,7 +21,7 @@ from app.agent.outside_mixin import (
 from app.agent.risk_judge_mixin import JUDGE_OFF
 from app.agent.skills_mixin import SKILL_ORDERS
 from app.db.judge_models import JudgedRead
-from app.db.models import McpServer, Skill
+from app.db.models import McpServer, Skill, new_id
 from app.judge import risk_judge
 from app.nights import decisions
 from app.nights.decisions import ACTION_WHAT, _read_row
@@ -305,6 +306,38 @@ def test_a_skill_an_agent_adds_is_judged_and_its_scripts_ask_until_the_user_lets
     else:
         assert made["status"] == "denied" and kept == []
     assert rows(client)[0][:2] == ("add_skill", "tidy")
+
+
+def test_a_skill_whose_role_is_changed_at_that_moment_is_kept_and_said_not_to_be_given(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    monkeypatch,
+):
+    folder = skill_folder(tmp_path)
+    make, _held = judged(judging, [said("fine", "The user named this folder.")])
+    client, _ = make(
+        [step(call("add_skill", {"folder": str(folder), "roles": ["Coder"]})), text("done")]
+    )
+    real = skills_mixin.find_role
+
+    def changed_meanwhile(session, name):
+        role = real(session, name)
+        with client.app.state.session_factory() as page:
+            real(page, name).description = new_id()
+            page.commit()
+        return role
+
+    monkeypatch.setattr(skills_mixin, "find_role", changed_meanwhile)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    (made,) = [t for t in snap["tool_calls"] if t["name"] == "add_skill"]
+    assert snap["runs"][-1]["status"] == "completed" and made["status"] == "failed", made
+    assert '"tidy" is added, but it was not given to Coder' in made["result"]
+    with client.app.state.session_factory() as session:
+        assert [s.name for s in session.scalars(select(Skill))] == ["tidy"]
+        assert real(session, "Coder").skills == []
 
 
 @pytest.mark.parametrize("named", ["orchestrator", "Lead"])

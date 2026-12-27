@@ -23,6 +23,7 @@ import './theme/tools.css'
 import './theme/models.css'
 import './theme/work.css'
 import './theme/scm.css'
+import './theme/agents.css'
 import './theme/bar.css'
 import './theme/settings.css'
 

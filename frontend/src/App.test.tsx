@@ -756,7 +756,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
     }
   }
   await visit([
-    ['Agents', 'paged', 'Agents'],
+    ['Agents', 'paged ag-page', 'Agents'],
     ['Models', 'paged mp-page', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
@@ -773,7 +773,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   await act(() => useApp.getState().openConversation('n'))
   const noFolder = (page: string) => `This chat has no folder - give it one to use the ${page}.`
   await visit([
-    ['Agents', 'paged', 'Agents'],
+    ['Agents', 'paged ag-page', 'Agents'],
     ['Models', 'paged mp-page', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],

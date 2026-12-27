@@ -13,7 +13,6 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
   ).toBe(true)
   await openFreshConversation(page)
   const agents = page.getByRole('button', { name: 'Agents', exact: true })
-  const save = page.getByRole('button', { name: 'Save' })
 
   // The user says how strong two models of the default provider are.
   await rail(page, 'Models').click()
@@ -73,7 +72,6 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
   await page.getByRole('radio', { name: 'Strongest' }).check()
   await page.getByRole('radiogroup', { name: 'Who picks it?' }).scrollIntoViewIfNeeded()
   await shot(page, '28a-role-tier')
-  await save.click()
   const reviewer = page.getByRole('complementary', { name: 'Role Reviewer' })
   await expect(reviewer).toContainText('Which modelAlways strongest')
 
@@ -81,9 +79,7 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
   await agents.click()
   await editRole(page, 'Reviewer', 'tiers')
   await page.getByRole('radio', { name: 'Fast' }).check()
-  await save.click()
   await expect(reviewer).toContainText('Which modelAlways fast')
-  await editRole(page, 'Reviewer', 'tiers')
   await page.getByRole('button', { name: 'Reset to default' }).click()
   await expect(page.getByRole('radio', { name: 'Orchestrator', exact: true })).toBeChecked() // as it came (slice 81b)
   await rail(page, 'Models').click()

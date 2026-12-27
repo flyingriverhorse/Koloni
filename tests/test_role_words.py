@@ -129,6 +129,19 @@ def test_a_role_with_no_instructions_sends_what_it_does(make_client, wait_run, p
     assert "You are the Namer sub-agent. Picks short names.\nYour name here is" in told
 
 
+def test_an_empty_orchestrator_is_told_what_it_does_only_where_another_opens_it(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client([spawn("Orchestrator"), text("r"), text("ok")])
+    lead = f"/api/roles/{role_id(client, 'Lead')}"
+    assert client.patch(lead, json={"instructions": ""}).status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    mine, opened = (call[0]["content"] for call in model.calls[:2])
+    assert "You are the Orchestrator" not in mine and "Talks with the user" not in mine
+    assert "You are the Orchestrator sub-agent. Talks with the user" in opened
+
+
 def test_a_cli_in_a_copy_is_sent_what_an_empty_role_does_too(
     native_app,  # noqa: F811
     wait_run,

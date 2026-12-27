@@ -143,7 +143,6 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await expect(page.getByRole('button', { name: /^Debugger/ })).toBeVisible()
   await snap('5-roles')
   await editRole(page, 'Lead', 'tiers')
-  await page.getByText('Safety stops for one agent', { exact: true }).click() // (a closed fold, at the end)
   await page.getByLabel('At most this many tokens').scrollIntoViewIfNeeded()
   await snap('3-agents')
 
@@ -366,18 +365,17 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     await answerAsk(chat)
     await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
-    // 5. A role's card in the library (slice 63b): its name, not cut; its tier rule on its panel (slice 81b).
+    // 5. A role's cell: its name, not cut; its tier rule on its panel (slice 81b).
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     const library = page.getByRole('region', { name: 'Roles', exact: true })
     await library.getByRole('button', { name: /^Reviewer/ }).click()
     await expect(page.getByRole('complementary', { name: 'Role Reviewer' })).toContainText(
       'Which modelAlways strongest',
     )
-    const rows = await library.locator('.lib-card-open').evaluateAll(all =>
-      all.map(row => {
-        const name = row.querySelector('.lib-card-name')!
-        return { whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight }
-      }),
+    const rows = await library.locator('.ag-cell > b').evaluateAll(all =>
+      all.map(name => ({
+        whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight,
+      })),
     )
     expect(rows.length).toBeGreaterThanOrEqual(11)
     expect(rows.filter(row => !row.whole)).toEqual([])
@@ -594,19 +592,19 @@ for (const theme of ['light', 'dark'] as const)
       }
       await page.getByRole('button', { name: 'Agents', exact: true }).click()
       await expect(page.getByRole('button', { name: /^Debugger/ })).toBeVisible()
-      // A role that ran, so its record table (slice 38c) is read too: on the page's History, its jobs listed (0.1.0-ui).
+      await check(page.locator('.ag-page'), 56)
+      // A role that ran, so its record by model is read too: on the page's History, its jobs listed.
       await page.getByRole('tab', { name: 'History' }).click()
-      await page.getByRole('combobox', { name: 'Role' }).selectOption('Reviewer')
-      // Folded, closed (slice 38d): its line says the gist; opened, the table is there.
-      const record = page.getByRole('table', { name: 'Record of the last 30 days' })
-      await expect(record).toBeHidden()
-      await page.locator('.role-record > summary').click()
-      await expect(record).toBeVisible()
-      // (56: 60 until 0.2.1 took the Add a folder tile off every role - its name and its line)
-      await check(page.locator('.agents-page'), 56)
-      // In a window 1024 px wide the table scrolls in a box of its own; the page never scrolls sideways.
+      await page.getByRole('button', { name: /^Reviewer: / }).click()
+      await page
+        .getByRole('complementary', { name: 'A role’s record' })
+        .getByText('Steps, tokens and cost')
+        .first()
+        .click()
+      await check(page.locator('.ag-page'), 30)
+      // In a window 1024 px wide the jobs scroll in a box of their own; the page never scrolls sideways.
       await page.setViewportSize({ width: 1024, height: 900 })
-      expect(await page.locator('.agents-page').evaluate(sideways)).toBe(false)
+      expect(await page.locator('.ag-page').evaluate(sideways)).toBe(false)
       await page.setViewportSize({ width: 1440, height: 900 })
       await rail(page, 'Tools').click()
       await page.getByRole('button', { name: /^many/ }).click()

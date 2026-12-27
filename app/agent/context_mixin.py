@@ -718,9 +718,9 @@ class ContextMixin:
         it. A CLI's Orchestrator only where its next turn starts anew, sent the whole history (none
         kept to go on in: `Agent.compacts_itself` - nor after a turn that failed, which leaves no
         session: `_cli_session`), measured by that history's size - what its CLI reports
-        counts its own instructions, cache and steps. Against its role's window, else the
-        catalogue's for its model (`_catalogued_window`); with neither only Compact now
-        compacts it, or a refusal for its size."""
+        counts its own instructions, cache and steps. Against the window the user said of its
+        model, else the one it said itself, else the catalogue's (`_catalogued_window`); with
+        none only Compact now compacts it, or a refusal for its size."""
         if not _koloni_compacts(ctx.model) or self._living.get(ctx.run_id):
             return None  # (agents of it at work past it hold its places: the next one compacts)
         cli = getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False)
@@ -728,11 +728,11 @@ class ContextMixin:
             lead = session.get_one(Agent, ctx.agent_id)
             if lead.compacts_itself:
                 return None
-            # (A CLI's Orchestrator has its role's window only in its ctx: no step recorded it.)
+            # (The user's word for a CLI's model is only in its ctx: no step recorded it.)
             sent, window = (
                 lead.input_tokens,
-                lead.context_window
-                or ctx.context_window
+                ctx.context_window
+                or lead.context_window
                 or (self._catalogued_window(session, ctx, lead.model_id) if cli else None),
             )
             # What KOLONİ asks a model for a turn counts in what the turn may spend.
@@ -767,9 +767,9 @@ class ContextMixin:
     def _catalogued_window(
         self: "AgentRunner", session: Session, ctx: Ctx, model_id: str | None
     ) -> int | None:
-        """The catalogue's window for the model a CLI's Orchestrator ran on, where its role sets
-        none: Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
-        known - nothing is made up, and it is compacted as before (`_idle_after`).
+        """The catalogue's window for the model a CLI's Orchestrator ran on: Claude Code's, Codex's
+        and Copilot's are in models.dev under their vendors'. None: not known - nothing is made up,
+        and it is compacted as before (`_idle_after`).
         shortcut: none for agy, a CLI on a model server of the user's, or a model the
         CLI names its own way ("claude default"). What Codex says of its window in a turn
         (`modelContextWindow`) is on its agent's record only for a kept turn (`_window_said`, read

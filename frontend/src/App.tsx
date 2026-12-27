@@ -662,11 +662,11 @@ export function App() {
       providers={providers}
       skills={skills}
       onOpenSkills={name => go('tools', name ? `skill:${name}` : 'skills')}
-      onSave={useApp.getState().saveRole}
       onCreate={useApp.getState().createRole}
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
       onPatch={useApp.getState().patchRole}
+      onRead={useApp.getState().readRole}
       categories={categories}
       // (The store's own category methods, by their names.)
       categoryActions={useApp.getState()}
@@ -689,8 +689,10 @@ export function App() {
       onFacts={useApp.getState().modelFacts}
       onRecord={useApp.getState().record}
       onRoleModels={roleModelsNow}
-      onFillAll={useApp.getState().fillAll}
-      onSaveFillAll={useApp.getState().saveFillAll}
+      onWindows={useApp.getState().modelWindows}
+      onSayWindow={useApp.getState().sayModelWindow}
+      onJobs={useApp.getState().roleJobs}
+      onOpenModels={id => go('models', id)}
     />
   )
   const modelsPage = () => (
@@ -741,7 +743,7 @@ export function App() {
       onSave={useApp.getState().saveMcpServer}
       onDelete={useApp.getState().deleteMcpServer}
       onRead={useApp.getState().readMcpServer}
-      onRoleServers={useApp.getState().setRoleServers}
+      onRoleServers={(id, mcp, seen) => useApp.getState().patchDrawnRole(id, { mcp }, seen)}
       builtin={builtinTools}
       onSwitchTool={useApp.getState().switchBuiltinTool}
       onAgents={() => show('agents')}
@@ -753,7 +755,7 @@ export function App() {
         onSkillOn: useApp.getState().setSkillOn,
         onDeleteSkill: useApp.getState().deleteSkill,
         onSkillRecord: useApp.getState().skillRecord,
-        onPatchRole: useApp.getState().patchRole,
+        onPatchRole: useApp.getState().patchDrawnRole,
       }}
     />
   )

@@ -35,6 +35,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -73,6 +74,7 @@ from app.api import (
     mcp_servers,
     memory,
     merges,
+    model_windows,
     models_page,
     models_web,
     own_commands,
@@ -93,7 +95,7 @@ from app.api import (
 )
 from app.api import git as source_control
 from app.api import settings as settings_api  # (`settings` is create_app's)
-from app.api.deps import carries_key, require_own_origin
+from app.api.deps import CHANGED_SINCE, carries_key, require_own_origin
 from app.config import Settings, load_settings
 from app.db.models import Agent, Flag, McpServer, Project, Provider
 from app.db.session import (
@@ -518,6 +520,11 @@ def create_app(
         ]
         return JSONResponse(status_code=422, content={"detail": problems})
 
+    @app.exception_handler(StaleDataError)
+    async def _changed_since(request: Request, exc: StaleDataError) -> JSONResponse:
+        # Two writes of one role at once: the second changed nothing (`Role.updated_at`).
+        return JSONResponse(status_code=409, content={"detail": CHANGED_SINCE})
+
     @app.exception_handler(Exception)
     async def _failed(request: Request, exc: Exception) -> PlainTextResponse:
         # The server's own answer to an error nobody caught goes out around every
@@ -601,6 +608,7 @@ def create_app(
         models_page,
         models_web,
         judge,
+        model_windows,
     ):
         app.include_router(module.router)
     app.include_router(models_page.known)

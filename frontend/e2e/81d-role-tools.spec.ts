@@ -61,25 +61,36 @@ for (const theme of ['light', 'dark'] as const) {
 
     // A click turns it on, saved at once and said; from the keyboard, off again.
     await web.click()
-    await expect(panel.getByRole('status')).toHaveText('Search the web: on, saved.')
+    await expect(panel.getByRole('status')).toContainText('Search the web: on, saved.')
     await expect.poll(async () => (await one(request, 'Coder')).tools).toContain('web_search')
     await expect(web).not.toContainText('asks') // (a search runs unasked at Full auto, 0.2.1)
     await shot(panel, `81d-tools-on-${theme}`)
     await web.focus()
     await page.keyboard.press('Space')
-    await expect(panel.getByRole('status')).toHaveText('Search the web: off, saved.')
+    await expect(panel.getByRole('status')).toContainText('Search the web: off, saved.')
     await expect.poll(async () => (await one(request, 'Coder')).tools).toEqual(coder.tools)
-    await panel.getByRole('button', { name: 'Close the role' }).click()
+    await panel.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(async () => (await one(request, 'Coder')).tools).toContain('web_search')
+    await expect(panel.getByRole('status')).toHaveText('Taken back.')
+    await web.click()
+    await expect.poll(async () => (await one(request, 'Coder')).tools).toEqual(coder.tools)
 
     // Slice 63b: the Translator dragged onto Check's heading is put in it at once, and said; its panel's Category puts it back.
     const library = page.getByRole('region', { name: 'Roles', exact: true })
     const check = library.getByRole('region', { name: 'Check' })
+    // (All in view: a page scrolled between the press and the first move drags the cell that came under the pointer.)
+    await page.setViewportSize({ width: 1440, height: 3000 })
     await library.getByRole('button', { name: /^Translator/ }).dragTo(check.getByRole('heading'))
-    await expect(page.getByText('Translator is in Check now.')).toBeVisible()
+    await expect(page.getByText('Translator is in Check now, saved.')).toBeVisible()
+    const said = page.locator('.ag-moved')
+    expect((await said.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await shot(page, `81d-moved-${theme}`)
+    await page.setViewportSize({ width: 1440, height: 900 })
     await expect(check.getByRole('button', { name: /^Translator/ })).toBeVisible()
     await expect.poll(async () => (await one(request, 'Translator')).kind).toBe('check')
     await check.getByRole('button', { name: /^Translator/ }).click()
     const translator = page.getByRole('complementary', { name: 'Role Translator' })
+    await translator.getByRole('tab', { name: 'Overview' }).click()
     await translator.getByLabel("Translator's category").selectOption({ label: 'Write & keep up' })
     await expect.poll(async () => (await one(request, 'Translator')).kind).toBe('write')
     expect((await library.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
@@ -88,10 +99,10 @@ for (const theme of ['light', 'dark'] as const) {
     // its colour (put away unsaved here).
     await expect(check).toContainText('Roles here report findings')
     await check.getByRole('button', { name: 'Check: more' }).click()
-    await expect(check.getByRole('button', { name: 'Delete — one of KOLONİ’s four: rename it instead' })).toBeDisabled()
+    await expect(check.getByRole('button', { name: 'Delete: one of KOLONİ’s four, rename it instead' })).toBeDisabled()
     await shot(library, `63b-category-menu-${theme}`)
     expect((await library.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
-    await check.getByRole('button', { name: 'Rename…' }).click()
+    await check.getByRole('button', { name: 'Rename or recolour' }).click()
     await expect(check.getByLabel('Category’s name')).toHaveValue('Check')
     await expect(check.getByRole('radio', { name: 'green' })).toBeChecked()
     await shot(library, `63b-category-rename-${theme}`)
@@ -99,3 +110,37 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(check.getByRole('heading')).toContainText('Check')
   })
 }
+
+test('a role open in two windows: what is taken away in one does not come back with a change made in the other', async ({
+  page,
+  context,
+  request,
+}) => {
+  await openFreshConversation(page)
+  const other = await context.newPage()
+  await other.goto('/')
+  const panels = []
+  for (const tab of [page, other]) {
+    await tab.getByRole('button', { name: 'Agents', exact: true }).click()
+    await tab
+      .getByRole('region', { name: 'Roles', exact: true })
+      .getByRole('button', { name: /^Coder/ })
+      .click()
+    const panel = tab.getByRole('complementary', { name: 'Role Coder' })
+    await panel.getByRole('tab', { name: 'Tools' }).click()
+    panels.push(panel)
+  }
+  const [mine, theirs] = panels
+  const { tools } = await one(request, 'Coder')
+  await theirs.getByRole('button', { name: 'Write files' }).click()
+  await expect(theirs.getByRole('status')).toContainText('Write files: off, saved.')
+  await expect(mine.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'true')
+  await mine.getByRole('button', { name: 'Search the web' }).click()
+  await expect(mine.getByRole('status')).toContainText('Search the web: on, saved.')
+  const left = tools.filter(name => name !== 'write_file')
+  expect((await one(request, 'Coder')).tools.toSorted()).toEqual([...left, 'web_search'].toSorted())
+  await expect(mine.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'false')
+  await mine.getByRole('button', { name: 'Undo' }).click()
+  await expect(mine.getByRole('status')).toHaveText('Taken back.')
+  expect((await one(request, 'Coder')).tools.toSorted()).toEqual(left.toSorted())
+})

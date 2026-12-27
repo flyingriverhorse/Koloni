@@ -481,6 +481,13 @@ def is_on(provider: Provider, model: str | None) -> bool:
     )
 
 
+def window_said(provider: Provider, model: str | None) -> int | None:
+    """How many tokens a model of this provider reads at most, as the user said it
+    (`Provider.windows`); None: they did not. Where set it goes
+    before what the model or the catalogue says."""
+    return (provider.windows or {}).get(model or provider.default_model or "")
+
+
 def allowed(provider: Provider, model: str | None, tries: bool = False) -> None:
     """Raise NotListed unless this provider may run with this model.
     `tries`: for the chat's own model, which the user chose - one its CLI refused as not on the

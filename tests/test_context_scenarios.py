@@ -2,7 +2,8 @@
 Written before the code (on top of 59a's `ModelInfo.context_window`).
 
 The user: "local için gerekli sıkıştırma sadece". A model's window is found (llama-server's
-`/props` `n_ctx`) or set in its role by the user. The last step's input tokens are how full it
+`/props` `n_ctx`), else the number the user said of it (since 0.2.3 the
+model's own, no role's). The last step's input tokens are how full it
 is. When a model that does not compact itself (a local / OpenAI-compatible one; not Anthropic's
 API nor a CLI, which do their own) passes 75% of its window, before its next step the older part
 of what it is sent is summarised by the same model: the system text, every message of the user's
@@ -10,7 +11,7 @@ and the last exchange go as they are; the rest becomes one "earlier conversation
 message. The record is not changed. Unknown window: nothing is compacted.
 
 Contract:
-- `RoleOut` / `RolePatch.context_window`: a whole number > 0 or null (null: as found); own page.
+- `PUT /api/model-windows` `context_window`: a whole number, 1,000 to 100,000,000, or null (none said); own page.
 - `AgentOut.context_window` (the window used, or null) and `AgentOut.summarised` (how many
   messages its history has had summarised so far; 0).
 - A client with `compacts_itself = True` is never compacted by KOLONİ.
@@ -22,18 +23,13 @@ import json
 import httpx2
 import pytest
 
-from app.shapes.schemas import RoleOut
+from app.config import load_settings
+from app.llm.model_client import ModelInfo, OpenAICompatClient
+from app.main import create_app
+from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, TestClient
-
-if "context_window" not in RoleOut.model_fields:
-    pytest.skip("slice 59b is not built yet", allow_module_level=True)  # written before the code
-
-from app.config import load_settings  # noqa: E402
-from app.llm.model_client import ModelInfo, OpenAICompatClient  # noqa: E402
-from app.main import create_app  # noqa: E402
-from tests.fakes import ScriptedModel  # noqa: E402
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_spawn import begin, call, role_id, step  # noqa: E402
+from tests.test_chat_flow import text
+from tests.test_spawn import begin, call, say_window, step
 
 ORIGIN = "http://127.0.0.1:8790"
 SUMMARISED = "earlier conversation, summarised"
@@ -112,10 +108,9 @@ def test_with_no_known_window_nothing_is_summarised(windowed, wait_run, project_
     assert snap["agents"][0]["summarised"] == 0 and snap["agents"][0]["context_window"] is None
 
 
-def test_a_window_set_in_the_role_is_used(windowed, wait_run, project_dir):
+def test_a_window_said_of_the_model_is_used(windowed, wait_run, project_dir):
     client, model = windowed([*WORK, text("SUMMARY: x"), text("done")], window=None)
-    lead = f"/api/roles/{role_id(client, 'Lead')}"
-    assert client.patch(lead, json={"context_window": 1000}).json()["context_window"] == 1000
+    say_window(client, 1000)
     _cid, snap = ran(client, wait_run, project_dir)
     assert len(model.calls) == 4 and SUMMARISED in sent(model.calls[3])
     assert snap["agents"][0]["context_window"] == 1000
@@ -130,12 +125,42 @@ def test_a_model_that_compacts_itself_is_left_alone(windowed, wait_run, project_
 
 def test_the_window_is_set_only_from_the_apps_own_page_and_must_make_sense(windowed):
     client, _model = windowed([])
-    lead = f"/api/roles/{role_id(client, 'Lead')}"
+    url, asked = "/api/model-windows", {"model_id": "qwen", "context_window": 1000}
+    asked["provider_id"] = client.get("/api/providers").json()[0]["id"]
+
+    # A number that is known says where it is from; one that is not has no source.
+    deepseek = {
+        "name": "D",
+        "kind": "openai_compat",
+        "base_url": "https://api.deepseek.com",
+        "default_model": "deepseek-v4-pro",
+    }
+    made = client.post("/api/providers", json=deepseek).json()["id"]
+    sources = {row["provider_id"]: row["source"] for row in client.get(url).json()}
+    assert sources == {asked["provider_id"]: None, made: "models.dev"}
+
+    def said():
+        rows = client.get(url).json()
+        return [row["said_by_you"] for row in rows if row["model_id"] == "qwen"]
+
     del client.headers["Origin"]
-    assert client.patch(lead, json={"context_window": 1000}, headers=NO_ORIGIN).status_code == 403
+    assert client.put(url, json=asked, headers=NO_ORIGIN).status_code == 403
     client.headers["Origin"] = ORIGIN
-    assert client.patch(lead, json={"context_window": 0}).status_code == 422
-    assert client.patch(lead, json={"context_window": None}).json()["context_window"] is None
+    for wrong in (0, -5, True, "50", 1.5):
+        assert client.put(url, json={**asked, "context_window": wrong}).status_code == 422
+    for wrong in (0, 1, 999, 100_000_001, 9_999_999_999):  # (no model reads that: said why)
+        refused = client.put(url, json={**asked, "context_window": wrong})
+        assert refused.json()["detail"].endswith("type a number from 1,000 to 100,000,000.")
+    assert client.put(url, json={**asked, "model_id": "two\nlines"}).status_code == 422
+    assert client.put(url, json={**asked, "provider_id": "none"}).status_code == 404
+    assert said() == []
+    assert client.put(url, json=asked).status_code == 204 and said() == [1000]
+    # (Saving the provider's models, which the Models page sends whole, keeps it.)
+    saved = {"models": [{"name": "qwen", "tier": "fast"}]}
+    assert client.patch(f"/api/providers/{asked['provider_id']}", json=saved).status_code == 200
+    assert said() == [1000]
+    assert client.put(url, json={**asked, "context_window": None}).status_code == 204
+    assert said() == [None]
 
 
 @pytest.mark.anyio

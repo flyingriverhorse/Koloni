@@ -1268,8 +1268,9 @@ def _cli_says(provider: Provider, name: str | None, told: dict, said: dict) -> N
     """What a CLI's own list says of a model: its levels, over the catalogue's (never over the
     user's); and its window (Codex's own catalogue) as `own_window`, beside models.dev's, which is
     the vendor API's - a CLI may use less (Codex's catalogue says 272,000 where models.dev says
-    1,050,000 for gpt-6-luna). The Models page shows it first; a role's window card and a run keep
-    `context_window`, which nothing compacts against this one for."""
+    1,050,000 for gpt-6-luna). The Models page shows it first; the Agents page ("How much it reads")
+    and a run keep `context_window`, or the user's own number where they set one: nothing compacts
+    against this one."""
     if said.get("efforts") != "you" and (levels := own_models.levels(provider, name)) is not None:
         told["efforts"], said["efforts"] = levels, own_models.LABELS[provider.kind]
     if (own := own_models.window(provider, name)) is not None:

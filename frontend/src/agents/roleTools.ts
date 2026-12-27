@@ -344,11 +344,3 @@ const ofComputer = ROLE_TOOLS.filter(tool => tool.group === 'Computer')
 /** The groups shown here: Computer's only where KOLONİ can use the computer. */
 export const groupsHere = (tools: BuiltinTool[]) =>
   TOOL_GROUPS.filter(group => group !== 'Computer' || tools.some(tool => tool.name === COMPUTER))
-
-/** New role's "It may" (0.1.0-ui): each pack ticks its tools' tiles, and is ticked while all of them are. */
-export const PACKS: [string, string, string[]][] = [
-  ['Read and search', 'files, folders, images', ['list_dir', 'read_file', 'search', 'view_image']],
-  ['Write code', 'write and edit files', ['write_file', 'edit_file']],
-  ['Run commands', 'tests, builds, git', ['run_command']],
-  ['Use the web', 'search, requests, pages', ['web_search', 'http_request', 'read_page']],
-]

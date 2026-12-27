@@ -1,23 +1,22 @@
 import { expect, test } from './fixtures'
-import { editRole, openFreshConversation, OWN, rail, openAgentFold } from './helpers'
+import { editRole, openFreshConversation, rail, openAgentFold, sayWindow } from './helpers'
 
-test('a window set in the Lead role is used: past three quarters its older part is summarised, said with the summary to read, and the record is whole', async ({
+test('a number the user says for a model that says none is used: past three quarters its older part is summarised, said with the summary to read, and the record is whole', async ({
   page,
   request,
 }) => {
   await openFreshConversation(page)
-  const lead = async () =>
-    (await (await request.get('/api/roles')).json()).find((r: { name: string }) => r.name === 'Lead')
+  await sayWindow(request, null)
 
   // The fake model is no llama-server: its window is not found, and the user sets one.
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await editRole(page, 'Lead', 'tiers')
-  await expect(page.getByText('Found automatically: unknown.')).toBeVisible()
-  await page.getByText('Set by hand').click()
-  await page.getByLabel('Context window').fill('1000')
-  await expect(page.getByText(/Set by you; empty it to use the one found\./)).toBeVisible()
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect.poll(async () => (await lead()).context_window).toBe(1000)
+  const reads = page.getByRole('list', { name: 'How much each model reads, in tokens' })
+  await reads.getByRole('button', { name: /^Not known, set how much/ }).click()
+  await reads.getByLabel(/^At most this many tokens/).fill('1000')
+  await page.keyboard.press('Enter')
+  await expect(reads.getByRole('listitem')).toContainText('set by you')
+  await expect(reads.getByRole('listitem')).toContainText('1,000')
 
   // Its second step sends 800 of 1000: before the third, the older part is summarised.
   await openFreshConversation(page)
@@ -47,5 +46,5 @@ test('a window set in the Lead role is used: past three quarters its older part 
   await expect(steps.getByText(/list_dir/).first()).toBeVisible()
 
   // Put back, so that later runs start from the defaults.
-  expect((await request.post(`/api/roles/${(await lead()).id}/reset`, { headers: OWN })).ok()).toBe(true)
+  await sayWindow(request, null)
 })

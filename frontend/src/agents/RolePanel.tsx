@@ -1,443 +1,582 @@
-import { Check, X } from '@phosphor-icons/react'
-import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, type Ref, useState } from 'react'
 import { errorText } from '../api/client'
-import {
-  type Category,
-  type Colour,
-  type KnowledgeItem,
-  type Provider,
-  type Role,
-  type RoleModel,
-  type Skill,
+import type {
+  Category,
+  Colour,
+  KnowledgeItem,
+  KnowsMode,
+  Provider,
+  Role,
+  RoleJobs,
+  RoleModel,
+  Skill,
 } from '../api/types'
+import type { LoadFacts, Takes } from '../models/levels'
+import type { LoadModels } from '../models/ModelNameInput'
+import { useConfirm } from '../shell/Confirm'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { titleOf } from './agentStatus'
-import { canSwitch, kindColour, mayDo } from './chart'
-import { Avatar, CategoryForm } from './RoleLibrary'
+import { canSwitch, kindColour, kindName } from './chart'
 import { type KnowledgeActions, KnowledgeTab } from './KnowledgeTab'
-import { ModelAnswers } from './ModelCards'
-import { ROLE_TOOLS, type RoleTool, TOOL_GROUPS } from './roleTools'
+import { Lately, useJobs } from './Lately'
+import { ModelCards } from './ModelCards'
+import type { WindowsProps } from './ReadsAnswer'
+import { RoleFace } from './RoleFace'
+import { CategoryForm } from './RoleHive'
+import { ROLE_TOOLS, TOOL_GROUPS } from './roleTools'
+import { backFrom, type RoleChange } from './roleValues'
+import { RoleWords, type Words } from './RoleWords'
+import { type Here, toolsBack } from './sides'
+import { SixSides } from './SixSides'
 import { cannotRun } from './SkillWindow'
+import { ToolTiles } from './ToolTiles'
+import { type PatchRole, type ReadRole, useRoleSaves } from './useRoleSaves'
 
-/** The sections of a role's form (one form, new or edited: decision 5), and the Model part's cards; an Edit link opens it at its own. */
-export type Part = 'what' | 'model' | 'thinking' | 'window' | 'picks' | 'inside' | 'tools' | 'limits'
-export type RoleChange = Partial<
-  Pick<
-    Role,
-    'kind' | 'enabled' | 'tools' | 'mcp' | 'skills' | 'provider_id' | 'model_id' | 'tier' | 'tier_min' | 'tier_max'
-  >
->
+export type { RoleChange } from './roleValues'
 
-// 0.1.0-ui: what its agents did is the Agents page's History tab.
-const TABS = ['Overview', 'Instructions', 'Tools', 'Knowledge'] as const
+const TABS = ['Overview', 'Instructions', 'Tools', 'Knowledge', 'Lately'] as const
 export type PanelTab = (typeof TABS)[number]
-type Tab = PanelTab
 /** The Category list's last line: a new one, made and the role put in it. */
 const NEW_CATEGORY = '+new'
 
-interface Props {
+interface Props extends Omit<WindowsProps, 'atWork'> {
   role: Role
   /** The categories it may be put in (slice 63b), and what makes a new one (answers its key). */
   categories: Category[]
   onNewCategory?: (name: string, colour: Colour) => Promise<string>
-  /** The tab it opens on. */
-  tab?: Tab
-  onPatch: (roleId: string, change: RoleChange) => Promise<void>
+  tab: PanelTab
+  onTab: (tab: PanelTab) => void
+  /** Each answers the role as it is after, and throws ApiError. */
+  onPatch: PatchRole
+  onReset: (roleId: string, seen?: string) => Promise<Role>
+  onRead?: ReadRole
+  onDelete: (roleId: string) => Promise<void>
+  /** A new role that starts as this one. */
+  onCopy: (roleId: string) => void
   /** The Tools page, where a role is given a server: on that server, by its name. */
   onOpenTools?: (server?: string) => void
-  /** KOLONİ's own tools switched off on the Tools page (slice 61): kept by the role, offered to no agent. */
-  off?: string[]
-  /** The groups of tools shown (`groupsHere`). */
-  groups?: readonly string[]
-  /** The MCP servers switched off on the Tools page: said on the role's chip; a skill that asks for one cannot run. */
+  /** The tools switched off on the Tools page (slice 61): kept by the role, offered to no agent; and the groups shown. */
+  here: Here
+  /** The MCP servers switched off there: given to no agent. */
   serversOff?: string[]
-  /** The skills KOLONİ keeps (K-skill-uyum), to say which of the role's can run; the Tools page, where a role is given one: on that skill. */
+  /** The skills KOLONİ keeps, and the Tools page, where a role is given one: on that skill, by its name. */
   skills?: Skill[]
   onOpenSkills?: (skill?: string) => void
-  /** The role's form, opened at this section; `done` once it is saved or put away. */
-  editor: (at: Part, done: () => void) => ReactNode
-  /** Where its agents run now, and what stands in their way there (who uses what). */
+  /** Where its agents run now, and what stands in their way there (who uses what), with the levels that model takes. */
   runs?: RoleModel
-  /** The providers set up: those it may be moved to, by name. */
-  providers?: Provider[]
+  takes?: Takes
+  /** The providers set up, and the Models page on one of them. */
+  providers: Provider[]
+  onOpenModels?: (providerId: string) => void
+  onModels?: LoadModels
+  onFacts?: LoadFacts
+  /** How many of its agents are at work now, and its latest jobs. */
+  working?: number
+  /** The model it last ran on, where that is on record. */
+  lastOn?: string | null
+  onJobs?: (roleId: string) => Promise<RoleJobs>
+  onHistory: () => void
+  onOpenConversation?: (conversationId: string) => void
   /** Its Knowledge tab (K-bilgi): the folder open now, its knowledge, what gives a role one, and the Knowledge page. */
   knowledge?: { projectId: string | null; actions?: KnowledgeActions; items?: KnowledgeItem[]; onOpen?: () => void }
-  onClose: () => void
+  /** Its words typed and not saved (`useRoleDrafts`). */
+  typed: Partial<Words>
+  onType: (next: (was: Partial<Words>) => Partial<Words>) => void
+  /** Back to its cell. */
+  onBack: () => void
   /** Its box, which takes the focus as it opens. */
   panel?: Ref<HTMLElement>
 }
 
-function Row({ label, children, edit }: { label: string; children: ReactNode; edit?: () => void }) {
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+const labels = (names: string[]) => names.map(name => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name)
+/** The tools a change moved that did not name them itself (a reset, a knowledge): never moved unsaid. */
+function toolsMoved(after: Role, before: Role): string {
+  const on = labels(after.tools.filter(name => !before.tools.includes(name)))
+  const off = labels(before.tools.filter(name => !after.tools.includes(name)))
+  return [on.length && ` Tools turned on: ${on.join(', ')}.`, off.length && ` Tools turned off: ${off.join(', ')}.`]
+    .filter(Boolean)
+    .join('')
+}
+
+/** What a change of the model part is called where it is said to be saved. */
+const SAID: [keyof RoleChange, string][] = [
+  ['models', 'Try first'],
+  ['effort', 'How hard it thinks'],
+  ['max_effort', 'How hard it thinks'],
+  ['pick_from', 'Who may move it'],
+  ['inside_cli', 'Runs as'],
+  ['max_tokens', 'Safety stop'],
+]
+const saidOf = (change: RoleChange) => SAID.find(([key]) => key in change)?.[1] ?? 'Which model'
+
+type Saves = ReturnType<typeof useRoleSaves>
+
+/** Its category, or a new one's form in its place. */
+function CategoryRow({
+  saves,
+  categories,
+  onNewCategory,
+}: { saves: Saves } & Pick<Props, 'categories' | 'onNewCategory'>) {
+  const [making, setMaking] = useState(false)
+  const { role } = saves
+  const put = (kind: string) => saves.change({ kind }, `In ${kindName(categories, kind)} now`)
+  if (making)
+    return (
+      <CategoryForm
+        button="Add"
+        onSave={(name, colour) => {
+          setMaking(false)
+          onNewCategory?.(name, colour).then(
+            kind => saves.change({ kind }, `In ${name} now`),
+            err => saves.setError(errorText(err)),
+          )
+        }}
+        onCancel={() => setMaking(false)}
+      />
+    )
   return (
-    <div className="role-kv">
-      <span className="muted">{label}</span>
-      <div>{children}</div>
-      {edit ? (
-        <button type="button" className="link-btn" aria-label={`Edit ${label.toLowerCase()}`} onClick={edit}>
-          Edit
+    <label className="ag-line">
+      <span>Category</span>
+      <select
+        className="input"
+        aria-label={`${titleOf(role.name)}'s category`}
+        value={role.kind}
+        onChange={e => (e.target.value === NEW_CATEGORY ? setMaking(true) : put(e.target.value))}
+      >
+        {/* (A kind no category has is shown as it is, until another is picked.) */}
+        {!categories.some(one => one.key === role.kind) && <option value={role.kind}>{role.kind}</option>}
+        {categories.map(one => (
+          <option key={one.key} value={one.key}>
+            {one.name}
+          </option>
+        ))}
+        {onNewCategory && <option value={NEW_CATEGORY}>New category…</option>}
+      </select>
+    </label>
+  )
+}
+
+/** A copy of it, and what puts KOLONİ's own back as it came or deletes one of yours (asked first: it has no Undo). */
+function RoleButtons({
+  saves,
+  onCopy,
+  onReset,
+  onPatch,
+  onDelete,
+}: { saves: Saves } & Pick<Props, 'onCopy' | 'onReset' | 'onPatch' | 'onDelete'>) {
+  const { role } = saves
+  const confirm = useConfirm()
+  const reset = () =>
+    saves.save(
+      () => ({}),
+      (after, before) => `Back to its default, saved.${toolsMoved(after, before)}`,
+      now => onReset(role.id, now.updated_at),
+      (before, after, now) => onPatch(role.id, backFrom(before, after, now), now.updated_at),
+      // (It may give tools: not over a role the user has not seen as it is now.)
+      () => false,
+    )
+  const remove = () => void onDelete(role.id).catch((err: Error) => saves.setError(err.message))
+  return (
+    <>
+      <div className="ag-buttons">
+        {canSwitch(role) && (
+          <button type="button" className="btn" onClick={() => onCopy(role.id)}>
+            Make a copy
+          </button>
+        )}
+        {role.builtin ? (
+          <button
+            type="button"
+            className="btn"
+            title="Its words, tools and category as it came, with no model, limit, server or skill of yours"
+            onClick={reset}
+          >
+            Reset to default
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() =>
+              confirm.ask(
+                `Delete ${role.name}? This cannot be taken back; what it did stays in History.`,
+                'Delete role',
+                remove,
+                'Keep it',
+                true,
+              )
+            }
+          >
+            Delete role
+          </button>
+        )}
+      </div>
+      {confirm.shown()}
+    </>
+  )
+}
+
+/** Its words, kept with Save; typed and not saved, they stay while another tab is looked at. */
+function WordsTab({ saves, typed, onType }: { saves: Saves } & Pick<Props, 'typed' | 'onType'>) {
+  const { role } = saves
+  const changed = (Object.keys(typed) as (keyof Words)[]).filter(key => typed[key] !== role[key])
+  const words = { name: role.name, description: role.description, instructions: role.instructions, ...typed }
+  return (
+    <form
+      className="ag-new"
+      onSubmit={e => {
+        e.preventDefault()
+        // (Refused, what was typed stays to be mended; what was typed meanwhile stays too.)
+        void saves
+          .change(Object.fromEntries(changed.map(key => [key, words[key]])), 'Its words')
+          .then(
+            kept =>
+              kept &&
+              onType(now =>
+                Object.fromEntries(Object.entries(now).filter(([key, text]) => text !== words[key as keyof Words])),
+              ),
+          )
+      }}
+    >
+      <RoleWords
+        words={words}
+        fixedName={role.builtin}
+        isLead={!canSwitch(role)}
+        // (Typed back to what is saved, there is nothing to keep.)
+        onType={change =>
+          onType(now =>
+            Object.fromEntries(
+              Object.entries({ ...now, ...change }).filter(([key, text]) => text !== role[key as keyof Words]),
+            ),
+          )
+        }
+      />
+      <div className="ag-buttons">
+        <button type="submit" className="btn btn-primary" disabled={!changed.length || !words.name.trim()}>
+          Save
         </button>
-      ) : (
-        <span />
-      )}
+        <button type="button" className="btn" disabled={!changed.length} onClick={() => onType(() => ({}))}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Its servers and skills: given on the Tools page, listed here, each a way there. */
+function GivenThere({
+  role,
+  here,
+  serversOff = [],
+  skills = [],
+  onOpenTools,
+  onOpenSkills,
+}: Pick<Props, 'role' | 'here' | 'serversOff' | 'skills' | 'onOpenTools' | 'onOpenSkills'>) {
+  return (
+    <div className="tool-extra">
+      <h4 className="tool-extra-head">
+        Servers and skills
+        {onOpenTools && (
+          <button type="button" className="link-btn" onClick={() => onOpenTools()}>
+            on Tools →
+          </button>
+        )}
+      </h4>
+      <div className="chips">
+        {role.mcp.length + role.skills.length === 0 && <span className="muted">none</span>}
+        {role.mcp.map(name => {
+          // Switched off on the Tools page: kept by the role, given to no agent.
+          const isOff = serversOff.includes(name)
+          return (
+            <button
+              key={name}
+              type="button"
+              className="chip mono"
+              aria-label={`${name}${isOff ? ', off' : ''}, on the Tools page`}
+              disabled={!onOpenTools}
+              onClick={() => onOpenTools?.(name)}
+            >
+              {name}
+              {isOff && <span className="muted"> · off</span>}
+            </button>
+          )
+        })}
+        {role.skills.map(name => {
+          const skill = skills.find(one => one.name === name)
+          const why = skill && cannotRun(skill, role, here.off ?? [], serversOff)
+          return (
+            <button
+              key={name}
+              type="button"
+              className="chip"
+              aria-label={`${name}${why ? `, cannot run here: ${why}` : ''}, on the Tools page`}
+              title={why ? `Cannot run here: ${why}` : undefined}
+              disabled={!onOpenSkills}
+              onClick={() => onOpenSkills?.(name)}
+            >
+              {why && (
+                <span className="warn" aria-hidden="true">
+                  ⚠{' '}
+                </span>
+              )}
+              {name}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-
-/** A role, opened from its card: what it is, its rule, its instructions, tools and knowledge. Read first; Edit opens its form. */
-export function RolePanel({
+/** How many tools, servers and skills it has, and that none of them asks. */
+function ToolsSum({
   role,
-  categories,
-  onNewCategory,
-  tab: first = 'Overview',
-  onPatch,
-  onOpenTools,
-  off = [],
-  groups = TOOL_GROUPS,
-  serversOff = [],
+  here,
   skills = [],
-  onOpenSkills,
-  editor,
-  runs,
-  providers = [],
-  knowledge,
-  onClose,
-  panel,
-}: Props) {
-  const tabs = TABS.filter(one => one !== 'Knowledge' || knowledge)
-  const [tab, setTab] = useState<Tab>(tabs.includes(first) ? first : 'Overview')
-  const [editing, setEditing] = useState<Part | null>(null)
-  const [newCategory, setNewCategory] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const patch = (change: RoleChange) => {
-    setError(null)
-    onPatch(role.id, change).catch(err => setError(errorText(err)))
-  }
-  // A tile saves at once (as the Models page's switches do): shown as clicked while it saves, as saved after a failure.
-  // shortcut: a click made while an earlier one still saves is sent on top of it; were that one to fail, the later
-  // save may still carry it. Hold the tiles while one saves if that is ever seen.
-  const [tools, setTools] = useState<string[] | null>(null)
-  const saving = useRef(0)
-  useEffect(() => {
-    if (saving.current) return
-    setTools(null)
-  }, [role.updated_at])
-  const [said, setSaid] = useState<string | null>(null)
-  useEffect(() => {
-    if (!said) return
-    const gone = setTimeout(() => setSaid(null), 4000)
-    return () => clearTimeout(gone)
-  }, [said])
-  const has = tools ?? role.tools
-  const saveAtOnce = (change: RoleChange, done: string, undo: () => void) => {
-    setError(null)
-    setSaid(null)
-    saving.current += 1
-    onPatch(role.id, change)
-      .then(
-        () => setSaid(done),
-        err => {
-          undo()
-          setError(errorText(err))
-        },
-      )
-      .finally(() => {
-        saving.current -= 1
-      })
-  }
-  const flip = (tool: RoleTool) => {
-    const on = !has.includes(tool.name)
-    // The role's own list, one changed: what no tile shows (assess_task) goes back as it was.
-    const next = on ? [...has, tool.name] : has.filter(name => name !== tool.name)
-    setTools(next)
-    saveAtOnce({ tools: next }, `${tool.label}: ${on ? 'on' : 'off'}, saved.`, () => setTools(null))
-  }
+  serversOff = [],
+}: Pick<Props, 'role' | 'here' | 'skills' | 'serversOff'>) {
+  const { groups = TOOL_GROUPS, off = [] } = here
+  const shown = ROLE_TOOLS.filter(tool => groups.includes(tool.group))
   // As its agents have them (app/extensions/skills.py `split`): ticked, on, and with every group of tools it asks for.
-  const runnable = (skill: Skill) => !cannotRun(skill, { tools: has, mcp: role.mcp }, off, serversOff)
-  const givenSkills = skills.filter(skill => role.skills.includes(skill.name) && runnable(skill))
-  const done = () => setEditing(null)
-  const choose = (one: Tab) => {
-    setTab(one)
-    setEditing(null)
+  const given = skills.filter(skill => role.skills.includes(skill.name) && !cannotRun(skill, role, off, serversOff))
+  return (
+    <p className="muted tool-sum">
+      <span>
+        May use{' '}
+        <b>
+          {shown.filter(tool => role.tools.includes(tool.name)).length} of {shown.length}
+        </b>{' '}
+        tools · {plural(role.mcp.length, 'MCP server')} ·{' '}
+        {skills.length > 0 ? `${given.length} of ${skills.length} skills` : plural(role.skills.length, 'skill')}
+      </span>{' '}
+      <Hint doc={GUIDE.rolePanel}>
+        No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. Only the
+        Orchestrator’s own questions come to you on a card.
+      </Hint>
+    </p>
+  )
+}
+
+/** A knowledge given, changed or taken away. The server ticks the tools it needs with it: said, and taken back too. */
+function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onPatch: Props['onPatch']) {
+  const useIt = actions?.useKnowledge
+  if (!useIt) return undefined
+  const { role } = saves
+  const modeIn = (one: Role, id: string) => one.knows?.find(k => k.knowledge_id === id)?.mode ?? null
+  return (item: KnowledgeItem, mode: KnowsMode | null) => {
+    const word = { full: 'Full', map: 'Map', off: 'off' }[mode ?? 'off']
+    saves.save(
+      now => {
+        const others = (now.knows ?? []).filter(one => one.knowledge_id !== item.id)
+        const own = { knowledge_id: item.id, topic: item.knowledge.topic, project_id: item.project_id }
+        return { knows: mode ? [...others, { ...own, mode }] : others }
+      },
+      (after, before) => `${item.knowledge.topic}: ${word}, saved.${toolsMoved(after, before)}`,
+      now => useIt(item.id, role.id, mode, now.updated_at),
+      async (before, after, latest) => {
+        const ids = new Set([...(before.knows ?? []), ...(after.knows ?? [])].map(one => one.knowledge_id))
+        const moved = [...ids].filter(id => modeIn(before, id) !== modeIn(after, id))
+        // (One in full puts another out of full: that one goes back last.)
+        moved.sort((a, b) => Number(modeIn(before, a) === 'full') - Number(modeIn(before, b) === 'full'))
+        let now = latest
+        for (const id of moved) now = await useIt(id, role.id, modeIn(before, id), now.updated_at)
+        // (By the tools it had as the Undo came: those the server ticks with a knowledge given back are not kept.)
+        const tools = toolsBack(before.tools, after.tools, latest.tools)
+        const same = JSON.stringify([...now.tools].sort()) === JSON.stringify([...tools].sort())
+        return same ? now : onPatch(role.id, { tools }, now.updated_at)
+      },
+    )
   }
-  const tabId = (one: Tab) => `role-tab-${one.toLowerCase()}`
+}
 
-  /** Its head: face, name, on or off, what it does; its switch and ×. */
-  const head = () => (
-    <div className="role-panel-head">
-      <div>
-        <h2>
-          <Avatar name={role.name} colour={kindColour(categories, role.kind)} />
-          {/* (The Lead is the Orchestrator everywhere on the page: said by that name alone.) */}
-          {titleOf(role.name)}
-          <span className={`tag${role.enabled ? ' tag-ok' : ''}`}>{role.enabled ? 'on' : 'off'}</span>
-        </h2>
-        <span className="muted">{role.description}</span>
-        {role.created_by_agent && <span className="tag tag-accent">Created by an agent</span>}
-      </div>
-      {canSwitch(role) && (
-        <input
-          type="checkbox"
-          role="switch"
-          className="model-agents"
-          aria-label={`${role.name} on`}
-          checked={role.enabled}
-          onChange={e => patch({ enabled: e.target.checked })}
-        />
-      )}
-      <button type="button" className="icon-btn" aria-label="Close the role" onClick={onClose}>
-        <X size={14} />
-      </button>
-    </div>
-  )
-
-  /** The Overview tab: its category, its model's answers, and what it may do. */
-  const overview = () => (
+/** What is to be known of it before its tabs: made by an agent, at work, off, or that it could not run now. */
+function RoleNotes({
+  role,
+  runs,
+  working,
+  providers,
+  onOpenModels,
+}: Pick<Props, 'role' | 'runs' | 'working' | 'providers' | 'onOpenModels'>) {
+  const where = providers.find(one => one.name === runs?.provider_name)
+  return (
     <>
-      <Row label="Category">
-        {newCategory ? (
-          <CategoryForm
-            button="Add"
-            onSave={(name, colour) => {
-              setError(null)
-              onNewCategory?.(name, colour)
-                .then(key => onPatch(role.id, { kind: key }))
-                .then(
-                  () => setNewCategory(false),
-                  err => setError(errorText(err)),
-                )
-            }}
-            onCancel={() => setNewCategory(false)}
-          />
-        ) : (
-          <select
-            className="input role-category"
-            aria-label={`${titleOf(role.name)}'s category`}
-            value={role.kind}
-            onChange={e => (e.target.value === NEW_CATEGORY ? setNewCategory(true) : patch({ kind: e.target.value }))}
-          >
-            {/* (A kind no category has is shown as it is, until another is picked.) */}
-            {!categories.some(one => one.key === role.kind) && <option value={role.kind}>{role.kind}</option>}
-            {categories.map(one => (
-              <option key={one.key} value={one.key}>
-                {one.name}
-              </option>
-            ))}
-            {onNewCategory && <option value={NEW_CATEGORY}>+ New category…</option>}
-          </select>
-        )}
-      </Row>
-      <ModelAnswers role={role} runs={runs} providers={providers} onEdit={setEditing} />
-      <Row label="May" edit={() => setEditing('tools')}>
-        {mayDo(role.tools)}
-      </Row>
-    </>
-  )
-
-  const here = ROLE_TOOLS.filter(tool => groups.includes(tool.group))
-  /** The Tools tab: how many it may use, its tools as tiles by group, its servers and skills. */
-  const toolsTab = () => (
-    <>
-      <p className="muted tool-sum">
-        <span>
-          May use{' '}
-          <b>
-            {here.filter(tool => has.includes(tool.name)).length} of {here.length}
-          </b>{' '}
-          tools · {plural(role.mcp.length, 'MCP server')} ·{' '}
-          {skills.length > 0 ? `${givenSkills.length} of ${skills.length} skills` : plural(role.skills.length, 'skill')}
-        </span>{' '}
-        <Hint doc={GUIDE.rolePanel}>
-          No tool here waits for your yes: Full auto’s judge looks first at what leaves the ordinary. Only the
-          Orchestrator’s own questions come to you on a card.
-        </Hint>
-      </p>
-      {groups.map(group => {
-        const all = ROLE_TOOLS.filter(tool => tool.group === group)
-        return (
-          <div
-            key={group}
-            className="tool-block"
-            style={{ '--c': `var(--tool-${group.toLowerCase()})` } as CSSProperties}
-          >
-            <h4>
-              <span className="tool-mark" aria-hidden="true">
-                {group[0]}
-              </span>
-              {group}
-              <span className="muted">
-                {all.filter(tool => has.includes(tool.name)).length} of {all.length}
-              </span>
-            </h4>
-            <div className="tool-tiles">
-              {all.map(tool => {
-                const on = has.includes(tool.name)
-                // The server keeps a role with at least one tool: the last one stays on.
-                const keep = on && has.length === 1
-                return (
-                  <button
-                    key={tool.name}
-                    type="button"
-                    className={`tool-tile${on ? ' tool-tile-on' : ''}`}
-                    aria-pressed={on}
-                    aria-label={tool.label}
-                    aria-describedby={`tool-${tool.name}-line`}
-                    disabled={keep}
-                    title={
-                      keep ? 'A role needs at least one tool: turn another on first' : `${tool.name}: ${tool.hint}`
-                    }
-                    onClick={() => flip(tool)}
-                  >
-                    <span className="tool-tile-name">
-                      {tool.label}
-                      <span className="tool-tile-check" aria-hidden="true">
-                        {on && <Check size={10} weight="bold" />}
-                      </span>
-                    </span>
-                    <span id={`tool-${tool.name}-line`} className="tool-tile-line">
-                      {tool.line}
-                      {off.includes(tool.name) && <span className="tool-tile-asks">off on the Tools page</span>}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )
-      })}
-      {/* 0.1.0-ui: a role is given a server or a skill on the Tools page; here it is listed, each a way there. */}
-      <div className="tool-extra">
-        <h4 className="tool-extra-head">
-          Servers and skills
-          {onOpenTools && (
-            <button type="button" className="link-btn" onClick={() => onOpenTools()}>
-              on Tools →
+      {role.created_by_agent && <span className="tag tag-accent">Created by an agent</span>}
+      {!!working && <p className="ag-note">{working} at work now.</p>}
+      {!role.enabled && <p className="ag-note">Off: it opens only in a chat where you name it.</p>}
+      {runs?.cannot_run && (
+        <p className="ag-note ag-note-warn">
+          It would not run now on {runs.provider_name}: {runs.cannot_run}{' '}
+          {onOpenModels && where && (
+            <button type="button" className="link-btn" onClick={() => onOpenModels(where.id)}>
+              Open it on Models
             </button>
           )}
-        </h4>
-        <div className="chips">
-          {role.mcp.length + role.skills.length === 0 && <span className="muted">none</span>}
-          {role.mcp.map(name => {
-            // Switched off on the Tools page: kept by the role, given to no agent.
-            const isOff = serversOff.includes(name)
-            return (
-              <button
-                key={name}
-                type="button"
-                className="chip mono"
-                aria-label={`${name}${isOff ? ', off' : ''}, on the Tools page`}
-                disabled={!onOpenTools}
-                onClick={() => onOpenTools?.(name)}
-              >
-                {name}
-                {isOff && <span className="muted"> · off</span>}
-              </button>
-            )
-          })}
-          {role.skills.map(name => {
-            const skill = skills.find(one => one.name === name)
-            const why = skill && cannotRun(skill, { tools: has, mcp: role.mcp }, off, serversOff)
-            return (
-              <button
-                key={name}
-                type="button"
-                className="chip"
-                aria-label={`${name}${why ? `, cannot run here: ${why}` : ''}, on the Tools page`}
-                title={why ? `Cannot run here: ${why}` : undefined}
-                disabled={!onOpenSkills}
-                onClick={() => onOpenSkills?.(name)}
-              >
-                {why && (
-                  <span className="warn" aria-hidden="true">
-                    ⚠{' '}
-                  </span>
-                )}
-                {name}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-      <span role="status" className="muted provider-note">
-        {said}
-      </span>
+        </p>
+      )}
     </>
   )
+}
 
+const tabId = (one: PanelTab) => `role-tab-${one.toLowerCase()}`
+
+/** The arrow keys go from tab to tab, the chosen one alone in the Tab order (the tabs pattern). */
+function Tabs({ tabs, tab, name, onTab }: { tabs: PanelTab[]; tab: PanelTab; name: string; onTab: Props['onTab'] }) {
   return (
-    // Esc closes it, but not its form: what is typed in that goes by its Cancel alone.
-    <aside
-      ref={panel}
-      tabIndex={-1}
-      className="role-panel"
-      aria-label={`Role ${titleOf(role.name)}`}
+    <div
+      className="tabs ag-tabs"
+      role="tablist"
+      aria-label={`${name}'s parts`}
       onKeyDown={e => {
-        if (e.key !== 'Escape' || editing) return
-        e.stopPropagation()
-        onClose()
+        const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+        if (!by) return
+        const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length]
+        onTab(next)
+        document.getElementById(tabId(next))?.focus()
       }}
     >
-      {head()}
-      {/* The arrow keys go from tab to tab, the chosen one alone in the Tab order (the tabs pattern). */}
-      <div
-        className="tabs"
-        role="tablist"
-        aria-label={`${titleOf(role.name)}'s parts`}
-        onKeyDown={e => {
-          const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-          if (!by) return
-          const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length]
-          choose(next)
-          document.getElementById(tabId(next))?.focus()
-        }}
-      >
-        {tabs.map(one => (
-          <button
-            key={one}
-            id={tabId(one)}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={tab === one}
-            tabIndex={tab === one ? 0 : -1}
-            onClick={() => choose(one)}
-          >
-            {one}
-          </button>
-        ))}
+      {tabs.map(one => (
+        <button
+          key={one}
+          id={tabId(one)}
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={tab === one}
+          tabIndex={tab === one ? 0 : -1}
+          onClick={() => onTab(one)}
+        >
+          {one}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A role read: what it can do, its model, words, tools and knowledge, and what it did last. Each change is saved at
+ *  once and can be taken back; only its words have a Save. */
+export function RolePanel(props: Props) {
+  const { role: saved, categories, tab: asked, onTab, onPatch, knowledge, working = 0, here, providers, runs } = props
+  const saves = useRoleSaves(saved, onPatch, props.onRead)
+  const { role } = saves
+  const isLead = !canSwitch(role)
+  const jobs = useJobs(saved, isLead ? undefined : props.onJobs, working)
+  const tabs = TABS.filter(one => one !== 'Knowledge' || knowledge)
+  const tab = tabs.includes(asked) ? asked : 'Overview'
+  const title = titleOf(role.name)
+  const atWork = new Set(
+    typeof jobs === 'object'
+      ? jobs.jobs.filter(job => job.status === 'running').map(job => `${job.provider_name} ${job.model_id ?? ''}`)
+      : [],
+  )
+  const body: Record<PanelTab, () => ReactNode> = {
+    Overview: () => (
+      <>
+        <SixSides role={role} here={here} now={working > 0} onTools={saves.moveTools} />
+        <ModelCards
+          role={role}
+          values={role}
+          set={change => saves.change(change, saidOf(change))}
+          isLead={isLead}
+          providers={providers}
+          onModels={props.onModels}
+          onFacts={props.onFacts}
+          runs={runs}
+          savedTakes={props.takes}
+          windows={props.windows}
+          onSayWindow={props.onSayWindow}
+          atWork={atWork}
+        />
+        {!isLead && <CategoryRow saves={saves} categories={categories} onNewCategory={props.onNewCategory} />}
+        <RoleButtons
+          saves={saves}
+          onCopy={props.onCopy}
+          onReset={props.onReset}
+          onPatch={onPatch}
+          onDelete={props.onDelete}
+        />
+      </>
+    ),
+    Instructions: () => <WordsTab saves={saves} typed={props.typed} onType={props.onType} />,
+    Tools: () => (
+      <>
+        <ToolsSum {...props} role={role} />
+        <ToolTiles tools={role.tools} here={here} onTools={saves.moveTools} />
+        <GivenThere {...props} role={role} />
+      </>
+    ),
+    Knowledge: () => (
+      <KnowledgeTab
+        role={role}
+        projectId={knowledge?.projectId ?? null}
+        items={knowledge?.items}
+        onUse={knowledgeSaver(saves, knowledge?.actions, onPatch)}
+        onOpenKnowledge={knowledge?.onOpen}
+      />
+    ),
+    Lately: () =>
+      isLead ? (
+        <p className="muted">
+          What the Orchestrator does is the chats themselves.
+          {props.lastOn && ` It last ran on ${props.lastOn}.`}
+        </p>
+      ) : (
+        <Lately jobs={jobs} onHistory={props.onHistory} onOpenConversation={props.onOpenConversation} />
+      ),
+  }
+  return (
+    <aside
+      ref={props.panel}
+      tabIndex={-1}
+      className="ag-read"
+      aria-label={`Role ${title}`}
+      style={{ '--c': isLead ? 'var(--accent)' : kindColour(categories, role.kind) } as CSSProperties}
+      onKeyDown={e => {
+        if (e.key !== 'Escape') return
+        e.stopPropagation()
+        props.onBack()
+      }}
+    >
+      <button type="button" className="link-btn ag-back" onClick={props.onBack}>
+        Back to the roles
+      </button>
+      <div className="ag-head">
+        <RoleFace role={role} size={30} />
+        <h2>{title}</h2>
+        {!isLead && (
+          <>
+            <span className="muted">{role.enabled ? 'on' : 'off'}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="model-agents"
+              aria-label={`${role.name} on`}
+              checked={role.enabled}
+              onChange={e => saves.change({ enabled: e.target.checked }, e.target.checked ? 'On' : 'Off')}
+            />
+          </>
+        )}
       </div>
-      {error && (
+      <p className="muted">{role.description}</p>
+      <RoleNotes role={role} runs={runs} working={working} providers={providers} onOpenModels={props.onOpenModels} />
+      <Tabs tabs={tabs} tab={tab} name={title} onTab={onTab} />
+      {saves.error && (
         <div role="alert" className="alert">
-          {error}
+          {saves.error}
         </div>
       )}
-      <div role="tabpanel" aria-labelledby={tabId(tab)} className="role-tab">
-        {editing ? (
-          editor(editing, done)
-        ) : tab === 'Overview' ? (
-          overview()
-        ) : tab === 'Knowledge' && knowledge ? (
-          <KnowledgeTab
-            role={role}
-            projectId={knowledge.projectId}
-            items={knowledge.items}
-            onUse={knowledge.actions?.useKnowledge}
-            onOpenKnowledge={knowledge.onOpen}
-          />
-        ) : tab === 'Instructions' ? (
-          <>
-            <p className="role-read role-read-long">
-              {role.instructions || <span className="muted">No instructions: it is told What it does.</span>}
-            </p>
-            <button type="button" className="btn btn-small" onClick={() => setEditing('what')}>
-              Edit
-            </button>
-          </>
-        ) : (
-          toolsTab()
+      <div role="status" className={saves.said ? 'ag-saved' : undefined}>
+        {saves.said && <span>{saves.said}</span>}
+        {saves.undo && (
+          <button type="button" className="link-btn" onClick={saves.undo}>
+            Undo
+          </button>
         )}
+      </div>
+      <div role="tabpanel" aria-labelledby={tabId(tab)} className="ag-tab">
+        {body[tab]()}
       </div>
     </aside>
   )

@@ -2121,8 +2121,6 @@ class RoleOut(Out):
     # model's own, and no most.
     effort: Effort | None
     max_effort: Effort | None
-    # How many tokens its agents' model reads at most, as the user set it; None: as found.
-    context_window: int | None
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: list[str]
     # The skills (their names) its agents are given.
@@ -2168,7 +2166,6 @@ class RoleIn(BaseModel):
     max_tokens: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     effort: Effort | None = None
     max_effort: Effort | None = None
-    context_window: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     inside_cli: bool = False
 
 
@@ -2198,8 +2195,6 @@ class RolePatch(BaseModel):
     # Sent as null: the model's own, no most. Left out: kept.
     effort: Effort | None = None
     max_effort: Effort | None = None
-    # Sent as null: as found. Left out: kept.
-    context_window: int | None = Field(default=None, gt=0, le=2**53, strict=True)
     # The names of the MCP servers the role may use; left out: kept.
     mcp: list[str] | None = Field(default=None, max_length=200)
     # The names of the skills its agents are given; left out: kept.
@@ -2413,8 +2408,13 @@ class RoleJobOut(BaseModel):
     provider_name: str | None
     model_id: str | None
     tier: Tier | None
+    # Its opener named the model it ran on: with no `chosen_why`, it gave no reason.
+    chosen: bool
     chosen_why: str | None
+    # The reasoning level sent to its model; None: none was.
+    effort: Effort | None
     task: str | None
+    job: str | None  # the short name its opener gave it
     created_at: datetime
 
 

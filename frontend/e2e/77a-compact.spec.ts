@@ -7,19 +7,17 @@ import {
   rail,
   rarelyNeeded,
   say,
+  sayWindow,
   settingsSaved,
   shot,
 } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const lead = async (request: APIRequestContext) =>
-  (await (await request.get('/api/roles')).json()).find((r: { name: string }) => r.name === 'Lead')
-
-// The backend is shared with the other specs: the threshold and the Lead's window are put back.
+// The backend is shared with the other specs: the threshold and the model's window are put back.
 async function putBack({ request }: { request: APIRequestContext }) {
   await request.put('/api/compaction', { headers: OWN, data: { compact_at: 75 } })
-  await request.post(`/api/roles/${(await lead(request)).id}/reset`, { headers: OWN })
+  await sayWindow(request, null)
 }
 test.beforeEach(putBack)
 test.afterEach(putBack)
@@ -31,11 +29,7 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // A window the fake model's 120 tokens fill to 12% (the fake is no llama-server).
-    expect(
-      (
-        await request.patch(`/api/roles/${(await lead(request)).id}`, { data: { context_window: 1000 }, headers: OWN })
-      ).ok(),
-    ).toBe(true)
+    await sayWindow(request, 1000)
     await openFreshConversation(page)
 
     // The threshold: one setting of every project, in Settings › How agents work (rarely needed), with what it does not

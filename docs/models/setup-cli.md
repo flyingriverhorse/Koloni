@@ -287,13 +287,14 @@ sent only what is new. This holds run **Native** or as **One session per agent**
   ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
 
 Claude Code run **One run per model step**, and Claude Code or Codex on a model server of your own start each answer anew
-and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past
-**Summarise a long context at** of the window set on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so
-set one on its role. One run per model step is never summarised: each step is sent a trimmed history.
+and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past **Summarise a long context
+at** of the number you set for the model, or else of the model's window in the catalogue. For agy the catalogue has none,
+so set one under [How much it reads](../agents/roles.md#how-much-it-reads). One run per model step is never summarised:
+each step is sent a trimmed history.
 
 **When the context fills during an answer**, and the Orchestrator was working alone, KOLONİ summarises its earlier work
 and starts the answer again, once, with a line in the chat. **Stop** stops that too. If it fills again, start a **New
-topic** or set a smaller context window on the role. In these cases nothing is started again:
+topic** or set a smaller number for the model. In these cases nothing is started again:
 
 - The Orchestrator had opened sub-agents. KOLONİ summarises after the failure: send your message again.
 - One message is larger than its model takes. Send a shorter one, or use a model with a larger window.
@@ -313,8 +314,8 @@ topic** or set a smaller context window on the role. In these cases nothing is s
       claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as much for input past 272,000.
       claude-sonnet-5.6 costs the same throughout.
     - Copilot took 272,000 tokens of prompt for gpt-6-luna on the default context, where the catalogue says 1,050,000.
-      Run Native, Copilot says its own window and the agent keeps it where the role sets none. As a session, set the
-      role's window to what your context tier takes.
+      Run Native, Copilot says its own window and the agent keeps it where you set no number for the model. As
+      a session, set the model's number to what your context tier takes.
     - One of Copilot's wordings for a full context was seen live (CLI 1.0.107). The others, and Codex's (0.179.0), were
       read in their programs.
     - The chat KOLONİ sends leaves out older tool outputs past about 240,000 characters, so only a chat with very long

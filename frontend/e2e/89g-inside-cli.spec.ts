@@ -75,15 +75,14 @@ test.describe('a role run inside Claude Code', () => {
     await option.check()
     // K-rol-model: it depends on the agent that opens it running in Claude Code (or, since 0.1.11, GitHub Copilot
     // CLI); its card says what it costs.
-    const label = panel.locator('#role-part-inside')
+    const label = panel.locator('details.ag-answer').filter({ hasText: 'Runs as' })
     await expect(label).toContainText(
       'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native.',
     )
     await expect(label).toContainText('cheaper')
     await label.scrollIntoViewIfNeeded()
     await both(page, label, '89g-option')
-    await panel.getByRole('button', { name: 'Save' }).click()
-    await expect(panel.getByRole('button', { name: 'Edit model' })).toBeVisible()
+    await expect(panel.getByText('Runs as, saved.')).toBeVisible()
 
     await page.getByRole('button', { name: 'Canvas', exact: true }).click()
     const chat = page.getByRole('region', { name: 'Chat' })

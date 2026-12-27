@@ -1,0 +1,1203 @@
+/* The Agents page: the Orchestrator's row, a frame for each category with its roles as six-sided cells - a side lit where
+   the role can do that -, the one that is read beside them, and History. */
+:root {
+  --ag-room: #f3e6cb;
+  --ag-room-lit: #fbf0d8;
+  --ag-wood: #cda05c;
+  --ag-wood-lit: #d9b071;
+  --ag-plank: #2c1c05;
+  --ag-cell: #fffaf0;
+  --ag-dim: #d8c6a2;
+  --ag-lit-1: #f0ad35;
+  --ag-lit-2: #c97d12;
+}
+
+.dark {
+  --ag-room: #0b0e14;
+  --ag-room-lit: #1b2230;
+  --ag-wood: #4a3620;
+  --ag-wood-lit: #6d5130;
+  --ag-plank: #f7ead2;
+  --ag-cell: #1d2028;
+  --ag-dim: #333a47;
+  --ag-lit-1: #ffc44d;
+  --ag-lit-2: #e08f1d;
+}
+
+.ag-page {
+  container-type: inline-size;
+}
+
+.ag-top {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 18px 24px 0;
+}
+
+.ag-top h2 {
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+}
+
+.ag-top .tabs {
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+}
+
+.ag-top label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ag-top .input {
+  width: auto;
+}
+
+.ag-page > .alert {
+  margin: 10px 24px 0;
+}
+
+/* The cells and what is read, each scrolling by itself. */
+.ag-two {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(392px, 27vw, 540px);
+  gap: 16px;
+  min-height: 0;
+  padding: 10px 24px 0;
+}
+
+.ag-roles,
+.ag-history,
+.ag-read {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* (Room at the sides for a frame's bar, which is a little wider than it.) */
+.ag-roles,
+.ag-history {
+  padding: 4px 8px 32px;
+}
+
+.ag-defs {
+  position: absolute;
+}
+
+.ag-lit-from {
+  stop-color: var(--ag-lit-1);
+}
+
+.ag-lit-to {
+  stop-color: var(--ag-lit-2);
+}
+
+/* A cell's six sides: lit, dotted where the role has only some of those tools, dim where it has none. */
+.ag-side {
+  fill: none;
+  stroke: var(--ag-dim);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.ag-side-on,
+.ag-side-half {
+  stroke: url(#ag-lit);
+  stroke-width: 5;
+}
+
+.ag-side-half {
+  stroke-dasharray: 0.1 9;
+}
+
+.ag-wall {
+  fill: var(--ag-cell);
+}
+
+.ag-face {
+  flex: none;
+  color: var(--c);
+}
+
+.ag-letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 7px;
+  /* (Toward the text colour: amber, teal and blue alone are under 4.5:1 in the light theme.) */
+  background: color-mix(in srgb, var(--c) 75%, var(--text));
+  color: var(--ag-cell);
+  font-size: calc(var(--size) * 0.56);
+  font-weight: var(--weight-title);
+}
+
+/* The one you talk to. */
+.ag-lead {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 18px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 16px;
+}
+
+.ag-lead:hover {
+  background: var(--accent-soft);
+}
+
+.ag-lead-chosen {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.ag-lead-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ag-lead-cell > .ag-face {
+  position: absolute;
+  color: var(--honey-ink);
+}
+
+.ag-queen {
+  width: 104px;
+  height: 112px;
+}
+
+.ag-queen .ag-wall {
+  fill: url(#ag-honey);
+}
+
+.ag-lead h3 {
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+.ag-lead p {
+  max-width: 74ch;
+}
+
+.ag-lead > b {
+  color: var(--accent);
+  font-weight: var(--weight-title);
+  white-space: nowrap;
+}
+
+/* All of the row, and all of a cell, is its button's. */
+.ag-lead-open,
+.ag-cell-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+/* Finding: by name, those that are off, and by what a role can do. */
+.ag-hive {
+  display: grid;
+  gap: 16px;
+}
+
+.ag-find {
+  position: sticky;
+  z-index: 3;
+  top: -4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 14px;
+  margin: 0 -8px;
+  padding: 8px;
+  background: var(--bg);
+}
+
+.ag-find > .input {
+  flex: none;
+  width: 230px;
+}
+
+.ag-find > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.ag-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ag-pill:hover {
+  border-color: var(--border-strong);
+}
+
+.ag-pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: var(--weight-title);
+}
+
+.ag-pill small {
+  color: var(--muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-body);
+}
+
+.ag-mini {
+  width: 20px;
+  height: 22px;
+}
+
+.ag-mini .ag-side {
+  stroke-width: 1.6;
+}
+
+.ag-mini .ag-side-on {
+  stroke: var(--ag-lit-2);
+  stroke-width: 3.5;
+}
+
+/* A category's frame: its bar of wood, and its cells hung in it. */
+.ag-frame {
+  position: relative;
+  min-width: 0;
+  padding-bottom: 12px;
+  border-radius: 10px 10px 14px 14px;
+  background: radial-gradient(120% 130% at 20% 0, var(--ag-room-lit), var(--ag-room));
+}
+
+.ag-frame-over {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.ag-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 42px;
+  margin: 0 -5px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: linear-gradient(var(--ag-wood-lit), var(--ag-wood));
+  color: var(--ag-plank);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 20%);
+}
+
+.ag-bar h3 {
+  min-width: 0;
+}
+
+.ag-bar > small {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-note);
+}
+
+.ag-fold {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ag-fold[aria-expanded='false'] > svg {
+  rotate: -90deg;
+}
+
+.ag-dot {
+  flex: none;
+  width: 13px;
+  height: 15px;
+  background: var(--c);
+}
+
+.ag-bar-btn {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--ag-plank) 45%, transparent);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ag-bar-btn:hover {
+  background: rgb(0 0 0 / 13%);
+}
+
+.ag-bar :focus-visible {
+  outline-color: var(--ag-plank);
+}
+
+.ag-bar .cat-form {
+  margin: 0;
+  color: var(--ag-plank);
+}
+
+.ag-bar .cat-swatch {
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 0 0 1px var(--ag-plank);
+}
+
+.ag-bar .cat-swatch:checked,
+.ag-bar .cat-swatch:focus-visible {
+  outline-color: var(--ag-plank);
+}
+
+.ag-bar .cat-form .btn {
+  border-color: var(--ag-plank);
+  color: inherit;
+}
+
+.ag-menu {
+  position: absolute;
+  z-index: 2;
+  top: 40px;
+  right: 8px;
+  min-width: 200px;
+  color: var(--text);
+}
+
+.ag-frame-empty {
+  padding: 14px 16px 4px;
+}
+
+.ag-comb {
+  position: relative;
+  margin: 12px 12px 0;
+}
+
+.ag-cell {
+  position: absolute;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 24px 21px 34px 18px 24px;
+  justify-items: center;
+  padding-top: 19px;
+  text-align: center;
+}
+
+.ag-hex {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: visible;
+}
+
+.ag-cell-open {
+  clip-path: polygon(50% 0, 100% 23%, 100% 77%, 50% 100%, 0 77%, 0 23%);
+}
+
+.ag-cell:hover .ag-wall {
+  fill: color-mix(in srgb, var(--ag-cell) 82%, var(--accent-fill));
+}
+
+.ag-cell-chosen .ag-wall {
+  stroke: var(--text);
+  stroke-width: 2.4;
+}
+
+.ag-cell-open:focus-visible {
+  outline: none;
+}
+
+.ag-cell:has(.ag-cell-open:focus-visible) .ag-wall {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+/* (What is written on it lets the pointer through to its button; its switch does not.) */
+.ag-cell > :not(.ag-cell-open) {
+  pointer-events: none;
+}
+
+.ag-cell > b {
+  max-width: calc(100% - 22px);
+  overflow: hidden;
+  font-size: var(--text-subsection);
+  font-weight: var(--weight-title);
+  line-height: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cell-what {
+  display: -webkit-box;
+  width: calc(100% - 38px);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  font-size: var(--text-note);
+  line-height: 1.35;
+}
+
+.ag-cell-model {
+  width: calc(100% - 24px);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-note);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-cell-model-yours {
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+
+.ag-cell-model-no {
+  color: var(--warn);
+  font-weight: var(--weight-strong);
+}
+
+.ag-cell-foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+
+.ag-cell-foot > input {
+  margin-left: 3px;
+  pointer-events: auto;
+}
+
+/* At work: full of honey - also under the pointer, and where the role is off: the ink on it is dark in both themes. */
+.ag-cell.ag-cell-now .ag-wall,
+.ag-six-now .ag-big .ag-wall {
+  fill: url(#ag-honey);
+}
+
+.ag-cell-now > :not(.ag-cell-open),
+.ag-cell-now .ag-face,
+.ag-six-now .ag-face {
+  color: var(--honey-ink);
+}
+
+.ag-cell-now .ag-cell-model {
+  font-weight: var(--weight-title);
+}
+
+.ag-cell-now .ag-letter,
+.ag-six-now .ag-letter {
+  background: var(--honey-ink);
+  color: #f3a127;
+}
+
+.ag-cell-now .model-agents:checked {
+  background: #5b3a08;
+}
+
+/* Off: empty, its edge dashed. */
+.ag-cell-off .ag-wall {
+  fill: transparent;
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 4;
+  stroke-width: 1.3;
+}
+
+.ag-cell-off .ag-side {
+  opacity: 0.35;
+}
+
+.ag-cell-off > b {
+  color: var(--muted);
+}
+
+.ag-cell-off.ag-cell-chosen .ag-wall {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.ag-new-category {
+  justify-self: start;
+}
+
+/* What is read, beside the cells. */
+.ag-read {
+  max-height: calc(100% - 16px);
+  align-self: start;
+  padding: 16px 20px 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.ag-read:focus-visible {
+  outline-offset: -2px;
+}
+
+.ag-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ag-read h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-title);
+}
+
+.ag-read h3 {
+  margin-bottom: 4px;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.ag-read section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ag-back {
+  display: none;
+  margin-bottom: 10px;
+}
+
+.ag-note {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.ag-note-warn {
+  padding: 2px 0 2px 11px;
+  border-left: 3px solid var(--warn);
+  border-radius: 0;
+  background: none;
+}
+
+.ag-tabs {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin-top: 12px;
+  padding: 0;
+}
+
+.ag-saved {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+}
+
+.ag-saved > span {
+  flex: 1;
+}
+
+.ag-moved {
+  position: fixed;
+  bottom: 26px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 9px;
+  background: var(--text);
+  color: var(--bg);
+  transform: translateX(-50%);
+}
+
+.ag-moved button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-title);
+  cursor: pointer;
+}
+
+.ag-tab {
+  padding-top: 12px;
+}
+
+.ag-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ag-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.ag-line > span {
+  flex: 1;
+}
+
+.ag-line > .input {
+  width: auto;
+  max-width: 70%;
+}
+
+/* The big cell: each side a button, its name beside it. */
+.ag-six {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+}
+
+.ag-big,
+.ag-six-face {
+  grid-row: 1 / 4;
+  grid-column: 2;
+}
+
+.ag-big {
+  width: 128px;
+  height: 142px;
+  overflow: visible;
+}
+
+.ag-six-face {
+  place-self: center;
+  pointer-events: none;
+}
+
+.ag-big .ag-side,
+.ag-reach {
+  cursor: pointer;
+}
+
+.ag-reach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 24;
+}
+
+.ag-big .ag-side {
+  stroke-width: 4;
+}
+
+.ag-big .ag-side-on,
+.ag-big .ag-side-half {
+  stroke-width: 10;
+}
+
+.ag-big .ag-side-half {
+  stroke-dasharray: 0.1 14;
+}
+
+.ag-six-side {
+  grid-row: var(--row);
+  grid-column: 3;
+  min-height: 46px;
+  padding: 7px 5px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ag-six-side:is([data-at='0'], [data-at='4'], [data-at='5']) {
+  grid-column: 1;
+  text-align: right;
+}
+
+.ag-six-side:hover {
+  border-color: var(--border-strong);
+}
+
+.ag-six-side > b {
+  display: block;
+  font-weight: var(--weight-title);
+}
+
+.ag-six-side > small {
+  color: var(--accent);
+  font-size: var(--text-note);
+}
+
+.ag-six-side[aria-pressed='false'] > * {
+  color: var(--muted);
+  font-weight: var(--weight-strong);
+}
+
+/* (Two lines kept for it: what is under it does not move as it says more.) */
+.ag-six-says {
+  min-height: 3.2em;
+  margin: 8px 0;
+  font-size: var(--text-note);
+  text-align: center;
+}
+
+/* A question about its model, closed on its answer. */
+.ag-answers {
+  border-bottom: 1px solid var(--border);
+}
+
+.ag-answer {
+  border-top: 1px solid var(--border);
+}
+
+.ag-answer > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ag-answer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ag-answer > summary > span:first-child {
+  flex: none;
+  width: 122px;
+  color: var(--muted);
+}
+
+.ag-answer-now {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ag-answer > summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.6px 1.6px 0;
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+
+.ag-answer[open] > summary::after {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+
+.ag-answer > summary:hover > .ag-answer-now {
+  color: var(--accent);
+}
+
+.ag-answer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 0 14px;
+}
+
+.ag-kept {
+  display: contents;
+}
+
+/* How much each model it may run on reads. */
+.ag-windows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ag-windows > li {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 4px 0;
+}
+
+.ag-windows small {
+  display: block;
+  font-size: var(--text-meta);
+}
+
+.ag-windows i {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.ag-windows i > b {
+  display: block;
+  width: var(--part);
+  height: 100%;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+
+.ag-window-now i > b {
+  background: var(--accent-fill);
+}
+
+.ag-window-now > span:first-child {
+  font-weight: var(--weight-title);
+}
+
+.ag-window-n {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* On a line of its own: beside the number it would leave the bar no room. */
+.ag-window-back {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.ag-window-set {
+  display: grid;
+  grid-column: 1 / -1;
+  justify-items: start;
+  gap: 8px;
+}
+
+.ag-window-set > .field {
+  width: 100%;
+}
+
+/* A new role. */
+.ag-new {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ag-starts {
+  margin: 10px 0 12px;
+}
+
+.ag-will {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* What it did last. */
+.ag-jobs {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ag-job {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ag-job > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ag-job .link-btn {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+  text-align: left;
+}
+
+.ag-job .link-btn:hover {
+  color: var(--accent);
+}
+
+.ag-job em {
+  font-style: normal;
+  white-space: nowrap;
+}
+
+/* History: the totals, a bar for each role, the jobs; a role's record at the right. */
+.ag-totals {
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+.ag-hrows {
+  margin-top: 14px;
+}
+
+.ag-hrow {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ag-hrow:hover,
+.ag-hrow[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.ag-hrow[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.ag-hrow-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ag-hrow > .muted {
+  text-align: right;
+}
+
+.ag-hbar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+
+.ag-hbar > i {
+  min-width: 4px;
+  border-radius: 3px;
+}
+
+.ag-done {
+  background: var(--ok);
+}
+
+.ag-failed {
+  background: var(--warn);
+}
+
+.ag-running {
+  background: var(--accent-fill);
+}
+
+.ag-hkey {
+  margin: 8px 10px 0;
+  font-size: var(--text-note);
+}
+
+.ag-hkey > i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin: 0 3px 0 10px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+
+.ag-hkey > i:first-child {
+  margin-left: 0;
+}
+
+.ag-jobs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 22px 0 4px;
+}
+
+.ag-jobs-head > h3 {
+  margin-right: auto;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.ag-history .usage-table :is(th, td) {
+  text-align: left;
+}
+
+.ag-end-done {
+  color: var(--ok);
+}
+
+.ag-end-failed {
+  color: var(--warn);
+}
+
+.ag-end-running {
+  color: var(--accent);
+}
+
+.ag-history + .ag-read > .btn {
+  margin-top: 14px;
+}
+
+.ag-record + .more {
+  margin-top: 6px;
+}
+
+.ag-record {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 4px 0 0;
+}
+
+.ag-record > dt {
+  color: var(--muted);
+}
+
+.ag-record > dd {
+  margin: 0;
+  text-align: right;
+}
+
+.ag-record small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+/* No room beside the cells: what is read comes under them, and the page scrolls whole. */
+@container (max-width: 1000px) {
+  .ag-two {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .ag-roles,
+  .ag-history,
+  .ag-read {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ag-read {
+    margin: 0 8px 24px;
+  }
+
+  .ag-back {
+    display: inline-block;
+  }
+}
+
+@container (max-width: 700px) {
+  .ag-top {
+    padding-inline: 14px;
+  }
+
+  .ag-two {
+    padding-inline: 6px;
+  }
+
+  .ag-lead {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .ag-queen {
+    width: 72px;
+    height: 78px;
+  }
+
+  .ag-lead > b {
+    grid-column: 2;
+  }
+
+  .ag-find {
+    position: static;
+  }
+
+  .ag-find > .input {
+    width: 100%;
+  }
+
+  .ag-comb {
+    margin-inline: 4px;
+  }
+
+  .ag-six {
+    grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
+  }
+
+  .ag-big {
+    width: 96px;
+    height: 107px;
+  }
+
+  .ag-six-side {
+    padding-inline: 2px;
+  }
+
+  .ag-read {
+    padding-inline: 14px;
+  }
+
+  .ag-hrow {
+    grid-template-columns: minmax(0, 1fr) 96px;
+  }
+
+  .ag-hbar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ag-cell .ag-wall {
+    transition: fill 0.15s;
+  }
+
+  .ag-fold > svg {
+    transition: rotate 0.15s;
+  }
+}
