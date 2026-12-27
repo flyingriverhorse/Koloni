@@ -114,6 +114,7 @@ from app.agent.ctx import (
     _NobodyToAsk,
     _Slow,
     _Watch,
+    to_its_end,
 )
 from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
@@ -2183,9 +2184,15 @@ class AgentRunner(
         if not left:
             held = copies.place(runtime, name)  # (once gone, no folder says where)
             copies.forget(runtime, name)
-            with contextlib.suppress(OSError, ValueError):
-                copies.remove(runtime, name)
-            self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
+
+            async def gone() -> None:
+                async with self._way_in(root):  # (no reopen of its branch lands between the two)
+                    with contextlib.suppress(OSError, ValueError):
+                        # (off the event loop, as its branch is: seconds for thousands of files)
+                        await asyncio.to_thread(copies.remove, runtime, name)
+                    await self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
+
+            await to_its_end(gone())
         applied, payloads = self._kept_closed(ctx, merge_id, decision, files, asked, left)
         self._kept_said(ctx, payloads)  # (its line of where its work is, too)
         return True

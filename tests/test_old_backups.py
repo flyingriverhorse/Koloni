@@ -4,6 +4,7 @@ list is another one by then, or the one that stays is not sound, nothing goes. O
 and databases here."""
 
 import os
+import re
 import sqlite3
 import sys
 import threading
@@ -13,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
+from alembic.script import ScriptDirectory
 
 from app import old_backups
 from app.db import session
@@ -91,6 +93,9 @@ def test_only_the_names_koloni_gives_are_its_own_wherever_the_folder_is(place):
     for other in [
         "koloni.db",
         "koloni-mine.db",
+        "koloni-keep-20261114T090001.db",
+        "koloni-old-20261114T090001.db",
+        "koloni-test_2-20261114T090001.db",
         "daily-koloni-mine.db",
         "koloni-before the move-20261114T090001.db",
         "my-koloni-20261114T090001.db",
@@ -122,6 +127,9 @@ def test_what_koloni_writes_is_known_as_its_own(tmp_path):
     names = there(db)
     assert len(names) == 2
     assert all(backup_made(db, name) for name in names), names
+    # (a schema of another form would be no copy of KOLONİ's by its name: neither counted nor tidied)
+    schemas = ScriptDirectory.from_config(_config(db)).walk_revisions()
+    assert not [one.revision for one in schemas if not re.fullmatch("[0-9]+", one.revision)]
 
 
 def test_the_update_scripts_name_theirs_so():
@@ -140,6 +148,8 @@ def test_all_but_the_newest_of_both_kinds_go(db):
     asked = old_backups.shown(db)
     assert asked is not None
     assert (asked["count"], asked["mb"], asked["kept_at"]) == (2, 2.0, DAY)
+    whole = (db.parent / "backups" / NEWEST).stat().st_size
+    assert (asked["kept_mb"], asked["largest_mb"]) == (round(whole / 2**20, 1), 1.0)
     assert old_backups.delete_old(db, asked["mark"]) == {"deleted": 2, "left": 0}
     assert there(db) == {NEWEST}  # (and nothing left beside it by the look at it)
     assert old_backups.shown(db) is None  # (one alone: nothing to ask)
@@ -150,6 +160,19 @@ def test_the_newest_may_be_the_one_before_a_migration(db, sound):
     (db.parent / "backups" / newest).write_bytes(sound)
     assert delete(db) == {"deleted": 3, "left": 0}
     assert there(db) == {newest}
+
+
+def test_a_newest_that_may_hold_less_is_told_by_its_size(db):
+    """The database was lost and a new one made: its backup is the newest, and nearly empty."""
+    folder = db.parent / "backups"
+    (folder / "koloni-20261111T080000.db").write_bytes(b"x" * 5 * 2**20)
+    (folder / NEWEST).write_bytes(b"x" * 300_000)
+    asked = old_backups.shown(db)
+    assert asked is not None
+    assert (asked["kept_mb"], asked["largest_mb"], asked["mb"]) == (0.3, 5.0, 6.0)
+    (folder / NEWEST).write_bytes(b"x" * 3_000)
+    asked = old_backups.shown(db)
+    assert asked is not None and asked["kept_mb"] == 0.1  # (never 0 of one that holds something)
 
 
 def test_none_or_one_is_nothing_to_delete(tmp_path, sound):
@@ -180,6 +203,7 @@ def test_nothing_else_in_the_folder_is_counted_or_touched(db, tmp_path):
     others = {
         "notes.txt",
         "koloni-mine.db",
+        "koloni-keep-20260101T000000.db",
         "koloni-0099-20261116T000000.db.part",
         "daily-koloni-20261116T000000.db.part",
         "other-20260101T000000.db",
@@ -307,6 +331,7 @@ def test_a_backup_being_written_is_safe_and_so_are_the_others(db):
         lambda f: (f / "koloni-20261111T080000.db").unlink(),
         lambda f: (f / "koloni-20261111T080000.db").write_bytes(b"another"),
         lambda f: (f / NEWEST).unlink(),
+        lambda f: (f / NEWEST).write_bytes(b"the one that stays, of another size"),
     ],
 )
 def test_a_list_that_changed_since_the_question_deletes_nothing(db, change):

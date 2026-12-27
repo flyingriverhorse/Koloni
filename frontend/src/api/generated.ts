@@ -2210,8 +2210,9 @@ export interface paths {
         /**
          * Discard All
          * @description Discard the kept copies the user was asked about (Settings › Your data), one after another,
-         *     each as its own Discard does. One that is at work, or refused, stays with why; the others go
-         *     on. One that is no kept copy any more is passed over.
+         *     each as its own Discard does. One that is at work, whose chat is, that holds what its card does
+         *     not show (each time: the user has not seen the card), or is refused, stays with why; the others
+         *     go on. One that is no kept copy any more is passed over.
          */
         post: operations["discard_all_api_merges_discard_all_post"];
         delete?: never;
@@ -9308,8 +9309,9 @@ export interface components {
         };
         /**
          * OldBackupsOut
-         * @description What Delete old backups deletes: how many of KOLONİ's own copies of the database, and their
-         *     MB; when the newest was made, which stays; and the mark of this list, which is sent back.
+         * @description What Delete old backups deletes: how many of KOLONİ's own copies of the database, their MB
+         *     and the largest one's; when the newest was made, which stays, and its MB; and the mark of this
+         *     list, which is sent back.
          */
         OldBackupsOut: {
             /** Count */
@@ -9319,6 +9321,10 @@ export interface components {
              * Format: date-time
              */
             kept_at: string;
+            /** Kept Mb */
+            kept_mb: number;
+            /** Largest Mb */
+            largest_mb: number;
             /** Mark */
             mark: string;
             /** Mb */

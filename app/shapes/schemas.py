@@ -191,12 +191,15 @@ class KeptCopyOut(BaseModel):
 
 
 class OldBackupsOut(BaseModel):
-    """What Delete old backups deletes: how many of KOLONİ's own copies of the database, and their
-    MB; when the newest was made, which stays; and the mark of this list, which is sent back."""
+    """What Delete old backups deletes: how many of KOLONİ's own copies of the database, their MB
+    and the largest one's; when the newest was made, which stays, and its MB; and the mark of this
+    list, which is sent back."""
 
     count: int
     mb: float
+    largest_mb: float
     kept_at: datetime
+    kept_mb: float
     mark: str
 
 

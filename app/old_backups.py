@@ -59,17 +59,25 @@ def backups(db_path: Path) -> list[Backup]:
 
 
 def shown(db_path: Path) -> dict | None:
-    """What the page asks about (`OldBackupsOut`): how many go, their MB, when the one that stays
-    was made, and the list's mark. None where there is none to delete."""
+    """What the page asks about (`OldBackupsOut`): how many go, their MB and the largest one's, when
+    the one that stays was made and its MB (it may be the backup of a new, nearly empty database),
+    and the list's mark. None where there is none to delete."""
     found = backups(db_path)
     if len(found) < 2:
         return None
+    sizes = [one.size for one in found[:-1]]
     return {
-        "count": len(found) - 1,
-        "mb": round(sum(one.size for one in found[:-1]) / 2**20, 1),
+        "count": len(sizes),
+        "mb": _mb(sum(sizes)),
+        "largest_mb": _mb(max(sizes)),
         "kept_at": found[-1].made,
+        "kept_mb": _mb(found[-1].size),
         "mark": _mark(found),
     }
+
+
+def _mb(size: int) -> float:
+    return max(round(size / 2**20, 1), 0.1 if size else 0.0)  # (0 is said of an empty one alone)
 
 
 def _mark(found: list[Backup]) -> str:

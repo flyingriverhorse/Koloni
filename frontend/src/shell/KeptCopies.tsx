@@ -23,14 +23,26 @@ function wentHow({ discarded, left }: DiscardedAll) {
   return `${gone} ${left.length} left: ${[...new Set(left.map(one => one.why))].join('; ')}.`
 }
 
-/** Discard all: those in the list as it is pressed, each as its own Discard does it; asked once. */
-function DiscardAll({ ids, onDone }: { ids: string[]; onDone: (said: string, bad?: boolean) => Promise<void> }) {
+/**
+ * Discard all: those in the list as it is pressed, each as its own Discard does it; asked once. That it is at work is
+ * said: a folder is deleted for each, which takes a while for many.
+ */
+function DiscardAll({
+  ids,
+  onStart,
+  onDone,
+}: {
+  ids: string[]
+  onStart: (said: string) => void
+  onDone: (said: string, bad?: boolean) => Promise<void>
+}) {
   const confirm = useConfirm()
   const button = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   async function discard() {
     button.current?.focus()
     setBusy(true)
+    onStart(`Discarding ${copies(ids.length)}. This can take a while.`)
     await api.post<DiscardedAll>('/merges/discard-all', { merge_ids: ids }).then(
       went => onDone(wentHow(went)),
       (err: unknown) => onDone(errorText(err), true),
@@ -107,6 +119,7 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
           {kept.length > 1 && (
             <DiscardAll
               ids={kept.map(one => one.merge_id)}
+              onStart={say}
               onDone={async (said, bad) => {
                 await onChanged()
                 say(said, bad)

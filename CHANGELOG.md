@@ -46,8 +46,8 @@ How to write an entry (every release looks the same):
 - **Chat**: **Spec and plan** shows you the design before you say yes. The Orchestrator asks what is open, one question at a time with what it recommends; then the design comes on the card a plan has, **Approve this design?**, with its steps as checkboxes. Write "also add a sound" while it waits, and the card comes again. Before, it wrote files and told you where they were ([docs](docs/use/plan-first.md#spec-and-plan)).
 - **Chat**: what you approve is kept in the project. KOLONİ writes the plan to `.koloni/plans/`, or the design to `.koloni/specs/`, as you approved it, with its steps to tick off; nothing before you approve, and nothing if you reject. The chat says where it is ([docs](docs/use/plan-first.md#the-document)).
 - **Chat**: `/plan` and `/spec` take a job. `/plan add a CSV export` gets a plan for that job alone, and the chat's choice stays as it was; `/spec add a CSV export` turns **Spec and plan** on and starts. Before, such words went as a plain message ([docs](docs/use/plan-first.md)).
-- **Settings**: **Your data** has **Delete old backups**. It deletes KOLONİ's copies of its own database, all but the newest, after asking once with their number and size. It deletes nothing if the newest is damaged ([docs](docs/settings.md#what-it-takes-and-what-stays-closed)).
-- **Settings**: **Discard all** at **Work kept for your word** deletes every copy in the list, after asking once. One that is at work or being taken in stays, and the page says why ([docs](docs/settings.md#what-it-takes-and-what-stays-closed)).
+- **Settings**: **Your data** has **Delete old backups**. It deletes KOLONİ's copies of its own database, all but the newest, after asking once with their number and size and the size of the one that stays: a newest much smaller than the others may hold less, and the question says so. It deletes nothing if the newest is damaged ([docs](docs/settings.md#what-it-takes-and-what-stays-closed)).
+- **Settings**: **Discard all** at **Work kept for your word** deletes every copy in the list, after asking once. One stays if its agent or chat is at work, if it is being taken in, or if it holds more than its card shows, and the page says why ([docs](docs/settings.md#what-it-takes-and-what-stays-closed)).
 
 ### Changed
 
@@ -172,6 +172,8 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent no longer writes a whole file over what others added to it. Seen live: an Orchestrator read a file in one answer, two other chats added to it, and its next answer wrote the file from memory; their functions and tests were gone and nothing said so. Now `write_file` over a file the agent has not read to its end in this answer is refused, with the word to read it first, or to change it with `edit_file`, which is as before. A new or empty file is written at once. So to replace a file whole, one with secrets such as `.env` too, its model reads it first. A CLI's own write tools (**Native**) are not changed by this.
 - **Chat**: **Reject** on a plan or a design reaches the Orchestrator. The chat's next answer is told that you turned it down, and your reason in your own words, on every model and CLI. Before, the reason was only kept on the card: "show it again with that fixed" brought the same plan. A key in the reason is hidden.
 - **Agents**: the findings of an agent whose role you named "Orchestrator" can be handed to another agent by that name. Before, the name was read as the chat's own Orchestrator there.
+- **Backups**: a file you named like one of KOLONİ's copies of its database, such as `koloni-keep-20261114T090000.db`, is no longer deleted when KOLONİ keeps only its last five before an upgrade ([docs](docs/backup-and-update.md#backups-koloni-makes-by-itself)).
+- **Kept work**: KOLONİ goes on answering while a kept copy with thousands of files is deleted.
 
 ### Security
 

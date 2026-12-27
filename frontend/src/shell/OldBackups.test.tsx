@@ -13,7 +13,7 @@ afterEach(() => vi.restoreAllMocks())
 
 const sizes = { db_mb: 1, backups_mb: 6596, copies_mb: 0, logs_mb: 0 }
 const AT = '2026-12-26T05:10:00Z'
-const seven: OldBackupsOut = { count: 7, mb: 5730.4, kept_at: AT, mark: 'm7' }
+const seven: OldBackupsOut = { count: 7, mb: 5730.4, largest_mb: 850, kept_at: AT, kept_mb: 845.2, mark: 'm7' }
 
 /** The card as Your data has it: read again after each change, `then` one after another. */
 function Card({ first, then }: { first: OldBackupsOut | null; then: (OldBackupsOut | null)[] }) {
@@ -41,10 +41,12 @@ test('one backup or none: no card and no button', () => {
 test('it asks with how many, how much and which stays, the focus on the no; the yes sends the mark, and nothing else', async () => {
   const post = answers({ deleted: 7 })
   render(<Card first={seven} then={[null]} />)
+  const newest = `The newest (845.2 MB), made ${when(AT)}, stays.`
+  expect(screen.getByRole('region')).toHaveTextContent(`7 old backups of KOLONİ’s database (5,730.4 MB). ${newest}`)
   await press()
   const asked = screen.getByRole('alertdialog')
   expect(asked).toHaveTextContent('Delete 7 old backups (5,730.4 MB) for good?')
-  expect(asked).toHaveTextContent(`The newest was made ${when(AT)}, and stays. The others cannot be brought back.`)
+  expect(asked).toHaveTextContent(`${newest} The others cannot be brought back.`)
   expect(within(asked).getByRole('button', { name: 'Keep them' })).toHaveFocus()
   await userEvent.keyboard('{Escape}')
   expect(screen.queryByRole('alertdialog')).toBeNull()
@@ -59,19 +61,34 @@ test('it asks with how many, how much and which stays, the focus on the no; the 
   expect(screen.queryByRole('button')).toBeNull()
 })
 
+test('a newest much smaller than the largest that goes may hold less: said in the question, and only there and then', async () => {
+  const lost = { ...seven, kept_mb: 0.3 }
+  const { unmount } = render(<Card first={lost} then={[]} />)
+  expect(screen.getByRole('region')).toHaveTextContent(`The newest (0.3 MB), made ${when(AT)}, stays.`)
+  await press()
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'It is much smaller than the largest one that goes (850 MB): it may hold less. The others cannot be brought back.',
+  )
+  unmount()
+  render(<Card first={{ ...seven, kept_mb: 425 }} then={[]} />)
+  await press()
+  expect(screen.getByRole('alertdialog')).not.toHaveTextContent('much smaller') // (half of it is not)
+})
+
 test('a list that changed after the question: nothing went, and it asks again with the new numbers', async () => {
   const post = answers({ refused: 'changed' }, { deleted: 8 })
-  const eight = { count: 8, mb: 6000, kept_at: '2026-12-27T05:10:00Z', mark: 'm8' }
+  const eight = { ...seven, count: 8, mb: 6000, kept_at: '2026-12-27T05:10:00Z', mark: 'm8' }
   render(<Card first={seven} then={[eight, null]} />)
   await press()
   await yes()
   await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent('nothing was deleted yet'))
   expect(screen.getByRole('alertdialog')).toHaveTextContent('Delete 8 old backups (6,000 MB) for good?')
   expect(screen.getByRole('button', { name: 'Keep them' })).toHaveFocus()
+  expect(screen.queryByRole('status')).toBeNull() // (no "Deleting…" left standing)
   expect(post).toHaveBeenCalledTimes(1)
   await yes()
   expect(post).toHaveBeenLastCalledWith('/storage/delete-old-backups', { mark: 'm8' })
-  expect(await screen.findByRole('status')).toHaveTextContent('8 old backups deleted.')
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('8 old backups deleted.'))
 })
 
 test('a list that changed and has no old one any more: said, not asked', async () => {
@@ -89,7 +106,7 @@ test('the newest is damaged: nothing went, said with its date', async () => {
   await press()
   await yes()
   expect(await screen.findByRole('status')).toHaveTextContent(
-    `Nothing was deleted: the newest backup, made ${when(AT)}, is damaged`,
+    `Nothing was deleted: the newest backup, made ${when(AT)}, is damaged, not KOLONİ’s, or made by a newer KOLONİ than this one, so the older ones stay.`,
   )
   expect(screen.getByRole('button', { name: 'Delete old backups' })).toHaveFocus()
 })
@@ -115,7 +132,8 @@ test('pressed twice while it works, it is sent once', async () => {
   await yes()
   await userEvent.click(screen.getByRole('button', { name: 'Deleting…' }))
   expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(screen.getByRole('status')).toHaveTextContent('Deleting 7 old backups…')
   done({ deleted: 7, left: 0, refused: null })
-  await screen.findByRole('status')
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('7 old backups deleted.'))
   expect(post).toHaveBeenCalledTimes(1)
 })

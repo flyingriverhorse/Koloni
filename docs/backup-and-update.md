@@ -43,9 +43,14 @@ They are whole copies of the database, in `runtime/data/backups/`:
 | `daily-koloni-<date and time>.db` | At KOLONİ's first start of a day (by the date in UTC); none while it is left running | The last three |
 
 To free the space sooner, press **Delete old backups** in Settings › **Your data**: the newest stays, the others are
-deleted for good. It first checks that the newest is whole, and deletes nothing if it is not. It touches only the copies in
-this table, never another file you put in the folder. A copy dated later than now, from a clock that was wrong, is left
+deleted for good. It first checks that the newest is whole and can be read by this KOLONİ, and deletes nothing if not. It
+touches only the copies in this table, never another file you put in the folder. A copy dated later than now, from a clock that was wrong, is left
 alone.
+
+**The newest is not always the one you want.** After an update, the copies from before it go too: keep
+[a copy of your own](reference/upgrade-notes.md#a-copy-of-your-own) first if you may want to go back. If KOLONİ lost its
+database and began a new one, the newest copy may be nearly empty and the older ones the only copies of your chats. The
+question gives the newest one's size, and says so when it is less than half of the largest one that would go.
 
 **They hold your API keys in plain text**, as the database does. Keep `runtime/` private.
 

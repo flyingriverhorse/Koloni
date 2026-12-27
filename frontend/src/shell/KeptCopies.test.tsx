@@ -114,6 +114,18 @@ test('Discard all asks once with how many, the focus on the no, and sends the on
   expect(screen.queryByRole('button')).toBeNull()
 })
 
+test('while Discard all works the page says so', async () => {
+  let done = (_: object) => {}
+  vi.spyOn(api, 'post').mockReturnValue(new Promise(resolve => (done = resolve)) as never)
+  render(<KeptCopies storage={kept(3, 3)} onChanged={async () => null} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Discard all' }))
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete them' }))
+  expect(screen.getByRole('status')).toHaveTextContent('Discarding 3 copies. This can take a while.')
+  expect(screen.getByRole('button', { name: 'Discarding…' })).toHaveFocus()
+  done({ discarded: 3, left: [] })
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('3 copies discarded.'))
+})
+
 test('Discard all: how many are left is said, each reason once; one that fails whole says why; one copy has no Discard all', async () => {
   const why = 'Coder is at work again: its work waits until it is done'
   const left = [

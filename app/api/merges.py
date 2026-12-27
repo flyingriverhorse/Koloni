@@ -3,7 +3,6 @@ user's approve and reject. Taking changes in is the user's to decide, on the app
 request that does not say where it is from is not taken for the user. (0.2.0: no side choice, no
 Take in of some files, no resolve, no commit step - a card is Take in all or Discard.)"""
 
-import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -72,11 +71,13 @@ async def _decide(
     request: Request,
     session: Session,
     body: MergeChoices | None = None,
+    unseen: bool = False,
 ) -> dict:
     """Pass the user's decision on a Take in card on - a kept card's, carried out here. 409 for a
     file that is not as the card showed it (nothing is taken in and it is shown again), and where
     the card is no longer waiting for a decision. Where the card was a comparison's side, 409:
-    choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409."""
+    choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409.
+    `unseen`: Discard all's (`_waiting_decided`)."""
     merge = _to_decide(session, merge_id, decision)
     card = {one["path"]: one for one in merge.files}
     # What the card the user said yes to showed; of a Take in that shows no files, what
@@ -108,7 +109,7 @@ async def _decide(
     if merge.status != "interrupted":
         raise HTTPException(409, "these changes are no longer waiting for a decision")
     as_seen()
-    said = {"keep_branch": body.keep_branch, "way": body.way} if body else None
+    said = {"keep_branch": body.keep_branch, "way": body.way} if body else {"unseen": unseen}
     await _decide_kept(merge, decision, request, session, said)
     as_seen(after=True)
     return merge_out(merge)
@@ -163,18 +164,18 @@ async def discard_all(
     body: DiscardAllIn, request: Request, session: Session = Depends(get_session)
 ):
     """Discard the kept copies the user was asked about (Settings › Your data), one after another,
-    each as its own Discard does. One that is at work, or refused, stays with why; the others go
-    on. One that is no kept copy any more is passed over."""
+    each as its own Discard does. One that is at work, whose chat is, that holds what its card does
+    not show (each time: the user has not seen the card), or is refused, stays with why; the others
+    go on. One that is no kept copy any more is passed over."""
     discarded, left = 0, []
     for merge_id in dict.fromkeys(body.merge_ids):
-        await asyncio.sleep(0)  # (each deletes a folder on the event loop: others get their turn)
         session.rollback()  # (each is read as it is now)
         merge = session.get(Merge, merge_id)
         if merge is None or merge.status != "interrupted" or not merge.kept_in:
             continue
         try:
             if (why := request.app.state.runner.not_now(merge_id)) is None:
-                await _decide(merge_id, "reject", request, session)
+                await _decide(merge_id, "reject", request, session, unseen=True)
                 discarded += 1
         except HTTPException as exc:
             why = str(exc.detail)
