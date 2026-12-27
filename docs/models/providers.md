@@ -183,8 +183,9 @@ sign in again, or change the plan or the command.
 The model button under the message box opens **Model for this conversation**. Pick a **Provider** and a **Model name**,
 then press **Use this model**. It applies from the next answer.
 
-This model runs the **Orchestrator**. The agents it opens run on their roles' models, and the window lists them: "This
-model runs the Orchestrator. Agents run on their roles' models: …". A role set to **As the chat** runs on the chat's
+This model runs the **Orchestrator**, which plans the work, hands it out and checks what comes back. Pick a strong one:
+a small model skips more of that. It can still give small jobs to cheaper models. The agents it opens run on their roles'
+models, and the window lists them: "Agents run on their roles' models: …". A role set to **As the chat** runs on the chat's
 model.
 
 An agent's model is the first of these that can be used:

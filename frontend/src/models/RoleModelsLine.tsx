@@ -56,7 +56,7 @@ function Said({ group, all }: { group: Group; all: boolean }) {
 /** The Orchestrator's part of the line: the pick's, or its role's own. */
 function head(lead: RoleModel | undefined): string {
   if (lead && !lead.follows_chat) return `The Orchestrator runs on its role’s model, ${ownOf(lead)}.`
-  return 'This model runs the Orchestrator.'
+  return 'This model runs the Orchestrator and leads the work: a strong one is worth it.'
 }
 
 /** What folds the rest: "+N more" (the roles of the groups not shown), "all" where only names are cut, or "fewer". */

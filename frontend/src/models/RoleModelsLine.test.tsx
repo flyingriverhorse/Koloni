@@ -45,7 +45,8 @@ const row = (role: string, source: RoleModel['source'], model_id: string | null,
     ...more,
   }) as RoleModel
 
-const LINE = 'This model runs the Orchestrator. Agents run on their roles’ models:'
+const LINE =
+  'This model runs the Orchestrator and leads the work: a strong one is worth it. Agents run on their roles’ models:'
 
 async function opened(rows: RoleModel[] | Error, over: Partial<Parameters<typeof ModelPicker>[0]> = {}) {
   const onRoleModels = vi.fn(() => (rows instanceof Error ? Promise.reject(rows) : Promise.resolve(rows)))
@@ -91,7 +92,7 @@ test('the agents are grouped by model, the chat’s first, and those on it follo
 test('where every agent is on the chat’s model, one sentence says so', async () => {
   await opened([lead, row('Coder', 'conversation', 'gpt-6-luna'), row('Tester', 'role', null, { follows_chat: true })])
   expect(await screen.findByText(/Agents run/)).toHaveTextContent(
-    'Applies from the next answer. This model runs the Orchestrator. Agents run on this model too.',
+    'Applies from the next answer. This model runs the Orchestrator and leads the work: a strong one is worth it. Agents run on this model too.',
   )
 })
 
@@ -153,6 +154,10 @@ test('an Orchestrator on the chat’s provider with no model of its own follows 
 
 test('who uses what that could not be read leaves the first sentence alone', async () => {
   await opened(new Error('no'))
-  expect(await screen.findByText('Applies from the next answer. This model runs the Orchestrator.')).toBeInTheDocument()
+  expect(
+    await screen.findByText(
+      'Applies from the next answer. This model runs the Orchestrator and leads the work: a strong one is worth it.',
+    ),
+  ).toBeInTheDocument()
   expect(screen.queryByText(/Agents run/)).not.toBeInTheDocument()
 })

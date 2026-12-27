@@ -19,6 +19,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Models**: the window where you pick a chat's model says that this model leads the work, so a strong one is worth it ([docs](models/providers.md)).
 - **Workspace**: files open in tabs beside the **Canvas**, no longer in a window over the page. What an agent shows comes to the front only while you read no other file; else its tab gets a mark. The **Workspace** button under the message box is now a tab ([docs](use/workspace.md#the-workspace)).
 - **Workspace**: the list says "changed", "new", "deleted" or "waits" in words instead of M, A and D. In a git project it marks your own edits too.
 - **Workspace**: a file that changed opens on its **Changes**, and **File** shows all of it. **Revert** there is now **Put it back as it was**: under **More**, or over the lines in a folder without git.
