@@ -178,7 +178,7 @@ KOLONİ's own words, as they appear on screen.
   as notes. See [Memory](../memory.md#project-notes).
 
 **Project page**
-: A project's own page, opened by ⚙ beside the folder button, from the Chats page or with
+: A project's own page, opened from the project's tab over the canvas, from the Chats page or with
   Ctrl+K: the secrets its commands may see, its map, tests and git, and **Delete project**. See [The Project
   page](../use/project-page.md).
 
@@ -236,8 +236,8 @@ KOLONİ's own words, as they appear on screen.
 : The mark on a message you said with **Talk**. See [Voice](../use/voice.md).
 
 **Stop everything**
-: The button in the top bar that stops every answer and agent in every chat and holds what starts by
-  itself. While it holds, it reads **Held · Resume**. See
+: **Stop** in the top bar, or in the panel of the state beside it when nothing runs: it stops every answer and agent in
+  every chat and holds what starts by itself. While it holds, **Resume** stands in its place. See
   [Chat and canvas](../use/chat-and-canvas.md#stopping).
 
 **Story**

@@ -314,10 +314,20 @@ export async function seeRow(chat: Locator, row: Locator, timeout = 20_000) {
   }).toPass({ timeout })
 }
 
-/** The open chat's Project page (0.1.11), opened by ⚙ beside the folder button in a window over the chat: its form.
+/** The open project's tab, over the canvas. */
+export const projectTab = (page: Page) =>
+  page.getByRole('tablist', { name: 'Open projects' }).getByRole('tab', { selected: true })
+
+/** What the open project's tab opens (0.2.3): its folder, branch, the chat's other folders, the part to work in. */
+export async function projectPanel(page: Page) {
+  await projectTab(page).click()
+  return page.getByRole('dialog', { name: 'This project' })
+}
+
+/** The open chat's Project page (0.1.11), opened from its project's panel in a window over the chat: its form.
  *  Its ✕ (`closeProjectPage`) or Esc closes it. */
 export async function projectPage(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true }).click()
+  await (await projectPanel(page)).getByRole('button', { name: 'Project page', exact: true }).click()
   return page.getByRole('dialog', { name: /^Project · / }).getByRole('form', { name: 'Project page' })
 }
 
@@ -376,7 +386,7 @@ export async function projectRules(page: Page) {
   return form
 }
 
-/** Recent, opened from its button in the top bar where it is not open (slice 38b; 107). */
+/** Recent, opened from its button in the canvas's row where it is not open (slice 38b; 107). */
 export async function openTurns(page: Page) {
   const button = page.getByRole('button', { name: /^Recent/ })
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
@@ -411,8 +421,22 @@ export async function clickCanvas(page: Page) {
 
 export const rail = (
   page: Page,
-  name: 'Agents' | 'Memory' | 'Canvas' | 'Chats' | 'Models' | 'Tools' | 'Usage' | 'Work',
+  name: 'Agents' | 'Canvas' | 'Chats' | 'Memory' | 'Models' | 'Settings' | 'Tools' | 'Usage' | 'Work',
 ) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true })
+
+/** On Work, the waiting card of this name, brought up by its cell: one card is shown at a time (0.2.4), the rest are drawn,
+ *  hidden. Ready to be pressed: a card that came a moment ago takes no press. */
+export async function waitingCard(page: Page, name: RegExp) {
+  const waits = page.getByRole('region', { name: 'Waits for you now' })
+  const card = waits.locator('.wk-cards').getByRole('group', { name, includeHidden: true })
+  await expect(async () => {
+    const at = await card.evaluate(li => [...li.parentElement!.children].indexOf(li))
+    if (!(await card.isVisible())) await waits.locator('.wk-pips button').nth(at).click()
+    await expect(card).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(waits.locator('.wk-now')).toHaveAttribute('aria-busy', 'false')
+  return card
+}
 
 /** On the Models page, a provider's settings beside its frame, at one of their tabs. */
 export async function openProvider(page: Page, name: string, tab = 'Models') {
@@ -451,8 +475,8 @@ export async function todo(page: Page) {
   return half
 }
 
-/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"). Another story's
- *  panel, open over the cards, is closed first. */
+/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"), beside the
+ *  list. Another one's, a story's or a task's, is closed first. */
 export async function story(page: Page, name: string) {
   const panel = page.getByRole('complementary', { name, exact: true })
   if (await panel.isVisible()) return panel

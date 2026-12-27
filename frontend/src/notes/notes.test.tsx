@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AgentWindow } from '../agents/AgentWindow'
@@ -55,6 +55,17 @@ const handlers = {
 }
 
 afterEach(() => resetStoreForTests())
+
+test('what is typed while a note goes out stays in the box', async () => {
+  let sent = () => {}
+  const onWrite = vi.fn(() => new Promise<void>(done => (sent = done)))
+  render(<NotesPanel state={state} onWrite={onWrite} />)
+  const box = screen.getByRole('textbox')
+  await userEvent.type(box, 'first{Enter} second')
+  expect(onWrite).toHaveBeenCalledWith('r', 'first')
+  sent()
+  await waitFor(() => expect(box).toHaveValue(' second'))
+})
 
 test('the notebook is in the snapshot, and a new note arrives as an event', () => {
   const snapshot = { board_posts: [first], last_event_id: 4 } as Parameters<typeof fromSnapshot>[0]

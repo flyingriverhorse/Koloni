@@ -64,7 +64,10 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Hide chat' }).click()
     await settled(page)
     await snap('main-chat-closed')
-    await page.getByRole('button', { name: /^Chat\b/ }).click()
+    await page
+      .getByRole('region', { name: 'Chat' })
+      .getByRole('button', { name: /^Chat\b/ })
+      .click()
     await page.getByRole('button', { name: /^Recent/ }).click()
     await expect(page.getByRole('complementary', { name: 'Recent' })).toBeVisible()
     await snap('main-turns')

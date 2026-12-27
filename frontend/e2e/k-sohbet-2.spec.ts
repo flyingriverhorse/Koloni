@@ -111,7 +111,7 @@ test('while a command runs the status line over the box and the Orchestrator’s
     ),
   ).toBe(true)
   await status.getByRole('button', { name: 'Stop', exact: true }).click()
-  await expect(page.getByText('STOPPED', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
   await expect(status).toHaveText(/^Orchestrator is ready/)
 })
 

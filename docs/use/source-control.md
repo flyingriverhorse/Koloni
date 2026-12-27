@@ -6,8 +6,7 @@ stage, commit, push. Everything in the bar is your own click. For the same work 
 
 ## Everyday use
 
-1. **Open the bar.** Click **Source Control** in the narrow strip at the page's right edge. Its number is how many files
-   changed.
+1. **Open the bar.** Click **Changes** at the right end of the row over the canvas. Its number is how many files changed.
 2. **Look at a file.** Click it: its diff opens wide in the [Workspace](workspace.md#the-workspace).
 3. **Stage it.** Press **+** on the file, or on the **Changes** line for all of them. Secrets are left out.
 4. **Commit.** Write a message and press **✓ Commit N staged**, or **Ctrl+Enter** (**⌘+Enter** on a Mac).
@@ -18,8 +17,8 @@ stage, commit, push. Everything in the bar is your own click. For the same work 
 
 *The Source Control bar.*
 
-The strip stands on every page but Settings, where the project's folder is the top folder of a git repository. The bar stays
-open as you change pages. In a narrow window it lies over the page. Only **Sync Changes**, **Publish branch**, **Fetch**,
+**Changes** is there where the project's folder is the top folder of a git repository. The bar is on the Canvas page: left open,
+it is there again, with what you wrote in it, as you come back from another page. In a narrow window it lies over the page. Only **Sync Changes**, **Publish branch**, **Fetch**,
 **Pull** and **Push** reach a remote, and only when you press them.
 
 ## A folder with no git { #a-folder-with-no-git }
@@ -135,7 +134,7 @@ remote you added by hand may not have told git its default branch: then only `ma
 
 ## Branches
 
-Click the branch in the bar, the git button in the top bar (`⑂ main · 3 changed`), or ⋯'s **Switch to…**. In the picker:
+Click the branch in the bar, **Branch** in [the project's panel](chat-and-canvas.md#the-folder-button), or ⋯'s **Switch to…**. In the picker:
 
 - type to filter; the arrow keys and **Enter** pick a branch;
 - **+ New branch…** makes one where the project stands, and switches to it.

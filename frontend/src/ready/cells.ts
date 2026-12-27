@@ -15,16 +15,6 @@ export const CELL: Record<Stands, { tone: CellTone; fill: CellFill }> = {
   proposed: { tone: 'plain', fill: 'thin' },
 }
 
-/** Each state in words: the legend's, and a cell's label where nothing more is said. */
-export const STANDS_WORD: Record<Stands, string> = {
-  done: 'done',
-  running: 'at work',
-  yours: 'waits for your word',
-  stuck: 'blocked',
-  queued: 'to do',
-  proposed: 'proposed',
-}
-
 /**
  * A To-do task, with its word on its row: done; waiting for you (on a card in its chat, at "done?", its work to take
  * in, its push); doing (a label the Orchestrator sets); stuck; else queued or to do. `push`: the night parked a push of it for you.

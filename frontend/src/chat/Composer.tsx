@@ -119,7 +119,7 @@ function placeholderOf(
   if (running) return 'Write to the Orchestrator - it reads it while it answers…'
   return projectId
     ? 'Ask about this project or request a change…'
-    : 'Ask anything - pick a folder with the folder button to work on files'
+    : 'Ask anything - give this chat a folder, from its tab, to work on files'
 }
 
 /** `send`'s call: without the word, as before - two arguments; with files, four; sent now (D2), five; with a paste, six. */
@@ -260,8 +260,7 @@ export function Composer({
       const added = files.length ? { attachments: files.map(one => one.id), save_to_project: save } : undefined
       const why = await sendWith(onSend, content, fresh, overBudget, added, into, pasted)
       if (typeof why === 'string') setQueued({ key: from, said: `Queued: ${why}` })
-      // Only what was sent is cleared: words written meanwhile stay. (The files go with their message.)
-      if (useApp.getState().drafts[from] === draft) useApp.getState().setDraft(from, '')
+      clearSent(from, draft) // (The files go with their message.)
       setFreshIn(null)
       dropRefused()
     } catch (err) {
@@ -713,6 +712,13 @@ function Notes(p: {
 const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
   set && ((to: PlanFirst) => void Promise.resolve(set(to)).catch(err => say(errorText(err))))
 
+/** Only what was sent is cleared: words written meanwhile stay, and a card's that came under it (`cardDrafts.toBox`). */
+function clearSent(key: string, sent: string) {
+  const { drafts, setDraft } = useApp.getState()
+  const left = drafts[key] ?? ''
+  if (left.startsWith(sent)) setDraft(key, left.slice(sent.length).replace(/^\n/, ''), true)
+}
+
 /** Where the words of a message that did not go are now: the box they were written in, else - written before the first
  *  chat - the box of the chat made for them, open now (`firstChat` carries them there). */
 function keptIn(from: string, words: string) {
@@ -881,7 +887,7 @@ function ComposerBar(p: {
 /**
  * Under the box, quiet words (0.1.5): Workspace first, New topic, New chat, the other place a message could go,
  * and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
- * where they are used, and ⚙ beside the folder button opens the Project page.)
+ * where they are used, and the project's tab opens the Project page.)
  */
 function ComposerBelow(p: {
   hidden: boolean

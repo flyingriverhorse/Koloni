@@ -13,10 +13,10 @@ const REPOS = 'koloni-scm-repos'
 interface Scm {
   open: boolean
   setOpen(open: boolean): void
-  /** The projects git last read as repositories, remembered on this machine: their strip - and the bar, left open -
+  /** The projects git last read as repositories, remembered on this machine: their Changes button - and the bar, left open -
    *  are drawn from the page's first paint, before git answers. */
   repos: string[]
-  /** The project's git as the top bar last read it (`GitStatus`): the strip's count, the picker's branches, the bar's
+  /** The project's git as the page last read it (`GitStatus`): the button's count, the picker's branches, the bar's
    *  sections on where the work is - and the project it is of. */
   git: GitStatus | null
   gitOf: string | null
@@ -67,7 +67,7 @@ export const SCM_DIFF = 'scm:diff'
 
 /**
  * Whether the Source Control bar is open - remembered on this machine, as a pane's width is - and the project's git
- * as the top bar reads it, for the bar and its strip. A store of its own: the app's is at its size.
+ * as `GitStatus` reads it, for the bar and its button. A store of its own: the app's is at its size.
  */
 export const useScm = create<Scm>()(set => ({
   open: stored(OPEN, false, read => typeof read === 'boolean'),
@@ -93,14 +93,14 @@ const OVER_THE_PAGE = '(max-width: 1199px)'
 
 /**
  * Before the bar opens something on the canvas - the inspector, the Workspace: where the bar lies over the page, it
- * closes first, or what it opened would be under it (the inspector lies there too) - the focus on the strip's button,
+ * closes first, or what it opened would be under it (the inspector lies there too) - the focus on the Changes button,
  * as a panel gives it back to what opened it (`usePanel`), not lost with the button pressed.
  * The inspector and the Workspace are the canvas's: from another page the Canvas is asked for first (`OPEN_CANVAS`).
  */
 export function makeWay(open: () => void) {
   if (window.matchMedia?.(OVER_THE_PAGE).matches) {
     useScm.getState().setOpen(false)
-    document.querySelector<HTMLElement>('.scm-strip button')?.focus()
+    document.querySelector<HTMLElement>('.scm-button')?.focus()
   }
   window.dispatchEvent(new Event(OPEN_CANVAS))
   open()
@@ -128,7 +128,7 @@ export function askOrchestrator(text: string) {
 
 /**
  * The bar's diff closed - its ✕, or the Workspace closed under it: the focus back on its row while the bar is open;
- * `else`: where it is not, on the strip's button (what it was on is gone).
+ * `else`: where it is not, on the Changes button (what it was on is gone).
  */
 export function closeDiff(orElse = false) {
   const was = useScm.getState().diff
@@ -140,7 +140,7 @@ export function closeDiff(orElse = false) {
     const row = Array.from(document.querySelectorAll<HTMLElement>('.scm [data-diff]')).find(
       one => one.dataset.diff === key,
     )
-    ;(row ?? (orElse ? document.querySelector<HTMLElement>('.scm-strip button') : null))?.focus()
+    ;(row ?? (orElse ? document.querySelector<HTMLElement>('.scm-button') : null))?.focus()
   })
 }
 
@@ -195,7 +195,7 @@ export function take(projectId: string, seen: GitStatus | null) {
   const switched = branch !== null && known?.projectId === projectId && branch !== known.branch
   if (branch !== null) known = { projectId, branch }
   useApp.setState(s => ({ gitBranch: branch, gitSwitches: s.gitSwitches + Number(switched) }))
-  // (a read with no answer - git too slow, the server not reached - forgets it too: its strip waits for the next one)
+  // (a read with no answer - git too slow, the server not reached - forgets it too: its button waits for the next one)
   const repos = [...useScm.getState().repos.filter(one => one !== projectId), ...(seen ? [projectId] : [])]
   keep(REPOS, repos)
   useScm.setState({ git: seen, gitOf: seen ? projectId : null, repos })

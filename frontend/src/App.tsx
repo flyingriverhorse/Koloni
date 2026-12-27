@@ -7,7 +7,7 @@ import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
-import { declined } from './backlog/tree'
+import { declined, isDone } from './backlog/tree'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
@@ -28,14 +28,12 @@ import { MemoryPage } from './memory/MemoryPage'
 import { modelLately, modelsKnown, modelsWeb } from './models/modelsApi'
 import { ModelsPage } from './models/ModelsPage'
 import { FirstSteps } from './shell/FirstSteps'
-import { FolderButton } from './shell/FolderButton'
 import { openFolderPanel } from './shell/usePanel'
 import { Help } from './shell/Help'
 import { OpenChats } from './shell/OpenChats'
 import { kept, tabOf } from './shell/openTabs'
 import { type Place, Palette } from './shell/Palette'
 import { PageGuard } from './shell/PageGuard'
-import { HoldStatus } from './shell/HoldStatus'
 import { ProjectWindow, usePageAsk } from './shell/ProjectWindow'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { foundPlaces } from './shell/settings/search'
@@ -43,9 +41,9 @@ import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
 import { NotificationBell } from './shell/NotificationBell'
 import { TopBar } from './shell/TopBar'
-import { SourceControl } from './git/SourceControl'
+import { ScmButton, SourceControl } from './git/SourceControl'
 import { OPEN_CANVAS } from './git/scm'
-import { GitStatus } from './shell/GitStatus'
+import { BranchButton, GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
 import { loadSettings } from './state/settings'
@@ -53,7 +51,6 @@ import { scopeOf, useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
 import { UsagePage } from './usage/UsagePage'
-import { BudgetPill } from './usage/Budget'
 import { TodayView } from './usage/TodayView'
 import { DecidedToday } from './ready/DecidedToday'
 import { readDecisions } from './ready/decisionLog'
@@ -177,6 +174,7 @@ export function App() {
   const builtinTools = useApp(s => s.builtinTools)
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
+  const boardFailed = useApp(s => s.everywhereMisses > 1)
   const budget = useApp(s => s.budget)
   // The plans' windows near their limit, from the top bar's readings: the bell says each once.
   const [near, setNear] = useState<Near[]>([])
@@ -189,7 +187,6 @@ export function App() {
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
   const readyChats = useApp(s => s.readyChats)
-  const readyTab = useApp(s => s.readyTab)
   const [view, setView] = useState<View>('canvas')
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
   const [settingsWanted, setSettingsOpen] = useState(false)
@@ -198,7 +195,7 @@ export function App() {
   // its form anew; the memory keeps what is being written in it.
   const [pick, setPick] = useState<{ view: View; id: string; n: number } | null>(null)
   const picked = (where: View) => (pick?.view === where ? pick : undefined)
-  // A section of the settings asked for - from Ctrl+K, ⚙ beside the folder button or a link on a page (the store's,
+  // A section of the settings asked for - from Ctrl+K, the tab's Project page or a link on a page (the store's,
   // so that any page can ask): apart, so that the page hidden under them is not made anew. Each new ask opens Settings
   // - or, a place of the Project page, its window over the chat (0.1.11).
   const section = useApp(s => s.settingsAsked)
@@ -217,7 +214,7 @@ export function App() {
   const [stepsSayProvider, setStepsSayProvider] = useState<string | null>(null)
   // The rail's ⚙ that opens them, where the focus goes back when they are closed.
   const gear = useRef<HTMLButtonElement>(null)
-  // Where the canvas puts its turn list, in the top bar.
+  // Where the canvas puts its turn list, in its own row.
   const [turnsIn, setTurnsIn] = useState<HTMLSpanElement | null>(null)
   // Where the notifications' bell stands: in the top bar, over nothing.
   const [bellIn, setBellIn] = useState<HTMLSpanElement | null>(null)
@@ -476,7 +473,7 @@ export function App() {
   const settingsOpen = settingsWanted
   const noFolder = (page: string) => (
     <div className="memory-page">
-      <p className="muted">This chat has no folder - pick one with the folder button to use the {page}.</p>
+      <p className="muted">This chat has no folder - give it one to use the {page}.</p>
       <button type="button" className="btn btn-small" onClick={openFolderPanel}>
         Choose a folder
       </button>
@@ -528,48 +525,33 @@ export function App() {
     />
   )
 
-  /** The top bar: the folder, git, the title, where commands run, and what is said of the plans, the budget, the night and Stop. */
+  const onCanvas = onScreen(view, settingsOpen, 'canvas') !== null
+  /** The strip over every page: what is left of the plans; the state, Stop, the bell and Help. */
   const topBar = () => (
     <TopBar
-      folder={
-        <FolderButton
-          project={project}
-          projects={projects}
-          conversations={conversations}
-          // (Not while the folder shown is not yet the chat's own.)
-          conversation={conv && project && conv.conversation.project_id === project.id ? conv.conversation : null}
-          onFolders={useApp.getState().setChatFolders}
-          onDefault={useApp.getState().saveProjectSettings}
-          onMove={useApp.getState().setFolder}
-          onPart={useApp.getState().setChatPart}
-          onNew={useApp.getState().newConversation}
-          onOpenFolder={useApp.getState().openFolder}
-          onBrowse={useApp.getState().browseFolders}
-          onProjectPage={project || conv ? () => useApp.getState().askSettings('project') : undefined}
+      plans={
+        <PlanUse
+          providers={providers}
+          onLimits={lastLimits}
+          every={BOARD_POLL_MS}
+          budget={budget}
+          onOpen={() => show('usage')}
+          // (Usage at All projects: the budget is KOLONİ's, not shown under This project.)
+          onBudget={() => go('usage', 'all')}
+          onNear={setNear}
         />
       }
-      git={project && <GitStatus projectId={project.id} />}
-      title={conv?.conversation.title ?? 'New conversation'}
-      turns={view === 'canvas' && !settingsOpen ? setTurnsIn : undefined}
     >
-      <PlanUse
-        providers={providers}
-        onLimits={lastLimits}
+      <RunStatus
+        conv={conv}
+        connection={connection}
+        board={everywhere}
+        boardFailed={boardFailed}
         every={BOARD_POLL_MS}
-        onOpen={() => show('usage')}
-        onNear={setNear}
+        place={onCanvas || !conv ? null : `${project?.name ?? 'No folder'} · ${conv.conversation.title}`}
+        onOpen={id => void openChat(id)}
+        onWork={() => openWork()}
       />
-      {/* (Usage at All projects: the budget is KOLONİ's, not shown under This project) */}
-      <BudgetPill budget={budget} onOpen={() => go('usage', 'all')} />
-      <HoldStatus
-        every={BOARD_POLL_MS}
-        onOpen={async id => {
-          await useApp.getState().openConversation(id)
-          show('canvas')
-        }}
-      />
-      {/* (0.1.11: no Ready pill here any more - how many wait is the rail's Work badge, and the chat says its own.) */}
-      <RunStatus conv={conv} connection={connection} />
       <span ref={setBellIn} className="bell-slot" />
       <Help onFirstSteps={firstSteps} />
     </TopBar>
@@ -597,22 +579,39 @@ export function App() {
       )
     )
 
-  /** The open chats' tabs, over the canvas. */
+  /** The open projects' tabs, over the canvas; the open one's hold its folder, git and chat. */
   const openChats = () =>
-    view === 'canvas' &&
-    !settingsOpen && (
+    onCanvas && (
       <OpenChats
         tabs={kept(tabs, conversations, projects)}
         conversations={conversations}
         projects={projects}
         board={everywhere}
-        openTab={conv ? tabOf(conv.conversation.project_id) : null}
+        openTab={tabOf(conv ? conv.conversation.project_id : (project?.id ?? null))}
+        chatId={conv?.conversation.id ?? null}
+        title={conv?.conversation.title ?? 'New conversation'}
         onOpen={tab => void useApp.getState().openTab(tab)}
+        onOpenChat={id => void useApp.getState().openConversation(id)}
         onClose={tab => void useApp.getState().closeTab(tab)}
         onOpenFolder={useApp.getState().openFolder}
         onBrowse={useApp.getState().browseFolders}
+        own={{
+          project,
+          // (Not while the folder shown is not yet the chat's own.)
+          conversation: conv && project && conv.conversation.project_id === project.id ? conv.conversation : null,
+          onFolders: useApp.getState().setChatFolders,
+          onDefault: useApp.getState().saveProjectSettings,
+          onMove: useApp.getState().setFolder,
+          onPart: useApp.getState().setChatPart,
+          onNew: useApp.getState().newConversation,
+          onProjectPage: project || conv ? () => useApp.getState().askSettings('project') : undefined,
+          branch: project && <BranchButton projectId={project.id} />,
+        }}
       />
     )
+  /** The canvas's own row: its last messages at its left (drawn in the stage, beside the chat), Source Control at its right. */
+  const canvasRow = () =>
+    onCanvas && <div className="canvas-row">{project && <ScmButton projectId={project.id} />}</div>
 
   /** What two chats of the folder both want, over the canvas. */
   const conflicts = () =>
@@ -773,7 +772,7 @@ export function App() {
       todo={todoHalf()}
       covered={settingsOpen}
       // (Its tab's count: the tasks not done, once the list is read - and the proposals that wait there.)
-      todoOpen={project && backlog ? backlog.filter(task => task.status !== 'done' && !declined(task)).length : null}
+      todoOpen={project && backlog ? backlog.filter(task => !isDone(task) && !declined(task)).length : null}
     />
   )
   /** To-do, Work's second tab (0.1.10). */
@@ -789,9 +788,6 @@ export function App() {
       <BacklogPage
         key={project.id}
         asked={todoAsked}
-        // (The settings over it, or the other tab shown: a narrow window's story leaves the rail, the top bar and
-        // the tabs within reach.)
-        covered={settingsOpen || readyTab !== 'todo'}
         backlog={backlog}
         error={backlogError}
         drafter={drafter}
@@ -815,7 +811,14 @@ export function App() {
         }}
         stories={stories}
         chats={Object.fromEntries(chatList.map(chat => [chat.id, chat.title]))}
-        projectId={project.id}
+        onWork={async words => {
+          const id = await useApp.getState().newConversation(project.id)
+          // (Words To-do put there, not typed: marked so, and sent only as the user sends them.)
+          useApp.getState().setDraft(id, words)
+          useApp.getState().showChatTab('Chat', true)
+          setView('canvas')
+          requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.composer-input')?.focus())
+        }}
         tree={{
           onStory: useApp.getState().changeStory,
           onDeleteStory: useApp.getState().deleteStory,
@@ -977,6 +980,7 @@ export function App() {
         onPointerDownCapture={event => frontOf(event.target)}
         onFocusCapture={event => frontOf(event.target)}
       >
+        <span ref={setTurnsIn} className="canvas-row-left" />
         <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
         {stepsCard()}
         <CanvasView
@@ -1128,6 +1132,7 @@ export function App() {
       {/* Focusable only from code: it takes the focus back from something that went (a dismissed notice). */}
       <div className="main" tabIndex={-1}>
         {topBar()}
+        {project && <GitStatus projectId={project.id} />}
         <ModelBanner
           readings={barReadings}
           cannot={barCannot}
@@ -1140,13 +1145,14 @@ export function App() {
         <GitStartSaid />
         {openChats()}
         {conflicts()}
+        {canvasRow()}
         {settingsPage()}
         {/* Hidden, not gone, under the settings: a message being typed and an open window stay. */}
         <div className="workspace" hidden={settingsOpen}>
           {/* (Memory's two parts are one page: what is typed in one stays as the other is shown.) */}
           <PageGuard key={view === 'knowledge' ? 'memory' : view}>{page()}</PageGuard>
-          {/* 0.1.11: Source Control, beside whatever page is shown: its strip at the right edge, and the bar it opens. */}
-          {project && <SourceControl projectId={project.id} />}
+          {/* 0.1.11: Source Control, opened from the canvas's row; kept, not shown, on another page. */}
+          {project && <SourceControl projectId={project.id} hidden={view !== 'canvas'} />}
         </div>
       </div>
       {bell()}

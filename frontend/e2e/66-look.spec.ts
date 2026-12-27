@@ -73,7 +73,7 @@ for (const theme of ['light', 'dark'] as const)
       const card = chat.getByRole('form', { name: 'Orchestrator asks' })
       await card.getByRole('radio', { name: 'strict' }).check()
       await card.getByRole('button', { name: 'Submit' }).click()
-      await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+      await expect(page.locator('[data-run="completed"]')).toBeVisible()
     }
   })
 
