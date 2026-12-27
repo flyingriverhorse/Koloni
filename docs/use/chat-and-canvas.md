@@ -290,11 +290,16 @@ Your message is on top, the Orchestrator beside it says how far it is ("1 of 6 d
   opened for no step stands beside the Orchestrator.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
+- **What an agent made**, a page or a picture for example, stands on a card under its step. Click a file to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
   done again.
-- **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job).
+- **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
+  asks you something, the box says that too.
+- **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
 - **It is done when** stands under the last step: two to four things that are true when the job is done, and what showed each. These are the
   Orchestrator's own words; KOLONİ did not measure them. One it calls met without saying what showed it gets no tick.
+
+A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
 
 Click a step to open its agent's window; one with no agent has nothing to open. The map only shows: it holds no agent back. The
 arrow button, dragging and the **Timeline** work as for any request. A shorter list, one whose steps have no

@@ -1,5 +1,5 @@
 import type { GraphEdge, GraphNode } from './deriveGraph'
-import { CARD_GAP, CARD_STEP, type Direction, type Layout, blockSize } from './layout'
+import { CARD_STEP, type Direction, type Layout, blockSize } from './layout'
 import type { GoalData, StepData } from './planMap'
 import type { SharedData } from './sharedColumn'
 
@@ -36,7 +36,7 @@ interface Box {
   cross: number
   long: number
   wide: number
-  /** What the cards under it take, along the work and across it. */
+  /** What the cards under it take, along the work and across it: a line leaves from under them. */
   foot: number
   aside: number
 }
@@ -130,17 +130,17 @@ export function planLayout(
     ...positions,
     ...Object.fromEntries(all.map(box => [box.id, point([box.main, box.cross])])),
   }
-  // What an agent made: under its box, right of the line that leaves the middle of its foot.
+  // What an agent made: under its box, as wide as that.
   const lines: Layout['lines'] = {}
   for (const box of all) {
     let foot = placed[box.id].y + (down ? box.long : box.wide)
-    const half = (down ? box.wide : box.long) / 2
-    const x = placed[box.id].x + half + 8
+    const width = down ? box.wide : box.long
+    const { x } = placed[box.id]
     for (const { edge, card, size } of cardsOf(box.id)) {
       const y = foot + CARD_STEP
       placed[card.id] = { x, y }
-      sizes[card.id] = { width: half - 2, height: size.height }
-      lines[edge.id] = { x1: x + CARD_GAP, y1: foot, x2: x + CARD_GAP, y2: y }
+      sizes[card.id] = { width, height: size.height }
+      lines[edge.id] = { x1: x + width / 2, y1: foot, x2: x + width / 2, y2: y }
       foot = y + size.height
     }
   }
@@ -228,7 +228,7 @@ function wayOn(rows: Box[][], inGap: string[][], name: string, from: Box, to: Bo
   const past = rows.slice(a + 1, b).flat()
   const lane = laneBy(past, out, into)
   const corners: Corner[] = [
-    [from.main + from.long, out],
+    [from.main + from.long + from.foot, out],
     [rail(a), out],
     [rail(a), lane],
     [rail(b - 1), lane],
@@ -256,7 +256,7 @@ function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
   const lane = Math.max(...between.map(endOf)) + OUT
   /** Out of a box's side to the lane: over the row it stands in where another stands beside it there. */
   const side = (box: Box, row: number): Corner[] => {
-    const [end, at] = [box.cross + box.wide, box.main + box.long / 2]
+    const [end, at] = [endOf(box), box.main + box.long / 2]
     if (!rows[row].some(other => other.cross > box.cross))
       return [
         [at, end],
@@ -278,7 +278,7 @@ function across(from: Box, to: Box): Corner[] {
   const half = (endOf(a) + b.cross) / 2
   const at = (box: Box) => box.main + box.long / 2
   const corners = straightened([
-    [at(a), a.cross + a.wide],
+    [at(a), endOf(a)],
     [at(a), half],
     [at(b), half],
     [at(b), b.cross],

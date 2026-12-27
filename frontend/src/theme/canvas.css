@@ -1964,6 +1964,17 @@ button.plan-step:hover {
   list-style: none;
 }
 
+/* (On a phone the whole of it beside nothing.) */
+@media (max-width: 500px) {
+  .plan-goal {
+    width: 380px;
+  }
+
+  .plan-goal > ul {
+    grid-template-columns: 1fr;
+  }
+}
+
 .plan-goal li {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);

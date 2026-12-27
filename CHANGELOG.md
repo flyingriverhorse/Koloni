@@ -31,7 +31,7 @@ How to write an entry (every release looks the same):
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](docs/use/candidates.md)).
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](docs/use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
-- **Canvas**: an approved plan, or a list of three steps or more that the Orchestrator numbered, is drawn as a map of its steps: what waits for what, which agent is at work on which step and what came of it, what was left out or added, and a line back to a step a review sent back. Several ways tried in one step are lines in its box. Older chats stay as they were ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas**: an approved plan, or a list of three steps or more that the Orchestrator numbered, is drawn as a map of its steps: what waits for what, which agent is at work on which step and what came of it, what was left out or added, and a line back to a step a review sent back. Several ways tried in one step are lines in its box, and what an agent made stands under its step. Older chats stay as they were ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: under the last step stands when the job is done, in the Orchestrator's words, and what showed each point. One that nothing showed gets no tick ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
@@ -45,6 +45,7 @@ How to write an entry (every release looks the same):
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](docs/agents/roles.md)).
 - **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. In a design's document it still marks them ([docs](docs/use/plan-first.md#the-document)).
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 
 ### Fixed
 
