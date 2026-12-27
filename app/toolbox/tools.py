@@ -1520,7 +1520,7 @@ def _form(ws: Workspace, path: str, bom: bool) -> str:
         + kind
         + (", ends with a newline" if ends else ", no final newline")
     )
-    return f"[the file: {said}; edit_file and write_file keep these]"
+    return f"[the file: {said}; your file tools here keep these]"
 
 
 def _search(ws: Workspace, args: dict, seconds: float, stop: threading.Event | None) -> str:

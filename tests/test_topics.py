@@ -660,12 +660,12 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + 2 * 155
         # (0.2.3: a fact the user asks to have kept in mind is, by remember: 90 to 150 pass)
         + 117
-        # (0.2.3: what holds only today is said with two examples: the filler grew a phrase and the
-        # budget with it: 500 to 660 pass)
-        + 600
+        # (0.2.3: what holds only today is said with two examples, and when an agent pays in words,
+        # no longer in a count: the filler grew two phrases, the budget with it: 1150 to 1350 pass)
+        + 1250
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
-    filler = " lorem ipsum dolor sit amet" * 18
+    filler = " lorem ipsum dolor sit amet" * 19
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": f"TASK-1 start{filler}"}, "s1")),
         text("ok"),
