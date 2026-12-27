@@ -152,8 +152,8 @@ where it goes is another by now, nothing is sent. KOLONİ asks again as it stand
 Push 2 commits straight to main on origin?" It is so for a push that would ask nothing, too. That one goes only to the branch the
 page shows yours to follow. Where git has an address in the remote's place, KOLONİ asks and names it.
 
-A `pre-push` hook of yours gets the commit's id as the local name, not `refs/heads/feat`: one that goes by the local branch's name should
-look at the remote one. Only a branch's first push still gives its name.
+A `pre-push` hook of yours gets the commit's id as the local name, not `refs/heads/feat`: one that looks for a
+local branch's name finds none, and lets the push through without a word. Let it look at the remote name. Only a branch's first push still gives its name.
 
 ??? note "The first push of a branch"
 

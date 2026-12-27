@@ -332,6 +332,8 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     said_yes = body.publish or body.elsewhere or body.protected or body.remote or body.to
     same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
     # (what nothing is asked about goes where the page said, or is asked about)
+    # shortcut: a remote that is fetched under another name than its own (a refspec set by hand)
+    # never matches, and each push there is asked about; compare the refs if that bites.
     astray = not needs and not said_yes and body.upstream != f"{to['remote']}/{to['to']}"
     if (body.head, body.branch) != (head, to["branch"]) or (said_yes and not same) or astray:
         again = await question(needs[0] if needs else "moved")
