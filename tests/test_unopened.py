@@ -17,7 +17,7 @@ from app.workspace import Workspace, copies, secret_files
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_dal_takim import PR, github, kept, pr_run, pushed_main, repo, run  # noqa: F401
-from tests.test_hidden_secret_scenarios import ask, asked, give
+from tests.test_hidden_secret_scenarios import asked, give, waits
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import line, snap_of
 from tests.test_take_in_scenarios import edit, git, needs_git, ready, start
@@ -256,7 +256,7 @@ def test_where_a_secret_was_given_the_true_reason_is_said(make_client, project_d
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [ask(), LOOKS, held.step(text("done"))],
+        [*waits(), LOOKS, held.step(text("done"))],
         lead=[SPAWN, text("later")],
         repo=True,
     )
