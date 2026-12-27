@@ -293,9 +293,10 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "build",
     ),
     "Tester": RoleSpec(
-        "Runs the tests and reports what passes and what fails.",
-        "Run the checks you are asked to run and report the results exactly. Do not "
-        f"change files. {RAN}",
+        "Runs the tests, or uses the app as a user would, and reports what passes and what fails.",
+        "Run the checks you are asked to run and report the results exactly. Asked to use the app, "
+        "do it as a user would, without reading its code: try each thing that was asked for, in a "
+        f"wide and a narrow window, with empty and wrong input too. Do not change files. {RAN}",
         (
             *READ,
             "run_command",

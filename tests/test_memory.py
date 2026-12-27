@@ -26,7 +26,14 @@ from app.agent import (
     shell_note,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
-from app.agent.words import OWN_TESTS, REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
+from app.agent.words import (
+    FAULTS_YOURS,
+    OWN_TESTS,
+    REVIEW_YOURS,
+    TALK_PROMPT,
+    TALKS_PROMPT,
+    TESTS_YOURS,
+)
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Memory, Project, Run
 from app.llm.model_native import CodexNativeClient
@@ -170,6 +177,7 @@ def plain(value, root: str):
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
             *("\n\n" + TESTS_YOURS, "\n\n" + REVIEW_YOURS, "\n\n" + OWN_TESTS),  # (0.2.0, 0.2.1)
+            "\n\n" + FAULTS_YOURS,
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
             # JSON keeps its letters as they are)

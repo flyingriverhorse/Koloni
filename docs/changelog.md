@@ -16,6 +16,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](use/candidates.md)).
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Agents**: an agent looks at the page it built in a narrow window and in the dark theme too, and is told when the page is wider than its window. Before, it always saw it 1280 pixels wide ([docs](tools/built-in.md#browser)).
 
 ### Changed
 
@@ -28,6 +29,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](agents/roles.md)).
 - **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. In a design's document it still marks them ([docs](use/plan-first.md#the-document)).
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
+- **Agents**: whoever changes something you can see or use is told to look at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using it; a picture or a deck by opening it; an API by a real request. The answer says what nobody could look at. These are words to a model, not a check ([docs](tools/built-in.md#the-orchestrators-own-tools)).
+- **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it as you would. The Tester's words say so now; a Tester whose words you changed keeps yours ([docs](agents/roles.md)).
+- **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put a bigger one on To-do, and tell you which it did ([docs](automation/todo.md#follow-up-tasks)).
 
 ### Fixed
 
@@ -41,6 +45,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: **Send now** goes into the work of a plan you approved, as it goes into any answer: "that is wrong, fix it" is read at the next step, and counts as your own words. Before, it waited until the work was over, and with **Plan first** on it became a new plan that fixed nothing. The plan's own text is still nobody's word for a push, a role or a preference ([docs](use/talk-while-agents-work.md#send-now-and-after-this-turn)).
 - **Chat**: when you write into an answer that an agent's report started, the Orchestrator still has its list of steps before it and goes on with it.
 - **Agents**: your answer to the Orchestrator's question opens a switched-off role you name in it, also while it carries out a plan you approved ([docs](agents/roles.md#the-roles)).
+- **Agents**: an agent's browser shows a page in its light theme on every computer. On Windows set to dark it was dark, and nothing said so.
 
 ## [0.2.3] - 2026-12-27
 

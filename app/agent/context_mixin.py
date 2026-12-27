@@ -37,12 +37,14 @@ from app.agent.words import (
     AGAIN_PROMPT,
     AS_UNDERSTOOD,
     BRIEF_PROMPT,
+    FAULTS_YOURS,
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
     LANGUAGE_PROMPT,
+    LOOK_AT_IT,
     NAMED_FOLDERS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
@@ -1398,7 +1400,9 @@ class ContextMixin:
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += f"\n\n{TESTS_YOURS}\n\n{REVIEW_YOURS}"  # (whose tests, whose review)
+            system += f"\n\n{TESTS_YOURS}"  # (whose tests; whose review, where it opens agents)
+            system += f"\n\n{REVIEW_YOURS}" if "spawn_agent" in has else ""
+            system += f"\n\n{FAULTS_YOURS}" if "add_task" in has else ""
         return system
 
     def _project_told(self: "AgentRunner", project: Project | None) -> str:
@@ -1453,14 +1457,12 @@ class ContextMixin:
             system += "\n\n" + mapped
         if about := self._about.get(ctx.agent_id):
             system += "\n\n" + about
-        # One that writes and runs code runs the tests near its change.
-        if (
-            "run_command" in ctx.tools
-            and WRITE_TOOLS & set(ctx.tools)
-            and self._checks_told(session, ctx)
-        ):
+        # One that writes and runs code runs the tests near its change; one that writes and has a
+        # browser alone looks at it.
+        looks = {"run_command", "browser_screenshot"} & set(ctx.tools)
+        if looks and WRITE_TOOLS & set(ctx.tools) and self._checks_told(session, ctx):
             # (the whole suite is the Orchestrator's to run)
-            system += "\n\n" + OWN_TESTS
+            system += "\n\n" + (OWN_TESTS if "run_command" in looks else LOOK_AT_IT)
         if (
             ctx.agent_id in self._review_commands
             and "run_command" in ctx.tools
