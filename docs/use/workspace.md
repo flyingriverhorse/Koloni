@@ -444,7 +444,7 @@ agents changed: your own edits are not listed. The same is shown when git does n
 - **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
   message, with the file's name. In the box you can type a line, or lines such as `34-37`. When the lines you picked change
   in the file, they are no longer picked. Of a file named like a secret, or that was before it was
-  renamed, only the names go: `API_KEY=***`. No value does: a line without a name is `***`. To give an agent such a file's
+  renamed, no value goes: of a `.env` the names do, `API_KEY=***`, and any other line is `***`. To give an agent such a file's
   text, [attach the file](attachments.md).
 - A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an

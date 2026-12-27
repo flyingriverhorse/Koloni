@@ -245,12 +245,15 @@ def test_whose_lines_are_quoted_so(quoted):
         {"path": "keys/.env.local"},
         {"path": None},  # (of several files of a commit)
         {"path": "settings.txt", "was": ".env"},
-        {"path": "ENV~1"},
-        {"path": "SSH~1/notes.txt"},
     ):
         assert quoted(line, **more) == "API_KEY=***", more
     for more in ({"path": "src/a.py"}, {"path": "b.txt", "was": "a.txt"}):
         assert quoted(line, **more) == line, more
+    # (a short name of a secret's is no path of the user's page: `refused_by_its_short_name`)
+    assert quoted(line, path="notes~2.md") == line
+    # (free notes: `hunter2 = my wifi`)
+    for more in ({"path": "secrets.txt"}, {"path": "a.txt", "was": "secrets.txt"}):
+        assert quoted(f"{line}\n\n# a", **more) == "***\n\n***", more
     big = "x" * 400_000  # (no size is refused: the page quotes the first lines)
     assert quoted(big, path="src/a.py") == big
 

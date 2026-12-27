@@ -117,11 +117,12 @@ class QuoteIn(BaseModel):
 NAMED = re.compile(r"(\s*(?:export\s+)?[A-Za-z_][\w.-]*(?:\s*=|:(?=\s))\s*)[^\s=]", re.ASCII)
 
 
-def _names_alone(text: str, part: bool) -> str:
-    """A secret file's lines as a model may see them: which names there are, never a value."""
+def _names_alone(text: str, bare: bool) -> str:
+    """A secret file's lines as a model may see them: which names there are, never a value; `bare`:
+    not even those."""
     out = []
     for line in re.split(r"\r\n?|\n", text):
-        named = None if part else NAMED.match(line)
+        named = None if bare else NAMED.match(line)
         out.append(f"{named[1]}***" if named else "***" if line.strip() else "")
     return "\n".join(out)
 
@@ -129,12 +130,14 @@ def _names_alone(text: str, part: bool) -> str:
 @router.post("/quote", dependencies=[Depends(require_own_origin)])
 def quoted(body: QuoteIn) -> dict[str, str]:
     """ "Ask about these lines": the lines as they go into the message box. Of a file named like a
-    secret, now or before it was renamed, only the names go; any other's are as they are."""
-    # (`~1`: a short name, which may be a secret's - no project is known here to ask the disk)
-    secret = body.path is None or any(
-        is_secret(name) or re.search(r"~\d", name) for name in (body.path, body.was or "")
-    )
-    return {"text": _names_alone(body.text, body.part) if secret else body.text}
+    secret, now or before it was renamed, no value goes, of a `.env` the
+    names; any other's are as they are."""
+    names = [name for name in (body.path, body.was) if name]
+    if body.path and not any(map(is_secret, names)):
+        return {"text": body.text}
+    # (in free notes, `secrets.txt`, a password may stand where a name does: nothing of a line goes)
+    free = any(is_secret(name) and ".env" not in PurePath(name).name.lower() for name in names)
+    return {"text": _names_alone(body.text, body.part or free)}
 
 
 @router.post(
