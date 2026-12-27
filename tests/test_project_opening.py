@@ -229,7 +229,7 @@ def test_a_folder_of_the_project_is_shown_too(client, project, started):
         ("/etc/passwd", 400),
         ("sub\\a.pdf", 400),  # a backslash
         ("", 400),
-        (".env", 404),  # a secret's name
+        (".koloni/browser/Login Data", 404),  # KOLONİ's own
         ("missing.pdf", 404),  # not there
         ("a.pdf.", 400),  # a trailing dot or space: Windows would drop it
         ("a.pdf ", 400),

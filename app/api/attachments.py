@@ -8,6 +8,7 @@ from pathlib import Path, PurePath
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -19,8 +20,9 @@ from app.judge import injection
 from app.levels import FULL_ACCESS
 from app.shapes.schemas import AttachmentOut, AttachmentTextOut
 from app.shapes.serialize import attachment_out, conversation_out
+from app.shell.commands import OutputMask
 from app.toolbox import git_issues, web
-from app.workspace import attachments, project_files
+from app.workspace import attachments, is_secret, project_files
 from app.workspace.views import HEADERS, Refused
 
 router = APIRouter(prefix="/api", tags=["attachments"])
@@ -97,6 +99,21 @@ async def add_project_file(
     except Refused as refused:
         raise HTTPException(refused.status, str(refused)) from None
     return await _keep(session, request, conversation_id, shown, None, data)
+
+
+class QuoteIn(BaseModel):
+    """Lines the user picked to ask about, and the file they are of (None: of several)."""
+
+    path: str | None = Field(max_length=4000)
+    text: str = Field(max_length=300_000)
+
+
+@router.post("/quote", dependencies=[Depends(require_own_origin)])
+def quoted(body: QuoteIn) -> dict[str, str]:
+    """ "Ask about these lines": the lines as they go into the message box. Of a file named like a
+    secret they are masked as an attached one's text is; any other's are as they are."""
+    secret = body.path is None or is_secret(body.path)
+    return {"text": OutputMask(()).hide(body.text) if secret else body.text}
 
 
 @router.post(

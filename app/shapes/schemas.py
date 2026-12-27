@@ -645,6 +645,7 @@ class ProjectEntryOut(BaseModel):
     name: str
     kind: Literal["dir", "file"]
     size: int | None  # a folder's: None
+    secret: bool  # named like one: shown to the user, given to no model
 
 
 class ProjectFoundOut(BaseModel):

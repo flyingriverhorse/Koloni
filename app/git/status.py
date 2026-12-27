@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path, PureWindowsPath
 
 from app import git as core
-from app.workspace import in_trees, is_secret, stray_in_koloni
+from app.workspace import hidden_from_user, in_trees, stray_in_koloni
 
 
 def summary(project: Path, sha: str) -> str | None:
@@ -271,10 +271,10 @@ def _letter(xy: str) -> str:
 def changes(project: Path) -> list[dict] | None:
     """The files changed in the working tree and not committed, for the Workspace's Changes tab.
     Each is given by its path from the project (git's own slashes) and one letter (`_letter`),
-    sorted by path; untracked files one by one, ignored ones not at all, nor a secret by its name
-    (`is_secret`: the tree hides it too). A look as `look` takes one: read only, no program of the
-    repository's runs. None where the project shows no git (`where`), or git does not answer in
-    time.
+    sorted by path; untracked files one by one, ignored ones not at all, nor what is
+    `hidden_from_user` (this is the user's page alone: a file named like a secret is listed). A
+    look as `look` takes one: read only, no program of the repository's runs. None where the
+    project shows no git (`where`), or git does not answer in time.
     shortcut: one look's time (LOOK_SECONDS) for the status of a big repository too - past
     it the tab falls back to KOLONİ's record; give the tab its own, longer time if that is seen.
     shortcut: every row is sent (100k untracked files: one list, one render); cap it as
@@ -302,8 +302,9 @@ def changes(project: Path) -> list[dict] | None:
     for entry in entries:
         if len(entry) < 4:
             continue
-        if not is_secret(entry[3:]) and not in_trees(entry[3:]) and not stray_in_koloni(entry[3:]):
-            found.append({"path": entry[3:], "status": core._letter(entry[:2])})
+        path = entry[3:]
+        if not (hidden_from_user(path) or in_trees(path) or stray_in_koloni(path)):
+            found.append({"path": path, "status": core._letter(entry[:2])})
         if entry[0] in "RC":
             next(entries, None)  # (the path it was renamed or copied from)
     return sorted(found, key=lambda one: one["path"])
@@ -412,7 +413,8 @@ def _raw(
     project: Path, git: str, until: float, two: list[str], *rel: str
 ) -> list[tuple[str, dict | None]] | None:
     """Each name `git diff` lists between `two` (`_compared`), or of those `rel` brings, with the
-    change as it is shown: None for a secret by its name, a link or a submodule on either side."""
+    change as the user's page shows it: None for what is `hidden_from_user`, a link or a submodule
+    on either side."""
     said = core._said(
         project,
         git,
@@ -435,7 +437,7 @@ def _raw(
     # (each ":<old mode> <new mode> <old id> <new id> <letter>", then its path)
     for fields, path in zip(parts[::2], parts[1::2], strict=False):
         words = fields.lstrip(":").split()
-        hidden = len(words) != 5 or is_secret(path) or {"120000", "160000"} & set(words[:2])
+        hidden = len(words) != 5 or hidden_from_user(path) or {"120000", "160000"} & set(words[:2])
         letter = words[-1] if words and words[-1] in ("A", "D") else "M"
         found.append((path, None if hidden else {"path": path, "status": letter}))
     return found
@@ -498,9 +500,8 @@ def file_at(project: Path, ref: str, rel: str, most: int) -> bytes | int | None:
 
 def changes_at(project: Path, ref: str) -> list[dict] | None:
     """What a branch changed since it left the project's, or a commit did (`_compared`), for the
-    Changes tab as `changes` lists the working tree's - no secret by its name, no link or
-    submodule on either side. None with no commit of the project's to compare from. Refused
-    as `_compared`."""
+    Changes tab as `changes` lists the working tree's - no link or submodule on either side. None
+    with no commit of the project's to compare from. Refused as `_compared`."""
     git, until, two = core._compared(project, ref)
     listed = core._raw(project, git, until, two)
     if listed is None:
