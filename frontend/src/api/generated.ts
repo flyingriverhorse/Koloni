@@ -10021,7 +10021,7 @@ export interface components {
         };
         /**
          * ProjectEntryOut
-         * @description One file or folder of a project's tree, in the Files window.
+         * @description One file or folder of a project's tree, in the Workspace.
          */
         ProjectEntryOut: {
             /**

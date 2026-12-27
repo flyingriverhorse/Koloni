@@ -640,7 +640,7 @@ class FileChangeDiffOut(BaseModel):
 
 
 class ProjectEntryOut(BaseModel):
-    """One file or folder of a project's tree, in the Files window."""
+    """One file or folder of a project's tree, in the Workspace."""
 
     name: str
     kind: Literal["dir", "file"]

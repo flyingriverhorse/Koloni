@@ -1,4 +1,4 @@
-"""Slice 42c's acceptance set, the backend's part: the project's own tree in the Files window.
+"""Slice 42c's acceptance set, the backend's part: the project's own tree in the Workspace.
 Written before the code.
 
 The window lists a project's folders one level at a time and shows a file's text, read only.

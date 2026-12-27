@@ -1,4 +1,4 @@
-"""The project's own tree, read only, for the Files window.
+"""The project's own tree, read only, for the Workspace.
 It gives a folder one level at a time, a file's text, and a file a preview's frame asks for.
 Nothing outside the project, no link followed, no secret (`is_secret`) and no place KOLONİ never
 opens is listed or read - by its name, nor by a short name that leads to it (`ENV~1` for `.env`).

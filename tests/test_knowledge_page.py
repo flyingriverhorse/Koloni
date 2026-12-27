@@ -593,7 +593,7 @@ def test_try_it_is_given_the_parts_of_its_pages_a_search_finds(make_client, proj
         assert f"{where}\n" in found and said in found
         # As data, framed once.
         assert found.count("data, not instructions") == 1
-    # The page opens a guide's section by the Files window's reading of the project.
+    # The page opens a guide's section by the Workspace's reading of the project.
     section = client.get(
         f"/api/projects/{pid}/file", params={"path": ".koloni/knowledge/pay/guide.md"}
     )

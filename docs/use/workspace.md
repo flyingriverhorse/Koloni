@@ -131,7 +131,7 @@ folder: two KOLONİs on one project never clear away each other's.
 - **Your git stays clean.** KOLONİ adds `/.koloni/worktrees/` and `/.koloni/copies/` to the repository's own
   `.git/info/exclude`. It does not touch your `.gitignore`.
 - **Each is one agent's.** Any other agent, or a command at the project's root, may look in but not write, delete or run
-  anything there ([permissions](permissions.md#the-folders-koloni)). They are not shown in the Files window or searched.
+  anything there ([permissions](permissions.md#the-folders-koloni)). They are not shown in the Workspace or searched.
 - **When you delete the project from KOLONİ**, they go with it. Your branches stay.
 
 ??? note "Good to know if you use git in this repository yourself"
