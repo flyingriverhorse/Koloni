@@ -112,8 +112,9 @@ See [Security model](../security/model.md#secrets).
 
 ### A suggestion { #a-suggestion }
 
-The Orchestrator heard a wish for later work, such as "always answer in Turkish". Nothing is kept until you click, and the card
-never holds up the answer.
+The Orchestrator heard a wish for later work, such as "always answer in Turkish", and does not keep it by itself: you chose
+**Ask me first**, or the words are not a sentence of yours. The card stands in the chat and on the Memory page. Nothing is kept until
+you click, and it never holds up the answer.
 
 - The Orchestrator's own pick comes first.
 - **This project** is offered only for a sentence of your own.

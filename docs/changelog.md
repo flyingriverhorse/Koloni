@@ -249,7 +249,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Removed
 
 - **Memory**: the filters by topic and by writer; the search finds both. The findings an earlier version offered for the Project notes, which you had not answered, are under **History** with **Take back** (migration 0250).
-- **Ready**: the **Ready for you** panel at the right, and the greeting and the filters of its page. What opened it - the line under the message box, a timeline's "waits for you", Ctrl+K - opens **Work**. The **Decided for you** box in a chat with no folder is gone too, with the answers a version before 0.2.1 gave for you; what is decided there now is listed on **Work**.
+- **Ready**: the **Ready for you** panel at the right, and the greeting and the filters of its page. What opened it - the line under the message box, a timeline's "waits for you", Ctrl+K - opens **Work**. The **Decided for you** box in a chat with no folder is gone too: it held only answers a version before 0.2.1 gave for you. What is decided there now is listed on **Work**.
 - **Tools**: the ready servers Filesystem, Fetch, Git, Browser (Playwright), Chrome DevTools and GitHub: agents read and write files, open pages and use Git and GitHub with KOLONİ's own tools. One you added before keeps running as it did.
 
 ## [0.2.2] - 2026-12-25
