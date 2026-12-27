@@ -181,7 +181,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// Codex's frame says its plan is not read yet and offers to read it (not pressed here: that would start Codex).
+// Codex's frame says its plan is not read yet, or why not once it was looked for, and offers to read it.
 test('a list holds every model of its tier, and Codex’s frame says why its use is not known', async ({
   page,
   request,
@@ -210,7 +210,9 @@ test('a list holds every model of its tier, and Codex’s frame says why its use
   await expect(list.getByRole('button', { name: / m6 / })).toBeVisible()
 
   const codex = page.getByRole('region', { name: CODEX, exact: true })
-  await expect(codex.getByRole('button', { name: `Limits of ${CODEX}: ? Not read yet` })).toBeVisible()
+  await expect(
+    codex.getByRole('button', { name: /^Limits of .*: \? (Not read yet|The codex command was not found)/ }),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: `Read ${CODEX}’s plan now` })).toBeVisible()
   await shot(page, '81a2-models')
 })
