@@ -195,12 +195,17 @@ test('the main screen and the agent window', async ({ page }) => {
 
 test('the Agents page: the cells in their frames, the Reviewer read beside them', async ({ page }) => {
   await openChat(page) // (the Reviewer worked in the test before this one)
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 880 })
   await rail(page, 'Agents').click()
   await page.getByRole('button', { name: /^Reviewer, on\./ }).click()
   const panel = page.getByRole('complementary', { name: 'Role Reviewer' })
   await expect(panel.getByRole('button', { name: /^Read files/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Reviewer, on\./ })).toHaveAccessibleName(/last on /)
+  // (Its frame from its bar on, under the search and the filters, which stay on top.)
+  await page.getByRole('region', { name: 'Check', exact: true }).evaluate(el => {
+    el.style.scrollMarginTop = '100px'
+    el.scrollIntoView()
+  })
   await picture(page, 'agents-page')
 })
 
@@ -277,7 +282,7 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
       await page.getByLabel(`Your word on ${name}`).blur()
       await expect(page.getByRole('listitem').filter({ hasText: `You: ${word}` })).toBeVisible()
     }
-    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.setViewportSize({ width: 1440, height: 976 }) // (Local's frame whole)
     await picture(page, 'models')
     // (At When you’re asked - every project's since 0.1.11: Full auto's judge, its model, when you do not answer, and
     // the picture of what they do.)
@@ -293,7 +298,7 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await page.getByRole('button', { name: 'Memory', exact: true }).click()
   await page.getByRole('tab', { name: /^Sources/ }).click()
   await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
-  await page.setViewportSize({ width: 1280, height: 760 })
+  await page.setViewportSize({ width: 1280, height: 640 })
   await picture(page, 'knowledge')
 })
 
@@ -355,7 +360,9 @@ test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page 
   await box.getByRole('button', { name: 'Split into tasks', exact: true }).click()
   const drafts = page.getByRole('region', { name: 'Drafted tasks' })
   await expect(drafts.getByRole('group', { name: 'Draft 2' }).getByLabel('Title')).toHaveValue('Add a password reset')
-  await page.setViewportSize({ width: 1280, height: 1038 }) // (the first draft whole)
+  await page.setViewportSize({ width: 1280, height: 1250 }) // (both stories whole: the side has a scroll box of its own)
+  await expect.poll(() => page.locator('.wk-side').evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+  await page.mouse.move(2, 2) // (on nothing)
   await picture(page, 'todo-draft')
 })
 
@@ -398,7 +405,7 @@ test('the To-do tree', async ({ page }) => {
     // (Every story, the closed one too.)
     await half.getByRole('button', { name: /^All / }).click()
     await expect(half.getByRole('button', { name: 'Login works on mobile: 2 of 2 done' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.setViewportSize({ width: 1280, height: 660 })
     await picture(page, 'ready-todo')
     // (A story opened: beside the list, its facts, its tasks, its notebook.)
     await story(page, 'Password reset')
@@ -654,7 +661,7 @@ test('Memory search and Usage', async ({ page, request }) => {
       await expect(shelf.getByRole('button', { name: /^Monthly budget\./ })).toBeVisible()
       await expect(shelf.getByRole('button', { name: /^Claude Code\. .*42% left/ })).toBeVisible()
       await expect(shelf.getByRole('button', { name: /^Codex\. .*93% left/ })).toBeVisible()
-      await page.setViewportSize({ width: 1280, height: 940 })
+      await page.setViewportSize({ width: 1280, height: 900 })
       await picture(page, 'usage')
     })
   } finally {
@@ -740,7 +747,7 @@ test('Work › Decided for you: a decision the Orchestrator noted, with OK and C
   // (Opened: its reason, its chat, Change.)
   await row.getByRole('button', { expanded: false }).click()
   await expect(row.getByRole('button', { name: 'Change' })).toBeVisible()
-  await page.setViewportSize({ width: 1280, height: 540 })
+  await page.setViewportSize({ width: 1280, height: 600 }) // (its lower cards whole)
   await picture(page, 'ready-decided')
   // (Seen: the top bar's "decided" is not in the pictures after this one.)
   await row.getByRole('button', { name: 'OK', exact: true }).click()
@@ -864,7 +871,10 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await page.getByRole('button', { name: 'See the difference' }).click()
     await expect(page.getByText(/^New: evaluate\./)).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Servers 2 watching' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 700 })
+    // (The open panel whole: its list of roles, open while no agent has the server, folded.)
+    await page.getByRole('button', { name: 'Choose which agents', expanded: true }).click()
+    await page.mouse.move(2, 2)
+    await page.setViewportSize({ width: 1280, height: 780 })
     await picture(page, 'tools-servers')
     // the trusted one's panel: its tools, each with its three marks
     await head('postgres').click()
@@ -880,13 +890,13 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     const scene = page.getByRole('tab', { name: /^Look things up/ })
     await scene.click()
     await scene.evaluate(it => Promise.all(it.getAnimations({ subtree: true }).map(one => one.finished)).then(() => {}))
-    await page.setViewportSize({ width: 1280, height: 930 })
+    await page.setViewportSize({ width: 1280, height: 640 })
     await picture(page, 'tools-koloni')
 
     await page.getByRole('tab', { name: /^Skills/ }).click()
     await page.getByRole('button', { name: /^Release notes/ }).click()
     await expect(page.getByRole('region', { name: /^Writes a CHANGELOG entry/ })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 890 })
+    await page.setViewportSize({ width: 1280, height: 900 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
@@ -1024,7 +1034,7 @@ test('a first piece of work: the README’s card, its diff open', async ({ page 
   test.setTimeout(60_000)
   const own = await newShop(page.request, { 'README.md': null })
   try {
-    await page.setViewportSize({ width: 1280, height: 860 })
+    await page.setViewportSize({ width: 1280, height: 940 }) // (the whole answer: no button back to the latest over it)
     await openFreshConversation(page, { root: own.root })
     await say(
       page,
@@ -1113,7 +1123,7 @@ test('the line of GitHub’s checks KOLONİ watches', async ({ page }) => {
 
 test('Source control: the full page on a ticked file’s lines', async ({ page }) => {
   test.setTimeout(90_000)
-  await page.setViewportSize({ width: 1580, height: 780 })
+  await page.setViewportSize({ width: 1580, height: 800 })
   const own = await newShop(page.request, { 'README.md': '# Tea shop\n' })
   const put = (name: string, text: string) => writeFileSync(path.join(own.root, name), text)
   const git = own.git
