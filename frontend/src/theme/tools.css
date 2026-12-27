@@ -648,7 +648,7 @@
 }
 
 /* Kept off by another switch. */
-.tool-switch .switch:disabled {
+.tool-switch .switch[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }

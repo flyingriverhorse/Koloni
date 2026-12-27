@@ -191,7 +191,8 @@ same and tells you.
 |---|---|
 | The chat has no project folder, or the folder is not a git repository's top folder with a commit, on a branch | Each candidate needs a branch. Plans (above) do not need git |
 | You asked for fewer than 2, more than 5 or more than **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
-| The chat's Orchestrator opens no agents | Its role has no `spawn_agent` |
+| The chat's Orchestrator opens no agents | **Open sub-agents** is not ticked on its role, or is off on the [Tools page](../tools/built-in.md#the-switches) |
+| Candidates could change nothing | **Write files**, **Edit files** and **Run commands** are all off on the Tools page |
 | No task and no file follows the command | "Write the task after /candidates" |
 
 - **While an answer is at work**, the message waits for it, though the button says **Send now**.

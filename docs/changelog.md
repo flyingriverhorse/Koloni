@@ -8,7 +8,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
-- **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own commands and writes too. The agent is told what is off, does without it and says what it could not do; the role keeps its tile. What you had switched off stays off ([docs](tools/built-in.md#the-switches)).
+- **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own tools of the same kind too, its commands, writes, reads and sub-agents; the guide says what a switch cannot take from which CLI. The agent is told what is off, uses what it still has and says where the task needed one; the role keeps its tile. What you had switched off stays off ([docs](tools/built-in.md#the-switches)).
+- **Agents**: an Orchestrator that may open no agents, by the switch or by its own tile, keeps what is not about agents: git, waiting for GitHub's checks, the steps of a longer job, agreeing on a plan, the advisor and its notes. Before, it lost all of them with **Open sub-agents** ([docs](tools/built-in.md#the-orchestrators-own-tools)).
 
 ## [0.2.3] - 2026-12-27
 

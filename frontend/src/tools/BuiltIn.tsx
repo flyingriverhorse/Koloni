@@ -37,7 +37,7 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
   },
   spawn_agent: {
     label: tileOf('spawn_agent'),
-    line: 'Hands work on; off, the Orchestrator works alone, without its own tools for git, steps and taking work in',
+    line: 'Hands work on; off, the Orchestrator works alone and takes no agent’s work in. Its git and steps stay',
   },
   computer: {
     label: 'Use this computer',
@@ -344,8 +344,8 @@ function ToolRow({
         aria-label={item.label}
         aria-describedby={line ? `${id}-line` : undefined}
         checked={on}
-        disabled={!!heldBy}
-        onChange={() => onSwitch(!on)}
+        aria-disabled={!!heldBy} // (not `disabled`: the keyboard still reaches it, and why is read out)
+        onChange={() => !heldBy && onSwitch(!on)}
       />
     </div>
   )

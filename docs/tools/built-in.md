@@ -161,8 +161,10 @@ role says. The role keeps its tile, which then says **off on the Tools page**, a
 - **When it counts.** At the next step of an agent at work. A CLI is given its tools as it starts: one of KOLONİ's
   switched off later is refused when called, one of the CLI's own goes with its next answer. A tool switched on again
   comes back with the next answer, or the next agent opened.
-- **What the agent is told.** Which tools of its role are off, to do without them and not the same another way, and to say
-  in its answer what could not be done.
+- **What the agent is told.** Which tools it would have now are off, to use what it still has, not to get round a switch
+  with a command, and to say so where the task needed one.
+- **One tool has no switch:** the one the **Scout** judges a To-do task with (`assess_task`). It is that role's own job and
+  has no tile on any role. Switch the role off instead.
 
 Some switches do more than take their own tool:
 
@@ -170,11 +172,14 @@ Some switches do more than take their own tool:
 |---|---|
 | **Search the web** | A CLI's own web search goes too |
 | **Web requests** | **Read pages** goes with it, and so do a CLI's own page reads |
+| **Read pages** | A CLI's own page reads go too |
 | **Run commands** | **Open a program** goes with it. No tests, builds or git by command, and no server left on |
 | **Write files** and **Edit files**, both | No agent has a tool that changes a file. It is told not to do it with a command either, but no code stops one: switch **Run commands** off too for that |
-| **Open sub-agents** | The Orchestrator works alone. It has none of [its own tools](#the-orchestrators-own-tools) then but **read_status**: no **git**, no **take_in**, no steps of a longer job. **Candidates** and **Evolve** cannot start |
+| **Open sub-agents** | The Orchestrator works alone. It opens and stops no agent, takes no agent's work in (the buttons on a card still do) and tries nothing several ways: **Candidates** and **Evolve** cannot start. It writes only to an agent that is at work already. Of [its own tools](#the-orchestrators-own-tools) it keeps **git**, **watch_ci**, **update_plan**, **agree_first**, **ask_advisor**, **note_decision**, **suggest_preference** and **read_status**. The same holds where only the Orchestrator's tile is unticked |
+| **Message agents** | A sub-agent's question to the Orchestrator is not answered while it works: it is told to ask in its reply |
 | **Ask questions** | The Orchestrator decides by itself and says in its answer what it decided |
 | **Use this computer** (Windows, Mac) | Every tool of the group **Computer** goes |
+| **Look at a window**, **Read a window** (Windows, Mac) | A click or a key brings back no picture, or no reading. With both off it says only what was done |
 | **Light at the screen's edges** (Windows, Mac) | Only the light goes. The bar with Stop still shows |
 
 A tool that is off because of another switch says so at its row, **off with Web requests**, and its own switch waits.
@@ -188,15 +193,26 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
 
 ??? note "CLIs run Native"
     A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. A switch here takes those
-    of the same kind as a role's unticked tile does:
+    of the same kind too. One that starts again, to go on after its report, goes by the switches as they are then.
 
     - **Run commands** off: it runs none of its own either.
-    - **Write files** and **Edit files** both off: it writes nothing with its own tools. With only one of them off, its own
-      stay, except Codex's.
+    - **Write files** or **Edit files** off: Claude Code, Copilot and agy lose their own of that kind and keep the other.
+      Both off: none of them writes.
     - With any of the three off, Codex works in its read-only sandbox and writes with those of KOLONİ's tools that are
       left. Copilot and agy do so with **Run commands** off.
-    - **List folders**, **Read files**, **Search** and **Look at images** off: KOLONİ's go, but the CLI still has its own
-      ways to read. It is only told not to use them.
+    - **Read files**, **List folders** or **Search** off: Claude Code, Copilot and agy lose their own of that kind.
+    - **Open sub-agents** off: Claude Code and agy open none of their own. Claude Code keeps the one that reads a web page,
+      while **Read pages** is on. Codex and Copilot open none of their own here in any case.
+
+    What a switch cannot take:
+
+    - While **Run commands** is on, a command can still read, write or list a file. The agent is told not to get round a
+      switch so, but no code stops it.
+    - Codex has no tool of its own to read with, only commands. With **Run commands** off it reads with KOLONİ's **Read
+      files**, **List folders** and **Search**, and with nothing where those are off too.
+    - Copilot lists a folder with the tool it reads a file with: it goes with **Read files**, not with **List folders**.
+    - **Look at images** off: Claude Code, Copilot and agy can still open a picture as a file, while **Read files** is on.
+    - agy's own browser goes with **Web requests** or **Read pages**, not with the tools of **Look at your app**.
 
     Beside its own tools it is given KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows and a
     Mac, the computer tools, by the same rules as any agent. A browser step that is judged goes to KOLONİ's judge, not to
@@ -231,24 +247,25 @@ A search a CLI answered names that CLI. Copilot does not search here.
 
 ## The Orchestrator's own tools { #the-orchestrators-own-tools }
 
-The Orchestrator has these besides its tiles. No sub-agent has them.
+The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * have to do with other agents: they go
+where it may open none ([Open sub-agents](#the-switches)).
 
 | Tool | What it does |
 |---|---|
-| **take_in** | Takes an agent's finished work into the project ([below](#take-in)) |
+| **take_in** * | Takes an agent's finished work into the project ([below](#take-in)) |
 | **git** | Status, commit, branch, push, pull request and more ([Source Control](../use/source-control.md#the-orchestrators-git-tool)). Only in a git project |
 | **watch_ci** | Waits for GitHub's checks ([below](#waiting-for-githubs-checks)) |
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
-| **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
-| **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
+| **agents_at_work** * | Who is at work in the chat, since when, and what each waits for |
+| **stop_agent** * | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
-| **try_ways** | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
-| **close_role** | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
+| **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
+| **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
-| **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
+| **note_model** * | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 
 **Agents in the background.** An agent the Orchestrator opens in a chat you write to works on while the answer ends. Its
 report wakes the next answer. A command can run in the background too, and the Orchestrator can ask to be told when it
