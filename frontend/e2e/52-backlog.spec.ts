@@ -44,15 +44,14 @@ async function storyRows(page: Page, theme: string) {
   const made = await page.request.post(`/api/projects/${pid}/backlog/tree`, { headers: OWN, data: tree })
   expect(made.ok()).toBe(true)
   const [bug] = (await made.json()).task_ids
-  expect((await page.request.patch(`/api/backlog/${bug}`, { headers: OWN, data: { status: 'blocked' } })).ok()).toBe(
-    true,
-  )
+  const data = { status: 'blocked', priority: 'low' }
+  expect((await page.request.patch(`/api/backlog/${bug}`, { headers: OWN, data })).ok()).toBe(true)
   const card = page.getByRole('button', { name: new RegExp(`^A stuck story \\(${theme}\\): 0 of 1 done$`) })
   await expect(page.getByRole('button', { name: new RegExp(`^A goal to read`) })).toHaveCount(0)
   const bugs = page.getByRole('list', { name: `Tasks of A stuck story (${theme})` }).getByRole('listitem')
   await expect(bugs).toContainText('blocked')
-  await expect(bugs).toContainText('Bug')
-  await reads(bugs, 3)
+  await expect(bugs).toContainText('Bug Low')
+  await reads(bugs, 4)
   const panel = await story(page, `A stuck story (${theme})`)
   await expect(panel).toContainText('stuck')
   await expect(panel).toContainText('A note to read.')

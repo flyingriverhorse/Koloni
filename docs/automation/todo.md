@@ -12,7 +12,7 @@ work on, and you decide when each is done. Open **Work** on the left rail, then 
 The sentence at the top says what waits for you here, what is blocked and what is being worked on. **Open**, **Done** and **All**
 choose which tasks you see; a task an agent calls done is still under **Open** until you agree.
 
-A row has the task's name, **High** or **Bug** where it is one, and one word only when there is something to say: **doing**,
+A row has the task's name, **High**, **Low** or **Bug** where it is one, and one word only when there is something to say: **doing**,
 **blocked** (with why) or **done**. Click a row to read the task at the right:
 
 - who added it, and who says it is done, with the evidence;

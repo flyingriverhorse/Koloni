@@ -233,6 +233,10 @@ How to write an entry (every release looks the same):
 - **Tools**: an agent's browser that opens a page which at once goes on to another gives the agent the address it came to. Now and then it gave an error, "Inspected target navigated or closed".
 - **Chat**: a line you begin in the notebook's box while your note is still being posted stays there. It was emptied with the note.
 - **Work**: one waiting chat that KOLONİ cannot read no longer holds back the others. After 30 seconds without an answer the next chats are read, and that one is tried again. Before, three such chats kept the cards of all the others away.
+- **Canvas**: a project's tab said **Full access** when any chat of the project ran at it, and read as the level of the chat you were in. It says that only of the open chat now; where only others run at it, it says how many: **1 chat at Full access** ([docs](docs/use/chat-and-canvas.md#tabs-above-the-canvas)).
+- **To-do**: a task you drag, or move with **Move up** and **Move down**, stands in its new place at once. It stayed in the old one for about a second. If the move cannot be saved, the task goes back and its row says why.
+- **Source control**: a double click on the answer to a question, such as **Push to main**, no longer also presses what comes to stand under the pointer. It opened a file. The same holds for every question KOLONİ asks before it does something.
+- **Agents**: a category or role added, changed or deleted in another window shows as soon as you come back to this one; it took a reload. After you delete a category with the keyboard, you go on from the one before it, not from the top of the page.
 
 ### Security
 

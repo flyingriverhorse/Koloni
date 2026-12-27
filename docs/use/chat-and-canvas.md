@@ -194,8 +194,9 @@ for each agent. For an Orchestrator on an API model it has **Compact now**, whic
 
 ## Tabs above the canvas
 
-Each open project is a tab. One you are not in says **waits** while a chat of it waits for you, and **Full access** while one runs at that
-level. The open one also has its chat's name: click the name for the project's latest chats and **New chat**.
+Each open project is a tab. One you are not in says **waits** while a chat of it waits for you. **Full access** on the open
+tab is the level of the chat you are in. Where only other chats of a project run at it, its tab says how many: **1 chat at
+Full access**. The open one also has its chat's name: click the name for the project's latest chats and **New chat**.
 
 - **+** opens another project: one you used before, **Choose a folder on this computer**, or **Chat without a folder**.
   Those already open are not listed.
