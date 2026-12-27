@@ -65,8 +65,8 @@ const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '
 const and = (all: (string | number)[]) =>
   all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : String(all[0] ?? '')
 
-/** (One nobody numbered - a CLI's own plan - is numbered as it stands.) */
-const numbered = (steps: PlanRow[]): Step[] => steps.map((step, i) => ({ ...step, n: step.id ?? i + 1 }))
+const numbered = (steps: PlanRow[]): Step[] =>
+  steps.flatMap(step => (step.id === undefined ? [] : [{ ...step, n: step.id }]))
 
 /** What each step waits for: a number no step has and one that closes a circle dropped, the rest kept. */
 export function waitsOf(steps: Step[]): Map<number, number[]> {
@@ -204,7 +204,7 @@ function triedLine(rows: Try[], over: boolean, round: number, most: number, best
 function timesBack({ list }: Reading, step: Step): number {
   const was = list.calls.map(call => {
     const steps = numbered(shownBy(call)?.steps ?? [])
-    return steps.find(one => (step.id ? one.id === step.id : one.step === step.step))?.status
+    return steps.find(one => one.n === step.n)?.status
   })
   return was.filter((status, i) => i && was[i - 1] === 'completed' && status && status !== 'completed').length
 }
@@ -374,10 +374,11 @@ function summary({ list, steps, state, runs }: Reading, boxes: StepData[]): stri
     : [`${done} of ${all} done`, ...now].join(', ')
 }
 
-/** Whether a list is drawn: an approved plan's, or one of three steps and more; never one side of a comparison. */
+/** Whether a list is drawn: an approved plan's, or one of three steps and more; never one side of a comparison. One with
+ *  no numbers is a chat's of before 0.2.4, or a CLI's own plan: KOLONİ numbers each it records, and those agents name no step. */
 function drawn(state: ConvState, { steps, runIds }: StepList): boolean {
   const at = state.runs.findIndex(run => run.id === runIds[0])
-  if (at < 0 || state.runs[at].compare_id) return false
+  if (at < 0 || state.runs[at].compare_id || !numbered(steps).length) return false
   return steps.length >= LEAST || state.runs[at - 1]?.plan?.status === 'approved'
 }
 

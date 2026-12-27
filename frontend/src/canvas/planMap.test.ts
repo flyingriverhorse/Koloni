@@ -44,9 +44,9 @@ test('with no word of what waits for what the steps stand one under the other, n
   expect(lines).toEqual(['W>1', '3..G'])
 })
 
-test('a list of three steps is drawn without a plan, numbered as it stands; one of two, one of a comparison and none are not', () => {
-  const plain = (steps: number, over = {}) => {
-    const list = Array.from({ length: steps }, (_, i) => ({ step: `Do ${i + 1}`, status: 'pending' as const }))
+test('a list of three steps is drawn without a plan; one of two, one of a comparison, none and one of an old chat are not', () => {
+  const plain = (steps: number, over = {}, old = false) => {
+    const list = Array.from({ length: steps }, (_, i) => row(i + 1, 'pending', old ? { id: undefined } : {}))
     const state = convState({
       runs: [run('w', 'running', over)],
       agents: [agent('w')],
@@ -56,11 +56,13 @@ test('a list of three steps is drawn without a plan, numbered as it stands; one 
     return { ...mapOf(state), same: withPlanMaps(state, deriveGraph(state)).nodes, was: deriveGraph(state).nodes }
   }
   expect(plain(3).boxes.map(box => [box.n, box.name])).toEqual([
-    [1, 'Do 1'],
-    [2, 'Do 2'],
-    [3, 'Do 3'],
+    [1, 'Step 1'],
+    [2, 'Step 2'],
+    [3, 'Step 3'],
   ])
-  for (const none of [plain(2), plain(0), plain(3, { compare_id: 'c' })]) expect(none.same).toEqual(none.was)
+  // (Before 0.2.4 a list had no numbers: it stays as it was.)
+  for (const none of [plain(2), plain(0), plain(3, { compare_id: 'c' }), plain(3, {}, true)])
+    expect(none.same).toEqual(none.was)
 })
 
 test('waiting: who is meant for it and those not done that it waits for; nothing known, that it is not begun', () => {
