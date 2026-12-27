@@ -34,6 +34,7 @@ from app.agent.summary import (
     compact_at,
 )
 from app.agent.words import (
+    AGAIN_PROMPT,
     AS_UNDERSTOOD,
     FINDING_KINDS,
     FROM,
@@ -46,6 +47,7 @@ from app.agent.words import (
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
     TALK_PROMPT,
+    TEAM_PROMPT,
     TESTS_YOURS,
     UNFINISHED,
     true_for,
@@ -345,18 +347,6 @@ MESSAGE_PROMPT = (
 PROVIDERS_PROMPT = (
     "If the user asks for a provider or model that is not in your list of models for "
     "sub-agents, say what the list has - or that you have none - instead of trying it."
-)
-# Before the list of them (`team.describe`). The order - quality, plan, speed - is the user's
-# own (25 Dec 2026). What is left of the plans goes after the user's message (`plans_left`).
-TEAM_PROMPT = (
-    "For each sub-agent choose model and effort from the list below: first the quality its job "
-    "needs (tiers go from fast, the lightest, to strongest), then what is left of the plan, then "
-    "speed; a plan before paid per token. A model the user names comes first, then their notes, "
-    "then what was measured. A role whose model the user chose keeps it, unless they name another."
-)
-AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
-    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
-    "stronger model, and say why. Important work may be checked by a different model than wrote it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder
