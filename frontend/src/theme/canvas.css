@@ -1125,6 +1125,18 @@ button.shared-row:hover,
   min-width: 0;
 }
 
+/* A step left out, or not of the approved plan: struck, and why under it. */
+.step-left_out > span > span {
+  text-decoration: line-through;
+}
+
+.step-list li small,
+.steps-line li small {
+  display: block;
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+
 .step-list li em {
   flex: none;
   margin-left: auto;
