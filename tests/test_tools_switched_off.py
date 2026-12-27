@@ -118,7 +118,7 @@ def test_with_every_switch_off_neither_the_orchestrator_nor_its_agent_is_given_o
         json={"content": "x", "candidates": {"kind": "candidates", "most": 2}},
         headers=OWN,
     )
-    assert refused.status_code == 422 and "spawn_agent" in refused.text, refused.text
+    assert refused.status_code == 422 and "Open sub-agents" in refused.text, refused.text
 
 
 def test_left_on_nobody_is_told_of_a_switch(make_client, wait_run, project_dir):
