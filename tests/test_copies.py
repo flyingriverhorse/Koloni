@@ -506,7 +506,7 @@ def test_a_copy_that_is_kept_at_the_start_loses_its_links_and_nothing_else(proje
     before = tree(project)
     kept, gone = copies.make(project, runtime, "a1"), copies.make(project, runtime, "a2")
     (kept.root / "mine.txt").write_text("work", encoding="utf-8")
-    copies.clear(runtime, keep=lambda name: name == "a1")
+    copies.clear(runtime, keep=lambda name, under: name == "a1")
     assert not gone.root.exists()
     assert sorted(tree(kept.root)) == ["hello.py", "mine.txt", "src/app.py"]
     assert not (kept.root / "node_modules").exists() and own(project) == before

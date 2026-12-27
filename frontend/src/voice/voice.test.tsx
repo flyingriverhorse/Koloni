@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
-import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
+import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { DEFAULTS, loadModels, useVoice, VOICE_KEY } from './voice'
 import { VoiceSettings } from './VoiceSettings'
 import {
@@ -263,6 +263,20 @@ test('Auto-read of a short summary: at the turn’s end the Lead’s line is rea
   expect(screen.getByText('Said aloud, read from the start of the answer:').parentElement).toHaveTextContent(
     'Said aloud, read from the start of the answer: First. Second.',
   )
+  // One whose answer stands before the step that kept a sentence: the answer, not the remark after it.
+  show({
+    ...opened,
+    runs: [...opened.runs, run('r3', 'completed')],
+    agents: [...opened.agents, agent('r3', 'completed')],
+    messages: [
+      ...opened.messages,
+      assistantMessage('a3', 'r3', 'It greets twice. In a.py.'),
+      assistantMessage('a4', 'r3', 'I noted that.'),
+    ],
+    toolCalls: [toolCall('k', 'r3', 'remember', 'succeeded', '{}', { message_id: 'a3' })],
+  })
+  await settle()
+  expect(server.read().slice(-2)).toEqual(['It greets twice.', 'In a.py.'])
   // Sending a message cuts it off.
   await userEvent.type(box(), 'next{Enter}')
   expect(playing()).toBe(0)
