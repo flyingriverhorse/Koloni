@@ -257,8 +257,10 @@ def test_a_merge_that_met_a_conflict_is_under_way_and_its_file_is_conflicted(rep
     assert (seen["under_way"], paths(seen["conflicted"])) == ("a merge", [("a.txt", "U")])
     assert (seen["staged"], seen["changed"]) == ([], [])
     # git's own message for it, without the comment that lists the files
-    assert "a.txt" in (repo / ".git" / "MERGE_MSG").read_text()
-    assert seen["merge_message"] == "Merge branch 'other'"
+    # (some gits say "into main" too)
+    ready = (repo / ".git" / "MERGE_MSG").read_text()
+    assert "a.txt" in ready and ready.startswith("Merge branch 'other'")
+    assert seen["merge_message"] == ready.splitlines()[0]
 
 
 def test_a_folder_that_is_no_repository_shows_none(tmp_path):

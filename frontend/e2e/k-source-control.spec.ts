@@ -730,10 +730,12 @@ test('both sides changed a file, and a folder with no git: each in words, with w
   put(CLASH, { 'hello.py': "print('hey, hello')\n" })
   await settled.click()
   // git's own message for the merge is in the box, without its comment lines.
-  await expect(full.getByRole('textbox', { name: 'Commit message' })).toHaveValue("Merge branch 'theirs'")
+  await expect(full.getByRole('textbox', { name: 'Commit message' })).toHaveValue(
+    /^Merge branch 'theirs'( into main)?$/,
+  )
   await full.getByRole('button', { name: 'Finish the merge' }).click(READ)
   await expect(full).toContainText('Nothing changed', READ)
-  expect(git('log', '-1', '--format=%B')).toBe("Merge branch 'theirs'")
+  expect(git('log', '-1', '--format=%B')).toMatch(/^Merge branch 'theirs'( into main)?$/)
   expect(git('log', '-1', '--format=%P').split(' ')).toHaveLength(2)
   await full.getByRole('button', { name: 'Back to the chat' }).click()
 
