@@ -155,10 +155,18 @@ def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # 
 @pytest.mark.judge
 @pytest.mark.no_po
 def test_push_it_typed_into_the_work_is_asked_now(measured, pushed):  # noqa: F811
+    """...where it was typed: after their older "do not", though they asked in the same words before
+    that one too - the request the plan answers is the work's first message alone."""
     held = Gate()
-    lead = [text("1. Add it.\n2. Then push it to origin."), held.step(PUSH), text("pushed")]
+    plan = text("1. Add it.\n2. Then push it to origin.")
+    lead = [text("noted"), text("left"), plan, held.step(PUSH), text("pushed")]
     judged = [day("yes", "Push it now.")]
     client, _lead, judge_model, cid = plan_first_chat(measured, lead, judged, pushed)
+    for words in ("Push it now.", "No, do not push."):
+        body = {"content": words, "pasted": []}
+        sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
+        assert sent.status_code == 201, sent.text
+        settled(client, cid, 30)
     work = approve(client, planned(client, cid, "Add a CSV export."))
     held.wait_partial()
     assert now(client, cid, "Push it now.", pasted=[]).json()["run"]["id"] == work
@@ -168,7 +176,9 @@ def test_push_it_typed_into_the_work_is_asked_now(measured, pushed):  # noqa: F8
     assert (ran.status, ran.judged["quote"]) == ("exited", "Push it now."), ran.judged
     assert origin_has(pushed)
     (_risk, (asked,)) = asked_of(judge_model)
-    assert "[may ask] [being answered] Push it now." in asked and "Then push" not in asked, asked
+    assert asked.count("Push it now.") == 2 and "Then push" not in asked, asked
+    asks = asked.index("[may ask] [being answered] Push it now.")
+    assert asked.index("No, do not push.") < asks, asked
     with client.app.state.session_factory() as session:
         typed = [one.typed for one in session.query(Message).filter_by(run_id=work, role="user")]
         assert typed == ["Add a CSV export.", "Push it now."]

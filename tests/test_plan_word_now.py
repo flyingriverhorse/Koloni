@@ -11,8 +11,8 @@ import pytest
 from app.agent.chain import work_message
 from app.agent.plan_document import approved_steps
 from app.agent.spawn_mixin import SpawnMixin
-from app.agent.words import approved_text
-from app.db.models import Agent, Question, Run, Skill
+from app.agent.words import APPROVED, approved_text
+from app.db.models import Agent, Message, Question, Role, Run, Skill
 from app.db.models import now as at_now
 from app.memory import preference_words
 from app.toolbox.tools_at_work import NOT_THEIRS, OWN_SENTENCE, OWN_WORDS, STEPS_SO_FAR
@@ -21,6 +21,8 @@ from tests.keyed import OWN
 from tests.test_agents_page import _translator_off
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
+from tests.test_message_origin import chat_at
+from tests.test_note_decision import log, note
 from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_plan_first_scenarios import run_of
@@ -146,14 +148,77 @@ def test_the_word_is_theirs_and_the_plans_text_still_nobodys(make_client, wait_r
     # (the second is heard as theirs: it stops at the model, which no provider here lists)
     assert OWN_SENTENCE in result_of(model, "n1") and "no provider lists" in result_of(model, "n2")
     assert snap["conversation"]["permission_mode"] == "full_auto"
-    # (nor does the word make an answer to a question asked in that work open a role)
+
+
+def test_their_answer_in_the_work_names_a_role_as_under_a_message_of_theirs(
+    make_client, wait_run, project_dir
+):
+    lead = [text(PLAN), text("done")]
+    client, _model, cid, work = at_work(make_client, project_dir, lead)
+    wait_run(client, cid, work)
+    _translator_off(client)
     with client.app.state.session_factory() as session:
-        lead = session.query(Agent).filter_by(run_id=work, depth=0).one()
-        asked = {"question": "Which?", "options": [], "answer": "the Translator"}
-        about = {"run_id": work, "agent_id": lead.id, "status": "answered"}
-        session.add(Question(**about, **asked, answered_at=at_now()))
-        session.commit()
-        assert SpawnMixin._named(session, work) == {"docs writer"}
+        # (one an agent made in that work, switched off since: no answer in it opens that)
+        session.add(Role(name="Pusher", tools=[], created_by_agent=True, enabled=False))
+        lead_id = session.query(Agent.id).filter_by(run_id=work, depth=0).scalar()
+
+        def named(**row):
+            about = {"run_id": work, "agent_id": lead_id, "status": "answered"}
+            asked = {"question": "The Translator?", "options": ["Use the Translator", "Pusher"]}
+            one = Question(**about | asked | {"answered_at": at_now()} | row)
+            session.add(one)
+            session.flush()
+            found = SpawnMixin._named(session, work)
+            session.delete(one)
+            session.flush()
+            return found
+
+        assert named(answer="the Translator") == {"translator"}
+        assert named(answer="Use the Translator") == {"translator"}  # (picked: as ever)
+        assert named(answer="Pusher") == named(answer="No") == frozenset()
+        # (none of theirs: gone on unanswered, the Orchestrator's, KOLONİ's own card, a redo's)
+        for row in (
+            {"status": "went_on"},
+            {"lead_why": "you are away"},
+            {"leave": True},
+            {"seen_at": at_now()},
+            {"pasted": [[0, len("the Translator")]]},
+        ):
+            assert named(answer="the Translator", **row) == frozenset(), row
+
+
+@pytest.mark.parametrize("word_pasted", [True, False])
+def test_a_word_goes_by_its_own_marks_not_the_requests(make_client, project_dir, word_pasted):
+    """The request the plan answers in the same words, pasted where the word was typed."""
+    client, _model = make_client([])
+    cid, wish = chat_at(client, project_dir), "Always sign the commits."
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, users_click=True, status="running")
+        session.add(run)
+        session.flush()
+        for content, marked in ((APPROVED + STEPS, not word_pasted), (wish, word_pasted)):
+            pasted = [[0, len(wish)]] if marked else []
+            about = {"conversation_id": cid, "run_id": run.id, "role": "user", "typed": wish}
+            session.add(Message(**about, content=content, pasted=pasted))
+            session.flush()
+        assert preference_words.pasted(session, run.id, wish, wish) is word_pasted
+
+
+def test_change_on_a_decision_noted_in_the_work_enters_it(make_client, wait_run, project_dir):
+    held = Gate()
+    lead = [text(STEPS), step(note("n1")), held.step(text("ok")), text("heard")]
+    client, model, cid, work = at_work(make_client, project_dir, lead)
+    held.wait_partial()
+    (one,) = [one["link"]["id"] for one in log(client, cid)]
+    changed = client.post(
+        f"/api/decisions/{one}/change", json={"words": "use Postgres"}, headers=OWN
+    )
+    assert changed.status_code == 201, changed.text
+    assert (changed.json()["run"]["id"], changed.json()["queued_why"]) == (work, None)
+    held.release()
+    snap = wait_run(client, cid, work)
+    assert len(snap["runs"]) == 2
+    assert said_in(model.calls_of["Lead"][-1], f"I change your decision {one}: use Postgres") == 1
 
 
 def test_a_word_no_step_read_goes_on_as_the_users_own_message(make_client, wait_run, project_dir):

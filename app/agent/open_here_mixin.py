@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select
 
 from app.agent import lead_questions
-from app.agent.chain import chain_of
+from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx
 from app.agent.words import KOLONIS
 from app.db.models import Message, Question, Role, Run, ToolCall
@@ -92,12 +92,13 @@ class OpenHereMixin:
         """The user's own words in the chat of `run_id`, each with its answer's place, when the
         message was written and when it was said: of a message from the app's own page
         (`Run.by_user`) what they typed (`typed_said`), and their answers to the Orchestrator's own
-        questions (G115). A message sent into an answer at work (Send now) counts only where the
-        page marked what of it was pasted: else whose words it holds is not known. Of an approved
-        plan's work only such a message (`sent_into_work`). Never an agent's words."""
+        questions (G115), in an approved plan's work too. A message sent into an answer at work
+        (Send now) counts only where the page marked what of it was pasted: else whose words it
+        holds is not known. Of such a work's messages only those (`sent_into_work`). Never an
+        agent's words."""
         here = Run.conversation_id == session.get_one(Run, run_id).conversation_id
         words: dict[str, list[tuple]] = {}
-        into_work: list[tuple] = []  # (apart: it makes no answer in that work a word of theirs)
+        into_work: list[tuple] = []  # (apart: `words` says when a message of theirs began)
         begun: set[str] = set()
         for run, woken, click, place, at, said, typed, pasted in session.execute(
             select(
@@ -119,12 +120,20 @@ class OpenHereMixin:
             told = typed_said(typed, pasted) if marked else said
             (into_work if click else words.setdefault(run, [])).append((place, at, told))
         answered = select(Question.run_id, RUN_PLACE).join(Run, Run.id == Question.run_id)
-        answers = [
-            (place, words[head][0][1], at or words[head][0][1], told)
-            for run, place in session.execute(answered.where(here).distinct())
-            if (head := chain_of(session, run)[0]) in words
-            for at, told in lead_questions.answers_at(session, [run])
-        ]
+        answers = []
+        for run, place in session.execute(answered.where(here).distinct()):
+            head = chain_of(session, run)[0]
+            if head in words:
+                began = words[head][0][1]
+            elif plan_work(session, head):
+                # (its start, as a message's: a role an agent made since is not opened by an answer)
+                began = session.get_one(Run, head).created_at
+            else:
+                continue
+            answers += [
+                (place, began, at or began, told)
+                for at, told in lead_questions.answers_at(session, [run])
+            ]
         said_all = [
             (place, at, at, told)
             for sent in (into_work, *words.values())

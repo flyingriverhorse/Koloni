@@ -131,7 +131,9 @@ def pasted(session: Session, run_id: str, message: str, sentence: str) -> bool:
     whole (fail closed). A message with no marks (an older page, the API) has none pasted."""
     ranges = session.scalar(
         select(Message.pasted)
+        .join(Run, Run.id == Message.run_id)
         .where(
+            or_(Run.by_user, sent_into_work()),
             Message.run_id == run_id,
             Message.role == "user",
             Message.agent_id.is_(None),
