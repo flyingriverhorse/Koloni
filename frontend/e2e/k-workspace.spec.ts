@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
-import { contrasts, middleTabs, openFreshConversation, repoProject } from './helpers'
+import { OWN, contrasts, middleTabs, openFreshConversation, repoProject } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -190,4 +190,62 @@ test('a change that waits stands first under What changed and is decided there; 
   await top.getByRole('button', { name: 'Reject' }).click()
   await expect(space.getByText('1 file waits')).toHaveCount(0)
   expect(readdirSync(path.join(root, '.claude'))).toEqual([expect.stringMatching(/first\.txt$/)])
+})
+
+test('lines picked with Shift, then one alone by a plain click: the click picks that line, nothing moves under the pointer', async ({
+  page,
+}) => {
+  await aChangedShop(page)
+  await tab(page, /^Workspace/).click()
+  const space = spaceOf(page)
+  const steps = space.getByRole('region', { name: 'steps.py' })
+  await steps.getByRole('button', { name: /^steps\.py/ }).click()
+  await space.getByRole('button', { name: 'File', exact: true }).click()
+  // (its lines, then where some went: read one after the other)
+  await expect(space.getByRole('button', { name: /^1 line removed here/ })).toBeVisible()
+  const number = (line: number) => space.locator(`[data-line="${line}"] .diff-no`)
+  /** Pressed where the line is, with the button down long enough for a page that moves to say so. */
+  const press = async (line: number) => {
+    const at = (await number(line).boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    await page.mouse.down()
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    await page.mouse.up()
+    expect((await number(line).boundingBox())!.y).toBe(at.y)
+  }
+  const picked = () =>
+    space.locator('.line-picked').evaluateAll(all => all.map(one => (one as HTMLElement).dataset.line))
+  await press(10)
+  await page.keyboard.down('Shift')
+  await press(12)
+  await page.keyboard.up('Shift')
+  expect(await picked()).toEqual(['10', '11', '12'])
+  await expect(space.getByRole('group', { name: 'Lines 10 to 12' })).toBeVisible()
+  await press(18)
+  expect(await picked()).toEqual(['18'])
+  // (the line under the bar is still picked by its number)
+  await press(19)
+  expect(await picked()).toEqual(['19'])
+})
+
+test('on a phone another chat opened from Chats is what is shown, not the file left open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const root = await aChangedShop(page)
+  const projects = (await (await page.request.get('/api/projects')).json()) as { id: string; root_path: string }[]
+  const project = projects.find(one => path.basename(one.root_path) === path.basename(root))!
+  const made = await page.request.post('/api/conversations', { data: { project_id: project.id }, headers: OWN })
+  const { id } = await made.json()
+  await page.request.patch(`/api/conversations/${id}`, { data: { title: 'The other one' }, headers: OWN })
+  await tab(page, /^Workspace/).click()
+  await page.getByRole('button', { name: 'Show changes' }).click()
+  await spaceOf(page)
+    .getByRole('region', { name: 'steps.py' })
+    .getByRole('button', { name: /^steps\.py/ })
+    .click()
+  await expect(tab(page, 'steps.py')).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('button', { name: 'Chats' }).first().click()
+  await page.getByText('The other one').last().click()
+  await expect(tab(page, 'Chat')).toHaveAttribute('aria-selected', 'true')
+  await page.getByLabel('Message', { exact: true }).click()
+  await expect(page.getByLabel('Message', { exact: true })).toBeFocused()
 })

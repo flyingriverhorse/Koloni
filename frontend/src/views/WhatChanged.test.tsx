@@ -52,6 +52,7 @@ function Shown(more: Partial<Props>) {
       branch={null}
       files={[]}
       git={[]}
+      onAgain={null}
       stamp="1"
       readme={null}
       empty={false}

@@ -46,29 +46,27 @@ beforeEach(() => {
   )
 })
 
-const viewer = (more: Partial<ViewerProps> = {}) => {
-  const props: ViewerProps = {
-    path: 'src/a.py',
-    change: undefined,
-    inGit: 'M',
-    gitStamp: 'now',
-    hasGit: true,
-    view: undefined,
-    shown: false,
-    projectId: 'p',
-    branch: null,
-    who: 'Coder',
-    live: false,
-    always: false,
-    onRun: () => {},
-    onDecide: async () => {},
-    waiting: 0,
-    onNext: () => {},
-    lines: null,
-    ...more,
-  }
-  return render(<Viewer {...props} />)
-}
+const propsOf = (more: Partial<ViewerProps> = {}): ViewerProps => ({
+  path: 'src/a.py',
+  change: undefined,
+  inGit: 'M',
+  gitStamp: 'now',
+  hasGit: true,
+  view: undefined,
+  shown: false,
+  projectId: 'p',
+  branch: null,
+  who: 'Coder',
+  live: false,
+  always: false,
+  onRun: () => {},
+  onDecide: async () => {},
+  waiting: 0,
+  onNext: () => {},
+  lines: null,
+  ...more,
+})
+const viewer = (more: Partial<ViewerProps> = {}) => render(<Viewer {...propsOf(more)} />)
 const all = (what: string) => Array.from(document.querySelectorAll(what))
 const line = (n: number) => document.querySelector(`[data-line="${n}"]`) as HTMLElement
 const number = (n: number) => line(n).querySelector('.diff-no')!
@@ -141,7 +139,7 @@ test('lines are picked by their numbers - one, more with Shift or by dragging - 
   fireEvent.mouseUp(window)
   fireEvent.mouseOver(line(2))
   const bar = screen.getByRole('group', { name: 'Lines 6 to 8' })
-  expect(line(8).nextElementSibling).toBe(bar)
+  expect(line(8).nextElementSibling).toBe(bar.parentElement)
   userEvent.setup()
   const copied = vi.spyOn(navigator.clipboard, 'writeText')
   await userEvent.click(within(bar).getByRole('button', { name: 'Copy' }))
@@ -250,4 +248,19 @@ test('side by side, a line is across from the one that came in its place', async
   expect(row.children[1]).toHaveAttribute('data-line', '10')
   await userEvent.click(screen.getByRole('button', { name: 'One column' }))
   expect(document.querySelector('.diff-row')).toBeNull()
+})
+
+test('lines picked are let go when what they say changes; written again with them as they were, they stay', async () => {
+  const props: Partial<ViewerProps> = { lines: { from: 5, to: 6, n: 1 } }
+  const { rerender } = viewer(props)
+  await waitFor(() => expect(all('.line-picked')).toHaveLength(2))
+  onDisk = `${[...text, 'last'].join('\n')}\n`
+  rerender(<Viewer {...propsOf({ ...props, gitStamp: 'later' })} />)
+  await waitFor(() => expect(line(40)).toBeInTheDocument())
+  expect(all('.line-picked')).toHaveLength(2)
+  onDisk = `${['new top', ...text].join('\n')}\n`
+  rerender(<Viewer {...propsOf({ ...props, gitStamp: 'last' })} />)
+  await waitFor(() => expect(line(1)).toHaveTextContent('new top'))
+  expect(all('.line-picked')).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: /Ask about/ })).toBeNull()
 })

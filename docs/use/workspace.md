@@ -426,8 +426,9 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 first, with **Approve** and **Reject**. The first eight files are open, with at most 60 lines each. A file's name opens it in a
 tab, and a line's number opens it at that line. Where nothing changed, you see the project's README.
 
-With git, this is what changed since the last commit, your own edits too. Without git, or when git does not answer in time, it
-is what this chat's agents changed: your own edits are not listed.
+With git, this is what changed since the last commit, your own edits too. What this chat's agents changed that git does not
+list stands under it, folded: committed since, ignored by git, or outside the project. Without git it is what this chat's
+agents changed: your own edits are not listed. The same is shown when git does not answer, with **Try again**.
 
 ### A file in its tab { #a-file }
 
@@ -437,7 +438,8 @@ is what this chat's agents changed: your own edits are not listed.
   lines were removed: press it to see them. A page, picture or document has **Preview**.
 - **The two arrows** go to the change before and the next one.
 - **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
-  message, with the file's name. In the box you can type a line, or lines such as `34-37`.
+  message, with the file's name. In the box you can type a line, or lines such as `34-37`. When the lines you picked change
+  in the file, they are no longer picked.
 - A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
@@ -451,7 +453,7 @@ you already.
 
 **The tabs**: **×**, or Delete on the keyboard, closes one. From three files on there is **Close all**. Esc goes back to the
 Canvas. **Full width** closes the chat, and **Hide files** closes the list. On a phone the first tab is the **Chat**, and the list
-and what changed are shown one at a time.
+and what changed are shown one at a time. Another chat you open there shows its chat, not the file.
 
 While you **Look** at a branch, its files are read only, with **Back to the project**.
 

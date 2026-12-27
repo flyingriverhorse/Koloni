@@ -15,9 +15,9 @@ interface Of {
 
 /**
  * Read again as changes come and are decided, as the Workspace opens - and as the user comes back to the page (B-338: a
- * file added outside KOLONİ), at most every 2 s.
+ * file added outside KOLONİ), at most every 2 s. `again`: as the user asks for it.
  */
-export function useStamp(open: boolean, changes: FileChange[]): string {
+export function useStamp(open: boolean, changes: FileChange[]): [stamp: string, again: () => void] {
   const [back, setBack] = useState(0)
   useEffect(() => {
     if (!open) return
@@ -34,7 +34,7 @@ export function useStamp(open: boolean, changes: FileChange[]): string {
       document.removeEventListener('visibilitychange', again)
     }
   }, [open])
-  return `${open} ${back} ${changes.map(c => c.id + c.status).join(' ')}`
+  return [`${open} ${back} ${changes.map(c => c.id + c.status).join(' ')}`, () => setBack(n => n + 1)]
 }
 
 /** What git says is changed: null where the project shows no git, or git did not answer (`failed`); `at`: by which stamp. */

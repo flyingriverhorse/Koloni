@@ -97,9 +97,27 @@ const asWritten = (lines: DiffLine[] | null, edited: boolean) =>
 
 type Text = ReturnType<typeof useText>
 
+/** The lines picked, and what they say, by their numbers; `of`: the lines it was last looked for in. */
+interface Picked {
+  from: number
+  to: number
+  of: DiffLine[] | null
+  said: ReadonlyMap<number, string>
+}
+const pickedAt = (from: number, to: number): Picked => ({ from, to, of: null, said: new Map() })
+const inOrder = ({ from, to }: Picked): [number, number] => [Math.min(from, to), Math.max(from, to)]
+
+/** The lines picked, looked for in `lines`: let go (null) where what one says is another now. One that is folded away stays. */
+function lookedFor(picked: Picked, lines: DiffLine[], whole: boolean): Picked | null {
+  const now = new Map(within(lines, inOrder(picked)).map(line => [line.newNo!, line.text]))
+  for (const [no, text] of picked.said) if (now.has(no) ? now.get(no) !== text : whole) return null
+  return { ...picked, of: lines, said: new Map([...picked.said, ...now]) }
+}
+
 /** The lines picked, and the ways to a line and to a place that changed: brought into view once they are drawn. */
 function useGoing({ lines, places }: Text, asked: ViewerProps['lines'], mode: Mode, toFile: () => void) {
-  const [picked, setPicked] = useState<{ from: number; to: number } | null>(asked)
+  const [picked, setPicked] = useState(asked && pickedAt(asked.from, asked.to))
+  if (picked && lines && picked.of !== lines) setPicked(lookedFor(picked, lines, mode === 'file'))
   const [here, setHere] = useState(-1)
   const box = useRef<HTMLElement | null>(null)
   const [goTo, setGoTo] = useState(asked ? atLine(asked.from) : null)
@@ -108,12 +126,12 @@ function useGoing({ lines, places }: Text, asked: ViewerProps['lines'], mode: Mo
     if (goTo && drawn && box.current) toMiddle(box.current, box.current.querySelector(goTo.find))
   }, [goTo, mode, drawn])
   function pick(from: number, to: number) {
-    setPicked(was => (was?.from === from && was.to === to ? was : { from, to }))
+    setPicked(was => (was?.from === from && was.to === to ? was : pickedAt(from, to)))
   }
   return {
     box,
     here,
-    range: picked && ([Math.min(picked.from, picked.to), Math.max(picked.from, picked.to)] as [number, number]),
+    range: picked && inOrder(picked),
     pick,
     letGo: () => setPicked(null),
     toLines(from: number, to: number) {
@@ -243,9 +261,10 @@ function Text({
   )
 }
 
-const textOf = (lines: DiffLine[], [from, to]: [number, number]) =>
-  lines
-    .filter(line => line.newNo !== null && line.newNo >= from && line.newNo <= to)
+const within = (lines: DiffLine[], [from, to]: [number, number]) =>
+  lines.filter(line => line.newNo !== null && line.newNo >= from && line.newNo <= to)
+const textOf = (lines: DiffLine[], range: [number, number]) =>
+  within(lines, range)
     .map(line => line.text)
     .join('\n')
 
@@ -292,40 +311,42 @@ function AskBar({
   const one = from === to
   const said = one ? `Copied line ${from}` : `Copied lines ${from} to ${to}`
   return (
-    <div className="line-ask" role="group" aria-label={one ? `Line ${from}` : `Lines ${from} to ${to}`}>
-      <button
-        type="button"
-        className="btn btn-small btn-primary"
-        onClick={() => {
-          onLeave()
-          void askAbout({ path, from, to, text: text() })
-        }}
-      >
-        <ChatCircleText size={14} aria-hidden />
-        {one ? 'Ask about this line' : 'Ask about these lines'}
-      </button>
-      <button
-        type="button"
-        className="btn btn-small"
-        onClick={() =>
-          void navigator.clipboard?.writeText(text()).then(
-            () => setCopied(said),
-            () => {},
-          )
-        }
-      >
-        <Copy size={14} aria-hidden />
-        <span aria-live="polite">{copied === said ? copied : 'Copy'}</span>
-      </button>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label="Let go of the lines"
-        title="Let go of the lines"
-        onClick={onLeave}
-      >
-        <X size={14} />
-      </button>
+    <div className="line-ask">
+      <div role="group" aria-label={one ? `Line ${from}` : `Lines ${from} to ${to}`}>
+        <button
+          type="button"
+          className="btn btn-small btn-primary"
+          onClick={() => {
+            onLeave()
+            void askAbout({ path, from, to, text: text() })
+          }}
+        >
+          <ChatCircleText size={14} aria-hidden />
+          {one ? 'Ask about this line' : 'Ask about these lines'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() =>
+            void navigator.clipboard?.writeText(text()).then(
+              () => setCopied(said),
+              () => {},
+            )
+          }
+        >
+          <Copy size={14} aria-hidden />
+          <span aria-live="polite">{copied === said ? copied : 'Copy'}</span>
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Let go of the lines"
+          title="Let go of the lines"
+          onClick={onLeave}
+        >
+          <X size={14} />
+        </button>
+      </div>
     </div>
   )
 }

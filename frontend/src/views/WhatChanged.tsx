@@ -34,6 +34,8 @@ interface Props {
   files: Changed[]
   /** What git said last: null, the project shows none; undefined, not asked yet. */
   git: GitChange[] | null | undefined
+  /** Git could not be read: asks it again. */
+  onAgain: (() => void) | null
   stamp: string
   /** The project's README, and whether anything is in the folder at all; null: not known yet. */
   readme: string | null
@@ -46,22 +48,43 @@ interface Props {
 
 /** Beside the list of files: all that changed, one file under another; with nothing changed, the project's README. */
 export function WhatChanged(props: Props) {
-  const { files, branch, git, folds, onFolds, projectId, stamp, onDecide } = props
+  const { branch, git, folds, onFolds, projectId, stamp, onDecide, onAgain } = props
   const [counts, setCounts] = useState<Record<string, Count>>({})
   const onCount = useCallback((key: string, count: Count) => setCounts(was => ({ ...was, [key]: count })), [])
+  // (an agent's change git does not list may be long committed: under the rest, folded, not told as changed since)
+  const beyond = props.files.filter(one => git && !branch && !one.inGit && one.change?.status !== 'proposed')
+  const files = props.files.filter(one => !beyond.includes(one))
   const openAt = (n: number) => folds[files[n].key] ?? n < OPEN_AT_FIRST
   const anyOpen = files.some((_, n) => openAt(n))
   if (git === undefined) return null
   const name = branch?.replace(/^refs\/(heads|remotes)\//, '')
+  const row = (one: Changed, open: boolean) => (
+    <FileChanged
+      key={one.key}
+      file={one}
+      projectId={projectId}
+      branch={branch}
+      stamp={stamp}
+      open={open}
+      onFold={open => onFolds({ ...folds, [one.key]: open })}
+      onCount={onCount}
+      onDecide={onDecide}
+    />
+  )
   return (
     <div className="what">
       <div className="what-head">
-        <h2>{files.length === 0 ? 'Nothing changed' : name ? `What ${name} changed` : 'What changed'}</h2>
+        <h2>{headingOf(files.length, name, onAgain !== null)}</h2>
+        {onAgain && (
+          <button type="button" className="btn btn-small" onClick={onAgain}>
+            Try again
+          </button>
+        )}
         {files.length > 0 && (
           <button
             type="button"
             className="btn btn-small"
-            onClick={() => onFolds(Object.fromEntries(files.map(one => [one.key, !anyOpen])))}
+            onClick={() => onFolds({ ...folds, ...Object.fromEntries(files.map(one => [one.key, !anyOpen])) })}
           >
             {anyOpen ? 'Fold all' : 'Open all'}
           </button>
@@ -73,23 +96,28 @@ export function WhatChanged(props: Props) {
           </button>
         )}
       </div>
-      <p className="muted what-said">{files.length ? summary(files, counts, git, branch) : whyNothing(props)}</p>
-      {files.map((one, n) => (
-        <FileChanged
-          key={one.key}
-          file={one}
-          projectId={projectId}
-          branch={branch}
-          stamp={stamp}
-          open={openAt(n)}
-          onFold={open => onFolds({ ...folds, [one.key]: open })}
-          onCount={onCount}
-          onDecide={onDecide}
-        />
-      ))}
+      <p className="muted what-said">
+        {onAgain && 'Git did not answer. '}
+        {files.length ? summary(files, counts, git, branch) : !onAgain && whyNothing(props)}
+      </p>
+      {files.map((one, n) => row(one, openAt(n)))}
+      {beyond.length > 0 && (
+        <>
+          <div className="what-head">
+            <h2>Changed by this chat’s agents, not listed by git</h2>
+          </div>
+          <p className="muted what-said">Committed since, ignored by git, or outside the project.</p>
+          {beyond.map(one => row(one, folds[one.key] ?? false))}
+        </>
+      )}
       {files.length === 0 && !branch && props.readme && <Readme projectId={projectId} path={props.readme} />}
     </div>
   )
+}
+
+function headingOf(count: number, branch: string | undefined, failed: boolean): string {
+  if (count === 0) return failed ? 'What changed could not be read' : 'Nothing changed'
+  return branch ? `What ${branch} changed` : 'What changed'
 }
 
 /** "7 files, 20 lines added, 5 removed, since the last commit": the lines once every file is read. */

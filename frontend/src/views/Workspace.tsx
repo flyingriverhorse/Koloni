@@ -153,7 +153,7 @@ export function Workspace({
   /** From its list: the file on its tab, the list still beside it. */
   const show = (key: string) => useApp.getState().showTab(named.get(key) ?? key, true)
 
-  const stamp = useStamp(open, changes)
+  const [stamp, again] = useStamp(open, changes)
   const of = { projectId: project.id, branch, open, stamp }
   const gitList = useGitList(of)
   const inGitNow = gitList?.list ?? NONE
@@ -251,19 +251,23 @@ export function Workspace({
   const gitAt = gitList?.at ?? ''
   const byWhom = (change: FileChange | undefined, view: View | undefined) =>
     change ? madeBy(change, who(change.agent_id)) : view ? who(view.agent_id) : null
-  /** The change a file stands on. (One still in a copy only where the project has nothing changed of it.) */
-  const standing = (key: string) => record.get(key) ?? (inGit.has(key) ? undefined : latest.get(key))
-  /** All that changed: what waits for you first, then as git lists it - with no git, as this chat's agents made it. */
+  /**
+   * The change a file stands on. (One still in a copy only where the project has nothing changed of it; one that is over
+   * only where git sees nothing changed: what it sees is someone else's since.)
+   */
+  const standing = (key: string) => {
+    const change = record.get(key) ?? latest.get(key)
+    return change && (LIVE.includes(change.status) || !inGit.has(key)) ? change : undefined
+  }
+  /** All that changed: what waits for you first, then as git lists it, then what this chat's agents made that it does not. */
   const changed = (): Changed[] => {
-    const rest = gitList?.list
-      ? [...inGit.keys()]
-      : [...record].filter(([, c]) => LIVE.includes(c.status)).map(([k]) => k)
-    return [...new Set([...waiting, ...rest])].map(key => {
+    const made = [...record].filter(([, c]) => LIVE.includes(c.status)).map(([k]) => k)
+    return [...new Set([...waiting, ...inGit.keys(), ...made])].map(key => {
       const change = standing(key)
       return {
         key,
         path: named.get(key) ?? key,
-        change: change && (LIVE.includes(change.status) || !inGit.has(key)) ? change : undefined,
+        change,
         inGit: inGit.get(key),
         who: byWhom(change, undefined),
       }
@@ -324,6 +328,7 @@ export function Workspace({
         branch={branch}
         files={changed()}
         git={gitList && gitList.list}
+        onAgain={gitList?.failed ? again : null}
         stamp={gitAt}
         readme={top?.find(one => one.kind === 'file' && one.name.toLowerCase() === 'readme.md')?.name ?? null}
         empty={top?.length === 0}

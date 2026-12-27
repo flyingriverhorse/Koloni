@@ -220,7 +220,7 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
       </button>
     )
   }
-  // (once let go: under a line dragged over it would move those below, each time)
+  // (once let go: put under each line dragged over it is laid out anew each time)
   const last = from === null ? picked?.[1] : undefined
   /** A piece, and what is said under the last line picked. */
   const drawn = (key: number, of: number | null, piece: ReactNode) => (

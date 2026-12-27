@@ -248,14 +248,31 @@
   outline-offset: -2px;
 }
 
+/* (With no height of its own, over the lines below and past their numbers: a line that moved as it comes or goes would be
+   another one under the pointer.) */
 .line-ask {
   position: sticky;
-  left: 14px;
-  display: inline-flex;
+  left: 64px;
+  z-index: 1;
+  width: max-content;
+  height: 0;
+  margin-left: 64px;
+  font-family: var(--sans);
+}
+/* (side by side: under the half whose numbers are pressed) */
+.diff-split .line-ask {
+  margin-left: calc(50% + 64px);
+}
+.line-ask > div {
+  position: absolute;
+  top: 4px;
+  display: flex;
   align-items: center;
   gap: 6px;
-  margin: 5px 0 7px 14px;
-  font-family: var(--sans);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
 }
 
 /* The Workspace's list (views/FileList.tsx): Find a file, All files or Changed. */

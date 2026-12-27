@@ -27,26 +27,32 @@ const disk: Record<string, ProjectEntry[]> = {
   src: [entry('a.py')],
 }
 let viewsListed: View[] = []
+/** What an address that ends so answers instead. */
+let answers: Record<string, { said: unknown; status: number }> = {}
+const answer = (end: string, said: unknown, status = 200) => (answers[end] = { said, status })
 /** The requests made, by address. */
 let asked: string[] = []
 beforeEach(() => {
   localStorage.clear()
   resetStoreForTests()
   viewsListed = []
+  answers = {}
   asked = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       asked.push(url)
       const where = new URL(url, 'http://app')
-      const answers: [string, unknown][] = [
+      const own = Object.entries(answers).find(([end]) => where.pathname.endsWith(end))?.[1]
+      if (own) return new Response(JSON.stringify(own.said), { status: own.status })
+      const usual: [string, unknown][] = [
         ['/changes', null],
         ['/files', disk[where.searchParams.get('path') ?? ''] ?? []],
         ['/file', { text: "print('hi')\n", size: 10, binary: false, too_large: false }],
         ['/views', viewsListed],
         ['/diff', { diff: '' }],
       ]
-      const said = answers.find(([end]) => where.pathname.endsWith(end))
+      const said = usual.find(([end]) => where.pathname.endsWith(end))
       return new Response(JSON.stringify(said ? said[1] : {}), { status: 200 })
     }),
   )
@@ -362,4 +368,104 @@ test('the project’s branch first read as the page loads keeps the file picked 
   act(() => useApp.setState({ gitBranch: 'main' })) // (git answered: no switch)
   expect(screen.getByRole('heading', { name: 'hello.py' })).toBeInTheDocument()
   expect(within(treeOf()).getByRole('treeitem', { name: 'hello.py' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('on a branch looked at, the tab of a file whose change waits, or of a server, leaves the branch: it is the project’s', async () => {
+  const waits = fileChange('f1', 'r1', { status: 'proposed', path: 'src/a.py' })
+  opened({ fileChanges: [waits], commands: [server('k1')] })
+  render(<Page />)
+  const tab = (name: RegExp) => within(row()).getByRole('tab', { name })
+  act(() => useApp.getState().bringFile('src/a.py', false))
+  act(() => useApp.getState().bringFile('preview:k1', false))
+  act(() => useApp.getState().bringFile('README.md', false))
+  act(() => useApp.getState().lookAt('refs/heads/other'))
+  // (a file with nothing of the kind is looked at on the branch)
+  await userEvent.click(tab(/^README\.md/))
+  expect(screen.getByRole('button', { name: 'Back to the project' })).toBeInTheDocument()
+  await userEvent.click(tab(/^a\.py/))
+  expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
+  act(() => useApp.getState().lookAt('refs/heads/other'))
+  await userEvent.click(tab(/^localhost:5173/))
+  expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
+  // (nor does a tab that closes leave the branch's words over a server's page)
+  act(() => useApp.getState().showTab('zz.py'))
+  act(() => useApp.getState().lookAt('refs/heads/other'))
+  act(() => useApp.getState().showTab('README.md'))
+  await closeOf('README.md')
+  expect(within(row()).getByRole('tab', { name: /^localhost:5173/ })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.queryByRole('button', { name: 'Back to the project' })).toBeNull()
+})
+
+test('a file of a change you said no to, that you edited since, is not said to be the agent’s', async () => {
+  opened({
+    fileChanges: [fileChange('f1', 'r1', { status: 'rejected', path: 'src/a.py', diff: '@@ -1 +1 @@\n-a\n+b' })],
+  })
+  answer('/changes', [{ path: 'src/a.py', status: 'M' }])
+  render(<Page />)
+  act(() => useApp.getState().openFiles('src/a.py'))
+  const space = screen.getByRole('region', { name: 'Workspace' })
+  await waitFor(() => expect(asked.some(one => one.includes('/changes/diff'))).toBe(true))
+  await waitFor(() => expect(space.querySelector('.viewer')).toHaveTextContent('changed, 0 added, 0 removed'))
+  expect(space.querySelector('.viewer')).not.toHaveTextContent(/by Orchestrator|Rejected/)
+})
+
+test('git that could not be read is said, not that nothing changed; asked again it is shown', async () => {
+  opened()
+  answer('/changes', { detail: 'git took too long' }, 504)
+  render(<Page />)
+  act(() => useApp.getState().openFiles())
+  expect(await screen.findByRole('heading', { name: 'What changed could not be read' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Nothing changed' })).toBeNull()
+  answer('/changes', [{ path: 'hello.py', status: 'M' }])
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('heading', { name: 'What changed' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'hello.py' })).toBeInTheDocument()
+})
+
+test('what an agent changed that git does not list stands under What changed, said to be so', async () => {
+  opened({
+    fileChanges: [
+      fileChange('f1', 'r1', { status: 'applied', path: 'out/x.txt' }),
+      fileChange('f2', 'r1', { status: 'rejected', path: 'no.txt' }),
+    ],
+  })
+  answer('/changes', [])
+  render(<Page />)
+  act(() => useApp.getState().openFiles())
+  expect(await screen.findByRole('region', { name: 'out/x.txt' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Changed by this chat’s agents, not listed by git' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'no.txt' })).toBeNull()
+})
+
+test('on a phone another chat opened shows the chat; on a wide page, and as the page first loads, the tab stays', async () => {
+  let narrow = false
+  vi.stubGlobal('matchMedia', () => ({ matches: narrow, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal(
+    'EventSource',
+    class {
+      addEventListener() {}
+      close() {}
+    },
+  )
+  const opens = async (id: string) => {
+    const conversation = { ...convState().conversation, id, project_id: 'p' }
+    const lists = ['messages', 'runs', 'tool_calls', 'file_changes', 'commands', 'agents', 'channel_messages']
+    const more = ['questions', 'discussions', 'discussion_posts', 'board_posts']
+    const none = Object.fromEntries([...lists, ...more].map(list => [list, []]))
+    answer(`/conversations/${id}`, { ...none, conversation, last_event_id: 0 })
+    for (const list of ['/conversations', '/projects']) answer(list, [])
+    await act(() => useApp.getState().openConversation(id))
+    return useApp.getState().middles.p.at
+  }
+  opened()
+  useApp.getState().openFiles('hello.py')
+  useApp.setState({ ready: true })
+  expect(await opens('c2')).toBe('hello.py')
+  narrow = true
+  expect(await opens('c2')).toBe('hello.py')
+  expect(await opens('c3')).toBe('')
+  useApp.getState().openFiles('hello.py')
+  useApp.setState({ ready: false })
+  expect(await opens('c4')).toBe('hello.py')
 })

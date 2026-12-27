@@ -16,7 +16,7 @@ export const NO_TABS: Middle = { tabs: [], at: CANVAS, beside: false }
 
 const KEY = 'koloni-tabs'
 /** A tab of one chat - an agent's copy, a running server -: not kept over a reload, nor shown in another chat. */
-const ofChat = (tab: string) => /^(copy|preview):/.test(tab)
+export const ofChat = (tab: string) => /^(copy|preview):/.test(tab)
 
 const isMiddle = (read: unknown): read is Middle => {
   const one = read as Partial<Middle> | null

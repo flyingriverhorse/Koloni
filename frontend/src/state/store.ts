@@ -81,7 +81,7 @@ import { startsNewTurn } from '../canvas/turns'
 import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
-import { FOLDER } from '../views/views'
+import { FOLDER, keyOf } from '../views/views'
 import { onPhone } from '../shell/phone'
 import {
   CANVAS,
@@ -92,6 +92,7 @@ import {
   type Middle,
   NO_TABS,
   offTab,
+  ofChat,
   onTab,
   tabsIn,
 } from '../views/tabs'
@@ -503,7 +504,6 @@ export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): st
   return state.everyProject || !state.projectId ? null : state.projectId
 }
 
-/** Put the store and its connection back to the initial state (tests only). */
 /** The open project's tabs changed (none where no project is open). */
 const middled = (s: AppStore, change: (one: Middle) => Middle) =>
   s.projectId ? { middles: { ...s.middles, [s.projectId]: change(s.middles[s.projectId] ?? NO_TABS) } } : {}
@@ -515,6 +515,13 @@ const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
   filesAt: { key, n: s.filesAt.n + 1, lines },
 })
 
+/** Whether the tab `at` leaves a branch looked at: what is of the chat or of the project alone - a change that waits - is on no branch. */
+const leaves = (s: AppStore, at: string) =>
+  at === CANVAS ||
+  ofChat(at) ||
+  Boolean(s.conv?.fileChanges.some(change => change.status === 'proposed' && keyOf(change.path) === keyOf(at)))
+
+/** Put the store and its connection back to the initial state (tests only). */
 export function resetStoreForTests(): void {
   closeEvents?.()
   closeEvents = null
@@ -1420,6 +1427,8 @@ export const useApp = create<AppStore>()((set, get) => {
               agentWindowRaw: false,
               discussionWindowId: null,
               filesRef: null,
+              // (on a phone a file lies over the chat: not over another one opened - but the page loaded anew is as it was)
+              ...(get().ready && onPhone() && middled(get(), one => onTab(one, CANVAS))),
             },
       )
       // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
@@ -1748,18 +1757,18 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     showTab(at, beside) {
-      // (The Canvas shown, a branch looked at is left: the files opened next are the project's.)
+      // (From the branch's own list - `beside` said - its file is meant.)
       // (A folder or lines asked for are brought into view once, not each time the tab is back.)
       set(s => ({
         ...middled(s, one => onTab(one, at, beside)),
-        ...(at === CANVAS && { filesRef: null }),
+        ...(beside === undefined && leaves(s, at) && { filesRef: null }),
         ...((s.filesAt.lines || s.filesAt.key?.startsWith(FOLDER)) && { filesAt: { key: null, n: s.filesAt.n } }),
       }))
     },
 
     closeFile(tab) {
-      set(s =>
-        middled(s, one =>
+      set(s => {
+        const closed = middled(s, one =>
           tab === undefined
             ? {
                 ...one,
@@ -1767,8 +1776,10 @@ export const useApp = create<AppStore>()((set, get) => {
                 at: one.at === CANVAS || !one.tabs.includes(one.at) ? one.at : offTab(one, one.at, []).at,
               }
             : offTab(one, tab, tabsIn(one.tabs, s.conv)),
-        ),
-      )
+        )
+        const at = (s.projectId && closed.middles?.[s.projectId].at) || CANVAS
+        return { ...closed, ...(leaves(s, at) && { filesRef: null }) }
+      })
     },
 
     openFiles(key, lines) {
