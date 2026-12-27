@@ -226,8 +226,9 @@ def test_a_tool_outside_the_role_is_neither_listed_nor_run(session_app, wait_run
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     seen = session_app.record()
-    # (show and recall_output: every agent's at its own work)
-    assert seen["tools"] == ["read_file", "show", "recall_output"]
+    # (show and recall_output: every agent's at its own work; the rest: the Orchestrator's own)
+    own = ["update_plan", "agree_first", "ask_advisor", "note_decision", "suggest_preference"]
+    assert seen["tools"] == ["read_file", "show", *own, "recall_output"]
     # a tool that was not offered is refused at the door: nothing is recorded or run
     assert (
         "write_file is not one of the tools offered here"
