@@ -87,6 +87,11 @@ TICK = (
     "\n\nIf you work on these: with change_task, mark a task doing as you begin it and done, with "
     "its evidence, as you finish it, before you go on to the next."
 )
+# ...and while it plans: the work reads the plan, not this list, and a native haiku ticked nothing.
+TICK_LATER = (
+    "\n\nIf your plan is for these, write among its details, with each task's id: with "
+    "change_task, mark a task doing as it is begun and done, with its evidence, as it is finished."
+)
 # add_task's, change_task's and assess_task's words scanned for orders (`injection.scan`): the task
 # is added or changed all the same, marked (`backlog`), and the warning says where they were.
 PROPOSAL_WORDS = ("title", "detail", "criteria", "story", "evidence")
@@ -1157,6 +1162,9 @@ class TalkMixin:
                 )
             except backlog.Refused as exc:
                 raise ToolError(str(exc)) from None
+            run, lead = session.get(Run, ctx.run_id), find_role(session, ctx.role)
+            has = set(lead.tools if lead else ()) - tools_off(session)
+            plans = bool(run and run.plan_turn and not ctx.depth and "change_task" in has)
             session.commit()
         if orders:
             injection.warn(
@@ -1173,6 +1181,8 @@ class TalkMixin:
             announce(self._factory, self.bus, project_id, "backlog.changed")
         elif "change_task" in self._now(ctx):
             said += TICK
+        elif plans:
+            said += TICK_LATER
         return said
 
     def _post_note(self: "AgentRunner", ctx: Ctx, args: dict) -> str:

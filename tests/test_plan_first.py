@@ -189,7 +189,9 @@ def test_the_jobs_on_the_to_do_are_read_while_a_plan_is_made_and_not_changed(
     cid, run_id = begin(client, project_dir, plan_first=True)
     snap = wait_run(client, cid, run_id)
     (row,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "b"]
-    assert "Write a README" in row["result"] and "change_task" not in row["result"]
+    assert "Write a README" in row["result"]
+    # (the work reads the plan, not the list: the plan is to say that its tasks are ticked)
+    assert "write among its details, with each task's id: with change_task" in row["result"]
     offered = {schema["function"]["name"] for schema in model.tool_args[0]}
     assert "read_backlog" in offered and not offered & {"add_task", "change_task"}
 
