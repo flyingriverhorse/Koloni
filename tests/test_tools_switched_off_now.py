@@ -96,6 +96,8 @@ def test_a_claude_code_sent_on_after_its_report_goes_by_the_switches_as_they_are
     assert {*CLAUDE_WRITES, *CLAUDE_SHELLS} <= withheld(claude_app)
     assert hooked(claude_app) == ["deny", "deny"]
     assert all(SWITCHED_OFF in why for why in reasons(claude_app))
+    said = claude_app.record()["stdin"].partition("off on the Tools page, for every agent:")[2]
+    assert all(tool in said for tool in BASIC), said[:300]  # (and it is told so as it starts again)
 
 
 def test_a_codex_sent_on_after_its_report_goes_by_them_too(
