@@ -629,6 +629,7 @@ def test_an_agent_is_offered_the_guide_only_while_there_is_one(make_client, wait
         "findings_from",
         "job",
         "background",
+        "step",
     ]
     assert "Local" not in spawn["description"] and "Free" not in model.calls[1][0]["content"]
     assert TEAM_PROMPT not in model.calls[1][0]["content"]

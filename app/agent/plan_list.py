@@ -1,0 +1,223 @@
+"""The Orchestrator's list of steps (update_plan), as KOLONİ keeps and shows it: a call's own steps
+read (`shown_steps`), set beside the list as it stood (`brought_up`), and told again to an answer
+that goes on with it (`told`). What the model says of its steps is its word: nothing here holds an
+agent to an order.
+
+Plain functions: they read and write no record."""
+
+from app.judge import masking
+from app.llm.model_native import PLAN_STATUSES, PLAN_STEPS, PLAN_WORDS
+
+LEFT_OUT = "left_out"
+OVER = ("completed", LEFT_OUT)  # nothing more is done in such a step
+# What update_plan's result says besides, where the approved plan's steps were not kept as they are.
+NO_WHY = " Left out with no reason given: {ids}. Send why, or their status if they are still to do."
+AS_THEY_WERE = (
+    " Your list has no ids, so these steps of the approved plan stand as they were: {ids}. Send "
+    "each step with its id."
+)
+WORDS_KEPT = (
+    " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
+)
+NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown: the last ones{{which}}."
+READ_MOST = 100  # steps of a call read at all
+
+
+def number(said: object) -> int | None:
+    """A step's number as a model may write it (3, "3"); None for anything else."""
+    if isinstance(said, str) and said.strip().isdecimal() and len(said.strip()) < 4:
+        said = int(said)
+    return said if type(said) is int and 0 < said < 1000 else None
+
+
+def _words(said: object) -> str:
+    """A model's words on one line, masked, what nobody sees taken out, cut."""
+    return masking.masked(said)[:PLAN_WORDS] if isinstance(said, str) else ""
+
+
+def shown_steps(said: object) -> list[dict]:
+    """The steps of a call as they are shown and kept: `step` and `status`, and `id`, `after`, `who`
+    and `why` only where they were written."""
+    steps = []
+    for one in said[:READ_MOST] if isinstance(said, list) else ():
+        if not isinstance(one, dict):
+            continue
+        status, after = one.get("status"), one.get("after")
+        step: dict = {
+            "step": _words(str(one.get("step") or "")),
+            "status": status if status in (*PLAN_STATUSES, LEFT_OUT) else "pending",
+        }
+        if own := number(one.get("id")):
+            step["id"] = own
+        if isinstance(after, list):
+            step["after"] = [at for each in after if (at := number(each))]
+        step |= {key: words for key in ("who", "why") if (words := _words(one.get(key)))}
+        steps.append(step)
+    return steps
+
+
+def _same(words: str) -> str:
+    return " ".join(words.casefold().split()).rstrip(".")
+
+
+def _numbered(steps: list[dict], was: dict[int, dict]) -> dict[int, dict]:
+    """The steps by their numbers, in their order. One with a known step's words is that step,
+    whatever number it was sent under (models number a list anew): of several with the same words
+    the one of its number, else the first left. Another keeps the number it gave, where that is
+    free, else takes the next. Its `after` says the numbers of this call, and goes with them."""
+    ids: list[int | None] = [None] * len(steps)
+    for by_number in (True, False):
+        for at, one in enumerate(steps):
+            if ids[at] is None and one["step"]:
+                ids[at] = next(
+                    (
+                        own
+                        for own, old in was.items()
+                        if own not in ids
+                        and _same(old["step"]) == _same(one["step"])
+                        and (not by_number or own == one.get("id"))
+                    ),
+                    None,
+                )
+    for at, one in enumerate(steps):
+        if ids[at] is None and one.get("id") not in ids:
+            ids[at] = one.get("id")
+    last = max([0, *was, *(own for own in ids if own)])
+    found, now = {}, {}
+    for own, one in zip(ids, steps, strict=True):
+        last += own is None
+        found[own or last] = one
+        if "id" in one:
+            now.setdefault(one["id"], own or last)
+    return {
+        own: one | ({"after": [now.get(on, on) for on in one["after"]]} if "after" in one else {})
+        for own, one in found.items()
+    }
+
+
+def _waits(own: int, on: int, after: dict[int, list[int]]) -> bool:
+    """Whether step `own` waits for step `on`, itself or through others."""
+    seen, left = {own}, [own]
+    while left:
+        for one in after.get(left.pop(), ()):
+            if one not in seen:
+                seen.add(one)
+                left.append(one)
+    return on in seen
+
+
+def _ordered(steps: list[dict]) -> None:
+    """Each step's `after` with the steps the list has, once each, and none that would close a
+    circle."""
+    known, after = {one["id"] for one in steps}, {}
+    for one in steps:
+        if "after" in one:
+            kept = after[one["id"]] = []
+            for on in one["after"]:
+                if on in known and on not in kept and not _waits(on, one["id"], after):
+                    kept.append(on)
+            one["after"] = kept
+
+
+def brought_up(
+    given: list[dict], before: list[dict], approved: dict[int, str]
+) -> tuple[list[dict], str]:
+    """The request's list as a call leaves it, and what its result says besides. `before`: the list
+    as it stood; `approved`: the words of the approved plan's steps, by number ({}: no such plan).
+
+    A list nobody numbered stays as it was sent. In a numbered one a step keeps its number
+    (`_numbered`), and what a call leaves unsaid of it (`after`, `who`; `why` while its status is
+    the same) stands, unless its words are others now. A step of an approved plan is never lost: it
+    keeps its words, and one the call dropped is left out; where the call gave no ids at all, it
+    stands as it was, as nobody can tell which are dropped. One the plan did not have is `added`.
+    Any step that was done stays, done, where a call with ids drops it (models send what is left) -
+    but where none of the call's steps has the words of one from before: that is a new list."""
+    if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
+        return _fitted(given, approved)
+    was = {one["id"]: one for one in before if "id" in one}
+    unsaid = not any("id" in one for one in given)
+    steps, reworded = [], []
+    for own, one in _numbered(given, was).items():
+        if one["status"] == LEFT_OUT and own not in {**was, **approved}:
+            continue  # (never on the list: a step the user struck from the plan, as models tell it)
+        old = was.get(own, {})
+        stands = ("after", "who", "why") if old.get("status") == one["status"] else ("after", "who")
+        if own not in approved and one["step"] and _same(one["step"]) != _same(old.get("step", "")):
+            stands = ()
+        words = approved.get(own) or one["step"] or old.get("step", "")
+        if own in approved and one["step"] and _same(one["step"]) != _same(words):
+            reworded.append(own)
+        steps.append(
+            {key: old[key] for key in stands if key in old}
+            | one
+            | {"id": own, "step": words}
+            | ({"added": True} if approved and own not in approved else {})
+        )
+    dropped = []
+    goes_on = {_same(one["step"]) for one in steps} & {_same(one["step"]) for one in was.values()}
+    done = {own for own, one in was.items() if one["status"] == "completed" and not unsaid}
+    done = done if goes_on else set()
+    for own in sorted((approved.keys() | done) - {one["id"] for one in steps}):
+        one = was[own]
+        if one["status"] not in OVER:
+            dropped.append(own)
+            if not unsaid:
+                one = {key: said for key, said in one.items() if key != "why"}
+                one["status"] = LEFT_OUT
+        last = max((each["id"] for each in steps if each["id"] < own), default=0)
+        at = next((n for n, each in enumerate(steps, 1) if each["id"] == last), 0)
+        steps.insert(at, one)
+    steps, not_fit = _fitted(steps, approved)
+    _ordered(steps)
+    told = AS_THEY_WERE.format(ids=_listed(dropped)) if dropped and unsaid else ""
+    if unexplained := [
+        one["id"]
+        for one in steps
+        if one["status"] == LEFT_OUT
+        and "why" not in one
+        and was.get(one["id"], {}).get("status") != LEFT_OUT
+    ]:
+        told += NO_WHY.format(ids=_listed(unexplained))
+    told += WORDS_KEPT.format(ids=_listed(reworded)) if reworded else ""
+    return steps, told + not_fit
+
+
+def _fitted(steps: list[dict], approved: dict[int, str]) -> tuple[list[dict], str]:
+    """A list with no more steps than fit, and what is said of the others: the last go, never one
+    of the approved plan's."""
+    if (over := len(steps) - PLAN_STEPS) <= 0:
+        return steps, ""
+    out = [at for at, one in enumerate(steps) if one.get("id") not in approved][-over:]
+    which = " that are not of the approved plan" if approved else ""
+    return [one for at, one in enumerate(steps) if at not in out], NOT_FIT.format(which=which)
+
+
+def marked(own: list[dict], steps: list[dict]) -> list[dict]:
+    """The list of an approved plan's steps with the statuses a CLI's own plan (`own`) gives those
+    it has in their words; nothing else of that plan. One done or left out stays so while it is
+    only pending there."""
+    said = _numbered(own, {one["id"]: one for one in steps})
+    found = []
+    for one in steps:
+        status = said.get(one["id"], one)["status"]
+        if status != one["status"] and not (one["status"] in OVER and status == "pending"):
+            one = {key: kept for key, kept in one.items() if key != "why"} | {"status": status}
+        found.append(one)
+    return found
+
+
+def _listed(ids: list[int]) -> str:
+    return ", ".join(map(str, ids))
+
+
+def told(steps: list[dict]) -> str:
+    """A list as an answer that goes on with it reads it, all that was said of its steps in it."""
+    lines = []
+    for one in steps:
+        said = [one["status"]]
+        if one.get("after"):
+            said.append(f"after {_listed(one['after'])}")
+        said += [f"{key}: {one[key]}" for key in ("who", "why") if key in one]
+        head = f"{one['id']}." if "id" in one else "-"
+        lines.append(f"{head} {one['step']} ({'; '.join(said)})")
+    return "\n".join(lines)

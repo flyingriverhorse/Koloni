@@ -4,8 +4,10 @@ Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), 
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
+import re
 from collections.abc import Collection
 
+from app.agent.plan_document import approved_steps
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
@@ -413,6 +415,11 @@ _MARK = (
     "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
     "gets its full path to read, and is told not to change it."
 )
+# ...but a plan's whose steps are on the list: KOLONİ does (`LeadToolsMixin._document_marked`).
+_MARKED = (
+    "While this work goes on, KOLONİ marks its steps there from update_plan: do not change it. An "
+    "agent you open gets its full path to read, and is told the same."
+)
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
 # yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
 # answer in a project, whatever runs it (`LeadToolsMixin._spec_told`), but in an approved work's.
@@ -474,15 +481,38 @@ APPROVED_DESIGN = f"{PLAN_GO}\n\nThe approved design:\n"
 
 def approved_work(plan: str, design: bool, document: str | None) -> str:
     """The message an approved plan's work starts with; `document`: the full path KOLONİ wrote it
-    to. In the message, not the instructions: a later answer on the same work reads it too."""
-    told = f"KOLONİ wrote it to {document} - the document of this work. {_MARK}"
+    to. In the message, not the instructions: a later answer on the same work reads it too.
+    shortcut: an agy too old for KOLONİ's tools (`collaborates`) has no update_plan, and nobody
+    marks there; ask its client if that is missed."""
+    told = f"KOLONİ wrote it to {document} - the document of this work. "
+    told += _MARKED if not design and approved_steps(plan) else _MARK
     told += f" {_BY_DESIGN}" if design else ""
     head = APPROVED_DESIGN if design else APPROVED
     return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
 
 
+# The name of a plan's document in that message.
+PLAN_KEPT = re.compile(
+    re.escape(PLAN_GO)
+    + r"\n\nKOLONİ wrote it to .*[\\/]\.koloni[\\/]plans[\\/]([^\\/]+\.md) - the document of this"
+)
+
+
+def approved_text(message: str) -> str:
+    """The plan or design as the user approved it, out of such a message."""
+    return re.split(r"\n\nThe approved (?:plan|design):\n", message, maxsplit=1)[-1]
+
+
 # ...and its Orchestrator besides, in its instructions (`LeadToolsMixin._spec_told`): seen live, an
-# approved plan of four steps was carried out with none shown.
+# approved plan of four steps was carried out with none shown. The first where KOLONİ wrote its
+# steps on the list (`_plan_listed`) - told to write them itself, luna made 3 or 4 of 6 -, else the
+# second.
+PLAN_LISTED = (
+    "This answer carries out an approved plan. The user sees its steps as your list:\n{steps}\n"
+    "Before the first, send the list with update_plan: the same ids and words, and for each what "
+    "it waits for (after) and who does it. Then again as each is done. Never drop a step: one no "
+    "longer needed is left_out, with why."
+)
 PLAN_STEPS = (
     "This answer carries out an approved plan. If it has several steps, show them with update_plan "
     "before the first and again as each is done: the user's own steps, in the plan's words, none "
@@ -662,6 +692,15 @@ LANGUAGE_PROMPT = (
     "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
     "time zone: an English message gets an English answer."
 )
+
+# ...and at the end of KOLONİ's own English note that follows the user's message (`_plans_told`).
+# Told only by the words above, haiku ended 17 of 36 small Turkish jobs in English (a Session,
+# 27 Dec 2026); with this, 11 of 42. This note put before the user's words made it worse (9 of 12).
+# shortcut: only where that note stands, a CLI's plan was read; its own note if API models drift too
+NOT_THIS_NOTES = (
+    "This note is KOLONİ's, not the user's: write everything, your last words too, in {language}."
+)
+AS_THESE = "the language of these words of theirs: {words}"
 
 # Before the list of the models for sub-agents (`team.describe`). The order - quality, plan, speed -
 # is the user's own (25 Dec 2026). What is left of the plans goes after the user's message

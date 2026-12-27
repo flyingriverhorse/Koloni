@@ -243,7 +243,8 @@ async def approve_plan(
     try:
         if root:  # (a second click, a Reject or a message may have come meanwhile)
             run, conversation = _may_approve(session, run_id, body)
-        work, message = start_work(session, run, plan, str(Path(root) / path) if path else None)
+        document = str(Path(root) / path) if path else None
+        work, message = start_work(session, run, plan, document)
         session.commit()
     except Exception:
         if path:  # (no work started: no document of it stays)

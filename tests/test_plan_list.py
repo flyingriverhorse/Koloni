@@ -1,0 +1,681 @@
+"""The steps of an approved plan as the request's list (0.2.4): KOLONİ writes them itself, numbered,
+as the user approved them; what the Orchestrator says of its steps - what they wait for, who does
+them, why one is left out - stays on record and comes back in the answer a report wakes; and an
+agent's record says the step it was opened for. KOLONİ holds nobody to an order."""
+
+import json
+import re
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from app.agent import plan_list
+from app.agent.plan_document import ADDED, LEFT_OUT, approved_steps
+from app.agent.words import PLAN_LISTED, PLAN_STEPS
+from app.checked.proof import LISTED_CALL
+from app.teams import record
+from app.toolbox.tools_at_work import PLAN_SHOWN, STEPS_SO_FAR
+from tests.conftest import Gate
+from tests.test_agree_first import PLAN
+from tests.test_background_spawn import bg, tool_result
+from tests.test_chat_flow import text
+from tests.test_decisions_redo import finished, redo_it
+from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401  (a fixture)
+from tests.test_plain_chat_scenarios import say
+from tests.test_plan_document import approve, documents
+from tests.test_plan_first_scenarios import planned
+from tests.test_session_resume import (
+    EVERY,
+    chat,  # noqa: F401  (a fixture)
+    native,  # noqa: F401  (a fixture)
+    users_home,  # noqa: F401  (a fixture)
+)
+from tests.test_spawn import begin, call, spawn, step
+from tests.test_spec_and_plan import OWN
+from tests.test_wake_scenarios import settled, woken_one
+
+SECRET = "sk-ant-api03-" + "y" * 40
+CASES = json.loads((Path(__file__).parent / "data" / "plan_steps.json").read_text("utf-8"))["cases"]
+SIX = "\n".join(f"{n}. Part {n}" for n in range(1, 7))
+APPROVED = {n: f"Part {n}" for n in range(1, 7)}
+
+
+def row(own, status="pending", **more):
+    return {"id": own, "step": f"Part {own}", "status": status, **more}
+
+
+def lists(snap, run_id=None):
+    """The lists of steps on record, oldest first."""
+    rows = [
+        one
+        for one in snap["tool_calls"]
+        if one["name"] == "update_plan" and run_id in (None, one["run_id"])
+    ]
+    return [json.loads(one["arguments"]) for one in sorted(rows, key=lambda one: one["seq"])]
+
+
+# --- the plan's text ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("case", CASES, ids=[one["note"] for one in CASES])
+def test_a_plans_steps_are_those_its_card_has(case):
+    """(The page's half: planText.test.ts, on the same cases.)"""
+    assert approved_steps(case["text"]) == dict(enumerate(case["words"], 1))
+
+
+def test_a_step_left_out_is_none_and_the_users_own_lines_are_the_last():
+    whole = (
+        f"{PLAN}\n3. Tell them\n\n{LEFT_OUT[1]}\n- 2. Test it\n\n{ADDED[0]}\n- **a** button\n- x"
+    )
+    assert approved_steps(f"{whole}\n\n## Details\n\n1. a.py") == {
+        1: "Add the export",
+        3: "Tell them",
+        4: "a button",
+        5: "x",
+    }
+    # (nothing under its details line: the page puts the user's choice after it)
+    bare = f"1. A\n2. B\n3. C\n## Details\n\n\n{LEFT_OUT[0]}\n- 1. A\n\n{ADDED[0]}\n- x"
+    assert approved_steps(bare) == {2: "B", 3: "C", 4: "x"}
+    # (a code block never closed: what the page put after it is still the user's; in one that is
+    # closed, and in the details, such words are the model's)
+    code = f"1. A\n2. B\n\n```\nx\n\n{LEFT_OUT[0]}\n- 1. A\n\n{ADDED[0]}\n- y"
+    assert approved_steps(code) == {2: "B", 3: "y"}
+    assert approved_steps(f"{code}\n```\n") == {1: "A", 2: "B"}
+    said = f"1. A\n2. B\n\n## Details\n\nNote\n\n{ADDED[0]}\n- y"
+    assert approved_steps(said) == {1: "A", 2: "B"}
+    assert approved_steps("1. a \ue0007\ue000 `b`\n2. " + "**a " * 5000)[1] == "a 7 b"
+
+
+# --- the list -------------------------------------------------------------------------------------
+
+
+def test_a_list_nobody_numbered_stays_as_it_was_sent():
+    sent = [{"step": "Read it", "status": "completed"}, {"step": "Mend it", "status": "pending"}]
+    assert plan_list.shown_steps(sent) == sent
+    assert plan_list.brought_up(sent, [{"step": "Old", "status": "pending"}], {}) == (sent, "")
+
+
+def test_what_a_model_writes_of_a_step_is_masked_cut_and_read_as_it_may_come():
+    (one, two) = plan_list.shown_steps(
+        [
+            {"id": "3", "step": "a", "status": "gone", "after": ["1", 2, "1-4", True, None, 0]},
+            {
+                "id": True,
+                "step": 7,
+                "after": "1",
+                "who": f"C {SECRET}" + " look" * 60,
+                "why": ["no"],
+            },
+        ]
+    )
+    assert one == {"id": 3, "step": "a", "status": "pending", "after": [1, 2]}
+    assert (two["step"], len(two["who"]), sorted(two)) == ("7", 200, ["status", "step", "who"])
+    assert SECRET not in two["who"] and "***" in two["who"]
+    assert plan_list.shown_steps("no") == plan_list.shown_steps([None]) == []
+
+
+def test_unknown_numbers_and_circles_in_after_go_and_the_rest_stays():
+    given = [row(1, after=[3]), row(2, after=[1, 9, 1]), row(3, after=[3, 2, 1]), row(4, after=[3])]
+    steps, told = plan_list.brought_up(given, [], {})
+    assert [one["after"] for one in steps] == [[3], [1], [], [3]] and told == ""
+
+
+def test_a_step_keeps_its_number_and_what_a_later_call_leaves_unsaid():
+    before = [
+        row(1, "completed"),
+        row(2, after=[1], who="Coder", why="asked for"),
+        row(3, "inProgress", after=[2], why="2 findings"),
+    ]
+    given = [
+        {"step": "part 2.", "status": "pending"},  # (by its words)
+        {"step": "More", "status": "pending"},
+        {"id": 3, "step": "", "status": "completed", "after": []},
+        {"id": 3, "step": "Twice", "status": "pending"},
+    ]
+    steps, _told = plan_list.brought_up(given, before, {})
+    assert steps == [
+        row(1, "completed"),  # (done, and not sent: it stays)
+        {**row(2, after=[1], who="Coder", why="asked for"), "step": "part 2."},
+        {"id": 4, "step": "More", "status": "pending"},
+        row(3, "completed", after=[]),  # (why it was taken up again is over with it)
+        {"id": 5, "step": "Twice", "status": "pending"},
+    ]
+
+
+def test_an_approved_step_is_never_lost():
+    before = [row(1, "completed"), row(2, why="big"), *(row(n) for n in range(3, 7))]
+    given = [
+        row(1),
+        {"id": 3, "step": "Something else", "status": "inProgress"},
+        row(4, "left_out", why="not needed"),
+        row(6),
+        {"id": 7, "step": "Mend the build", "status": "pending", "added": False},
+    ]
+    steps, told = plan_list.brought_up(given, before, APPROVED)
+    assert steps == [
+        row(1),
+        row(2, "left_out"),  # (its why was of another state)
+        row(3, "inProgress"),
+        row(4, "left_out", why="not needed"),
+        row(5, "left_out"),
+        row(6),
+        {"id": 7, "step": "Mend the build", "status": "pending", "added": True},
+    ]
+    said = plan_list.NO_WHY.format(ids="2, 5") + plan_list.WORDS_KEPT.format(ids="3")
+    assert told == said
+    # Dropped again, what was said of them stands, and is not asked for again; done stays done.
+    again = [one for one in steps if one["id"] not in (1, 4)]
+    again, told = plan_list.brought_up(again, [row(1, "completed"), *steps[1:]], APPROVED)
+    assert (again[0], again[3], told) == (row(1, "completed"), steps[3], "")
+
+
+def states(steps):
+    return [(one["id"], one["step"], one["status"]) for one in steps]
+
+
+def test_a_list_numbered_anew_after_a_dropped_step_ticks_no_other_step():
+    """(Before: "Part 3" sent as number 2 ticked Part 2.)"""
+    given = [
+        row(1, "completed"),
+        {"id": 2, "step": "Part 3", "status": "completed", "after": [1]},
+        {"id": 3, "step": "Part 4", "status": "pending", "after": [2]},
+    ]
+    before = [row(n) for n in range(1, 5)]
+    steps, told = plan_list.brought_up(given, before, {n: f"Part {n}" for n in range(1, 5)})
+    assert states(steps) == [
+        (1, "Part 1", "completed"),
+        (2, "Part 2", "left_out"),
+        (3, "Part 3", "completed"),
+        (4, "Part 4", "pending"),
+    ]
+    assert [one.get("after") for one in steps] == [None, None, [1], [3]]
+    assert told == plan_list.NO_WHY.format(ids="2")
+
+
+def test_a_step_of_its_own_put_first_takes_no_approved_steps_number():
+    given = [
+        {"id": 1, "step": "Look around", "status": "completed"},
+        {"id": 2, "step": "Part 1", "status": "inProgress", "after": [1]},
+        {"id": 3, "step": "Part 2", "status": "pending", "after": [2]},
+    ]
+    steps, told = plan_list.brought_up(given, [row(1), row(2)], {1: "Part 1", 2: "Part 2"})
+    assert states(steps) == [
+        (3, "Look around", "completed"),
+        (1, "Part 1", "inProgress"),
+        (2, "Part 2", "pending"),
+    ]
+    assert [one.get("after") for one in steps] == [None, [3], [1]] and told == ""
+
+
+def test_two_steps_with_the_same_words_are_told_apart_by_their_number_else_their_order():
+    words = {1: "Edit a", 2: "Run the tests", 3: "Edit b", 4: "Run the tests"}
+    before = [{"id": n, "step": said, "status": "pending"} for n, said in words.items()]
+    marks = ("completed", "completed", "inProgress", "pending")
+    given = [
+        {"step": said, "status": mark} for said, mark in zip(words.values(), marks, strict=True)
+    ]
+    steps, told = plan_list.brought_up(given, before, words)
+    assert states(steps) == list(zip(words, words.values(), marks, strict=True)) and told == ""
+    last = [{"id": 4, "step": "Run the tests", "status": "completed"}]
+    steps, _told = plan_list.brought_up(last, before, words)
+    assert [one["id"] for one in steps if one["status"] == "completed"] == [4]
+
+
+def test_other_words_under_an_old_number_take_nothing_over_from_it():
+    before = [row(1, "completed", who="Scout"), row(2, who="Coder", after=[1], why="big")]
+    given = [
+        {"id": 1, "step": "Write docs", "status": "pending"},
+        {"id": 2, "step": "Ship", "status": "pending"},
+    ]
+    assert plan_list.brought_up(given, before, {}) == (given, "")
+    blank = {"id": 2, "step": "", "status": "pending"}
+    steps, _told = plan_list.brought_up([before[0], blank], before, {})
+    assert steps == before
+
+
+def test_an_approved_step_in_other_words_keeps_all_that_was_said_of_it():
+    before = [row(1), row(2, "left_out", after=[1], who="Coder", why="not needed")]
+    given = [row(1), {"id": 2, "step": "The second part", "status": "left_out"}]
+    steps, told = plan_list.brought_up(given, before, {1: "Part 1", 2: "Part 2"})
+    assert steps == before and told == plan_list.WORDS_KEPT.format(ids="2")
+
+
+@pytest.mark.parametrize("words", ["", "Part 2"])
+def test_a_step_the_user_struck_from_the_plan_does_not_come_back(words):
+    approved = {1: "Part 1", 3: "Part 3"}
+    before = [{"id": n, "step": words, "status": "pending"} for n, words in approved.items()]
+    given = plan_list.shown_steps(
+        [
+            {"id": 1, "status": "completed"},
+            {"id": 2, "step": words, "status": "left_out"},
+            {"id": 3},
+        ]
+    )
+    steps, _told = plan_list.brought_up(given, before, approved)
+    assert [(one["id"], one["step"], one["status"]) for one in steps] == [
+        (1, "Part 1", "completed"),
+        (3, "Part 3", "pending"),
+    ]
+
+
+def test_a_done_step_stays_where_a_model_sends_only_what_is_left(
+    make_client, wait_run, project_dir
+):
+    """Seen live (haiku, no approved plan): ids 1-4, then 2-4, 3-4, and 4: one step of one."""
+    calls = [
+        [row(first, "completed"), *(row(n) for n in range(first + 1, 5))] for first in range(1, 5)
+    ]
+    script = [step(call("update_plan", {"steps": one}, f"p{at}")) for at, one in enumerate(calls)]
+    client, model = make_client([*script, text("Done.")])
+    cid, run_id = begin(client, project_dir)
+    kept = lists(wait_run(client, cid, run_id))
+    assert kept[-1] == {"steps": [row(n, "completed") for n in range(1, 5)]}
+    assert [len(one["steps"]) for one in kept] == [4, 4, 4, 4]
+    assert tool_result(model.calls[-1], "p3") == PLAN_SHOWN.format(k=4, m=4)
+    # One not done and not sent is gone; a call with no ids is a new list.
+    before = [row(1, "completed"), row(2), row(3)]
+    steps, _told = plan_list.brought_up([row(3)], before, {})
+    assert steps == [before[0], row(3)]
+
+
+def test_all_done_and_other_words_is_a_new_list():
+    before = [
+        row(n, "completed", step=words) for n, words in enumerate(["Read", "Test", "Ship"], 1)
+    ]
+    new = [row(1, "inProgress", step="Write docs"), row(2, step="Proofread")]
+    assert plan_list.brought_up(new, before, {})[0] == new
+    # One of the words from before, and it is the same list, gone on with.
+    more = [row(3, "completed", step="ship."), row(4, step="Write docs")]
+    steps, _told = plan_list.brought_up(more, before, {})
+    assert [one["id"] for one in steps] == [1, 2, 3, 4]
+    steps, _told = plan_list.brought_up([{"step": "New", "status": "pending"}], before, {})
+    assert steps == [{"id": 4, "step": "New", "status": "pending"}]
+
+
+def test_a_clis_own_plan_unticks_nothing_it_only_has_pending():
+    steps = [row(1, "completed"), row(2, "left_out", why="done by 1"), row(3, "inProgress")]
+    own = [{"step": f"Part {n}", "status": "pending"} for n in (1, 2, 3)]
+    assert plan_list.marked(own, steps) == [*steps[:2], row(3)]
+    again = [{"step": "Part 1", "status": "inProgress"}]
+    assert plan_list.marked(again, steps) == [row(1, "inProgress"), *steps[1:]]
+
+
+def test_past_thirty_steps_an_approved_one_is_never_the_one_that_goes():
+    words = {n: f"Part {n}" for n in range(1, 31)}
+    before = [row(n) for n in words]
+    new = {"id": 31, "step": "Mend the build", "status": "inProgress"}
+    for given in ([new, *before], [*before, new]):
+        steps, told = plan_list.brought_up(plan_list.shown_steps(given), before, words)
+        assert steps == before and told.endswith(
+            "Not shown: the last ones that are not of the approved plan."
+        )
+    plain = [{"step": f"Part {n}", "status": "pending"} for n in range(33)]
+    steps, told = plan_list.brought_up(plan_list.shown_steps(plain), [], {})
+    assert steps == plain[:30] and told == plan_list.NOT_FIT.format(which="")
+
+
+def test_with_no_ids_at_all_nobody_can_tell_what_was_dropped():
+    before = [row(n, after=[1] if n == 2 else []) for n in APPROVED]
+    given = [{"step": "Part 1", "status": "completed"}, {"step": "The rest", "status": "pending"}]
+    steps, told = plan_list.brought_up(given, before, APPROVED)
+    assert steps[:6] == [row(1, "completed", after=[]), *before[1:]]
+    assert steps[6] == {"id": 7, "step": "The rest", "status": "pending", "added": True}
+    assert told == plan_list.AS_THEY_WERE.format(ids="2, 3, 4, 5, 6")
+
+
+def test_an_answer_that_goes_on_reads_all_that_was_said():
+    steps = [row(1, "completed"), row(2, "left_out", after=[1], who="Coder", why="done by 1")]
+    assert plan_list.told(steps) == (
+        "1. Part 1 (completed)\n2. Part 2 (left_out; after 1; who: Coder; why: done by 1)"
+    )
+
+
+# --- an approved plan's work ----------------------------------------------------------------------
+
+
+def test_the_approved_steps_are_listed_before_the_orchestrator_says_a_word(
+    make_client, wait_run, project_dir
+):
+    """luna made 4 and 3 of 6 approved steps when told to list them itself (27 Dec 2026)."""
+    held = Gate()
+    merged = [{"id": 1, "step": "Part 1", "status": "inProgress", "who": "Coder"}]
+    client, model = make_client(
+        {
+            "Lead": [
+                text(SIX),
+                held.step(step(call("update_plan", {"steps": merged}, "p"))),
+                text("Done."),
+                text("Hello."),
+            ]
+        }
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run, "do six things")
+    asked = f"{SIX}\n\n{LEFT_OUT[0]}\n- 2. Part 2\n\n{ADDED[0]}\n- a button"
+    work = approve(client, run_id, text=asked)
+    held.wait_partial()
+    snap = client.get(f"/api/conversations/{cid}").json()
+    words = ["Part 1", "Part 3", "Part 4", "Part 5", "Part 6", "a button"]
+    numbers = (1, 3, 4, 5, 6, 7)
+    ready = [
+        {"id": n, "step": one, "status": "pending"} for n, one in zip(numbers, words, strict=True)
+    ]
+    assert lists(snap) == [{"steps": ready}]
+    # (no call of the model's: Codex's "my tools are off" as a first answer is still tried again)
+    runner = client.app.state.runner
+    assert [runner._calls_of(one) for one in runner._ctxs.values() if one.run_id == work] == [0]
+    held.release()
+    snap = wait_run(client, cid, work)
+    (_listed, now) = lists(snap)
+    assert [(one["id"], one["step"], one["status"]) for one in now["steps"]] == [
+        (1, "Part 1", "inProgress"),
+        *((n, one, "left_out") for n, one in zip(numbers[1:], words[1:], strict=True)),
+    ]
+    # The model is told of the list, and never that it made the call.
+    sent = model.calls_of["Lead"]
+    listed = "\n".join(f"{n}. {one}" for n, one in zip(numbers, words, strict=True))
+    assert [PLAN_LISTED.format(steps=listed) in one[0]["content"] for one in sent] == [
+        False,
+        *[True] * (len(sent) - 1),
+    ]
+    assert LISTED_CALL not in str(sent) and not any("tool_calls" in one for one in sent[1])
+    assert tool_result(sent[-1], "p") == PLAN_SHOWN.format(k=1, m=1) + plan_list.NO_WHY.format(
+        ids="3, 4, 5, 6, 7"
+    )
+    assert PLAN_STEPS not in str(sent)
+    # No empty word of the assistant's stands for it, in this answer or in a later one: a real
+    # provider refuses such a message.
+    wait_run(client, cid, say(client, cid, "thanks"))
+    sent = model.calls_of["Lead"]
+    assert [one["role"] for one in sent[1]][-1] == "user"
+    empty = [m for one in sent for m in one if m["role"] == "assistant" and not m.get("content")]
+    assert all(m.get("tool_calls") for m in empty), empty
+
+
+def test_the_steps_keep_the_plans_own_numbers(make_client, wait_run, project_dir):
+    """The model reads the plan with a step struck, and calls the others by the numbers they have
+    there. (Before: KOLONİ's list was numbered anew, and "Write tests" was left out.)"""
+    plan = "1. Read it\n2. Ask them\n3. Write tests\n4. Ship it"
+    sent = [
+        {"id": 1, "step": "Read it", "status": "completed"},
+        {"id": 3, "step": "Write tests", "status": "completed"},
+        {"id": 4, "step": "Ship it", "status": "pending"},
+    ]
+    client, model = make_client([text(plan), step(call("update_plan", {"steps": sent})), text("k")])
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    asked = f"{plan}\n\n{LEFT_OUT[0]}\n- 2. Ask them\n\n{ADDED[0]}\n- a button"
+    snap = wait_run(client, cid, approve(client, run_id, text=asked))
+    (ready, now) = lists(snap)
+    assert [one["id"] for one in ready["steps"]] == [1, 3, 4, 5]
+    assert states(now["steps"]) == [
+        (1, "Read it", "completed"),
+        (3, "Write tests", "completed"),
+        (4, "Ship it", "pending"),
+        (5, "a button", "left_out"),
+    ]
+    assert "1. Read it\n3. Write tests\n4. Ship it\n5. a button\n" in model.calls[1][0]["content"]
+
+
+@pytest.mark.parametrize("plan", ["I would add it, then test it.", "1. Add it"])
+def test_a_plan_that_is_no_list_is_listed_by_the_model_as_before(
+    make_client, wait_run, project_dir, plan
+):
+    client, model = make_client([text(plan), text("Done.")])
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    snap = wait_run(client, cid, approve(client, run_id))
+    assert lists(snap) == [] and PLAN_STEPS in model.calls[-1][0]["content"]
+
+
+def test_the_users_own_words_like_an_approval_list_nothing(make_client, wait_run, project_dir):
+    client, _model = make_client([text("Hi."), text("Hello.")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    asked = say(
+        client, cid, f"Go ahead: carry out the approved plan below.\n\nThe approved plan:\n{PLAN}"
+    )
+    assert lists(wait_run(client, cid, asked)) == []  # (the user's own words, no click)
+
+
+def calling(kind, tool, **args):
+    """A call of KOLONİ's tool, as each CLI's stand-in makes it."""
+    way = {"claude": "call", "copilot": "call"}.get(kind, "koloni")
+    return {way: tool, "args": args, **({"wrapped": True} if kind == "agy" else {})}
+
+
+def test_change_and_redo_lists_nothing(make_client, wait_run, tmp_path):
+    """The user's click starts it, as an approved plan's work - on another message of KOLONİ's."""
+    client, model = make_client([text("Done anew.")])
+    pid, cid, ids = finished(client, tmp_path)
+    assert redo_it(client, pid, ids["answer"]).status_code == 204
+    (*_, run) = client.get(f"/api/conversations/{cid}").json()["runs"]
+    snap = wait_run(client, cid, run["id"])
+    assert snap["runs"][-1]["status"] == "completed" and model.calls
+    assert lists(snap) == [] and "carries out an approved plan" not in str(model.calls)
+
+
+def test_kolonis_list_is_no_step_or_deed_of_the_agents(make_client, wait_run, project_dir):
+    client, _model = make_client([text(SIX), text("Done.")])
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    work = approve(client, run_id)
+    snap = wait_run(client, cid, work)
+    (lead,) = [one for one in snap["agents"] if one["run_id"] == work]
+    ctx = SimpleNamespace(run_id=work, agent_id=lead["id"])
+    long_ago = datetime.now(UTC) - timedelta(days=1)
+    with client.app.state.session_factory() as session:
+        assert client.app.state.runner._risk_earlier(session, ctx) == []
+        assert [one["steps"] for one in record.rows(session, long_ago)] == [1]
+
+
+@EVERY
+@pytest.mark.parametrize("native", [True, False])
+def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(
+    chat,  # noqa: F811
+    kind,
+    native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """Its approved work: told of the list as KOLONİ wrote it, its session gone on in as ever - and
+    its document marked by that list, as no change of the CLI's."""
+    calls = (kind, native) != ("claude", True)  # (that stand-in makes no call to KOLONİ's server)
+    if calls:
+        asked = [calling(kind, "agree_first", way="plan", plan=SIX), {"say": "It is on its card."}]
+    else:
+        chat.client.patch(
+            f"/api/conversations/{chat.cid}", json={"plan_first": "plan"}, headers=OWN
+        )
+        asked = [{"say": SIX}]
+    chat.stand.plan(asked)
+    run_id = chat("do six things, a plan first")["runs"][-1]["id"]
+    now = [row(1, "completed"), *(row(n, after=[1], who="Coder") for n in range(2, 7))]
+    update = [calling(kind, "update_plan", steps=now)] if calls else []
+    chat.stand.plan([*update, {"say": "Done."}])
+    work = approve(chat.client, run_id)
+    snap = wait_run(chat.client, chat.cid, work, 30.0)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    ready = {"steps": [row(n) for n in range(1, 7)]}
+    assert lists(snap, work) == [ready, *([{"steps": now}] if calls else [])]
+    told = re.sub(r"\\+n", "\n", chat.stand.record()["stdin"])  # (its prompt is JSON)
+    listed = "\n".join(f"{n}. Part {n}" for n in range(1, 7))
+    assert PLAN_LISTED.format(steps=listed) in told and LISTED_CALL not in told
+    assert "carry out the approved plan below" in told
+    (document,) = documents(project_dir).values()
+    done = "x" if calls else " "
+    assert document.startswith(f"- [{done}] 1. Part 1\n- [ ] 2. Part 2\n")
+    assert snap["file_changes"] == []
+
+
+@pytest.mark.parametrize("kind", ["codex"])
+@pytest.mark.parametrize("native", [True])
+def test_codexs_own_plan_takes_no_approved_plans_place(chat, kind, wait_run):  # noqa: F811
+    own = [{"step": "Look around", "status": "inProgress"}, {"step": "Do it", "status": "pending"}]
+    chat.stand.plan([{"plan": own}, calling(kind, "agree_first", way="plan", plan=SIX)])
+    snap = chat("do six things, a plan first")
+    assert lists(snap) == [{"steps": own}]  # (elsewhere it is the request's list, as before)
+    # ...there it only marks the steps it has in the plan's words; the list and the rest stay.
+    marked = [
+        {"step": "Part 2", "status": "inProgress"},
+        {"step": "part 1.", "status": "completed"},
+    ]
+    chat.stand.plan([{"plan": own}, {"plan": [*own, *marked]}, {"say": "Done."}])
+    work = approve(chat.client, snap["runs"][-1]["id"])
+    snap = wait_run(chat.client, chat.cid, work, 30.0)
+    rest = [row(n) for n in range(3, 7)]
+    assert lists(snap, work) == [
+        {"steps": [row(1), row(2), *rest]},
+        {"steps": [row(1, "completed"), row(2, "inProgress"), *rest]},
+    ]
+
+
+def test_a_second_approved_plan_has_a_list_of_its_own(make_client, wait_run, project_dir):
+    client, _model = make_client(
+        [text("1. A\n2. B"), text("Done."), text("1. C\n2. D\n3. E"), text("Done.")]
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    first = approve(client, run_id)
+    wait_run(client, cid, first)
+    second = say(client, cid, "and now the rest")  # (Plan first is still on)
+    wait_run(client, cid, second)
+    work = approve(client, second)
+    snap = wait_run(client, cid, work)
+    assert [
+        [one["step"] for one in kept["steps"]] for at in (first, work) for kept in lists(snap, at)
+    ] == [
+        ["A", "B"],
+        ["C", "D", "E"],
+    ]
+
+
+def test_after_stop_go_on_begins_a_list_of_its_own(make_client, wait_run, project_dir):
+    held = Gate()
+    rest = [{"step": "The rest", "status": "inProgress"}, {"step": "Test", "status": "pending"}]
+    client, model = make_client(
+        [
+            text(SIX),
+            held.step(text("x")),
+            step(call("update_plan", {"steps": rest})),
+            text("Done."),
+        ]
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    client.patch(f"/api/conversations/{cid}", json={"plan_first": "off"}, headers=OWN)
+    work = approve(client, run_id)
+    held.wait_partial()
+    client.post(f"/api/runs/{work}/cancel", headers=OWN)
+    held.release()
+    wait_run(client, cid, work)
+    after = say(client, cid, "go on")
+    snap = wait_run(client, cid, after)
+    assert lists(snap, work) == [{"steps": [row(n) for n in range(1, 7)]}]
+    assert lists(snap, after) == [{"steps": rest}]
+    assert "The user sees its steps as your list" not in model.calls[-1][0]["content"]
+
+
+# --- the answer a report wakes, and an agent's step -----------------------------------------------
+
+
+def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run, project_dir):
+    gate = Gate()
+    said = {
+        "steps": [row(1, "inProgress", who="Coder"), row(2, after=[1], who="Tester")],
+    }
+    later = {"steps": [{"id": 1, "step": "Part 1", "status": "completed"}, row(2, "inProgress")]}
+    client, model = make_client(
+        {
+            "Lead": [
+                text("1. Part 1\n2. Part 2"),
+                step(call("update_plan", said, "p1"), bg("Coder", "do A", "s1")),
+                text("Coder is at work on it"),
+                step(call("update_plan", later, "p2")),
+                text("A is in."),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run)
+    work = approve(client, run_id)
+    wait_run(client, cid, work)
+    until_true(lambda: work in client.app.state.runner._answer_over)
+    gate.release()
+    woken = woken_one(client, cid, 30)
+    told = STEPS_SO_FAR.format(steps=plan_list.told(said["steps"]))
+    assert "2. Part 2 (pending; after 1; who: Tester)" in told
+    of_woken = model.calls_of["Lead"][3:]
+    bare = [m for m in of_woken[0] if m["role"] == "assistant" and not m.get("content")]
+    assert all(m.get("tool_calls") for m in bare), bare
+    assert len(of_woken) == 2 and all(told in one[0]["content"] for one in of_woken)
+    assert not any("The user sees its steps as your list" in one[0]["content"] for one in of_woken)
+    snap = settled(client, cid, 30)
+    assert lists(snap, woken.id) == [
+        {
+            "steps": [
+                row(1, "completed", who="Coder"),
+                row(2, "inProgress", after=[1], who="Tester"),
+            ],
+        }
+    ]
+
+
+def test_an_agents_record_says_its_step_and_a_message_may_move_it(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client(
+        {
+            "Lead": [
+                step(
+                    call("spawn_agent", {"role": "Coder", "task": "a", "step": "2"}, "a"),
+                    call("spawn_agent", {"role": "Scout", "task": "b", "step": 2}, "b"),
+                    call("spawn_agent", {"role": "Tester", "task": "c", "step": "two"}, "c"),
+                    call("spawn_agent", {"role": "Reviewer", "task": "d"}, "d"),
+                ),
+                step(
+                    call("message_agent", {"to": "Coder", "message": "mend it", "step": 1}, "e"),
+                    call("message_agent", {"to": "Scout", "message": "look again"}, "f"),
+                ),
+                text("ok"),
+                step(call("message_agent", {"to": "Coder", "message": "more", "step": 3}, "g")),
+                text("ok"),
+            ],
+            "Coder": [text("A done")] * 3,
+            "Scout": [text("B done")] * 2,
+            "Tester": [text("C done")],
+            "Reviewer": [spawn("Scout", "x"), text("D done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert {one["name"]: one["step"] for one in snap["agents"]} == {
+        "Lead": None,
+        "Coder": 1,
+        "Scout": 2,  # (two agents may work on one step; a message with none moves nobody)
+        "Tester": None,
+        "Reviewer": None,
+    }
+    assert "no argument" not in str(model.calls_of["Lead"][-1])
+    # Gone on with in a later answer it is another agent's record, with that answer's step.
+    asked = say(client, cid, "go on")
+    snap = wait_run(client, cid, asked)
+    assert [one["step"] for one in snap["agents"] if one["run_id"] == asked] == [None, 3]
+
+
+def test_only_who_has_a_list_is_offered_the_step(make_client, wait_run, project_dir):
+    client, model = make_client(
+        {
+            "Lead": [spawn("Planner", "plan it"), text("ok")],
+            "Planner": [text("planned")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    has = [
+        "step" in tool["function"]["parameters"]["properties"]
+        for tools in model.tool_args
+        for tool in tools or []
+        if tool["function"]["name"] in ("spawn_agent", "message_agent")
+    ]
+    assert True in has
+    for tools in model.tool_args:
+        names = {t["function"]["name"]: t["function"]["parameters"]["properties"] for t in tools}
+        for name in {"spawn_agent", "message_agent"} & names.keys():
+            assert ("step" in names[name]) is ("update_plan" in names)

@@ -9,17 +9,22 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Added
 
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](use/candidates.md)).
+- **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](use/plan-first.md#after-you-approve)).
+- **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 
 ### Changed
 
 - **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own tools of the same kind too, its commands, writes, reads and sub-agents; the guide says what a switch cannot take from which CLI. The agent is told what is off, uses what it still has and says where the task needed one; the role keeps its tile. What you had switched off stays off ([docs](tools/built-in.md#the-switches)).
 - **Agents**: an Orchestrator that may open no agents, by the switch or by its own tile, keeps what opens none: git, waiting for GitHub's checks, the steps of a longer job, agreeing on a plan, the advisor, its notes, and seeing and stopping an agent still at work. Before, it lost all of them with **Open sub-agents** ([docs](tools/built-in.md#the-orchestrators-own-tools)).
 - **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](agents/roles.md)).
+- **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. In a design's document it still marks them ([docs](use/plan-first.md#the-document)).
+- **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 
 ### Fixed
 
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
+- **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](settings.md)).
 
 ## [0.2.3] - 2026-12-27
 

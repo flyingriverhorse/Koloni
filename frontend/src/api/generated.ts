@@ -5433,6 +5433,8 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
+            /** Step */
+            step?: number | null;
             /** Summarised */
             summarised: number;
             /** Summary */

@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import os
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,14 +16,23 @@ from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
+from app.agent import plan_document, plan_list
 from app.agent.cards import _answer
-from app.agent.chain import chain_of, plan_work
+from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.words import PLAN_STEPS, SPEC_AND_PLAN, TALKS_PROMPT
+from app.agent.words import (
+    PLAN_KEPT,
+    PLAN_LISTED,
+    PLAN_STEPS,
+    SPEC_AND_PLAN,
+    TALKS_PROMPT,
+    approved_text,
+)
+from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -32,12 +42,13 @@ from app.db.models import (
     Provider,
     Run,
     ToolCall,
+    now,
     project_of,
 )
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
-from app.llm import model_native, model_notes
-from app.llm.model_client import OwnStop
+from app.llm import model_notes
+from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
@@ -78,6 +89,7 @@ from app.toolbox.tools_at_work import (
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
+    STEP_PROPERTY,
     STEPS_SO_FAR,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
@@ -96,21 +108,9 @@ LATE = "it did not answer in time, or could not be asked"
 
 BLANK_STEP = (
     "steps: a step has no words. Send the whole plan again, each step as "
-    '{"step": "what is done in it", "status": "pending"} - status pending, inProgress or completed'
+    '{"id": 1, "step": "what is done in it", "status": "pending"} - status pending, inProgress, '
+    "completed or left_out"
 )
-
-
-def shown_plan(steps: object) -> dict:
-    """A plan as it is shown and kept (`model_native._plan`): each step on one line, masked, what
-    nobody sees taken out, cut."""
-    told = steps[: model_native.PLAN_STEPS] if isinstance(steps, list) else []
-    return model_native._plan(
-        [
-            {**one, "step": masking.masked(str(one.get("step") or ""))}
-            for one in told
-            if isinstance(one, dict)
-        ]
-    )
 
 
 class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
@@ -169,6 +169,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         turn), those about agents (`OF_AGENTS`) where it may open them - each where it is this
         one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
+        for one in (s["function"] for s in schemas):
+            if one["name"] in ("spawn_agent", "message_agent"):
+                one["parameters"]["properties"]["step"] = STEP_PROPERTY
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
@@ -190,7 +193,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
-            return self._update_plan(ctx, call_id, args)
+            return await self._update_plan(ctx, call_id, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
         if name == "try_ways":
@@ -211,51 +214,131 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
-    def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
+    async def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The update_plan tool: the Orchestrator's plan, shown to the user as its own words.
         It is shown in its window, as a CLI's own plan is (`_show_live`), till the
-        turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
-        (`shown_plan`): the chat's steps are the request's last such call. Changes nothing
-        else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
+        turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown,
+        brought together with the list as it stood (`plan_list.brought_up`): the chat's steps are
+        the request's last such call. Changes nothing else. The model gets `PLAN_SHOWN` (the step it
+        is on, and how many there are), and what KOLONİ kept of an approved plan's steps. ToolError
         where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
-        plan = shown_plan(args.get("steps"))
-        if not plan["plan"]:
+        given = plan_list.shown_steps(args.get("steps"))
+        if not given:
             raise ToolError("steps: the plan's steps, each {step, status}")
-        if any(not one["step"].strip() for one in plan["plan"]):
+        with self._factory() as session:
+            before, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        steps, told = plan_list.brought_up(given, before, approved)
+        if any(not one["step"].strip() for one in steps):
             raise ToolError(BLANK_STEP)
-        kept = json.dumps({"steps": plan["plan"]}, ensure_ascii=False)
+        kept = json.dumps({"steps": steps}, ensure_ascii=False)
         self._set_call(ctx.cid, call_id, arguments=kept)
-        self._planned[ctx.run_id] = ctx
-        self._show_live(ctx, plan)
-        done = sum(one["status"] == "completed" for one in plan["plan"])
-        return PLAN_SHOWN.format(k=min(done + 1, len(plan["plan"])), m=len(plan["plan"]))
+        self._show_steps(ctx, steps)
+        await self._document_marked(ctx, steps, approved)
+        done = sum(one["status"] == "completed" for one in steps)
+        most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
+        return PLAN_SHOWN.format(k=min(done + 1, most), m=most) + told
 
-    def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
-        """The steps an earlier answer of this request showed last, for one a report woke
-        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the
-        newest, and one step is no list; none of an answer whose plan is on its card). The same at
-        each step of the answer. "" where none was shown, all are done or it has no update_plan."""
-        if not self._at_work_open(ctx):
-            return ""
-        chain = session.scalars(select(Run).where(Run.id.in_(chain_of(session, ctx.run_id))))
-        earlier = [one.id for one in chain if one.id != ctx.run_id and not one.plan]
-        kept = session.scalars(
-            select(ToolCall.arguments)
+    async def _document_marked(
+        self: "AgentRunner", ctx: Ctx, steps: list[dict], approved: dict[int, str]
+    ) -> None:
+        """The boxes of an approved plan's document, set by the request's list as it now stands
+        (`plan_document.mark`; a design's the Orchestrator marks). What is in its way is logged."""
+        if not (approved and ctx.root):
+            return
+        with self._factory() as session:
+            message = work_message(session, ctx.run_id) or ""
+        if (document := PLAN_KEPT.match(message)) is None:
+            return
+        done = {one["id"] for one in steps if one["status"] == "completed"}
+        plan, secrets = approved_text(message), self.given_spellings()
+        try:
+            await asyncio.to_thread(plan_document.mark, ctx.root, document[1], plan, done, secrets)
+        except Exception:  # (the user's file: whatever became of it, the list stands)
+            log.warning("a plan's document was not marked", exc_info=True)
+
+    def _show_steps(self: "AgentRunner", ctx: Ctx, steps: list[dict]) -> None:
+        """The steps in its window, till its turn ends (`_lead_tools_forget`)."""
+        self._planned[ctx.run_id] = ctx
+        self._show_live(ctx, {"type": "live", "plan": steps})
+
+    @staticmethod
+    def _list_so_far(session, answers: list[str]) -> tuple[list[dict], dict[int, str]]:
+        """The steps those answers of a request showed last ([]: none did; none of an answer whose
+        plan is on its card), and the words of those KOLONİ listed from its approved plan, by
+        their number."""
+        runs = session.scalars(select(Run).where(Run.id.in_(answers)))
+        rows = session.execute(
+            select(ToolCall.arguments, ToolCall.provider_call_id)
             .join(Agent, Agent.id == ToolCall.agent_id)
             .where(
-                ToolCall.run_id.in_(earlier),
+                ToolCall.run_id.in_([one.id for one in runs if not one.plan]),
                 ToolCall.name == "update_plan",
                 ToolCall.status == "succeeded",
                 Agent.depth == 0,
             )
-            .order_by(literal_column("tool_calls.rowid").desc())
-        ).first()
-        steps = json.loads(kept)["steps"] if kept else []
-        if len(steps) < 2 or all(one["status"] == "completed" for one in steps):
-            return ""
-        return STEPS_SO_FAR.format(
-            steps="\n".join(f"- {one['step']} ({one['status']})" for one in steps)
+            .order_by(literal_column("tool_calls.rowid"))
+        ).all()
+        plan = next((said for said, made in rows if made.startswith(LISTED_CALL)), None)
+        approved = json.loads(plan)["steps"] if plan else []
+        last = json.loads(rows[-1][0])["steps"] if rows else []
+        return last, {one["id"]: one["step"] for one in approved}
+
+    def _plan_listed(self: "AgentRunner", ctx: Ctx) -> None:
+        """An approved plan's work begins: KOLONİ puts its steps on the request's list itself,
+        by the plan's own numbers, as the user approved them (`plan_document.approved_steps`) - the
+        Orchestrator goes on with them (`PLAN_LISTED`). Under its own kind of call (`LISTED_CALL`).
+        Not where the plan is no list of steps, nor for one with no update_plan to go on with it."""
+        with self._factory() as session:
+            message = work_message(session, ctx.run_id)
+            if (
+                message is None
+                or not session.get_one(Run, ctx.run_id).users_click
+                or not self._at_work_open(ctx)
+                or not getattr(ctx.model, "collaborates", True)
+            ):
+                return
+            words = plan_document.approved_steps(approved_text(message))
+            if not words:
+                return
+            note = Message(
+                conversation_id=ctx.cid,
+                run_id=ctx.run_id,
+                agent_id=ctx.agent_id,
+                role="assistant",
+                content="",
+            )
+            session.add(note)
+            session.commit()
+            message_id, payload = note.id, message_out(note)
+        self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
+        steps = plan_list.shown_steps([{"id": at, "step": one} for at, one in words.items()])
+        request = ToolCallRequest(
+            f"{LISTED_CALL}{uuid.uuid4().hex[:16]}",
+            "update_plan",
+            json.dumps({"steps": steps}, ensure_ascii=False),
         )
+        ((call_id, _payload),) = self._record_calls(ctx, message_id, [request])
+        self._set_call(ctx.cid, call_id, status="succeeded", started_at=now(), ended_at=now())
+        self._show_steps(ctx, steps)
+
+    def _on_step(self: "AgentRunner", ctx: Ctx, agent: Ctx, args: dict) -> None:
+        """spawn_agent's and message_agent's `step`, on the agent's record: which step of its list
+        the Orchestrator says it works on - as it was said, never guessed: none said, none set."""
+        if ctx.depth == 0 and (step := plan_list.number(args.get("step"))):
+            self._set_agent(agent.cid, agent.agent_id, step=step)
+
+    def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """The steps an earlier answer of this request showed last, for one a report woke
+        (`STEPS_SO_FAR`): its own list to go on with, as the page has it (`stepList.ts`: the
+        newest, and one step is no list), with all it said of them. The same at each step of the
+        answer. "" where none was shown, all are done or it has no update_plan."""
+        if not self._at_work_open(ctx):
+            return ""
+        earlier = [one for one in chain_of(session, ctx.run_id) if one != ctx.run_id]
+        steps, _approved = self._list_so_far(session, earlier)
+        if len(steps) < 2 or all(one["status"] in plan_list.OVER for one in steps):
+            return ""
+        return STEPS_SO_FAR.format(steps=plan_list.told(steps))
 
     # --- the turn's git, and the git tool's pr_comments --------------------------
 
@@ -393,6 +476,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
                     ToolCall.run_id == ctx.run_id,
                     ToolCall.agent_id == ctx.agent_id,
                     ToolCall.name != "ask_advisor",  # (its own answers are not sent back to it)
+                    ~ToolCall.provider_call_id.startswith(LISTED_CALL),  # (KOLONİ's, not its)
                 )
                 .order_by(literal_column("tool_calls.rowid").desc())
                 .limit(advisor.STEPS_MOST)
@@ -480,8 +564,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         of an approved one: that is agreed on, and its message says how it goes. Where it is not
         on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
         a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
-        and /explain are (`TALKS_PROMPT`); and in an approved plan's work, to show its steps
-        (`PLAN_STEPS`)."""
+        and /explain are (`TALKS_PROMPT`); and in an approved plan's work, its steps as
+        KOLONİ listed them (`PLAN_LISTED`), or to show them (`PLAN_STEPS`)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
         run = session.get_one(Run, ctx.run_id)
         talks = not (run.plan_turn or ctx.answering or ctx.discussion)
@@ -497,7 +581,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         if talks and not (ctx.depth or run.task_id):
             told.append(TALKS_PROMPT)
         if agreed and run.users_click:
-            told.append(PLAN_STEPS)
+            _last, steps = self._list_so_far(session, [run.id])
+            listed = "\n".join(f"{at}. {step}" for at, step in steps.items())
+            told.append(PLAN_LISTED.format(steps=listed) if steps else PLAN_STEPS)
         return "\n\n".join(told)
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:

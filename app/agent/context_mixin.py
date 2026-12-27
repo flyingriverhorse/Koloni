@@ -55,7 +55,7 @@ from app.agent.words import (
     true_for,
 )
 from app.checked import ledger
-from app.checked.proof import PROOF_CALL
+from app.checked.proof import LISTED_CALL, UNSAID_CALLS
 from app.db.models import (
     Agent,
     BoardPost,
@@ -493,7 +493,7 @@ def _led_before(session, ctx: Ctx) -> str | None:
             .where(
                 Message.agent_id == before.id,
                 Message.role == "assistant",
-                (Message.content != "") | ToolCall.id.is_not(None),
+                (Message.content != "") | ~ToolCall.provider_call_id.startswith(LISTED_CALL),
             )
             .limit(1)
         ):
@@ -1256,8 +1256,8 @@ class ContextMixin:
             ):
                 # (Not an old chat's KOLONİ test run, put on an answer after the fact - run_checks'
                 # or an end check's, before 0.2.1: that answer is sent back as it was given - its
-                # thinking too. `PROOF_CALL`.)
-                if not call.provider_call_id.startswith(PROOF_CALL):
+                # thinking too. Nor KOLONİ's own list of a plan's steps.)
+                if not call.provider_call_id.startswith(UNSAID_CALLS):
                     calls.setdefault(call.message_id, []).append(call)
         return calls
 

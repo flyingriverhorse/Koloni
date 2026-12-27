@@ -15,6 +15,10 @@ from app.shell.commands import only_reads, only_searches
 # KOLONİ's own test run of a chat before 0.2.1 (run_checks', and an end check's before 0.2.0): its
 # call's id starts so - kept out of an old chat's history and its readers.
 PROOF_CALL = "koloni_proof_"
+# The list KOLONİ wrote from an approved plan (`LeadToolsMixin._plan_listed`), under its id: the
+# model is told of it in its instructions, never as a call of its own.
+LISTED_CALL = "koloni_listed_"
+UNSAID_CALLS = (PROOF_CALL, LISTED_CALL)
 
 # By the file's name, casefolded (a name wins over an extension).
 KIND_BY_NAME: dict[str, str] = {

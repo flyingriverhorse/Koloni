@@ -348,12 +348,12 @@ def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypat
     monkeypatch.setattr(runner, "_earlier", lambda _ctx: [])
     ctx = SimpleNamespace(run_id="r", agent_id="c", cid="x", name="Coder")
     with pytest.raises(ToolError, match="no agent named Orchestrator in this turn"):
-        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
+        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", [], {}))
     lead = SimpleNamespace(run_id="r", agent_id="l", name="Lead")
     monkeypatch.setitem(runner._ctxs, "l", lead)
     monkeypatch.setattr(runner, "_message_why_not", lambda _ctx, _known: "it was stopped")
     with pytest.raises(ToolError, match="^Orchestrator cannot be messaged by you now"):
-        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", []))
+        asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", [], {}))
 
 
 def test_a_card_of_the_orchestrators_is_shown_and_found_by_its_title():

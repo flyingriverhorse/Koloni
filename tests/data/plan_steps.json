@@ -1,0 +1,88 @@
+{
+ "cases": [
+  {
+   "note": "a plain list, its details no steps",
+   "text": "You will have it.\n\n1. Read it\n2) Mend it\n\n## Details\n\n1. a.py\n2. b.py",
+   "lines": [
+    "1. Read it",
+    "2) Mend it"
+   ],
+   "words": [
+    "Read it",
+    "Mend it"
+   ]
+  },
+  {
+   "note": "bold, code and a name's own marks",
+   "text": "**1. Read it** — `a.py`\n2. **Mend it:** src/**/*.ts and `__main__.py`",
+   "lines": [
+    "**1. Read it** — `a.py`",
+    "2. **Mend it:** src/**/*.ts and `__main__.py`"
+   ],
+   "words": [
+    "Read it — a.py",
+    "Mend it: src/**/*.ts and __main__.py"
+   ]
+  },
+  {
+   "note": "step headings",
+   "text": "### **Step 1: Read it**\na.py\n### Step 2 — Mend it",
+   "lines": [
+    "### **Step 1: Read it**",
+    "### Step 2 — Mend it"
+   ],
+   "words": [
+    "Read it",
+    "Mend it"
+   ]
+  },
+  {
+   "note": "a heading before the list, code and sub-points in it",
+   "text": "## 1. Goal\nShip it\n## 2. Work\n1. Read it\n   1. all of it\n```\n1. not this\n```\n2. Mend it",
+   "lines": [
+    "1. Read it",
+    "2. Mend it"
+   ],
+   "words": [
+    "Read it",
+    "Mend it"
+   ]
+  },
+  {
+   "note": "one step",
+   "text": "1. Read it",
+   "lines": null,
+   "words": []
+  },
+  {
+   "note": "words alone",
+   "text": "I would read it, then mend it.",
+   "lines": null,
+   "words": []
+  },
+  {
+   "note": "two lists",
+   "text": "1. Read it\n2. Mend it\n\nRisks:\n1. It breaks",
+   "lines": null,
+   "words": []
+  },
+  {
+   "note": "a numbered part after the list",
+   "text": "## 1. Move\n1. a.py\n2. b.py\n## 2. Delete the old table",
+   "lines": null,
+   "words": []
+  },
+  {
+   "note": "parts by a word",
+   "text": "## Phase 1\nDelete it\n## Phase 2\n1. a.py\n2. b.py",
+   "lines": null,
+   "words": []
+  },
+  {
+   "note": "step headings with a list under one",
+   "text": "## Step 1: Move it\n1. a.py\n2. b.py\n## Step 2: Delete it",
+   "lines": null,
+   "words": []
+  }
+ ]
+}

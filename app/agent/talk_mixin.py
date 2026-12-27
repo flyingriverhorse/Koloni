@@ -564,13 +564,14 @@ class TalkMixin:
         if (lead := self._lead_later(ctx, to, match)) is not None:  # (it outlives its answer)
             return "succeeded", told + self._to_lead_later(ctx, lead, body, handed_files)
         if match is None:
-            status, result = await self._message_unknown(ctx, call_id, to, body, reachable)
+            status, result = await self._message_unknown(ctx, call_id, to, body, reachable, args)
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
         # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
         if target.run_id != ctx.run_id and candidates_plans.of(self, ctx.run_id):
             raise ToolError(candidates_plans.EARLIER_AGENT.format(name=target.name))
+        self._on_step(ctx, target, args)
         if how != "reply":
             return await message_modes.left(
                 self, ctx, call_id, target, kind, body, handed_files, how
@@ -608,7 +609,13 @@ class TalkMixin:
         return await self._message_turn(ctx, call_id, target, body)
 
     async def _message_unknown(
-        self: "AgentRunner", ctx: Ctx, call_id: str, to: str, body: str, reachable
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        to: str,
+        body: str,
+        reachable,
+        args: dict,
     ) -> tuple[str, str]:
         """A message to a name the sender cannot reach now. An agent of an earlier turn of the
         topic goes on with it, and its reply is returned; otherwise a ToolError says why not
@@ -628,7 +635,9 @@ class TalkMixin:
         if earlier is not None and candidates_plans.of(self, ctx.run_id):  # (it opens one again)
             raise ToolError(candidates_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
-            return self._reply_read(ctx, call_id, *await self._go_on(ctx, call_id, earlier, body))
+            return self._reply_read(
+                ctx, call_id, *await self._go_on(ctx, call_id, earlier, body, args)
+            )
         names = [title_of(other.name) for other, _kind in reachable]
         listed = ", ".join([*names, *(e.name for e in before)])
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."

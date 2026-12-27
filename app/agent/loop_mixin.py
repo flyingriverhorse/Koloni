@@ -32,6 +32,7 @@ from app.agent.words import (
     STEERED,
     KoloniWord,
 )
+from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -520,6 +521,7 @@ class LoopMixin:
         """The Orchestrator's work in its turn, from its first place to its end: (status, why)."""
         run_id, cid = ctx.run_id, ctx.cid
         try:
+            self._plan_listed(ctx)
             # Before it takes any place: the summary it waits for may need the last one.
             await self._after_idle(ctx)
             if ctx.root is not None:
@@ -657,13 +659,16 @@ class LoopMixin:
             )
 
     def _calls_of(self: "AgentRunner", ctx: Ctx) -> int:
-        """How many tool calls the agent has on record."""
+        """How many tool calls the agent has made (not KOLONİ's own list of a plan's steps)."""
         with self._factory() as session:
             return (
                 session.scalar(
                     select(func.count())
                     .select_from(ToolCall)
-                    .where(ToolCall.agent_id == ctx.agent_id)
+                    .where(
+                        ToolCall.agent_id == ctx.agent_id,
+                        ~ToolCall.provider_call_id.startswith(LISTED_CALL),
+                    )
                 )
                 or 0
             )

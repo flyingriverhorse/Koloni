@@ -1,16 +1,17 @@
 """An approved plan or design as a document of the project (0.2.3): written by KOLONİ as the user
 approves it (`api.runs.approve_plan`), never before - to `.koloni/plans/` or `.koloni/specs/`, the
-text as they approved it, its steps as boxes (`as_document`). KOLONİ checks none of it afterwards:
-the Orchestrator marks the steps.
+text as they approved it, its steps as boxes (`as_document`). KOLONİ sets a plan's boxes by the
+request's list of steps (`mark`); a design's the Orchestrator marks.
 
 Plain functions: they write files."""
 
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import date
 
 from app.judge import whole
+from app.llm.model_native import PLAN_STEPS
 from app.shell.commands import ASSIGNED_LITERAL, OutputMask
 from app.toolbox.tools_at_work import DETAILS
 from app.workspace import koloni
@@ -29,6 +30,11 @@ _STEP = re.compile(
     r"|#{1,6} +(?:\*\*)?step +(\d{1,2})(?:[.):]| +[—–-]) +\S",
     re.IGNORECASE,
 )
+# A heading with a number that is no step: such a plan has no boxes (`PART`, `unboxed` there).
+_PART = re.compile(r"#{1,6} +(?:\*\*)?([^\W\d_]+ +)?\d{1,2}(?!\d)")
+_BOX = re.compile(r"^- \[[ xX]\]")
+_CODE = re.compile(r"`([^`]+)`")
+_BOLD = re.compile(r"""(^|[\s("'“‘[])\*\*(?=\S)(.*?\S)\*\*(?=[\s.,:;!?)\]"'”’]|$)""")
 _FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
 WORDS, CHARACTERS = 6, 40  # of a document's name, most
 
@@ -45,27 +51,90 @@ def _under(lines: list[str], heads: tuple[str, ...]) -> list[int]:
     return found
 
 
+def _closes(line: str, code: str) -> bool:
+    """Whether the line ends a block that `code` opened: a fence as long or longer, alone."""
+    fence = _FENCE.match(line)
+    return bool(fence and fence[1].startswith(code) and not fence[2].strip())
+
+
+def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
+    """An approved plan's lines; where those before its details and outside its code blocks are; the
+    steps the user left out, as written; and where the lines they added are."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    plain, code = [], ""  # the lines before the details, outside code blocks (`code`: its fence)
+    for at, line in enumerate(lines):
+        fence = _FENCE.match(line)
+        if code:  # (one never closed is over where the page put what the user chose)
+            if _closes(line, code) or (
+                line in (*LEFT_OUT, *ADDED)
+                and not any(_closes(one, code) for one in lines[at + 1 :])
+            ):
+                code = ""
+        elif fence and not (fence[1][0] == "`" and "`" in fence[2]):
+            code = fence[1]
+        elif line.rstrip() == DETAILS and next(filter(str.strip, lines[at + 1 :]), "") not in (
+            *LEFT_OUT,
+            *ADDED,
+        ):  # (with nothing under it, the page puts what the user chose there)
+            break
+        else:
+            plain.append(at)
+    out = {lines[at][2:].rstrip() for at in _under(lines, LEFT_OUT) if at in plain}
+    return lines, plain, out, [at for at in _under(lines, ADDED) if at in plain]
+
+
+def approved_steps(text: str) -> dict[int, str]:
+    """The steps of an approved plan, as its card had them as boxes (`planSteps` there, held to it
+    by tests/data/plan_steps.json): the words of each by the plan's own number, none the user left
+    out, their own lines numbered on after the plan's last. {} where the card had none: nothing says
+    which lines are its steps - nor where they are no list of 2 to `PLAN_STEPS`."""
+    return {n: _unmarked(words) for n, (_at, words) in _steps(text).items()}
+
+
+def _steps(text: str) -> dict[int, tuple[int, str]]:
+    """`approved_steps`, with the line each is on and the marks still in its words."""
+    lines, plain, out, own = _read(text)
+    steps: list[tuple[int, str]] = []
+    headings = False
+    for at in plain:
+        line = lines[at].rstrip()
+        found = _STEP.match(line)
+        if not found:
+            if (part := _PART.match(line)) and (part[1] or steps):
+                return {}
+            continue
+        headings = headings if steps else bool(found[2])
+        if bool(found[2]) != headings or int(found[1] or found[2]) != len(steps) + 1:
+            return {}
+        bold = "**" if "**" in found[0] else ""  # (it began before the number)
+        steps.append((at, bold + line[found.end() - 1 :]))
+    if len(steps) < 2:
+        return {}
+    left = {n: one for n, one in enumerate(steps, 1) if lines[one[0]].rstrip() not in out}
+    left |= {n: (at, lines[at][2:]) for n, at in enumerate(own, len(steps) + 1)}
+    return left if 1 < len(left) <= PLAN_STEPS else {}
+
+
+def _unmarked(words: str) -> str:
+    """Words with their bold and code marks taken off, never a mark in code or of a name (`plain`
+    there)."""
+    code: list[str] = []
+
+    def held(found: re.Match) -> str:
+        code.append(found[1])
+        return f"\ue000{len(code) - 1}\ue000"
+
+    # (cut: a list's step holds 200 characters)
+    words = _BOLD.sub(r"\1\2", _CODE.sub(held, words[:1000].replace("\ue000", "")))
+    return re.sub("\ue000(\\d+)\ue000", lambda at: code[int(at[1])], words).strip()
+
+
 def as_document(text: str) -> str:
     """An approved plan's text, word for word: each step a box (`- [ ]`), one the user left out
     struck through (that it is not to be done stands under the steps, as approved), each line they
     added a box too. Numbered lines that are not one list, 1 to n, stay as they are, and so does
     everything under `DETAILS`."""
-    lines = text.replace("\r\n", "\n").split("\n")
-    plain, code = [], ""  # the lines before the details, outside code blocks (`code`: its fence)
-    for at, line in enumerate(lines):
-        fence = _FENCE.match(line)
-        if code:  # (over at a fence as long or longer, with nothing after it)
-            if fence and fence[1].startswith(code) and not fence[2].strip():
-                code = ""
-        elif fence and not (fence[1][0] == "`" and "`" in fence[2]):
-            code = fence[1]
-        elif line.rstrip() == DETAILS:
-            break
-        else:
-            plain.append(at)
-    end = plain[-1] + 1 if plain else 0
-    out = {lines[at][2:].rstrip() for at in _under(lines[:end], LEFT_OUT)}
-    own = _under(lines[:end], ADDED)
+    lines, plain, out, own = _read(text)
     steps = [(at, int(one[1] or one[2])) for at in plain if (one := _STEP.match(lines[at]))]
     if [number for _at, number in steps] == list(range(1, len(steps) + 1)):
         for at, _number in steps:
@@ -74,6 +143,26 @@ def as_document(text: str) -> str:
     for at in own:
         lines[at] = f"- [ ] {lines[at][2:]}"
     return "\n".join(lines)
+
+
+def mark(root: str, name: str, text: str, done: Collection[int], secrets: Iterable[str]) -> None:
+    """The boxes of the document `name` of the approved plan `text`, set by which of its steps are
+    done: those `as_document` made, found by their words, so one reworded or taken out since is left
+    alone, as all else is. Refused as `koloni.write` is."""
+    mask = OutputMask(secrets, ASSIGNED_LITERAL)
+    made = [_BOX.sub("- [ ]", mask.hide(line)) for line in as_document(text).split("\n")]
+
+    def marked(old: bytes) -> bytes:
+        lines = old.decode().split("\n")
+        bare = [_BOX.sub("- [ ]", line.rstrip("\r")) for line in lines]
+        for n, (at, _words) in _steps(text).items():
+            same = [nth for nth, line in enumerate(bare) if line == made[at]]
+            if len(same) == made.count(made[at]):  # (else nobody can tell which is this one)
+                here = same[made[:at].count(made[at])]
+                lines[here] = ("- [x]" if n in done else "- [ ]") + lines[here][5:]
+        return "\n".join(lines).encode()
+
+    koloni.write(root, f"plans/{name}", None, marked)
 
 
 def stem(said: str) -> str:
