@@ -986,6 +986,7 @@ from app.git.sync import (  # noqa: E402, F401
     _head_branch,
     _home,
     _home_of,
+    _one_file,
     _open_there,
     _ran,
     _remote_names,

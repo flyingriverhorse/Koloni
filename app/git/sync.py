@@ -323,7 +323,7 @@ def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[s
 
     def renamed(path: str) -> bool:
         twin = twins.get(path.casefold())
-        return twin is not None and _one_file(project / twin, project / path)
+        return twin is not None and core._one_file(project / twin, project / path)
 
     return sorted(path for path in way if not renamed(path))
 
