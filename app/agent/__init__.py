@@ -312,10 +312,10 @@ from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
+from app.toolbox.browser_tools import BROWSER_TOOLS
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
     BACKLOG_TOOLS,
-    BROWSER_TOOLS,
     MAX_WHY_CHARS,
     READ_TOOLS,
     SERVING_TOOLS,
