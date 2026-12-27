@@ -128,6 +128,17 @@ def test_two_windows_that_write_at_once_are_told_apart(client):
     assert listed(client, "Coder")["tools"] == ["read_file"]
 
 
+def test_every_role_there_is_can_be_changed_and_deleted(client):
+    """Those a migration wrote by itself too: the UPDATE finds a role by the time it is kept with."""
+    for role in client.get("/api/roles").json():
+        stamp = {"updated_at": role["updated_at"]}
+        at = f"/api/roles/{role['id']}"
+        assert client.patch(at, json={"description": "Mine"}, params=stamp).is_success, role["name"]
+        if not role["builtin"]:
+            assert client.delete(at).status_code == 204, role["name"]
+    assert all(role["builtin"] for role in client.get("/api/roles").json())
+
+
 def test_the_time_of_a_change_is_later_within_one_tick(monkeypatch):
     tick = clock.now()
     monkeypatch.setattr(clock, "now", lambda: tick)

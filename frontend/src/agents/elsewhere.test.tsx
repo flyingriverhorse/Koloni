@@ -100,6 +100,8 @@ test('words typed and not saved are there again after the page was left, on thei
   const second = show([lead, coder])
   expect(within(panel('Coder')).getByRole('textbox', { name: 'Instructions' })).toHaveValue('Be strict. And brief.')
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  // (a letter typed and taken away again is nothing to come back to)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Instructions' }), 'x{Backspace}')
   second.unmount()
   show([lead, coder])
   expect(screen.queryByRole('complementary', { name: 'Role Coder' })).toBeNull()

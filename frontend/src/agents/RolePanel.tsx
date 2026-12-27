@@ -243,7 +243,14 @@ function WordsTab({ saves, typed, onType }: { saves: Saves } & Pick<Props, 'type
         words={words}
         fixedName={role.builtin}
         isLead={!canSwitch(role)}
-        onType={change => onType(now => ({ ...now, ...change }))}
+        // (Typed back to what is saved, there is nothing to keep.)
+        onType={change =>
+          onType(now =>
+            Object.fromEntries(
+              Object.entries({ ...now, ...change }).filter(([key, text]) => text !== role[key as keyof Words]),
+            ),
+          )
+        }
       />
       <div className="ag-buttons">
         <button type="submit" className="btn btn-primary" disabled={!changed.length || !words.name.trim()}>
