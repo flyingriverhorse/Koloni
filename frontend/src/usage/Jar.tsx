@@ -66,7 +66,12 @@ export function Jar({ large, left, big, word, mark }: JarProps) {
       viewBox="10 0 110 162"
       honey={!!left && <Honey left={left} />}
     >
-      {mark != null && <path className="jar-mark" d={`M15 ${levelOf(mark)}H115`} />}
+      {mark != null && (
+        <g className="jar-mark">
+          <path d={`M15 ${levelOf(mark)}H115`} />
+          <path d={`M15 ${levelOf(mark)}H115`} />
+        </g>
+      )}
       <Label large={large} big={big} word={word} />
     </GlassJar>
   )

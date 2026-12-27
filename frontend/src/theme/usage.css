@@ -183,11 +183,15 @@
   stroke-dasharray: 5 4;
 }
 
+/* (Light dashes on a dark line: seen on the honey and on the empty glass, in both themes.) */
 .jar-mark {
-  fill: none;
-  stroke: var(--text);
-  stroke-dasharray: 4 3;
-  stroke-width: 1.6;
+  stroke: var(--jar-ink);
+  stroke-width: 2.6;
+}
+
+.jar-mark path + path {
+  stroke: var(--jar-paper);
+  stroke-dasharray: 4 4;
 }
 
 .jar-big,
