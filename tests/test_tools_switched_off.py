@@ -12,6 +12,7 @@ from app.agent.context_mixin import (
     SYSTEM_PROMPT,
 )
 from app.agent.planning_mixin import SWITCHED_OFF
+from app.agent.talk_mixin import TICK
 from app.computer import base as computer
 from app.db.models import Flag
 from app.llm.model_native import CLAUDE_SHELLS, CLAUDE_WRITES
@@ -143,6 +144,24 @@ def test_one_switched_off_while_it_works_is_offered_and_run_no_more(
     assert "write_file" not in names(model.tool_args[1])
     assert model.calls[1][-1]["content"] == f"error: write_file is not available: {SWITCHED_OFF}"
     assert not (project_dir / "made.txt").exists()
+
+
+def test_the_list_says_to_tick_its_tasks_only_where_a_task_can_be_changed(
+    make_client, wait_run, project_dir
+):
+    client, model, pid, cid = began(
+        make_client,
+        project_dir,
+        [step("read_backlog", {}), text("read"), step("read_backlog", {}), text("read")],
+    )
+    client.post(f"/api/projects/{pid}/backlog", json={"title": "Export as CSV"})
+    wait_run(client, cid, send(client, cid, "do the list"))
+    assert "Export as CSV" in model.calls[1][-1]["content"]
+    assert model.calls[1][-1]["content"].endswith(TICK)
+    switch(client, "change_task")
+    wait_run(client, cid, send(client, cid, "and again"))
+    assert "Export as CSV" in model.calls[-1][-1]["content"]
+    assert TICK not in model.calls[-1][-1]["content"]
 
 
 def test_a_cli_session_is_not_given_them(session_app, wait_run, project_dir):  # noqa: F811

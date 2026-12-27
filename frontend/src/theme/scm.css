@@ -431,6 +431,7 @@
 }
 
 .scm-menu small {
+  display: block;
   font-size: var(--text-meta);
 }
 

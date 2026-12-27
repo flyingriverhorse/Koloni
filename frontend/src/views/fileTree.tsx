@@ -3,7 +3,7 @@ import type { Agent, FileChange, GitChange, View } from '../api/types'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import { isBeside, madeBy } from '../changes/copies'
 import { commandStatus } from '../commands/commandStatus'
-import { DID, GIT_SAYS, LIVE } from './changeGroups'
+import { GIT_SAYS, LIVE, didOf } from './changeGroups'
 import type { FoldersRead } from './projectFiles'
 import type { TreeFile } from './TwoPane'
 import { type Item, STATUS_WORDS, clock, keyOf, outside } from './views'
@@ -19,7 +19,7 @@ const Word = ({ tone, children }: { tone: string; children: string }) => (
 )
 
 /** A changed file's row in the tree, under `place`: what became of it, or how its change stands; by whom and when. */
-function changedEntry(key: string, path: string, place: string, change: FileChange, by: string): TreeFile {
+function changedEntry(key: string, path: string, place: string, change: FileChange, did: string, by: string): TreeFile {
   const live = LIVE.includes(change.status)
   // In the project since its change, and not on disk now: deleted by hand (B-55), as the server read the disk.
   const gone = change.gone
@@ -28,14 +28,14 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
     id: key,
     path: place,
     title: [path, ...said, isBeside(change) ? by : `by ${by}`, clock(change.created_at)].join(' · '),
-    meta: [DID[change.kind], ...said].join(', '),
+    meta: [did, ...said].join(', '),
     changed: live,
     mark: gone ? (
       'gone'
     ) : change.status === 'proposed' ? (
       <Word tone="waits">waits</Word>
     ) : live ? (
-      <Word tone={DID[change.kind]}>{DID[change.kind]}</Word>
+      <Word tone={did}>{did}</Word>
     ) : (
       CHANGE_LABEL[change.status][0]
     ),
@@ -103,7 +103,8 @@ const gitRows = ({ root, git, nameIn }: Sources): TreeFile[] =>
 
 /** All files: the Previews, the copies at work, the project's folders read, the files shown and changed - new ones dotted. */
 export function fileTree(from: Sources): TreeFile[] {
-  const { root, views, fresh, latest, who, nameIn } = from
+  const { root, views, fresh, latest, git, who, nameIn } = from
+  const inGit = new Map(git.map(one => [keyOf(one.path), one.status]))
   const inTree = (path: string) => (outside(path) ? path : `${root.name}/${path}`)
   const top = { id: root.key, path: root.name, folder: true, title: root.path, meta: '' }
   const rows = [...besideRows(from), top, ...readRows(from), ...gitRows(from)]
@@ -116,7 +117,8 @@ export function fileTree(from: Sources): TreeFile[] {
   }
   for (const [key, change] of latest) {
     const path = nameIn(key, change.path)
-    entries.set(key, changedEntry(key, path, inTree(path), change, madeBy(change, who(change.agent_id))))
+    const by = madeBy(change, who(change.agent_id))
+    entries.set(key, changedEntry(key, path, inTree(path), change, didOf(change, inGit.get(key)), by))
   }
   for (const v of files) if (fresh.includes(v.id)) entries.get(keyOf(v.path))!.dot = true
   return [...entries.values()]

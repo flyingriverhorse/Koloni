@@ -9,7 +9,7 @@ import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import type { FilesAt } from './WorkArea'
 import { endsRow, inView } from './rowEnd'
-import { CANVAS, SPACE, tabsIn } from './tabs'
+import { CANVAS, MAP, SPACE, tabsIn } from './tabs'
 import { fileName, keyOf, servedOf } from './views'
 
 /** A tab's name: a file's, an agent's copy or a server's address. */
@@ -54,8 +54,13 @@ function showChat() {
   setChatOpen(true)
 }
 
+/** The tabs that do not close, in their order. */
+const alwaysThere = (phone: boolean, space: boolean) => [CANVAS, ...(phone ? [MAP] : []), ...(space ? [SPACE] : [])]
+/** Whether nothing lies over the chat and the Canvas. */
+const bare = (at: string) => at === CANVAS || at === MAP
+
 /** The list of files, where the tab shown lets it be hidden or shown; else null. */
-const toHide = (at: string, files: FilesAt, roomy: boolean) => (at === SPACE || (at !== CANVAS && roomy) ? files : null)
+const toHide = (at: string, files: FilesAt, roomy: boolean) => (at === SPACE || (!bare(at) && roomy) ? files : null)
 
 /** What its button does: a narrow Workspace has its list or what changed, one at a time. */
 const FILES: Record<FilesAt, string> = { none: 'Show files', beside: 'Hide files', alone: 'Show changes' }
@@ -63,6 +68,8 @@ const FILES: Record<FilesAt, string> = { none: 'Show files', beside: 'Hide files
 interface Props {
   at: string
   tabs: string[]
+  /** Whether there is a Workspace: a plain chat has no folder. */
+  space: boolean
   conv: ConvState | null
   /** What agents wrote or showed and you have not opened yet, by its key. */
   fresh: string[]
@@ -73,10 +80,10 @@ interface Props {
 }
 
 /**
- * Canvas | Workspace | the files opened, as tabs over the middle (arrows, Home and End go from one to the next, Delete
+ * Canvas (on a phone Chat | Canvas) | Workspace | the files opened, as tabs over the middle (arrows, Home and End go from one to the next, Delete
  * closes a file's), and at their right what the one shown can do: Close all, its list of files, Full width.
  */
-export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props) {
+export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }: Props) {
   const { showTab, closeFile } = useApp.getState()
   const chatOpen = useChatIsOpen()
   // (what waits for you in the open chat, as the Board counts it)
@@ -86,11 +93,10 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
   useLayoutEffect(() => endsRow(row.current?.closest('.stage')), [])
   const drawn = tabsIn(tabs, conv)
   const names = namesOf(drawn, conv)
-  const all = [CANVAS, SPACE, ...drawn]
-  const first = phone ? 'Chat' : 'Canvas'
+  const all = [...alwaysThere(phone, space), ...drawn]
   // (new with no tab of its own: in the Workspace's list)
   const fresher = at !== SPACE && fresh.some(key => !drawn.some(id => keyOf(id) === key))
-  const glows = at === CANVAS && (fresh.length > 0 || waiting > 0)
+  const glows = bare(at) && (fresh.length > 0 || waiting > 0)
   useEffect(inView, [at])
   // (the focus stays among the tabs: on the one shown now)
   const focusShown = () =>
@@ -101,7 +107,7 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
   }
   function onKeyDown(event: KeyboardEvent) {
     const now = all.indexOf(at)
-    if (event.key === 'Delete' && now > 1) return close(at)
+    if (event.key === 'Delete' && drawn.includes(at)) return close(at)
     const keys = {
       ArrowRight: now + 1,
       ArrowLeft: now - 1,
@@ -122,9 +128,9 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
       type="button"
       role="tab"
       aria-selected={at === id}
-      aria-controls={id === CANVAS ? undefined : 'files-window'}
+      aria-controls={bare(id) ? undefined : 'files-window'}
       aria-label={more.name}
-      aria-keyshortcuts={id === CANVAS || id === SPACE ? undefined : 'Delete'}
+      aria-keyshortcuts={bare(id) || id === SPACE ? undefined : 'Delete'}
       tabIndex={at === id ? 0 : -1}
       className={`view-tab${more.className ?? ''}`}
       title={more.title}
@@ -133,6 +139,15 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
       {label}
     </button>
   )
+  const named = (id: string, name: string, Icon: typeof Graph) =>
+    tab(
+      id,
+      <>
+        <Icon size={15} aria-hidden />
+        <span className="view-tab-word">{name}</span>
+      </>,
+      { name, title: name },
+    )
   return (
     <>
       <div
@@ -142,28 +157,23 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
         aria-label="Canvas, Workspace and open files"
         onKeyDown={onKeyDown}
       >
-        {tab(
-          CANVAS,
-          <>
-            {phone ? <ChatsCircle size={15} aria-hidden /> : <Graph size={15} aria-hidden />}
-            <span className="view-tab-word">{first}</span>
-          </>,
-          { name: first, title: first },
-        )}
-        {tab(
-          SPACE,
-          <>
-            <FolderSimple size={15} aria-hidden />
-            <span className="view-tab-word">Workspace</span>
-            {waiting > 0 && <span className="mono view-tab-count">{waiting}</span>}
-            {fresher && <span className="view-dot" aria-hidden />}
-          </>,
-          {
-            name: spaceLabel(waiting, fresher),
-            title: "Workspace: the project's files, what agents changed, wrote or showed, and what waits for you",
-            className: glows ? ' glow' : '',
-          },
-        )}
+        {phone && named(CANVAS, 'Chat', ChatsCircle)}
+        {named(phone ? MAP : CANVAS, 'Canvas', Graph)}
+        {space &&
+          tab(
+            SPACE,
+            <>
+              <FolderSimple size={15} aria-hidden />
+              <span className="view-tab-word">Workspace</span>
+              {waiting > 0 && <span className="mono view-tab-count">{waiting}</span>}
+              {fresher && <span className="view-dot" aria-hidden />}
+            </>,
+            {
+              name: spaceLabel(waiting, fresher),
+              title: "Workspace: the project's files, what agents changed, wrote or showed, and what waits for you",
+              className: glows ? ' glow' : '',
+            },
+          )}
         {/* A tab's × is for the mouse; from the keyboard Delete closes it (a tablist holds tabs only). */}
         <div className="view-tabs-files" role="presentation">
           {drawn.map((id, n) => {
@@ -193,7 +203,7 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
       <Tools
         many={drawn.length > 2}
         files={toHide(at, files, roomy)}
-        wide={at === CANVAS ? null : !chatOpen}
+        wide={bare(at) ? null : !chatOpen}
         onCloseAll={() => close()}
         onFiles={onFiles}
       />

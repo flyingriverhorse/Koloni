@@ -43,7 +43,7 @@ function Shown({ asked, ...rest }: Props) {
   return (
     <>
       <WorkTabs
-        {...{ conv, roomy: true }}
+        {...{ conv, roomy: true, space: true }}
         {...middle}
         fresh={rest.views
           .filter(v => rest.fresh.includes(v.id))

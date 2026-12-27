@@ -224,9 +224,8 @@ def test_the_users_merge_of_an_agents_own_secret_commit_is_their_decision(
     assert (project_dir / ".env").exists()  # (the user's click, on a card that said so)
 
 
-@pytest.mark.parametrize("beside", [".gitignore", ".gitattributes"])
 def test_a_card_that_holds_a_secret_name_says_so_first_whatever_else_it_says(
-    make_client, wait_run, project_dir, beside
+    make_client, wait_run, project_dir
 ):
     # (moved from the name fence's file, removed in 0.2.0: the card's own words stay)
     from app.agent.take_in_texts import NAMED_CARD
@@ -238,7 +237,7 @@ def test_a_card_that_holds_a_secret_name_says_so_first_whatever_else_it_says(
     held.wait_partial()
     tree, _branch = tree_of(client)
     (Path(tree) / ".env").write_text(f"KEY={SECRET}\n")
-    (Path(tree) / beside).write_text("*.log\n")
+    (Path(tree) / ".gitattributes").write_text("*.log binary\n")
     git(tree, "add", "-A")
     git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
     held.release()

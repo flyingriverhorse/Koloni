@@ -573,9 +573,8 @@
   display: none;
 }
 
-/* On a phone there is no canvas, nor a chat beside the file to put away; and Changes is its mark and its number. */
+/* On a phone there is no chat beside the file to put away; and Changes is its mark and its number. */
 @media (max-width: 800px) {
-  .work-row-canvas,
   .work-wide,
   .work-tools:not(:has(> :not(.work-wide))),
   .scm-word {
