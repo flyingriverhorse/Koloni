@@ -6,7 +6,8 @@ answers, where it fails, and how a push is decided. For the short version read
 
 ## When the judge is asked { #when-it-is-asked }
 
-**Full auto's judge** is one switch for every project: Settings › When you're asked, and in the level's menu. It is on
+**Full auto's judge** is one switch for every project: **A judge looks at commands** in Settings › When you're asked,
+and **Full auto's judge** in the level's menu. It is on
 unless you turn it off. It looks at commands and at [steps outside the
 ordinary](permissions-reference.md#a-file-step-outside-the-ordinary) in every answer of a Full auto chat: the answer to
 your message, an agent that works on after it, an answer its report wakes, a To-do task's work.

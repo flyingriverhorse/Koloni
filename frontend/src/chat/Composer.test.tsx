@@ -67,7 +67,7 @@ test('while the Orchestrator asks, the message box says to answer above - open, 
   expect(screen.getByLabelText('Message')).not.toHaveAttribute('placeholder', 'Answer the question above…')
 })
 
-test('while running, Stop is a square with no words on the status line over the box, Send now in Send’s place; More keeps its name', () => {
+test('while running, Stop is a square with no words on the status line over the box, Send now in Send’s place; New chat keeps its name', () => {
   const { container } = render(<Composer {...props} running />)
   const stop = screen.getByRole('button', { name: 'Stop' })
   const queue = screen.getByRole('button', { name: 'Send now' })
@@ -76,7 +76,7 @@ test('while running, Stop is a square with no words on the status line over the 
   expect(stop.closest('.composer-status')).toBe(container.querySelector('.composer-box')!.firstElementChild)
   expect(queue).toHaveAttribute('title', 'Send now: the Orchestrator reads it while it answers')
   // Where their words are not shown, the names stay (and a tooltip says them).
-  expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('title', 'More')
+  expect(screen.getByRole('button', { name: 'New chat' })).toHaveAttribute('title', 'A new chat in this chat’s folder')
 })
 
 test('a failed send keeps the draft and shows the reason', async () => {
@@ -933,7 +933,7 @@ test('the note stays past its seconds while its link has the focus, and goes whe
 
 // --- 0.1.5: the "Kovan konsolu" ---------------------------------------------------------------------------------------
 
-test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it Workspace first, New topic, More, what waits elsewhere - no settings (0.1.11)', () => {
+test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it Workspace first, New topic, New chat, what waits elsewhere - no settings (0.1.11)', () => {
   const { container } = render(
     <Composer
       {...props}
@@ -962,7 +962,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Talk, D
     within(below)
       .getAllByRole('button')
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual(['Workspace 2 waiting', 'New topic', 'More', 'Open Work: 2 more wait elsewhere'])
+  ).toEqual(['Workspace 2 waiting', 'New topic', 'New chat', 'Open Work: 2 more wait elsewhere'])
   // The tab order is the box's: the status line, the message, the row, then under it.
   expect(
     screen.getByLabelText('Message').compareDocumentPosition(within(bar).getByRole('button', { name: 'Send' })) &

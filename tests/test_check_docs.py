@@ -94,6 +94,9 @@ export const SECTIONS: [Section, string][] = [
       <legend>How a team’s finished branch reaches yours</legend>
       <label htmlFor="own-name">Name</label>
       <h2>Money</h2>
+  {
+    key: 'canary',
+    name: 'Planted test key',
 """
     assert docs.app_labels(source) == {
         "Agents",
@@ -104,6 +107,7 @@ export const SECTIONS: [Section, string][] = [
         "How a team’s finished branch reaches yours",
         "Name",
         "Money",
+        "Planted test key",
     }
 
 

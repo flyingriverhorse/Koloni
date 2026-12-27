@@ -884,7 +884,7 @@ test('a role shows its model’s window as found and where from, takes one set b
   expect(compaction).toHaveBeenCalledWith('/compaction')
   compaction.mockRestore()
   expect(
-    screen.getByText(/Past the % in Settings › How agents work › More \(“Summarise a long context at \(%\)”\)/),
+    screen.getByText(/Past the % in Settings › How agents work \(“Summarise a long context at”, under Rarely needed\)/),
   ).toBeInTheDocument()
   expect(screen.getByText('Set by hand').closest('details')).not.toHaveAttribute('open')
   expect(field()).toHaveAttribute('placeholder', '80128')

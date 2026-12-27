@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Board, Provider } from '../api/types'
 import { ModelsPage } from '../models/ModelsPage'
-import { renderApp } from '../shell/appHarness'
+import { openSettings } from '../test-settings'
 import { ConflictStrip } from './ConflictStrip'
 
 type BoardAgent = Board['conversations'][number]['agents'][number]
@@ -85,33 +85,27 @@ test('both conversations that want one file show it above themselves; another sh
 // --- the limits ----------------------------------------------------------------------------------
 
 test('how many agents may be at work in all of KOLONİ is set in Settings: a whole number, or none (0.1.11)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  // (Its section's Save sends that section alone.)
-  const sent = {}
-  const { unmount } = renderApp(onSave, {}, { section: 'limits' })
-  const field = screen.getByLabelText('At most this many agents at work')
-  expect(field).toHaveAccessibleDescription(/Counted over all of KOLONİ’s chats together\./)
+  const { sent, unmount } = await openSettings({}, { picked: { section: 'more-limits', n: 1 } })
+  const field = screen.getByLabelText('Agents at work, all chats together')
+  expect(field).toHaveAccessibleDescription(/^When that many are at work, a new one waits for its turn\./)
   expect(field).toHaveValue('')
   for (const bad of ['0', '-1', '1.5', 'two', '1001']) {
     await userEvent.clear(field)
-    await userEvent.type(field, bad)
+    await userEvent.type(field, `${bad}{Enter}`)
     expect(field).toBeInvalid()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   }
+  expect(sent).toEqual([])
   await userEvent.clear(field)
-  await userEvent.type(field, '4')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ ...sent, max_agents: 4 })
+  await userEvent.type(field, '4{Enter}')
+  expect(sent).toEqual([['/settings', { max_agents: 4 }]])
   unmount()
-  // One that is set is shown; left as it is, it is not sent; emptied, it is taken away.
-  renderApp(onSave, { max_agents: 4 }, { section: 'limits' })
-  expect(screen.getByLabelText('At most this many agents at work')).toHaveValue('4')
-  // (left as it is, there is nothing to save: no Save)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(onSave).toHaveBeenCalledTimes(1)
-  await userEvent.clear(screen.getByLabelText('At most this many agents at work'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ ...sent, max_agents: null })
+  // One that is set is shown; emptied, it is taken away.
+  const again = await openSettings({ max_agents: 4 }, { picked: { section: 'more-limits', n: 1 } })
+  expect(screen.getByLabelText('Agents at work, all chats together')).toHaveValue('4')
+  await userEvent.clear(screen.getByLabelText('Agents at work, all chats together'))
+  await userEvent.keyboard('{Enter}')
+  expect(again.sent).toEqual([['/settings', { max_agents: null }]])
+  vi.restoreAllMocks()
 })
 
 // (K-devam-butce's Continue steps: the Project page's since 0.1.11, ProjectPage.test.tsx.)
