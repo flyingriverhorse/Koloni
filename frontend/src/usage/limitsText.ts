@@ -122,6 +122,8 @@ export const NO_PLAN = 'a model server does not say what is left of a plan'
 
 /** What Claude Code says of an account on no plan, such as an API key (llm/claude_usage.py NO_LIMITS). */
 export const NO_LIMITS = 'this account has no plan limits, as with an API key'
+/** What it says of one that answered and named no window (SAYS_NOTHING there): a request would not say more. */
+export const SAYS_NOTHING = "Claude Code's answer says nothing of its plan"
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 

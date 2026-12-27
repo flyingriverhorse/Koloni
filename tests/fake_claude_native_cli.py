@@ -72,7 +72,7 @@ time it is sent back (none left: it stops again at once).
 "gave_up": a result that says its own schema retries ran out), each after the first only on a
 user line, "again_say" said before it; "handed" the hook's word on each StructuredOutput.
 
-Started to be asked what is left of its plan (`app.llm.claude_usage`: no --mcp-config), it answers
+Started to be asked what is left of its plan (`app.llm.claude_usage`: no step's arguments), it answers
 `get_usage` with the plan's "usage" (as measured on 2.1.358, 27 Dec 2026), or that it does not know
 the request where there is none; "hang": it never answers, "die": it ends. Of such a start only
 "<record>.usage" says (one JSON line each).
@@ -108,7 +108,7 @@ if sys.argv[1:] == ["--version"]:
     sys.exit(0)
 
 argv = sys.argv[1:]
-if "--input-format" in argv and "--mcp-config" not in argv:
+if "--input-format" in argv and not {"--mcp-config", "--json-schema"} & set(argv):
     usage = told.get("usage")
     start = {"argv": argv, "pid": os.getpid(), "folder": os.environ.get("CLAUDE_CONFIG_DIR")}
     with open(told["record"] + ".usage", "a", encoding="utf-8") as starts:

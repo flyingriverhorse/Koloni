@@ -17,6 +17,7 @@ import {
   NEAR_AT,
   NO_LIMITS,
   NONE_ON_PLAN,
+  SAYS_NOTHING,
   onCredits,
   readAgo,
   refills,
@@ -100,7 +101,7 @@ function creditsWords(limits: Limits): string | null {
 function PlanNotes({ plan: { provider, told, step, past } }: { plan: Plan }) {
   const limits = typeof told === 'object' ? told : null
   const credits = limits && creditsWords(limits)
-  const unsaid = limits?.failed || (limits?.unknown && ![NOT_READ, NO_LIMITS].includes(limits.unknown))
+  const unsaid = limits?.failed || (limits?.unknown && ![NOT_READ, NO_LIMITS, SAYS_NOTHING].includes(limits.unknown))
   return (
     <>
       {limits?.windows

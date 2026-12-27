@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { dayAndTime, failureText } from '../agents/failure'
 import type { Limits, Project, Provider } from '../api/types'
 import { day } from '../memory/memoryText'
-import { apiLine, asOf, NO_LIMITS, NO_PLAN, readAgo } from './limitsText'
+import { apiLine, asOf, NO_LIMITS, NO_PLAN, readAgo, SAYS_NOTHING } from './limitsText'
 import { UsagePage } from './UsagePage'
 
 const provider = (id: string, name: string, kind: Provider['kind']) => ({ id, name, kind }) as Provider
@@ -312,6 +312,13 @@ test('an account with no plan limits, such as an API key, is no failure: its jar
   const reading = await open('Claude Code')
   expect(reading).toHaveTextContent('This account has no plan limits, as with an API key')
   expect(reading).not.toHaveTextContent(/Not known|Could not be read|one short request/)
+})
+
+test('one that answered and named no window is not said to be read by a request', async () => {
+  show([provider('k', 'Claude Code', 'claude_cli')], () => Promise.resolve(unknown(SAYS_NOTHING)))
+  const reading = await open('Claude Code')
+  expect(reading).toHaveTextContent(`Not known: ${SAYS_NOTHING}`)
+  expect(reading).not.toHaveTextContent('one short request')
 })
 
 test('a plan being read and a check under way say so', async () => {
