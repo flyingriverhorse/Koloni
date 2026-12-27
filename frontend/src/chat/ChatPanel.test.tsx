@@ -512,7 +512,7 @@ test('with the browser’s storage closed the chat is open at its default width,
   }
 })
 
-test('under the message box: the model, the level and Send; More holds Candidates and Evolve (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
+test('under the message box: the model, the level and Send; no More (Voice is The app’s, in Settings; rooms are gone, 0.1.10)', async () => {
   const local = {
     id: 'p1',
     name: 'Local',
@@ -539,56 +539,34 @@ test('under the message box: the model, the level and Send; More holds Candidate
   expect(screen.getByRole('button', { name: 'Model: Local · m' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
-  const more = screen.getByRole('button', { name: 'More' })
-  // a plain disclosure: what it opens is no menu
-  expect(more).not.toHaveAttribute('aria-haspopup')
-  expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.queryByRole('button', { name: 'Sub-agents' })).not.toBeInTheDocument()
-  await userEvent.click(more)
-  expect(more).toHaveAttribute('aria-expanded', 'true')
-  // (The sub-agents' settings and the rules are the project's, in Settings - tek-ev: a link there.)
-  expect(screen.queryByRole('button', { name: 'Sub-agents' })).not.toBeInTheDocument()
-  const names = ['Candidates', 'Evolve']
-  for (const name of names) expect(screen.getByRole('button', { name })).toBeVisible()
-  // in that order, all in the one place More opens
-  const held = Array.from(document.getElementById(more.getAttribute('aria-controls')!)!.querySelectorAll('button')).map(
-    b => b.textContent,
-  )
-  expect(held).toEqual(names)
-  // Esc closes More - and only More: the chat stays open - and the focus goes back to it
-  await userEvent.keyboard('{Escape}')
-  expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(more).toHaveFocus()
-  expect(screen.getByLabelText('Message')).toBeInTheDocument()
+  // (No More since 0.2.3: Candidates and Evolve are in the `/` menu.)
+  for (const name of ['More', 'Candidates', 'Evolve', 'Sub-agents'])
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   // A chat with a folder has no settings of its own under the box (0.1.11): its rules are on the Project page.
   expect(screen.queryByRole('button', { name: 'This chat’s settings' })).toBeNull()
   expect(screen.queryByRole('button', { name: /^Runs without asking/ })).toBeNull()
 })
 
-test('More’s Candidates and Evolve put their command in the box; off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
+test('/candidates and /evolve are off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
   const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
-  useApp.setState({ conv: state, projectId: 'p', roles: [lead(['spawn_agent'])] })
-  const { unmount } = render(<ChatPanel />)
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Evolve' }))
-  expect(screen.getByLabelText('Message')).toHaveValue('/evolve ')
-  expect(screen.getByLabelText('Message')).toHaveFocus()
-  unmount()
   const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
   for (const [conv, roles, why] of [
     [plainChat, [lead(['spawn_agent'])], 'Candidates need a project folder: each works in a copy of it'],
     [state, [lead(['read_file'])], 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'],
   ] as const) {
-    useApp.setState({ conv, roles: [...roles] })
+    useApp.setState({ conv, projectId: 'p', roles: [...roles] })
     const shown = render(<ChatPanel />)
-    await userEvent.click(screen.getByRole('button', { name: 'More' }))
-    for (const name of ['Candidates', 'Evolve']) {
-      expect(screen.getByRole('button', { name })).toBeDisabled()
-      expect(screen.getByRole('button', { name })).toHaveAttribute('title', why)
+    for (const name of ['candidates', 'evolve']) {
+      await userEvent.clear(screen.getByLabelText('Message'))
+      await userEvent.type(screen.getByLabelText('Message'), `/${name}`)
+      const option = screen.getByRole('option', { name: new RegExp(`^/${name}`) })
+      expect(option).toHaveAttribute('aria-disabled', 'true')
+      expect(option).toHaveTextContent(why)
     }
     shown.unmount()
   }
 })
+
 test('the number on the closed line is what the Lead and agents said since the chat was last open, not your own; opened, it is gone (spec 38 §2)', async () => {
   // (met closed, what is there counts as read: no number)
   closed()

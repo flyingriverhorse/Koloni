@@ -18,8 +18,7 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 
 1. **Set a measure command** if a number can tell which try is better, such as a speed or a size
    ([The Project page](project-page.md#tests-and-git) › **Measure command**). You can do without. `/evolve` then has only one round.
-2. **Write `/candidates`** and the task, or press **Candidates** or **Evolve** in **More** under the message box. A number after the
-   command is how many.
+2. **Write `/candidates`** or `/evolve` and the task in the message box. A number after the command is how many.
 3. **Go on with your work.** The candidates work in the background, each with its own card and its own **Stop**.
 4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
    **Discard** it.

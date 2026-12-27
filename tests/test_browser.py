@@ -548,7 +548,7 @@ async def test_the_real_chrome_marks_what_is_in_view_and_a_mark_clicks_where_its
             "mark 2",
         )
         await one.click_at(*await one.point(None, None, None, None, 1))
-        assert await one._eval(browser._TITLE_JS) == "icon"
+        assert await one._eval("document.title") == "icon"
     finally:
         await one.close()
 
@@ -571,9 +571,9 @@ async def test_the_real_chrome_clicks_far_words_on_a_page_that_scrolls_smoothly(
     try:
         await one.open(page.resolve().as_uri())
         await one.click_at(*await one.point(None, "Far", None, None))
-        assert await one._eval(browser._TITLE_JS) == "far"
+        assert await one._eval("document.title") == "far"
         await one.click_at(*await one.point("#down", None, None, None))
-        assert await one._eval(browser._TITLE_JS) == "down"
+        assert await one._eval("document.title") == "down"
     finally:
         await one.close()
 
@@ -773,6 +773,47 @@ async def test_a_dropped_connection_ends_the_browser_at_once(fake, tmp_path):
         assert one.gone
         with pytest.raises(browser.BrowserError, match="the browser ended"):
             await one.read()
+    finally:
+        await one.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("moves", [2, 99])
+async def test_a_page_that_goes_elsewhere_as_its_address_is_read_is_read_again(
+    fake, tmp_path, monkeypatch, moves
+):
+    """macOS CI, once: a meta refresh landed as `where` read the address, and the agent was given
+    Chrome's "Inspected target navigated or closed". Only that read is sent again, not for ever."""
+    (tmp_path / "proj").mkdir()
+    page = tmp_path / "proj" / "page.html"
+    page.write_text("<title>There</title>")
+    one = browser.Browser(tmp_path / "scratch", "agent1")
+    command = browser.find_browser()
+    assert command is not None
+    await one.start(command, Workspace(str(tmp_path / "proj")), set())
+    asked, send, moved_on = [], one._send, "Inspected target navigated or closed"
+
+    async def moved(method, params=None, session=None):
+        if method == "Runtime.evaluate":
+            asked.append(params["expression"])
+            if len(asked) <= moves:
+                raise browser.BrowserError(f"{method}: {moved_on}")
+        return await send(method, params, session)
+
+    monkeypatch.setattr(one, "_send", moved)
+    try:
+        if moves == 2:
+            assert await one.open(page.as_uri()) == f"{page.as_uri()} - There"
+            assert len(asked) == 3
+        else:
+            with pytest.raises(browser.BrowserError, match=moved_on):
+                await one.open(page.as_uri())
+            assert 1 < len(asked) < 10
+        asked.clear()
+        moves = 1
+        with pytest.raises(browser.BrowserError, match=moved_on):
+            await one.point("#go", None, None, None)  # (what looks for a click's place: once)
+        assert len(asked) == 1
     finally:
         await one.close()
 

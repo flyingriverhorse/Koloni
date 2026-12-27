@@ -1689,8 +1689,8 @@ a {
   background: var(--accent-soft);
 }
 
-/* Under the message box, quiet words (0.1.5): Workspace first, New topic, the other place a message could go, Chat
-   settings, More, and at the right what waits elsewhere. Pressed, New topic is lit. */
+/* Under the message box, quiet words (0.1.5): Workspace first, New topic, New chat, the other place a message
+   could go, and at the right what waits elsewhere. Pressed, New topic is lit. */
 .composer-below .composer-new-topic[aria-pressed='true'] {
   background: var(--accent-soft);
   color: var(--accent);
@@ -3277,7 +3277,7 @@ button.turn-name:hover {
   }
 }
 
-/* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips;
+/* Narrowest (a 340-380px chat): New topic and New chat are their icons, with their names and tooltips;
    Send and Queue too; the model on the line over the box is its arrow alone (its name in its tooltip); the other
    place a message could go takes less. The level's name always stays. */
 @container composer (max-width: 360px) {
@@ -3311,31 +3311,6 @@ button.turn-name:hover {
 .composer-actions .icon-btn {
   width: 28px;
   height: 28px;
-}
-
-.composer-more {
-  position: relative;
-}
-
-/* Opens upward from its button, over the messages. */
-.composer-more-panel {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg);
-  white-space: nowrap;
-}
-
-.composer-more-panel[hidden] {
-  display: none;
 }
 
 /* The message box, with the chosen role's chip at its start; the `/` menu over it (slice 46),

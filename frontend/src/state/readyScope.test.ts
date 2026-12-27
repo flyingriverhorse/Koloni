@@ -153,3 +153,65 @@ test('one still in line when its project is left is not read, and is once the pr
   await again
   expect(chats()).toEqual(['p0', 'p1', 'p2', 'p3'])
 })
+
+test('a read that never answers gives its place back after 30 s, and is read again at the next reading of the Board', async () => {
+  vi.useFakeTimers()
+  // (Fake timers do not move the browser's own clock behind it.)
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+    const timer = new AbortController()
+    setTimeout(() => timer.abort(), ms)
+    return timer.signal
+  })
+  try {
+    const asked: string[] = []
+    let hangs = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        const id = /conversations\/([^/?]+)/.exec(url)![1]
+        asked.push(id)
+        // (as fetch does: no answer, until its signal aborts it)
+        if (hangs && id !== 'p4')
+          return new Promise<Response>((_, fail) =>
+            init?.signal?.addEventListener('abort', () => fail(new Error('aborted'))),
+          )
+        const read = {
+          conversation: { ...conversation, id, project_id: 'p' },
+          messages: [],
+          runs: [],
+          tool_calls: [],
+          file_changes: [],
+          agents: [],
+          board_posts: [],
+          last_event_id: 1,
+        }
+        return Promise.resolve(new Response(JSON.stringify(read), { status: 200 }))
+      }),
+    )
+    const conversations = ['p1', 'p2', 'p3', 'p4'].map(id => ({
+      conversation_id: id,
+      title: id,
+      merges_pending: 1,
+      turn: null,
+      project_id: 'p',
+      agents: [],
+    }))
+    useApp.setState({
+      projectId: 'p',
+      everywhere: { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations } as never,
+    })
+    const loading = useApp.getState().loadReadyChats()
+    await vi.advanceTimersByTimeAsync(29_000)
+    expect(asked).toEqual(['p1', 'p2', 'p3'])
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(asked).toEqual(['p1', 'p2', 'p3', 'p4'])
+    await loading
+    expect(chats()).toEqual(['p4'])
+    hangs = false
+    await useApp.getState().loadReadyChats()
+    expect(chats()).toEqual(['p1', 'p2', 'p3', 'p4'])
+  } finally {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  }
+})

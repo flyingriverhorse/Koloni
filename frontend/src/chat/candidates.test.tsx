@@ -113,18 +113,13 @@ test('an old chat’s Ready card of a message’s Candidates still offers Ask fo
   expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeVisible()
 })
 
-test('More and the menu: no number before Settings are read; Candidates and Evolve offered', async () => {
+test('the menu: no number before Settings are read', async () => {
   const lead = { id: 'Lead', name: 'Lead', tools: ['spawn_agent'] } as unknown as Role
   const chat = convState()
   chat.conversation = { ...chat.conversation, project_id: 'p' }
   useApp.setState({ conv: chat, projectId: 'p', roles: [lead] })
   const { ChatPanel } = await import('./ChatPanel')
   render(<ChatPanel />)
-  await userEvent.click(screen.getByRole('button', { name: 'More' }))
-  for (const name of ['Candidates', 'Evolve']) {
-    expect(screen.getByRole('button', { name })).toBeEnabled()
-    expect(screen.getByRole('button', { name })).not.toHaveAttribute('title', expect.stringMatching(/leads/))
-  }
   const box = screen.getByLabelText('Message')
   await userEvent.type(box, '/cand')
   expect(hint('candidates')).toHaveTextContent('Settings › Limits and money says how many at most')
