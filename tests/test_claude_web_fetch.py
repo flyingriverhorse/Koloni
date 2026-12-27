@@ -156,6 +156,42 @@ def test_a_run_with_no_web_fetch_or_an_older_claude_code_is_given_none(
     assert "no page is opened here" in row["result"]
 
 
+def test_the_switch_off_lets_no_role_without_the_tile_open_a_page(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (The run was given KOLONİ's web agent, and the switch went off after: nothing is let through.)
+    client, provider, _ = claude_app(
+        [opens(), {"tool": "WebFetch", "input": {"url": URL, "prompt": "p"}, "result": "csv"}]
+        + [{"say": "done"}],
+        default_steps=[spawn("Researcher", "look it up"), text("ok")],
+        version=MEASURED,
+    )
+    change = {"provider_id": provider["id"], "tools": ["read_file", "web_search"]}
+    role = role_id(client, "Researcher")
+    assert client.patch(f"/api/roles/{role}", json=change, headers=OWN).status_code == 200
+    from app.agent.approvals_mixin import NO_WEB_AGENT
+    from app.db.models import Flag
+
+    runner = client.app.state.runner
+    approve = runner._approve
+
+    async def off_first(*args, **kwargs):
+        with client.app.state.session_factory() as session:
+            session.merge(Flag(name="tool_off:http_request", value="1"))
+            session.commit()
+        return await approve(*args, **kwargs)
+
+    runner._approve = off_first
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    snap = wait_run(client, cid, run_id, WAIT)
+    assert agents_given(claude_app.record()["argv"]) == {"web-fetch": WEB_FETCH}
+    assert hooked(claude_app) == ["deny", "deny"]
+    rows = [one for one in snap["tool_calls"] if one["name"].startswith("claude__")]
+    assert all(NO_WEB_AGENT in one["result"] for one in rows) and len(rows) == 2
+
+
 def test_the_tiles_that_open_a_page_are_these():
     assert {one for one, tool in CLAUDE_WEB_OF.items() if tool == "WebFetch"} == {
         "http_request",

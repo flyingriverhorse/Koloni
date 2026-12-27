@@ -20,6 +20,7 @@ from app.agent.cards import _in_open_koloni, _shared
 from app.agent.chain import branch_held
 from app.agent.ctx import UNSEEN_SUB, Ctx, _Transcript, _Watch
 from app.agent.merge import _planned_edit
+from app.agent.planning_mixin import SWITCHED_OFF
 from app.agent.words import (
     ASKED_AGAIN,
     CANARY_REFUSED,
@@ -899,8 +900,8 @@ class ApprovalsMixin:
         ]
         # (Its web reads write nothing: let through where the role holds that web tile.)
         web = {CLAUDE_WEB_OF[tile] for tile in ctx.tools if tile in CLAUDE_WEB_OF}
-        off = lacks and self._not_its_role(ctx, ("run_command", *WRITE_TOOLS))
-        lack = " nor ".join(lacks) + (f" ({off})" if off else "")
+        off = bool(lacks) and self._not_its_role(ctx, ("run_command", *WRITE_TOOLS)) == SWITCHED_OFF
+        lack = " nor ".join(lacks) + (f" ({SWITCHED_OFF})" if off else "")
         reach, why = tool in web, f"the {title_of(ctx.role)} role has no {lack}"
         said = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=lack)
         # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one: of
@@ -908,8 +909,10 @@ class ApprovalsMixin:
         asks = tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT
         if lacks and (asks or tool == "WebFetch" and not reach):
             why = (
-                NO_PAGES.format(role=title_of(ctx.role))
-                if "WebFetch" not in web and "http_request" not in self._off()
+                (NO_WEB_AGENT if "http_request" in self._off() else NO_PAGES).format(
+                    role=title_of(ctx.role)
+                )
+                if "WebFetch" not in web
                 else NOT_APART
                 if given.get("isolation")
                 else ""
