@@ -3,7 +3,7 @@
 //   node scripts/brand/stills.mjs [NAME ...]      (from the repo root; the frontend's Playwright and a graphics card)
 //
 // pages/assets/stills/ stands where the live scene does not run (reduced motion, no WebGL, no script): one picture for
-// each stop, wide and `-tall` for a phone, with the tags in it. `new-*` are the cards of "New in". `og` is the share
+// each stop, wide and `-tall` for a phone, with the tags in it. `og` is the share
 // card, pages/assets/og.jpg. `gaps`, only when named, takes no picture: it goes through the whole page both ways and
 // measures how near a cell or a thing comes to what floats in the middle, and that no thread lies over a plate. Take the pictures anew after changing the scene or a stop's words.
 import { createServer } from 'node:http'
@@ -80,66 +80,6 @@ try {
       await go(page, name)
       keep(`stills/${name}${ending}.webp`, await webp(page, clip))
     }
-    await page.close()
-  }
-
-  /* The cards: each has its thing over the lit cell, where the chat is else */
-  for (const name of ['new-plan', 'new-computer', 'new-voice'].filter(want)) {
-    const page = await open(1200, 750, 1, 'header,main>*>*,footer{display:none!important}')
-    await page.evaluate(async (name) => {
-      const { T, VIEWS, box, hexagon, honeyLight, ink, light, physical, shown, sign, slab, stroke } = await import('/scene.js')
-      const thing = new T.Group()
-      const add = (one, x = 0, y = 0, z = 0) => {
-        one.position.set(x, y, z)
-        thing.add(one)
-        return one
-      }
-      const plate = (outline, half, material) => new T.Mesh(slab(outline, half, 0.03, 0.05), material)
-      const sheet = physical('#1d2c5c', 0.35, { clearcoat: 0.5 })
-      const paper = physical('#dfe6f8', 0.4)
-      const amber = physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 })
-      const line = (x, y, long, material, z = 0.085, width = 0.036) => {
-        const one = stroke([x, y], [x + long, y], width, material)
-        one.position.z = z
-        thing.add(one)
-      }
-      if (name === 'new-plan') {
-        add(plate(box(0.56, 0.7), 0.05, sheet))
-        ;[[0.46, 0.66, honeyLight], [0.24, 0.5, light], [0.02, 0.72, light], [-0.2, 0.42, light]].forEach(([y, long, material]) => line(-0.4, y, long, material))
-        const yes = add(plate(hexagon(0.4, 0.05), 0.08, amber), 0.52, -0.42, 0.24)
-        const mark = sign('check', ink, 0.045)
-        mark.position.z = 0.12
-        mark.scale.setScalar(1.25)
-        yes.add(mark)
-      } else if (name === 'new-computer') {
-        add(plate(box(0.86, 0.6), 0.06, sheet))
-        add(plate(box(0.76, 0.41), 0.02, ink), 0, -0.1, 0.07)
-        for (const x of [-0.72, -0.6, -0.48]) add(new T.Mesh(new T.SphereGeometry(0.036, 24, 16), paper), x, 0.48, 0.08)
-        line(-0.58, 0.14, 0.9, sheet, 0.11, 0.045)
-        line(-0.58, -0.06, 0.6, sheet, 0.11, 0.045)
-        line(0.2, -0.32, 0.34, honeyLight, 0.12, 0.085)
-        const pointer = new T.Group()
-        for (const outline of [[[0, 0], [0, -0.64], [0.45, -0.45]], [[0.12, -0.45], [0.26, -0.76], [0.37, -0.71], [0.24, -0.4]]]) pointer.add(new T.Mesh(slab(outline, 0.045, 0.02, 0.02), paper))
-        add(pointer, 0.42, -0.27, 0.24)
-      } else {
-        add(plate(box(0.84, 0.5), 0.06, sheet))
-        ;[0.16, 0.42, 0.24, 0.66, 0.36, 0.56, 0.2, 0.32, 0.12].forEach((long, k) => {
-          const one = stroke([(k - 4) * 0.165, -long / 2], [(k - 4) * 0.165, long / 2], 0.036, k > 2 && k < 6 ? honeyLight : light)
-          one.position.z = 0.085
-          thing.add(one)
-        })
-      }
-      thing.traverse((one) => { if (one.isMesh) one.castShadow = one.receiveShadow = true })
-      thing.position.set(0, 0.06, 1.4)
-      thing.rotation.set(0.5, 0.06, 0.12)
-      thing.scale.setScalar(0.95)
-      shown.object.add(thing)
-      shown.bee.removeFromParent()
-      shown.chat.removeFromParent()
-      Object.assign(VIEWS[1], { x: 0, y: 0.1, z: 0.9, away: 8.2, beside: 0 })
-    }, name)
-    await go(page, 'message')
-    keep(`stills/${name}.webp`, await webp(page))
     await page.close()
   }
 
