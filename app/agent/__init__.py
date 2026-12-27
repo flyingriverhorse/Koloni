@@ -575,8 +575,8 @@ BRANCH_SECRET = (
     "the branch first, or Discard, which deletes the branch"
 )
 BRANCH_SPECIAL = (
-    "{files}: the branch changes how git reads the project (.gitignore, "
-    ".gitattributes, .gitmodules), or holds a link or a submodule - look before "
+    "{files}: the branch changes how git reads the project (.gitattributes, "
+    ".gitmodules), or holds a link or a submodule - look before "
     "you merge; links come in as plain files"
 )
 # A branch that began from the user's folder as it was (`git.agents_share`): its agents changed

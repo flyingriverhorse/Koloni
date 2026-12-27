@@ -379,6 +379,18 @@ def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, proj
     assert not (project_dir / path).exists() and merges(snap) == ["kept"]
 
 
+def test_a_branch_that_changes_gitignore_goes_in(make_client, wait_run, project_dir):
+    # (live, 27 Dec 2026: "orders.json" added to it stopped a To-do list while the user was away)
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write(".gitignore", ".venv/\norders.json\n", "w")), text("done")]
+    lead = [SPAWN, take(said=ASKED, id="t"), text("it is in")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
+    assert result_of(model_of(client), "t").startswith("MERGED"), result_of(model_of(client), "t")
+    assert "orders.json" in (project_dir / ".gitignore").read_text()
+    assert merges(snap) == ["applied"]
+
+
 def test_a_plain_file_under_a_folder_named_like_an_instruction_file_goes_in(
     make_client, wait_run, project_dir
 ):
