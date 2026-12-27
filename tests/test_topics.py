@@ -658,6 +658,8 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # (0.2.3: the list of models, 155 characters here, stands in the instructions, no longer in
         # spawn_agent's description, which is not counted: 200 to 420 pass)
         + 2 * 155
+        # (0.2.3: a fact the user asks to have kept in mind is, by remember: 90 to 150 pass)
+        + 117
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     filler = " lorem ipsum dolor sit amet" * 17

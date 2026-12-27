@@ -34,6 +34,7 @@ from app.agent.summary import (
     compact_at,
 )
 from app.agent.words import (
+    AS_UNDERSTOOD,
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
@@ -215,12 +216,12 @@ HAND_ON_PROMPT = (
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
-# How much of a job gets a sub-agent (the split of a big one is the role's
-# own `SPLITS`); what a task carries is spawn_agent's `task` input (`spawn_schema`).
+# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 BRIEF_PROMPT = (
-    "A question or a lookup you answer yourself, and work that would end in about three tool "
-    "calls you do yourself: no sub-agent for those, unless the user asks for one: then open it. A "
-    "comparison, or a review from different angles, takes two to four sub-agents."
+    'Where the user says an agent is to do it ("have an agent write a test"), call spawn_agent, '
+    "however small it is: never do it yourself then, whatever your role says of small jobs. "
+    "Otherwise a question, a lookup and work of about three tool calls are yours. A comparison, or "
+    "a review from different angles, takes two to four sub-agents."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
@@ -353,8 +354,7 @@ TEAM_PROMPT = (
     "speed; a plan before paid per token. A model the user names comes first, then their notes, "
     "then what was measured. A role whose model the user chose keeps it, unless they name another."
 )
-# ...and to the Orchestrator alone, who answers for the work.
-AGAIN_PROMPT = (
+AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
     " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
     "stronger model, and say why. Important work may be checked by a different model than wrote it."
 )
@@ -1303,6 +1303,7 @@ class ContextMixin:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
             system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
+        system += "" if ctx.depth or (turn and turn.plan_turn) else f"\n\n{AS_UNDERSTOOD}"
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "update_plan" in has:

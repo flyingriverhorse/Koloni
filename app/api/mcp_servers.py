@@ -36,6 +36,9 @@ STALE = (
     "(and say again which run without asking)"
 )
 CHANGED_WHILE_READ = "The server's command or variables changed while it was read: read it again."
+# Read already, and maybe still downloading: one start of a server at a time, by its id.
+READING: set[str] = set()
+READ_ALREADY = "Its tools are being read already. A first download can take a few minutes."
 # What is trusted is the tools the user read: none read yet, or read for another command or
 # other variables, is nothing to trust.
 NOT_READ = (
@@ -321,10 +324,23 @@ async def read_server(
         body is None or body.in_project != files
     ):
         return {"server": shown(server), "new": [], "changed": [], "gone": [], "in_project": files}
+    if server_id in READING:
+        raise HTTPException(409, READ_ALREADY)
+    READING.add(server_id)
+    try:
+        return await _read(request, session, server, files, body is not None and body.osv)
+    finally:
+        READING.discard(server_id)
+
+
+async def _read(
+    request: Request, session: Session, server: McpServer, files: dict[str, str | None], osv: bool
+) -> dict:
+    """`read_server`'s start and what is kept of it, once nothing is left to ask."""
     found: dict[str, list[str]] = {"new": [], "changed": [], "gone": []}
     listed, failed, malware, refused = None, None, None, None
     started_as = (list(server.command), dict(server.env))
-    package = package_look.package_of(server.command) if body and body.osv else None
+    package = package_look.package_of(server.command) if osv else None
     if package is not None:
         registry, name, version = package
         try:
