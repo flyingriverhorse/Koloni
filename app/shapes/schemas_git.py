@@ -50,10 +50,12 @@ class GitDiscardOut(BaseModel):
 
 class GitStateOut(BaseModel):
     """The repository as Source control shows it (`git.state`). `born` False: the branch
-    has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-    the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-    none does, there is nowhere to publish a branch to. `remote`: what the page calls the one the
-    branch follows, or would be published to: "GitHub", or its own name; none where it is not known.
+    has no commit yet; else `head` is the last one's id. `busy`: why nothing is discarded now,
+    and a commit asks first - a turn of the project at work, a Take in that waits. `remotes`:
+    whether `git remote` lists any - where none does, there is nowhere to publish a branch to.
+    `remote`: what the page calls the one a push of the branch goes to: "GitHub", or its own name;
+    none where it is not known. `pulls_from`: the one the branch follows, only where its pushes are
+    set to go to another.
     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
     is there."""
@@ -61,6 +63,7 @@ class GitStateOut(BaseModel):
     branch: str | None
     detached: bool
     born: bool
+    head: str | None
     upstream: str | None
     ahead: int | None
     behind: int | None
@@ -73,6 +76,7 @@ class GitStateOut(BaseModel):
     identity: GitIdentity | None
     remotes: bool
     remote: str | None
+    pulls_from: str | None
     upstream_here: bool
     there: str | None
     busy: str | None
@@ -126,11 +130,13 @@ class GitDiscardedOut(BaseModel):
 
 
 class GitCommitIn(BaseModel):
-    """Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+    """Make a commit. `amend`: the id of the last commit, as the user was shown it, to change that
+    one instead; refused where another one is the last by now. `anyway`: the user was asked about
+    the work under way (`GitCommitOut.busy`).
     `hooks` False: without the repository's commit hooks."""
 
     message: str = Field(min_length=1, max_length=20_000)
-    amend: bool = False
+    amend: str | None = Field(default=None, pattern=r"^[0-9a-f]{4,64}$")
     signoff: bool = False
     hooks: bool = True
     anyway: bool = False

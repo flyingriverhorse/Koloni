@@ -7137,15 +7137,14 @@ export interface components {
         };
         /**
          * GitCommitIn
-         * @description Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+         * @description Make a commit. `amend`: the id of the last commit, as the user was shown it, to change that
+         *     one instead; refused where another one is the last by now. `anyway`: the user was asked about
+         *     the work under way (`GitCommitOut.busy`).
          *     `hooks` False: without the repository's commit hooks.
          */
         GitCommitIn: {
-            /**
-             * Amend
-             * @default false
-             */
-            amend: boolean;
+            /** Amend */
+            amend?: string | null;
             /**
              * Anyway
              * @default false
@@ -7443,10 +7442,12 @@ export interface components {
         /**
          * GitStateOut
          * @description The repository as Source control shows it (`git.state`). `born` False: the branch
-         *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-         *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-         *     none does, there is nowhere to publish a branch to. `remote`: what the page calls the one the
-         *     branch follows, or would be published to: "GitHub", or its own name; none where it is not known.
+         *     has no commit yet; else `head` is the last one's id. `busy`: why nothing is discarded now,
+         *     and a commit asks first - a turn of the project at work, a Take in that waits. `remotes`:
+         *     whether `git remote` lists any - where none does, there is nowhere to publish a branch to.
+         *     `remote`: what the page calls the one a push of the branch goes to: "GitHub", or its own name;
+         *     none where it is not known. `pulls_from`: the one the branch follows, only where its pushes are
+         *     set to go to another.
          *     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
          *     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
          *     is there.
@@ -7470,7 +7471,11 @@ export interface components {
             detached: boolean;
             /** Discards */
             discards: components["schemas"]["GitDiscardOut"][];
+            /** Head */
+            head: string | null;
             identity: components["schemas"]["GitIdentity"] | null;
+            /** Pulls From */
+            pulls_from: string | null;
             /** Remote */
             remote: string | null;
             /** Remotes */

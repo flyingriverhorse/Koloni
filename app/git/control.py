@@ -38,6 +38,7 @@ NO_IDENTITY = "git does not know who commits here: say a name and an e-mail for 
 NOTHING_STAGED = "nothing is staged: stage what the commit is to hold first"
 NO_MESSAGE = "a commit needs a message"
 AMEND_PUSHED = "the last commit is on a remote already: changing it would rewrite what others have"
+A_NEWER_ONE = "a newer commit came, “{subject}”: it is the last one now, and nothing was changed"
 NO_COMMIT = "there is no commit yet"
 # The most files `filters_on_index` reads the attributes of; past it, every driver counts.
 FILTERS_LOOKED = 200_000
@@ -170,6 +171,7 @@ def _branch_line(seen: dict, field: str) -> None:
     key, _, value = field.removeprefix("# ").partition(" ")
     if key == "branch.oid":
         seen["born"] = value != "(initial)"
+        seen["head"] = value if seen["born"] else None
     elif key == "branch.head":
         seen["detached"] = value == "(detached)"
         seen["branch"] = None if seen["detached"] else value
@@ -189,6 +191,7 @@ def _parsed(listed: str) -> dict:
         "branch": None,
         "detached": False,
         "born": True,
+        "head": None,
         "upstream": None,
         "ahead": None,
         "behind": None,
@@ -229,9 +232,10 @@ def _parsed(listed: str) -> dict:
 def state(project: Path) -> dict | None:
     """The repository as Source control shows it: the branch (None where HEAD is on none:
     `detached`; `born` False where it has no commit yet - nothing to count against an upstream),
+    its last commit's id (`head`),
     its upstream and how far ahead and behind it is as git knows here (nothing is
-    fetched), what the page calls its remote (`remote`: `_remote_name`), whether it follows a branch
-    of this repository's own (`upstream_here`), what is staged, changed, untracked and in
+    fetched), what the page calls its remotes and whether it follows a branch of this repository's
+    own (`_remote_names`), what is staged, changed, untracked and in
     conflict - each by its path, one letter and whether its name is a secret's -,
     what is under way (a merge, a rebase), how many stashes (None: this git does not say), who the
     user is to git and whether the repository has any remote (`remotes`: `git remote` lists one),
@@ -265,7 +269,7 @@ def state(project: Path) -> dict | None:
         seen, there = core._parsed(listed), ""
         if remotes and seen["branch"] and not seen["upstream"]:
             there = core._there(project, git, until, seen["branch"], remotes)
-        remote, here = core._remote_name(project, git, until, seen, remotes)
+        names = core._remote_names(project, git, until, seen, remotes)
     except core.Refused:
         return None
     if seen["stashes"] is None and core._version(git)[1] >= core.STASH_COUNTED:
@@ -275,8 +279,7 @@ def state(project: Path) -> dict | None:
         "under_way": core._under_way(folder),
         "identity": who,
         "remotes": bool(remotes),
-        "remote": remote,
-        "upstream_here": here,
+        **names,
         "there": there or None,
     }
 
@@ -746,17 +749,23 @@ def _pushed(project: Path, git: str) -> bool:
     return code != 0 or bool(out.strip())
 
 
-def _may_commit(project: Path, git: str, folder: Path, amend: bool) -> None:
+def _may_commit(project: Path, git: str, folder: Path, amend: str | None) -> None:
     """Refused, with why, where `commit_own` would make no commit worth the name."""
     under_way = core._under_way(folder)
     if under_way and under_way != "a merge":
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
     if core.identity(project) is None:
         raise core.Refused(core.NO_IDENTITY)
-    has_head = core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")[0] == 0
+    code, head, _said = core._in(project, git, "rev-parse", "--verify", "-q", "HEAD")
+    has_head = code == 0
     staged = core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0
     if amend and not has_head:
         raise core.Refused(core.NO_COMMIT)
+    if amend and not head.decode("ascii", "replace").startswith(amend):
+        _code, out, said = core._in(
+            project, git, "log", "-1", "--no-show-signature", "--format=%s", "HEAD"
+        )
+        raise core.Refused(core.A_NEWER_ONE.format(subject=core._text(out, said)[:200]))
     if amend and core._pushed(project, git):
         raise core.Refused(core.AMEND_PUSHED)
     if not amend and not staged and has_head and under_way is None:
@@ -767,16 +776,17 @@ def commit_own(
     project: Path,
     message: str,
     *,
-    amend: bool = False,
+    amend: str | None = None,
     signoff: bool = False,
     no_hooks: Path | None = None,
 ) -> str:
     """The user's own commit of what is staged, as themselves, with their hooks: the new commit's
-    id. `amend` changes the last commit instead (its message, and whatever is staged into it) -
-    only while it is on no remote. `no_hooks`: the user's choice to commit without the
-    repository's hooks - git's hooks folder is then an empty one, made in that folder of
-    KOLONİ's for this commit alone. Refused with no message, nothing
-    staged (but an amend), no identity, a rebase or the like under way, or by git and its hooks,
+    id. `amend` changes the last commit instead (its message, and whatever is staged into it): the
+    id the user was shown, whole or its start - Refused where another one is the last by now
+    (`A_NEWER_ONE`), and only while it is on no remote. `no_hooks`: the user's
+    choice to commit without the repository's hooks - git's hooks folder is then an empty one, made
+    in that folder of KOLONİ's for this commit alone. Refused with no message, nothing staged (but
+    an amend), no identity, a rebase or the like under way, or by git and its hooks,
     in their words.
     shortcut: the hooks run unless the user says not; a hook an agent changed is not pointed out
     here - an agent's write of one is asked about when it is made (`workspace.standing_names`).
