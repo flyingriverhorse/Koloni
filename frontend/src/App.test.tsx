@@ -1,6 +1,8 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { typeWords } from './agents/drafts'
+import { role } from './agents/testPage'
 import { App } from './App'
 import { OPEN_TODO } from './chat/TodoCards'
 import { OPEN_CANVAS } from './git/scm'
@@ -120,6 +122,7 @@ beforeEach(() => {
 // (Unmounted first: React Flow's late effects still reach for the stubbed ResizeObserver.)
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -158,6 +161,48 @@ test('Changes stands at the right end of the canvas’s row, with how many files
   expect(
     within(screen.getByRole('dialog', { name: 'This project' })).getByRole('button', { name: 'Branch: main' }),
   ).toBeInTheDocument()
+})
+
+test('Agents shows what another window changed of the categories as it opens and as you come back to it, not over words typed on a role', async () => {
+  const has = (...names: string[]) => names.map(name => ({ key: name, name, colour: 'rose' }))
+  const coder = role({ id: 'coder', name: 'Coder', kind: 'Build', builtin: false })
+  const now: Record<string, unknown> = {
+    '/api/roles': [coder],
+    '/api/roles/activity': { last: {}, running: {} },
+    '/api/categories': has('Build', 'Research'),
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => answer(url, now)),
+  )
+  render(<App />)
+  await screen.findByRole('tab', { name: 'demo' })
+  await vi.waitFor(() => expect(useApp.getState().categories).toHaveLength(2))
+  // Each looks a moment after the one before (at most every 2 s).
+  let clock = Date.now()
+  vi.spyOn(Date, 'now').mockImplementation(() => clock)
+  const back = async () => {
+    clock += 3000
+    await act(async () => void window.dispatchEvent(new Event('focus')))
+  }
+  const frame = (name: string) => screen.queryByRole('region', { name })
+  now['/api/categories'] = has('Build', 'Research', 'Ops')
+  await userEvent.click(
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }),
+  )
+  expect(await screen.findByRole('region', { name: 'Ops' })).toBeInTheDocument()
+  now['/api/categories'] = has('Build', 'Ops')
+  await back()
+  await vi.waitFor(() => expect(frame('Research')).toBeNull())
+  expect(frame('Ops')).not.toBeNull()
+  // (A save over another window's change of the same words is refused: so it stays, as long as the page has the old ones.)
+  act(() => typeWords('coder', () => ({ instructions: 'Mine' })))
+  now['/api/roles'] = [{ ...coder, instructions: 'Theirs', updated_at: 't1' }]
+  await back()
+  expect(useApp.getState().roles[0].updated_at).toBe('t0')
+  act(() => typeWords('coder', () => ({})))
+  await back()
+  await vi.waitFor(() => expect(useApp.getState().roles[0].updated_at).toBe('t1'))
 })
 
 test('⚙ Settings on the rail opens Settings as a page over the canvas and closes it; a page chosen on the rail closes it too (tek-ev)', async () => {

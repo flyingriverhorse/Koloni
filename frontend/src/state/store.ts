@@ -72,6 +72,7 @@ import type {
 } from '../api/types'
 import type { RoleChange, RoleValues } from '../agents/roleValues'
 import type { MemoryActions } from '../memory/memoryActions'
+import { useRoleDrafts } from '../agents/drafts'
 import type { CategoryActions } from '../agents/RoleHive'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { ProjectSettingsValues } from '../shell/ProjectSettings'
@@ -219,6 +220,9 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** `fresh` false (another chat opened): a provider read already is not asked again - the poll reads it. */
   loadHealth(fresh?: boolean): Promise<void>
   loadRoles(): Promise<void>
+  /** The same, as another window may have left them: not over a change made here meanwhile, nor while a role's words are
+   *  typed and not saved - a save of those over another window's change is refused by the role the page has. */
+  rereadRoles(): Promise<void>
   /** What the user says models cost: read when the Usage page opens. */
   prices: Price[]
   /** models.dev's price of the models in use, where the user wrote none: read with them. */
@@ -464,6 +468,12 @@ let backlogReads = 0
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
+
+async function readRoles() {
+  const [roles, categories] = await Promise.all([api.get<Role[]>('/roles'), api.get<Category[]>('/categories')])
+  return { roles, categories }
+}
+
 /** The project a page shows: the open one's, or every project (null) - picked, or with a plain chat or none open. */
 export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): string | null {
   return state.everyProject || !state.projectId ? null : state.projectId
@@ -970,8 +980,16 @@ export const useApp = create<AppStore>()((set, get) => {
     browseFolders: path => api.post<FolderBrowse>('/folders/browse', path ? { path } : {}),
 
     async loadRoles() {
-      const [roles, categories] = await Promise.all([api.get<Role[]>('/roles'), api.get<Category[]>('/categories')])
-      set({ roles, categories })
+      set(await readRoles())
+    },
+
+    async rereadRoles() {
+      const { roles, categories } = get()
+      const read = await readRoles()
+      const typing = Object.keys(useRoleDrafts.getState().typed).length > 0
+      if (typing || get().roles !== roles || get().categories !== categories) return
+      // The same answer is not drawn again.
+      if (JSON.stringify(read) !== JSON.stringify({ roles, categories })) set(read)
     },
 
     // (Each answers the categories as they are now.)
