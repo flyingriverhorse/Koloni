@@ -199,6 +199,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: a Reviewer, a Tester or another role that may not write files can run the project's tests on Codex **Native**. Its commands now have a temp folder of their own; the project stays read-only. Before, every test that made a temporary folder failed there, and the Orchestrator told you the tests do not pass ([docs](agents/roles.md#what-a-role-may-do)).
 - **Chat**: what you type right after **Send** stays in the message box alone. Typed on the same line before the message had gone, it stood behind the sent words, which could then go a second time.
 - **Tools**: an agent's browser that opens a page which at once goes on to another gives the agent the address it came to. Now and then it gave an error, "Inspected target navigated or closed".
+- **Chat**: a line you begin in the notebook's box while your note is still being posted stays there. It was emptied with the note.
 - **Work**: one waiting chat that KOLONİ cannot read no longer holds back the others. After 30 seconds without an answer the next chats are read, and that one is tried again. Before, three such chats kept the cards of all the others away.
 
 ### Security

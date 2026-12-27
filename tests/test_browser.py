@@ -592,7 +592,11 @@ async def test_a_window_that_moves_frames_after_the_wheel_is_read_where_it_came_
         await one._eval(
             "requestAnimationFrame(() => requestAnimationFrame(() => scrollTo(0, 300)))"
         )
-        assert await one._world(browser._MOVED_JS % 0, wait=True) == "300"
+        for _ in range(20):  # (a Mac runner drew no frame in the read's 0.5 s, and it said so)
+            at = await one._world(browser._MOVED_JS % 0, wait=True)
+            if "no frame came" not in at:
+                break
+        assert at == "300"
     finally:
         await one.close()
 
@@ -613,7 +617,8 @@ async def test_the_real_chrome_scrolls_a_page_that_replaced_its_frames_and_timer
     try:
         await one.open(page.resolve().as_uri())
         said = await asyncio.wait_for(one.scroll(300), scaled(5))
-        assert said == "scrolled +300; the page is at y=300"
+        # (A Mac runner drew no frame in the read's 0.5 s: the answer says so, and is right.)
+        assert said.split(" (no frame came")[0] == "scrolled +300; the page is at y=300"
     finally:
         await one.close()
 
