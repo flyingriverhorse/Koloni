@@ -43,6 +43,7 @@ You do not need the command. The Orchestrator reads what you ask for, in any lan
 | "Try this three ways and take the best" | Candidates start, three of them |
 | "Keep at it until it is fast enough" | Evolve starts |
 | Nothing of the kind, but several ways would clearly help | It is told to ask you once, such as "Shall I try it two ways and measure?", and to start only on your yes |
+| "In this chat, try several ways without asking when it helps" | That is your yes for this chat: it starts them itself where the way is not clear. Another chat asks again |
 | A small job, or one with a clear way | No question. It is just done |
 
 It is the same round as the command starts, held to the same numbers in Settings. The chat says "Candidates started by the

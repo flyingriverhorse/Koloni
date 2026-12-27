@@ -294,6 +294,8 @@ def test_a_turn_that_switches_the_branch_is_said_in_the_chat_with_what_the_cli_s
         time.sleep(0.05)
     system = model.calls[0][0]["content"]
     assert "Git: the project is a git repository, on branch" in system
+    # (Claude Code says of the empty folder a Session starts in: "Is a git repository: false")
+    assert "an empty folder KOLONİ started you in, never the project" in system
     assert "report_git" in system
     # (the Orchestrator commits its own work unasked; other agents' work comes in with take_in)
     assert GIT_IN_PROJECT + GIT_TAKE_IN in system and "KOLONİ does that" not in system

@@ -174,7 +174,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 REPORT_ONCE,
                 SETTLED_PROMPT,
                 DATA_PROMPT,
-                TESTS_YOURS + " " + REVIEW_YOURS,
+                f"{TESTS_YOURS}\n\n{REVIEW_YOURS}",
             )
         )
         # (The list of models stands under TEAM_PROMPT since 0.2.3, not in spawn_agent.)
