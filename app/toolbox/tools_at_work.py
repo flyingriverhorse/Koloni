@@ -184,11 +184,12 @@ AGREE_FIRST_SCHEMA = _fn(
 # (`LeadToolsMixin._spec_told`).
 AGREE_PROMPT = (
     "Agree on work first only where the user asks for it, in any language. To see a plan first: "
-    "call agree_first with way plan. To talk the design over first: call it with way spec at "
-    "once, before any question of yours; an answer to one is not yet a yes to the design. A "
-    'small clear job, a question, a bug to mend, "just do it": neither. A big job that could mean '
-    "many things: before any change, ask once whether to talk it over. Never put a plan or a "
-    "document in their way unasked."
+    "look at the project, its files and what the plan touches, then call agree_first with way "
+    "plan: what you did not look at, the plan does not state. To talk the design over first: call "
+    "it with way spec at once, before any question of yours; an answer to one is not yet a yes to "
+    'the design. A small clear job, a question, a bug to mend, "just do it": neither. A big job '
+    "that could mean many things: before any change, ask once whether to talk it over. Never put "
+    "a plan or a document in their way unasked."
 )
 
 # Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).
