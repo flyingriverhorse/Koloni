@@ -150,7 +150,7 @@ test('a chat at Full access says so on its row in Chats, and on its folder’s t
     />,
   )
   expect(screen.getByRole('tab', { name: /^greeter/ })).toHaveTextContent('Full access')
-  expect(screen.getByRole('tab', { name: /^greeter/ })).toHaveAccessibleName(/a chat at Full access/)
+  expect(screen.getByRole('tab', { name: /^greeter/ })).toHaveAccessibleName(/this chat at Full access/)
   expect(screen.getByRole('tab', { name: /^docs/ })).not.toHaveTextContent('Full access')
 })
 
