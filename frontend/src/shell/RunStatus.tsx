@@ -111,6 +111,20 @@ interface Props {
   onWork: () => void
 }
 
+/** The open chat's last answer in tokens, how many of them were only the chat read again, and its agents' contexts. */
+function Spent({ now, conv, run }: { now: Now; conv: ConvState; run: Run }) {
+  const again = readAgain(conv, run)
+  return (
+    <>
+      <p className="muted">
+        {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}: {tokensOf(conv, run)}
+      </p>
+      {again && <p className="muted">{again}</p>}
+      <Contexts conv={conv} run={run} />
+    </>
+  )
+}
+
 /** The state's panel: what goes on, where to answer it, the open chat's tokens and contexts - and Stop everything while the
  *  bar has no Stop of its own. */
 function NowPanel({
@@ -131,7 +145,6 @@ function NowPanel({
   onGo?: () => void
 }) {
   const run = conv && shownRun(conv)
-  const again = run && readAgain(conv, run)
   return (
     <>
       {place && <p className="muted">The open chat: {place}</p>}
@@ -151,16 +164,7 @@ function NowPanel({
           </button>
         </div>
       )}
-      {run?.started_at && (
-        <>
-          <p className="muted">
-            {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}:{' '}
-            {tokensOf(conv, run)}
-          </p>
-          {again && <p className="muted">{again}</p>}
-          <Contexts conv={conv} run={run} />
-        </>
-      )}
+      {run?.started_at && <Spent now={now} conv={conv} run={run} />}
       {stop && (
         // (At the right: the question that takes its place has the one that stops at the left, not under this press.)
         <div className="change-actions now-stop">
