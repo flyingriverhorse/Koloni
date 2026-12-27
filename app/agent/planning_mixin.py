@@ -75,7 +75,9 @@ NOT_IN_A_PLAN = (
     "not in a plan answer: this answer only plans, and once the user has approved the plan you can"
 )
 # ...and by the Tools page, whoever asks.
-SWITCHED_OFF = "it is switched off on the Tools page, where only the user can switch it on"
+SWITCHED_OFF = (
+    "it is switched off on the Tools page for every project, where only the user can switch it on"
+)
 
 
 class PlanningMixin:

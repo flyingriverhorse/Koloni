@@ -217,7 +217,9 @@ def test_a_cli_asked_in_its_hook_is_refused_a_read_and_an_edit_that_are_off(
     cid, run_id = lead_on(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     refused = [one["result"] for one in snap["tool_calls"] if one["status"] == "denied"]
-    assert len(refused) == 2 and all(SWITCHED_OFF in one for one in refused), snap["tool_calls"]
+    assert len(refused) == 2, snap["tool_calls"]
+    for said, kind in zip(refused, ("read_file", "edit_file"), strict=True):  # (the switch's name)
+        assert f"without {kind}: {SWITCHED_OFF}" in said, said
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
     assert (project_dir / "new.py").read_text(encoding="utf-8") == "x"  # (Write files is on)
 
@@ -562,6 +564,7 @@ def test_a_skills_script_and_a_program_are_not_run_once_commands_are_off(
     snap = wait_run(client, cid, send(client, cid, "go"))
     ended = {one["name"]: (one["status"], one["result"] or "") for one in snap["tool_calls"]}
     assert ended["run_skill_script"][0] == ended["computer_open"][0] == "failed", ended
+    assert f"without run_command: {SWITCHED_OFF}" in ended["run_skill_script"][1], ended
     assert snap["commands"] == [] and computer.did("open") == []
 
 

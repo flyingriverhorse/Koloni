@@ -107,7 +107,10 @@ NO_PAGES = "the {role} role opens no web pages: tick Web requests or Read pages 
 NOT_APART = "web-fetch only reads pages here: start it without isolation"
 NO_WEB_AGENT = "no page is opened here: this Claude Code is too old to be given web-fetch"
 # ...one of a kind that is switched off on the Tools page, while the CLI has others left.
-OWN_OFF = f"{{tool}} is not available: {SWITCHED_OFF}. Use what you still have"
+OWN_OFF = (
+    f"{{tool}} is not available without {{kind}}: {SWITCHED_OFF}. "
+    "Do the work with what you still have"
+)
 
 # ...where another agent holds the file: a CLI asked in its hook does not wait.
 HELD_NOW = (
@@ -131,6 +134,12 @@ KOLONI_IN_SEARCH = (
 
 
 # A tool whose files or command line KOLONİ's limits read where it is asked about them (`_approve`).
+def _own_off(tool: str, off: Collection[str]) -> str:
+    """`OWN_OFF` for one of a CLI's own tools, by the switch that took it."""
+    kind = next((k for k, own in CLAUDE_OF.items() if k in off and tool in own), "spawn_agent")
+    return OWN_OFF.format(tool=tool, kind=kind)
+
+
 def claude_off(off: Collection[str]) -> set[str]:
     """Claude Code's own tools of the kinds switched off on the Tools page (`off`), but those a kind
     still on has too (Glob: List folders and Search). A page is read by Read pages, whatever else
@@ -882,7 +891,7 @@ class ApprovalsMixin:
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
         if tool in claude_off(self._off()):
-            why = OWN_OFF.format(tool=tool)
+            why = _own_off(tool, self._off())
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
         return None
@@ -918,8 +927,9 @@ class ApprovalsMixin:
         # a role without the web tile it is refused for that.)
         asks = tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT
         opens = tool in CLAUDE_AGENTS and not asks
-        if (opens and "spawn_agent" in off) or ("WebFetch" if asks else tool) in claude_off(off):
-            why = OWN_OFF.format(tool=WEB_AGENT if asks else tool)
+        used = "WebFetch" if asks else tool
+        if (opens and "spawn_agent" in off) or used in claude_off(off):
+            why = _own_off(used, off)
             self._note(ctx, transcript, its, given, "denied", why, parent=under)
             return deny(why, fixed=True)
         lacks = [
