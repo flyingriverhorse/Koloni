@@ -48,6 +48,7 @@ from app.agent.take_in_texts import (
     MERGED_NOTHING,
     MOVED_HOLDS,
     NAMED_CARD,
+    NAMES_EARLIER,
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
@@ -1042,10 +1043,12 @@ class TakeInMixin(TakeInWaysMixin):
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
         whole); else by its agent's name where that name fits one takeable card of the chat and no
-        other agent of this turn's chain (`chain_of`) bears it - ALREADY IN where the chain's agent
-        of that name went in by take_in and has no newer work (`_told_done`; its newer card, where
-        only that one waits, is taken), a refusal that lists the handles where it fits more than
-        one, else nothing waits by that name. Names are compared casefolded, in Python."""
+        later agent of this turn's chain (`chain_of`) bears it (an earlier one may be itself, before
+        it went on in an answer a report woke) - ALREADY IN where the chain's agent of that name
+        went in by take_in and has no newer work (`_told_done`; its newer card, where only that one
+        waits, is taken), a refusal that lists the handles where it fits more than one or an earlier
+        namesake's alone, else nothing waits by that name. Names are compared casefolded, in
+        Python."""
         match = HANDLE.match(named)
         name, handle = (match.group(1), match.group(2)) if match else (named, None)
         key = name.casefold()
@@ -1067,6 +1070,8 @@ class TakeInMixin(TakeInWaysMixin):
                 if _is(a, key)
             ]
             others = [a for a in mine if a.id not in {card.agent_id for card, _a in cards}]
+            if len(cards) == 1:
+                others = [a for a in others if a.created_at > cards[0][1].created_at]
             if len(cards) == 1 and not others:
                 return cards[0][0].id, ""
             if (others or not cards) and (done := waiting.went_in(session, chain, key)):
@@ -1077,7 +1082,8 @@ class TakeInMixin(TakeInWaysMixin):
                     return cards[0][0].id, ""
             if cards:
                 listed = ", ".join(_handle_of(m, a) for m, a in cards)
-                return None, WAITS.format(why=NAMES_MORE.format(name=named, handles=listed))
+                why = NAMES_EARLIER if len(cards) == 1 else NAMES_MORE
+                return None, WAITS.format(why=why.format(name=named, handles=listed))
             return None, self._nothing_named(session, ctx, named, key, None, chain)
 
     def _told_done(

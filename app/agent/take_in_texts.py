@@ -280,6 +280,11 @@ DECIDING = "the user is deciding it on its card right now"
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
 # handles the waiting list gives them ("Coder #3f2a91").
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
+# ...or fits one alone, of an earlier agent than the last of that name, which has none (at work still, say).
+NAMES_EARLIER = (
+    'the last agent named "{name}" has no piece that waits; what waits is an earlier one\'s: '
+    "{handles} - call take_in with that name, number included, if you mean it"
+)
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
