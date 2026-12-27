@@ -111,6 +111,9 @@ export type { BranchSaid }
 /** The tabs of the chat panel. */
 export type ChatTab = 'Chat' | 'Talk' | 'Notes'
 
+/** Lines of a file, by their numbers in it now. */
+export type PickedLines = { from: number; to: number }
+
 export interface AppStore extends CategoryActions, MemoryActions, ProviderActions {
   ready: boolean
   /** Why the first load failed, if it did. */
@@ -450,9 +453,9 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** A tab closed; none named: all of them. */
   closeFile(tab?: string): void
   /** The file it was last asked to open (its path, or 'preview:' and a server's id), and how many times it was asked: asked again, it opens it again. */
-  filesAt: { key: string | null; n: number }
-  /** Open a file on its tab - or the Workspace, none named - from the project's own files. */
-  openFiles(key?: string): void
+  filesAt: { key: string | null; n: number; lines?: PickedLines }
+  /** Open a file on its tab, at those lines - or the Workspace, none named - from the project's own files. */
+  openFiles(key?: string, lines?: PickedLines): void
   /** A file or a server that comes by itself: on its tab, shown now only if `front`. */
   bringFile(key: string, front: boolean): void
   /** K-dallar: the branch the Workspace shows read only, by its full name (Look in the git map); null: the project. */
@@ -506,10 +509,10 @@ const middled = (s: AppStore, change: (one: Middle) => Middle) =>
   s.projectId ? { middles: { ...s.middles, [s.projectId]: change(s.middles[s.projectId] ?? NO_TABS) } } : {}
 
 /** What `openFiles` sets: a file - or the Workspace - asked for, of the project itself. */
-const asking = (s: AppStore, key: string | null) => ({
+const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
   ...middled(s, one => askedFor(one, key)),
   filesRef: null,
-  filesAt: { key, n: s.filesAt.n + 1 },
+  filesAt: { key, n: s.filesAt.n + 1, lines },
 })
 
 export function resetStoreForTests(): void {
@@ -1746,11 +1749,11 @@ export const useApp = create<AppStore>()((set, get) => {
 
     showTab(at, beside) {
       // (The Canvas shown, a branch looked at is left: the files opened next are the project's.)
-      // (A folder asked for is brought into view once, not each time the Workspace is back.)
+      // (A folder or lines asked for are brought into view once, not each time the tab is back.)
       set(s => ({
         ...middled(s, one => onTab(one, at, beside)),
         ...(at === CANVAS && { filesRef: null }),
-        ...(s.filesAt.key?.startsWith(FOLDER) && { filesAt: { ...s.filesAt, key: null } }),
+        ...((s.filesAt.lines || s.filesAt.key?.startsWith(FOLDER)) && { filesAt: { key: null, n: s.filesAt.n } }),
       }))
     },
 
@@ -1768,8 +1771,8 @@ export const useApp = create<AppStore>()((set, get) => {
       )
     },
 
-    openFiles(key) {
-      set(s => asking(s, key ?? null))
+    openFiles(key, lines) {
+      set(s => asking(s, key ?? null, lines))
     },
 
     bringFile(key, front) {

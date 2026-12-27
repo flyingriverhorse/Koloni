@@ -529,7 +529,7 @@ for (const theme of ['light', 'dark'] as const)
       await expect(view.getByRole('img', { name: 'chart39.png' })).toBeVisible({ timeout: 10_000 })
       const middle = page.getByRole('tablist', { name: 'Canvas, Workspace and open files' })
       await check(middle, 3)
-      await check(view.locator('.view-where'), 1)
+      await check(view.locator('.viewer-head'), 1)
       await middle.getByRole('tab').first().click()
 
       // The settings whose notes were folded: the project's, a provider's, a role's, a server's.

@@ -72,18 +72,22 @@ describe('the two places', () => {
     await userEvent.click(opener())
     expect(opener()).toHaveAttribute('aria-pressed', 'true')
     await userEvent.type(await box(), 'Add halve(x)')
-    // A file's name: the page, on that file; the window is gone, the focus is in the page.
+    // A file's name: its tab, the window as it was. Full page: the window is gone, the focus is in the page.
     await press('README.md')
+    expect(useApp.getState().filesAt.key).toBe('README.md')
+    expect(small()).not.toBeNull()
+    await press('Full page')
     expect(small()).toBeNull()
     expect(screen.getByRole('heading', { name: 'Source control' })).toHaveFocus()
+    await press('README.md')
     expect(screen.getByRole('region', { name: 'README.md' })).toBeInTheDocument()
     expect(await box()).toHaveValue('Add halve(x)')
     await userEvent.type(await box(), ' and more')
-    // Back: the window as it was, the focus on the name the page was opened from.
+    // Back: the window as it was, the focus on the button the page was opened from.
     await press('Back to the chat')
     expect(full()).toBeNull()
     expect(await box()).toHaveValue('Add halve(x) and more')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'README.md' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Full page' })).toHaveFocus())
     // The links at its bottom open the page's other parts.
     for (const name of ['History', 'Branches', 'Take back']) {
       await press(name)
@@ -541,13 +545,13 @@ describe('sending and bringing', () => {
       const sent = post.mock.calls.length
       fireEvent.click(screen.getByRole('button', { name: 'README.md' }), { detail: 2 })
       fireEvent.click(tick('README.md'), { detail: 3 })
-      expect(full()).toBeNull()
+      expect(useApp.getState().filesAt.key).toBeNull()
       await act(async () => {})
       expect(post).toHaveBeenCalledTimes(sent)
       expect(sent).toBe(name === 'Not now' ? 1 : 2)
       // The next press is one of its own.
       await press('README.md')
-      expect(full()).not.toBeNull()
+      expect(useApp.getState().filesAt.key).toBe('README.md')
     },
   )
 

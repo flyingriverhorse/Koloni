@@ -12,7 +12,7 @@ import { FileRow, TickAll } from './Files'
 import type { Read, Repo } from './repo'
 import { makeWay, requests, showPage, useGit, useScm, type Area } from './scm'
 import { useGitStart } from './start'
-import { filesOf, from, many, standing } from './words'
+import { type ChangedFile, filesOf, from, many, standing } from './words'
 
 const LINKS: [Area, string][] = [
   ['history', 'History'],
@@ -126,7 +126,7 @@ function Usual({ repo, asking }: { repo: Repo; asking: ReactNode }) {
           </div>
           <ul className="scm-files">
             {files.map(one => (
-              <FileRow key={one.path} one={one} repo={repo} onOpen={() => showPage('changes', one.path)} />
+              <FileRow key={one.path} one={one} repo={repo} onOpen={() => openFile(one)} />
             ))}
           </ul>
         </section>
@@ -135,6 +135,12 @@ function Usual({ repo, asking }: { repo: Repo; asking: ReactNode }) {
       )}
     </>
   )
+}
+
+/** A file's tab, beside the canvas. (A secret's lines are shown nowhere: the full page says so.) */
+function openFile({ path, secret }: ChangedFile) {
+  if (secret) showPage('changes', path)
+  else makeWay(() => useApp.getState().openFiles(path))
 }
 
 export function NothingChanged({ born }: { born: boolean }) {

@@ -102,7 +102,8 @@ test('a picture an agent shows opens on its tab by itself, the focus left in the
   await expect(panel.locator(':focus')).toHaveCount(0)
   expect(await picture.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBe(240)
   await expect(panel).toContainText('the chart, as a picture')
-  await expect(panel.locator('.view-where')).toContainText('chart39.png · Orchestrator')
+  await expect(panel.locator('.viewer-head')).toContainText('chart39.png')
+  await expect(panel.locator('.viewer-head')).toContainText('by Orchestrator')
   // (opened, it is seen)
   await expect(button).not.toHaveAccessibleName(/ new$/)
 
@@ -122,7 +123,7 @@ test('a picture an agent shows opens on its tab by itself, the focus left in the
 
   // Esc in it: the Canvas, the focus on its tab.
   const first = middleTabs(page).getByRole('tab').first()
-  await panel.getByRole('button', { name: 'Show chart39.png in its folder' }).focus()
+  await panel.getByRole('button', { name: 'More' }).focus()
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
   await expect(first).toBeFocused()
@@ -189,7 +190,7 @@ for (const theme of ['light', 'dark'] as const)
     await openWritten(page, 'view39.html')
     await panelOf(page).getByRole('button', { name: 'Preview' }).click()
     await expect(panelOf(page).getByRole('button', { name: 'Run once' })).toBeVisible({ timeout: 20_000 })
-    await check(panelOf(page).locator('.view-where').first(), 2)
+    await check(panelOf(page).locator('.viewer-head'), 2)
     await check(panelOf(page).getByRole('group', { name: 'Run its script?' }), 4)
     await check(middleTabs(page), 4)
   })

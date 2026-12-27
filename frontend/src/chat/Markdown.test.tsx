@@ -130,8 +130,8 @@ test('there is no sixth place: Markdown is rendered by the shared component alon
     '../canvas/CanvasView.tsx',
     '../changes/DiffView.tsx',
     '../shell/Rail.tsx',
-    '../views/Code.tsx',
-    '../views/Opened.tsx',
+    '../views/Lines.tsx',
+    '../views/Previewed.tsx',
     './Attach.tsx',
     './Markdown.tsx',
     './ToolRow.tsx',
@@ -243,6 +243,19 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     screen.getByRole('button', { name: 'deck' }).focus()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(shown()).toBe('reports/deck.pptx'))
+  })
+
+  test.each([
+    ['src/a.py#L12', { from: 12, to: 12 }],
+    ['src/a.py#L12-L18', { from: 12, to: 18 }],
+    ['C:/work/shop/src/a.py:12-18', { from: 12, to: 18 }],
+    ['src/a.py#notes', undefined],
+  ])('%s opens at the lines it names', async (href, lines) => {
+    inShop()
+    reads(true)
+    render(<Markdown>{`[there](${href})`}</Markdown>)
+    await userEvent.click(screen.getByRole('button', { name: 'there' }))
+    await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key: 'src/a.py', lines }))
   })
 
   test('one the server does not read becomes its text, the Workspace left shut', async () => {

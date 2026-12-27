@@ -6,7 +6,7 @@
  * project's folder (`C:\work\p\x.md`, `/home/me/p/x.md`, `file:///C:/work/p/x.md`). One whose `..` climbs out of where
  * it starts, on another machine (`file://host/…`, `\\host\…`) or outside the project is another path.
  */
-export type LinkTo = { project: string } | { local: string } | null
+export type LinkTo = { project: string; lines?: { from: number; to: number } } | { local: string } | null
 
 const DRIVE = /^\/?[a-z]:[\\/]/i
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
@@ -61,11 +61,18 @@ function asPath(href: string): string | null {
 /** A path from the project's folder, `..` never climbing out of it; null with no project or out of it. */
 const relative = (path: string, root: string | null) => (root === null ? null : folded(path)?.join('/') || null)
 
+// The lines a link names after a file: `#L12`, `#L12-L18`, `:12`, `:12-18`.
+const LINES = /(?:#L|:)(\d+)(?:-L?(\d+))?$/
+
 export function linkTo(href: string, root: string | null): LinkTo {
-  const text = asPath(href)
-  if (text === null) return null
+  const whole = asPath(href)
+  if (whole === null) return null
+  const [named, from, to] = LINES.exec(decoded(href)) ?? []
+  // (`#L12` is off it already)
+  const text = named?.startsWith(':') ? whole.slice(0, -named.length) : whole
   const path = onThisMachine(text)
   if (path === null || path.startsWith('\\\\')) return { local: text }
   const inProject = /^[\\/]/.test(path) || DRIVE.test(path) ? under(path, root) : relative(path, root)
-  return inProject ? { project: inProject } : { local: text }
+  if (!inProject) return { local: text }
+  return named ? { project: inProject, lines: { from: Number(from), to: Number(to ?? from) } } : { project: inProject }
 }

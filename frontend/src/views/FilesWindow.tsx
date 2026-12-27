@@ -10,8 +10,8 @@ import { commandStatus } from '../commands/commandStatus'
 import { useApp } from '../state/store'
 import { CopyChanges } from './CopyChanges'
 import { FileButtons } from './FileButtons'
-import { Opened } from './Opened'
 import { Preview } from './Preview'
+import { Viewer } from './Viewer'
 import type { FilesAt } from './WorkArea'
 import { CLOSED, LIVE, changeRows, changeTree, changesCount, changesSaid, standsOn } from './changeGroups'
 import { TwoPane, type TreeFile, keep, stored } from './TwoPane'
@@ -32,7 +32,7 @@ interface Props {
   /** The tab shown (tabs.ts): the Workspace, or a file's. */
   at: string
   /** What was last asked for from outside, and how many times: a folder to bring into view, a file on its preview. */
-  asked: { key: string | null; n: number }
+  asked: { key: string | null; n: number; lines?: { from: number; to: number } }
   /** Where its list of files stands. */
   files: FilesAt
   /** These views were opened: no longer new. */
@@ -105,6 +105,10 @@ const BranchNote = ({ branch, changes }: { branch: string | null; changes: boole
       </button>
     </p>
   )
+
+/** The lines asked for with the file shown. */
+const linesOn = ({ key, lines, n }: Props['asked'], chosen: string | null) =>
+  lines && key !== null && keyOf(key) === chosen ? { ...lines, n } : null
 
 /**
  * The Workspace, or the file on the tab shown (WorkArea), beside the chat: the project's own tree as VS Code has it,
@@ -330,8 +334,8 @@ export function FilesWindow({
   // What the left pane lists: the project's files, or what changed - each with which of its folders are open.
   const pane =
     list === 'changes'
-      ? { files: changedRows, label: 'Changes', isOpen: isChangesOpen, onFolder: onChangesFolder, on: record }
-      : { files: [...entries.values()], label: 'Files', isOpen, onFolder, on: latest }
+      ? { files: changedRows, label: 'Changes', isOpen: isChangesOpen, onFolder: onChangesFolder }
+      : { files: [...entries.values()], label: 'Files', isOpen, onFolder }
   // Each open folder of the project is read, one level, once a stamp.
   const foldersToRead = () =>
     (!open || listAt === 'none' ? [] : [rootKey, ...[...entries.values()].filter(e => e.folder).map(e => e.id)])
@@ -402,7 +406,9 @@ export function FilesWindow({
       )
     )
   }
-  const change = chosen ? pane.on.get(chosen) : undefined
+  // (one still in a copy only where the project has nothing changed of it)
+  const standing = (key: string) => record.get(key) ?? (inGit.has(key) ? undefined : latest.get(key))
+  const change = chosen ? standing(chosen) : undefined
   const view = chosen ? viewOf(chosen) : undefined
 
   /** Over the left pane: Files or Changes. */
@@ -463,27 +469,35 @@ export function FilesWindow({
   const asShown = (key: string) =>
     ((lastShown !== null && keyOf(lastShown) === key) || previewing) && change?.status !== 'proposed'
 
+  // (asked for once more - its preview, or lines of it: it opens there again)
+  const linesAt = linesOn(asked, chosen)
+  const again = () => (previewing || linesAt ? asked.n : '')
+  /** Who the file shown is by. */
+  const by = () => (change ? madeBy(change, who(change.agent_id)) : view ? who(view.agent_id) : null)
+
   /** The file chosen, opened. */
   const opened = (chosen: string) => (
-    <Opened
-      // (anew when a change comes to it: a changed file opens on its diff)
-      key={`${chosen} ${Boolean(change)} ${inGit.get(chosen) ?? ''} ${list} ${previewing ? asked.n : ''}`}
+    <Viewer
+      // (anew when a change comes to it: a changed file opens on what changed)
+      key={`${chosen} ${Boolean(change)} ${inGit.get(chosen) ?? ''} ${again()}`}
       path={named.get(chosen) ?? chosen}
       change={change}
       inGit={inGit.get(chosen)}
-      // (as VS Code: Explorer opens the code, Source Control the diff)
-      asChanged={list === 'changes'}
       gitStamp={gitList?.at ?? ''}
+      hasGit={Boolean(gitList?.list)}
       view={view}
       shown={asShown(chosen)}
       projectId={project.id}
       branch={branch}
-      who={change ? madeBy(change, who(change.agent_id)) : view ? who(view.agent_id) : null}
+      who={by()}
       // (Always: only a page of this chat's own - not one of the project's it never made.)
       live={running.has(chosen) || (always && view !== undefined)}
       always={always && view !== undefined}
       onRun={on => setRunning(new Set(on ? [...running, chosen] : [...running].filter(key => key !== chosen)))}
       onDecide={action => (change ? onDecide(change.id, action) : Promise.resolve())}
+      waiting={waiting.length}
+      onNext={next}
+      lines={linesAt}
     />
   )
 

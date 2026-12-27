@@ -1,0 +1,255 @@
+/* The Workspace's viewer (views/Viewer.tsx): a file on its tab - its name, how it is looked at, its lines. */
+
+.viewer {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.viewer-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.viewer-title {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.viewer-title h2 {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.viewer-title p {
+  margin: 0;
+  font-size: var(--text-note);
+}
+
+.viewer-head .btn-small {
+  height: 28px;
+}
+
+.viewer-modes button {
+  height: 26px;
+  padding: 0 11px;
+  font-size: var(--text-note);
+}
+
+.viewer-modes button:first-child {
+  border-left: 0;
+}
+
+.viewer-modes [aria-pressed='true'] {
+  background: var(--accent-soft);
+  font-weight: var(--weight-strong);
+}
+
+.viewer-line {
+  width: 104px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: var(--text-note);
+}
+
+.viewer-places {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--text-note);
+  white-space: nowrap;
+}
+
+.viewer-places .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.viewer-refused {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* What waits for you of it, or what was made without asking. */
+.view-say {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+  font-size: var(--text-note);
+}
+
+.view-say-words {
+  flex: 1 1 200px;
+}
+
+.viewer-history {
+  flex: none;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-note);
+}
+
+.viewer-history header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.viewer-history :is(h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.viewer-history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 3px 0;
+}
+
+/* Its lines: one number a line, which picks it. */
+.viewer .diff-no {
+  width: 52px;
+  padding-right: 10px;
+  cursor: pointer;
+}
+
+.viewer .diff-no:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.viewer .diff-sign {
+  width: 20px;
+}
+
+.viewer mark {
+  /* (a line under it, not a stronger ground: the coloured words on it stay readable) */
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+  box-shadow: inset 0 -2px 0 var(--ok);
+  color: inherit;
+}
+
+.viewer .diff-del mark {
+  background: color-mix(in srgb, var(--del) 9%, transparent);
+  box-shadow: inset 0 -2px 0 var(--del);
+}
+
+.viewer .line-picked {
+  background: color-mix(in srgb, var(--accent-fill) 13%, transparent);
+}
+
+.viewer .line-picked mark {
+  background: transparent;
+}
+
+.viewer .line-picked > .diff-no {
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.viewer .line-here > .diff-no,
+.line-gone.line-here > span {
+  border-radius: 5px;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* In the whole file the new lines are marked at the edge too. */
+.line-whole .diff-add {
+  box-shadow: inset 4px 0 0 var(--ok);
+}
+
+.line-whole .diff-del {
+  box-shadow: inset 4px 0 0 var(--del);
+}
+
+.line-fold,
+.line-gone {
+  display: flex;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  font-family: var(--sans);
+  font-size: var(--text-note);
+  cursor: pointer;
+}
+
+/* (As wide as the longest line, its words stay in view.) */
+.line-fold > span,
+.line-gone > span {
+  position: sticky;
+  left: 0;
+}
+
+.line-fold {
+  justify-content: flex-start;
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.line-fold > span {
+  width: min(100%, var(--box-w, 100%));
+  padding: 4px 16px;
+  text-align: center;
+}
+
+.line-fold:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.line-gone {
+  align-items: center;
+  background: transparent;
+  color: var(--del);
+}
+
+.line-gone > span {
+  margin-left: 46px;
+  padding: 0 6px;
+  background: var(--surface);
+}
+
+.line-gone::after {
+  content: '';
+  flex: 1;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--del) 55%, transparent);
+}
+
+:is(.line-fold, .line-gone):is(:hover, :focus-visible):not(:disabled) > span {
+  text-decoration: underline;
+}
+
+:is(.line-fold, .line-gone):focus-visible {
+  outline-offset: -2px;
+}
+
+.line-ask {
+  position: sticky;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0 7px 14px;
+  font-family: var(--sans);
+}

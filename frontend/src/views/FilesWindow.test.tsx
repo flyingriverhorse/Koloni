@@ -300,7 +300,7 @@ test('three changes to one file are one row, and only the latest is shown; M / A
   expect(tabs()).toEqual(['a.py'])
   // what waits, above the tree: the next one is the deleted file
   expect(screen.getByText('2 files wait')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: /^Next waiting/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Next waiting, 2 in all' }))
   expect(tabs()).toEqual(['a.py', 'old.txt'])
   expect(screen.getByText('gone')).toBeInTheDocument()
 })
@@ -371,7 +371,7 @@ test('any other file is its code, read only: numbered and coloured; one not text
   expect(await screen.findByText('Not text: there is no code to show.')).toBeInTheDocument()
 })
 
-test('a page of the project: Preview, framed by slice 39’s rules from the project’s own address, its script run only once asked; Code is its text', async () => {
+test('a page of the project: Preview, framed by slice 39’s rules from the project’s own address, its script run only once asked; File is its text', async () => {
   disk[''].push(entry('page.html'))
   texts['page.html'] = { text: '<p>hi</p>\n' }
   panel({}, 'page.html')
@@ -381,7 +381,7 @@ test('a page of the project: Preview, framed by slice 39’s rules from the proj
   expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
   expect(frame().getAttribute('sandbox')).toBe('allow-scripts')
-  await userEvent.click(screen.getByRole('button', { name: 'Code' }))
+  await userEvent.click(screen.getByRole('button', { name: 'File' }))
   expect(document.querySelector('iframe')).toBeNull()
   expect(await screen.findByText('1')).toHaveClass('diff-no')
   expect(document.querySelector('.hljs-tag')).not.toBeNull()
@@ -413,7 +413,7 @@ test('a page an agent wrote is previewed from its view (the text not on disk yet
       })}
     />,
   )
-  expect(screen.getByRole('button', { name: 'Diff' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'true')
   expect(document.querySelector('iframe')).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
   expect(document.querySelector('iframe')).not.toBeNull()
@@ -518,7 +518,7 @@ test('a drawing is framed too, never with its script; a picture is a picture, wi
     'src',
     '/api/conversations/c1/views/v2/chart.png?v=sha-v2-shown',
   )
-  expect(screen.queryByRole('button', { name: 'Code' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'File' })).not.toBeInTheDocument()
   await userEvent.click(within(treeOf()).getByRole('treeitem', { name: /^big\.png/ }))
   expect(screen.getByText(/Too large to show/)).toBeInTheDocument()
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -552,7 +552,7 @@ test('Esc goes to the Canvas, the focus on its tab; the files stay on their tabs
   act(() => useApp.getState().openFiles('hello.py'))
   const hello = within(row()).getByRole('tab', { name: 'hello.py' })
   within(screen.getByRole('region', { name: 'Workspace' }))
-    .getByRole('button', { name: /^Show hello/ })
+    .getByRole('button', { name: 'More' })
     .focus()
   await userEvent.keyboard('{Escape}')
   const canvas = within(row()).getByRole('tab', { name: 'Canvas' })
@@ -946,10 +946,10 @@ test('B-187: the page the chat last showed opens on its preview, though changed 
     )
   const { unmount } = at('applied')
   expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('button', { name: 'Diff' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'false')
   unmount()
   at('proposed')
-  expect(screen.getByRole('button', { name: 'Diff' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Changes' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('K-belge-ciktilari: an output asked for from the canvas opens on its preview, though changed; a pdf is the browser’s own viewer, in no sandbox, only once asked', async () => {
@@ -1068,16 +1068,16 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
   expect(await screen.findByText('fresh')).toBeInTheDocument()
   expect(asked).toContain('GET /api/projects/p/changes/diff?path=new.txt')
   expect(document.querySelector('.diff-add')).not.toBeNull()
-  // Back to the files from the keyboard; the tab is remembered. From Files the same file is its code, as VS Code's
-  // Explorer opens it - the diff is Changes' own.
+  // Back to the files from the keyboard; the tab is remembered. The file stays as it is looked at, whichever list it came from.
   listTabs()[1].focus()
   await userEvent.keyboard('{ArrowLeft}')
   expect(listTabs()[0]).toHaveAttribute('aria-selected', 'true')
   expect(listTabs()[0]).toHaveFocus()
   expect(screen.getByRole('tree', { name: 'Files' })).toBeInTheDocument()
   expect(JSON.parse(localStorage.getItem('koloni-files-list') ?? '')).toBe('files')
-  expect(await screen.findByText('fresh')).toBeInTheDocument()
-  expect(asked).toContain('GET /api/projects/p/file?path=new.txt')
+  expect(asked).not.toContain('GET /api/projects/p/file?path=new.txt')
+  await userEvent.click(screen.getByRole('button', { name: 'File' }))
+  await waitFor(() => expect(asked).toContain('GET /api/projects/p/file?path=new.txt'))
   expect(document.querySelector('.diff-add')).toBeNull()
 })
 
@@ -1158,7 +1158,7 @@ test('K-degisenler, sample A: "Show folders as a tree" puts the files in their f
   ])
 })
 
-test('K-devir-4: over an opened file, the last agents on it - each a link to the agent, or to its chat when another; nothing where KOLONİ has nothing on record', async () => {
+test('K-devir-4: a file’s history, under More: the last agents on it - each a link to the agent, or to its chat when another; where KOLONİ has nothing on record it says so', async () => {
   useApp.setState({ conv: convState() })
   const one = (over: Partial<FileHistory>): FileHistory => ({
     at: '2026-10-29T09:12:00Z',
@@ -1186,21 +1186,28 @@ test('K-devir-4: over an opened file, the last agents on it - each a link to the
   }
   panel()
   await userEvent.click(await within(treeOf()).findByRole('treeitem', { name: 'hello.py' }))
-  const line = await screen.findByText(/^Last on this file:/)
-  expect(line).toHaveTextContent(
-    /^Last on this file: Coder \d\d:\d\d[^(]*\(modified, taken in\) · Reviewer 2 \d\d:\d\d[^(]*in chat Other \(modified, discarded\)$/,
-  )
+  const historyOf = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Its history/ }))
+    return screen.findByRole('region', { name: 'Its history' })
+  }
+  const line = await historyOf()
   expect(
     within(line)
-      .getAllByRole('button')
-      .map(b => b.textContent),
-  ).toEqual([expect.stringMatching(/^Coder /), expect.stringMatching(/^Reviewer 2 /)])
+      .getAllByRole('listitem')
+      .map(one => one.textContent),
+  ).toEqual([
+    expect.stringMatching(/^Coder \d\d:\d\d.*modified, taken in$/),
+    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*modified, discarded, in chat Other$/),
+  ])
   await userEvent.click(within(line).getByRole('button', { name: /^Coder/ }))
   expect(useApp.getState().selectedNodeId).toBe('agent:a1')
   expect(asked.filter(a => a.includes('/file-history'))).toEqual(['GET /api/projects/p/file-history?path=hello.py'])
   await userEvent.click(within(treeOf()).getByRole('treeitem', { name: 'README.md' }))
-  await waitFor(() => expect(asked).toContain('GET /api/projects/p/file-history?path=README.md'))
-  expect(screen.queryByText(/^Last on this file:/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Its history' })).toBeNull()
+  await historyOf()
+  expect(asked).toContain('GET /api/projects/p/file-history?path=README.md')
+  expect(await screen.findByText('KOLONİ has nothing on record of it.')).toBeInTheDocument()
 })
 
 test('K-dallar: on a branch it reads that branch from git, read only - its tree, its code (no preview), its changes - and nothing of the chat', async () => {
@@ -1376,10 +1383,8 @@ test('a copy at work is under Working copies in Files, on a tab of its own; a ta
   expect(tabs()).toEqual(['a.py', "Coder's copy"])
   await userEvent.click(screen.getByRole('tab', { name: 'a.py' }))
   expect(screen.getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
-  const split = screen.getByRole('button', { name: 'Side by side' })
-  expect(split).toHaveAttribute('aria-pressed', 'true')
-  await userEvent.click(split)
-  expect(split).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(await screen.findByRole('button', { name: 'One column' }))
+  expect(screen.getByRole('button', { name: 'Side by side' })).toBeInTheDocument()
   expect(localStorage.getItem('koloni-diff-split')).toBe('false')
 })
 
@@ -1398,7 +1403,7 @@ const posted = (address: string) =>
     .mock.calls.filter(([url, init]) => url === address && init?.method === 'POST')
     .map(([, init]) => JSON.parse(String(init?.body)))
 
-test('a file not text keeps its sentence, with Show in folder and Open under it; over it and on its row too - each posts its path', async () => {
+test('a file not text keeps its sentence, with Show in folder and Open under it; on its row and under More too - each posts its path', async () => {
   disk[''].push(entry('deck.pptx'))
   texts['deck.pptx'] = { binary: true }
   panel({}, 'deck.pptx')
@@ -1408,15 +1413,19 @@ test('a file not text keeps its sentence, with Show in folder and Open under it;
   expect(show).toHaveTextContent('Show in folder')
   const open = within(empty).getByRole('button', { name: 'Open deck.pptx with its program' })
   expect(open).toHaveTextContent('Open')
-  // over the file, and at its row's end
+  // and at its row's end
   const row = within(treeOf()).getByRole('treeitem', { name: 'deck.pptx' })
   expect(within(row).getByRole('button', { name: 'Show deck.pptx in its folder' })).toBeInTheDocument()
   expect(within(row).getByRole('button', { name: 'Open deck.pptx with its program' })).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Show deck.pptx in its folder' })).toHaveLength(3)
+  expect(screen.getAllByRole('button', { name: 'Show deck.pptx in its folder' })).toHaveLength(2)
   await userEvent.click(show)
   await userEvent.click(open)
-  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'deck.pptx' }])
-  expect(posted('/api/projects/p/open-file')).toEqual([{ path: 'deck.pptx' }])
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Show in folder/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'More' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: /^Open/ }))
+  expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'deck.pptx' }, { path: 'deck.pptx' }])
+  expect(posted('/api/projects/p/open-file')).toEqual([{ path: 'deck.pptx' }, { path: 'deck.pptx' }])
 })
 
 test('Open is offered for a PDF, an Office file or a picture only - in any case; anything else has Show in folder alone', async () => {

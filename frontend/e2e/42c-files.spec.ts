@@ -104,25 +104,21 @@ test('a change that waits opens Workspace on its file: under the project folderâ
     await expect(files.locator('.diff-add .diff-sign').first()).toHaveText('+')
     // expanded, a diff side by side at first; in one column once chosen, and still after a reload
     await page.getByRole('button', { name: 'Full width' }).click()
-    const button = files.getByRole('button', { name: 'Side by side' })
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(files.locator('.diff-split')).toBeVisible()
-    await button.click()
+    await files.getByRole('button', { name: 'One column' }).click()
     await expect(files.locator('.diff-split')).toHaveCount(0)
     await page.reload()
     // (its button opens it on what waits)
     await workspaceButton(page).click({ timeout: 15_000 })
     await page.getByRole('button', { name: 'Full width' }).click()
-    await expect(filesOf(page).getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'false', {
-      timeout: 15_000,
-    })
+    await expect(filesOf(page).getByRole('button', { name: 'Side by side' })).toBeVisible({ timeout: 15_000 })
     await expect(filesOf(page).locator('.diff-split')).toHaveCount(0)
     await filesOf(page).getByRole('button', { name: 'Side by side' }).click()
     await expect(filesOf(page).locator('.diff-split')).toBeVisible()
     // a narrow window: one column, whatever was chosen
     await page.setViewportSize({ width: 700, height: 900 })
     await expect(filesOf(page).locator('.diff-split')).toHaveCount(0)
-    await expect(filesOf(page).getByRole('button', { name: 'Side by side' })).toBeDisabled()
+    await expect(filesOf(page).getByRole('button', { name: /^(One column|Side by side)$/ })).toHaveCount(0)
   } finally {
     await rejectWaiting(page, id)
   }
@@ -135,7 +131,7 @@ test('on a 1280-1366 px screen a diff goes side by side at Full width (K-42a)', 
     await page.setViewportSize({ width: 1280, height: 720 })
     await aPageChanged(page)
     const files = filesOf(page)
-    const button = files.getByRole('button', { name: 'Side by side' })
+    const button = files.getByRole('button', { name: /^(One column|Side by side)$/ })
     // (picked in the list, the list stays beside it)
     await workspaceButton(page).click()
     await page.getByRole('button', { name: 'Full width' }).click()
@@ -143,18 +139,19 @@ test('on a 1280-1366 px screen a diff goes side by side at Full width (K-42a)', 
       .getByRole('treeitem', { name: /^view42c\.html modified/ })
       .click()
     await page.getByRole('button', { name: 'Show the chat' }).click()
-    // with the list and the chat beside it one column, and the button says how to have two
+    // with the list and the chat beside it one column, and nothing to choose
     await page.setViewportSize({ width: 1000, height: 720 })
-    await expect(button).toBeDisabled()
-    await expect(button).toHaveAttribute('title', 'Too narrow for two columns: hide the files, or press Full width')
+    await expect(files.locator('.diff-line').first()).toBeVisible()
+    await expect(files.locator('.diff-split')).toHaveCount(0)
+    await expect(button).toHaveCount(0)
     await page.getByRole('button', { name: 'Full width' }).click()
     for (const size of [
       { width: 1280, height: 720 },
       { width: 1366, height: 768 },
     ]) {
       await page.setViewportSize(size)
-      await expect(button).toBeEnabled()
-      if ((await button.getAttribute('aria-pressed')) === 'false') await button.click()
+      await expect(button).toBeVisible()
+      if ((await button.textContent()) === 'Side by side') await button.click()
       await expect(files.locator('.diff-split')).toBeVisible()
       if (process.env.KOLONI_SHOTS) await shot(page, `42a-side-by-side-${size.width}`)
     }
@@ -182,7 +179,7 @@ test('the Workspace buttonâ€™s number is what waits for you as the Board counts 
       'true',
     )
     // (taken back: the page is as the next test finds it)
-    await filesOf(page).getByRole('button', { name: 'Revert' }).click()
+    await filesOf(page).getByRole('button', { name: 'Put it back as it was' }).click()
     await expect(filesOf(page).locator('.change-actions').getByText('Reverted', { exact: true })).toBeVisible()
   } finally {
     await rejectWaiting(page, id)
@@ -219,7 +216,7 @@ test.describe('a file of the project that did not change', () => {
     await expect(frame.locator('#said')).toHaveText('not run')
     await files.getByRole('group', { name: 'Run its script?' }).getByRole('button', { name: 'Run once' }).click()
     await expect(frame.locator('#said')).toHaveText('ran')
-    await files.getByRole('button', { name: 'Code' }).click()
+    await files.getByRole('button', { name: 'File', exact: true }).click()
     await expect(files.locator('iframe')).toHaveCount(0)
     await expect(files.locator('.changes-body .hljs-tag').first()).toBeVisible()
     await expect(files.locator('.changes-body .diff-no').first()).toHaveText('1')
@@ -268,13 +265,20 @@ for (const theme of ['light', 'dark'] as const)
       await expect(files.locator('.hljs-tag').first()).toBeVisible()
       await check(workspaceButton(page).first(), 1)
       await check(files.locator('.changes-body'), 10)
+      // (and picked)
+      await files.locator('[data-line] .diff-no').first().click()
+      await files
+        .locator('[data-line] .diff-no')
+        .last()
+        .click({ modifiers: ['Shift'] })
+      await check(files.locator('.changes-body'), 10)
       if (process.env.KOLONI_SHOTS) await shot(page, `42c-files-${theme}`)
       await page.getByRole('button', { name: 'Full width' }).click()
       await check(files.locator('.changes-body'), 10)
       if (process.env.KOLONI_SHOTS) await shot(files, `42c-diff-side-by-side-${theme}`)
       await files.getByRole('button', { name: 'Preview' }).click()
       // (the file's line, and K-39's ask to run its script: Run once, Always run in this chat, Don't run)
-      await check(files.locator('.view-where').first(), 3)
+      await check(files.locator('.viewer-head'), 3)
       await check(files.getByRole('group', { name: 'Run its script?' }), 4)
       if (process.env.KOLONI_SHOTS) await shot(files, `42c-preview-${theme}`)
       await workspaceButton(page).click()

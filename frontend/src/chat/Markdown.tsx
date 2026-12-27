@@ -77,7 +77,7 @@ function Link({ node: _node, href, children, ...props }: ComponentProps<'a'> & E
   const path = to.project
   const open = () =>
     api.get(`/projects/${projectId}/file?path=${encodeURIComponent(path)}`).then(
-      () => useApp.getState().openFiles(path),
+      () => useApp.getState().openFiles(path, to.lines),
       () => setNotThere(true),
     )
   return (
