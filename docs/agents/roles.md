@@ -149,6 +149,8 @@ are Files, Commands, Web, Browser, Computer (on Windows and a Mac), Team, To-do 
 tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so the last one cannot be turned off.
 **Reset to default** gives a built-in role its own words, tools and category back.
 
+- **A tool switched off on the [Tools page](../tools/built-in.md#the-switches)** is given to no role. Its tile stays ticked
+  here and says **off on the Tools page**.
 - **A role can do what its tools say.** But **Run commands** is a wide one: a command can change files even where
   **Change files** is off. Only Codex starts such a role in its read-only sandbox. There its commands can write
   temporary files, in a folder of their own, so the project's tests can run (Codex 0.179.0; one that does not know such

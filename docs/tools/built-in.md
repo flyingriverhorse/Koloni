@@ -6,7 +6,7 @@ you can look one up. On the left rail, **Tools** has three tabs: **KOLONİ's too
 
 - **To choose which role has which tool**: **Agents** › the role › **Tools** ([Roles](../agents/roles.md#what-a-role-may-do)).
   A role needs at least one, and its tiles are all it can do.
-- **To switch a tool off for every agent**: the **KOLONİ's tools** tab, [below](#the-kolonis-tools-tab).
+- **To switch a tool off for every agent**, the Orchestrator too: the **KOLONİ's tools** tab, [below](#the-switches).
 
 No tool of KOLONİ's own waits for your yes on a card. In a Full auto chat, a step that leaves the ordinary goes to [Full
 auto's judge](../use/permissions.md#full-autos-judge). That is a second model's reading, not a wall. In a [Full
@@ -23,10 +23,10 @@ These are the groups and names of a role's **Tools** tab.
 | **List folders**, **Read files**, **Search** | Look round the project. A read outside it is judged |
 | **Look at images** | Shows the agent a picture of the project, where its model takes images |
 | **Write files**, **Edit files** | Create, replace or change files. Judged: a file that steers agents, a secret file, a file outside the project ([which](../use/permissions.md#a-file-step-outside-the-ordinary)) |
-| **Show you a file** | Puts a file before you, beside the chat. Every agent may, at its own work, whatever its tiles |
+| **Show you a file** | Puts a file before you, beside the chat. Every agent may, at its own work, whatever its tiles; its [switch](#the-switches) takes it from all |
 | **Diagram pictures** | Draws a `.drawio` file as a PNG or SVG beside it |
 
-**Read attached files** (code, PDF, Word) has no tile: only its [switch](#the-kolonis-tools-tab).
+**Read attached files** (code, PDF, Word) has no tile: only its [switch](#the-switches).
 
 An agent does not write a whole file over one it has not read to its end in the same answer: it reads it first, or
 changes only a part. A CLI's own write tools are not held to this.
@@ -46,7 +46,7 @@ One reads what it printed since. It can wait for a text such as "listening on", 
 minutes at most. The other stops the command: the Orchestrator any of its chat, another agent only one it
 started itself. Both are given in an answer to your own message.
 
-**Read earlier output again** has no tile: only its [switch](#the-kolonis-tools-tab).
+**Read earlier output again** has no tile: only its [switch](#the-switches).
 
 ### Web
 
@@ -126,7 +126,7 @@ Whatever an agent reads goes to the provider of its model, unless that model run
 
 ## The KOLONİ's tools tab
 
-![The KOLONİ's tools tab: six pictures side by side - Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Look things up is open: its three tools are listed under it, two of them with a switch](../images/tools-koloni.png)
+![The KOLONİ's tools tab: six pictures side by side - Files, Run commands, Look at your app, Look things up, Use this computer, Work together. Look things up is open: its three tools are listed under it, each with a switch](../images/tools-koloni.png)
 
 ### The pictures { #the-cells }
 
@@ -155,18 +155,29 @@ A tool this page has no picture for stands under the list, in **Other tools**.
 
 ### The switches
 
-Some tools have a switch at their row. Switched off, a tool is given to no agent, whatever its role says. A tool without a
-switch says **set by role**: you give it on the **Agents** page, role by role.
+Every tool has a switch at its row. Switched off, a tool is given to no agent, the Orchestrator included, whatever its
+role says. The role keeps its tile, which then says **off on the Tools page**, and has the tool back when you switch it on.
 
-| Switch | Picture | Off means |
-|---|---|---|
-| **Search the web** | Look things up | No web search, a CLI's own included |
-| **Web requests** | Look things up | No request, and **Read pages** goes too |
-| **Read attached files** | Files | No reading of the text of files you attach |
-| **Read earlier output again** | Run commands | No second look at an output that was cut short |
-| **Diagram pictures** | Files | No diagram pictures |
-| **Use this computer** (Windows, Mac) | Use this computer | None of the group **Computer** |
-| **Light at the screen's edges** (Windows, Mac) | Use this computer | No light. The bar with Stop still shows |
+- **When it counts.** At the next step of an agent at work. A CLI is given its tools as it starts: one of KOLONİ's
+  switched off later is refused when called, one of the CLI's own goes with its next answer. A tool switched on again
+  comes back with the next answer, or the next agent opened.
+- **What the agent is told.** Which tools of its role are off, to do without them and not the same another way, and to say
+  in its answer what could not be done.
+
+Some switches do more than take their own tool:
+
+| Switched off | What else it means |
+|---|---|
+| **Search the web** | A CLI's own web search goes too |
+| **Web requests** | **Read pages** goes with it, and so do a CLI's own page reads |
+| **Run commands** | **Open a program** goes with it. No tests, builds or git by command, and no server left on |
+| **Write files** and **Edit files**, both | No agent has a tool that changes a file. It is told not to do it with a command either, but no code stops one: switch **Run commands** off too for that |
+| **Open sub-agents** | The Orchestrator works alone. It has none of [its own tools](#the-orchestrators-own-tools) then but **read_status**: no **git**, no **take_in**, no steps of a longer job. **Candidates** and **Evolve** cannot start |
+| **Ask questions** | The Orchestrator decides by itself and says in its answer what it decided |
+| **Use this computer** (Windows, Mac) | Every tool of the group **Computer** goes |
+| **Light at the screen's edges** (Windows, Mac) | Only the light goes. The bar with Stop still shows |
+
+A tool that is off because of another switch says so at its row, **off with Web requests**, and its own switch waits.
 
 While **Search the web** or **Web requests** is off, a command that KOLONİ sees would reach the internet (`curl`, `git
 clone`, an `https` address) is not run. Its row says "Not run: web access is off on the Tools page …".
@@ -176,10 +187,20 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
     ([its own check](../use/permissions.md#codexs-own-check)).
 
 ??? note "CLIs run Native"
-    A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. Beside them it is given
-    KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows and a Mac, the computer tools, by the same rules as
-    any agent. A browser step that is judged goes to KOLONİ's judge, not to the CLI's own check. A site not marked **Ask
-    first** opens with nobody looking, beside Codex's sandbox too.
+    A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. A switch here takes those
+    of the same kind as a role's unticked tile does:
+
+    - **Run commands** off: it runs none of its own either.
+    - **Write files** and **Edit files** both off: it writes nothing with its own tools. With only one of them off, its own
+      stay, except Codex's.
+    - With any of the three off, Codex works in its read-only sandbox and writes with those of KOLONİ's tools that are
+      left. Copilot and agy do so with **Run commands** off.
+    - **List folders**, **Read files**, **Search** and **Look at images** off: KOLONİ's go, but the CLI still has its own
+      ways to read. It is only told not to use them.
+
+    Beside its own tools it is given KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows and a
+    Mac, the computer tools, by the same rules as any agent. A browser step that is judged goes to KOLONİ's judge, not to
+    the CLI's own check. A site not marked **Ask first** opens with nobody looking, beside Codex's sandbox too.
 
     An Orchestrator that may run commands is also given a tool to start a server that stays on, and the two above to read
     and stop it ([Preview](../use/chat-and-canvas.md#preview)).
