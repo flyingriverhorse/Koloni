@@ -46,6 +46,10 @@ def row(own, status="pending", **more):
     return {"id": own, "step": f"Part {own}", "status": status, **more}
 
 
+def agents_of(client, cid):
+    return client.get(f"/api/conversations/{cid}").json()["agents"]
+
+
 def lists(snap, run_id=None):
     """The lists of steps on record, oldest first."""
     rows = [
@@ -294,6 +298,73 @@ def test_all_done_and_other_words_is_a_new_list():
     assert steps == [{"id": 4, "step": "New", "status": "pending"}]
 
 
+def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
+    make_client, wait_run, project_dir
+):
+    """Seen live (haiku): it did each step and sent it back as pending, was answered "step 1 of 5"
+    every time, and the finished work stood with nothing ticked."""
+    calls = [
+        [row(1, "inProgress"), row(2, "inProgress"), row(3, "completed"), row(4)],
+        [row(1), row(2), row(3, "completed"), row(4, "inProgress")],
+        [row(1), row(2, "completed"), row(3, "completed"), row(4, "completed")],
+    ]
+    script = [step(call("update_plan", {"steps": one}, f"p{at}")) for at, one in enumerate(calls)]
+    client, model = make_client([*script, text("Done.")])
+    cid, run_id = begin(client, project_dir)
+    kept = lists(wait_run(client, cid, run_id))
+    assert [one["steps"] for one in kept] == calls  # (told, and nothing changed)
+    assert [tool_result(model.calls[-1], f"p{at}") for at in range(3)] == [
+        PLAN_SHOWN.format(k=1, m=4),
+        PLAN_SHOWN.format(k=1, m=4) + plan_list.TAKEN_BACK.format(ids="1, 2"),
+        PLAN_SHOWN.format(k=3, m=4),
+    ]
+    assert "1 of 4 completed" in tool_result(model.calls[-1], "p1")
+    bare = [{"step": "Read it", "status": "inProgress"}, {"step": "Mend it", "status": "pending"}]
+    back = plan_list.taken_back([bare[0] | {"status": "pending"}, bare[1]], bare)
+    assert back == plan_list.TAKEN_BACK.format(ids="“Read it”")
+
+
+def test_a_wholly_new_list_leaves_the_old_ones_agents_that_are_done(
+    make_client, wait_run, project_dir
+):
+    new = [row(1, "inProgress", step="Mend the login"), row(2, step="Try it")]
+    scout = {"role": "Scout", "task": "b"}
+    held = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": [row(1, "inProgress"), row(2)]}, "p1")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a", "step": 1}, "a")),
+                step(call("spawn_agent", {**scout, "background": True, "step": 2}, "b")),
+                # (The same list with one step in other words is the same list.)
+                step(call("update_plan", {"steps": [row(1, "completed"), row(2, step="B")]}, "p2")),
+                held.step(step(call("update_plan", {"steps": new}, "p3"))),
+                step(call("spawn_agent", {"role": "Tester", "task": "c", "step": 1}, "c")),
+                text("ok"),
+                text("ok"),
+            ],
+            "Coder": [text("A done")],
+            "Scout": [(at_work := Gate()).step(text("B done"))],
+            "Tester": [text("C done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    held.wait_partial()
+    at = {one["name"]: one["step"] for one in agents_of(client, cid)}
+    assert at == {"Lead": None, "Coder": 1, "Scout": 2}
+    held.release()
+    until_true(lambda: any(one["name"] == "Tester" for one in agents_of(client, cid)), 20)
+    until_true(
+        lambda: (
+            {one["name"]: one["step"] for one in agents_of(client, cid)}
+            == {"Lead": None, "Coder": None, "Scout": 2, "Tester": 1}
+        ),
+        20,
+    )
+    at_work.release()
+    settled(client, cid, 30)
+
+
 def test_a_clis_own_plan_unticks_nothing_it_only_has_pending():
     steps = [row(1, "completed"), row(2, "left_out", why="done by 1"), row(3, "inProgress")]
     own = [{"step": f"Part {n}", "status": "pending"} for n in (1, 2, 3)]
@@ -407,7 +478,7 @@ def test_the_approved_steps_are_listed_before_the_orchestrator_says_a_word(
         *[True] * (len(sent) - 1),
     ]
     assert LISTED_CALL not in str(sent) and not any("tool_calls" in one for one in sent[1])
-    assert tool_result(sent[-1], "p") == PLAN_SHOWN.format(k=1, m=1) + plan_list.NO_WHY.format(
+    assert tool_result(sent[-1], "p") == PLAN_SHOWN.format(k=0, m=1) + plan_list.NO_WHY.format(
         ids="3, 4, 5, 6, 7"
     )
     assert PLAN_STEPS not in str(sent)

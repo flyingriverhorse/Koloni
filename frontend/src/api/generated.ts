@@ -5472,6 +5472,8 @@ export interface components {
             tool_call_id: string | null;
             /** Tools */
             tools: string[];
+            /** Try Round */
+            try_round?: number | null;
             waiting_for: components["schemas"]["WaitingForOut"] | null;
         };
         /** AgentSkills */

@@ -25,6 +25,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
+    AGENT_TERMINAL,
     PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
@@ -219,8 +220,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         It is shown in its window, as a CLI's own plan is (`_show_live`), till the
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown,
         brought together with the list as it stood (`plan_list.brought_up`): the chat's steps are
-        the request's last such call. Changes nothing else. The model gets `PLAN_SHOWN` (the step it
-        is on, and how many there are), and what KOLONİ kept of an approved plan's steps. ToolError
+        the request's last such call. Under a wholly new list, the agents that are done with the old
+        one's steps are of none. Changes nothing else. The model gets `PLAN_SHOWN`, what KOLONİ kept
+        of an approved plan's steps and which steps went back to pending (`taken_back`). ToolError
         where `steps` holds no step, or one with no words (seen of agy: three calls in a row)."""
         given = plan_list.shown_steps(args.get("steps"))
         if not given:
@@ -235,10 +237,28 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         kept = {"steps": steps} | ({"done_when": points} if points else {})
         self._set_call(ctx.cid, call_id, arguments=json.dumps(kept, ensure_ascii=False))
         self._show_steps(ctx, steps)
+        if plan_list.begun_anew(steps, before):
+            self._off_the_old_steps(ctx)
         await self._document_marked(ctx, steps, approved)
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
-        return PLAN_SHOWN.format(k=min(done + 1, most), m=most) + told + not_met
+        told += plan_list.taken_back(steps, before)
+        return PLAN_SHOWN.format(k=done, m=most) + told + not_met
+
+    def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> None:
+        """The request's agents whose work is over are of no step: their numbers were the steps of a
+        list that is gone. One still at work keeps its own: the same work in other words, more
+        likely than not."""
+        with self._factory() as session:
+            over = session.scalars(
+                select(Agent.id).where(
+                    Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                    Agent.step.is_not(None),
+                    Agent.status.in_(AGENT_TERMINAL),
+                )
+            ).all()
+        for agent_id in over:
+            self._set_agent(ctx.cid, agent_id, step=None)
 
     async def _document_marked(
         self: "AgentRunner", ctx: Ctx, steps: list[dict], approved: dict[int, str]

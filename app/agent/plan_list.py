@@ -21,6 +21,9 @@ AS_THEY_WERE = (
 WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
 )
+TAKEN_BACK = (
+    " These were inProgress and are pending now: {ids}. Send a step that is done as completed."
+)
 NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown: the last ones{{which}}."
 NOT_MET = " Not ticked, as nothing was said that shows it (shown_by): {points}."
 READ_MOST = 100  # steps of a call read at all
@@ -139,6 +142,26 @@ def _ordered(steps: list[dict]) -> None:
             one["after"] = kept
 
 
+def begun_anew(steps: list[dict], before: list[dict]) -> bool:
+    """Whether these steps are a new list: there was one, and none of them has the words of one of
+    its steps."""
+    return bool(before) and not (
+        {_same(one["step"]) for one in steps} & {_same(one["step"]) for one in before}
+    )
+
+
+def taken_back(steps: list[dict], before: list[dict]) -> str:
+    """What a call's result says of the steps that were inProgress and are pending again (haiku did
+    four and sent each so, and the finished work stood with none ticked). It changes none."""
+    was = {one.get("id", one["step"]): one["status"] for one in before}
+    back = [
+        str(one["id"]) if "id" in one else f"“{one['step']}”"
+        for one in steps
+        if one["status"] == "pending" and was.get(one.get("id", one["step"])) == "inProgress"
+    ]
+    return TAKEN_BACK.format(ids=", ".join(back)) if back else ""
+
+
 def brought_up(
     given: list[dict], before: list[dict], approved: dict[int, str]
 ) -> tuple[list[dict], str]:
@@ -174,9 +197,8 @@ def brought_up(
             | ({"added": True} if approved and own not in approved else {})
         )
     dropped = []
-    goes_on = {_same(one["step"]) for one in steps} & {_same(one["step"]) for one in was.values()}
     done = {own for own, one in was.items() if one["status"] == "completed" and not unsaid}
-    done = done if goes_on else set()
+    done = set() if begun_anew(steps, [*was.values()]) else done
     for own in sorted((approved.keys() | done) - {one["id"] for one in steps}):
         one = was[own]
         if one["status"] not in OVER:

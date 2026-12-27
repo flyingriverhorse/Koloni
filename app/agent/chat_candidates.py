@@ -425,6 +425,7 @@ def joins(runner: "AgentRunner", ctx: "Ctx", child: "Ctx", args: dict | None = N
     with runner._factory() as session:
         wish.keeps = "remember" in ctx.tools and "remember" not in tools_off(session)
     wish.opened.append(child.agent_id)
+    runner._set_agent(child.cid, child.agent_id, try_round=wish.round)
     wish.role = wish.role or child.role
     if wish.plans or not wish.keeps or "remember" not in child.tools:
         return child

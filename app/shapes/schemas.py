@@ -1309,6 +1309,7 @@ class AgentOut(Out):
     task: str | None
     job: str | None = None  # the short name its opener gave the job
     step: int | None = None  # the number of the step it works on, as the Orchestrator said it
+    try_round: int | None = None  # the round of candidates it was opened in; null: it is none
     depth: int
     status: AgentStatus
     report: str | None

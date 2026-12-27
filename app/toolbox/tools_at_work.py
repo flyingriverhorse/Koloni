@@ -154,7 +154,7 @@ UPDATE_PLAN_SCHEMA = _fn(
     },
     ["steps"],
 )
-PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
+PLAN_SHOWN = "Plan shown to the user: {k} of {m} completed."
 # spawn_agent's and message_agent's, for the one that has update_plan (`Agent.step`).
 STEP_PROPERTY = {"type": "integer", "description": "The id of your update_plan step this is for."}
 # The Orchestrator's rule beside the tool (`ContextMixin._history_system`, where it is offered):
