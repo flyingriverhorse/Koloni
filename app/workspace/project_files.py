@@ -6,7 +6,6 @@ opens is listed or read - by its name, nor by a short name that leads to it (`EN
 Plain functions: they read files, and run in the server's threads, off its loop."""
 
 import contextlib
-import itertools
 import os
 import threading
 import time
@@ -87,18 +86,19 @@ def _hidden(root: Path, path: Path, places: list | None = None) -> bool:
     )
 
 
-def _where(root: Path, rel: str) -> Path:
+def _where(root: Path, rel: str, places: list | None = None) -> Path:
     """A path of the project by its relative name, every part looked at from the root down.
     Each part is judged as written (a link is refused before it is followed) and as it really is
     (a short name is its long one then). Refused (400) for a name that is no path in the project
-    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden."""
+    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden.
+    `places` as for `_hidden`."""
     if rel in ("", "."):
         return root
     try:
         views._vetted(rel)  # no drive, no way up, no backslash, no device name
     except Refused:
         raise Refused(400, "not a path in the project") from None
-    at, places = root, _inside(root)
+    at, places = root, _inside(root) if places is None else places
     for part in rel.split("/"):
         at = at / part
         if _hidden(root, at, places) or _hidden(root, at.resolve(), places):
@@ -113,14 +113,22 @@ def listing(root_path: str, rel: str) -> list[dict]:
     copies in `.koloni/` are left out. Refused (404) for no such folder, or one that cannot be
     read."""
     root = Path(root_path).resolve()
-    folder = _where(root, rel)
+    return _listed(root, rel, _inside(root))[0]
+
+
+def _listed(root: Path, rel: str, places: list) -> tuple[list[dict], bool]:
+    """`listing`, and whether the folder holds more entries than it looks at."""
+    folder = _where(root, rel, places)
     if not folder.is_dir():
         raise Refused(404, "no such folder")
-    out, places = [], _inside(root)
+    out, more = [], False
     above = () if rel in ("", ".") else tuple(rel.split("/"))
     try:
         with os.scandir(folder) as entries:
-            for entry in itertools.islice(entries, MOST_LISTED):
+            for n, entry in enumerate(entries):
+                if n == MOST_LISTED:
+                    more = True
+                    break
                 child = Path(entry.path)
                 try:
                     # (nor KOLONİ's worktrees and copies in `.koloni/`: whole checkouts)
@@ -135,28 +143,31 @@ def listing(root_path: str, rel: str) -> list[dict]:
                     continue  # (one that cannot be looked at is left out, not the folder)
     except OSError:
         raise Refused(404, "it could not be read") from None
-    return sorted(out, key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+    return sorted(out, key=lambda e: (e["kind"] != "dir", e["name"].lower())), more
 
 
 def find(root_path: str, words: str) -> dict:
     """The project's files whose path holds `words`, in any case: {paths, more}, those nearest the
     top first; `more` where the search ended before the tree did. Folder by folder as `listing`
     gives them, so what it leaves out is not found - nor what is in a folder of installed parts."""
+    root = Path(root_path).resolve()
+    places, more = _inside(root), False
     words, paths = words.strip().replace("\\", "/").lower(), []
     folders, until = deque([""] if words else []), time.monotonic() + FIND_SECONDS
     while folders and len(paths) < MOST_FOUND and time.monotonic() < until:
         folder = folders.popleft()
         try:
-            entries = listing(root_path, folder)
+            entries, cut = _listed(root, folder, places)
         except Refused:
             continue  # (gone, or not to be read: the rest is still looked through)
+        more = more or cut
         for entry in entries:
             path = f"{folder}/{entry['name']}".lstrip("/")
             if entry["kind"] == "file":
                 paths += [path] if words in path.lower() else []
             elif entry["name"].lower() not in SKIP_DIRS | INSTALLED:
                 folders.append(path)
-    return {"paths": paths[:MOST_FOUND], "more": bool(folders) or len(paths) > MOST_FOUND}
+    return {"paths": paths[:MOST_FOUND], "more": more or bool(folders) or len(paths) > MOST_FOUND}
 
 
 def text_of(root_path: str, rel: str) -> dict:

@@ -138,6 +138,9 @@ export function between(before: string, after: string): { from: number; before: 
   while (from < least && before[from] === after[from]) from++
   let end = 0
   while (end < least - from && before.at(-1 - end) === after.at(-1 - end)) end++
+  // (never between the two parts of one character: an emoji)
+  if (/[\uD800-\uDBFF]/.test(before.charAt(from - 1))) from--
+  if (/[\uDC00-\uDFFF]/.test(before.charAt(before.length - end))) end--
   if (!`${before.slice(0, from)}${before.slice(before.length - end)}`.trim()) return null
   return { from, before: before.length - end, after: after.length - end }
 }

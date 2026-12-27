@@ -166,3 +166,23 @@ def test_a_search_by_name_ends_and_says_there_may_be_more(tmp_path, monkeypatch)
     }
     monkeypatch.setattr(project_files, "FIND_SECONDS", 0)
     assert project_files.find(str(tmp_path), "f") == {"paths": [], "more": True}
+
+
+def test_a_search_says_there_may_be_more_where_a_folder_was_not_looked_at_whole(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(project_files, "MOST_LISTED", 3)
+    for n in range(3):
+        (tmp_path / f"f{n}.txt").write_text("x")
+    assert project_files.find(str(tmp_path), "f0") == {"paths": ["f0.txt"], "more": False}
+    (tmp_path / "f3.txt").write_text("x")
+    assert project_files.find(str(tmp_path), "nothing") == {"paths": [], "more": True}
+
+
+def test_the_places_never_opened_are_reckoned_once_a_search(tmp_path, monkeypatch):
+    for name in ("one", "two", "three"):
+        (tmp_path / name).mkdir()
+    asked, places = [], project_files._inside
+    monkeypatch.setattr(project_files, "_inside", lambda root: asked.append(root) or places(root))
+    project_files.find(str(tmp_path), "f")
+    assert len(asked) == 1

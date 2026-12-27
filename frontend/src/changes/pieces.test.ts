@@ -52,3 +52,10 @@ test('what differs of a line, marked in its HTML with no tag crossed and an enti
   expect(withMark('<i>if</i> a &lt; b', 1, 6)).toBe('<i>i<mark>f</mark></i><mark> a &lt;</mark> b')
   expect(withMark('ab', 1, 1)).toBe('ab')
 })
+
+test('what differs never cuts a character of two parts: an emoji is marked whole', () => {
+  // (these two share their first part, then their last)
+  expect(between('a 😀 b', 'a 😁 b')).toEqual({ from: 2, before: 4, after: 4 })
+  expect(between('a 😀 b', 'a 🨀 b')).toEqual({ from: 2, before: 4, after: 4 })
+  expect(withMark('a 😁 b', 2, 4)).toBe('a <mark>😁</mark> b')
+})
