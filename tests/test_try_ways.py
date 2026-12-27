@@ -3,6 +3,7 @@ the round their command starts - the same checks, the same wish. The model reads
 holds which answer may start it, and how many."""
 
 import json
+from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -10,14 +11,26 @@ from sqlalchemy import select
 
 from app.agent import chat_candidates
 from app.agent.words import PLAN_GO
-from app.db.models import Conversation, Role, Run
+from app.db.models import Conversation, Message, Role, Run
 from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
 from tests.conftest import Gate, set_settings
 from tests.test_agree_first import PLAN, said_by
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
-from tests.test_chat_candidates import OWN, back, cards, coder, lead_saw, opened, said, send
+from tests.test_candidates_kept import keeps, short
+from tests.test_chat_candidates import (
+    OWN,
+    back,
+    cards,
+    coder,
+    lead_saw,
+    opened,
+    said,
+    send,
+    spawns,
+)
 from tests.test_chat_candidates import chat as in_git
 from tests.test_chat_flow import text
+from tests.test_learned import memory
 from tests.test_outlive_scenarios import until_true
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_session_resume import (
@@ -28,6 +41,7 @@ from tests.test_session_resume import (
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_spec_and_plan import SAID, WAYS, switch
 from tests.test_take_in_scenarios import needs_git
+from tests.test_wake_scenarios import settled
 
 
 def ways(kind="candidates", count=None, id="w"):
@@ -76,6 +90,102 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     assert any(line.startswith("KOLONİ's order of the 2 candidates") for line in lines), lines
     assert all(card.taken["measured"] for card in cards(client, cid).values())
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))  # (an evolve's too)
+
+
+def in_a_woken_answer(make_client, wait_run, project_dir, lead, *sizes, **settings):
+    """A list of jobs: the message's answer opens a Coder, whose report wakes the answer that goes
+    on with `lead` - try_ways, then Coders writing `sizes`, by turns Coder and Coder 2, each
+    reported in turn. (The chat's client, the model, the chat.)"""
+    first, gates = Gate(), [Gate() for _ in sizes]
+    pairs = [coder(size, gate) for size, gate in zip(sizes, gates, strict=True)]
+    client, model = make_client(
+        {
+            "Lead": [opened(1), text("the first job is at work"), *lead],
+            "Coder": [first.step(text("the first is done")), *sum(pairs[::2], [])],
+            "Coder 2": sum(pairs[1::2], []),
+        }
+    )
+    cid = in_git(client, project_dir)
+    set_settings(client, **settings)
+    wait_run(client, cid, say(client, cid, "do these; try several ways where it helps"), 30)
+    for at, gate in enumerate([first, *gates], 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    return client, model, cid
+
+
+@needs_git
+def test_in_an_answer_a_report_woke_the_whole_round_is_the_same(make_client, wait_run, project_dir):
+    client, model, cid = in_a_woken_answer(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            *[step(ways("candidates", 2)), opened(2), text("at work"), text("one back")],
+            *[keeps(), step(ways("candidates", 2, "w2")), text("kept, and no other after all")],
+        ],
+        *(5, 30),
+    )
+    snap = settled(client, cid, 30)
+    ((status, result), (again, _)) = said_by(snap, "try_ways")
+    assert (status, again) == ("succeeded", "succeeded") and "with spawn_agent" in result, result
+    lines = said(client, cid)
+    assert lines.count("Candidates started by the Orchestrator.") == 2, lines
+    assert sum(line.startswith("KOLONİ's order of the 2 candidates") for line in lines) == 1, lines
+    # The answer the first report woke is told of the round, as its own turns are.
+    assert "candidates are at work" in str(model.calls_of["Lead"][5]), lines
+    # What was kept has KOLONİ's own record of the ways under it.
+    pid = client.get("/api/projects").json()[0]["id"]
+    (note,) = memory(client, pid)["journal"]
+    assert short(note["ways"]) == [(1, 1, "Coder 2", 30), (1, 2, "Coder", 5)]
+    # The round it started and opened none of is said so, and is over.
+    until_true(lambda: said(client, cid)[-1] == chat_candidates.NOT_OPENED)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner))
+
+
+@needs_git
+def test_a_round_of_one_that_is_done_makes_way_for_the_next_jobs(
+    make_client, wait_run, project_dir
+):
+    """One candidate alone has no order, and its round stays open for another: the next job's is a
+    round of its own, not "wait for its report"."""
+    client, _model, cid = in_a_woken_answer(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            *[step(ways("candidates", 2)), opened(1), text("one at work")],
+            *[step(ways("candidates", 2, "w2")), opened(2), text("two at work")],
+            *[text("one back"), text("done")],
+        ],
+        *(5, 12, 40),
+    )
+    _first, (status, result) = said_by(settled(client, cid, 30), "try_ways")
+    assert status == "succeeded" and result.startswith("Candidates started: "), result
+    order = [line for line in said(client, cid) if line.startswith("KOLONİ's order of")]
+    assert len(order) == 1 and "order of the 2 candidates" in order[0], order
+
+
+@needs_git
+def test_an_evolve_an_answer_a_report_woke_started_has_its_next_round(
+    make_client, wait_run, project_dir
+):
+    client, _model, cid = in_a_woken_answer(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            *[step(ways("evolve", 2)), opened(2), text("round 1 at work"), text("one back")],
+            *[step(*spawns(2, 2, round_why="12 is far from 80")), text("round 2 at work")],
+            *[text("one back"), text("done")],
+        ],
+        *(5, 12, 40, 20),
+        evolve_rounds=2,
+    )
+    lines = said(client, cid)
+    assert "Evolve: round 2 of 2 opened by the Orchestrator - 12 is far from 80." in lines, lines
+    assert "Evolve round 2 of 2 (/evolve): best 40 (target 80)" in "\n".join(lines), lines
+    assert not chat_candidates._wishes(client.app.state.runner)
 
 
 @needs_git
@@ -165,15 +275,20 @@ def test_only_the_orchestrator_in_a_project_has_it(make_client, wait_run, projec
     ("turn", "its"),
     [
         ({"by_user": True}, True),
-        ({"by_user": True, "woken": True}, False),
+        ({"by_user": True, "woken": True}, True),  # (Send now: the user wrote into it)
         ({"by_user": True, "task_id": "t"}, False),
         ({"by_user": True, "plan_turn": True}, False),
         ({"users_click": True}, False),  # (Change and redo's: no plan's work)
+        ({"users_click": True, "said": PLAN_GO}, True),
+        ({"by_user": True, "unattended": True}, False),
         ({"woken": True}, False),
+        ({}, False),
     ],
     ids=lambda one: " ".join(one) if isinstance(one, dict) else "",
 )
-def test_no_answer_but_the_messages_own_starts_it(make_client, project_dir, turn, its):
+@pytest.mark.parametrize("then", [0, 1, 2], ids=lambda n: f"{n} wakes on")
+def test_only_what_goes_back_to_the_users_word_starts_it(make_client, project_dir, turn, its, then):
+    """The turn itself, and the answers its agents' reports wake, one after another."""
     client, _model = make_client([])
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -181,8 +296,18 @@ def test_no_answer_but_the_messages_own_starts_it(make_client, project_dir, turn
         run_id="r", root="/p", depth=0, answering=False, discussion=False, tools=["spawn_agent"]
     )
     with client.app.state.session_factory() as session:
-        session.add(Run(id="r", conversation_id=cid, status="completed", **turn))
+        ids = ["r", "r1", "r2"][: then + 1]
+        run = {key: value for key, value in turn.items() if key != "said"}
+        session.add(Run(id="r", conversation_id=cid, status="completed", **run))
+        session.flush()
+        words = {"conversation_id": cid, "run_id": "r", "role": "user"}
+        session.add(Message(**words, content=turn.get("said", "go")))
+        for by, one in pairwise(ids):
+            session.add(
+                Run(id=one, conversation_id=cid, status="completed", woken=True, woken_by=by)
+            )
         session.commit()
+        ctx.run_id = ids[-1]
         assert client.app.state.runner._ways_open(session, ctx) is its
 
 

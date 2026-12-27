@@ -245,7 +245,7 @@ class Wish:
     over: set[str] = field(default_factory=set)  # (its turns ended before it was deciding)
     keeps: bool = False  # (its Orchestrator has `remember`: `KEEP`)
     ways: list[dict] = field(default_factory=list)  # (each round's, as measured: `_ways`)
-    heads: set[str] = field(default_factory=set)  # (its messages' turns, once it has an order)
+    heads: set[str] = field(default_factory=set)  # (the turns that began it, once it has an order)
     about: str | None = None  # (the subject of the sentence kept of it: `tried`)
 
 
@@ -306,13 +306,14 @@ def of_agent(runner: "AgentRunner", agent_id: str) -> Wish | None:
 def begins(runner: "AgentRunner", session, run) -> bool:
     """A turn starts: whether it is one of an open wish - its message's (its rounds and target fixed
     now, from Settings and the project's measure command), or an answer its candidates' reports
-    woke (`chain_of`: the message's turn first)."""
+    woke (`chain_of`: its try_ways may stand in a woken answer too)."""
     from app.agent.chain import chain_of  # (the chain imports the agent's modules)
 
     wishes = _wishes(runner)
     wish = wishes.get(run.id)
     if wish is None and run.woken:
-        wish = wishes.get(chain_of(session, run.id)[0])
+        chain = chain_of(session, run.id)
+        wish = next((wishes[one] for one in chain if one in wishes), None)
     if wish is None:
         return False
     if not wish.runs:
@@ -692,7 +693,7 @@ def tried(
     wish = _ordered(runner).get(ctx.cid)
     if wish is None or ctx.depth or kind != "tried" or wish.about not in (None, about):
         return []
-    if ctx.run_id not in wish.runs and chain_of(session, ctx.run_id)[0] not in wish.heads:
+    if ctx.run_id not in wish.runs and wish.heads.isdisjoint(chain_of(session, ctx.run_id)):
         return []
     wish.about = about
     return list(wish.ways)

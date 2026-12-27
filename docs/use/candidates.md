@@ -54,8 +54,8 @@ start another in that answer.
   asked: a model may misread you. **Stop** on a candidate's card ends that one.
 - **Evolve without a measure command has one round.** The chat says so as it starts. The Orchestrator may propose a command to you in words. Only you set it, on
   the Project page.
-- **Only an answer to a message of yours starts it**, or the work of a plan you approved. An answer an agent's report started, a
-  sub-agent and a To-do task's work do not.
+- **Only the work on a message of yours starts it**, or the work of a plan you approved, also in the answers its agents' reports
+  start: the third job of a long list can have its own candidates. A sub-agent and a To-do task's work do not.
 - **With Plan first on**, words start nothing before you approve the plan. For several plans, write `/candidates`
   ([below](#with-plan-first-on-the-candidates-write-plans)).
 

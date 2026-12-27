@@ -46,7 +46,8 @@ PLAN_READS = asks_open.WHILE_ASKED | {
     *("agree_first", "update_plan"),
 }
 GIT_READS = frozenset({"status", "log", "pr_comments"})
-# agree_first or try_ways in an answer that is none to a message of the user's.
+# agree_first in an answer that is none to a message of the user's, or try_ways in one that does not
+# go back to one (`ChatRowsMixin._ways_open`).
 NOT_ASKED = (
     "{tool} is not for this answer: it is for the user's own message, and they wrote none now. Go "
     "on without it."
@@ -98,8 +99,8 @@ class PlanningMixin:
 
     def _by_words(self: "AgentRunner", session, ctx: Ctx) -> bool:
         """Whether agree_first and try_ways, and when to call them, are told in this answer: the
-        Orchestrator's in a project, but in a plan turn or a To-do task's work. In one the user did
-        not write for too, where the calls refuse (`NOT_ASKED`): what a chat's Orchestrator is
+        Orchestrator's in a project, but in a plan turn or a To-do task's work. In one that is
+        not theirs too, where the call refuses (`NOT_ASKED`): what a chat's Orchestrator is
         sent first stays the same from answer to answer (the prompt cache)."""
         run = session.get_one(Run, ctx.run_id)
         return bool(ctx.root and self._at_work_open(ctx) and not (run.task_id or run.plan_turn))
