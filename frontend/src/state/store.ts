@@ -246,8 +246,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   everywhere: Board | null
   everywhereMisses: number
   loadBoard(source?: 'background'): Promise<void>
-  /** What is known of what is left of a provider's plan; `afresh` has it read now: Codex is asked, which starts it, or Claude Code runs one short turn. Throws ApiError. */
-  limits(providerId: string, afresh: boolean): Promise<Limits>
+  /** What is known of what is left of a provider's plan; `afresh` has it read now: its CLI is asked, no model is called - but, with `shortRun`, for a Claude Code that does not answer that: one short request. Throws ApiError. */
+  limits(providerId: string, afresh: boolean, shortRun?: boolean): Promise<Limits>
   /** The status line command the user adds to their Claude Code settings to keep its reading fresh. Throws ApiError. */
   claudeSetup(): Promise<ClaudeSessionSetup>
   /** For every role, what its agent would run on now in this conversation (null: in a new one); `levels`: with the levels each model takes, which asks the providers. Throws ApiError. */
@@ -1076,9 +1076,9 @@ export const useApp = create<AppStore>()((set, get) => {
       }
     },
 
-    limits: (providerId, afresh) =>
+    limits: (providerId, afresh, shortRun) =>
       afresh
-        ? api.post<Limits>(`/providers/${providerId}/limits/check`)
+        ? api.post<Limits>(`/providers/${providerId}/limits/check${shortRun ? '?short_run=true' : ''}`)
         : api.get<Limits>(`/providers/${providerId}/limits`),
     claudeSetup: () => api.post<ClaudeSessionSetup>('/limits/claude-session/setup'),
     roleModels: (conversationId, levels) => {

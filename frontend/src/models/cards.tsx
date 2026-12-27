@@ -181,7 +181,6 @@ function creditsAside(limits: Limits | null): string | null {
 function unknownOf(limits: Limits | null): string {
   const why = limits?.unknown
   if (!why) return 'plan use not known'
-  if (why.startsWith('not run yet')) return 'Known after its first run here'
   const short = why.split(':')[0]
   return short[0].toUpperCase() + short.slice(1)
 }

@@ -173,7 +173,7 @@ test('a picker shows a provider switched off and does not let it be picked', () 
   expect(screen.getByRole('option', { name: 'Fast' })).toBeEnabled()
 })
 
-test('a CLI switched off offers no “Read now”: Claude Code’s would be a model turn', async () => {
+test('a CLI switched off offers no “Read now”', async () => {
   const onLimits = vi
     .fn()
     .mockResolvedValue({ unknown: 'not read yet', read_at: null, source: null, plan: null, windows: [], credits: null })

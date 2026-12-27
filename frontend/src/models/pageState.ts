@@ -153,8 +153,8 @@ export function useAvailability(
   }
 }
 
-/** What each CLI last said of its plan, and when a plan key's quota was last seen used up: read as it is, nothing is
- *  started. `readNow`: read afresh, only on the user's own click. */
+/** What each CLI last said of its plan, and when a plan key's quota was last seen used up: read as it is.
+ *  `readNow`: read afresh, only on the user's own click. */
 export function useLimits(providers: Provider[], onLimits: Props['onLimits']) {
   const [limits, setLimits] = useState<Record<string, Limits | null>>({})
   const clis = providers
@@ -174,7 +174,7 @@ export function useLimits(providers: Provider[], onLimits: Props['onLimits']) {
   }, [clis, onLimits])
   const readNow = async (id: string) => {
     try {
-      const told = await onLimits!(id, true)
+      const told = await onLimits!(id, true, true)
       setLimits(was => ({ ...was, [id]: told }))
     } catch (err) {
       // The last reading stays, with why this one failed beside it.

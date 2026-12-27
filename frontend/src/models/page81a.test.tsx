@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { expect, test, vi } from 'vitest'
 import type { CatalogueUpdate, Limits, ModelFacts, Provider, Tiers, Usage } from '../api/types'
+import { NO_LIMITS } from '../usage/limitsText'
 import { readingOf } from './cards'
 import { ModelsPage } from './ModelsPage'
 import { ProviderFrame } from './ProviderFrame'
@@ -99,8 +100,9 @@ test('a gauge says only what is known: what is left of a plan’s narrowest wind
   expect(readingOf(claude, {}).value).toBe('…')
   // Why it is not known, in short (slice 81a-2).
   const unknown = (why: string): Limits => ({ ...limits([]), unknown: why })
-  const notRun = unknown('not run yet: Claude Code says its limits in its runs, and none has said them yet')
-  expect(readingOf(claude, { limits: notRun }).label).toBe('Known after its first run here')
+  expect(readingOf(claude, { limits: unknown(NO_LIMITS) }).label).toBe(
+    'This account has no plan limits, as with an API key',
+  )
   expect(readingOf(codex, { limits: unknown('not read yet') }).label).toBe('Not read yet')
   // A reading that failed just now: the last one kept, and why under it; with none kept, why alone.
   expect(readingOf(codex, { limits: { ...limits([window_(300, 18)]), failed: 'Codex did not answer' } })).toMatchObject(
@@ -325,7 +327,7 @@ test('Codex’s card reads its plan afresh on its own button, as the Usage page�
   )
   await userEvent.click(read)
   await waitFor(() => expect(jar()).toHaveAccessibleName(/82% left of 5 hours/))
-  expect(onLimits.mock.calls.filter(([, afresh]) => afresh)).toEqual([['cx', true]])
+  expect(onLimits.mock.calls.filter(([, afresh]) => afresh)).toEqual([['cx', true, true]])
   // Reading it is not opening it.
   expect(screen.getByRole('complementary')).toHaveAccessibleName('Add a provider')
   // A read that fails keeps the last one, and says why.
@@ -352,11 +354,11 @@ test('each card is busy on its own: one Read now ending leaves another’s going
   pending.cc(limits([window_(300, 18)]))
   await waitFor(() => expect(claudeRead).toBeEnabled())
   expect(codexRead).toBeDisabled()
-  // A second click while it reads starts nothing: Claude Code's would be a second paid turn.
+  // A second click while it reads starts nothing.
   fireEvent.click(codexRead)
   expect(onLimits.mock.calls.filter(([, afresh]) => afresh)).toEqual([
-    ['cx', true],
-    ['cc', true],
+    ['cx', true, true],
+    ['cc', true, true],
   ])
   pending.cx(limits([window_(300, 18)]))
   await waitFor(() => expect(codexRead).toBeEnabled())

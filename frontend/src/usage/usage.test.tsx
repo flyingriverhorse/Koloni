@@ -314,7 +314,7 @@ test('a plan has a jar where it can be read, and the budget - KOLONİ’s - only
   }
   const onLimits = vi
     .fn()
-    .mockResolvedValue({ unknown: 'not run yet', read_at: null, source: null, plan: null, windows: [], credits: null })
+    .mockResolvedValue({ unknown: 'not read yet', read_at: null, source: null, plan: null, windows: [], credits: null })
   const budget = {
     budget: 12,
     currency: 'USD',

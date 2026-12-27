@@ -194,17 +194,18 @@ writeFileSync(path.join(E2E_ROOT, 'local-server.json'), JSON.stringify({ executa
 // (its first commit by KOLONİ): an empty global config of the run's own, and no system one.
 writeFileSync(path.join(E2E_ROOT, 'gitconfig'), '')
 
-// The guide's pictures (KOLONI_SHOTS): `claude` and `codex` on PATH are stand-ins too, so that a provider on a CLI's own
-// command names no folder of this machine, and no real CLI is ever asked. (Codex's has no plan: its models and its limits.)
+// `claude` on PATH is the stand-in too: a provider on the CLI's own command is asked what is left of its plan as a page
+// shows it, and no real CLI ever is. For the guide's pictures (KOLONI_SHOTS) `codex` as well, so that it names no folder of
+// this machine. (Codex's has no plan: its models and its limits.)
 const clis = path.join(E2E_ROOT, 'clis')
+mkdirSync(clis)
+if (process.platform === 'win32') writeFileSync(path.join(clis, 'claude.cmd'), `@"${python}" "${fake}" %*\r\n`)
+else writeFileSync(path.join(clis, 'claude'), `#!/bin/sh\nexec "${python}" "${fake}" "$@"\n`, { mode: 0o755 })
 if (process.env.KOLONI_SHOTS) {
-  mkdirSync(clis)
   const codex = path.join(REPO_ROOT, 'tests', 'fake_codex_app_server.py')
   if (process.platform === 'win32') {
-    writeFileSync(path.join(clis, 'claude.cmd'), `@"${python}" "${fake}" %*\r\n`)
     writeFileSync(path.join(clis, 'codex.cmd'), `@set "FAKE_CLI_PLAN="\r\n@"${python}" "${codex}" %*\r\n`)
   } else {
-    writeFileSync(path.join(clis, 'claude'), `#!/bin/sh\nexec "${python}" "${fake}" "$@"\n`, { mode: 0o755 })
     writeFileSync(path.join(clis, 'codex'), `#!/bin/sh\nunset FAKE_CLI_PLAN\nexec "${python}" "${codex}" "$@"\n`, {
       mode: 0o755,
     })
@@ -220,9 +221,7 @@ const server = spawn(python, ['-m', 'app.main'], {
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PYTHONPATH')),
     // The venv's Python first on PATH: a spec's own `python check.py` runs it, not whatever the shell found first
     // (Windows' Store stand-in exits 9009).
-    [PATH_KEY]: [path.dirname(python), ...(process.env.KOLONI_SHOTS ? [clis] : []), process.env[PATH_KEY] ?? ''].join(
-      path.delimiter,
-    ),
+    [PATH_KEY]: [path.dirname(python), clis, process.env[PATH_KEY] ?? ''].join(path.delimiter),
     GIT_CONFIG_GLOBAL: path.join(E2E_ROOT, 'gitconfig'),
     GIT_CONFIG_NOSYSTEM: '1',
     KOLONI_PORT: String(APP_PORT),

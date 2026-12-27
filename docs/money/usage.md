@@ -102,9 +102,13 @@ each CLI last reported: of its windows, the one with the least left. At 20% or l
 for each plan in words, when it fills again, how old the reading is, and **Open Usage**. When the monthly budget is near its
 end it is there too, with **Open the budget**. A plan that was never read is not there. At 10% left KOLONİ tells you.
 
-- **Check now**, above the jars on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
-  takes a request on your plan.
-- **Read now** on a provider's frame on the Models page reads that one. For Claude Code that is one short request.
+- **By itself**: while a page shows them, KOLONİ asks Claude Code, agy and Copilot again, at most every ten minutes. No
+  model is called and it costs nothing of your plan. Codex is asked only when you press.
+- **Check now**, above the jars on Usage, asks all four now, without calling a model either.
+- **Read now** on a provider's frame on the Models page reads that one.
+- **An older Claude Code that cannot say it that way** is read from its own runs here and your own sessions. Only your
+  **Read now** then takes one short request on your plan, and the reading says it came from a short run.
+- **An account with no plan limits**, such as Claude Code signed in with an API key, says so.
 - **Where a subscription steps down a tier**, its jar has a line. With the honey under it the jar says "Picks go one tier
   lower" ([Limits](../models/limits.md)).
 - **A used-up plan that your account's credits carry on** says "on credits", and how many are left. What runs then spends

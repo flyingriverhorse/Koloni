@@ -166,7 +166,7 @@ test('their frames and Usage’s Check now read them afresh: neither costs a tur
   await userEvent.click(await screen.findByRole('button', { name: 'Read agy’s plan now' }))
   await userEvent.click(screen.getByRole('button', { name: 'Read Copilot’s plan now' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /^Limits of Copilot: 10% left/ })).toBeInTheDocument())
-  expect(screen.queryByText('one short request')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Read agy’s plan now' })).not.toHaveAccessibleDescription()
   unmount()
   onLimits.mockClear()
   render(page([agy, copilot], onLimits))

@@ -6,7 +6,7 @@ import type { Limits, Provider } from '../api/types'
 import { readingOf } from './cards'
 import { ModelsPage } from './ModelsPage'
 
-// Slice 87: Claude Code's reading says where it came from, its card reads it now in one short turn, and its
+// Slice 87: Claude Code's reading says where it came from, its card reads it now, and its
 // window says how to keep it fresh from the user's own Claude Code sessions.
 
 const claude: Provider = {
@@ -68,7 +68,7 @@ test('a reading says where Claude Code said it after how long ago it was read', 
   })
 })
 
-test('Claude Code’s frame reads its plan now in one short turn, says so while it reads, and a failure keeps the last reading', async () => {
+test('Claude Code’s frame reads its plan now, says so while it reads, and a failure keeps the last reading', async () => {
   let answer: (told: Limits) => void = () => {}
   let fails = false
   const onLimits = vi.fn((_id: string, afresh: boolean) => {
@@ -80,13 +80,12 @@ test('Claude Code’s frame reads its plan now in one short turn, says so while 
   const jar = await screen.findByRole('button', { name: /^Limits of Claude Code: 17%/ })
   const card = screen.getByRole('region', { name: 'Claude Code' })
   const read = screen.getByRole('button', { name: 'Read Claude Code’s plan now' })
-  // What it costs is said beside it, in words.
-  expect(read).toHaveAccessibleDescription('one short request')
-  expect(screen.getByText('one short request')).toBeVisible()
+  // What it can cost, where Claude Code is too old to say it for nothing, is on the button.
+  expect(read).toHaveAccessibleDescription(/^An older Claude Code .* takes one short request on your plan$/)
   await userEvent.click(read)
   expect(read).toBeDisabled()
   expect(read).toHaveTextContent('Reading…')
-  expect(onLimits).toHaveBeenLastCalledWith('cc', true)
+  expect(onLimits).toHaveBeenLastCalledWith('cc', true, true)
   answer(week(93, 'a short run to read it'))
   // How old it is beside it: an old reading does not pass for now's.
   await waitFor(() => expect(card).toHaveTextContent('Subscription, default, read 2 h ago'))
@@ -121,7 +120,7 @@ test('the Claude Code settings say how its own sessions keep the reading fresh: 
   expect(await within(part).findByRole('button', { name: 'Copy the status line setting' })).toHaveTextContent('Copied')
 })
 
-test('a Claude Code that is not installed has no Read now: nothing is there to run its turn (B-61)', async () => {
+test('a Claude Code that is not installed has no Read now: nothing is there to ask (B-61)', async () => {
   const onAvailability = vi.fn().mockResolvedValue({ installed: false, signed_in: null, models: [] })
   render(
     <ModelsPage

@@ -45,7 +45,7 @@ for (const theme of ['light', 'dark'] as const)
     await jar('Usage89 Codex').click()
     await expect(reading).toContainText('Not read yet. Check now asks it.')
     await jar('Usage89 Claude').click()
-    await expect(reading).toContainText('Not known: not run yet')
+    await expect(reading).toContainText(/Not read yet|Not known: Claude Code would not say/)
     await limits.getByRole('button', { name: 'Check now' }).click()
     await expect(limits.getByRole('button', { name: 'Check now' })).toBeEnabled()
     // agy's /quota from its stand-in: the window, its use, when it resets, and the time of day it was read.

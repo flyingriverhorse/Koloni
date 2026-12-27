@@ -7,7 +7,7 @@ sends no telemetry. It listens on `127.0.0.1` only. In Docker that holds only wh
 ## What leaves your machine
 
 Each of these happens when you set it up, ask for it, or an agent does it as part of its work. Some of the downloads
-further down also start by themselves: the model catalogue, and what is left of an agy or Copilot plan.
+further down also start by themselves: the model catalogue, and what is left of a Claude Code, agy or Copilot plan.
 
 | What leaves | To whom | When |
 |---|---|---|
@@ -33,7 +33,7 @@ further down also start by themselves: the model catalogue, and what is left of 
 | The check of an MCP package: its name | npm or PyPI, and osv.dev for known malware | You ask for it |
 | **Research my models**: the names of your models | Your SearXNG if you set one, DuckDuckGo, or the search of the CLI whose plan pays; then the pages found, and what they say to that CLI | You press it |
 | Knowledge: pages, research searches, a repository | The sites, GitHub | You press **Learn** |
-| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
+| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. Claude Code, agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
 
 **Your voice stays here.** What you say is written down on this computer, and answers are read aloud on it. No sound goes
 to a speech service, and KOLONİ keeps none. The written words are a message like any other: they go to the model

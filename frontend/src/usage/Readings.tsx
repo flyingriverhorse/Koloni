@@ -15,6 +15,7 @@ import {
   darkWords,
   limitName,
   NEAR_AT,
+  NO_LIMITS,
   NONE_ON_PLAN,
   onCredits,
   readAgo,
@@ -72,9 +73,13 @@ function LimitBar({ plan, level: { w, left }, at }: { plan: Plan; level: Plan['l
   )
 }
 
+/** What llm/limits.py says of a plan nobody asked for yet. */
+const NOT_READ = 'not read yet'
+
 /** When a plan was read and from where; and why it could not be just now, the last good reading kept. */
 function readWords(limits: Limits): string {
-  if (limits.unknown === 'not read yet') return 'Not read yet. Check now asks it.'
+  if (limits.unknown === NOT_READ) return 'Not read yet. Check now asks it.'
+  if (limits.unknown === NO_LIMITS) return capital(NO_LIMITS)
   if (limits.unknown) return `Not known: ${limits.unknown}`
   const last = limits.read_at
     ? `${readAgo(limits.read_at)} (${asOf(limits.read_at)})${limits.source ? `, from ${limits.source}` : ''}`
@@ -91,10 +96,11 @@ function creditsWords(limits: Limits): string | null {
   return limits.credits?.balance ? `Credits: ${balance(limits.credits.balance)}.` : null
 }
 
-/** What a plan's limits mean: those it has none of, its credits, its line, and why Claude Code is not asked here. */
+/** What a plan's limits mean: those it has none of, its credits, its line, and what else reads a Claude Code that did not say. */
 function PlanNotes({ plan: { provider, told, step, past } }: { plan: Plan }) {
   const limits = typeof told === 'object' ? told : null
   const credits = limits && creditsWords(limits)
+  const unsaid = limits?.failed || (limits?.unknown && ![NOT_READ, NO_LIMITS].includes(limits.unknown))
   return (
     <>
       {limits?.windows
@@ -112,10 +118,10 @@ function PlanNotes({ plan: { provider, told, step, past } }: { plan: Plan }) {
             : `Under ${100 - step}% left, at the line, a model picked by tier on this plan is one tier lower.`}
         </p>
       )}
-      {provider.kind === 'claude_cli' && (
+      {provider.kind === 'claude_cli' && unsaid && (
         <p className="usage-note">
-          Check now does not ask Claude Code, because that takes a request on your plan. Read now on its Models card
-          does.
+          Read now on its Models card can still read it: with an older Claude Code that takes one short request on your
+          plan.
         </p>
       )}
     </>
@@ -162,7 +168,7 @@ export function PlanReading({
       ))}
       <PlanNotes plan={plan} />
       <div className="usage-acts">
-        {provider.kind !== 'claude_cli' && onCheck && (
+        {onCheck && (
           <button type="button" className="btn btn-primary btn-small" disabled={checking} onClick={onCheck}>
             {checking ? 'Checking…' : 'Check now'}
           </button>
@@ -418,11 +424,11 @@ export function HowReading() {
       <div className="usage-note">
         What is left of a plan is what its CLI last said, for the account it is signed in to on this machine.{' '}
         <Hint doc={GUIDE.planMeters}>
-          The page shows the last reading; agy and Copilot are read again in the background once it is over 10 minutes
-          old. “Check now” asks Codex, agy and Copilot again, without calling a model. Claude Code is not asked here:
-          its limits are read from its own runs and your own Claude Code sessions, or in one short request by Read now
-          on its Models card. Each last reading is kept with its time, also after KOLONİ restarts. An API says its rate
-          limits in each answer (kept until KOLONİ restarts); “Check now” asks DeepSeek its balance.
+          The page shows the last reading; Claude Code, agy and Copilot are read again in the background once it is over
+          10 minutes old. “Check now” asks all of them and Codex again, without calling a model. Claude Code’s limits
+          are also read from its own runs and your own Claude Code sessions. Each last reading is kept with its time,
+          also after KOLONİ restarts. An API says its rate limits in each answer (kept until KOLONİ restarts); “Check
+          now” asks DeepSeek its balance.
         </Hint>
       </div>
     </>

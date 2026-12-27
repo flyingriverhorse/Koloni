@@ -35,7 +35,7 @@ async function threePlans(page: Page) {
       models: [],
     },
     limits: {
-      unknown: used === null ? 'not run yet' : null,
+      unknown: used === null ? 'not read yet' : null,
       read_at: new Date().toISOString(),
       source: null,
       plan: null,

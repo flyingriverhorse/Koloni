@@ -10,8 +10,8 @@ What KOLONİ supports for each CLI, and which versions it was measured with. To 
 | GitHub Copilot CLI | `copilot` | Native, session | 1.0.129 |
 | agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | session, Native (reads, where it was saved so) | 1.3.3, 1.4.7, 1.4.8 |
 
-On a model server of your own, a new one starts as a session. KOLONİ reads the plan of all four; for Claude Code that
-takes one short request.
+On a model server of your own, a new one starts as a session. KOLONİ reads the plan of all four without calling a
+model; only an older Claude Code may take one short request.
 
 ## Who decides on a Native CLI's steps
 
@@ -47,6 +47,7 @@ was not measured with KOLONİ. If not, it runs with KOLONİ's tools and the CLI'
     - Codex 0.172.0: what it asks KOLONİ before, its own sub-agents switched off, **Send now**. Codex 0.179.0: its own
       review, and no sandbox at Full access.
     - Claude Code 2.1.332: **Send now**. Claude Code 2.1.353: its auto mode beside KOLONİ's hook.
+      Claude Code 2.1.358: what is left of its plan, asked without a request (Windows).
     - agy 1.5.18: no auto mode. agy 1.6.2: its auto mode beside KOLONİ's hook, one short session, and a level
       given apart from the model's name. agy 1.6.2 and 1.6.4 (26 December 2026): going on in a conversation of before,
       a word sent while it works, and the hooks for both. All on Windows. An agy older than 1.6.2 run **Native** reads your **Send now** in one more run, and its sub-agents take no message
