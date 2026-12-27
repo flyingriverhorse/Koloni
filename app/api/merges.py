@@ -12,7 +12,8 @@ from app import git
 from app.agent import as_shown, not_as_seen
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Compare, Merge, Run
-from app.shapes.schemas import DiscardAllIn, DiscardedAllOut, MergeChoices, MergeOut
+from app.shapes.schemas import MergeChoices, MergeOut
+from app.shapes.schemas_git import DiscardAllIn, DiscardedAllOut
 from app.shapes.serialize import merge_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own

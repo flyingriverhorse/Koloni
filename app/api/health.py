@@ -17,10 +17,10 @@ from app.db.models import Agent, Conversation, Merge, Run
 from app.executors.host import shell_name, store_pwsh_note
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, safe_url
 from app.llm.providers import NotListed, allowed, list_providers
-from app.shapes.schemas import (
+from app.shapes.schemas import HealthOut
+from app.shapes.schemas_settings import (
     BackupsDeletedOut,
     DeleteBackupsIn,
-    HealthOut,
     KeptCopyOut,
     StorageOut,
 )
