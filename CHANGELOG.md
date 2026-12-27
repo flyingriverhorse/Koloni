@@ -37,6 +37,10 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
+- **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
+- **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](docs/automation/todo.md#working-through-to-do)).
+- **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
 - **Chat**: **Send now** goes into the work of a plan you approved, as it goes into any answer: "that is wrong, fix it" is read at the next step, and counts as your own words. Before, it waited until the work was over, and with **Plan first** on it became a new plan that fixed nothing. The plan's own text is still nobody's word for a push, a role or a preference ([docs](docs/use/talk-while-agents-work.md#send-now-and-after-this-turn)).

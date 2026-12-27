@@ -251,6 +251,7 @@ def test_every_tool_off_the_allow_list_is_refused_for_every_agent_of_such_a_turn
         "view_image",
         "ask_user",
         "read_notes",
+        "read_backlog",
         "recall",
         "lookup",  # (a knowledge's pages, read: k-uzman-kutucuk, a tile since)
     )
