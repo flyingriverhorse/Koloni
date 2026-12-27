@@ -3,6 +3,7 @@ import { Sign } from '../changes/DiffView'
 import type { DiffLine } from '../changes/parseDiff'
 import { type Fold, type Piece, between, goneAt, piecesOf, placesOf, rowsOf, withMark } from '../changes/pieces'
 import { useColours } from '../changes/useColours'
+import { useApp } from '../state/store'
 
 export const manyLines = (n: number) => (n === 1 ? '1 line' : `${n} lines`)
 
@@ -19,14 +20,14 @@ interface LineProps {
   html: string | null
   from?: number
   to?: number
-  picked: boolean
+  picked?: boolean
   /** The place that changed it begins, by its number; and whether that is the one gone to. */
   place?: number
-  here: boolean
+  here?: boolean
   /** The first line a fold showed: it takes the focus (from the script only: not a tab stop). */
-  shown: boolean
-  /** Its number opens the file there. */
-  onNumber?: (line: number) => void
+  shown?: boolean
+  /** Its number opens this file at it. */
+  path?: string
 }
 
 /** One line. (Kept as it is while its own does not change: a file may have thousands, and lines are picked by dragging.) */
@@ -40,12 +41,12 @@ export const Line = memo(function Line(p: LineProps) {
       data-place={p.place}
       {...(p.shown && { 'data-focus': '', tabIndex: -1 })}
     >
-      {p.onNumber && p.now !== null ? (
+      {p.path !== undefined && p.now !== null ? (
         <button
           type="button"
           className="diff-no"
           aria-label={`Open at line ${p.now}`}
-          onClick={() => p.onNumber?.(p.now!)}
+          onClick={() => useApp.getState().openFiles(p.path, { from: p.now!, to: p.now! })}
         >
           {p.no}
         </button>
@@ -73,7 +74,7 @@ export const Line = memo(function Line(p: LineProps) {
 })
 
 /** For each changed line that has one across from it, what of it differs. */
-function differing(lines: DiffLine[]): Marked[] {
+export function differing(lines: DiffLine[]): Marked[] {
   const out: Marked[] = []
   for (const start of placesOf(lines)) {
     const { count, replaced } = goneAt(lines, start)

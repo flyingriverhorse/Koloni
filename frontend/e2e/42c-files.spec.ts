@@ -91,12 +91,11 @@ test('a change that waits opens Workspace on its file: under the project folder�
     await expect(root).toHaveAttribute('aria-expanded', 'true')
     // no section heading above it: nothing is served
     await expect(treeOf(page).getByRole('treeitem', { name: /^(Artifacts|Images|Previews)$/ })).toHaveCount(0)
-    const file = treeOf(page).getByRole('treeitem', { name: 'view39.html modified, Waits for you' })
+    const file = treeOf(page).getByRole('treeitem', { name: 'view39.html changed, Waits for you' })
     await expect(file).toHaveCount(1)
     await expect(file).toHaveAttribute('aria-selected', 'true')
     await expect(file).toHaveAttribute('title', /^\.github\/view39\.html · Waits for you · by Orchestrator · \d/)
-    await expect(file.locator('.tree-mark-warn')).toHaveText('M')
-    await expect(file.locator('.tree-wait')).toBeVisible()
+    await expect(file).toHaveText(/waits$/)
     await expect(files.getByText('1 file waits')).toBeVisible()
     // coloured as HTML; an added line said in words too
     await expect(files.locator('.changes-body .hljs-tag').first()).toBeVisible()
@@ -136,7 +135,7 @@ test('on a 1280-1366 px screen a diff goes side by side at Full width (K-42a)', 
     await workspaceButton(page).click()
     await page.getByRole('button', { name: 'Full width' }).click()
     await treeOf(page)
-      .getByRole('treeitem', { name: /^view42c\.html modified/ })
+      .getByRole('treeitem', { name: /^view42c\.html changed/ })
       .click()
     await page.getByRole('button', { name: 'Show the chat' }).click()
     // with the list and the chat beside it one column, and nothing to choose
@@ -174,7 +173,7 @@ test('the Workspace button’s number is what waits for you as the Board counts 
     await chatOf(page).getByRole('button', { name: 'details ▸' }).last().click()
     await chatOf(page).getByRole('button', { name: 'View changes' }).last().click()
     await expect(middleTabs(page).getByRole('tab', { name: 'view39.html' })).toHaveAttribute('aria-selected', 'true')
-    await expect(treeOf(page).getByRole('treeitem', { name: 'view39.html modified, Applied' })).toHaveAttribute(
+    await expect(treeOf(page).getByRole('treeitem', { name: 'view39.html changed, Applied' })).toHaveAttribute(
       'aria-selected',
       'true',
     )

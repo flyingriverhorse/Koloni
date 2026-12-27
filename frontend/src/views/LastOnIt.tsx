@@ -2,8 +2,9 @@ import { X } from '@phosphor-icons/react'
 import { titleOf } from '../agents/agentStatus'
 import type { FileHistory } from '../api/types'
 import { useApp } from '../state/store'
+import { DID } from './changeGroups'
 import { useAsked } from './reading'
-import { LETTER, clock } from './views'
+import { clock } from './views'
 
 /**
  * The last agents on a file (K-devir-4), as KOLONİ has them on record: each with the way to that agent - or, in another
@@ -51,7 +52,7 @@ export function LastOnIt({
                 {titleOf(one.agent_name || one.agent_role)} {clock(one.at)}
               </button>
               <span className="muted">
-                {LETTER[one.kind][2]}, {one.status}
+                {DID[one.kind]}, {one.status}
                 {one.conversation_id !== chat && `, in chat ${one.conversation_title}`}
               </span>
             </li>

@@ -114,6 +114,23 @@ export function marked(text: string[], changed: DiffLine[]): DiffLine[] | null {
   return out
 }
 
+/** Lines kept on each side of a place to read in passing, and the most of a file shown so. */
+const GLANCED_AROUND = 2
+const MOST_GLANCED = 60
+
+/** Each place that changed with a few lines round it - null between two places apart -, and how many such lines are left out. */
+export function glanceAt(lines: DiffLine[]): { shown: (DiffLine | null)[]; left: number } {
+  const near = new Set<number>()
+  lines.forEach((line, i) => {
+    if (isChange(line)) for (let k = i - GLANCED_AROUND; k <= i + GLANCED_AROUND; k++) near.add(k)
+  })
+  const kept = lines.flatMap((line, i) => (near.has(i) && line.kind !== 'hunk' ? [i] : []))
+  const shown = kept
+    .slice(0, MOST_GLANCED)
+    .flatMap((i, n) => (n > 0 && kept[n - 1] !== i - 1 ? [null, lines[i]] : [lines[i]]))
+  return { shown, left: Math.max(0, kept.length - MOST_GLANCED) }
+}
+
 /** What differs between a line and the one that came in its place: from where, up to where in each; null where they share nothing. */
 export function between(before: string, after: string): { from: number; before: number; after: number } | null {
   let from = 0

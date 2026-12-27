@@ -55,8 +55,10 @@ function showChat() {
 }
 
 /** The list of files, where the tab shown lets it be hidden or shown; else null. */
-const toHide = (at: string, files: FilesAt, roomy: boolean) =>
-  at !== CANVAS && files !== 'alone' && (at === SPACE || roomy) ? files : null
+const toHide = (at: string, files: FilesAt, roomy: boolean) => (at === SPACE || (at !== CANVAS && roomy) ? files : null)
+
+/** What its button does: a narrow Workspace has its list or what changed, one at a time. */
+const FILES: Record<FilesAt, string> = { none: 'Show files', beside: 'Hide files', alone: 'Show changes' }
 
 interface Props {
   at: string
@@ -211,7 +213,7 @@ function Tools(p: {
       )}
       {p.files !== null && (
         <button type="button" className="btn btn-small" onClick={() => p.onFiles(p.files === 'none')}>
-          {p.files === 'none' ? 'Show files' : 'Hide files'}
+          {FILES[p.files]}
         </button>
       )}
       {p.wide !== null && (

@@ -116,7 +116,7 @@ export function heading(change: FileChange, name: string, messages: Message[]): 
 const saidOf = (change: FileChange, words: string) =>
   [DID[change.kind], words, outside(change.path) && 'outside the project'].filter(Boolean).join(', ')
 
-/** The rows of the Changes tab, group by group in `GROUPS`' order. */
+/** The rows of Changed, group by group in `GROUPS`' order. */
 export function changeRows({ changes, git, agents, merges, messages, name, branch }: Sources): ChangeRow[] {
   const seen = new Map((git ?? []).map(c => [keyOf(c.path), c]))
   const rows: ChangeRow[] = []
@@ -161,7 +161,7 @@ function copyRows(agents: Agent[], merges: Merge[], name: (agentId: string) => s
   })
 }
 
-/** "Changes · N": with git, what git lists - as the top bar counts it; without, this chat's changes that are not closed. */
+/** "Changed N": with git, what git lists - as the top bar counts it; without, this chat's changes that are not closed. */
 export const changesCount = (rows: ChangeRow[], git: GitChange[] | null) =>
   git?.length ?? rows.filter(row => row.group !== CLOSED).length
 
@@ -199,13 +199,12 @@ export function changeTree(rows: ChangeRow[], asTree: boolean): TreeFile[] {
 }
 
 /**
- * What the Changes tab shows, in plain words: what the list is, with git or without - not what the tool is doing. `git`
+ * What Changed shows, in plain words: what the list is, with git or without - not what the tool is doing. `git`
  * undefined: not read yet. On a branch looked at, its banner says it.
  */
 export function changesSaid(
   git: { list: unknown[] | null; failed?: boolean } | undefined,
   rows: number,
-  root: string,
   branch: string | null,
 ): string {
   if (!git) return 'Looking for changes…'
@@ -213,6 +212,6 @@ export function changesSaid(
   if (rows === 0) return 'Nothing changed.'
   if (branch) return ''
   return git.list
-    ? `This chat's work, and what git sees changed in ${root} since the last commit.`
-    : "No git here, or it did not answer in time: this is what this chat's agents changed."
+    ? 'Since the last commit.'
+    : 'No git here, or it did not answer in time: this is what this chat’s agents changed. Your own edits are not listed.'
 }

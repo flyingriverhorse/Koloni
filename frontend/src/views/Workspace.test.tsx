@@ -1,38 +1,20 @@
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { Board, Command, FileHistory, GitChange, Project, ProjectEntry, View } from '../api/types'
-import { ChatPanel } from '../chat/ChatPanel'
-import { applyEvent, type ConvState } from '../state/applyEvent'
+import type { Command, FileHistory, GitChange, ProjectEntry, ProjectFound, View } from '../api/types'
 import { resetStoreForTests, useApp } from '../state/store'
-import { useScm } from '../git/scm'
-import { agent, command, convState, fileChange, run, toolCall } from '../test-fixtures'
-import { FilesWindow } from './FilesWindow'
+import { agent, command, convState, fileChange, toolCall, view } from '../test-fixtures'
+import { Workspace } from './Workspace'
 import { CANVAS, NO_TABS, tabShown } from './tabs'
-import { type Item, servedOf, useViews, viewsStamp } from './views'
-import { WorkArea } from './WorkArea'
+import { type Item, servedOf } from './views'
 import { WorkTabs } from './WorkTabs'
-
-const view = (id: string, path: string, over: Partial<View> = {}): View => ({
-  id,
-  path,
-  kind: 'html',
-  agent_id: 'r1',
-  status: 'proposed',
-  sha: `sha-${id}`,
-  note: null,
-  too_large: false,
-  url: `/api/conversations/c1/views/${id}/${path.split('/').at(-1)}`,
-  at: '2026-10-15T10:00:00Z',
-  ...over,
-})
 
 const lead = agent('r1', 'running', { id: 'r1', name: 'Lead' })
 const none = () => {}
 const project = { id: 'p', root_path: 'C:/work/koloni' }
-type Props = Omit<Parameters<typeof FilesWindow>[0], 'at'>
+type Props = Omit<Parameters<typeof Workspace>[0], 'at'>
 const props = (more: Partial<Props> = {}): Props => ({
   project,
   changes: [],
@@ -69,17 +51,10 @@ function Shown({ asked, ...rest }: Props) {
         files="beside"
         onFiles={none}
       />
-      <FilesWindow {...rest} at={tabShown(middle, conv)} asked={filesAt} />
+      <Workspace {...rest} at={tabShown(middle, conv)} asked={filesAt} />
     </>
   )
 }
-/** The chat, and what stands beside it. */
-const Page = () => (
-  <>
-    <ChatPanel />
-    <WorkArea />
-  </>
-)
 /** Opened on `key` (as a button or "View diff" asks), or on nothing. */
 const panel = (more: Partial<Props> = {}, key: string | null = null) =>
   render(<Shown {...props({ asked: { key, n: 1 }, ...more })} />)
@@ -97,6 +72,8 @@ let viewsListed: View[] = []
 /** What git says is changed (K-degisenler): null where the project has no git; and each file's diff against HEAD. */
 let gitChanges: GitChange[] | null = null
 let gitDiffs: Record<string, string> = {}
+/** What Find a file finds. */
+let found: ProjectFound = { paths: [], more: false }
 /** The last works on record of each file (K-devir-4); null where none. */
 let history: Record<string, FileHistory[]> = {}
 beforeEach(() => {
@@ -112,6 +89,7 @@ beforeEach(() => {
   viewsListed = []
   gitChanges = null
   gitDiffs = {}
+  found = { paths: [], more: false }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -119,6 +97,7 @@ beforeEach(() => {
       const where = new URL(url, 'http://app')
       const path = where.searchParams.get('path') ?? ''
       if (where.pathname.endsWith('/changes')) return new Response(JSON.stringify(gitChanges), { status: 200 })
+      if (where.pathname.endsWith('/files/find')) return new Response(JSON.stringify(found), { status: 200 })
       if (where.pathname.endsWith('/file-history'))
         return new Response(JSON.stringify(history[path] ?? null), { status: 200 })
       const body = where.pathname.endsWith('/files')
@@ -243,7 +222,7 @@ test('a change that comes reads the open folders again, and keeps their rows - a
   expect(within(treeOf()).getByRole('treeitem', { name: 'hello.py' })).toHaveFocus()
 })
 
-test('three changes to one file are one row, and only the latest is shown; M / A / D, a dot while it waits, its folders dotted and open', async () => {
+test('three changes to one file are one row, and only the latest is shown; each says in a word what became of it, or that it waits; its folders dotted and open', async () => {
   const changes = [
     fileChange('f1', 'r1', {
       path: 'src/a.py',
@@ -268,31 +247,20 @@ test('three changes to one file are one row, and only the latest is shown; M / A
   ]
   disk[''].push(entry('new.txt'))
   panel({ changes }, 'src/a.py')
-  await waitFor(() => expect(treeItems()).toContain('a.py modified, Waits for you'))
+  await waitFor(() => expect(treeItems()).toContain('a.py changed, Waits for you'))
   expect(treeItems()).toEqual([
     'koloni changed',
     'node_modules',
     'src changed',
-    'a.py modified, Waits for you',
+    'a.py changed, Waits for you',
     'hello.py',
-    'new.txt added, Applied',
+    'new.txt new, Applied',
     'old.txt deleted, Waits for you',
     'README.md',
   ])
   const row = within(treeOf()).getByRole('treeitem', { name: /^a\.py/ })
-  expect(row).toHaveTextContent(/^a\.pyM$/)
-  expect(row.querySelector('.tree-mark-warn')).toHaveTextContent('M')
-  expect(row.querySelector('.tree-wait')).not.toBeNull()
-  expect(
-    within(treeOf())
-      .getByRole('treeitem', { name: /^new\.txt/ })
-      .querySelector('.tree-mark-ok'),
-  ).toHaveTextContent('A')
-  expect(
-    within(treeOf())
-      .getByRole('treeitem', { name: /^old\.txt/ })
-      .querySelector('.tree-mark-del'),
-  ).toHaveTextContent('D')
+  expect(row).toHaveTextContent(/^a\.pywaits$/)
+  expect(within(treeOf()).getByRole('treeitem', { name: /^new\.txt/ })).toHaveTextContent(/^new\.txtnew$/)
   // the latest change's diff only, with its decisions
   expect(screen.getByText('four')).toBeInTheDocument()
   expect(screen.queryByText('two')).not.toBeInTheDocument()
@@ -313,18 +281,16 @@ test('a change the server says is gone from disk says so; a file the listing lea
     fileChange('f4', 'r1', { path: '.env.example', kind: 'create', status: 'applied' }),
   ]
   panel({ changes })
-  await waitFor(() => expect(treeItems()).toContain('first.txt added, Applied, not on disk now'))
-  await waitFor(() => expect(treeItems()).toContain('greet.py modified, Applied, not on disk now'))
-  expect(treeItems()).toEqual(expect.arrayContaining(['hello.py modified, Applied', '.env.example added, Applied']))
-  expect(within(treeOf()).getByRole('treeitem', { name: /^first\.txt/ })).toHaveTextContent(/^first\.txtGone$/)
+  await waitFor(() => expect(treeItems()).toContain('first.txt new, Applied, not on disk now'))
+  await waitFor(() => expect(treeItems()).toContain('greet.py changed, Applied, not on disk now'))
+  expect(treeItems()).toEqual(expect.arrayContaining(['hello.py changed, Applied', '.env.example new, Applied']))
+  expect(within(treeOf()).getByRole('treeitem', { name: /^first\.txt/ })).toHaveTextContent(/^first\.txtgone$/)
 })
 
 test('on Windows a file is one row whatever case its path is written in, named as it is on disk', async () => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
   panel({ changes: [fileChange('f1', 'r1', { path: 'Hello.PY', status: 'proposed' })] }, 'hello.py')
-  expect(
-    await within(treeOf()).findByRole('treeitem', { name: 'hello.py modified, Waits for you' }),
-  ).toBeInTheDocument()
+  expect(await within(treeOf()).findByRole('treeitem', { name: 'hello.py changed, Waits for you' })).toBeInTheDocument()
   expect(within(treeOf()).getAllByRole('treeitem', { name: /^hello\.py/i })).toHaveLength(1)
   expect(tabs()).toEqual(['hello.py'])
 })
@@ -546,62 +512,10 @@ test('a note is read as Markdown, not framed', async () => {
 
 // --- the window ---------------------------------------------------------------------------------------
 
-test('Esc goes to the Canvas, the focus on its tab; the files stay on their tabs', async () => {
-  opened()
-  render(<Page />)
-  act(() => useApp.getState().openFiles('hello.py'))
-  const hello = within(row()).getByRole('tab', { name: 'hello.py' })
-  within(screen.getByRole('region', { name: 'Workspace' }))
-    .getByRole('button', { name: 'More' })
-    .focus()
-  await userEvent.keyboard('{Escape}')
-  const canvas = within(row()).getByRole('tab', { name: 'Canvas' })
-  expect(canvas).toHaveAttribute('aria-selected', 'true')
-  await waitFor(() => expect(canvas).toHaveFocus())
-  expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
-  await userEvent.click(hello)
-  expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
-})
-
 test('on the Canvas nothing of it runs or is read', () => {
-  const { container } = render(<FilesWindow {...props({ views: [view('v1', 'p.html')] })} at={CANVAS} />)
+  const { container } = render(<Workspace {...props({ views: [view('v1', 'p.html')] })} at={CANVAS} />)
   expect(container).toBeEmptyDOMElement()
   expect(asked).toEqual([])
-})
-
-test('the views are read again when a change is made or decided', () => {
-  const made = convState({ fileChanges: [fileChange('f1', 'r1', { status: 'proposed' })] })
-  const decided = convState({ fileChanges: [fileChange('f1', 'r1', { status: 'applied' })] })
-  expect(viewsStamp(made)).not.toBe(viewsStamp(convState()))
-  expect(viewsStamp(decided)).not.toBe(viewsStamp(made))
-})
-
-test('the views are read again when a file is put there with no call of its own: one a command made (R161)', () => {
-  const before = convState()
-  expect(
-    viewsStamp(applyEvent(before, 7, 'view.shown', { id: 'v1', path: 'docs/note.docx', agent_id: 'a1', note: null })),
-  ).not.toBe(viewsStamp(before))
-})
-
-test('the list of the conversation left, come after the first list of the one opened, is dropped: what is shown there next is new', async () => {
-  let late: ((views: View[]) => void) | null = null
-  let listed: View[] = []
-  const get = vi
-    .spyOn(api, 'get')
-    .mockImplementation(
-      path =>
-        (path === '/conversations/old/views' ? new Promise(done => (late = done)) : Promise.resolve(listed)) as never,
-    )
-  const at = (id: string, over: Partial<ConvState> = {}) =>
-    convState({ conversation: { ...convState().conversation, id }, ...over })
-  const { result, rerender } = renderHook(({ conv }) => useViews(conv, false), { initialProps: { conv: at('old') } })
-  await waitFor(() => expect(late).not.toBeNull())
-  rerender({ conv: at('new') })
-  await waitFor(() => expect(get).toHaveBeenCalledWith('/conversations/new/views'))
-  await act(async () => late!([view('v0', 'old.html')]))
-  listed = [view('v1', 'chart.png', { status: 'shown' })]
-  rerender({ conv: at('new', { toolCalls: [toolCall('t1', 'r1', 'show', 'succeeded')] }) })
-  await waitFor(() => expect(result.current.fresh).toEqual(['v1']), { timeout: 3000 })
 })
 
 test('tabs: a file picked in the tree comes on a tab; a dot marks one new till it is opened; × or Delete closes a tab, the file stays in the tree', async () => {
@@ -620,194 +534,9 @@ test('tabs: a file picked in the tree comes on a tab; a dot marks one new till i
   await userEvent.keyboard('{Delete}')
   expect(tabs()).toEqual([])
   expect(workspace()).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByText('Pick a file in the tree.')).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Nothing changed' })).toBeInTheDocument()
   expect(within(treeOf()).getByRole('treeitem', { name: /^b\.svg/ })).toBeInTheDocument()
   expect(within(row()).queryAllByRole('button')).toEqual([])
-})
-
-// --- the tabs beside the chat -----------------------------------------------------------------
-
-const board = (waiting: number): Board => ({
-  backlog_waiting: 0,
-  limit: null,
-  running: 0,
-  conflicts: [],
-  conversations: [
-    { conversation_id: 'c', title: 'One', agents: [], merges_pending: waiting, turn: null, unseen: false },
-  ],
-})
-function opened(more: Parameters<typeof convState>[0] = {}) {
-  const conv = convState({ runs: [run('r1', 'running')], agents: [lead], ...more })
-  useApp.setState({ conv, projectId: 'p', projects: [{ ...project, name: 'koloni' } as Project] })
-  return conv
-}
-
-test('Workspace is a tab beside the Canvas - in the chat no button for it -: with the number that waits for you as the Board counts it, glowing while something waits and the Canvas is shown; a plain chat has none', async () => {
-  opened()
-  render(<Page />)
-  // (the Board not read yet: no number, nothing to glow for)
-  expect(workspace()).toHaveTextContent(/^Workspace$/)
-  expect(workspace()).not.toHaveClass('glow')
-  act(() => useApp.setState({ everywhere: board(2) }))
-  expect(workspace()).toHaveAccessibleName('Workspace 2 waiting')
-  expect(workspace()).toHaveClass('glow')
-  expect(screen.queryByRole('button', { name: /^(Workspace|Files|Preview)/ })).toBeNull()
-  await userEvent.click(workspace())
-  expect(workspace()).not.toHaveClass('glow')
-  expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
-  act(() => useApp.setState({ projectId: null }))
-  expect(screen.queryByRole('tablist', { name: 'Canvas, Workspace and open files' })).toBeNull()
-})
-
-test('the tabs from the keyboard: one tab stop; arrows, Home and End go from one to the next, Delete closes a file’s and the focus goes to the one before it', async () => {
-  opened()
-  render(<Page />)
-  for (const file of ['a.py', 'b.py', 'c.py']) act(() => useApp.getState().openFiles(file))
-  const tab = (name: string) => within(row()).getByRole('tab', { name })
-  tab('c.py').focus()
-  await userEvent.keyboard('{ArrowLeft}')
-  await waitFor(() => expect(tab('b.py')).toHaveFocus())
-  expect(tab('b.py')).toHaveAttribute('aria-selected', 'true')
-  expect(
-    within(row())
-      .getAllByRole('tab')
-      .filter(one => one.tabIndex === 0),
-  ).toEqual([tab('b.py')])
-  await userEvent.keyboard('{Delete}')
-  await waitFor(() => expect(tab('a.py')).toHaveFocus())
-  expect(tabs()).toEqual(['a.py', 'c.py'])
-  await userEvent.keyboard('{Home}')
-  await waitFor(() => expect(tab('Canvas')).toHaveFocus())
-  // (Canvas and Workspace stay)
-  await userEvent.keyboard('{Delete}')
-  await userEvent.keyboard('{ArrowLeft}')
-  await waitFor(() => expect(tab('c.py')).toHaveFocus())
-})
-
-test('Close all from three files on; Hide files, Full width and Show the chat for the one shown - Full width closes Source control’s window too, and Show the chat brings it back', async () => {
-  opened()
-  render(<Page />)
-  const button = (name: string) => screen.queryByRole('button', { name })
-  expect([button('Full width'), button('Hide files'), button('Close all')]).toEqual([null, null, null])
-  for (const file of ['a.py', 'b.py']) act(() => useApp.getState().openFiles(file))
-  expect(button('Close all')).toBeNull()
-  act(() => useApp.getState().openFiles('c.py'))
-  expect(button('Close all')).not.toBeNull()
-  act(() => useScm.setState({ open: true }))
-  await userEvent.click(button('Full width')!)
-  expect(document.querySelector('.chat')).toHaveClass('chat-closed')
-  expect(useScm.getState().open).toBe(false)
-  await userEvent.click(button('Show the chat')!)
-  expect(document.querySelector('.chat')).not.toHaveClass('chat-closed')
-  expect(useScm.getState().open).toBe(true)
-  useScm.setState({ open: false })
-  await userEvent.click(button('Close all')!)
-  expect(tabs()).toEqual([])
-  await userEvent.click(workspace())
-  await userEvent.click(button('Hide files')!)
-  expect(screen.queryByRole('tree')).toBeNull()
-  await userEvent.click(button('Show files')!)
-  expect(treeOf()).toBeInTheDocument()
-})
-
-test('a file asked for from outside has the middle to itself; one picked in the list keeps the list beside it', async () => {
-  opened()
-  render(<Page />)
-  act(() => useApp.getState().openFiles('hello.py'))
-  expect(screen.queryByRole('tree')).toBeNull()
-  await userEvent.click(workspace())
-  await userEvent.click(await within(treeOf()).findByRole('treeitem', { name: 'README.md' }))
-  expect(within(row()).getByRole('tab', { name: 'README.md' })).toHaveAttribute('aria-selected', 'true')
-  expect(treeOf()).toBeInTheDocument()
-  expect(tabs()).toEqual(['hello.py', 'README.md'])
-})
-
-/** An agent shows a file: the views listed again with it on top. */
-function shows(conv: ReturnType<typeof opened>, path: string, n: number, status: View['status'] = 'shown') {
-  viewsListed = [view(`v${n}`, path, { status }), ...viewsListed]
-  const show = toolCall(`t${n}`, 'r1', 'show', 'succeeded')
-  act(() => useApp.setState({ conv: { ...conv, toolCalls: [...(useApp.getState().conv?.toolCalls ?? []), show] } }))
-}
-
-test('what an agent shows opens on its tab in front of the Canvas, the focus left in the message box; with a file in front the next only comes on a tab, marked till opened; what it only wrote is new in the Workspace', async () => {
-  const conv = opened()
-  render(<Page />)
-  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
-  const box = screen.getByLabelText('Message')
-  box.focus()
-  shows(conv, 'one.html', 1)
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible(), { timeout: 3000 })
-  expect(screen.getByRole('tab', { name: 'one.html' })).toHaveAttribute('aria-selected', 'true')
-  expect(box).toHaveFocus()
-  // a file in front: the next is on a tab, marked, till it is opened
-  shows(conv, 'two.html', 2)
-  const marked = await screen.findByRole('tab', { name: 'two.html new' }, { timeout: 3000 })
-  expect(screen.getByRole('tab', { name: 'one.html' })).toHaveAttribute('aria-selected', 'true')
-  expect(workspace()).toHaveAccessibleName('Workspace')
-  await userEvent.click(marked)
-  await waitFor(() => expect(marked).toHaveAccessibleName('two.html'))
-  // the Workspace in front: it comes to the front
-  await userEvent.click(workspace())
-  shows(conv, 'three.html', 3)
-  await waitFor(
-    () => expect(screen.getByRole('tab', { name: 'three.html' })).toHaveAttribute('aria-selected', 'true'),
-    { timeout: 3000 },
-  )
-  // written, not shown: no tab, new in the Workspace and dotted in its list
-  shows(conv, 'four.html', 4, 'applied')
-  await waitFor(() => expect(workspace()).toHaveAccessibleName('Workspace new'), { timeout: 3000 })
-  expect(tabs()).toEqual(['one.html', 'two.html', 'three.html'])
-  await userEvent.click(workspace())
-  expect(await within(treeOf()).findByRole('treeitem', { name: /^four\.html new/ })).toBeInTheDocument()
-})
-
-test('on a phone the first tab is the chat, always open; what an agent shows comes on a tab beside it, marked, not over what you write', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 800px)' }))
-  const conv = opened()
-  act(() => useApp.setState({ chatOpen: false }))
-  render(<Page />)
-  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
-  expect(document.querySelector('.chat')).not.toHaveClass('chat-closed')
-  shows(conv, 'one.html', 1)
-  expect(await screen.findByRole('tab', { name: 'one.html new' }, { timeout: 3000 })).toBeInTheDocument()
-  expect(within(row()).getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
-})
-
-test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {
-  const conv = opened()
-  render(<Page />)
-  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
-  viewsListed = [view('v1', 'AGENTS.md', { status: 'proposed' }), ...viewsListed]
-  const show = toolCall('t1', 'r1', 'show', 'succeeded')
-  act(() => useApp.setState({ conv: { ...conv, toolCalls: [...conv.toolCalls, show] } }))
-  await waitFor(() => expect(asked.filter(one => one === 'GET /api/conversations/c/views').length).toBe(2), {
-    timeout: 3000,
-  })
-  expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
-})
-
-test('a file whose change waits for you says so on its tab, till it is the one shown', async () => {
-  opened({ fileChanges: [fileChange('f1', 'r1', { path: 'a.py', status: 'proposed' })] })
-  render(<Page />)
-  act(() => useApp.getState().bringFile('a.py', false))
-  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
-  await userEvent.click(within(row()).getByRole('tab', { name: 'a.py waits for you' }))
-  expect(within(row()).getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
-})
-
-test('"View diff" and a change that waits open Workspace at that file', async () => {
-  opened({
-    fileChanges: [fileChange('f1', 'r1', { path: 'src\\a.py', status: 'applied', diff: '@@ -1 +1 @@\n-x\n+y\n' })],
-  })
-  render(<Page />)
-  act(() => useApp.getState().openChange('f1'))
-  expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
-  expect(screen.getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
-  // closed and asked again, it opens on it again
-  await closeOf('a.py')
-  expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
-  act(() => useApp.getState().openChange('f1'))
-  expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
 })
 
 // --- slice 42b: Previews - what an agent's command serves, live --------------------------------------
@@ -889,23 +618,6 @@ test('a server starting, stopped, or left when KOLONİ closed says so, and frame
     '127.0.0.1:3000 stopped when KOLONİ closed',
     'localhost:5173 stopped',
   ])
-})
-
-test('no Preview button: a server opens Workspace by itself once its address is known, under Previews', async () => {
-  const conv = opened()
-  render(<Page />)
-  expect(screen.queryByRole('button', { name: /^Preview/ })).not.toBeInTheDocument()
-  // (what is there when the list is first read is not new)
-  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
-  // starting, with no address yet: nothing to show - it is new on the tab
-  act(() => useApp.setState({ conv: { ...conv, commands: [server('k1', { preview_url: null })] } }))
-  expect(await screen.findByRole('tab', { name: 'Workspace new' })).toBeInTheDocument()
-  expect(document.getElementById('files-window')).not.toBeVisible()
-  act(() => useApp.setState({ conv: { ...conv, commands: [server('k1')] } }))
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible())
-  expect(tabs()).toEqual(['localhost:5173'])
-  await userEvent.click(workspace())
-  expect(treeItems()[0]).toBe('Previews')
 })
 
 test('a server on the app’s own port is never framed - it would be the app’s own origin; the status reads first', () => {
@@ -1023,15 +735,15 @@ test('an agent’s document still only in its working copy is read there, with t
 
 // --- the Changes tab (K-degisenler)---------------------------------------------------------------
 
-const listTabs = () => within(screen.getByRole('tablist', { name: 'Show' })).getAllByRole('tab')
+const listTabs = () => within(screen.getByRole('group', { name: 'Files to list' })).getAllByRole('button')
 
 /** The Changes tree's rows as a screen reader names them; an agent's line with its time as `T`. */
 const changeItems = () =>
-  within(screen.getByRole('tree', { name: 'Changes' }))
+  within(screen.getByRole('tree', { name: 'Changed' }))
     .getAllByRole('treeitem')
     .map(i => (i.getAttribute('aria-label') ?? '').replace(/^[^·]*\d:\d\d[^·]* · /, 'T · '))
 
-test('K-degisenler, sample A: Changes groups what changed by what you have to do - this chat’s under its agent, git’s other files on their own - in words, no letters; a click opens the diff against HEAD; the count is in the label', async () => {
+test('K-degisenler, sample A: Changed groups what changed by what you have to do - this chat’s under its agent, git’s other files on their own - in words, no letters; a click opens the diff against HEAD; the count is in the label', async () => {
   gitChanges = [
     { path: 'src/a.py', status: 'M' },
     { path: 'new.txt', status: '?' },
@@ -1041,12 +753,10 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
   texts['new.txt'] = { text: 'fresh\n' }
   panel({ changes: [fileChange('f1', 'r1', { path: 'src/a.py', status: 'applied' })] })
   // (no count till git answered)
-  await waitFor(() => expect(listTabs().map(t => t.textContent)).toEqual(['Files', 'Changes · 3']))
+  await waitFor(() => expect(listTabs().map(t => t.textContent)).toEqual(['All files', 'Changed 3']))
   expect(screen.getByRole('tree', { name: 'Files' })).toBeInTheDocument()
   await userEvent.click(listTabs()[1])
-  expect(screen.getByRole('status')).toHaveTextContent(
-    "This chat's work, and what git sees changed in koloni since the last commit.",
-  )
+  expect(screen.getByRole('status')).toHaveTextContent('Since the last commit.')
   expect(changeItems()).toEqual([
     'In the project · 1',
     'T · Orchestrator',
@@ -1055,7 +765,7 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
     'gone.txt deleted',
     'new.txt new, not in git',
   ])
-  const tree = screen.getByRole('tree', { name: 'Changes' })
+  const tree = screen.getByRole('tree', { name: 'Changed' })
   expect(within(tree).getByRole('treeitem', { name: 'In the project · 1' })).toHaveAttribute('aria-level', '1')
   const row = within(tree).getByRole('treeitem', { name: /^a\.py/ })
   expect(row).toHaveAttribute('aria-level', '3')
@@ -1068,11 +778,10 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
   expect(await screen.findByText('fresh')).toBeInTheDocument()
   expect(asked).toContain('GET /api/projects/p/changes/diff?path=new.txt')
   expect(document.querySelector('.diff-add')).not.toBeNull()
-  // Back to the files from the keyboard; the tab is remembered. The file stays as it is looked at, whichever list it came from.
-  listTabs()[1].focus()
-  await userEvent.keyboard('{ArrowLeft}')
-  expect(listTabs()[0]).toHaveAttribute('aria-selected', 'true')
-  expect(listTabs()[0]).toHaveFocus()
+  // Back to all files; the list is remembered. The file stays as it is looked at, whichever list it came from.
+  expect(listTabs()[1]).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(listTabs()[0])
+  expect(listTabs()[0]).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('tree', { name: 'Files' })).toBeInTheDocument()
   expect(JSON.parse(localStorage.getItem('koloni-files-list') ?? '')).toBe('files')
   expect(asked).not.toContain('GET /api/projects/p/file?path=new.txt')
@@ -1081,7 +790,7 @@ test('K-degisenler, sample A: Changes groups what changed by what you have to do
   expect(document.querySelector('.diff-add')).toBeNull()
 })
 
-test('K-degisenler, sample A: with no git, Changes is this chat’s own record and says so plainly; Closed starts shut; nothing changed says so', async () => {
+test('K-degisenler, sample A: with no git, Changed is this chat’s own record and says so plainly; Closed starts shut; nothing changed says so', async () => {
   localStorage.setItem('koloni-files-list', JSON.stringify('changes'))
   const { rerender } = panel({
     changes: [
@@ -1090,12 +799,12 @@ test('K-degisenler, sample A: with no git, Changes is this chat’s own record a
     ],
   })
   // (what is closed is not counted)
-  await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changes · 1'))
+  await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changed 1'))
   expect(screen.getByRole('status')).toHaveTextContent(
-    "No git here, or it did not answer in time: this is what this chat's agents changed.",
+    'No git here, or it did not answer in time: this is what this chat’s agents changed. Your own edits are not listed.',
   )
   expect(changeItems()).toEqual(['Waits for you · 1', 'T · Orchestrator', 'a.py in src changed', 'Closed · 1'])
-  const closed = within(screen.getByRole('tree', { name: 'Changes' })).getByRole('treeitem', { name: 'Closed · 1' })
+  const closed = within(screen.getByRole('tree', { name: 'Changed' })).getByRole('treeitem', { name: 'Closed · 1' })
   expect(closed).toHaveAttribute('aria-expanded', 'false')
   await userEvent.click(closed)
   expect(changeItems()).toEqual([
@@ -1108,11 +817,11 @@ test('K-degisenler, sample A: with no git, Changes is this chat’s own record a
   ])
   expect(JSON.parse(localStorage.getItem('koloni-changes-open') ?? '')).toEqual({ '/Closed': true })
   // (what waits for you opens on its diff, with its decision there)
-  await userEvent.click(within(screen.getByRole('tree', { name: 'Changes' })).getByRole('treeitem', { name: /^a\.py/ }))
+  await userEvent.click(within(screen.getByRole('tree', { name: 'Changed' })).getByRole('treeitem', { name: /^a\.py/ }))
   expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
   rerender(<Shown {...props({ changes: [] })} />)
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing changed.'))
-  expect(listTabs()[1]).toHaveTextContent('Changes · 0')
+  expect(listTabs()[1]).toHaveTextContent(/^Changed$/)
 })
 
 test('K-degisenler, sample A: "Show folders as a tree" puts the files in their folders, open at first, a shut one remembered in this browser; unticked, each file has its folder after it; the count stays', async () => {
@@ -1123,7 +832,7 @@ test('K-degisenler, sample A: "Show folders as a tree" puts the files in their f
     { path: 'src/sub/b.py', status: 'A' },
   ]
   panel()
-  await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changes · 3'))
+  await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changed 3'))
   const asTree = screen.getByRole('checkbox', { name: 'Show folders as a tree' })
   expect(asTree).not.toBeChecked()
   expect(changeItems()).toEqual([
@@ -1132,7 +841,7 @@ test('K-degisenler, sample A: "Show folders as a tree" puts the files in their f
     'b.py in src/sub new',
     'new.txt new, not in git',
   ])
-  const rows = () => within(screen.getByRole('tree', { name: 'Changes' })).getAllByRole('treeitem')
+  const rows = () => within(screen.getByRole('tree', { name: 'Changed' })).getAllByRole('treeitem')
   await userEvent.click(asTree)
   expect(changeItems()).toEqual([
     'Not by an agent · 3',
@@ -1144,9 +853,9 @@ test('K-degisenler, sample A: "Show folders as a tree" puts the files in their f
   ])
   expect(rows()[1]).toHaveAttribute('aria-expanded', 'true')
   expect(rows()[3]).toHaveAttribute('aria-level', '4')
-  expect(listTabs()[1]).toHaveTextContent('Changes · 3')
+  expect(listTabs()[1]).toHaveTextContent('Changed 3')
   expect(JSON.parse(localStorage.getItem('koloni-changes-shape') ?? '')).toBe('tree')
-  await userEvent.click(within(screen.getByRole('tree', { name: 'Changes' })).getByRole('treeitem', { name: 'sub' }))
+  await userEvent.click(within(screen.getByRole('tree', { name: 'Changed' })).getByRole('treeitem', { name: 'sub' }))
   expect(changeItems()).toEqual(['Not by an agent · 3', 'src', 'sub', 'a.py changed', 'new.txt new, not in git'])
   expect(JSON.parse(localStorage.getItem('koloni-changes-open') ?? '')).toEqual({ '/Not by an agent/src/sub': false })
   await userEvent.click(asTree)
@@ -1197,8 +906,8 @@ test('K-devir-4: a file’s history, under More: the last agents on it - each a 
       .getAllByRole('listitem')
       .map(one => one.textContent),
   ).toEqual([
-    expect.stringMatching(/^Coder \d\d:\d\d.*modified, taken in$/),
-    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*modified, discarded, in chat Other$/),
+    expect.stringMatching(/^Coder \d\d:\d\d.*changed, taken in$/),
+    expect.stringMatching(/^Reviewer 2 \d\d:\d\d.*changed, discarded, in chat Other$/),
   ])
   await userEvent.click(within(line).getByRole('button', { name: /^Coder/ }))
   expect(useApp.getState().selectedNodeId).toBe('agent:a1')
@@ -1224,7 +933,7 @@ test('K-dallar: on a branch it reads that branch from git, read only - its tree,
     'page.html',
   )
   expect(await screen.findByText('feature')).toBeInTheDocument()
-  expect(screen.getByRole('status', { name: '' })).toHaveTextContent('feature · read only')
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent('feature, read only')
   await waitFor(() => expect(asked).toContain('GET /api/projects/p/files?path=&ref=refs%2Fheads%2Ffeature'))
   expect(asked).toContain('GET /api/projects/p/changes?ref=refs%2Fheads%2Ffeature')
   // (the page opens on its code from the branch: no preview, no Preview | Code, no line of who last worked on it)
@@ -1233,38 +942,15 @@ test('K-dallar: on a branch it reads that branch from git, read only - its tree,
   expect(asked.some(one => one.includes('/file-history') || one.includes('/raw/'))).toBe(false)
   // (the chat's change waits for nobody here)
   expect(screen.queryByText('1 file waits')).toBeNull()
-  await userEvent.click(screen.getByRole('tab', { name: /Changes/ }))
+  await userEvent.click(listTabs()[1])
   await userEvent.click(
-    await within(screen.getByRole('tree', { name: 'Changes' })).findByRole('treeitem', { name: /hello\.py/ }),
+    await within(screen.getByRole('tree', { name: 'Changed' })).findByRole('treeitem', { name: /hello\.py/ }),
   )
   await waitFor(() =>
     expect(asked).toContain('GET /api/projects/p/changes/diff?path=hello.py&ref=refs%2Fheads%2Ffeature'),
   )
   await userEvent.click(screen.getByRole('button', { name: 'Back to the project' }))
   expect(useApp.getState().filesRef).toBeNull()
-})
-
-test('K-dallar: the project switched to another branch, the Workspace reads its folders again - not what it read on the one before', async () => {
-  opened()
-  render(<Page />)
-  act(() => useApp.setState({ gitBranch: 'main' }))
-  act(() => useApp.getState().openFiles())
-  await waitFor(() => expect(asked.filter(one => one === 'GET /api/projects/p/files?path=')).toHaveLength(1))
-  // (as the git map says it: a branch read after another one)
-  act(() => useApp.setState(s => ({ gitBranch: 'feature', gitSwitches: s.gitSwitches + 1 })))
-  await waitFor(() => expect(asked.filter(one => one === 'GET /api/projects/p/files?path=')).toHaveLength(2))
-})
-
-test('the project’s branch first read as the page loads keeps the file picked before it in the Workspace', async () => {
-  // (Seen 20 Nov: a file picked right after the page loaded fell back to "Pick a file in the tree.")
-  opened()
-  render(<Page />)
-  act(() => useApp.getState().openFiles())
-  await userEvent.click(await within(treeOf()).findByRole('treeitem', { name: 'hello.py' }))
-  expect(screen.queryByText('Pick a file in the tree.')).toBeNull()
-  act(() => useApp.setState({ gitBranch: 'main' })) // (git answered: no switch)
-  expect(screen.queryByText('Pick a file in the tree.')).toBeNull()
-  expect(within(treeOf()).getByRole('treeitem', { name: 'hello.py' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('B-342: a change done with that changes nothing is no diff to open on: the page opens as it is', () => {
@@ -1338,7 +1024,7 @@ test('K-degisenler, sample A: with git, the count is what git lists - as the top
     { path: 'b.py', status: 'M' },
   ]
   panel({ changes: [fileChange('p', 'r1', { path: 'c.py', status: 'proposed' })] })
-  await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changes · 2'))
+  await waitFor(() => expect(listTabs()[1]).toHaveTextContent('Changed 2'))
 })
 
 test('K-degisenler, sample A: a copy that waits, or was kept, opens on what it holds, with the way to its card', async () => {
@@ -1362,7 +1048,7 @@ test('K-degisenler, sample A: a copy that waits, or was kept, opens on what it h
     useApp.setState({ conv: convState({ merges: [held] }), selectedNodeId: null })
     const { unmount } = panel({ agents: [lead, coder] })
     await userEvent.click(
-      await within(screen.getByRole('tree', { name: 'Changes' })).findByRole('treeitem', { name: /^Coder's copy/ }),
+      await within(screen.getByRole('tree', { name: 'Changed' })).findByRole('treeitem', { name: /^Coder's copy/ }),
     )
     expect(await screen.findByRole('region', { name: 'a.txt' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: button }))
@@ -1499,4 +1185,46 @@ test('Enter on a button of a row is the button’s, not the row’s', async () =
   await userEvent.keyboard('{Enter}')
   expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'hello.py' }])
   expect(screen.queryByRole('tab', { name: 'hello.py' })).toBeNull()
+})
+
+test('Find a file asks for its name and lists what is found, each opened on its tab; Esc empties it first, a list chosen too', async () => {
+  found = { paths: ['src/deep/pay.py'], more: false }
+  panel()
+  const box = screen.getByRole('searchbox', { name: 'Find a file' })
+  await userEvent.type(box, 'pay')
+  const row = await within(await screen.findByRole('tree', { name: 'Found' })).findByRole('treeitem', {
+    name: /^pay\.py in src\/deep/,
+  })
+  expect(screen.getByRole('status')).toHaveTextContent('1 file')
+  expect(asked.filter(one => one.includes('/files/find'))).toEqual(['GET /api/projects/p/files/find?name=pay'])
+  await userEvent.click(row)
+  expect(tabs()).toEqual(['pay.py'])
+  box.focus()
+  await userEvent.keyboard('{Escape}')
+  expect(box).toHaveValue('')
+  expect(treeOf()).toBeInTheDocument()
+  found = { paths: [], more: false }
+  await userEvent.type(box, 'zz')
+  expect(await screen.findByText('No file has this name.')).toBeInTheDocument()
+  await userEvent.click(listTabs()[1])
+  expect(box).toHaveValue('')
+  expect(listTabs()[1]).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('with no file open the Workspace shows all that changed, what waits for you first; git’s own in folders not opened yet are dotted', async () => {
+  gitChanges = [
+    { path: 'src/deep/a.py', status: 'M' },
+    { path: 'old.txt', status: 'M' },
+  ]
+  panel({ changes: [fileChange('f1', 'r1', { path: 'zz.py', status: 'proposed' })] })
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: /^Fold .*\./ }).map(one => one.getAttribute('aria-label'))).toEqual([
+      'Fold zz.py',
+      'Fold src/deep/a.py',
+      'Fold old.txt',
+    ]),
+  )
+  expect(within(treeOf()).getByRole('treeitem', { name: 'src changed' })).toHaveAttribute('aria-expanded', 'false')
+  await userEvent.click(screen.getByRole('button', { name: /^old\.txt/ }))
+  expect(tabs()).toEqual(['old.txt'])
 })

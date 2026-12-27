@@ -48,6 +48,7 @@ from app.shapes.schemas import (
     ProjectDeletePreviewOut,
     ProjectEntryOut,
     ProjectFileOut,
+    ProjectFoundOut,
     ProjectIn,
     ProjectMapOut,
     ProjectOut,
@@ -516,6 +517,17 @@ def project_files_of(
         if ref
         else _answer(project_files.listing, root, path)
     )
+
+
+@router.get(
+    "/{project_id}/files/find",
+    response_model=ProjectFoundOut,
+    dependencies=[Depends(require_origin)],
+)
+def project_files_found(project_id: str, name: str, session: Session = Depends(get_session)):
+    """The project's files whose path holds `name`, for the Workspace's Find a file: by the
+    rules of its tree, so what that does not list is not found."""
+    return project_files.find(_root(session, project_id), name)
 
 
 @router.get(

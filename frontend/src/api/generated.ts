@@ -3184,6 +3184,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/files/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Files Found
+         * @description The project's files whose path holds `name`, for the Workspace's Find a file: by the
+         *     rules of its tree, so what that does not list is not found.
+         */
+        get: operations["project_files_found_api_projects__project_id__files_find_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/git": {
         parameters: {
             query?: never;
@@ -10022,6 +10043,16 @@ export interface components {
             text: string | null;
             /** Too Large */
             too_large: boolean;
+        };
+        /**
+         * ProjectFoundOut
+         * @description The project's files whose path holds the words looked for.
+         */
+        ProjectFoundOut: {
+            /** More */
+            more: boolean;
+            /** Paths */
+            paths: string[];
         };
         /**
          * ProjectIn
@@ -17414,6 +17445,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_files_found_api_projects__project_id__files_find_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFoundOut"];
                 };
             };
             /** @description Validation Error */

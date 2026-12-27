@@ -162,20 +162,18 @@ test('the tree: each group a folder with its count, its lines in it, the files b
 })
 
 test('the top line says what the list is, in plain words - not what the tool is doing', () => {
-  expect(changesSaid(undefined, 0, 'shop', null)).toBe('Looking for changes…')
-  expect(changesSaid({ list: [] }, 0, 'shop', null)).toBe('Nothing changed.')
-  expect(changesSaid({ list: [] }, 2, 'shop', null)).toBe(
-    "This chat's work, and what git sees changed in shop since the last commit.",
+  expect(changesSaid(undefined, 0, null)).toBe('Looking for changes…')
+  expect(changesSaid({ list: [] }, 0, null)).toBe('Nothing changed.')
+  expect(changesSaid({ list: [] }, 2, null)).toBe('Since the last commit.')
+  expect(changesSaid({ list: null }, 2, null)).toMatch(
+    /^No git here, or it did not answer in time: this is what this chat’s agents changed\. Your own edits/,
   )
-  expect(changesSaid({ list: null }, 2, 'shop', null)).toBe(
-    "No git here, or it did not answer in time: this is what this chat's agents changed.",
-  )
-  expect(changesSaid({ list: null, failed: true }, 2, 'shop', null)).toBe(
+  expect(changesSaid({ list: null, failed: true }, 2, null)).toBe(
     "The changes could not be read: this is what this chat's agents changed.",
   )
   // (a read that failed is said so, not "Nothing changed")
-  expect(changesSaid({ list: null, failed: true }, 0, 'shop', null)).toBe('The changes could not be read.')
-  expect(changesSaid({ list: [] }, 2, 'shop', 'refs/heads/x')).toBe('')
+  expect(changesSaid({ list: null, failed: true }, 0, null)).toBe('The changes could not be read.')
+  expect(changesSaid({ list: [] }, 2, 'refs/heads/x')).toBe('')
 })
 
 test('a file stands on its latest live change, in Files and in Changes alike: one closed after it with nothing in it (B-342), or said no to, does not hide it', () => {

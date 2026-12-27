@@ -16,7 +16,9 @@ from pathlib import Path
 
 from app import git
 from app.workspace import (
+    INSTALLED,
     MAX_READ_BYTES,
+    SKIP_DIRS,
     Workspace,
     _cased,
     _name,
@@ -34,6 +36,9 @@ from app.workspace.views import Refused
 
 # shortcut: first 2000 entries of a folder; add a "more" row if a real project needs it.
 MOST_LISTED = 2000
+# A search by name ends at this many files, or after this many seconds, and says there may be more.
+MOST_FOUND = 200
+FIND_SECONDS = 3.0
 # The largest file on disk git is asked to compare.
 # shortcut: a diff is held whole before it is measured; read it to a limit if larger files are met.
 MOST_COMPARED = 20 * 1024 * 1024
@@ -131,6 +136,27 @@ def listing(root_path: str, rel: str) -> list[dict]:
     except OSError:
         raise Refused(404, "it could not be read") from None
     return sorted(out, key=lambda e: (e["kind"] != "dir", e["name"].lower()))
+
+
+def find(root_path: str, words: str) -> dict:
+    """The project's files whose path holds `words`, in any case: {paths, more}, those nearest the
+    top first; `more` where the search ended before the tree did. Folder by folder as `listing`
+    gives them, so what it leaves out is not found - nor what is in a folder of installed parts."""
+    words, paths = words.strip().replace("\\", "/").lower(), []
+    folders, until = deque([""] if words else []), time.monotonic() + FIND_SECONDS
+    while folders and len(paths) < MOST_FOUND and time.monotonic() < until:
+        folder = folders.popleft()
+        try:
+            entries = listing(root_path, folder)
+        except Refused:
+            continue  # (gone, or not to be read: the rest is still looked through)
+        for entry in entries:
+            path = f"{folder}/{entry['name']}".lstrip("/")
+            if entry["kind"] == "file":
+                paths += [path] if words in path.lower() else []
+            elif entry["name"].lower() not in SKIP_DIRS | INSTALLED:
+                folders.append(path)
+    return {"paths": paths[:MOST_FOUND], "more": bool(folders) or len(paths) > MOST_FOUND}
 
 
 def text_of(root_path: str, rel: str) -> dict:

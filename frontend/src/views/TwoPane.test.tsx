@@ -145,7 +145,7 @@ test('the files stand beside what is opened, alone, or not at all; made wider or
   fireEvent.pointerDown(drag, { pointerId: 1, button: 0, clientX: 200 })
   fireEvent.pointerMove(drag, { pointerId: 1, clientX: 20 })
   fireEvent.pointerUp(drag, { pointerId: 1, clientX: 20 })
-  expect(drag).toHaveAttribute('aria-valuenow', '120')
+  expect(drag).toHaveAttribute('aria-valuenow', '170')
 })
 
 test('the files are never wider than the window leaves them, whatever width was kept', () => {
@@ -211,14 +211,14 @@ test('a row says where its file is and shows its mark in place of the words; a c
     class: 'tree-row',
     selected: 'false',
     tab: -1,
-    inside: ['tree-name:app.py', 'tree-where:koloni-wt', 'tree-meta mono:M'],
+    inside: ['tree-name:app.py', 'tree-where:koloni-wt', 'tree-meta:M'],
   })
   expect(row(/^old\.py/)).toEqual({
     name: 'old.py shown',
     class: 'tree-row',
     selected: 'true',
     tab: 0,
-    inside: ['tree-name:old.py', 'tree-meta mono:shown'],
+    inside: ['tree-name:old.py', 'tree-meta:shown'],
   })
   expect(item(/^app\.py/)).toHaveStyle({ paddingLeft: '36px' })
   expect(item(/^src/)).toHaveStyle({ paddingLeft: '8px' })

@@ -40,18 +40,16 @@ interface Of {
 
 /**
  * What changed in a file, whole where the server has it so. Against git's last commit, where git says it changed; a
- * change that is not on disk yet, or git says nothing of, is what KOLONİ has on record of it.
+ * change that is not on disk yet, or git says nothing of, is what KOLONİ has on record of it. Asked while `on`.
  */
-export function useDiff({ projectId, path, branch, change, inGit, stamp }: Of) {
+export function useDiff({ projectId, path, branch, change, inGit, stamp }: Of, on = true) {
   const git = inGit !== undefined && !ahead(change)
-  const asked = useAsked<{ diff: string }>(
-    git
-      ? `/projects/${projectId}/changes/diff?path=${encodeURIComponent(path)}${onBranch(branch)}`
-      : change
-        ? `/file-changes/${change.id}/diff`
-        : null,
-    stamp,
-  )
+  const from = git
+    ? `/projects/${projectId}/changes/diff?path=${encodeURIComponent(path)}${onBranch(branch)}`
+    : change
+      ? `/file-changes/${change.id}/diff`
+      : null
+  const asked = useAsked<{ diff: string }>(on ? from : null, stamp)
   // (on record it comes with a few lines round each change; whole once it is read, if it is not too large)
   const diff = asked.read?.diff ?? (git ? undefined : change?.diff)
   const lines = useMemo(() => (diff === undefined ? null : parseDiff(diff)), [diff])

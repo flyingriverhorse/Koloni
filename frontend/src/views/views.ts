@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Command, FileChange, View } from '../api/types'
+import type { Command, View } from '../api/types'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import type { ConvState } from '../state/applyEvent'
 
@@ -17,13 +17,6 @@ export const STATUS_WORDS: Record<View['status'], string> = {
   in_copy: CHANGE_LABEL.in_copy[0],
   applied: CHANGE_LABEL.applied[0],
   shown: 'Shown',
-}
-
-/** What a change did to its file, as VS Code marks it: the letter, its colour, and in words. */
-export const LETTER: Record<FileChange['kind'], [letter: string, colour: string, words: string]> = {
-  create: ['A', 'tree-mark-ok', 'added'],
-  modify: ['M', 'tree-mark-warn', 'modified'],
-  delete: ['D', 'tree-mark-del', 'deleted'],
 }
 
 /** A time as the clock says it here. */

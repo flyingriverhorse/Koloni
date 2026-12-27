@@ -647,6 +647,13 @@ class ProjectEntryOut(BaseModel):
     size: int | None  # a folder's: None
 
 
+class ProjectFoundOut(BaseModel):
+    """The project's files whose path holds the words looked for."""
+
+    paths: list[str]
+    more: bool  # the search ended before the tree did
+
+
 class SharedPathIn(BaseModel):
     """A file's path in the project, as an answer: where it went."""
 

@@ -41,8 +41,6 @@ interface Props {
   name: string
   /** The files beside what is opened, alone, or not shown (a button of the caller's shows and hides them). */
   at: 'beside' | 'alone' | 'none'
-  /** What stands over the files: the "Files" kicker, or the Workspace's Files | Changes tabs. */
-  title?: ReactNode
   /** The tree's name for a screen reader: what it lists. */
   label?: string
   /** The top level in the order given; below it folders first, then files, by name. */
@@ -54,15 +52,15 @@ interface Props {
   /** A folder, by its key ('/' and its path), open or not. */
   isOpen(key: string): boolean
   onFolder(key: string, open: boolean): void
-  /** Above the tree, under its title. */
+  /** Above the tree. */
   head?: ReactNode
   /** Small buttons at a file's row's end (the Workspace's Show in folder); `current`: the row the arrows are on. */
   rowTools?(file: TreeFile, current: boolean): ReactNode
   children: ReactNode
 }
 
-const WIDTH = 200
-const LEAST = 120
+const WIDTH = 250
+const LEAST = 170
 const STEP = 16
 
 /**
@@ -171,7 +169,6 @@ const chosen = (row: Row, selected: Props['selected'], reveal: Props['reveal'], 
 export function TwoPane({
   name,
   at: place,
-  title,
   label = 'Files',
   files,
   selected,
@@ -281,7 +278,6 @@ export function TwoPane({
       {place !== 'none' && (
         <>
           <div className="two-pane-files" style={place === 'alone' ? { flex: 1 } : { width: across }}>
-            <div className="two-pane-head">{title ?? <span className="two-pane-title">Files</span>}</div>
             {head}
             <div ref={tree} role="tree" aria-label={label} className="tree" onKeyDown={onKeyDown}>
               {rows.map((row, n) => (
@@ -306,7 +302,7 @@ export function TwoPane({
                   {(row.file?.dot || row.changed) && (
                     <span className={row.changed ? 'tree-changed' : 'view-dot'} aria-hidden />
                   )}
-                  {row.file && <span className="tree-meta mono">{row.file.mark ?? row.file.meta}</span>}
+                  {row.file && <span className="tree-meta">{row.file.mark ?? row.file.meta}</span>}
                   {row.file && rowTools?.(row.file, n === current)}
                 </div>
               ))}

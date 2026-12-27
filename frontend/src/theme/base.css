@@ -1102,42 +1102,6 @@ a.view-run {
   background: var(--panel);
 }
 
-.two-pane-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 30px;
-  padding: 0 4px 0 10px;
-}
-
-.two-pane-title {
-  color: var(--muted);
-  font-size: var(--text-kicker);
-  font-weight: var(--weight-strong);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* Files | Changes (K-degisenler): the kicker twice, as tabs; the one shown in the text colour. */
-.two-pane-tabs {
-  display: flex;
-  gap: 12px;
-  min-width: 0;
-}
-
-.two-pane-tabs .two-pane-title {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.two-pane-tabs .two-pane-title[aria-selected='true'] {
-  color: var(--text);
-}
-
 .files-waiting:empty {
   display: none;
 }
@@ -1285,40 +1249,16 @@ a.view-run {
   white-space: nowrap;
 }
 
-/* A state as a mark, in its tag's colour (the words are the row's name and on hover). */
-.tree-mark-warn {
-  color: var(--warn);
-}
-
-.tree-mark-ok {
-  color: var(--ok);
-}
-
-.tree-mark-del {
-  color: var(--del);
-}
-
-/* What this conversation changed (slice 42c): its folders dotted; a change that waits for you, a honey dot. */
-.tree-changed,
-.tree-wait {
+/* A folder with something changed in it (slice 42c). */
+.tree-changed {
   flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--warn);
-}
-
-.tree-changed {
   background: var(--muted);
 }
 
-.tree-wait {
-  display: inline-block;
-  margin-left: 5px;
-  vertical-align: middle;
-}
-
-/* "2 waiting · Next waiting ▸", above the tree. */
+/* The branch looked at, over the Workspace. */
 .files-waiting {
   flex: none;
   display: flex;

@@ -4,13 +4,13 @@ import { toFront } from '../shell/move'
 import { onPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { FilesWindow } from './FilesWindow'
 import { useWidth } from './TwoPane'
 import { WorkTabs } from './WorkTabs'
+import { Workspace } from './Workspace'
 import { CANVAS, NO_TABS, SPACE, tabShown, tabsIn } from './tabs'
 import { type Item, keyOf, shownIn, useViews } from './views'
 
-/** Narrower than this, the Workspace shows its files alone; and a file has them beside it only from this on. */
+/** Narrower than this, the Workspace shows its files or what changed, one at a time; and a file has them beside it only from this on. */
 const SLIM = 700
 const ROOMY = 880
 /** A row of tabs narrower than this has what the one shown can do under it, not beside them. */
@@ -111,8 +111,8 @@ export function WorkArea({ children }: { children?: ReactNode }) {
 export type FilesAt = 'beside' | 'alone' | 'none'
 function filesOf(at: string, width: number, listed: boolean, beside: boolean): FilesAt {
   if (at !== SPACE) return beside && width >= ROOMY ? 'beside' : 'none'
-  if (width < SLIM) return 'alone'
-  return listed ? 'beside' : 'none'
+  if (!listed) return 'none'
+  return width < SLIM ? 'alone' : 'beside'
 }
 
 function Panel({
@@ -153,7 +153,7 @@ function Panel({
         requestAnimationFrame(() => document.querySelector<HTMLElement>('.work-row [aria-selected="true"]')?.focus())
       }}
     >
-      <FilesWindow
+      <Workspace
         // (anew in another conversation, and on another branch, looked at or switched to: its folders were read on
         // the one before)
         key={`${project.id} ${conv?.conversation.id} ${branch} ${switches}`}
