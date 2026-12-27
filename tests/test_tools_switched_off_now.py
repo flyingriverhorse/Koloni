@@ -2,38 +2,48 @@
 tools of the same kind are gone too, what a step shows goes by them, and what an agent is told
 says no more than the switch does. (`test_tools_switched_off.py`: each way of working.)"""
 
+import asyncio
 import json
 import subprocess
 
 import pytest
 
 from app.agent import lead_questions
+from app.agent.ctx import Ctx
 from app.agent.planning_mixin import NOT_IN_A_PLAN, SWITCHED_OFF
 from app.db.models import Flag
 from app.llm.model_native import CLAUDE_AGENTS, CLAUDE_SHELLS, CLAUDE_WRITES
 from app.teams.roles import ALL_TOOLS, LEAD, SWITCHABLE
 from tests.computer_fake import computer  # noqa: F401  (a fixture)
+from tests.conftest import Gate
+from tests.fakes import Script, ScriptedExecutor
 from tests.kept_helpers import OWN
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_attachment_agents import seeing, send
+from tests.test_background_command import later, on
 from tests.test_chat_flow import text
 from tests.test_claude_native import BASH, WRITE, claude_app, hooked, reasons  # noqa: F401
 from tests.test_claude_native import start as claude_start
 from tests.test_computer import calls, ours  # noqa: F401  (a fixture)
 from tests.test_computer_steps import opens, press
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
+from tests.test_copilot_agent import start as copilot_start
+from tests.test_copilot_own_agents import CHECKER, p4
 from tests.test_lead_tiles import lead_on, lead_tiles
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_skill_scenarios import TITLE, add, give, skill_dir  # noqa: F401  (a fixture)
-from tests.test_spawn import call, role_id, spawn, step
+from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_tools_switched_off import names, switch
 from tests.test_usage_scenarios import began
 
 BASIC = ("write_file", "edit_file", "run_command")
-# The Orchestrator's own tools that have to do with agents: gone with spawn_agent.
-OF_AGENTS = {"stop_agent", "agents_at_work", "take_in", "try_ways", "note_model"}
-KEPT = {"git", "update_plan", "agree_first", "note_decision", "suggest_preference", "ask_advisor"}
+# The Orchestrator's own tools that open agents or take their work in: gone with spawn_agent.
+OF_AGENTS = {"take_in", "try_ways"}
+KEPT = {
+    *("git", "update_plan", "agree_first", "note_decision", "suggest_preference", "note_model"),
+    *("ask_advisor", "stop_agent", "agents_at_work"),
+}
 
 
 def off_at(client, *tools):
@@ -96,7 +106,9 @@ def test_a_claude_code_sent_on_after_its_report_goes_by_the_switches_as_they_are
     assert {*CLAUDE_WRITES, *CLAUDE_SHELLS} <= withheld(claude_app)
     assert hooked(claude_app) == ["deny", "deny"]
     assert all(SWITCHED_OFF in why for why in reasons(claude_app))
-    said = claude_app.record()["stdin"].partition("off on the Tools page, for every agent:")[2]
+    said = claude_app.record()["stdin"].partition(
+        "off on the Tools page, for every agent in every project:"
+    )[2]
     assert all(tool in said for tool in BASIC), said[:300]  # (and it is told so as it starts again)
 
 
@@ -275,7 +287,9 @@ def test_a_step_that_is_off_is_not_done_inside_a_press(
 
 
 def told(model, at=0):
-    return model.calls[at][0]["content"].partition("off on the Tools page, for every agent:")[2]
+    return model.calls[at][0]["content"].partition(
+        "off on the Tools page, for every agent in every project:"
+    )[2]
 
 
 def test_told_to_use_what_it_has_and_only_of_what_it_would_have_had(
@@ -285,7 +299,8 @@ def test_told_to_use_what_it_has_and_only_of_what_it_would_have_had(
     switch(client, "edit_file", "notify", "learn", "lookup")
     wait_run(client, cid, send(client, cid, "1"))
     said = told(model)
-    assert said.startswith(" edit_file. Use what you still have."), said
+    assert said.startswith(" edit_file. Do the work with what you still have"), said
+    assert "Write nothing of it into Memory" in said, said
     assert "write_file" in names(model.tool_args[0])
 
 
@@ -320,7 +335,7 @@ def test_with_no_agents_to_open_the_orchestrator_keeps_what_is_not_about_agents(
     snap = wait_run(client, cid, send(client, cid, "2"))
     before, after = names(model.tool_args[0]), names(model.tool_args[1])
     said = json.dumps([model.calls[1][0], model.tool_args[1]])
-    assert not [one for one in ("note_model", "take_in", "try_ways") if one in said]
+    assert not [one for one in OF_AGENTS if one in said]
     assert before >= OF_AGENTS | KEPT
     assert before - after == {"spawn_agent", *OF_AGENTS} | ({"message_agent"} & before)
     (looked,) = [one for one in snap["tool_calls"] if one["name"] == "git"]
@@ -336,6 +351,7 @@ def test_switched_off_in_the_middle_those_about_agents_are_refused_and_the_rest_
         held,
         ["spawn_agent", "run_command"],
         call("git", {"action": "status"}, "g"),
+        call("take_in", {"agent": "Coder"}, "t"),
         call("agents_at_work", {}, "w"),
         call("command_output", {"id": "x"}, "o"),
         call("ask_secret", {"name": "A_KEY", "why": "to call it"}, "s"),
@@ -344,10 +360,127 @@ def test_switched_off_in_the_middle_those_about_agents_are_refused_and_the_rest_
     held["client"] = client
     snap = wait_run(client, cid, send(client, cid, "1"))
     ended = {one["name"]: (one["status"], one["result"] or "") for one in snap["tool_calls"]}
-    assert ended["git"][0] == "succeeded", ended
-    for name in ("agents_at_work", "command_output", "ask_secret"):
-        assert ended[name][0] == "failed" and SWITCHED_OFF in ended[name][1], ended[name]
+    assert ended["git"][0] == ended["agents_at_work"][0] == "succeeded", ended
+    # (each names the switch that is there: none is called take_in or ask_secret)
+    for name, switched in (("take_in", "spawn_agent"), ("ask_secret", "run_command")):
+        assert ended[name][0] == "failed", ended[name]
+        assert f"not available without {switched}: {SWITCHED_OFF}" in ended[name][1], ended[name]
+    assert "conversation" in ended["command_output"][1], ended  # (looked for: none has that id)
+    assert "Tools page" not in ended["command_output"][1], ended
+    assert names(model.tool_args[1]) >= {"command_output", "stop_command"}
     assert names(model.tool_args[1]) >= KEPT and not OF_AGENTS & names(model.tool_args[1])
+
+
+def test_a_discussion_opens_no_agent_but_one_there_may_still_join(
+    make_client, wait_run, project_dir
+):
+    held = {}
+
+    def discuss(who, at):
+        return call("discuss", {"topic": "Tabs?", "with": [who], "rounds": 1}, at)
+
+    client, model, _pid, cid = began(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                spawn("Coder"),
+                then(held, ["spawn_agent"], discuss("Reviewer", "d1")),
+                step(discuss("Coder", "d2")),
+                *[text("tabs")] * 4,
+            ],
+            "Coder": [text("built"), *[text("spaces")] * 3],
+            "Reviewer": [text("no")] * 3,
+        },
+    )
+    held["client"] = client
+    snap = wait_run(client, cid, send(client, cid, "go"), timeout=60)
+    assert {one["name"] for one in snap["agents"]} == {"Lead", "Coder"}
+    refused, held_one = [one for one in snap["tool_calls"] if one["name"] == "discuss"]
+    assert refused["status"] == "failed" and SWITCHED_OFF in refused["result"], refused
+    assert held_one["status"] == "succeeded", held_one
+    calls = zip(model.calls, model.tool_args, strict=True)
+    leads = [tools for sent, tools in calls if "Your name here is " not in sent[0]["content"]]
+    (schema,) = [one for one in leads[2] if one["function"]["name"] == "discuss"]
+    assert "a new agent is opened" not in json.dumps(schema)
+
+
+@pytest.mark.parametrize("how", ["reply", "leave"])
+def test_a_finished_agent_is_not_sent_back_to_work(make_client, wait_run, project_dir, how):
+    held = {}
+    again = {"to": "Coder", "message": "now write b.txt", "how": how}
+    client, *_, cid = began(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                spawn("Coder"),
+                then(held, ["spawn_agent"], call("message_agent", again, "m")),
+                *[text("done")] * 3,
+            ],
+            "Coder": [
+                text("one"),
+                step(call("write_file", {"path": "b.txt", "content": "b"}, "w")),
+                text("two"),
+            ],
+        },
+    )
+    held["client"] = client
+    snap = wait_run(client, cid, send(client, cid, "go"), timeout=60)
+    (sent,) = [one for one in snap["tool_calls"] if one["name"] == "message_agent"]
+    assert sent["status"] == "failed" and SWITCHED_OFF in sent["result"], sent
+    assert not (project_dir / "b.txt").exists()
+
+
+def test_a_background_command_is_read_and_stopped_once_commands_are_off(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    executor = ScriptedExecutor([Script(["first line\n"], hold=gate)])
+    client, model = make_client([], executor=executor)
+
+    async def off_then_read(on_delta):
+        asked = await on(client, "command_output")(on_delta)  # (once it runs)
+        off_at(client, "run_command")
+        return asked
+
+    model.steps += [later("make serve"), off_then_read, on(client, "stop_command"), text("a")]
+    model.steps += [text("b")]
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    gate.release()
+    ended = {one["name"]: one["result"] or "" for one in snap["tool_calls"]}
+    assert "first line" in ended["command_output"], ended
+    assert "is stopped" in ended["stop_command"] and executor.killed, ended
+
+
+def test_the_knowledge_pages_are_not_read_once_look_up_is_off(client, monkeypatch):
+    runner, asked = client.app.state.runner, []
+
+    async def looked(_ctx, args):
+        asked.append(args)
+        return "a page"
+
+    monkeypatch.setattr(runner, "_recall", lambda _ctx, _args: ("a note", [], False))
+    monkeypatch.setattr(runner, "_lookup", looked)
+    ctx = Ctx("r", "c", ".", "a", LEAD, ("recall", "lookup"), 0)
+    ask = {"query": "tabs"}
+    assert asyncio.run(runner._look_up(ctx, "recall", ask)) == "a note\n\na page"
+    off_at(client, "lookup")
+    assert asyncio.run(runner._look_up(ctx, "recall", ask)) == "a note" and len(asked) == 1
+
+
+def test_copilot_is_given_no_role_as_an_agent_of_its_own(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = p4(copilot_native, [{"say": "Done."}], CHECKER)
+    switch(client, "spawn_agent")
+    cid, run_id = copilot_start(client, project_dir, provider, mode="full_auto")
+    wait_run(client, cid, run_id)
+    made = copilot_native.record()["create"]
+    assert "agents" not in made and "task" not in made["tools"]["availableTools"], made
 
 
 def test_a_cli_with_nobody_to_write_to_is_not_given_message_agent(

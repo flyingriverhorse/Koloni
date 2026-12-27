@@ -3590,8 +3590,10 @@ class AgentRunner(
         name, why = args.get("name"), args.get("why")
         # shortcut: not for a CLI working with its own tools - its shell's environment is set
         # when it starts; hand the value on there if a native agent ever needs one.
-        if (why_not := self._serving_not(ctx)) and "run_command" in ctx.tools:
-            raise ToolError(f"ask_secret is not available: {why_not}")
+        if ctx.answering:
+            raise ToolError("ask_secret is not available while answering a message")
+        if "run_command" in {*ctx.tools} & self._off():
+            raise ToolError(f"ask_secret is not available without run_command: {SWITCHED_OFF}")
         if "run_command" not in ctx.tools or getattr(ctx.model, "native", False):
             raise ToolError("ask_secret is only for an agent that runs commands with run_command")
         if (

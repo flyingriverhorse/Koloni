@@ -98,7 +98,7 @@ def test_a_sub_agent_that_calls_it_is_refused(make_client, wait_run, project_dir
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     refused = tool_result(model.calls_of["Coder"][1], "w1")
-    assert "only the Orchestrator at its own work" in refused
+    assert "only the Orchestrator's, at its own work" in refused
 
 
 # --- who repeats, who moves nothing (0.1.11, step limits slice 2) -------------------------------

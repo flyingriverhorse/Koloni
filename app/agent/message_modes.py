@@ -139,7 +139,7 @@ async def _taken_up(
                 if kind in ("note", "steer"):
                     continue  # (at work again: handed at its next step)
                 if kind is None:
-                    return _not_taken_up(runner, ctx, target, body, _why_not(runner, target))
+                    return _not_taken_up(runner, ctx, target, body, _why_not(runner, ctx, target))
                 started = True
                 status, result = await _turn(runner, ctx, target, kind, body, note)
             if status == "stopped":  # (its own Stop, the user's, as it took it up)
@@ -188,11 +188,11 @@ async def _read_while_at_work(runner: AgentRunner, target: Ctx, note: str) -> bo
         await asyncio.sleep(LOOK)
 
 
-def _why_not(runner: AgentRunner, target: Ctx) -> str:
+def _why_not(runner: AgentRunner, ctx: Ctx, target: Ctx) -> str:
     """Why a left message was not taken up: "it was stopped", else `_message_why_not`'s words."""
     with runner._factory() as session:
         stopped = session.get_one(Agent, target.agent_id).status == "cancelled"
-    return "it was stopped" if stopped else runner._message_why_not(target)
+    return "it was stopped" if stopped else runner._message_why_not(ctx, target)
 
 
 def _read(runner: AgentRunner, note: str) -> bool:

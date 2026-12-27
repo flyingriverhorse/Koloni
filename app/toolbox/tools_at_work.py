@@ -470,11 +470,6 @@ SUGGEST_PREFERENCE_SCHEMA = _fn(
     },
     ["quote", "standing", "scope"],
 )
-# ...and where there is no note_model beside it (`OF_AGENTS`).
-SUGGEST_ALONE_SCHEMA = copy.deepcopy(SUGGEST_PREFERENCE_SCHEMA)
-SUGGEST_ALONE_SCHEMA["function"]["description"] = SUGGEST_PREFERENCE_SCHEMA["function"][
-    "description"
-].replace(" (which model does which work: note_model)", "")
 # The Orchestrator's standing rule beside the tool (`ContextMixin._history_system`, where it is
 # offered): measured, a model that answered "understood" kept the wish for no later chat.
 KEEP_PROMPT = (
@@ -484,7 +479,6 @@ KEEP_PROMPT = (
     "what you were given of theirs is not suggested again. Which model does which "
     "work from now on goes to note_model instead."
 )
-KEEP_ALONE_PROMPT = KEEP_PROMPT.partition(" Which model does")[0]
 # Said to every agent offered `remember` (`ContextMixin._history_system`): a CLI may load a tool's
 # description only once it reaches for the tool, so what it must know stands here.
 REMEMBER_PROMPT = (
@@ -617,9 +611,7 @@ LEAD_TOOLS = frozenset(
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).
 AT_WORK_TOOLS = frozenset({"stop_agent", "agents_at_work", "take_in"}) | LEAD_TOOLS
-# Those of them about agents: gone where the Orchestrator may open none.
-OF_AGENTS = frozenset(
-    {"stop_agent", "agents_at_work", "take_in", "try_ways", "close_role", "note_model"}
-)
+# Those of them that open agents or take their work in: gone where the Orchestrator may open none.
+OF_AGENTS = frozenset({"take_in", "try_ways", "close_role"})
 # Why one of the tools above is refused where they are not offered (`LeadToolsMixin._at_work_open`).
 NOT_OPEN = "only the Orchestrator's, at its own work - not in a plan turn"

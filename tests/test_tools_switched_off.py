@@ -100,10 +100,13 @@ def test_with_every_switch_off_neither_the_orchestrator_nor_its_agent_is_given_o
         for gone in (ASK_PROMPT, MESSAGE_PROMPT, NO_WRITES_PROMPT, "Use run_command to"):
             assert gone not in told
         assert told.endswith(OFF_ASKING)
-        said = told.rpartition("for every agent: ")[2]
+        said = told.rpartition("for every agent in every project: ")[2]
         assert "write_file, edit_file" in said and "ask_user" in said and "computer" not in said
     # (what its role lacks is not said to it)
-    assert "create_role" not in model.calls[1][0]["content"].rpartition("for every agent: ")[2]
+    assert (
+        "create_role"
+        not in model.calls[1][0]["content"].rpartition("for every agent in every project: ")[2]
+    )
 
     # It opens no agents: it works alone, and candidates cannot start.
     switch(client, "spawn_agent")
@@ -191,7 +194,7 @@ def test_codex_native_starts_as_for_a_role_with_the_same_tiles_unticked(
     refused, off = started()
     assert refused["status"] == "denied" and SWITCHED_OFF in refused["result"]
     assert not set(off["tools"]) & {*BASIC}
-    assert "write_file" in off["stdin"].rpartition("for every agent: ")[2]
+    assert "write_file" in off["stdin"].rpartition("for every agent in every project: ")[2]
     switch(client, *BASIC, on=True)
     lead_tiles(client, [tool for tool in ALL_TOOLS if tool not in BASIC])
     refused, unticked = started()

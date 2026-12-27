@@ -163,7 +163,7 @@ class AtWorkMixin:
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_offered`'s schemas, with what goes on beside the turn's agents where it is this
         agent's: spawn_agent's `background` and message_agent's `how` (`_background_offered`);
-        stop_agent and agents_at_work where it may open agents (`_opens_agents`), and the
+        stop_agent, agents_at_work (whether or not it may open more agents) and the
         Orchestrator's own tools (`_lead_offered`) at its own work (`_at_work_open`) - a CLI's too,
         over MCP (not one that is handed none of KOLONİ's tools); and, for the same agent as
         `background`, run_command's `background` and `quiet_minutes` where command_output and
@@ -180,9 +180,8 @@ class AtWorkMixin:
                 elif one["name"] == "message_agent":
                     one["parameters"]["properties"]["how"] = HOW_PROPERTY
         if self._at_work_open(ctx) and getattr(ctx.model, "collaborates", True):
-            if self._opens_agents(ctx):
-                schemas.append(STOP_AGENT_SCHEMA)
-                schemas.append(AGENTS_AT_WORK_SCHEMA)  # (who of them is at work)
+            schemas.append(STOP_AGENT_SCHEMA)
+            schemas.append(AGENTS_AT_WORK_SCHEMA)  # (who of them is at work)
             self._lead_offered(ctx, schemas)
         if self._background_offered(ctx) and self._serving_not(ctx) is None:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):

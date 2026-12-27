@@ -79,7 +79,6 @@ from app.toolbox.tools_at_work import (
     STANDING_NOTED,
     STANDING_SCOPE,
     STEPS_SO_FAR,
-    SUGGEST_ALONE_SCHEMA,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
@@ -173,15 +172,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
         # shortcut: a CLI's tools are listed as its run begins, so a role first named in a message
         # sent into that run is closed from the next one on; list them again if that is missed.
-        opens = self._opens_agents(ctx)
         with self._factory() as session:
-            if opens and self._said_in_chat(session, ctx.run_id):  # (closed again too)
+            named = self._opens_agents(ctx) and self._said_in_chat(session, ctx.run_id)
+            if named:  # (closed again too)
                 schemas.append(CLOSE_ROLE_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
-        schemas += (
-            [SUGGEST_PREFERENCE_SCHEMA, NOTE_MODEL_SCHEMA] if opens else [SUGGEST_ALONE_SCHEMA]
-        )
+        schemas += [SUGGEST_PREFERENCE_SCHEMA, NOTE_MODEL_SCHEMA]
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)

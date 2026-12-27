@@ -117,12 +117,15 @@ def test_a_tool_the_role_lacks_is_neither_offered_nor_run(make_client, wait_run,
         "read_file",
         "search",
         "show",
-        # (the Orchestrator's own, not about agents)
+        # (the Orchestrator's own, that open no agent)
+        "stop_agent",
+        "agents_at_work",
         "update_plan",
         "agree_first",
         "ask_advisor",
         "note_decision",
         "suggest_preference",
+        "note_model",
         "recall_output",
     ]
     assert snap["agents"][0]["tools"] == ["list_dir", "read_file", "search"]

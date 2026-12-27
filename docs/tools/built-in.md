@@ -161,8 +161,8 @@ role says. The role keeps its tile, which then says **off on the Tools page**, a
 - **When it counts.** At the next step of an agent at work. A CLI is given its tools as it starts: one of KOLONİ's
   switched off later is refused when called, one of the CLI's own goes with its next answer. A tool switched on again
   comes back with the next answer, or the next agent opened.
-- **What the agent is told.** Which tools it would have now are off, to use what it still has, not to get round a switch
-  with a command, and to say so where the task needed one.
+- **What the agent is told.** Which tools it would have now are off in every project, to use what it still has, not to
+  get round a switch with a command, to say so where the task needed one, and to keep nothing of it in Memory.
 - **One tool has no switch:** the one the **Scout** judges a To-do task with (`assess_task`). It is that role's own job and
   has no tile on any role. Switch the role off instead.
 
@@ -173,9 +173,9 @@ Some switches do more than take their own tool:
 | **Search the web** | A CLI's own web search goes too |
 | **Web requests** | **Read pages** goes with it, and so do a CLI's own page reads |
 | **Read pages** | A CLI's own page reads go too |
-| **Run commands** | **Open a program** goes with it. No tests, builds or git by command, and no server left on |
+| **Run commands** | **Open a program** goes with it. No tests, builds or git by command, and no new server. In the answer at work, a command that already runs can still be read and stopped |
 | **Write files** and **Edit files**, both | No agent has a tool that changes a file. It is told not to do it with a command either, but no code stops one: switch **Run commands** off too for that |
-| **Open sub-agents** | The Orchestrator works alone. It opens and stops no agent, takes no agent's work in (the buttons on a card still do) and tries nothing several ways: **Candidates** and **Evolve** cannot start. It writes only to an agent that is at work already. Of [its own tools](#the-orchestrators-own-tools) it keeps **git**, **watch_ci**, **update_plan**, **agree_first**, **ask_advisor**, **note_decision**, **suggest_preference** and **read_status**. The same holds where only the Orchestrator's tile is unticked |
+| **Open sub-agents** | The Orchestrator works alone. It opens no agent, for a discussion neither, and sends none that has finished back to work. It takes no agent's work in (the buttons on a card still do) and tries nothing several ways: **Candidates** and **Evolve** cannot start. An agent already at work goes on: the Orchestrator can still see it, write to it and stop it. Of [its own tools](#the-orchestrators-own-tools) it keeps all but those marked *. The same holds where only the Orchestrator's tile is unticked, but then **Discussions** still opens the agents it names |
 | **Message agents** | A sub-agent's question to the Orchestrator is not answered while it works: it is told to ask in its reply |
 | **Ask questions** | The Orchestrator decides by itself and says in its answer what it decided |
 | **Use this computer** (Windows, Mac) | Every tool of the group **Computer** goes |
@@ -202,7 +202,8 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       left. Copilot and agy do so with **Run commands** off.
     - **Read files**, **List folders** or **Search** off: Claude Code, Copilot and agy lose their own of that kind.
     - **Open sub-agents** off: Claude Code and agy open none of their own. Claude Code keeps the one that reads a web page,
-      while **Read pages** is on. Codex and Copilot open none of their own here in any case.
+      while **Read pages** is on. Copilot is not given the roles you let run inside it. Codex opens none of its own here
+      in any case.
 
     What a switch cannot take:
 
@@ -212,6 +213,8 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
       files**, **List folders** and **Search**, and with nothing where those are off too.
     - Copilot lists a folder with the tool it reads a file with: it goes with **Read files**, not with **List folders**.
     - **Look at images** off: Claude Code, Copilot and agy can still open a picture as a file, while **Read files** is on.
+    - An agy agent that only reads does not ask KOLONİ about its own tools: the switches for reading, the web and **Open
+      sub-agents** do not take those from it.
     - agy's own browser goes with **Web requests** or **Read pages**, not with the tools of **Look at your app**.
 
     Beside its own tools it is given KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows and a
@@ -247,7 +250,7 @@ A search a CLI answered names that CLI. Copilot does not search here.
 
 ## The Orchestrator's own tools { #the-orchestrators-own-tools }
 
-The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * have to do with other agents: they go
+The Orchestrator has these besides its tiles. No sub-agent has them. Those marked * open agents or take their work in: they go
 where it may open none ([Open sub-agents](#the-switches)).
 
 | Tool | What it does |
@@ -256,8 +259,8 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **git** | Status, commit, branch, push, pull request and more ([Source Control](../use/source-control.md#the-orchestrators-git-tool)). Only in a git project |
 | **watch_ci** | Waits for GitHub's checks ([below](#waiting-for-githubs-checks)) |
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
-| **agents_at_work** * | Who is at work in the chat, since when, and what each waits for |
-| **stop_agent** * | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
+| **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
+| **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done |
 | **agree_first** | Puts its plan or design on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** * | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
@@ -265,7 +268,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
-| **note_model** * | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
+| **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 
 **Agents in the background.** An agent the Orchestrator opens in a chat you write to works on while the answer ends. Its
 report wakes the next answer. A command can run in the background too, and the Orchestrator can ask to be told when it
