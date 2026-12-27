@@ -50,8 +50,8 @@ COMPUTER = (
 # Architect, told not to change files: the user may give it on the Tools tab).
 DIAGRAM = ("diagram_image",)
 # shortcut: `show` is offered to every agent at its own work whatever its role, so
-# a role's `show` only says what the role is for; make it a real grant when a role must be
-# kept from showing files.
+# a role's `show` only says what the role is for (the Tools page's switch takes it from all); make
+# it a real grant when a role must be kept from showing files.
 # add_skill adds a skill on Full auto's judge's word (0.2.1). add_task and change_task do not
 # since 0.2.0: a task is added or changed at once, on the record, for the user to remove or reopen.
 # The Lead holds every tool by default; its tiles say only what it is offered itself - a sub-agent
@@ -93,25 +93,39 @@ ALL_TOOLS = (
 # allow a web search?" (`knowledge.brief`). A role given a knowledge later gets lookup ticked
 # (and learn, in full: `knowledge_page.use`).
 EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
-# KOLONİ's own tools the user may switch off on the Tools page - then no agent is
-# offered one, whatever its role lists (`app.agent`, `_offered`).
-# A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
-# Code's WebSearch / WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's
-# over its bridge (`native_mixin`), and one switched off is not offered there.
-# agy's own web tools are refused by KOLONİ's hook, by their names (`agy_tools.AGY_WITHHELD`).
-# shortcut: a CLI session is offered KOLONİ's once as it starts (one switched off later is refused
-# when called).
-SWITCHABLE = ("web_search", "http_request", "read_attachment", "recall_output", *DIAGRAM)
+# KOLONİ's own tools the user may switch off on the Tools page, every one it shows: no agent is
+# then given it, whatever its role lists - as if every role's tile were unticked (`_lead_tools`,
+# `_caps`), and one switched off in the middle of an answer is offered and run no more (`_offered`,
+# `_refuse_call`).
+# A CLI working natively loses its own of the same kind as an unticked tile takes them (`withheld`)
+# and, by these two switches alone, its web tools ("search" / "fetch"): Claude Code's WebSearch /
+# WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's over its bridge
+# (`native_mixin`). agy's are refused by KOLONİ's hook, by their names (`agy_tools.AGY_WITHHELD`).
+# shortcut: a CLI is given its tools once as it starts (KOLONİ's, switched off later, is refused
+# when called; its own stays until its next run).
+# Not assess_task: it has no tile and no row there.
+SWITCHABLE = (
+    *(tool for tool in ALL_TOOLS if tool not in (*COMPUTER, "assess_task")),
+    "read_attachment",
+    "recall_output",
+)
 # All of the computer tools, by one switch, and the light at the screen's edges while they are
 # used - shown on the Tools page where KOLONİ can use the computer (`switches`).
 COMPUTER_ON, COMPUTER_LIGHT = "computer", "computer_light"
+# The tools that go off with another's switch too: a page read is a web request, a program is
+# opened as a command is.
+GOES_WITH = {
+    "read_page": ("http_request",),
+    **{tool: (COMPUTER_ON,) for tool in COMPUTER},
+    "computer_open": (COMPUTER_ON, "run_command"),
+}
 # A Flag's name, before the tool's: there while the tool is off, so a missing row is on.
 OFF = "tool_off:"
 
 
 def switches() -> tuple[str, ...]:
     """What the Tools page switches on this computer."""
-    here = (COMPUTER_ON, COMPUTER_LIGHT) if computer.supported() else ()
+    here = (COMPUTER_ON, *COMPUTER, COMPUTER_LIGHT) if computer.supported() else ()
     return (*SWITCHABLE, *here)
 
 
@@ -135,9 +149,30 @@ def tools_off(session: Session) -> frozenset[str]:
             select(Flag.name).where(Flag.name.startswith(OFF, autoescape=True))
         )
     ) & frozenset(switches())
-    # A page read is a web request: off with http_request, no switch of its own.
-    off |= {"read_page"} if "http_request" in off else frozenset()
-    return off if computer.supported() and COMPUTER_ON not in off else off | {*COMPUTER}
+    off |= {tool for tool, others in GOES_WITH.items() if off & {*others}}
+    return off if computer.supported() else off | {*COMPUTER}
+
+
+# Told to an agent whose role has a tool that is switched off: its role's own words may name it, and
+# a file is written with a command where no tool writes.
+OFF_TOLD = (
+    "\n\nThe user switched these KOLONİ tools off on the Tools page, for every agent in every "
+    "project: {tools}. Do the work with what you still have, but never get round a switch with a "
+    "command. If the task needed one that is off, say in your answer which, and that the Tools "
+    "page switches it on. Write nothing of it into Memory: it may be on again tomorrow."
+)
+OFF_ASKING = " What you would have asked, decide yourself and say what you decided."
+
+
+def off_told(session: Session, role_name: str, off: frozenset[str]) -> str:
+    """`OFF_TOLD` for an agent of that role, of its tiles in `off`; "" for none. (`off`: those of
+    `tools_off` it would have, `TalkMixin._off_told`.)"""
+    role = find_role(session, role_name)
+    here = off & {*switches()} & {*(role.tools if role else ())}  # (not one this computer has not)
+    if not here:
+        return ""
+    said = OFF_TOLD.format(tools=", ".join(tool for tool in ALL_TOOLS if tool in here))
+    return said + (OFF_ASKING if "ask_user" in here else "")
 
 
 # The project's backlog: read it, add to it and change it - at once, on the record (0.2.0).

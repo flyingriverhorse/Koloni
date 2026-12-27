@@ -136,7 +136,7 @@ const UNFOLDED = [
   /^Force pushed .+: it dropped (at least )?\d+ commits? /,
   /^A force push of .+ did not end well, but this repository's record of /,
   /^.+'s question got no answer from the Orchestrator: /,
-  /^.+ asked while the Orchestrator waited for its reply: /,
+  /^.+ asked(, and was told to ask in| while the Orchestrator waited for) its reply: /, // (the second: before 0.2.4)
   /^You did not answer the Orchestrator's question in /,
   /^The commit [0-9a-f]{12} \(/,
   /^Merged .+'s work over changes in /,

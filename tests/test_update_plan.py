@@ -133,7 +133,9 @@ def test_update_plan_is_the_orchestrators_alone(make_client, wait_run, project_d
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert "only the Orchestrator at its own work" in tool_result(model.calls_of["Coder"][1], "p1")
+    assert "only the Orchestrator's, at its own work" in tool_result(
+        model.calls_of["Coder"][1], "p1"
+    )
     assert "steps:" in tool_result(model.calls_of["Lead"][2], "p0")  # (an empty plan: refused)
     offered = [names(tools) for tools in model.tool_args]
     assert sum("update_plan" in one for one in offered) == len(model.calls_of["Lead"])

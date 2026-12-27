@@ -336,10 +336,8 @@ export const ROLE_TOOLS: RoleTool[] = [
 /** The Tools page's switch for the Computer tools: the server lists it only where KOLONİ can use the computer. */
 const COMPUTER = 'computer'
 
-/** The tools switched off on the Tools page, by name; one switch turns every Computer tool off. */
-export const switchedOff = (tools: BuiltinTool[]): string[] =>
-  tools.filter(tool => !tool.on).flatMap(({ name }) => (name === COMPUTER ? ofComputer.map(tool => tool.name) : [name]))
-const ofComputer = ROLE_TOOLS.filter(tool => tool.group === 'Computer')
+/** The tools switched off on the Tools page, by name. */
+export const switchedOff = (tools: BuiltinTool[]): string[] => tools.filter(tool => !tool.on).map(tool => tool.name)
 
 /** The groups shown here: Computer's only where KOLONİ can use the computer. */
 export const groupsHere = (tools: BuiltinTool[]) =>

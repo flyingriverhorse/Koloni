@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Collection, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,10 +20,11 @@ from app.agent import asks_open, candidates_plans, lead_questions, message_modes
 from app.agent.cards import _cannot_write
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
-from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
+from app.agent.words import ANSWER_TOOLS, CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
 from app.db.models import (
     Agent,
     BoardPost,
+    Conversation,
     Message,
     Run,
     ShownFile,
@@ -40,7 +42,17 @@ from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import closed, list_roles, on_record_as, title_of, tools_off
+from app.teams.roles import (
+    LEARN,
+    LOOKUP,
+    closed,
+    find_role,
+    list_roles,
+    off_told,
+    on_record_as,
+    title_of,
+    tools_off,
+)
 from app.teams.team import guide, quoted
 from app.todo import backlog, topics
 from app.toolbox import web
@@ -58,6 +70,7 @@ from app.toolbox.tools import (
     STOP_COMMAND_SCHEMA,
     ToolError,
     capped,
+    discuss_schema,
     earlier_line,
     tool_schemas_for,
     who_line,
@@ -163,11 +176,13 @@ class TalkMixin:
         are for an agent that may run commands, at its own work, in a turn the user watches:
         where keep_running itself runs, a To-do task's turn too, since its server's card was the
         user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
-        them, not with KOLONİ's."""
+        them, not with KOLONİ's. Not by the Tools page as it is now: what runs already can still
+        be read and stopped once Run commands is switched off."""
         if "run_command" not in ctx.tools:
-            return f"not to the {title_of(ctx.role)} role"
+            its = self._not_its_role(ctx, {"run_command"})
+            return f"without run_command: {its}" if its else f"to the {title_of(ctx.role)} role"
         if ctx.answering:
-            return "not while answering a message"
+            return "while answering a message"
         return None
 
     def _serving_offered(self: "AgentRunner", ctx: Ctx, tools) -> list[dict]:
@@ -187,7 +202,7 @@ class TalkMixin:
         """Run command_output or stop_command, held to what `_serving_offered` offers: a CLI keeps
         the tools it was given at its start, and a model may name one it was not given."""
         if (why := self._serving_not(ctx)) is not None:
-            raise ToolError(f"{name} is not available: {why}")
+            raise ToolError(f"{name} is not available {why}")
         command_id = args.get("id")
         if not isinstance(command_id, str) or not command_id.strip():
             raise ToolError("missing required argument: id")
@@ -224,12 +239,15 @@ class TalkMixin:
         self: "AgentRunner", ctx: Ctx, tools, always: bool = False, show: bool = False
     ) -> list[dict]:
         """The schemas of `tools` for this agent, as things stand right now."""
+        serving = self._serving_offered(ctx, tools)
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
             off = tools_off(session)
             if "run_command" not in ctx.tools:
                 off |= {"computer_open"}  # (it is a command: `ComputerMixin._program_opened`)
             tools = [tool for tool in tools if tool not in off]
+            # (and what is offered by its tools: its skills' scripts, the Orchestrator's own)
+            ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool not in off))
             roles = []
             if "spawn_agent" in tools:
                 # Only those it may open now: on, or named.
@@ -291,15 +309,21 @@ class TalkMixin:
             tools,
             roles,
             reachable,
-            always,
+            # (an Orchestrator that opens nobody has only those there are now)
+            always and (ctx.depth > 0 or "spawn_agent" in tools),
             team,
             others,
             earlier,
-            show,
+            show and "show" not in off,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)
         schemas = lead_questions.offered(ctx, schemas)  # (a sub-agent's ask_user)
+        if "spawn_agent" in off:  # (it invites those there are)
+            schemas = [
+                discuss_schema(others, opens=False) if s["function"]["name"] == "discuss" else s
+                for s in schemas
+            ]
         # (with the To-do list's tools: the jobs go onto it)
         at = next(
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),
@@ -329,7 +353,7 @@ class TalkMixin:
             # At its own work, as show is; always, not only once something was cut: the tools
             # are the cache's first part.
             schemas = [*schemas, RECALL_OUTPUT_SCHEMA]
-        schemas += self._serving_offered(ctx, tools)
+        schemas += serving
         # (A turn of plans' candidates: its allow-list alone - `candidates_plans.allowed`.)
         offered = candidates_plans.offered(
             self,
@@ -358,12 +382,27 @@ class TalkMixin:
             schemas = [*schemas, READ_ATTACHMENT_SCHEMA]
         return schemas
 
+    def _off_told(self: "AgentRunner", session, ctx: Ctx, run: Run | None, off) -> str:
+        """`roles.off_told` of the tools in `off` this agent would have now: a plain chat, a plan
+        answer, a reply and a role that uses no knowledge have fewer than the role's tiles."""
+        from app.agent import PLAN_TOOLS  # (it imports this module)
+
+        may = {*self._caps(ctx, frozenset())}
+        if run is not None and run.plan_turn and not ctx.depth:
+            may &= {*PLAN_TOOLS}
+        if ctx.answering or ctx.discussion:
+            may &= ANSWER_TOOLS
+        project_id = session.get_one(Conversation, ctx.cid).project_id
+        if not knows.used_here(session, find_role(session, ctx.role), project_id):
+            may -= {LEARN, LOOKUP}
+        return off_told(session, ctx.role, off & may)
+
     def _earlier(self: "AgentRunner", ctx: Ctx) -> list[topics.Earlier]:
         """The agents of earlier turns of the topic that this agent can go on with, read off the
         record each time: for the Orchestrator at its own work, the ones `topics.continuable`
         finds; [] for anyone else. Going on with an agent is opening one: an Orchestrator whose
         role may not open agents (no spawn_agent) is offered none and reaches none."""
-        if ctx.depth != 0 or ctx.answering or "spawn_agent" not in ctx.tools:
+        if ctx.depth != 0 or ctx.answering or "spawn_agent" not in self._now(ctx):
             return []
         with self._factory() as session:
             return topics.continuable(session, ctx.run_id)
@@ -404,7 +443,7 @@ class TalkMixin:
         how = ""
         if (
             message_id in self._notes
-            and "message_agent" in ctx.tools
+            and "message_agent" in self._now(ctx)
             and any(other.agent_id == sender for other, _kind in self._reachable(ctx))
         ):
             how = f'; reply with message_agent(to="{name}")'
@@ -434,10 +473,10 @@ class TalkMixin:
 
     def _reachable(self: "AgentRunner", ctx: Ctx) -> list[tuple[Ctx, str]]:
         """The agents this one can message now, each with how the message reaches it:
-        "continue" (a finished agent below it works on), "answer" (a finished one replies once,
-        changing nothing), "note" (one at work - waiting for its sub-agents too - is handed it at
-        its next step) or "steer" (written into the turn of a CLI below it that has a door). []
-        while this agent answers a message."""
+        "continue" (a finished agent below it works on, where it may open agents), "answer" (a
+        finished one replies once, changing nothing), "note" (one at work - waiting for its
+        sub-agents too - is handed it at its next step) or "steer" (written into the turn of a CLI
+        below it that has a door). [] while this agent answers a message."""
         if ctx.answering:
             return []
         # (the Orchestrator reaches its chat's agents at work past their answer too, as
@@ -463,6 +502,8 @@ class TalkMixin:
                 status = "running"
             if status in ("completed", "failed"):
                 kind = "continue" if self._is_above(ctx.agent_id, other) else "answer"
+                if kind == "continue" and "spawn_agent" not in self._now(ctx):
+                    continue  # (sent on, it works again: as opening it, `_earlier`)
             elif status == "waiting" and getattr(other.model, "native", False):
                 continue  # (a CLI with tools of its own waits on a call: no door measured then)
             elif status in ("running", "queued", "blocked", "waiting"):
@@ -602,13 +643,18 @@ class TalkMixin:
         can = f"You can reach: {listed}." if listed else "Right now nobody can be reached."
         if known is None:
             raise ToolError(f"there is no agent named {title_of(to)} in this turn. {can}")
-        why = self._message_why_not(known)
+        why = self._message_why_not(ctx, known)
         raise ToolError(f"{title_of(known.name)} cannot be messaged by you now: {why}. {can}")
 
-    def _message_why_not(self: "AgentRunner", known: Ctx) -> str:
+    def _message_why_not(self: "AgentRunner", ctx: Ctx, known: Ctx) -> str:
         """Why an agent of this turn cannot be messaged now, as its sender is told."""
+        with self._factory() as session:
+            over = session.get_one(Agent, known.agent_id).status in ("completed", "failed")
         if known.agent_id in self._halted:
             why = "it was stopped, and it takes no next step"
+        elif over and self._is_above(ctx.agent_id, known) and "spawn_agent" not in self._now(ctx):
+            its = self._not_its_role(ctx, {"spawn_agent"}) or "your role does not have it"
+            why = f"it has finished, and is not sent back to work without spawn_agent: {its}"
         elif not getattr(known.model, "collaborates", True):
             # A CLI with none of KOLONİ's tools: nothing reaches it while it works.
             why = (

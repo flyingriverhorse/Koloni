@@ -6151,6 +6151,8 @@ export interface components {
          * @description One of KOLONİ's own tools the Tools page switches.
          */
         BuiltinToolOut: {
+            /** Held By */
+            held_by?: string | null;
             /** Name */
             name: string;
             /** On */

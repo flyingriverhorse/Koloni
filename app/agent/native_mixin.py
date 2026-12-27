@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 
 from app import levels
 from app.agent import asks_open
+from app.agent.approvals_mixin import claude_off
 from app.agent.cards import (
     _changes_nothing,
     _hands_back,
@@ -168,7 +169,11 @@ class NativeMixin:
         (`_native_place`): what such an agent did is found by looking at its files, and two of them
         there could not be told apart. Returns `_native_work`'s result, or ("failed", why) where
         `_native_refused` gives a reason. An agent that has to wait for the place is shown as
-        queued, and as running once it has it."""
+        queued, and as running once it has it.
+        Each start of the CLI goes by the Tools page as it is now: an agent sent on after its report
+        still has the tools it began with."""
+        still = self._now(ctx)
+        ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool in still))
         if refused := self._native_refused(ctx):
             return "failed", refused
         self._hold_to_limit(ctx)  # (before its copy is made, too)
@@ -418,12 +423,15 @@ class NativeMixin:
                 ("run", "run_command" in ctx.tools),
                 # Its own web tools, where KOLONİ's are switched off on the Tools page.
                 ("search", "web_search" not in off),
-                ("fetch", "http_request" not in off),
+                ("fetch", "read_page" not in off),  # (off with http_request too)
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
-                # Nor its own sub-agents (Claude Code's Agent), which would run on
-                # its model, where that is closed to agents. (agy's: refused by KOLONİ's hook.)
+                # Nor its own sub-agents (Claude Code's Agent) where none may be opened at all - its
+                # one that reads a page stays - or where they would run on its model and that is
+                # closed to agents. (agy's: refused by KOLONİ's hook.)
+                ("spawn", "spawn_agent" not in off),
                 ("agents", not self._closed_here(ctx)),
+                *((own, False) for own in sorted(claude_off(off))),
             )
             if not has
         )

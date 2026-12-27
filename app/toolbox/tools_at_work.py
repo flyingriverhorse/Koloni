@@ -632,5 +632,7 @@ LEAD_TOOLS = frozenset(
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).
 AT_WORK_TOOLS = frozenset({"stop_agent", "agents_at_work", "take_in"}) | LEAD_TOOLS
+# Those of them that open agents or take their work in: gone where the Orchestrator may open none.
+OF_AGENTS = frozenset({"take_in", "try_ways", "close_role"})
 # Why one of the tools above is refused where they are not offered (`LeadToolsMixin._at_work_open`).
-NOT_OPEN = "only the Orchestrator at its own work that may open agents - not in a plan turn"
+NOT_OPEN = "only the Orchestrator's, at its own work - not in a plan turn"

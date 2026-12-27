@@ -351,7 +351,7 @@ def test_one_that_cannot_be_reached_is_named_by_its_title(make_client, monkeypat
         asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", [], {}))
     lead = SimpleNamespace(run_id="r", agent_id="l", name="Lead")
     monkeypatch.setitem(runner._ctxs, "l", lead)
-    monkeypatch.setattr(runner, "_message_why_not", lambda _known: "it was stopped")
+    monkeypatch.setattr(runner, "_message_why_not", lambda _ctx, _known: "it was stopped")
     with pytest.raises(ToolError, match="^Orchestrator cannot be messaged by you now"):
         asyncio.run(runner._message_unknown(ctx, "m", "Lead", "hi", [], {}))
 

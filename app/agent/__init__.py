@@ -170,6 +170,7 @@ from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OutsideMixin
+from app.agent.planning_mixin import SWITCHED_OFF
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
@@ -1378,7 +1379,8 @@ class AgentRunner(
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
-        lead_tools = list(lead.tools if lead else ALL_TOOLS)
+        off = tools_off(session)
+        lead_tools = [tool for tool in (lead.tools if lead else ALL_TOOLS) if tool not in off]
         if project is None:  # a plain chat: what needs no folder, and so for all under it
             lead_tools = [tool for tool in lead_tools if tool in PLAIN_TOOLS]
         elif not app_settings(session).notify_desktop:
@@ -2814,12 +2816,16 @@ class AgentRunner(
         with self._factory() as session:
             return tools_off(session)
 
-    def _caps(self, ctx: Ctx) -> tuple[str, ...]:
+    def _now(self, ctx: Ctx) -> frozenset[str]:
+        """This agent's tools less those switched off since it began."""
+        return frozenset(ctx.tools) - self._off()
+
+    def _caps(self, ctx: Ctx, off: frozenset[str] | None = None) -> tuple[str, ...]:
         """What a sub-agent this agent opens may be given at most: its own role's tiles within the
-        turn's - every tool; a chat with no folder's (`PLAIN_TOOLS`), no notification where they
-        are off (`_lead_tools`), a turn of plans' candidates' reads (`candidates_plans`). Never its
-        opener's tiles: the Orchestrator's say only what it is offered itself. A tool switched off
-        on the Tools page is taken off where tools are offered and called (`_offered`)."""
+        turn's - every tool but those switched off on the Tools page; a chat with no folder's
+        (`PLAIN_TOOLS`), no notification where they are off (`_lead_tools`), a turn of plans'
+        candidates' reads (`candidates_plans`). Never its opener's tiles: the Orchestrator's say
+        only what it is offered itself. `off`: in place of what the Tools page has off."""
         tools = ALL_TOOLS if ctx.root is not None else PLAIN_TOOLS
         if candidates_plans.of(self, ctx.run_id):
             reads = (*PLAN_TOOLS, *candidates_plans.WEB_READS)
@@ -2827,7 +2833,8 @@ class AgentRunner(
         with self._factory() as session:
             if ctx.root is not None and not app_settings(session).notify_desktop:
                 tools = tuple(tool for tool in tools if tool != "notify")
-        return tuple(tools)
+            off = tools_off(session) if off is None else off
+        return tuple(tool for tool in tools if tool not in off)
 
     async def _claim(
         self,
@@ -3332,15 +3339,15 @@ class AgentRunner(
             )
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
+        if request.name in self._off():  # (before its role: no tile would give it)
+            raise ToolError(f"{request.name} is not available: {SWITCHED_OFF}")
         if role_tool and not held & set(ctx.tools):
-            plans = self._only_plans(ctx, (request.name,))
+            why = self._not_its_role(ctx, (request.name,))
             raise ToolError(
-                f"{request.name} is not available: {plans}"
-                if plans
+                f"{request.name} is not available: {why}"
+                if why
                 else f"{request.name} is not available to the {title_of(ctx.role)} role"
             )
-        if request.name in self._off():  # (offered before it was switched off)
-            raise ToolError(f"{request.name} is not available")
         return args
 
     async def _call_where(
@@ -3583,6 +3590,10 @@ class AgentRunner(
         name, why = args.get("name"), args.get("why")
         # shortcut: not for a CLI working with its own tools - its shell's environment is set
         # when it starts; hand the value on there if a native agent ever needs one.
+        if ctx.answering:
+            raise ToolError("ask_secret is not available while answering a message")
+        if "run_command" in {*ctx.tools} & self._off():
+            raise ToolError(f"ask_secret is not available without run_command: {SWITCHED_OFF}")
         if "run_command" not in ctx.tools or getattr(ctx.model, "native", False):
             raise ToolError("ask_secret is only for an agent that runs commands with run_command")
         if (

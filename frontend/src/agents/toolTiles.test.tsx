@@ -180,17 +180,16 @@ test('a tool switched off on the Tools page is said to be, and the role keeps it
   expect(tile('Read files')).not.toHaveTextContent('off on the Tools page')
 })
 
-test('the Computer tools have tiles only where KOLONİ can use the computer, and one switch turns them all off (0.2.2)', async () => {
+test('the Computer tools have tiles only where KOLONİ can use the computer; what is off is as the server says it', async () => {
   const none = groupsHere([{ name: 'web_search', on: true }])
   expect(none).not.toContain('Computer')
   expect(groupsHere([{ name: 'computer', on: false }])).toContain('Computer')
   const off = switchedOff([
-    { name: 'computer', on: false },
+    { name: 'computer_look', on: false, held_by: 'computer' },
     { name: 'web_search', on: false },
     { name: 'computer_light', on: true },
   ])
-  expect(off).toContain('web_search')
-  expect(off.filter(name => name.startsWith('computer_'))).toHaveLength(9)
+  expect(off).toEqual(['computer_look', 'web_search'])
 
   await open(coder, { groups: none })
   expect(screen.queryByRole('button', { name: 'Look at a window' })).toBeNull()

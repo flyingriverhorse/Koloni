@@ -42,6 +42,7 @@ def _runner(refused=False):
     return SimpleNamespace(
         _recall=lambda ctx, args: (f"memory for {args['query']}", [], False),
         _lookup=lookup,
+        _now=lambda ctx: frozenset(ctx.tools),  # (none switched off)
     )
 
 

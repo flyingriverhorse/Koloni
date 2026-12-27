@@ -372,7 +372,7 @@ class MemoryMixin:
         pages' "- " lines counted as excerpts; count the pages apart if that misleads."""
         query = args.get("query", args.get("question"))
         memory = name == "recall" and "recall" in ctx.tools
-        pages = LOOKUP in ctx.tools or name == LOOKUP  # (lookup: its own refusal where none)
+        pages = LOOKUP in self._now(ctx) or name == LOOKUP  # (lookup: its own refusal where none)
         if not (memory or pages):
             raise ToolError(f"recall is not available to the {ctx.role} role here")
         said = []

@@ -297,8 +297,10 @@ class SkillsMixin:
         ToolError where the role has no run_command, the script is not on the skill's list (a path
         on it only; `\\` is read as `/`), `args` is no list of strings, or there is no Python here
         for a `.py`."""
-        if "run_command" not in ctx.tools:
-            raise ToolError(f"run_skill_script is not available to the {title_of(ctx.role)} role")
+        if "run_command" not in self._now(ctx):
+            its = self._not_its_role(ctx, {"run_command"})
+            why = f"without run_command: {its}" if its else f"to the {title_of(ctx.role)} role"
+            raise ToolError(f"run_skill_script is not available {why}")
         skill, script = self._skill_of(ctx, args.get("skill")), args.get("script")
         script = script.replace("\\", "/") if isinstance(script, str) else ""
         if script not in skill.scripts:  # (a path on its list only: none outside it)

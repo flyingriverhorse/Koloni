@@ -643,12 +643,14 @@
   justify-content: space-between;
 }
 
-.tool-switch :is(.switch, .tool-by) {
+.tool-switch .switch {
   flex: none;
 }
 
-.tool-by {
-  font-size: var(--text-note);
+/* Kept off by another switch. */
+.tool-switch .switch[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .tool-switch label {

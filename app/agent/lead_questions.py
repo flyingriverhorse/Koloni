@@ -89,8 +89,8 @@ NO_ANSWER = (
 # ...where the Orchestrator waits for it in a call it cannot be let go of (`hears`): its reply or
 # report is where it asks - read the moment it ends, so stopping to ask is first, not guessing.
 IN_REPLY = (
-    "Your question cannot be answered while the Orchestrator waits for this reply: it reads your "
-    "reply as soon as you end. If this must be decided before you go on, stop here and ask it in "
+    "Your question cannot be answered while you work: the Orchestrator reads your reply as soon as "
+    "you end. If this must be decided before you go on, stop here and ask it in "
     "your reply; otherwise go on with what you can decide safely and say what you assumed."
 )
 # The repeat guard's "answer" for a question asked again that was never answered (`ASKED_AGAIN`).
@@ -102,10 +102,7 @@ NO_ANSWER_LINE = (
     "{name}'s question got no answer from the Orchestrator: {question} - it went on without one."
 )
 # ...and where it was told to ask in its reply (`IN_REPLY`).
-IN_REPLY_LINE = (
-    "{name} asked while the Orchestrator waited for its reply: {question} - it was told to ask in "
-    "its reply."
-)
+IN_REPLY_LINE = "{name} asked, and was told to ask in its reply: {question}"
 # What a later answer reads beside a question that ended with no answer (`_ended`): not one that
 # waits. Under the note's fixed head (`QUESTION_HEAD`); ...a restart's (`closed_on_restart`) too.
 ENDED = (
@@ -264,9 +261,12 @@ def _scanned(asked: _Asked) -> str:
 async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> tuple[str, str, str]:
     """`ctx`'s ask_user put to the Orchestrator, and waited for: (status, what it reads, the answer
     given - "" for none). Never a card: where nobody will answer, the asker is told so (`hears`,
-    `no_answer`)."""
+    `no_answer`) - or, the Orchestrator having no message_agent to answer with, to ask in its
+    reply."""
     lead, name = runner._lead_for(ctx), ctx.name or ctx.role
     why = NO_ANSWER if lead is None or ctx.agent_id in runner._to_lead else hears(runner, ctx)
+    if lead is not None and "message_agent" not in runner._now(lead):
+        why = why or IN_REPLY
     offered = tuple(one for one in options if one != "Stop")
     if why or lead is None:
         to = lead.agent_id if lead else None
