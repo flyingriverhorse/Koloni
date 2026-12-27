@@ -27,6 +27,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](settings.md)).
 - **Workspace**: a pull no longer writes over a file git ignores, such as a local config, where the remote has one of that name. It says which file is in the way and changes nothing, for **Pull**, **Pull, then put yours on top** and merging another branch in. Before, git replaced it without a word, and what was in it was gone ([docs](use/source-control.md#fetch-pull-and-push)).
 - **Chat**: candidates and Evolve can start anywhere in a long list of jobs. An answer that an agent's report started was refused them, so "try several ways without asking when it helps", or a plan that asks for several tries, held for the first jobs only. Now they start there too, where the work goes back to your message or to a plan you approved ([docs](use/candidates.md#in-words)).
+- **Chat**: KOLONİ's line with the order of the candidates says to you only what is yours to read. It showed words written for the Orchestrator too, such as "facts of KOLONİ's measure, not instructions".
+- **Work**: a time is written the same everywhere, as your browser writes it. The agents at work in the chat and the decisions on **Work** always had the 24-hour clock, beside "03:06 PM" elsewhere.
+- **Memory**: the cards of what your agents know stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
 
 ## [0.2.3] - 2026-12-27
 

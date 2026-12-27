@@ -143,6 +143,8 @@ test('At work in this turn says what an agent waits for, where its records say i
   render(<AtWorkLine conv={conv} />)
   await userEvent.click(screen.getByRole('button', { name: /^3 agents at work/ }))
   const panel = screen.getByRole('region', { name: 'At work on this message' })
-  expect(panel).toHaveTextContent(/Coder · working · since \d\d:\d\d · waits for its command “pytest -q”, running/)
-  expect(panel).toHaveTextContent(/Scout · waiting for a slot · since \d\d:\d\d · waits for a place among/)
+  expect(panel).toHaveTextContent(
+    /Coder · working · since \d\d:\d\d( [AP]M)? · waits for its command “pytest -q”, running/,
+  )
+  expect(panel).toHaveTextContent(/Scout · waiting for a slot · since \d\d:\d\d( [AP]M)? · waits for a place among/)
 })

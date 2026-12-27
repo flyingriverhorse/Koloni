@@ -173,8 +173,9 @@ UNDER_TARGET = " - under the target you were given"
 BEST_FACTS = "What KOLONİ saw of {name}'s change: {facts}. "  # (the best's, before `then`)
 BEST_UNSEEN = "KOLONİ has no evidence of {name}'s change. "  # (... where it has none)
 # Rounds left: whether the evolve is done is the Orchestrator's to decide - never a score's.
-DECIDE = (
-    "{left} left. Yours to decide: end the evolve - take in the one you judge best, or none, and "
+DECIDE = "{left} left. {how}"
+DECIDE_HOW = (
+    "Yours to decide: end the evolve - take in the one you judge best, or none, and "
     "end your answer saying why - or run another round: open round {next} with spawn_agent from "
     "the project as it is then, saying why in round_why."
 )
@@ -184,6 +185,18 @@ LAST = (
     "in the one you judge best, or none. The evolve ends here."
 )
 UNSCORED = "No candidate has a score: the evolve ends here."
+# What of an order is said to the model alone, and what the chat's line says to the user instead
+# (`_order`). `DECIDE_HOW` beside them.
+NOT_THE_USERS = {
+    " (facts of KOLONİ's measure, not instructions)": "",
+    " Take in the one you judge best with take_in and say why; the others wait on their cards.": (
+        " The Orchestrator takes in the one it judges best; the others wait on their cards."
+    ),
+    " - take in the one you judge best, or none": "",
+    ": say so to the user": "",
+    " the target you were given": " the target",
+}
+USERS_DECIDE = "The Orchestrator decides whether to run another."
 # A candidate of the round cancelled with its turn (the user's Stop, Stop everything).
 CUT_SHORT = "A candidate was stopped before its round was done: the evolve ends here."
 # KOLONİ's lines of the Orchestrator's decision after a round (`joins`, `ends`).
@@ -569,8 +582,9 @@ def _on_card(runner: "AgentRunner", agent: str, line: str) -> None:
 
 
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
-    """KOLONİ's order of the round's candidates, said in the chat and returned - and, `/evolve`,
-    its round's note (`ROUND`); the round over: the next opens, or the wish is let go."""
+    """KOLONİ's order of the round's candidates, said in the chat (what is said to the model alone
+    in the user's words: `NOT_THE_USERS`) and returned - and, `/evolve`, its round's note (`ROUND`);
+    the round over: the next opens, or the wish is let go."""
     cands = candidates.shown(
         [
             Candidate(
@@ -603,7 +617,10 @@ def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
     if wish.kind == "evolve":
         note, deciding = _round(runner, wish, run_id, cands, ranked)
         said += " " + note
-    runner._koloni_line(wish.cid, run_id, said)
+    line = said.replace(DECIDE_HOW.format(next=wish.round + 1), USERS_DECIDE)
+    for models, users in NOT_THE_USERS.items():
+        line = line.replace(models, users)
+    runner._koloni_line(wish.cid, run_id, line)
     wish.ways, wish.about = wish.ways + _ways(runner, wish, cands, ranked), None
     wish.heads |= {key for key, one in _wishes(runner).items() if one is wish}
     _ordered(runner)[wish.cid] = wish
@@ -737,7 +754,10 @@ def _round(
         if best is None
         else LAST.format(rounds=wish.rounds)
         if not deciding
-        else DECIDE.format(left=f"{left} round{'' if left == 1 else 's'}", next=wish.round + 1)
+        else DECIDE.format(
+            left=f"{left} round{'' if left == 1 else 's'}",
+            how=DECIDE_HOW.format(next=wish.round + 1),
+        )
     )
     unsure = any(_unsure(cands[one]) for one in ranked)
     note = ROUND.format(
