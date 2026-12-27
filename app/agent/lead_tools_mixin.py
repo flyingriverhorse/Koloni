@@ -25,6 +25,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
+    PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
     SPEC_AND_PLAN,
@@ -46,7 +47,7 @@ from app.db.models import (
 )
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
-from app.llm import model_native, model_notes
+from app.llm import model_notes
 from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
@@ -142,6 +143,14 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         update_plan and git's pr_comments hold to more where they are called."""
         return not (ctx.depth or ctx.answering or ctx.discussion) and "spawn_agent" in ctx.tools
 
+    def lists_steps(self: "AgentRunner", session) -> bool:
+        """Whether the Orchestrator, as it is set now, will have update_plan (`_at_work_open`): what
+        an approved plan's work is told of who marks its document (`approved_work`).
+        shortcut: an agy too old for KOLONİ's tools (`collaborates`) is not told apart here, and
+        nobody marks there; ask its client if that is missed."""
+        lead = find_role(session, LEAD)
+        return (lead is None or "spawn_agent" in lead.tools) and "spawn_agent" not in self._off()
+
     def _lead_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
         agents (spawn_agent is offered: not a plan turn) - each where it
@@ -171,7 +180,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
-            return self._update_plan(ctx, call_id, args)
+            return await self._update_plan(ctx, call_id, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
         if name == "try_ways":
@@ -192,7 +201,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
-    def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
+    async def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The update_plan tool: the Orchestrator's plan, shown to the user as its own words.
         It is shown in its window, as a CLI's own plan is (`_show_live`), till the
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown,
@@ -211,9 +220,26 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         kept = json.dumps({"steps": steps}, ensure_ascii=False)
         self._set_call(ctx.cid, call_id, arguments=kept)
         self._show_steps(ctx, steps)
+        await self._document_marked(ctx, steps)
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
         return PLAN_SHOWN.format(k=min(done + 1, most), m=most) + told
+
+    async def _document_marked(self: "AgentRunner", ctx: Ctx, steps: list[dict]) -> None:
+        """The boxes of an approved plan's document, set by the request's list as it now stands
+        (`plan_document.mark`; a design's the Orchestrator marks). What is in its way is logged."""
+        with self._factory() as session:
+            message = work_message(session, ctx.run_id) or ""
+            _last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        document = PLAN_KEPT.match(message)
+        if not (approved and document and ctx.root):
+            return
+        done = {one["id"] for one in steps if one["status"] == "completed"}
+        plan, secrets = approved_text(message), self.given_spellings()
+        try:
+            await asyncio.to_thread(plan_document.mark, ctx.root, document[1], plan, done, secrets)
+        except Exception:  # (the user's file: whatever became of it, the list stands)
+            log.warning("a plan's document was not marked", exc_info=True)
 
     def _show_steps(self: "AgentRunner", ctx: Ctx, steps: list[dict]) -> None:
         """The steps in its window, till its turn ends (`_lead_tools_forget`)."""
@@ -258,7 +284,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             ):
                 return
             words = plan_document.approved_steps(approved_text(message))
-            if not 1 < len(words) <= model_native.PLAN_STEPS:
+            if not words:
                 return
             note = Message(
                 conversation_id=ctx.cid,

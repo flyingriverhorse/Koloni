@@ -7,6 +7,7 @@ is read outside `app.agent` too (`app.api`, `app.nights`).
 import re
 from collections.abc import Collection
 
+from app.agent.plan_document import approved_steps
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
@@ -393,6 +394,11 @@ _MARK = (
     "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
     "gets its full path to read, and is told not to change it."
 )
+# ...but a plan's whose steps are on the list: KOLONİ does (`LeadToolsMixin._document_marked`).
+_MARKED = (
+    "While this work goes on, KOLONİ marks its steps there from update_plan: do not change it. An "
+    "agent you open gets its full path to read, and is told the same."
+)
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
 # yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
 # answer in a project, whatever runs it (`LeadToolsMixin._spec_told`), but in an approved work's.
@@ -452,13 +458,21 @@ APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 APPROVED_DESIGN = f"{PLAN_GO}\n\nThe approved design:\n"
 
 
-def approved_work(plan: str, design: bool, document: str | None) -> str:
+def approved_work(plan: str, design: bool, document: str | None, lists: bool = True) -> str:
     """The message an approved plan's work starts with; `document`: the full path KOLONİ wrote it
-    to. In the message, not the instructions: a later answer on the same work reads it too."""
-    told = f"KOLONİ wrote it to {document} - the document of this work. {_MARK}"
+    to; `lists`: whether the Orchestrator has update_plan (`AgentRunner.lists_steps`). In the
+    message, not the instructions: a later answer on the same work reads it too."""
+    told = f"KOLONİ wrote it to {document} - the document of this work. "
+    told += _MARKED if lists and not design and approved_steps(plan) else _MARK
     told += f" {_BY_DESIGN}" if design else ""
     head = APPROVED_DESIGN if design else APPROVED
     return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
+
+
+# The name of a plan's document in that message.
+PLAN_KEPT = re.compile(
+    re.escape(PLAN_GO) + r"\n\nKOLONİ wrote it to .*[\\/]plans[\\/](.+\.md) - the document of this"
+)
 
 
 def approved_text(message: str) -> str:

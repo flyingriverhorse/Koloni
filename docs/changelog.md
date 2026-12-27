@@ -13,6 +13,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. In a design's document it still marks them ([docs](use/plan-first.md#the-document)).
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 
 ## [0.2.3] - 2026-12-27

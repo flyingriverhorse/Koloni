@@ -92,8 +92,11 @@ When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<n
 where. Nothing is written before that, and nothing if you reject it.
 
 - It holds the text you approved, word for word, with your edits.
-- Each step is a checkbox. The Orchestrator is told to mark a step there as soon as it is done. An agent it opens
-  gets the path to read, not to mark.
+- Each step is a checkbox. In a plan, KOLONİ ticks it when the Orchestrator marks the step done in
+  [your list](#after-you-approve), and clears it when the step goes back to work. A line you reworded in the file is left alone.
+- KOLONİ ticks only while that work goes on: after **Stop** and "go on" nobody does.
+- In a design, or where there is no such list (a plan with no numbered steps, say), the Orchestrator is told to mark the document itself.
+- An agent the Orchestrator opens gets the path to read, not to mark.
 - A step you left out is struck through, and your own lines stand under "The user added, in their own words".
 - A secret KOLONİ knows, or knows by its shape, is written as `***`.
 - No file is written over: a second one of the same name gets a number.

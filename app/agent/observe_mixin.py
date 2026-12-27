@@ -383,8 +383,8 @@ class ObserveMixin:
             found = [
                 one
                 for one in found
-                if (wrote := koloni.WROTE.get((here, one[0]))) is None
-                or wrote[0] != (None if one[2] is None else one[2].encode())
+                if (None if one[2] is None else one[2].encode())
+                not in koloni.WROTE.get((here, one[0]), ())
             ]
             # Nor what KOLONİ wrote there for another agent, taken in from its copy say, and
             # still as it wrote it - however this look and that write met in time (a look waits
@@ -526,7 +526,7 @@ class ObserveMixin:
             self._send(ctx, held_by, said, delivered=False, koloni=True)
         return "; " + CHANGED_WHILE_HELD.format(name=self._name_of(holder))
 
-    def _own_plan_kept(
+    async def _own_plan_kept(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", steps: list[dict]
     ) -> None:
         """The Orchestrator's plan as its CLI's own tool showed it (Codex's), kept as its steps. In
@@ -538,6 +538,7 @@ class ObserveMixin:
             steps = marked(steps, last)
         if steps != last or not approved:
             self._note(ctx, transcript, "update_plan", {"steps": steps}, "succeeded", None)
+            await self._document_marked(ctx, steps)
 
     async def _observe(
         self: "AgentRunner",
@@ -552,7 +553,7 @@ class ObserveMixin:
         if kind == "live":  # (`run_native`: shown, on no record - but the Orchestrator's plan)
             if item.get("plan") and ctx.depth == 0:  # (as its update_plan call: the Steps card)
                 item = {**item, "plan": shown_steps(item["plan"])}
-                self._own_plan_kept(ctx, transcript, item["plan"])
+                await self._own_plan_kept(ctx, transcript, item["plan"])
             self._show_live(ctx, item)
             return
         self._touch(ctx)

@@ -14,18 +14,20 @@ import contextlib
 import os
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from app import memory
 from app.teams.team import quoted
-from app.workspace import has_other_names, project_files
+from app.workspace import MAX_READ_BYTES, has_other_names, project_files
 from app.workspace.views import Refused
 
 FOLDER = ".koloni"
-# What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed) and when (monotonic),
-# by (the folder as it resolves, the path in it): no agent's doing, so no CLI's change on its
-# record (`_record_found`).
-WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
+# What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed), by (the folder as it
+# resolves, the path in it): no agent's doing, so no CLI's change on its record (`_record_found`).
+# The last two: a look may have read the one before (a plan's boxes, set twice while it reads).
+# shortcut: three within one look are not told apart; keep more if a CLI is seen credited so.
+WROTE: dict[tuple[str, str], tuple[bytes | None, ...]] = {}
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
 _new_names = threading.Lock()  # one `write_new` at a time: two never choose the same free name
 
@@ -72,9 +74,9 @@ def _replace(temp: Path, target: Path) -> None:
             time.sleep(0.1)
 
 
-def _written(target: Path, temp: Path, name: str, text: str | None) -> None:
-    """`write`'s own write: `text` into `target` by way of `temp`, or `target` removed (None)."""
-    if text is None:
+def _written(target: Path, temp: Path, name: str, data: bytes | None) -> None:
+    """`write`'s own write: `data` into `target` by way of `temp`, or `target` removed (None)."""
+    if data is None:
         target.unlink(missing_ok=True)
         # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
         for folder in target.parents[: name.count("/") + 1]:
@@ -84,15 +86,19 @@ def _written(target: Path, temp: Path, name: str, text: str | None) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     # Whole or not at all: a half-written file would be broken for git and the page.
     temp.unlink(missing_ok=True)  # (never written through one a command left there)
-    temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
+    temp.write_bytes(data)
     _replace(temp, target)
 
 
-def write(root: str, name: str, text: str | None) -> None:
-    """Write a file of the folder's `.koloni/`, or remove it when `text` is None.
+def write(
+    root: str, name: str, text: str | None, changed: Callable[[bytes], bytes] | None = None
+) -> None:
+    """Write a file of the folder's `.koloni/`, or remove it when `text` is None; with `changed`,
+    the file that is there as that leaves it, byte for byte (`text` is not read then).
     It is never written through a link, and never over another name of a file elsewhere. Refused
     (422) says why it was not."""
     rel = f"{FOLDER}/{name}"
+    data = None if text is None else f"{text}\n".encode()  # (\n, not this machine's: git's)
     try:
         # (No read of it by this server is open meanwhile: `_replace`'s tries are for another
         # program's - an editor's, a virus scan's. Every check of it is made under the lock.)
@@ -100,11 +106,14 @@ def write(root: str, name: str, text: str | None) -> None:
             target = project_files._where(Path(root).resolve(), rel)
             if target.exists() and has_other_names(target):
                 raise Refused(422, "it is another name of a file elsewhere")
-            WROTE[(str(Path(root).resolve()), rel)] = (
-                None if text is None else f"{text}\n".encode(),
-                time.monotonic(),
-            )
-            _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, text)
+            if changed is not None:
+                if not target.is_file() or target.stat().st_size > MAX_READ_BYTES:
+                    raise Refused(422, "it is gone, no file or too large")
+                if (data := changed(was := target.read_bytes())) == was:
+                    return
+            wrote = (str(Path(root).resolve()), rel)
+            WROTE[wrote] = (*WROTE.get(wrote, ())[-1:], data)
+            _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, data)
     except Refused as exc:
         why = (
             "a link, or a place KOLONİ does not open, is in its path" if exc.status == 404 else exc

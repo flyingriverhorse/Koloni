@@ -172,14 +172,16 @@ def later_turn(session: Session, run: Run) -> bool:
     return newest != run.id
 
 
-def start_work(session: Session, run: Run, plan: str, document: str | None) -> tuple[Run, Message]:
+def start_work(
+    session: Session, run: Run, plan: str, document: str | None, lists: bool
+) -> tuple[Run, Message]:
     """An approved plan's work (`approve_plan`): `run`'s plan approved as `plan`, and the work in a
     new turn of the same topic that carries it, with its `document`'s full path - running, or
-    queued behind a turn not over. Not committed."""
+    queued behind a turn not over. `lists`: as `approved_work`'s. Not committed."""
     proposed = run.plan or {}
     run.plan = {**proposed, "text": plan, "status": "approved"}  # (a new dict: JSON is saved so)
     # (the user's click: it takes work in as a plain chat's turn - never their word, `by_user`)
-    told = approved_work(plan, bool(proposed.get("design")), document)
+    told = approved_work(plan, bool(proposed.get("design")), document, lists)
     work, message = new_turn(session, run.conversation_id, run.topic_id, told, users_click=True)
     message.typed = typed_of(session, run.id)  # (the plan is the agent's; the request, the user's)
     asked = session.scalar(
@@ -243,7 +245,8 @@ async def approve_plan(
     try:
         if root:  # (a second click, a Reject or a message may have come meanwhile)
             run, conversation = _may_approve(session, run_id, body)
-        work, message = start_work(session, run, plan, str(Path(root) / path) if path else None)
+        document = str(Path(root) / path) if path else None
+        work, message = start_work(session, run, plan, document, runner.lists_steps(session))
         session.commit()
     except Exception:
         if path:  # (no work started: no document of it stays)
