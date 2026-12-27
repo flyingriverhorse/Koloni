@@ -107,7 +107,7 @@ const AGENTS = {
     [['ask_user', { question: 'May a guest keep one?', options: ['Yes', 'No'] }], write('checkout.py', 58)],
     'One can be picked.',
   ],
-  4: [2, [write('receipt.py', 12)], 'The receipt shows it.'],
+  4: [2, [write('receipt.py', 12), write('receipt.html', 9)], 'The receipt shows it.'],
   6: [
     0,
     [],

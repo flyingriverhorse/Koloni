@@ -37,7 +37,7 @@ export const CARD_W = 234
  *  the next so close under it. Where fewer than `PER_ROW` have room it takes no width: under its agent (`UNDER_W`), right of
  *  the line that leaves its foot. */
 const SIDE_W = 150
-const CARD_STEP = 14
+export const CARD_STEP = 14
 const UNDER_X = NODE_W / 2 + 8
 const UNDER_W = NODE_W - UNDER_X + 6
 export const BLOCK_WHO = 18
@@ -1128,7 +1128,7 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
   const stands = (id: string) => Math.hypot(wentBy(id).x, wentBy(id).y) < PUT
   const drawn = { ...positions, ...put, ...Object.fromEntries(placed) }
   if (isMap(nodes))
-    return { ...auto, positions: drawn, trunks: mapLines(nodes, edges, { ...auto, positions: drawn }, stands) }
+    return { ...auto, lines, positions: drawn, trunks: mapLines(nodes, edges, { ...auto, positions: drawn }, stands) }
   const round = edges.filter(e => auto.ways[e.id] && stands(e.source) && stands(e.target))
   return {
     positions: drawn,

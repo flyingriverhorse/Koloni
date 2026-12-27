@@ -1,6 +1,7 @@
 import type { GraphEdge, GraphNode } from './deriveGraph'
-import type { Direction, Layout } from './layout'
+import { CARD_GAP, CARD_STEP, type Direction, type Layout, blockSize } from './layout'
 import type { GoalData, StepData } from './planMap'
+import type { SharedData } from './sharedColumn'
 
 /**
  * Where a map of steps (planMap.ts) stands: the Orchestrator over the middle of it, your message on its one side and what no
@@ -35,6 +36,9 @@ interface Box {
   cross: number
   long: number
   wide: number
+  /** What the cards under it take, along the work and across it. */
+  foot: number
+  aside: number
 }
 /** A corner of a line: along the work, and across it. */
 type Corner = [main: number, cross: number]
@@ -47,10 +51,12 @@ export function mapSize(node: GraphNode): Size {
   if (node.kind === 'goal') {
     return { width: GOAL_W, height: 44 + Math.ceil((node.data as GoalData).points.length / 2) * 38 }
   }
-  const { name, agent, line, tries, more } = node.data as StepData
+  const { name, agent, line, tries, more, running } = node.data as StepData
   const lines = (text: string, most: number) => Math.min(2, Math.ceil(text.length / most))
   const rows = tries.length + (more ? 1 : 0) + (agent && !tries.length ? 1 : 0)
-  return { width: STEP_W, height: 20 + lines(name, 26) * 19 + rows * 20 + lines(line, 32) * 18 + 6 }
+  // (Of one at work as `.step-live` holds it.)
+  const said = running && !tries.length ? 2 : lines(line, 32)
+  return { width: STEP_W, height: 20 + lines(name, 26) * 19 + rows * 20 + said * 18 + 6 }
 }
 
 /** `all` in rows of at most `most`, as even as they come. */
@@ -68,9 +74,16 @@ export function planLayout(
   { sizeOf, positions, sizes }: Pick<Layout, 'positions' | 'sizes'> & { sizeOf: (node: GraphNode) => Size },
 ): Layout {
   const down = direction === 'down'
+  const cardsOf = (id: string) =>
+    edges.flatMap(edge => {
+      const card = edge.shared && edge.source === id && nodes.find(node => node.id === edge.target)
+      return card ? [{ edge, card, size: blockSize(card.data as SharedData) }] : []
+    })
   const boxOf = (node: GraphNode): Box => {
     const { width, height } = sizeOf(node)
-    return { id: node.id, main: 0, cross: 0, long: down ? height : width, wide: down ? width : height }
+    const under = cardsOf(node.id).reduce((sum, { size }) => sum + CARD_STEP + size.height, 0)
+    const [long, wide, foot, aside] = down ? [height, width, under, 0] : [width, height, 0, under]
+    return { id: node.id, main: 0, cross: 0, long, wide, foot, aside }
   }
   const of = (...kinds: GraphNode['kind'][]) =>
     nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
@@ -86,11 +99,14 @@ export function planLayout(
   const behind = nodes.filter(node => node !== lead && ['agent', 'discussion'].includes(node.kind)).map(boxOf)
   const wide = Math.max(0, ...before.map(box => box.wide))
   stack(before, top.cross - BESIDE - wide)
-  stack(behind, top.cross + top.wide + BESIDE)
+  stack(behind, endOf(top) + BESIDE)
   let main = 0
   rows.forEach((row, i) => {
     for (const box of row) box.main = main
-    const long = Math.max(...row.map(box => box.long), ...(i ? [] : [...before, ...behind].map(b => b.main + b.long)))
+    const long = Math.max(
+      ...row.map(box => box.long + box.foot),
+      ...(i ? [] : [...before, ...behind].map(box => box.main + box.long + box.foot)),
+    )
     main += long + gapOf(inGap[i])
   })
   const all = [...rows.flat(), ...before, ...behind]
@@ -110,10 +126,28 @@ export function planLayout(
           : across(from, to)
     trunks[edge.id] = way.map(point)
   }
+  const placed: Layout['positions'] = {
+    ...positions,
+    ...Object.fromEntries(all.map(box => [box.id, point([box.main, box.cross])])),
+  }
+  // What an agent made: under its box, right of the line that leaves the middle of its foot.
+  const lines: Layout['lines'] = {}
+  for (const box of all) {
+    let foot = placed[box.id].y + (down ? box.long : box.wide)
+    const half = (down ? box.wide : box.long) / 2
+    const x = placed[box.id].x + half + 8
+    for (const { edge, card, size } of cardsOf(box.id)) {
+      const y = foot + CARD_STEP
+      placed[card.id] = { x, y }
+      sizes[card.id] = { width: half - 2, height: size.height }
+      lines[edge.id] = { x1: x + CARD_GAP, y1: foot, x2: x + CARD_GAP, y2: y }
+      foot = y + size.height
+    }
+  }
   return {
-    positions: { ...positions, ...Object.fromEntries(all.map(box => [box.id, point([box.main, box.cross])])) },
+    positions: placed,
     sizes,
-    lines: {},
+    lines,
     ways: {},
     groups: [],
     trunks,
@@ -140,10 +174,10 @@ function rowsOf(nodes: GraphNode[], edges: GraphEdge[], most: number, boxOf: (no
 }
 
 function centre(row: Box[]) {
-  let cross = -(row.reduce((sum, box) => sum + box.wide + BESIDE, -BESIDE) / 2)
+  let cross = -(row.reduce((sum, box) => sum + box.wide + box.aside + BESIDE, -BESIDE) / 2)
   for (const box of row) {
     box.cross = cross
-    cross += box.wide + BESIDE
+    cross += box.wide + box.aside + BESIDE
   }
 }
 
@@ -152,10 +186,11 @@ function stack(boxes: Box[], cross: number) {
   let main = 0
   for (const box of boxes) {
     Object.assign(box, { main, cross })
-    main += box.long + 14
+    main += box.long + box.foot + 14
   }
 }
 
+const endOf = (box: Box) => box.cross + box.wide + box.aside
 const middle = (box: Box) => box.cross + box.wide / 2
 const rowWith = (rows: Box[][], box: Box) => rows.findIndex(row => row.includes(box))
 
@@ -206,10 +241,10 @@ function wayOn(rows: Box[][], inGap: string[][], name: string, from: Box, to: Bo
 /** Where a line goes past these boxes: straight on, or straight down to where it leads, else in the nearest gap. */
 function laneBy(past: Box[], out: number, into: number): number {
   const room = 8
-  const free = (cross: number) => past.every(box => cross < box.cross - room || cross > box.cross + box.wide + room)
+  const free = (cross: number) => past.every(box => cross < box.cross - room || cross > endOf(box) + room)
   if (!past.length || free(into)) return into
   if (free(out)) return out
-  const beside = past.flatMap(box => [box.cross - BESIDE / 2, box.cross + box.wide + BESIDE / 2]).filter(free)
+  const beside = past.flatMap(box => [box.cross - BESIDE / 2, endOf(box) + BESIDE / 2]).filter(free)
   const far = (cross: number) => Math.abs(cross - out) + Math.abs(cross - into)
   return beside.reduce((best, one) => (far(one) < far(best) ? one : best))
 }
@@ -218,7 +253,7 @@ function laneBy(past: Box[], out: number, into: number): number {
 function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
   const [a, b] = [rowWith(rows, from), rowWith(rows, to)]
   const between = rows.slice(Math.min(a, b), Math.max(a, b) + 1).flat()
-  const lane = Math.max(...between.map(box => box.cross + box.wide)) + OUT
+  const lane = Math.max(...between.map(endOf)) + OUT
   /** Out of a box's side to the lane: over the row it stands in where another stands beside it there. */
   const side = (box: Box, row: number): Corner[] => {
     const [end, at] = [box.cross + box.wide, box.main + box.long / 2]
@@ -240,7 +275,7 @@ function wayBack(rows: Box[][], from: Box, to: Box): Corner[] {
 /** Between two that stand beside each other: out of the one's side, into the other's. */
 function across(from: Box, to: Box): Corner[] {
   const [a, b] = from.cross < to.cross ? [from, to] : [to, from]
-  const half = (a.cross + a.wide + b.cross) / 2
+  const half = (endOf(a) + b.cross) / 2
   const at = (box: Box) => box.main + box.long / 2
   const corners = straightened([
     [at(a), a.cross + a.wide],
@@ -265,8 +300,8 @@ function straightened(corners: Corner[]): Corner[] {
 export function draggedLine(edge: GraphEdge, from: Point & Size, to: Point & Size, down: boolean): Point[] {
   const box = (one: Point & Size): Box =>
     down
-      ? { id: '', main: one.y, cross: one.x, long: one.height, wide: one.width }
-      : { id: '', main: one.x, cross: one.y, long: one.width, wide: one.height }
+      ? { id: '', main: one.y, cross: one.x, long: one.height, wide: one.width, foot: 0, aside: 0 }
+      : { id: '', main: one.x, cross: one.y, long: one.width, wide: one.height, foot: 0, aside: 0 }
   const [a, b] = [box(from), box(to)]
   const half = (a.main + a.long + b.main) / 2
   const corners =

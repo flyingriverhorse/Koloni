@@ -3,7 +3,7 @@ import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { useNow } from '../agents/useNow'
 import { useApp } from '../state/store'
-import type { GoalData, StepData, StepLook, Try } from './planMap'
+import { type GoalData, type StepData, type StepLook, type Try, points as scored } from './planMap'
 import { took } from './timeline'
 
 /** How a step stands, to who cannot see its frame. */
@@ -46,7 +46,7 @@ const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
   <span className={`step-try${over && !one.taken ? ' step-try-left' : ''}`}>
     {one.taken ? <Check size={12} weight="bold" aria-hidden /> : <Robot size={12} aria-hidden />}
     <span>{one.name}</span>
-    <span className="step-time">{one.score ?? (one.atWork ? 'at work' : '')}</span>
+    <span className="step-time">{one.score === null ? (one.atWork ? 'at work' : '') : scored(one.score)}</span>
   </span>
 )
 
@@ -66,22 +66,26 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 /** A step of the request's list (0.2.4): its number and words, who is on it, and what it does or came to. With an agent, a
  *  press opens that one's window. */
 export function StepNode({ data }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, agent, line, tries, more } = data
+  const { n, name, look, agent, line, lost, tries, more, running } = data
   const inside = (
     <>
       <span className="step-head">
         <Mark n={n} look={look} />
-        <span className="step-name">{name}</span>
+        <span className="step-name" title={name}>
+          {name}
+        </span>
       </span>
       {agent && !tries.length && <StepAgent agent={agent} />}
-      <span className="step-said">{line}</span>
+      <span className={`step-said${running && !tries.length ? ' step-live' : ''}`} title={line}>
+        {line}
+      </span>
       {tries.map(one => (
         <TryRow key={one.name} one={one} over={look === 'done'} />
       ))}
       {more > 0 && <span className="step-said">and {more} more</span>}
     </>
   )
-  const frame = `plan-step plan-step-${look}`
+  const frame = `plan-step plan-step-${look}${lost ? ' plan-step-lost' : ''}`
   return (
     <>
       <Doors />

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import type { View } from '../api/types'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 import { type Direction, crosses, layoutGraph, withPut } from './layout'
 import { at, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
@@ -99,6 +100,42 @@ test('agents that name no step, as many as there are, stand clear of the map on 
   for (const direction of ['down', 'right'] as const)
     for (const columns of [1, 2, 5])
       expect(clean(nodes, edges, layoutGraph(nodes, edges, direction, columns))).toEqual([])
+})
+
+const made = (id: string) =>
+  ({ id: `v${id}`, agent_id: id, run_id: 'w', path: `out/${id}.html`, kind: 'page', note: null }) as unknown as View
+
+test('what agents made stands under their boxes, on a short line from each, and nothing on anything', () => {
+  const { nodes, edges } = mapOf(six(), ['Coder', 'Reviewer', 'Scout', 'w'].map(made))
+  const cards = edges.filter(e => e.shared)
+  expect(cards).toHaveLength(4)
+  for (const direction of ['down', 'right'] as const)
+    for (const columns of [1, 2, 3, 5]) {
+      const layout = layoutGraph(nodes, edges, direction, columns)
+      expect(clean(nodes, edges, layout)).toEqual([])
+      for (const { id, source, target } of cards) {
+        const [box, card] = [source, target].map(one => boxesOf(nodes, layout).find(each => each.id === one)!)
+        const { x1, y1, x2, y2 } = layout.lines[id]
+        expect([y1, y2]).toEqual([box.y + box.height, card.y])
+        expect([x1, x2].every(x => x > box.x && x < box.x + box.width)).toBe(true)
+      }
+    }
+  // Its box dragged, a card and its line go along.
+  const auto = layoutGraph(nodes, edges, 'down', 5)
+  const at = auto.positions['step:w:2']
+  const put = withPut(nodes, edges, auto, { 'step:w:2': { x: at.x + 500, y: at.y + 300 } })
+  const [line, card] = [put.lines['shared:output:w:Coder'], put.positions['output:w:Coder']]
+  expect(line.y2).toBe(card.y)
+  expect(card.x).toBe(auto.positions['output:w:Coder'].x + 500)
+})
+
+test('what a step at work does now, on one row or two, moves nothing under it', () => {
+  const y = (task: string) => {
+    const { nodes, edges } = mapOf(six())
+    const all = nodes.map(node => (node.id === 'step:w:2' ? { ...node, data: { ...node.data, line: task } } : node))
+    return layoutGraph(all as GraphNode[], edges, 'down', 5).positions['step:w:5'].y
+  }
+  expect(y('Reads')).toBe(y('Edits a_file_with_a_long_name.py, the one of the address page'))
 })
 
 test('a box as high as it was measured moves those under it down', () => {

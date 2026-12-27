@@ -1,4 +1,4 @@
-import type { Agent, Merge } from '../api/types'
+import type { Agent, Merge, View } from '../api/types'
 import type { ConvState, PlanPoint, PlanRow } from '../state/applyEvent'
 import { agent, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
@@ -50,8 +50,8 @@ export function planWork(lists: ReturnType<typeof shows>[], agents: Agent[] = []
 export const taken = (agentId: string, status: Merge['status'], tried?: Merge['taken'] & object): Merge =>
   ({ id: `m-${agentId}`, run_id: 'w', agent_id: agentId, status, files: [], created_at: at(9), taken: tried }) as never
 
-export const mapOf = (state: ConvState) => {
-  const { nodes, edges } = withPlanMaps(state, deriveGraph(state))
+export const mapOf = (state: ConvState, made: View[] = []) => {
+  const { nodes, edges } = withPlanMaps(state, deriveGraph(state, made))
   const own = nodes.filter(node => node.runId === 'w')
   const boxes = own.filter(node => node.kind === 'step').map(node => node.data as StepData)
   const box = (n: number) => boxes.find(one => one.n === n)!

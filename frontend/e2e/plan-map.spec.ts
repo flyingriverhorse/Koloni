@@ -1,6 +1,7 @@
 // 0.2.4: an approved plan is drawn on the Canvas as a map of its steps - what waits for what, who is at work, what
-// changed on the way, what a review sent back, and how it is known that all of it is done. At each stage, at 1440 and at
-// 960 px, no box lies on another, no line runs through one, and the page has no sideways scroll; every word reads at 4.5.
+// changed on the way, what a review sent back, and how it is known that all of it is done. At each stage, from a phone's
+// 390 px to 1440, no box lies on another, no line runs through one, and the page has no sideways scroll; every word reads
+// at 4.5.
 import { mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -50,10 +51,13 @@ for (const theme of ['light', 'dark'] as const)
     const step = (n: number) => canvas.locator(`.react-flow__node-step[data-id$=":${n}"]`)
     const lead = canvas.locator('.react-flow__node-agent')
     const goal = canvas.locator('.react-flow__node-goal')
-    /** It stands well, at both widths. */
+    /** It stands well, at each width. */
     const stands = async (name: string) => {
-      for (const width of [960, 1440]) {
+      for (const width of [390, 700, 960, 1440]) {
         await page.setViewportSize({ width, height: 900 })
+        // (This narrow the chat and the Canvas are a tab each.)
+        if (width < 800) await middleTabs(page).getByRole('tab', { name: 'Canvas', exact: true }).click()
+        await expect(canvas).toBeVisible()
         await expect.poll(() => tangles(page), { timeout: 10_000 }).toEqual([])
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
         // (It is never drawn too small to read by itself.)
@@ -116,6 +120,8 @@ for (const theme of ['light', 'dark'] as const)
     await expect(step(3)).toContainText('Asks: May a guest keep one?', { timeout: 30_000 })
     await expect(step(2)).toContainText('Left out: My account has such a page')
     await expect(step(7)).toContainText('For a Coder, after 3. Added on the way')
+    // What the agent of step 4 made stands under its box.
+    await expect(canvas.locator('.react-flow__node-shared')).toContainText('receipt.html', { timeout: 20_000 })
     await expect(lead).toContainText('2 of 6 done, 1 waits for you')
     await stands('changed')
 
