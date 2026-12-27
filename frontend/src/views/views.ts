@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Command, View } from '../api/types'
+import type { Command, FileChange, View } from '../api/types'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import type { ConvState } from '../state/applyEvent'
 
@@ -18,6 +18,20 @@ export const STATUS_WORDS: Record<View['status'], string> = {
   applied: CHANGE_LABEL.applied[0],
   shown: 'Shown',
 }
+
+/** What a change did to its file, as VS Code marks it: the letter, its colour, and in words. */
+export const LETTER: Record<FileChange['kind'], [letter: string, colour: string, words: string]> = {
+  create: ['A', 'tree-mark-ok', 'added'],
+  modify: ['M', 'tree-mark-warn', 'modified'],
+  delete: ['D', 'tree-mark-del', 'deleted'],
+}
+
+/** A time as the clock says it here. */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+/** A path outside the project. */
+export const outside = (key: string) => /^([a-z]:)?\//i.test(key)
+/** K-dallar: what a question about the project's files adds to read a branch instead. */
+export const onBranch = (branch: string | null) => (branch ? `&ref=${encodeURIComponent(branch)}` : '')
 
 export const fileName = (path: string) => path.split('/').at(-1) ?? path
 
