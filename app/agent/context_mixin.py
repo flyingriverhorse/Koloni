@@ -49,6 +49,7 @@ from app.agent.words import (
     TALK_PROMPT,
     TEAM_PROMPT,
     TESTS_YOURS,
+    TO_ALL,
     UNFINISHED,
     true_for,
 )
@@ -135,7 +136,8 @@ KEPT_ENGLISH = (
 ASK_PROMPT = (
     "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "
     "instead of guessing; do not ask what you can find out yourself. A word in it you cannot "
-    "place may be the name of something in the project: look there before you ask."
+    "place may be the name of something in the project: look there before you ask. Where there is "
+    "a usual answer that can be changed later, take it and say which you took."
 )
 # Seen live: a Codex Orchestrator wrote "is this OK?" in its answer, went on without waiting,
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
@@ -1288,7 +1290,8 @@ class ContextMixin:
             if root is None
             else true_for(SYSTEM_PROMPT, ctx.model, ctx.tools).format(root=here, where=where)
         )
-        system += f"\n{DONE_PROMPT}" if ctx.depth else ""
+        done = f"\n{DONE_PROMPT}" if ctx.depth else ""
+        system += f"{done}\n\n{TO_ALL}"
         system = self._history_folders(session, ctx, project, system)
         # "Answer in", the same for every agent (added after its briefing).
         write_in = kept.write_in(session, KEPT_ENGLISH)
