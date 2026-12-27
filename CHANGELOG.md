@@ -27,7 +27,7 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
-- **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds. A small model may still leave it out: haiku opened one in 4 of 8 trials, Codex's luna in 2 of 2 ([docs](docs/agents/roles.md)).
+- **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](docs/agents/roles.md)).
 
 ### Fixed
 
