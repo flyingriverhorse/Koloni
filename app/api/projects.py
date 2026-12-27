@@ -556,6 +556,7 @@ def project_file(
 @router.get(
     "/{project_id}/changes",
     response_model=list[GitChangeOut] | None,
+    response_model_exclude_none=True,
     dependencies=[Depends(require_origin)],
 )
 def project_changes(

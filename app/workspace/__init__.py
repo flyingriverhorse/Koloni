@@ -1203,9 +1203,11 @@ def is_secret(rel: str) -> bool:
     return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
 
 
-# KOLONİ's own among `SECRET_NAMES`, another install's too: its database, its page's key, its
-# CLIs' sign-ins.
-KOLONI_SECRETS = re.compile(r"koloni\.db(-wal|-shm|-journal)?|.*koloni\.key|cli-homes", re.DOTALL)
+# KOLONİ's own, another install's too: its database, its page's key, its CLIs' homes. Asked of a
+# path `is_secret` calls one.
+KOLONI_SECRETS = re.compile(
+    r"koloni\.db(-wal|-shm|-journal)?|.*koloni\.key|(cli|server)-homes|agy-home", re.DOTALL
+)
 
 
 def hidden_from_user(rel: str) -> bool:

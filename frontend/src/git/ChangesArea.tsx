@@ -363,7 +363,7 @@ function Sides({ repo, one, split }: { repo: Repo; one: ChangedFile; split: bool
   ]
   return sides.map(([side, name]) => (
     // (Selected code here can be asked about, by its path and lines: slice 80)
-    <div key={side} data-ask={one.path}>
+    <div key={side} data-ask={one.path} data-ask-was={one.was}>
       <h3 className="scm-side">{name}</h3>
       <FileDiff projectId={projectId} path={one.path} of={`side=${side}`} stamp={stamp} split={split} />
     </div>

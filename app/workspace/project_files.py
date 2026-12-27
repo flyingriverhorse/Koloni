@@ -95,11 +95,17 @@ def _hidden(root: Path, path: Path, places: list | None = None, to_user: bool = 
     )
 
 
+def _is_secret_by(path: Path, root: Path) -> bool:
+    """Whether a path in the project is named like a secret, as it is written here."""
+    return path.is_relative_to(root) and is_secret(path.relative_to(root).as_posix())
+
+
 def _where(root: Path, rel: str, places: list | None = None, to_user: bool = False) -> Path:
     """A path of the project by its relative name, every part looked at from the root down.
     Each part is judged as written (a link is refused before it is followed) and as it really is
     (a short name is its long one then). Refused (400) for a name that is no path in the project
-    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden.
+    (a drive, a way up, a backslash, a device name), and (404) for a part that is hidden - or,
+    `to_user`, that is a secret's by its real name alone: what is shown is marked by the name asked.
     `places` and `to_user` as for `_hidden`."""
     if rel in ("", "."):
         return root
@@ -110,7 +116,10 @@ def _where(root: Path, rel: str, places: list | None = None, to_user: bool = Fal
     at, places = root, _inside(root) if places is None else places
     for part in rel.split("/"):
         at = at / part
-        if any(_hidden(root, one, places, to_user) for one in (at, at.resolve())):
+        real = at.resolve()
+        if any(_hidden(root, one, places, to_user) for one in (at, real)):
+            raise Refused(404, "not shown")
+        if to_user and _is_secret_by(real, root) and not _is_secret_by(at, root):
             raise Refused(404, "not shown")
     return at
 

@@ -273,8 +273,9 @@ def changes(project: Path) -> list[dict] | None:
     Each is given by its path from the project (git's own slashes) and one letter (`_letter`),
     sorted by path; untracked files one by one, ignored ones not at all, nor what is
     `hidden_from_user` (this is the user's page alone: a file named like a secret is listed). A
-    look as `look` takes one: read only, no program of the repository's runs. None where the
-    project shows no git (`where`), or git does not answer in time.
+    renamed one has the path it had too (`was`). A look as `look` takes one: read only, no program
+    of the repository's runs. None where the project shows no git (`where`), or git does not answer
+    in time.
     shortcut: one look's time (LOOK_SECONDS) for the status of a big repository too - past
     it the tab falls back to KOLONİ's record; give the tab its own, longer time if that is seen.
     shortcut: every row is sent (100k untracked files: one list, one render); cap it as
@@ -303,10 +304,9 @@ def changes(project: Path) -> list[dict] | None:
         if len(entry) < 4:
             continue
         path = entry[3:]
+        was = {"was": next(entries, None)} if entry[0] in "RC" else {}
         if not (hidden_from_user(path) or in_trees(path) or stray_in_koloni(path)):
-            found.append({"path": path, "status": core._letter(entry[:2])})
-        if entry[0] in "RC":
-            next(entries, None)  # (the path it was renamed or copied from)
+            found.append({"path": path, "status": core._letter(entry[:2]), **was})
     return sorted(found, key=lambda one: one["path"])
 
 

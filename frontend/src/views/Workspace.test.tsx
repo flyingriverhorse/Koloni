@@ -175,6 +175,13 @@ test('a file named like a secret is listed with that one word, and opens as any'
   expect(await screen.findByText('TOKEN=made-up')).toBeInTheDocument()
 })
 
+test('a file git says was renamed is opened with the name it had, for lines of it asked about', async () => {
+  gitChanges = [{ path: 'hello.py', status: 'R', was: '.env' }]
+  gitDiffs = { 'hello.py': '@@ -1 +1 @@\n-A=1\n+A=2\n' }
+  panel({}, 'hello.py')
+  await waitFor(() => expect(document.querySelector('[data-ask="hello.py"]')).toHaveAttribute('data-ask-was', '.env'))
+})
+
 test('a note no preview is given of (one named like a secret) opens on its lines', async () => {
   disk = { ...disk, '': [...disk[''], entry('api-keys.md')] }
   texts = { ...texts, 'api-keys.md': { text: '# Where the keys are\n' } }

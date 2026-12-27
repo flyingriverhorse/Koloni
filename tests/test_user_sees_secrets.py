@@ -16,6 +16,7 @@ from tests.test_git_view import (
     repo,  # noqa: F401  (a fixture)
     run,
 )
+from tests.test_project_files import _short
 from tests.test_take_in_scenarios import needs_git
 
 MADE_UP = "TOKEN=s3cr3t-value\n"
@@ -25,6 +26,8 @@ OWN = [
     "copy/koloni.db",
     "copy/page/koloni.key",
     "copy/cli-homes/auth.json",
+    "copy/page/agy-home/x/auth.json",
+    "copy/page/server-homes/y/.env",
     ".koloni/browser/Login Data",
     ".koloni/worktrees/a/b/tree/.env",
     ".koloni/.env",
@@ -83,7 +86,11 @@ def test_source_control_shows_each_side_of_it_deleted_and_renamed_too(ask, repo)
     seen = {one["path"]: (one["from"], one["secret"]) for one in git.state(repo)["staged"]}
     # (marked by either name, so Tick all leaves both out)
     assert seen == {"settings.txt": (".env", True), "prod.env": ("plain.txt", True)}
-    assert {one["path"] for one in ask("changes").json()} == {"settings.txt", "prod.env"}
+    # (and the name it had is told, for lines of it asked about)
+    assert ask("changes").json() == [
+        {"path": "prod.env", "status": "R", "was": "plain.txt"},
+        {"path": "settings.txt", "status": "R", "was": ".env"},
+    ]
     for path, line in (("settings.txt", "+TOKEN=s3cr3t-value"), ("prod.env", "+PLAIN=one")):
         assert line in ask("changes/diff", path=path, side="staged").json()["diff"], path
     assert "-TOKEN=s3cr3t-value" in ask("changes/diff", path=".env").json()["diff"]
@@ -128,9 +135,48 @@ def test_kolonis_own_and_gits_stay_hidden(ask, repo):  # noqa: F811
     assert "config" not in names(ask("files", path=".git"))
     for ref in ({}, {"ref": REF}):
         assert names(ask("files", path="copy", **ref)) == {"page": False}
-        assert names(ask("files", path="copy/page", **ref)) == {}
+        for folder, holds in (("", {"agy-home", "server-homes"}), ("/agy-home/x", set())):
+            assert set(names(ask("files", path=f"copy/page{folder}", **ref))) == holds
         assert ask("changes", **ref).json() == []
     assert ask("files/find", name="koloni.").json()["paths"] == []
+
+
+def refused_by_its_short_name(root, *paths):
+    for path in paths:
+        for read in (project_files.text_of, project_files.listing):
+            with pytest.raises(views.Refused):
+                read(str(root), path, True)
+        with pytest.raises(views.Refused):
+            project_files.diff_of(str(root), path)
+
+
+def test_a_secret_by_a_short_name_is_not_shown_unmarked(tmp_path, monkeypatch):
+    # (the disk's own short names made up: `ENV~1` really is `.env`)
+    really = {
+        "ENV~1": ".env",
+        "SSH~1": ".ssh",
+        "DOCKER~1": ".docker",
+        "LONGNA~1.TXT": "long name.txt",
+    }
+    put(tmp_path, "ENV~1", "SSH~1/notes.txt", "DOCKER~1/config.json", "LONGNA~1.TXT", ".ssh/a.txt")
+    resolve = Path.resolve
+
+    def resolved(path, strict=False):
+        real = resolve(path, strict)
+        return Path(*(really.get(part, part) for part in real.parts))
+
+    monkeypatch.setattr(Path, "resolve", resolved)
+    refused_by_its_short_name(tmp_path, "ENV~1", "SSH~1", "SSH~1/notes.txt", "DOCKER~1/config.json")
+    for shown in ("LONGNA~1.TXT", ".ssh/a.txt"):
+        assert project_files.text_of(str(tmp_path), shown, True)["text"] == MADE_UP
+
+
+def test_a_secret_by_the_disks_own_short_name_is_not_shown_unmarked(tmp_path):
+    put(tmp_path, ".env", ".ssh/config")
+    env, ssh = _short(tmp_path / ".env"), _short(tmp_path / ".ssh")
+    if not env or not ssh:
+        pytest.skip("this volume makes no 8.3 short names")
+    refused_by_its_short_name(tmp_path, env, ssh, f"{ssh}/config")
 
 
 def test_the_env_of_kolonis_own_checkout_stays_hidden(tmp_path, monkeypatch):
@@ -153,16 +199,60 @@ def test_a_hard_link_to_a_key_stays_hidden_whatever_its_name(ask, repo, tmp_path
 # --- lines of it asked about: the user's act, masked as a file they attach ----------------------
 
 
-def test_lines_quoted_from_it_are_masked_and_other_files_are_as_they_are(client):
+@pytest.fixture
+def quoted(client):
     own = {"Origin": client.app.state.settings.allowed_origins[0]}
 
-    def quoted(path):
-        body = {"path": path, "text": "API_KEY=abcdef1234567890"}
-        return client.post("/api/quote", json=body, headers=own).json()["text"]
+    def ask(text, path=".env", part=False, **more):
+        body = {"path": path, "text": text, "part": part, **more}
+        answer = client.post("/api/quote", json=body, headers=own)
+        assert answer.status_code == 200, answer.text
+        return answer.json()["text"]
 
-    assert quoted(".env") == quoted("keys/.env.local") == "API_KEY=***"
-    assert quoted(None) == "API_KEY=***"  # (lines of two files of a commit)
-    assert quoted("src/a.py") == "API_KEY=abcdef1234567890"
+    return ask
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        ("DB_PASS=hunter2", "DB_PASS=***"),
+        ("PASSWORD=correct horse battery", "PASSWORD=***"),
+        ("export API_KEY='a=b'", "export API_KEY=***"),
+        ("  password: short", "  password: ***"),
+        ('region = "eu"', "region = ***"),
+        ("", ""),
+        ("# OLD_PASS=hunter2", "***"),
+        ("machine example.com login me password hunter2", "***"),
+        ("postgres://user:hunter2@db/x", "***"),
+        ("db.host:5432:shop:user:hunter2", "***"),
+        ('"private_key_id": "0123456789abcdef"', "***"),
+        ("sk_live_51Habcdef", "***"),
+        # (the end of a key's base64, which looks like a name with no value)
+        ("wJalrXUtnFEMIabc=", "***"),
+        ("wJalrXUtnFEMIab==", "***"),
+    ],
+)
+def test_a_line_quoted_from_it_says_its_name_and_never_its_value(quoted, line, said):
+    assert quoted(line) == said
+    assert quoted(f"A=1\r\n{line}\nB=2") == f"A=***\n{said}\nB=***"
+    # (picked inside a line: what stands before a `=` there may be the value's)
+    assert quoted(line, part=True) == ("***" if line else "")
+
+
+def test_whose_lines_are_quoted_so(quoted):
+    line = "API_KEY=abcdef1234567890"
+    for more in (
+        {"path": "keys/.env.local"},
+        {"path": None},  # (of several files of a commit)
+        {"path": "settings.txt", "was": ".env"},
+        {"path": "ENV~1"},
+        {"path": "SSH~1/notes.txt"},
+    ):
+        assert quoted(line, **more) == "API_KEY=***", more
+    for more in ({"path": "src/a.py"}, {"path": "b.txt", "was": "a.txt"}):
+        assert quoted(line, **more) == line, more
+    big = "x" * 400_000  # (no size is refused: the page quotes the first lines)
+    assert quoted(big, path="src/a.py") == big
 
 
 # --- what a model is given: nothing of it, as before --------------------------------------------

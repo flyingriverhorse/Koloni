@@ -1008,10 +1008,12 @@ class GitOut(BaseModel):
 
 class GitChangeOut(BaseModel):
     """A file changed in the working tree and not committed, for the Workspace's Changes tab: its
-    path from the project, and git's letter - M, A, D, R (by its new path), ? untracked."""
+    path from the project, and git's letter - M, A, D, R (by its new path; `was`: the old one, left
+    out for any other), ? untracked."""
 
     path: str
     status: Literal["M", "A", "D", "R", "?"]
+    was: str | None = None
 
 
 class FileHistoryOut(BaseModel):

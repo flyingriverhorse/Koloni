@@ -202,6 +202,13 @@ describe('the ticks', () => {
     expect(get).toHaveBeenCalledWith('/projects/p1/changes/diff?path=.env&side=worktree')
   })
 
+  it('give the lines of a renamed file the name it had, for what is asked about them', async () => {
+    shown(state({ staged: [entry('settings.txt', 'R', { was: '.env', secret: true })] }), 'changes')
+    await box()
+    await press('settings.txt')
+    expect(document.querySelector('[data-ask="settings.txt"]')).toHaveAttribute('data-ask-was', '.env')
+  })
+
   it('are of each chat’s files on the page, under its name - and of none, said so', async () => {
     const by = { agent: 'coder', at: '2026-12-26T10:00:00', conversation_id: 'c9' }
     useApp.setState({ conversations: [{ id: 'c9', title: 'Checkout on one page' } as never] })

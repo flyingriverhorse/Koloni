@@ -52,7 +52,7 @@ def test_the_changed_files_are_listed_by_path_with_gits_letter(client, repo):
         {"path": "hello.py", "status": "M"},
         {"path": "new.txt", "status": "?"},
         {"path": "pic.png", "status": "M"},
-        {"path": "src/kept.txt", "status": "R"},
+        {"path": "src/kept.txt", "status": "R", "was": "src/keep.txt"},
     ]
 
 

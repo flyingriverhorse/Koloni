@@ -251,6 +251,20 @@ test('side by side, a line is across from the one that came in its place', async
   expect(document.querySelector('.diff-row')).toBeNull()
 })
 
+test('lines asked about are sent with the name the file had before it was renamed', async () => {
+  viewer({ inGit: 'R', was: '.env', lines: { from: 5, to: 6, n: 1 } })
+  await userEvent.click(await screen.findByRole('button', { name: 'Ask about these lines' }))
+  await waitFor(() => expect(asked).toContain('/api/quote'))
+  const [, sent] = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/quote')!
+  expect(JSON.parse(String(sent!.body))).toEqual({
+    path: 'src/a.py',
+    was: '.env',
+    part: false,
+    text: 'line 5\nline 6',
+  })
+  expect(document.querySelector('[data-ask]')).toHaveAttribute('data-ask-was', '.env')
+})
+
 test('lines picked are let go when what they say changes; written again with them as they were, they stay', async () => {
   const props: Partial<ViewerProps> = { lines: { from: 5, to: 6, n: 1 } }
   const { rerender } = viewer(props)

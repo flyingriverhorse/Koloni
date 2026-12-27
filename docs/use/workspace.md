@@ -443,8 +443,9 @@ agents changed: your own edits are not listed. The same is shown when git does n
 - **The two arrows** go to the change before and the next one.
 - **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
   message, with the file's name. In the box you can type a line, or lines such as `34-37`. When the lines you picked change
-  in the file, they are no longer picked. Of a file named like a secret, only the lines you picked go, and the values KOLONİ knows
-  are masked in them, as in [a file you attach](attachments.md); any other value goes to the model as it is.
+  in the file, they are no longer picked. Of a file named like a secret, or that was before it was
+  renamed, only the names go: `API_KEY=***`. No value does: a line without a name is `***`. To give an agent such a file's
+  text, [attach the file](attachments.md).
 - A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.

@@ -4529,7 +4529,7 @@ export interface paths {
         /**
          * Quoted
          * @description "Ask about these lines": the lines as they go into the message box. Of a file named like a
-         *     secret they are masked as an attached one's text is; any other's are as they are.
+         *     secret, now or before it was renamed, only the names go; any other's are as they are.
          */
         post: operations["quoted_api_quote_post"];
         delete?: never;
@@ -7464,7 +7464,8 @@ export interface components {
         /**
          * GitChangeOut
          * @description A file changed in the working tree and not committed, for the Workspace's Changes tab: its
-         *     path from the project, and git's letter - M, A, D, R (by its new path), ? untracked.
+         *     path from the project, and git's letter - M, A, D, R (by its new path; `was`: the old one, left
+         *     out for any other), ? untracked.
          */
         GitChangeOut: {
             /** Path */
@@ -7474,6 +7475,8 @@ export interface components {
              * @enum {string}
              */
             status: "M" | "A" | "D" | "R" | "?";
+            /** Was */
+            was?: string | null;
         };
         /**
          * GitCommitIn
@@ -10548,13 +10551,18 @@ export interface components {
         };
         /**
          * QuoteIn
-         * @description Lines the user picked to ask about, and the file they are of (None: of several).
+         * @description Lines the user picked to ask about, and the file they are of (None: of several). `was`: the
+         *     name it was renamed from. `part`: not whole lines - it may begin inside a value.
          */
         QuoteIn: {
+            /** Part */
+            part: boolean;
             /** Path */
             path: string | null;
             /** Text */
             text: string;
+            /** Was */
+            was?: string | null;
         };
         /** RawLine */
         RawLine: {

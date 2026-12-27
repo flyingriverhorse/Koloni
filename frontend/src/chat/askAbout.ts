@@ -11,6 +11,10 @@ export interface Picked {
   text: string
   /** Of a commit's diff, which one: the file as it was there. */
   commit?: string | null
+  /** The name the file was renamed from. */
+  was?: string | null
+  /** Not whole lines: a part of one, or text beside them. */
+  part?: boolean
   /** All of them lines a change removed: numbered as they were before it. */
   removed?: boolean
 }
@@ -65,14 +69,14 @@ export async function writerOf(path: string): Promise<Writer | null> {
   return { name: titleOf(last.agent_role), atWork: agent !== undefined && AT_WORK.has(agent.status) }
 }
 
-/** What is put in place of lines that could not be asked about: never unmasked. */
+/** What is put in place of lines the server did not look at: only it knows which names are a secret's. */
 const NOT_QUOTED = '(KOLONİ did not answer: the lines are not quoted)'
 
-/** A file's lines as the message is given them: of one named like a secret, masked as an attached one's text is. */
-export async function given({ path, commit, text }: Picked): Promise<string> {
+/** A file's lines as the message is given them: of one named like a secret, now or before a rename, the names alone, each value `***`. */
+export async function given({ path, commit, was, part, text }: Picked): Promise<string> {
   if (!path && !commit) return text
   return api
-    .post<{ text: string }>('/quote', { path, text })
+    .post<{ text: string }>('/quote', { path, was, part: part ?? false, text })
     .then(said => said.text)
     .catch(() => NOT_QUOTED)
 }
@@ -118,30 +122,37 @@ function linesOf(root: Element, first: Element): Element[] {
 const allRemoved = (lines: Element[]) =>
   (lines.length > 0 && lines.every(line => line.matches('.diff-del'))) || undefined
 
+/** The last line of a selection that ends in `last`: one that ends at a line's very start - a triple click - is of those before it. */
+function endOf(range: Range, last: Element, all: Element[]): Element {
+  const into = last.ownerDocument.createRange()
+  into.setStart(last, 0)
+  into.setEnd(range.endContainer, range.endOffset)
+  return into.toString() ? last : (all[all.indexOf(last) - 1] ?? last)
+}
+
+const drawn = (line: Element) => line.querySelector('.diff-text')?.textContent ?? ''
+
 /**
  * The lines a selection covers in a file view or a diff under `root` (`.diff-line`, or a side's `.diff-half`), read from
  * their text alone - never the numbers or the +/- beside them. Outside such lines, the selection's own text.
  */
-export function linesIn(root: Element, range: Range, said: string): Omit<Picked, 'path' | 'commit'> {
+export function linesIn(root: Element, range: Range, said: string): Omit<Picked, 'path' | 'commit' | 'was'> {
   const lineOf = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest(LINE) ?? null
   const first = lineOf(range.startContainer)
   let last = lineOf(range.endContainer)
-  if (!first || !last || !root.contains(first) || !root.contains(last)) return { from: null, to: null, text: said }
+  if (!first || !last || !root.contains(first) || !root.contains(last))
+    return { from: null, to: null, text: said, part: true }
   const all = linesOf(root, first)
-  // (a selection that ends at the very start of a line - a triple click - is of the lines before it)
-  if (last !== first) {
-    const into = root.ownerDocument.createRange()
-    into.setStart(last, 0)
-    into.setEnd(range.endContainer, range.endOffset)
-    if (!into.toString()) last = all[all.indexOf(last) - 1] ?? last
-  }
+  if (last !== first) last = endOf(range, last, all)
   const lines = all.slice(all.indexOf(first), all.indexOf(last) + 1).filter(line => line?.querySelector('.diff-text'))
   const numbers = lines.map(numberOf).filter(n => n !== null)
   const inOne = first === last && first.querySelector('.diff-text')?.contains(range.commonAncestorContainer)
+  const text = inOne ? said : lines.map(drawn).join('\n')
   return {
     from: numbers[0] ?? null,
     to: numbers.at(-1) ?? null,
-    text: inOne ? said : lines.map(line => line.querySelector('.diff-text')?.textContent ?? '').join('\n'),
+    text,
     removed: allRemoved(lines),
+    part: (inOne && said !== drawn(first)) || undefined,
   }
 }
