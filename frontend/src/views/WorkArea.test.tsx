@@ -20,7 +20,12 @@ const Page = () => (
     <WorkArea />
   </>
 )
-const entry = (name: string, kind: ProjectEntry['kind'] = 'file'): ProjectEntry => ({ name, kind, size: null })
+const entry = (name: string, kind: ProjectEntry['kind'] = 'file'): ProjectEntry => ({
+  name,
+  kind,
+  size: null,
+  secret: false,
+})
 /** The project on disk, folder by folder ('' the root); the views the server lists. */
 const disk: Record<string, ProjectEntry[]> = {
   '': [entry('src', 'dir'), entry('README.md'), entry('hello.py')],

@@ -63,6 +63,7 @@ const entry = (name: string, kind: ProjectEntry['kind'] = 'file'): ProjectEntry 
   name,
   kind,
   size: kind === 'dir' ? null : 10,
+  secret: name === '.env',
 })
 /** The project on disk, folder by folder ('' the root), and the files' text; the requests made, by address. */
 let disk: Record<string, ProjectEntry[]> = {}
@@ -163,6 +164,27 @@ test('the root is the project folder’s name, with no section above it; its fol
   expect(asked).toContain('GET /api/projects/p/files?path=src')
   // (no Artifacts, Images or Previews heading: nothing is served)
   expect(screen.queryByRole('treeitem', { name: /^(Artifacts|Images|Previews)/ })).not.toBeInTheDocument()
+})
+
+test('a file named like a secret is listed with that one word, and opens as any', async () => {
+  disk = { ...disk, '': [...disk[''], entry('.env')] }
+  texts = { ...texts, '.env': { text: 'TOKEN=made-up\n' } }
+  panel()
+  await userEvent.click(await within(treeOf()).findByRole('treeitem', { name: '.env secret' }))
+  expect(tabs()).toEqual(['.env'])
+  expect(await screen.findByText('TOKEN=made-up')).toBeInTheDocument()
+})
+
+test('a note no preview is given of (one named like a secret) opens on its lines', async () => {
+  disk = { ...disk, '': [...disk[''], entry('api-keys.md')] }
+  texts = { ...texts, 'api-keys.md': { text: '# Where the keys are\n' } }
+  const answer = vi.mocked(fetch).getMockImplementation()!
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).includes('/raw/') ? new Response('{}', { status: 404 }) : answer(url, init),
+  )
+  panel({}, 'api-keys.md')
+  expect(await screen.findByText('# Where the keys are')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'File' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('asked for the shared folder, it opens the project and the folders down to it, and chooses it in view (B-163)', async () => {
@@ -273,7 +295,7 @@ test('three changes to one file are one row, and only the latest is shown; each 
   expect(screen.getByText('gone')).toBeInTheDocument()
 })
 
-test('a change the server says is gone from disk says so; a file the listing leaves out (a secret’s name) does not (B-55)', async () => {
+test('a change the server says is gone from disk says so; a file the listing leaves out does not (B-55)', async () => {
   const changes = [
     fileChange('f1', 'r1', { path: 'first.txt', kind: 'create', status: 'applied', gone: true }),
     fileChange('f2', 'r1', { path: 'src/greet.py', status: 'applied', gone: true }),

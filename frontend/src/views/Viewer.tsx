@@ -205,6 +205,7 @@ export function Viewer(props: ViewerProps) {
           view={view}
           projectId={projectId}
           script={{ live, always, declined, onRun: props.onRun, onDecline: setDeclined }}
+          onFailed={() => setMode('file')}
         />
       ) : (
         <Text viewer={props} mode={mode} text={text} going={going} split={sides && split} measure={measure} />

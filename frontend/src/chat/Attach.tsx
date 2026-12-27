@@ -276,14 +276,14 @@ export function AttachMenu({
   )
 }
 
-/** The project's tree one folder at a time, as the Workspace reads it: a file is picked by a click. */
+/** The project's tree one folder at a time, as the Workspace reads it - but what is named like a secret, which is not attached from here: a file is picked by a click. */
 function ProjectPicker({ id, projectId, onPick }: { id: string; projectId: string; onPick: (path: string) => void }) {
   const [folder, setFolder] = useState('')
   const [entries, setEntries] = useState<ProjectEntry[] | string | null>(null)
   useEffect(() => {
     let current = true
     api.get<ProjectEntry[]>(`/projects/${projectId}/files?path=${encodeURIComponent(folder)}`).then(
-      list => current && setEntries(list),
+      list => current && setEntries(list.filter(one => !one.secret)),
       err => current && setEntries(errorText(err)),
     )
     return () => {

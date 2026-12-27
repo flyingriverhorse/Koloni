@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { FileHistory } from '../api/types'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, convState } from '../test-fixtures'
-import { linesIn, MOST_LINES, quoteOf, writerOf } from './askAbout'
+import { given, linesIn, MOST_LINES, quoteOf, writerOf } from './askAbout'
 
 afterEach(() => {
   resetStoreForTests()
@@ -71,6 +71,24 @@ describe('the quote "Ask about this" puts into the message box', () => {
       )
     },
   )
+})
+
+describe('the text a quote holds', () => {
+  test('a file’s lines are the server’s, which masks those of a secret; without its answer none are quoted', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ text: 'KEY=***' })
+    expect(await given({ ...code, path: '.env', text: 'KEY=made-up' })).toBe('KEY=***')
+    expect(post).toHaveBeenCalledWith('/quote', { path: '.env', text: 'KEY=made-up' })
+    // (of two files of a commit)
+    expect(await given({ ...code, path: null, commit: 'ab12cd3' })).toBe('KEY=***')
+    post.mockRejectedValue(new Error('gone'))
+    expect(await given({ ...code, path: '.env', text: 'KEY=made-up' })).not.toContain('made-up')
+  })
+
+  test('a message’s words are as they are', async () => {
+    const post = vi.spyOn(api, 'post')
+    expect(await given({ path: null, from: null, to: null, text: 'use the banner' })).toBe('use the banner')
+    expect(post).not.toHaveBeenCalled()
+  })
 })
 
 /** Lines as the file view (one number) or a unified diff (old and new) draw them. */

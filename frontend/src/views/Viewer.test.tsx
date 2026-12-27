@@ -35,11 +35,12 @@ beforeEach(() => {
   asked = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       asked.push(url)
       const at = new URL(url, 'http://app').pathname
       if (at.endsWith('/changes/diff')) return new Response(JSON.stringify(gitDiff.body), { status: gitDiff.status })
       if (/\/file-changes\/.*\/diff$/.test(at)) return new Response(JSON.stringify({ diff }), { status: 200 })
+      if (at.endsWith('/quote')) return new Response(String(init?.body), { status: 200 })
       if (at.endsWith('/file-history')) return new Response('null', { status: 200 })
       return new Response(JSON.stringify({ text: onDisk, size: 1, binary: false, too_large: false }), { status: 200 })
     }),

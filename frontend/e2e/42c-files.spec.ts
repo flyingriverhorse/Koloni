@@ -197,7 +197,7 @@ test.describe('a file of the project that did not change', () => {
   })
   test.afterEach(() => [PAGE, SECRET].forEach(file => rmSync(file, { force: true })))
 
-  test('a page is previewed - its script run only once asked - or read as code; any other file is code; a secret is not in the tree; the tree from the keyboard', async ({
+  test('a page is previewed - its script run only once asked - or read as code; any other file is code, one named like a secret too; the tree from the keyboard', async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -207,7 +207,6 @@ test.describe('a file of the project that did not change', () => {
     const tree = treeOf(page)
     const pageItem = tree.getByRole('treeitem', { name: 'page42c.html' })
     await expect(pageItem).toBeVisible({ timeout: 10_000 })
-    await expect(tree.getByRole('treeitem', { name: '.env' })).toHaveCount(0)
     await pageItem.click()
     const frame = page.frameLocator('.view-panel iframe')
     await expect(frame.locator('h1')).toHaveText('Plain page')
@@ -223,6 +222,9 @@ test.describe('a file of the project that did not change', () => {
     await expect(files.locator('.changes-body .diff-text').first()).toContainText('print')
     await expect(middleTabs(page).locator('.view-tab-file')).toHaveText(['page42c.html', 'hello.py'])
     if (process.env.KOLONI_SHOTS) await shot(page, '42c-code')
+    // a file named like a secret: that one word in the list, and its lines, with nothing to press first
+    await tree.getByRole('treeitem', { name: '.env secret' }).click()
+    await expect(files.locator('.changes-body')).toContainText('TOKEN=s3cr3t')
 
     // the keyboard: Home to the root, left closes it, right opens it, End and Enter open the last file; Esc goes to the Canvas, on its tab
     await tree.getByRole('treeitem', { name: 'hello.py' }).focus()
@@ -238,7 +240,7 @@ test.describe('a file of the project that did not change', () => {
     await expect(tree.getByRole('treeitem').nth(1)).toBeFocused()
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
-    await expect(middleTabs(page).locator('.view-tab-file')).toHaveCount(3)
+    await expect(middleTabs(page).locator('.view-tab-file')).toHaveCount(4)
     await page.keyboard.press('Escape')
     await expect(files).toBeHidden()
     await expect(middleTabs(page).getByRole('tab', { name: 'Canvas' })).toBeFocused()

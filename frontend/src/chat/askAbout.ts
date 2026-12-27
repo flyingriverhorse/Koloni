@@ -65,6 +65,18 @@ export async function writerOf(path: string): Promise<Writer | null> {
   return { name: titleOf(last.agent_role), atWork: agent !== undefined && AT_WORK.has(agent.status) }
 }
 
+/** What is put in place of lines that could not be asked about: never unmasked. */
+const NOT_QUOTED = '(KOLONİ did not answer: the lines are not quoted)'
+
+/** A file's lines as the message is given them: of one named like a secret, masked as an attached one's text is. */
+export async function given({ path, commit, text }: Picked): Promise<string> {
+  if (!path && !commit) return text
+  return api
+    .post<{ text: string }>('/quote', { path, text })
+    .then(said => said.text)
+    .catch(() => NOT_QUOTED)
+}
+
 /** A quote of what is picked, put into the message box - the chat opened, the caret after it. */
 export async function askAbout(picked: Picked) {
   const state = useApp.getState()
@@ -72,9 +84,9 @@ export async function askAbout(picked: Picked) {
   const branch = (state.filesRef ?? state.gitBranch)?.replace(/^refs\/heads\//, '') ?? null
   // (a commit's lines are of the file as it was there: neither the branch nor who wrote it last is theirs)
   const now = picked.commit ? null : picked.path
-  const quote = quoteOf(picked, now ? await writerOf(now) : null, now ? branch : null)
+  const quote = quoteOf({ ...picked, text: await given(picked) }, now ? await writerOf(now) : null, now ? branch : null)
   const key = state.conv?.conversation.id ?? `new in ${state.projectId ?? ''}`
-  const was = state.drafts[key] ?? ''
+  const was = useApp.getState().drafts[key] ?? '' // (read now: more may be typed since the press)
   state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)
   state.showChatTab('Chat', true)
   requestAnimationFrame(() => {

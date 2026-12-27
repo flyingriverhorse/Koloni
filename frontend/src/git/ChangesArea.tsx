@@ -222,9 +222,8 @@ function FileCard({
 }) {
   const [split, chooseSplit] = useSplit()
   const conflict = one.tone === 'conflict'
-  const lines = !one.secret && !conflict
   // (a new or deleted file has one side only)
-  const sides = lines && one.tone === 'changed'
+  const sides = one.tone === 'changed'
   return (
     <section className="scm-card scm-lines-card" aria-label={one.path}>
       <header>
@@ -238,25 +237,22 @@ function FileCard({
             {split ? 'One column' : 'Side by side'}
           </Act>
         )}
-        {lines && <Explain repo={repo} path={one.path} />}
+        {!conflict && <Explain repo={repo} path={one.path} />}
         <OpenFile one={one} />
         {!conflict && <ThrowAway repo={repo} one={one} />}
       </header>
-      {one.secret && (
-        <div className="scm-empty">
-          <b>KOLONİ never shows a secret</b>
-          <p>Leave it out of git: once committed, it stays in the history.</p>
-        </div>
+      {conflict ? (
+        <Settle repo={repo} path={one.path} />
+      ) : (
+        <Sides key={one.path} repo={repo} one={one} split={split && sides} />
       )}
-      {conflict && <Settle repo={repo} path={one.path} />}
-      {lines && <Sides key={one.path} repo={repo} one={one} split={split && sides} />}
     </section>
   )
 }
 
-/** The whole file, in the Workspace; not a secret's, nor one that is deleted. */
+/** The whole file, in the Workspace; not one that is deleted. */
 function OpenFile({ one }: { one: ChangedFile }) {
-  if (one.secret || one.tone === 'deleted') return null
+  if (one.tone === 'deleted') return null
   return (
     <Act
       title="The whole file, in the Workspace on the canvas"
