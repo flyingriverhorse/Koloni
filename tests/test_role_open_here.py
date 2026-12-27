@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.spawn_mixin import SpawnMixin
+from app.agent.words import APPROVED
 from app.db.models import Message, Run, ToolCall
 from app.db.models import now as at_now
 from app.toolbox.tools_at_work import ROLE_CLOSED_HERE, ROLE_JUST_OPENED, ROLE_OPEN_HERE
@@ -183,9 +184,9 @@ SAID = "ask the Translator"
         ({"role": "koloni"}, False),
     ],
 )
-@pytest.mark.parametrize("woken", [False, True])
+@pytest.mark.parametrize("whose", ["theirs", "woken", "a plan's work"])
 def test_only_what_the_user_surely_typed_into_a_running_answer_opens_a_role(
-    make_client, wait_run, project_dir, row, opens, woken
+    make_client, wait_run, project_dir, row, opens, whose
 ):
     client, _model = make_client([text("one")])
     _translator_off(client)
@@ -193,13 +194,20 @@ def test_only_what_the_user_surely_typed_into_a_running_answer_opens_a_role(
     wait_run(client, cid, first)
     with client.app.state.session_factory() as session:
         run = first
-        if woken:  # (an answer a report woke, made the user's by the word sent into it)
-            made = Run(
-                conversation_id=cid, status="completed", by_user=True, woken=True, woken_by=first
-            )
+        if whose != "theirs":
+            # (an answer a report woke, made the user's by the word sent into it; or a plan's work,
+            # which stays their click's: its own message holds the plan)
+            woken = {"by_user": True, "woken": True, "woken_by": first}
+            how = woken if whose == "woken" else {"users_click": True}
+            made = Run(conversation_id=cid, status="completed", **how)
             session.add(made)
             session.flush()
             run = made.id
+        if whose == "a plan's work":
+            plan = {"content": f"{APPROVED}1. {SAID}", "typed": SAID, "pasted": []}
+            session.add(Message(conversation_id=cid, run_id=run, role="user", **plan))
+            session.flush()
+            assert SpawnMixin._named(session, first) == set()  # (nor the request, read once more)
         session.add(
             Message(
                 **{"conversation_id": cid, "run_id": run, "role": "user", "content": SAID} | row

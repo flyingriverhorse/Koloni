@@ -79,12 +79,14 @@ runs as it does for any message:
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
 - The Orchestrator takes the work in when it judges it ready. If you want to look first, say so in the chat.
+- To put something right on the way, write it and press **Send now**: it goes into the work, which reads it at its next step.
 - No test runs by itself at the end. Say "run the tests" if you want to be sure of it.
 
 **A push needs your own words.** "Add a CSV export and push it to origin" lets the push go. The plan's text does not count, even
 once you approve it, and neither does what you add with **Edit** or as a line under its steps. The same goes for a pull request, a role the plan names and a line
 to keep as a preference. A push nobody typed for is refused, also in an answer that an agent's report started. Say it in the chat
-instead ([one key for a push](permissions.md#two-keys-for-a-push)).
+instead, also while the work goes on: with **Send now** your message goes
+[into it](talk-while-agents-work.md#send-now-and-after-this-turn), and counts as your own words ([one key for a push](permissions.md#two-keys-for-a-push)).
 
 ### The document { #the-document }
 

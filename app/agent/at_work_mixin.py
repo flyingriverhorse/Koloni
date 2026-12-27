@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select, update
 
 from app.agent import candidates_plans, chat_candidates, lead_questions
-from app.agent.chain import chain_of
+from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
@@ -711,11 +711,11 @@ class AtWorkMixin:
     def takes_word(self: "AgentRunner", cid: str, topic_id: str | None) -> tuple[str | None, str]:
         """The turn of this chat a word of the user's sent now enters - (its id, "") - or
         (None, why it waits in the queue instead); (None, "") where no turn is open: it starts
-        its own. A woken answer (`Run.woken`) takes it, and the word makes that answer the user's
-        (`_users_own_message`). Read from the turn's record only (the runner's own sets of it are
-        filled after waits of its start), with nothing awaited: `post_message` puts the word on
-        record and `word_came` in the same block, so a turn that closes its door meanwhile has it
-        or not."""
+        its own. A woken answer (`Run.woken`) and an approved plan's work take it (whose the turn is
+        then: `_users_own_message`), Change and redo's not. Read from the turn's record only (the
+        runner's own sets of it are filled after waits of its start), with nothing awaited:
+        `post_message` puts the word on record and `word_came` in the same block: a turn that
+        closes its door meanwhile has it or not."""
         with self._factory() as session:
             run = session.scalar(
                 select(Run)
@@ -736,9 +736,9 @@ class AtWorkMixin:
                 else WHY_NOT.format(what="a comparison")
                 if run.compare_id
                 else WHY_NOT.format(what="your click started it, not a message of yours")
-                if run.users_click
+                if run.users_click and not plan_work(session, run.id)
                 else WHY_NOT.format(what="not one you started")
-                if not run.by_user and not run.woken
+                if not (run.by_user or run.woken or run.users_click)
                 else WHY_TOPIC
                 if run.topic_id != topic_id
                 else ""

@@ -7,6 +7,7 @@ import pytest
 
 from app.db.models import Message, Run
 from app.judge.risk_judge import REFUSED
+from tests.conftest import Gate
 from tests.fakes import Script
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
@@ -17,6 +18,7 @@ from tests.test_judge_scenarios import begin, judging  # noqa: F401
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, origin_has
+from tests.test_send_now import now
 from tests.test_take_in_scenarios import needs_git
 from tests.test_take_in_tool import LONG
 from tests.test_wake_scenarios import settled  # noqa: F401  (autouse)
@@ -147,3 +149,36 @@ def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # 
     assert push in kept.read_text(encoding="utf-8")
     for asked in asked_of(judge_model)[1]:  # (its words shown: the request, never the plan's)
         assert push not in asked, asked
+
+
+@needs_git
+@pytest.mark.judge
+@pytest.mark.no_po
+def test_push_it_typed_into_the_work_is_asked_now(measured, pushed):  # noqa: F811
+    """...where it was typed: after their older "do not", though they asked in the same words before
+    that one too - the request the plan answers is the work's first message alone."""
+    held = Gate()
+    plan = text("1. Add it.\n2. Then push it to origin.")
+    lead = [text("noted"), text("left"), plan, held.step(PUSH), text("pushed")]
+    judged = [day("yes", "Push it now.")]
+    client, _lead, judge_model, cid = plan_first_chat(measured, lead, judged, pushed)
+    for words in ("Push it now.", "No, do not push."):
+        body = {"content": words, "pasted": []}
+        sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
+        assert sent.status_code == 201, sent.text
+        settled(client, cid, 30)
+    work = approve(client, planned(client, cid, "Add a CSV export."))
+    held.wait_partial()
+    assert now(client, cid, "Push it now.", pasted=[]).json()["run"]["id"] == work
+    held.release()
+    settled(client, cid, 30)
+    (ran,) = commands_of(client, work)
+    assert (ran.status, ran.judged["quote"]) == ("exited", "Push it now."), ran.judged
+    assert origin_has(pushed)
+    (_risk, (asked,)) = asked_of(judge_model)
+    assert asked.count("Push it now.") == 2 and "Then push" not in asked, asked
+    asks = asked.index("[may ask] [being answered] Push it now.")
+    assert asked.index("No, do not push.") < asks, asked
+    with client.app.state.session_factory() as session:
+        typed = [one.typed for one in session.query(Message).filter_by(run_id=work, role="user")]
+        assert typed == ["Add a CSV export.", "Push it now."]
