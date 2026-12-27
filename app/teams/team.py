@@ -3,7 +3,6 @@ them. What an agent is shown and what is accepted from it are both made from the
 entries, and an entry holds nothing an agent must not see (no address, no key)."""
 
 import json
-import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from math import inf
@@ -322,26 +321,6 @@ def outside_rule(role: Role, provider: Provider, model: str | None) -> str | Non
         f"{rule}: that is the user's rule on the Agents page, and it holds for a model they name "
         "in the chat too. Name one it allows, or none; if they asked for this one, tell them"
     )
-
-
-def named_by_user(provider: Provider, model: str | None, said: str) -> str | None:
-    """Whether the user's own words `said` name this "model", or its "provider" alone; None:
-    neither. A model by any word of its name ("astra" for gpt-6.3-astra), a CLI by its short name,
-    each also with an ending ("haikuya"). shortcut: a short or common word can hit by chance - the
-    pick then stays where it failed, and its opener is told; ask the model if that is felt."""
-    short = provider.kind.split("_")[0] if provider.kind in CLI_NAMES else ""
-    whose = {shown_name(provider.name).casefold(), short}
-    its = {(model or "").casefold(), *re.findall(r"[^\W\d_]{3,}", (model or "").casefold())}
-
-    def heard(words: set[str]) -> bool:
-        return any(
-            re.search(rf"(?<!\w){re.escape(one)}" + ("" if len(one) > 3 else r"(?!\w)"), text)
-            for one in words
-            if one
-        )
-
-    text = said.casefold()
-    return "model" if heard(its - whose) else "provider" if heard(whose) else None
 
 
 @dataclass(frozen=True)

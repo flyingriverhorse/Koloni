@@ -6,14 +6,20 @@ its branch changes). The count of git processes is pinned, not the time."""
 
 import hashlib
 import json
+import os
 import uuid
 
+import pytest
+from sqlalchemy import select
+
 from app import git as git_package
+from app.agent.merge import recover_copies
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
 from app.workspace import copies
 from tests.keyed import TestClient
+from tests.test_branch_snapshot_review import junction
 from tests.test_chat_flow import text
 from tests.test_take_in_branch import finished, snap_of
 from tests.test_take_in_scenarios import ORIGIN, git, meanwhile, needs_git, repository
@@ -201,3 +207,74 @@ def test_a_card_a_real_turn_left_is_not_looked_at_either(
     (kept,) = snap_of(client, cid)["merges"]
     assert kept["status"] == "kept" and kept["taken"]["waits"] is True, kept
     assert {one["path"]: one["state"] for one in kept["files"]} == {"lines.txt": "ready"}
+
+
+def test_the_start_works_the_copies_folders_out_once_not_for_each_card(
+    settings, project_dir, monkeypatch
+):
+    """(live, 26 Dec 2026: with 393 projects and 114 cards, 87 % of a 3 minutes' start was the real
+    path of every project's two folders, for each card twice and for each project again)"""
+    waiting_cards(settings, project_dir, cards=3, files=1)
+    monkeypatch.setattr(copies, "_PROJECTS", {})
+    copies.register(settings.runtime_root, project_dir)
+    own = copies.in_project(project_dir, settings.runtime_root, copies.FOLDER)
+    factory = make_session_factory(make_engine(settings.db_path))
+    with factory() as s:
+        # (projects an agent worked on a branch of: each is asked for stale records)
+        for n in range(3):
+            other = project_dir.parent / f"other{n}"
+            other.mkdir()
+            (other / "a.txt").write_text("a\n", encoding="utf-8")
+            repository(other)
+            s.add(Project(id=f"p{n}", name=f"p{n}", root_path=str(other)))
+            s.flush()
+            s.add(Conversation(id=f"c{n}", project_id=f"p{n}"))
+            s.flush()
+            s.add(Run(id=f"r{n}", conversation_id=f"c{n}", status="completed", by_user=True))
+            s.flush()
+            s.add(
+                Agent(
+                    id=uuid.uuid4().hex,
+                    run_id=f"r{n}",
+                    role_name="Coder",
+                    name="Coder",
+                    tools=[],
+                    depth=1,
+                    status="completed",
+                    copy={"state": "merged", "on_branch": "koloni/gone"},
+                )
+            )
+        s.commit()
+    looks, real = [], os.path.realpath
+
+    def looked(path, **more):
+        looks.append(str(path))
+        return real(path, **more)
+
+    monkeypatch.setattr(os.path, "realpath", looked)
+    recover_copies(factory, settings.runtime_root)
+    # The sweep of the copies and the look at git's records work the folders out, once each, and
+    # the second asks for each one's real path: however many cards and projects there are.
+    assert looks.count(str(own)) == 3
+    with factory() as s:
+        assert len(s.scalars(select(Merge.id).where(Merge.status == "interrupted")).all()) == 3
+
+
+def test_a_copy_whose_folder_leads_elsewhere_since_is_not_looked_for_there(
+    settings, project_dir, tmp_path
+):
+    """The folders the start worked out before: one that is a link by now is not gone through."""
+    copies.register(settings.runtime_root, project_dir)
+    held = copies.in_project(project_dir, settings.runtime_root, copies.FOLDER)
+    (held / "agent1").mkdir(parents=True)
+    under = copies.folders(settings.runtime_root)
+    assert copies.place(settings.runtime_root, "agent1", under) == held / "agent1"
+    elsewhere = tmp_path / "elsewhere"
+    held.parent.rename(elsewhere)
+    if os.name == "nt":
+        junction(held.parent, elsewhere)
+    else:
+        held.parent.symlink_to(elsewhere, target_is_directory=True)
+    with pytest.raises(ValueError, match="leads elsewhere"):
+        copies.place(settings.runtime_root, "agent1", under)
+    assert (elsewhere / held.name / "agent1").is_dir()

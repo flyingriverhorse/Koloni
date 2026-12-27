@@ -41,6 +41,7 @@ from app.workspace.copy_git import NO_HOOKS as NO_HOOKS
 from app.workspace.copy_git import ceiling as ceiling
 from app.workspace.copy_git import exclude, may_hold_work
 from app.workspace.copy_git import git_env as git_env
+from app.workspace.copy_left import left_in as left_in
 
 # More than this is not copied: the agent works in the project, as before.
 MAX_FILES = 20_000
@@ -173,7 +174,12 @@ def in_project(project: Path, runtime_root: Path, area: str) -> Path | None:
     """This runtime root's folder of `area` (`WORKTREES`, `FOLDER`) in the project's `.koloni/`.
     None where a link on the way leads elsewhere: nothing is made or deleted there."""
     place = Path(os.path.realpath(project)) / ".koloni" / area / _runtime_key(runtime_root)
-    return place if os.path.normcase(os.path.realpath(place)) == os.path.normcase(place) else None
+    return place if _straight(place) else None
+
+
+def _straight(place: Path) -> bool:
+    """Whether no link is on the way to a folder given by its real path."""
+    return os.path.normcase(os.path.realpath(place)) == os.path.normcase(place)
 
 
 def register(runtime_root: Path, *projects: str | Path) -> None:
@@ -211,48 +217,6 @@ def _key(path: str) -> str:
 
 def _is_link(path: Path) -> bool:
     return path.is_symlink() or path.is_junction()
-
-
-# Seen live: a Coder made a .venv in its copy; Take in left it out, as it should, and nobody
-# said so - the Lead told the user the venv was there. Of the folders Take in leaves out, the ones
-# an agent makes to install or build into (`__pycache__` and the tools' caches go unsaid: every
-# run makes them), how each is made again in the project.
-MADE_HOW = {
-    ".venv": "`python -m venv .venv`",
-    "venv": "`python -m venv venv`",
-    "node_modules": "`npm install`",
-    "dist": "its build",
-    "build": "its build",
-}
-MADE_NAMED = 3
-LEFT_IN_COPY = "The {names} made in the copy {stay} out of the project: make {it} there with {how}."
-
-
-def left_in(tree: Path) -> str:
-    """One line on the dependency and build folders an agent made at the top of a copy's tree.
-    They are the copy's own folders, not the project's linked in, and Take in leaves them out; ""
-    for none.
-    shortcut: the top of the tree only - a part's own node_modules below it goes unsaid; look one
-    level down if that is missed."""
-    try:
-        made = sorted(
-            entry.name
-            for entry in os.scandir(tree)
-            if entry.name.casefold() in MADE_HOW
-            and entry.is_dir(follow_symlinks=False)
-            and not _is_link(Path(entry.path))
-        )[:MADE_NAMED]
-    except OSError:
-        return ""
-    if not made:
-        return ""
-    one = len(made) == 1
-    return LEFT_IN_COPY.format(
-        names=", ".join(made),
-        stay="stays" if one else "stay",
-        it="it" if one else "them",
-        how=" and ".join(dict.fromkeys(MADE_HOW[name.casefold()] for name in made)),
-    )
 
 
 def digest(path: Path, follow: bool = False) -> str | None:
@@ -1217,7 +1181,12 @@ def _to_link(project: Path, held: Path, left: list[str] | None = None) -> list[s
 
 
 def load(
-    project: Path, runtime_root: Path, name: str, part: str | None = None, at: object = None
+    project: Path,
+    runtime_root: Path,
+    name: str,
+    part: str | None = None,
+    at: object = None,
+    under: list[Path] | None = None,
 ) -> Copy:
     """A copy a process that is gone left on disk, as it was made, without its links.
     A kept copy has lost its links. `project` is where its files go, as the caller's own records
@@ -1232,8 +1201,9 @@ def load(
     both sides together, before K3b-2) is not read. `part` is the part the copy was made for, as
     the caller's records have it: the file says nothing of it - what an agent can rewrite would
     hide its own work, or another part's files would be "deleted". `at` is where the records say
-    it is (`Merge.kept_in`): a folder of that name anywhere else is no copy of theirs."""
-    held = place(runtime_root, name)
+    it is (`Merge.kept_in`): a folder of that name anywhere else is no copy of theirs. `under`:
+    `place`'s."""
+    held = place(runtime_root, name, under)
     said = f"{held / BASE_FILE} does not say what the copy was made from"
     if at is not None and Path(str(at)) not in (held, held / TREE):
         raise ValueError(f"{held} is not where the copy is on record")
@@ -1288,6 +1258,7 @@ def kept(
     tree: Path | None = None,
     recorded: Iterable[str] = (),
     part: str | None = None,
+    under: list[Path] | None = None,
 ) -> Copy:
     """A copy left on disk as it can be compared: by what it was made from (`load`) or, where that
     cannot be read - or the copy is from before it was written down - with the project alone
@@ -1296,11 +1267,11 @@ def kept(
     hold does not say which. `recorded`: the paths its agents are on record as having changed in it.
     `part`: the part it was made for, as the records have it (`load`). OSError or ValueError for one
     that is not read at all: no record says where its files are, or its folder, or its tree, is a
-    link."""
+    link. `under`: `place`'s."""
     try:
-        return load(project, runtime_root, name, part, tree)
+        return load(project, runtime_root, name, part, tree, under)
     except (OSError, ValueError):
-        held = place(runtime_root, name)
+        held = place(runtime_root, name, under)
         if (
             tree is None
             or tree not in (held, held / TREE)
@@ -1336,15 +1307,19 @@ def _plain(name: str) -> str:
     return name
 
 
-def place(runtime_root: Path, name: str) -> Path:
+def place(runtime_root: Path, name: str, under: list[Path] | None = None) -> Path:
     """Where the copy of that name is: a folder directly inside one of the copies folders.
     That is the one that has it (`folders`), else where copies are made, and nothing else.
     ValueError for a name that would lead anywhere else, and for one that more than one copies
-    folder holds."""
-    held = folders(runtime_root)
+    folder holds. `under`: `folders` as `clear` worked them out for all its copies at once (it
+    looks at the disk for every project known); a project's that is behind a link by now is a
+    ValueError too."""
+    held = folders(runtime_root) if under is None else under
     found = [one for one in held if os.path.lexists(one / _plain(name))]
     if len(found) > 1:
         raise ValueError(f"{name!r} is in more than one copies folder: none of them is taken")
+    if under and any(one not in _both(runtime_root) and not _straight(one) for one in found):
+        raise ValueError(f"the folder {name!r} was in leads elsewhere now: it is not taken")
     return (found or held)[0] / name
 
 
@@ -1470,13 +1445,17 @@ def _unlink_links(copy: Path) -> None:
                 todo.append(path)
 
 
-def clear(runtime_root: Path, keep: Callable[[str], bool] = lambda name: False) -> None:
+def clear(
+    runtime_root: Path, keep: Callable[[str, list[Path]], bool] = lambda name, under: False
+) -> None:
     """Delete every copy there is: at the start nothing is running, so each is left over
     from a process that is gone. One that cannot be deleted does not keep the rest.
-    `keep`: asked for each copy by its name; one it says yes to holds work that never
+    `keep`: asked for each copy by its name, with the folders gone through here (`place`'s
+    `under`: what is judged is what would be deleted); one it says yes to holds work that never
     reached the project and stays - without its links, so that deleting the folder by
     hand cannot reach the project through one."""
-    for held in folders(runtime_root):
+    under = folders(runtime_root)
+    for held in under:
         if _is_link(held) or not held.is_dir():
             continue
         for entry in _entries(held):
@@ -1485,7 +1464,7 @@ def clear(runtime_root: Path, keep: Callable[[str], bool] = lambda name: False) 
                 if not _is_link(path):  # (its links first: no work - git on POSIX sees a file)
                     with contextlib.suppress(OSError, ValueError):  # (keep() is asked whatever)
                         _unlink_links(path)
-                if _is_link(path) or not keep(entry.name) and not may_hold_work(path, TREE):
+                if _is_link(path) or not keep(entry.name, under) and not may_hold_work(path, TREE):
                     _remove(path)
 
 

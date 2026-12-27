@@ -186,6 +186,15 @@ test('⚙ Settings on the rail opens Settings as a page over the canvas and clos
   expect(rail('Chats')).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('Chats is drawn from the board read as it opens, not from the last one: a chat just looked at has left its comb', async () => {
+  render(<App />)
+  await screen.findByRole('button', { name: 'Folder: demo' })
+  const loadBoard = vi.fn(async () => {})
+  useApp.setState({ loadBoard })
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
+  expect(loadBoard).toHaveBeenCalledOnce()
+})
+
 test('what Source Control opens on the canvas brings the Canvas page: from another page, and from under Settings (0.1.11)', async () => {
   render(<App />)
   expect(await screen.findByRole('button', { name: 'Folder: demo' })).toBeInTheDocument()

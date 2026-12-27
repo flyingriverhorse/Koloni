@@ -99,8 +99,8 @@ ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
 )
-# ...its `web-fetch` (`agents_line`), asked for by a role that opens no pages, to work in a worktree
-# or the cloud, or in a run that was not given KOLONİ's.
+# ...its WebFetch, or `web-fetch` (`agents_line`), asked for by a role that opens no pages; the
+# latter to work in a worktree or the cloud, or in a run that was not given KOLONİ's.
 NO_PAGES = "the {role} role opens no web pages: tick Web requests or Read pages on it"
 NOT_APART = "web-fetch only reads pages here: start it without isolation"
 NO_WEB_AGENT = (
@@ -901,8 +901,10 @@ class ApprovalsMixin:
         web = {CLAUDE_WEB_OF[tile] for tile in ctx.tools if tile in CLAUDE_WEB_OF}
         reach, why = tool in web, f"the {title_of(ctx.role)} role has no {' nor '.join(lacks)}"
         said = ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=" nor ".join(lacks))
-        # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one.)
-        if lacks and tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT:
+        # (Its `web-fetch` sub-agent has WebFetch alone, which comes here too, as a direct one: of
+        # a role without the web tile it is refused for that.)
+        asks = tool in CLAUDE_AGENTS and given.get("subagent_type") == WEB_AGENT
+        if lacks and (asks or tool == "WebFetch" and not reach):
             why = (
                 NO_PAGES.format(role=title_of(ctx.role))
                 if "WebFetch" not in web

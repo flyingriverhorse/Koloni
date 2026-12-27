@@ -56,7 +56,8 @@ there ([Data and privacy](../security/privacy.md#your-own-cli-history)).
 - **MCP servers** start in `%LOCALAPPDATA%\KOLONI\mcp` on Windows, `~/Library/Caches/KOLONI/mcp` on macOS,
   `~/.cache/KOLONI/mcp` on Linux.
 - **The system's temp folder** holds a CLI run's settings, pictures and the key to KOLONİ's tools (`koloni-cli-…`), and
-  what KOLONİ's own short questions to a CLI need (`koloni-limits-…`). They are removed when the run ends.
+  what KOLONİ's own short questions to a CLI need (`koloni-limits-…`). The temporary files of a Codex that may not
+  write in the project are there too (`koloni_reads_…`). They are removed when the run ends.
 - **GitHub Copilot CLI** never uses your own `~/.copilot`. On GitHub's plan it signs in with the token you gave the
   provider, else with your own `gh` login.
 

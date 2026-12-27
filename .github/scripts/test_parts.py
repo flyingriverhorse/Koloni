@@ -10,11 +10,15 @@ others, weigh by pytest's --durations instead.
 import sys
 from pathlib import Path
 
+# A part each, as the first ones placed: beside the real Chrome's tests in one part, macOS gave the
+# real window of test_computer_macos no keyboard, twice of two (26 Dec 2026); apart it always did.
+APART = ("test_computer_macos.py", "test_browser.py", "test_browser_sites.py", "test_diagram.py")
+
 
 def parts(files: list[Path], count: int) -> list[list[str]]:
     loads = [0] * count
     split: list[list[str]] = [[] for _ in range(count)]
-    for file in sorted(files, key=lambda f: (-f.stat().st_size, f.as_posix())):
+    for file in sorted(files, key=lambda f: (f.name not in APART, -f.stat().st_size, f.as_posix())):
         lightest = loads.index(min(loads))
         split[lightest].append(file.as_posix())
         loads[lightest] += file.stat().st_size
