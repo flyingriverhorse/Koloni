@@ -111,7 +111,7 @@ for (const theme of ['light', 'dark'] as const) {
     await snap('agents-1024')
     await page.setViewportSize({ width: 1440, height: 900 })
     await rail(page, 'Models').click()
-    await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Models', exact: true })).toBeVisible()
     await snap('models')
     await rail(page, 'Tools').click()
     await expect(page.getByRole('heading', { name: 'Tools' })).toBeVisible()

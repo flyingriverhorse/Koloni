@@ -1,6 +1,6 @@
 # Limits
 
-Use a provider's **Limits** tab to say how much of your plan or your money KOLONİ may use there. What the tab offers
+Press a provider's jar on the Models page, or **Settings** and then **Limits**, to say how much of your plan or your money KOLONİ may use there. What the tab offers
 depends on how the provider is paid. Press **Save limits** to keep a change.
 
 | Provider | What you can set |

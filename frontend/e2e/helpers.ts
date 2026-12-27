@@ -414,6 +414,34 @@ export const rail = (
   name: 'Agents' | 'Memory' | 'Canvas' | 'Chats' | 'Models' | 'Tools' | 'Usage' | 'Work',
 ) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true })
 
+/** On the Models page, a provider's settings beside its frame, at one of their tabs. */
+export async function openProvider(page: Page, name: string, tab = 'Models') {
+  await page.getByRole('button', { name: `Settings of ${name}`, exact: true }).click()
+  const beside = page.getByRole('complementary', { name, exact: true })
+  await beside.getByRole('tab', { name: tab, exact: true }).click()
+  return beside
+}
+
+/** What of the Models page is too faint. A cell's face is drawn over its edge, which is what its background reads as: those
+ *  are in theme/contrast.test.ts. */
+export async function faintModels(page: Page) {
+  const faint = []
+  for (const part of await page.locator('.mp-top, .mp-lead, .mp-bar, .mp-key, .mp-reserve, .mp-reading').all())
+    faint.push(...(await part.evaluate(contrasts)).filter(piece => piece.ratio < 4.5))
+  return faint
+}
+
+/** On the Models page, Add a provider at one of its ways ("What do you have?"); a CLI's own settings unfolded. */
+export async function addProvider(page: Page, way: string) {
+  await page.getByRole('button', { name: 'Add a provider', exact: true }).click()
+  const beside = page.getByRole('complementary', { name: 'Add a provider' })
+  await beside.getByRole('button', { name: new RegExp(`^${way}`) }).click()
+  await beside.getByLabel('Kind').waitFor()
+  const more = beside.getByText('More settings (optional)')
+  if (await more.isVisible()) await more.click()
+  return beside
+}
+
 /** To-do (0.1.10): the Work page's To-do tab, from the rail's Work - its region. */
 export async function todo(page: Page) {
   await rail(page, 'Work').click()

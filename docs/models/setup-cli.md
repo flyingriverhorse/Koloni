@@ -7,10 +7,10 @@ you. Read [Subscription rules](subscription-rules.md) first.
 ## Steps
 
 1. Open **Models** and press **Add a provider**.
-2. Give it a **Name** and pick its **Kind**: **Claude Code (CLI)**, **Codex (CLI)**, **GitHub Copilot CLI** or, under
-   **Experimental**, **agy (CLI)**. Leave **Path to the command** empty: KOLONİ finds the CLI on your PATH.
-3. Leave **How it runs** at the choice marked "(recommended)", and press **Add provider**.
-4. The window goes on at the **Setup** box. It says what is still missing and gives the command to install it or
+2. Pick **Claude Code**, **Codex**, **GitHub Copilot** or, under **Experimental**, **agy**.
+3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI on your PATH, and **How it
+   runs** stands at the choice marked "(recommended)".
+4. It goes on at the **Setup** box. It says what is still missing and gives the command to install it or
    sign in. Run that command in your own terminal.
 5. Press **Check again** until the box says **✓ Ready**. For agy it never does, as KOLONİ cannot tell its sign-in: go on
    once **Installed** has its **✓**.
@@ -241,14 +241,15 @@ a stand-in only).
     - Copilot updates itself when you run it yourself, and KOLONİ then runs that version too.
     - Native needs Copilot 1.0.114 or newer, with [the mode its level asks for](../use/permissions.md#copilots-own-check).
       Without it, the answer stops before it acts and says to update Copilot or run it as a session. A Copilot that does
-      not say its version, or speaks a protocol KOLONİ does not know, runs as **One session per agent**; its card says
-      why.
+      not say its version, or speaks a protocol KOLONİ does not know, runs as **One session per agent**; its
+      frame says why.
     - Models such as gpt-6-luna and mai-code-2-flash change files with `apply_patch`. Each file of a patch is held to
       KOLONİ's limits and has its own row. If one file is refused, the whole patch is.
 
 ## Experimental CLIs
 
-agy is less measured than the rest. It is under **Experimental** in **Kind**, and its card is tagged **Experimental**.
+agy is less measured than the rest. It is under **Experimental** in **Add a provider**, and its frame is tagged
+**Experimental**.
 
 !!! warning "Google's terms"
 
@@ -325,7 +326,7 @@ How full the context is shows in the top bar and in the agent's details
 
 ## Plan meters
 
-The provider's card and its **Limits** tab show what is left of your plan. **Read now** reads it again; for Claude Code
+The provider's jar shows what is left of your plan. **Read now** reads it again; for Claude Code
 that is one short request on your plan. See [Plan meters](../money/usage.md#plan-meters).
 
 For Claude Code, the **Limits** tab also offers **Keep it fresh from your Claude Code sessions**: a status line you add
@@ -340,8 +341,8 @@ KOLONİ does not run Qoder. A Qoder provider you added before stays on the Model
 role that still names it fails and says why. To clear it up:
 
 1. Pick another model for the chats and roles that used it.
-2. If it was your default provider, the first on the page, make another one the default. If it is your only provider, add
+2. If it was your default provider, make another one the default. If it is your only provider, add
    another first: the last one cannot be deleted.
-3. Open it and press **Delete provider**.
+3. Open its **Settings** and press **Delete provider**.
 
 See [CLIs](../reference/cli.md) for what has been measured of each CLI.

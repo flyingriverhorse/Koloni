@@ -26,7 +26,7 @@ test('an answer on a CLI nobody signed in to fails at once, and Open Setup opens
     const failed = page.getByRole('region', { name: 'Chat' }).getByRole('alert')
     await expect(failed).toContainText('Claude Code reported an error: Not logged in · Please run /login')
     await failed.getByRole('button', { name: 'Open Setup' }).click()
-    const setup = page.getByRole('dialog', { name: NAME }).getByRole('region', { name: 'Setup' })
+    const setup = page.getByRole('complementary', { name: NAME }).getByRole('region', { name: 'Setup' })
     await expect(setup).toBeFocused()
     await expect(setup).toContainText('Not signed in')
     await expect(setup).toContainText('auth login')

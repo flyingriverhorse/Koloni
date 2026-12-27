@@ -626,3 +626,17 @@ LANGUAGE_PROMPT = (
     "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
     "time zone: an English message gets an English answer."
 )
+
+# Before the list of the models for sub-agents (`team.describe`). The order - quality, plan, speed -
+# is the user's own (25 Dec 2026). What is left of the plans goes after the user's message
+# (`plans_left`).
+TEAM_PROMPT = (
+    "For each sub-agent choose model and effort from the list below: first the quality its job "
+    "needs (tiers go from fast, the lightest, to strongest), then what is left of the plan, then "
+    "speed; a plan before paid per token. A model the user names comes first, then their notes, "
+    "then what was measured. A role whose model the user chose keeps it, unless they name another."
+)
+AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
+    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
+    "stronger model, and say why. Important work may be checked by a different model than wrote it."
+)

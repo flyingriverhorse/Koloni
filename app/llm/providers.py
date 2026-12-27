@@ -748,9 +748,9 @@ def fast_model(provider: Provider) -> str | None:
     return next((name for name in names if name and _may_run(provider, name)), None)
 
 
-def search_clients(session_factory, kinds: dict | None = None) -> list:
+def search_clients(session_factory, kinds: dict | None = None, only: str | None = None) -> list:
     """The CLIs a web search can be handed to, in the user's order (`kinds`: by provider kind, the
-    client to build - `READERS` for a page read).
+    client to build - `READERS` for a page read; `only`: that provider's alone).
     They are each Codex, Claude Code and agy provider that is not on a model server of the user's,
     on its fast model (`fast_model`) - where it may run with that model (`allowed`: switched on, and
     on its list where "Only these models" is on). agy reads only, however it is set to run.
@@ -763,6 +763,7 @@ def search_clients(session_factory, kinds: dict | None = None) -> list:
             for provider, model in ((one, fast_model(one)) for one in list_providers(session))
             # (Not one on a model server of the user's: it has no search of its own.)
             if provider.kind in kinds and not provider.base_url and model is not None
+            if only in (None, provider.id)
         ]
         return [
             kinds[provider.kind](

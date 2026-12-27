@@ -157,6 +157,7 @@ test('an OpenAI-compatible provider is offered the known addresses, and a plan鈥
   ]
   const onSuggest = vi.fn(async () => ({ models: [], service: null, api: null, env: [], addresses }))
   render(<ModelsPage providers={[provider({})]} picked="new" {...pageHandlers()} onSuggest={onSuggest} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   const address = screen.getByLabelText('Address')
   await waitFor(() => expect(address).toHaveAttribute('list'))
   const offered = document.getElementById(address.getAttribute('list')!)!.querySelectorAll('option')
@@ -188,6 +189,7 @@ test('a provider not added yet is offered the catalogue鈥檚 names, its service鈥
       : { models: [], service: null, api: null, env: [], addresses: [] },
   )
   render(<ModelsPage providers={[provider({})]} picked="new" {...pageHandlers()} onSuggest={onSuggest} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Address'), 'https://dashscope-intl.aliyuncs.com')
   await userEvent.tab()
   // the address that named only the service is completed; the key is named as its docs name it
@@ -229,11 +231,11 @@ test('the page updates the catalogue only when the button is pressed, and says w
     />,
   )
   // The copy read, by its date and count: the shipped one here.
-  expect(await screen.findByText('Catalogue: models.dev, 20 Oct 路 6 services')).toHaveAttribute('role', 'status')
+  expect(await screen.findByText('Sizes and prices: models.dev, 20 Oct 路 6 services')).toHaveAttribute('role', 'status')
   expect(onUpdateCatalogue).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Update catalogue' }))
   // After an update it names the updated copy (kalan-isler 1i a), not the shipped one.
-  expect(await screen.findByText(/^Catalogue: models\.dev, 21 Oct, \d\d:\d\d 路 120 services$/)).toHaveAttribute(
+  expect(await screen.findByText(/^Sizes and prices: models\.dev, 21 Oct, \d\d:\d\d 路 120 services$/)).toHaveAttribute(
     'role',
     'status',
   )

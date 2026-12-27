@@ -49,13 +49,13 @@ const handlers = () => ({
   onTest: vi.fn().mockResolvedValue({ ok: true, model_id: 'qwen', tools_supported: true, error: null }),
 })
 
-test('a key the API will not take is warned of on its card', () => {
+test('a key the API will not take is warned of on its frame', () => {
   render(<ModelsPage providers={[provider({}), api]} {...handlers()} />)
-  expect(screen.getByRole('button', { name: /^Claude-Subscription-API/ })).toHaveTextContent(WARNING)
-  expect(screen.getByRole('button', { name: /^Local/ })).not.toHaveTextContent('subscription token')
+  expect(screen.getByRole('region', { name: 'Claude-Subscription-API' })).toHaveTextContent(WARNING)
+  expect(screen.getByRole('region', { name: 'Local' })).not.toHaveTextContent('subscription token')
 })
 
-test('a CLI version KOLONİ did not measure is said on its card, louder where it runs the old way', () => {
+test('a CLI version KOLONİ did not measure is said on its frame, louder where it runs the old way', () => {
   const quiet = provider({
     id: 'p4',
     name: 'Claude',
@@ -74,14 +74,14 @@ test('a CLI version KOLONİ did not measure is said on its card, louder where it
   const agy = "agy 1.4.8 cannot open sub-agents here (KOLONİ's tools reach agy from 1.4.9 on): running the old way"
   const older = provider({ id: 'p6', name: 'agy', kind: 'agy_cli', mode: 'reads', version_note: agy })
   render(<ModelsPage providers={[quiet, old, older]} {...handlers()} />)
-  expect(screen.getByText('Claude Code 2.1.312 not measured with KOLONİ')).toHaveClass('provider-card-version')
-  expect(screen.getByText('Codex 0.170.0 not measured; running the old way')).toHaveClass('provider-card-state')
-  expect(screen.getByText(agy)).toHaveClass('provider-card-state')
+  expect(screen.getByText('Claude Code 2.1.312 not measured with KOLONİ')).toHaveClass('hint-para')
+  expect(screen.getByText('Codex 0.170.0 not measured; running the old way')).toHaveClass('mp-note')
+  expect(screen.getByText(agy)).toHaveClass('mp-note')
 })
 
 test('an Anthropic provider’s Default model says it is needed, not what looks like a default', async () => {
   render(<ModelsPage providers={[provider({}), api]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Claude-Subscription-API/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of Claude-Subscription-API' }))
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
   expect(screen.getByLabelText('Default model')).toHaveAttribute('placeholder', 'Needed, e.g. claude-sonnet-5-6')
 })
