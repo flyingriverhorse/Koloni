@@ -500,10 +500,22 @@ def still_marked(project: Path, paths: list[str]) -> list[str]:
     shortcut: a file is looked at up to `MARKS_LOOKED`, and marks of another length (the
     `conflict-marker-size` attribute) are not known; read on, or ask git for the size, if that
     bites."""
-    seen = core.state(project)
-    if seen is None:
+    # (from git's index alone, whatever the number of paths: no file is looked at but the clashed)
+    git, _folder = core.repository(project)
+    code, out, _said = core._in(
+        project,
+        git,
+        *core.UNASKED,
+        "ls-files",
+        "-u",
+        "-z",
+        seconds=core.SHORT_SECONDS,
+        **core.UNASKED_ENV,
+    )
+    if code != 0:
         raise core.Refused(core.NO_ANSWER_HERE)
-    clashed = {one["path"] for one in seen["conflicted"]}
+    # (each `mode id stage<TAB>path`, once for every side of it)
+    clashed = {one.split("\t", 1)[1] for one in core._listed(out)}
     marked = []
     for path in dict.fromkeys(paths):
         if (rel := core._rel(path)) not in clashed:

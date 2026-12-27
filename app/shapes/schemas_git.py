@@ -166,7 +166,9 @@ class GitPushIn(BaseModel):
     """Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
     place opens no other. `head`: the commit the user was shown as that branch's last, by the page
-    or by the question - always said: no other one is sent."""
+    or by the question - always said: no other one is sent. `upstream`: what the page showed the
+    branch to follow (`GitStateOut`), for a push that asks nothing: it goes there and nowhere
+    else."""
 
     head: str = Field(pattern=r"^[0-9a-f]{40,64}$")
     publish: bool = False
@@ -175,6 +177,7 @@ class GitPushIn(BaseModel):
     branch: str | None = Field(default=None, max_length=300)
     remote: str | None = Field(default=None, max_length=300)
     to: str | None = Field(default=None, max_length=300)
+    upstream: str | None = Field(default=None, max_length=600)
 
 
 class GitSyncOut(BaseModel):

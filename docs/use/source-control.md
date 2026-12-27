@@ -148,8 +148,12 @@ Pull waits while an agent works in the project. No pull sets anything aside: ove
 The number is left out where git here knows nothing of that remote yet.
 
 **A push sends the commits you were shown, and no others.** If a commit came after that, from a terminal or an agent, or the branch or
-where it goes is another by now, nothing is sent. KOLONİ asks again as it stands: "Something changed since this was shown, and nothing was sent.
-Push 2 commits straight to main on origin?" It is so for a push that would ask nothing, too.
+where it goes is another by now, nothing is sent. KOLONİ asks again as it stands: "This is not what you were shown, and nothing was sent.
+Push 2 commits straight to main on origin?" It is so for a push that would ask nothing, too. That one goes only to the branch the
+page shows yours to follow. Where git has an address in the remote's place, KOLONİ asks and names it.
+
+A `pre-push` hook of yours gets the commit's id as the local name, not `refs/heads/feat`: one that goes by the local branch's name should
+look at the remote one. Only a branch's first push still gives its name.
 
 ??? note "The first push of a branch"
 

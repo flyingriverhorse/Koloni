@@ -224,8 +224,8 @@ export function useActions(projectId: string, git: GitState | null | undefined, 
     said,
     note,
     sync,
-    /** Sends the branch as the page shows it - or at `head`, the commit just made. */
-    push: (head = git?.head) => push({ branch: git?.branch, head }),
+    /** Sends the branch as the page shows it, to the one it shows it to follow - or at `head`, the commit just made. */
+    push: (head = git?.head) => push({ branch: git?.branch, head, upstream: git?.upstream }),
     stage,
     discard,
     commit,

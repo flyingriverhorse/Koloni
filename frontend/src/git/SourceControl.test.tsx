@@ -51,8 +51,8 @@ function later() {
   const now = performance.now() + 1000
   vi.spyOn(performance, 'now').mockReturnValue(now)
 }
-/** What a push says it is of: the branch and its last commit, as the page showed them. */
-const SHOWN = { branch: 'feat/halve', head: 'aaaa'.repeat(10) }
+/** What a push says it is of: the branch, its last commit and the one it follows, as the page showed them. */
+const SHOWN = { branch: 'feat/halve', head: 'aaaa'.repeat(10), upstream: 'origin/feat/halve' }
 const COMMIT = { message: 'Add halve(x)', amend: null, signoff: false, hooks: true }
 
 afterEach(() => {
@@ -521,9 +521,9 @@ describe('sending and bringing', () => {
     expect(await question()).toHaveTextContent(words)
     expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/commit', '/projects/p1/git/push'])
     // (the commit just made: the page has not read git again yet)
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { branch: 'feat/halve', head: 'def456' })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { ...SHOWN, head: 'def456' })
     await answer(yes)
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { [ask]: true, ...where })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { ...SHOWN, [ask]: true, ...where })
     expect(await screen.findByRole('status')).toHaveTextContent('pushed')
   })
 
@@ -539,13 +539,18 @@ describe('sending and bringing', () => {
     await answer('Publish')
     await waitFor(async () => expect(await question()).toHaveTextContent('Push straight to develop'))
     await answer('Push to develop')
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { publish: true, protected: true, ...where })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {
+      publish: true,
+      protected: true,
+      upstream: null,
+      ...where,
+    })
   })
 
   it('sends nothing on a yes to what is another by now: asked anew, with how many go', async () => {
     shown(state({ staged: [] }))
     const now = { ...where, head: 'c'.repeat(40), count: 3 }
-    const changed = 'Something changed since this was shown, and nothing was sent.'
+    const changed = 'This is not what you were shown, and nothing was sent.'
     const post = vi
       .spyOn(api, 'post')
       .mockResolvedValueOnce({ said: null, ask: 'publish', ...where })

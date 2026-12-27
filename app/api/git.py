@@ -315,10 +315,13 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     set for pushes), and one to main, master or the remote's default branch. The click holds for
     the commit and the branch the page showed, and a yes for the place it was asked about too:
     where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
-    """
+    So is a push with nothing else to ask that would not go where the page showed the branch to
+    follow - its remote was set to another meanwhile, or is an address, which no page names."""
     root = Path(_project(session, project_id).root_path)
     to, head, count = await _done(git.outgoing, root)
-    where = {"branch": to["branch"], "remote": to["remote"], "to": to["to"]}
+    # (an address may stand in the remote's place, with a password in it: no page is told that)
+    remote = git.without_login(to["remote"])
+    where = {"branch": to["branch"], "remote": remote, "to": to["to"]}
     now = {**where, "head": head, "count": count}
     needs = [ask for ask in ("publish", "elsewhere", "protected") if to[ask]]
 
@@ -328,7 +331,9 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
 
     said_yes = body.publish or body.elsewhere or body.protected or body.remote or body.to
     same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
-    if (body.head, body.branch) != (head, to["branch"]) or (said_yes and not same):
+    # (what nothing is asked about goes where the page said, or is asked about)
+    astray = not needs and not said_yes and body.upstream != f"{to['remote']}/{to['to']}"
+    if (body.head, body.branch) != (head, to["branch"]) or (said_yes and not same) or astray:
         again = await question(needs[0] if needs else "moved")
         raise HTTPException(409, {**again, "said": git.WAS_MOVED})
     for ask in needs:

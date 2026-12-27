@@ -25,7 +25,7 @@ NO_UPSTREAM = "the branch is on no remote yet: publish it first"
 NOT_TRACKED = "the branch tracks no branch, though {there} is there: track that one first"
 NOTHING_TO_TRACK = "the branch tracks one already, or no remote has a branch of its name"
 # A push the user pressed, or said yes to, that is of something else by now (`outgoing`).
-WAS_MOVED = "Something changed since this was shown, and nothing was sent."
+WAS_MOVED = "This is not what you were shown, and nothing was sent."
 SYNC_SECONDS = 120.0
 # The names a push never goes to without the user being asked once more, beside the remote's own
 # default branch.
@@ -35,7 +35,8 @@ PROTECTED = ("main", "master")
 # protocol.allow=never`, and an `ext::` remote runs its program).
 _QUIET = {"GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file:https:ssh"}
 # A name and a password in an address git repeats (`https://user:token@host/...`).
-_IN_AN_ADDRESS = re.compile(r"//[^/@\s]+@")
+# (To the last @ before the path: a password may hold one.)
+_IN_AN_ADDRESS = re.compile(r"//[^/\s]+@")
 ABORTED = "The rebase met a conflict and was aborted: the branch is as it was."
 # A pull of another branch git could not end by itself (`pull`'s `of`), before git's words.
 MERGE_OPEN = (
@@ -78,6 +79,11 @@ def _ways(
     return follows, pushes, remote == "."
 
 
+def without_login(text: str) -> str:
+    """The text with the name and the password in each address of it taken out."""
+    return core._IN_AN_ADDRESS.sub("//***@", text)
+
+
 def _ran(project: Path, git: str, what: str, *args: str) -> str:
     """One of the user's own network commands, run: what git said, its last lines - a name and
     a password in an address taken out. Refused, with those lines, where git did not end well -
@@ -88,7 +94,7 @@ def _ran(project: Path, git: str, what: str, *args: str) -> str:
     code, out, said = core._in(
         project, git, *core.PUSH_OWN, *args, seconds=core.SYNC_SECONDS, **core._QUIET
     )
-    words = core._IN_AN_ADDRESS.sub("//***@", core._text(out, said))[-core.TAIL :]
+    words = core.without_login(core._text(out, said))[-core.TAIL :]
     if code != 0:
         raise core.Refused(f"git {what} failed: {words}")
     return words

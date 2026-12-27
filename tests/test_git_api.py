@@ -613,6 +613,20 @@ def test_a_file_in_conflict_with_its_marks_still_in_it_is_asked_about_first(page
     assert state(client, at)["conflicted"] == []
 
 
+def test_nothing_is_staged_where_git_does_not_say_what_is_in_conflict(page, repo, monkeypatch):
+    client, at = page
+    clash(repo, a=b"")
+    asked = git._in
+
+    def silent(project, exe, *args, **more):
+        return (1, b"", b"") if "ls-files" in args else asked(project, exe, *args, **more)
+
+    monkeypatch.setattr(git, "_in", silent)
+    assert client.post(f"{at}/stage", json={"paths": ["a.txt"]}).status_code == 422
+    monkeypatch.undo()
+    assert [one["path"] for one in state(client, at)["conflicted"]] == ["a.txt"]
+
+
 def test_marks_are_looked_for_so_far_into_a_file_and_no_further(page, repo, monkeypatch):
     client, at = page
     clash(repo, a=b"")
@@ -638,12 +652,14 @@ def origin(repo, tmp_path):
     return bare
 
 
+WHERE = ("branch", "head", "remote", "to")
+
+
 def pushed(client, at, shown, status=200, **more):
     """A push from the page, which showed `shown` (its read of git: the branch and its last
     commit) or was asked about it (an answer of `ask`); what the server says."""
-    named = {key: shown[key] for key in ("branch", "remote", "to", "head") if key in shown}
-    if "upstream" in shown:  # (a read of git: what it calls the remote is for the page's words)
-        named.pop("remote")
+    keys = ("branch", "head", "upstream") if "upstream" in shown else WHERE
+    named = {key: shown[key] for key in keys}
     answer = client.post(f"{at}/push", json={**named, **more})
     assert answer.status_code == status, answer.text
     return answer.json() if status == 200 else answer.json()["detail"]
@@ -753,6 +769,53 @@ def test_a_yes_is_of_the_branch_and_the_place_it_was_asked_about(page, repo, ori
     assert (run(origin, "rev-parse", "main"), run(fork, "branch")) == (was, "")
     # a request that does not say what it is of sends nothing
     assert client.post(f"{at}/push", json={"publish": True}).status_code == 422
+
+
+def test_a_push_that_asks_nothing_goes_where_the_page_showed_or_is_asked_about(
+    page, repo, origin, tmp_path
+):
+    client, at = page
+    run(repo, "switch", "-q", "-c", "feat")
+    run(repo, "push", "-q", "-u", "origin", "feat")
+    other = tmp_path / "other.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(other))
+    run(repo, "remote", "add", "other", str(other))
+    # as shown: sent, nothing asked
+    one = commit(repo, "one.txt")
+    assert pushed(client, at, state(client, at))["ask"] is None
+    assert run(origin, "rev-parse", "feat") == one
+    # the branch follows another remote's by now, of the same name
+    commit(repo, "two.txt")
+    shown = state(client, at)
+    run(repo, "config", "branch.feat.remote", "other")
+    again = pushed(client, at, shown, 409)
+    assert (again["ask"], again["remote"], again["to"]) == ("moved", "other", "feat")
+    assert (run(other, "branch"), run(origin, "rev-parse", "feat")) == ("", one)
+    assert pushed(client, at, again)["ask"] is None
+    assert run(other, "rev-parse", "feat") == again["head"]
+
+
+def test_a_push_to_an_address_no_page_names_is_asked_about_without_its_password(
+    page, repo, origin, tmp_path
+):
+    """`git push -u <address>` leaves the address in the remote's place: the page shows a branch
+    that follows none."""
+    client, at = page
+    other = tmp_path / "other.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(other))
+    run(repo, "switch", "-q", "-c", "fresh")
+    run(repo, "push", "-q", "-u", str(other), "fresh")
+    was, mine = run(other, "rev-parse", "fresh"), commit(repo, "mine.txt")
+    shown = state(client, at)
+    assert shown["upstream"] is None
+    again = pushed(client, at, shown, 409)
+    assert (again["ask"], again["remote"], again["count"]) == ("moved", str(other), None)
+    assert run(other, "rev-parse", "fresh") == was
+    assert pushed(client, at, again)["ask"] is None
+    assert run(other, "rev-parse", "fresh") == mine
+    run(repo, "config", "branch.fresh.remote", "https://me:hun@ter2@elsewhere.test/x.git")
+    again = pushed(client, at, state(client, at), 409)
+    assert again["remote"] == "https://***@elsewhere.test/x.git"
 
 
 def test_what_is_committed_while_a_push_is_being_made_stays_here(page, repo, origin, monkeypatch):

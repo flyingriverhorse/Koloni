@@ -3265,6 +3265,8 @@ export interface paths {
          *     set for pushes), and one to main, master or the remote's default branch. The click holds for
          *     the commit and the branch the page showed, and a yes for the place it was asked about too:
          *     where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
+         *     So is a push with nothing else to ask that would not go where the page showed the branch to
+         *     follow - its remote was set to another meanwhile, or is an address, which no page names.
          */
         post: operations["git_push_api_projects__project_id__git_push_post"];
         delete?: never;
@@ -7418,7 +7420,9 @@ export interface components {
          * @description Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
          *     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
          *     place opens no other. `head`: the commit the user was shown as that branch's last, by the page
-         *     or by the question - always said: no other one is sent.
+         *     or by the question - always said: no other one is sent. `upstream`: what the page showed the
+         *     branch to follow (`GitStateOut`), for a push that asks nothing: it goes there and nowhere
+         *     else.
          */
         GitPushIn: {
             /** Branch */
@@ -7444,6 +7448,8 @@ export interface components {
             remote?: string | null;
             /** To */
             to?: string | null;
+            /** Upstream */
+            upstream?: string | null;
         };
         /**
          * GitReportOut
