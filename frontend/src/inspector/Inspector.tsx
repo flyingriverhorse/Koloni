@@ -601,7 +601,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
     document.querySelector<HTMLElement>('.agent-window')?.focus()
   }
   // Esc closes it wherever the focus is - on the node that opened it, say - but for a layer
-  // with an Esc of its own: the chat, More, the turn list, a window, a panel, a field.
+  // with an Esc of its own: the chat, the turn list, a window, a panel, a field.
   const shut = useRef(onClose)
   useEffect(() => {
     shut.current = onClose

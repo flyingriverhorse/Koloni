@@ -32,10 +32,12 @@ It has three tabs:
   ([Which model a chat uses](../models/providers.md#which-model-a-chat-uses)).
 - **The row under your words**: **Attach** ([Attachments](attachments.md)), the [permission level](permissions.md),
   **Auto-read**, **Talk** and **Dictate** ([Voice](voice.md)), and **Send**.
-- **Under the box**: **Workspace**, **New topic**, **More** (**Candidates** and **Evolve**), and how many things wait
-  elsewhere in this project, which opens [Work](ready.md).
+- **Under the box**: **Workspace**, **New topic**, **New chat**, and how many things wait elsewhere in this project, which
+  opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
+- **New chat** opens a new chat in this chat's folder. What you have half written stays in this chat's box, and an answer
+  at work goes on.
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
   `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.

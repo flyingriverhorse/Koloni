@@ -4,7 +4,6 @@ import {
   contrasts,
   editRole,
   faintModels,
-  more,
   openFreshConversation,
   openProvider,
   openTurns,
@@ -97,7 +96,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await openFreshConversation(page)
   expect(await page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(theme === 'dark')
 
-  // 1 and 2: the row under the message box, and the three panels that open from it.
+  // 1 and 2: the message box and its rows, and the model's panel.
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong')
@@ -105,9 +104,6 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await chat.getByRole('button', { name: 'Use this model' }).click()
   await expect(chat.getByRole('button', { name: /^Model: Local · fake-strong/ })).toBeVisible()
   await snap('1-composer')
-  await more(page)
-  await snap('2-more')
-  await page.keyboard.press('Escape')
 
   // 4: a turn of two nodes; the lead's three lines (what was guessed is in the side panel - the user's, 5 Nov).
   await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
@@ -234,7 +230,7 @@ test('the row under the message box reads whole, and the model opens its panel i
     await openFreshConversation(page)
     const chat = page.getByRole('region', { name: 'Chat' })
     const model = await longModelName(page)
-    const moreButton = chat.getByRole('button', { name: 'More', exact: true })
+    const newChat = chat.getByRole('button', { name: 'New chat', exact: true })
 
     // The model's button, on the line over the message box (0.1.5), says the model first: where the chat is narrow it is
     // its arrow alone, and its tooltip says all of it.
@@ -242,21 +238,20 @@ test('the row under the message box reads whole, and the model opens its panel i
     await expect(model).toHaveAttribute('title', /^Local · fake-strong: /)
     // A chat with a folder has no settings of its own under the box (0.1.11): Settings is on the rail.
     await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveCount(0)
-    // The model stands over how far the conversation may go and Send, which share the box's row; More is under the box.
-    const [m, level, opener, send] = await Promise.all(
+    // The model stands over how far the conversation may go and Send, which share the box's row; New chat is under the box.
+    const [m, level, under, send] = await Promise.all(
       [
         model,
         chat.getByRole('button', { name: /^Permission level:/ }),
-        moreButton,
+        newChat,
         chat.getByRole('button', { name: 'Send', exact: true }),
       ].map(async control => (await control.boundingBox())!),
     )
     const middle = (box: { y: number; height: number }) => Math.round(box.y + box.height / 2)
     expect(m.y + m.height).toBeLessThanOrEqual(level.y)
     expect(middle(send)).toBe(middle(level))
-    expect(opener.y).toBeGreaterThanOrEqual(level.y + level.height)
+    expect(under.y).toBeGreaterThanOrEqual(level.y + level.height)
 
-    // (The model's last: More, open from above, lies over its button.)
     const panels: [button: Locator, panel: Locator][] = [
       [model, chat.getByRole('form', { name: 'Model for this conversation' })],
     ]
@@ -486,12 +481,9 @@ for (const theme of ['light', 'dark'] as const)
       const model = await longModelName(page)
       await expect(page.locator('html')).not.toHaveClass(/theme-switching/)
 
-      // The row under the message box with More open, and each of its panels; the chat's top row.
-      await more(page)
+      // The row under the message box, and the model's panel; the chat's top row.
       await check(page.locator('.composer'), 6)
       await check(chat.locator('.chat-top'), 3)
-      // (More closed: open, it lies over the model's line.)
-      await page.keyboard.press('Escape')
       const picker = chat.getByRole('form', { name: 'Model for this conversation' })
       await model.click()
       await expect(picker).toBeVisible()

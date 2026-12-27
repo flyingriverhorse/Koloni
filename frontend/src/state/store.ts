@@ -790,13 +790,17 @@ export const useApp = create<AppStore>()((set, get) => {
               if (!shown(id)) return void readyRows.delete(id)
               // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its
               // cards are drawn from - 40 turns were megabytes a chat.
+              // (One that never answers gives its place back: a megabyte from a slow disk has its answer well before.)
+              const late = AbortSignal.timeout(30_000)
               try {
-                const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`))
+                const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=1`, late))
                 // (Not over a later read's answer; not once its project is no longer shown - read again when it is.)
                 if (!shown(id)) readyRows.delete(id)
                 set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
               } catch {
-                // (Not read again at every reading of the Board: when its row changes, or after a decision on it.)
+                // (Not read again at every reading of the Board: when its row changes, or after a decision on it -
+                // but for one given up on, which may only have been slow.)
+                if (late.aborted && readyRows.get(id) === mark) readyRows.delete(id)
               } finally {
                 if (fresh.has(id) && readyRows.get(id) === mark) readyRows.delete(id)
               }
