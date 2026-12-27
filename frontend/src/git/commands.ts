@@ -28,10 +28,9 @@ export function lookWhy(git: GitState): string | undefined {
 
 /** Fetch, Pull, Push as you would type them, with your credentials and hooks - each with its own questions. */
 function remoteRows({ git, actions }: Repo): Row[] {
-  const there = home(git)
   return [
     {
-      name: `Look at ${there} again`,
+      name: `Look at ${from(git)} again`,
       say: 'Reads what is new there. None of your files move.',
       form: 'git fetch',
       why: lookWhy(git),
@@ -53,7 +52,7 @@ function remoteRows({ git, actions }: Repo): Row[] {
     },
     {
       name: 'Push',
-      say: `Sends your commits to ${there}. Nothing is forced; a branch that is not there yet, and main, are asked about first.`,
+      say: `Sends your commits to ${home(git)}. Nothing is forced; a branch that is not there yet, and main, are asked about first.`,
       form: 'git push',
       why: git.branch ? (git.remotes ? undefined : NO_REMOTE) : 'You are on no branch.',
       act: () => actions.sync('push'),
@@ -101,7 +100,7 @@ function commitRows(repo: Repo): Row[] {
       form: 'git commit --amend',
       why: amendWhy(git),
       act: () => {
-        draft.changeLast(true)
+        draft.changeLast(git.head)
         showPage('changes')
         focusSoon('.scm-message textarea')
       },

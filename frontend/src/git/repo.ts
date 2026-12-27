@@ -62,7 +62,7 @@ const pieces = (paths: string[]) =>
   Array.from({ length: Math.ceil(paths.length / MOST_PATHS) }, (_, at) =>
     paths.slice(at * MOST_PATHS, (at + 1) * MOST_PATHS),
   )
-type CommitBody = { message: string; amend: boolean; signoff: boolean; hooks: boolean; anyway?: boolean }
+type CommitBody = { message: string; amend: string | null; signoff: boolean; hooks: boolean; anyway?: boolean }
 
 /**
  * What the buttons do. Each is one request from the page (a list past `MOST_PATHS` files: a few, in a row);

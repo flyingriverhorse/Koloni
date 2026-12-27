@@ -234,6 +234,14 @@ it('the branch picker has the branch you are on first, then the local ones - a r
   ])
 })
 
+it('pushes that go to another remote than the one followed are said so, and what is new is still of the one followed', () => {
+  const fork = state({ staged: [], ahead: 1, remote: 'fork', pulls_from: 'origin' })
+  expect(mainOf(fork).say).toBe('Sends it to fork. Nothing is forced.')
+  expect(standing({ ...fork, ahead: 0, behind: 2 })).toBe('2 new commits on origin.')
+  expect(mainOf({ ...fork, ahead: 0, behind: 2 }).say).toMatch(/^Brings what is new on origin\./)
+  expect(stations(fork)[3].title).toBe('On origin')
+})
+
 describe('a branch that follows another one of this computer', () => {
   const here = (over: Partial<GitState> = {}) =>
     state({ upstream: 'main', upstream_here: true, remote: null, staged: [], ahead: 0, behind: 0, ...over })

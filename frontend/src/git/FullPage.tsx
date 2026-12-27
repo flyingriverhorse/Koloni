@@ -1,6 +1,6 @@
 import { ArrowUp, ArrowsClockwise, Cloud } from '@phosphor-icons/react'
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { Act } from './Act'
+import { Act, SendAct } from './Act'
 import { BranchesArea } from './BranchesArea'
 import { ChangesArea } from './ChangesArea'
 import { CommandsDialog } from './CommandsDialog'
@@ -11,7 +11,7 @@ import type { Read, Repo } from './repo'
 import { useGit, type Area } from './scm'
 import { BranchButton, Busy, NotRead, Said } from './SmallWindow'
 import { TakeBackArea } from './TakeBackArea'
-import { filesOf, home, isCommit, many, nextStep, pushBeside, stations, type Station } from './words'
+import { filesOf, from, isCommit, many, nextStep, pushBeside, stations, type Station } from './words'
 
 const AREAS: Area[] = ['changes', 'history', 'branches', 'back']
 const NAMES: Record<Area, string> = { changes: 'Changes', history: 'History', branches: 'Branches', back: 'Take back' }
@@ -148,46 +148,46 @@ function Strip({ repo, onArea }: { repo: Repo; onArea: (area: Area) => void }) {
             <b>{one.title}</b>
             <small>
               {/* (the cell's number is a picture's: said here, where the words need it) */}
-              {!!one.n && one.key !== 'folder' && <span className="visually-hidden">{one.n} </span>}
+              {!!one.n && (one.key === 'next' || one.key === 'committed') && (
+                <span className="visually-hidden">{one.n} </span>
+              )}
               {one.said}
             </small>
           </span>
         </button>
       ))}
       <div className="scm-next">
-        <p>{nextStep(git, main, draft.words.message)}</p>
-        {sends && (
-          <Act
-            className="btn btn-small scm-main"
-            why={main.why}
-            working={actions.working}
-            title={main.form}
-            onClick={() => press(main, actions, draft)}
-          >
-            {main.label}
-          </Act>
-        )}
-        {beside && (
-          <Act
-            why={beside.why}
-            working={actions.working}
-            title="git push: what is committed already; your ticks stay"
-            onClick={() => actions.sync('push')}
-          >
-            <ArrowUp size={14} aria-hidden />
-            Push {many(beside.n, 'commit')}
-          </Act>
-        )}
+        {/* (first: what follows it changes with each read, and nothing that sends comes to stand where it was) */}
         {!lookWhy(git) && (
           <Act
-            className="btn btn-small scm-look"
             working={actions.working}
             title="git fetch: reads what is new there; none of your files move"
             onClick={() => actions.sync('fetch')}
           >
             <ArrowsClockwise size={14} aria-hidden />
-            Look at {home(git)} again
+            Look at {from(git)} again
           </Act>
+        )}
+        <p>{nextStep(git, main, draft.words.message)}</p>
+        {sends && (
+          <SendAct
+            className="btn btn-small scm-main"
+            words={main.label}
+            why={main.why}
+            working={actions.working}
+            title={main.form}
+            onClick={() => press(main, actions, draft)}
+          />
+        )}
+        {beside && (
+          <SendAct
+            words={`Push ${many(beside.n, 'commit')}`}
+            icon={<ArrowUp size={14} aria-hidden />}
+            why={beside.why}
+            working={actions.working}
+            title="git push: what is committed already; your ticks stay"
+            onClick={() => actions.sync('push')}
+          />
         )}
       </div>
     </section>

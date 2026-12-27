@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 
 /**
  * A button of Source control. One that cannot be pressed now (`why`) is quiet and says why in its title - and while a
@@ -13,6 +13,7 @@ export function Act({
   label,
   described,
   from,
+  onKeyDown,
   onClick,
   children,
 }: {
@@ -26,7 +27,8 @@ export function Act({
   described?: string
   /** What it opened the full page from (`leavePage`). */
   from?: string
-  onClick: () => void
+  onKeyDown?: (event: KeyboardEvent) => void
+  onClick: (event: MouseEvent) => void
   children: ReactNode
 }) {
   return (
@@ -39,9 +41,46 @@ export function Act({
       aria-disabled={why || working ? true : undefined}
       data-off={why ? '' : undefined}
       data-from={from}
-      onClick={() => !why && !working && onClick()}
+      onKeyDown={onKeyDown}
+      onClick={event => !why && !working && onClick(event)}
     >
       {children}
     </button>
+  )
+}
+
+/** How long after a button came to say something else a press on it is not taken for that. */
+const SETTLES = 700
+
+/**
+ * A button that may send, or comes to say Push once it is done: a press meant for what it said before sends nothing.
+ * A key held down and the second half of a double click never count; nor, where it reaches the remote (`sends`), does
+ * a press just after its words changed.
+ */
+export function SendAct({
+  words,
+  sends = true,
+  icon,
+  onClick,
+  ...act
+}: Omit<Parameters<typeof Act>[0], 'children' | 'onKeyDown' | 'onClick'> & {
+  words: string
+  sends?: boolean
+  icon?: ReactNode
+  onClick: () => void
+}) {
+  const last = useRef({ words, since: -Infinity })
+  useLayoutEffect(() => {
+    if (last.current.words !== words) last.current = { words, since: performance.now() }
+  }, [words])
+  return (
+    <Act
+      {...act}
+      onKeyDown={event => event.repeat && ['Enter', ' '].includes(event.key) && event.preventDefault()}
+      onClick={event => event.detail < 2 && !(sends && performance.now() - last.current.since < SETTLES) && onClick()}
+    >
+      {icon}
+      {words}
+    </Act>
   )
 }

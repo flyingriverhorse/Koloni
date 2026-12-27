@@ -139,7 +139,7 @@ async function fits(page: Page, query: string, at: string) {
   expect(wide, at).toEqual([])
 }
 
-/** A button that has just come to say something else takes a press only a moment later (`git/guard.ts`). */
+/** A button that sends takes a press only a moment after its words changed (`SendAct`). */
 const turned = (page: Page) => page.waitForTimeout(800)
 
 test('the usual, in the small window: tick, a secret asked about, say, commit, push, and pull what is new there', async ({
@@ -250,17 +250,16 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
 })
 
 /** Where the pointer goes, and the quick second press in each way a hand makes one: at once, or as the button says its next thing. */
-type Presses = (page: Page, at: [number, number], changed: () => Promise<unknown>) => Promise<void>
+type Presses = (page: Page, at: () => Promise<[number, number]>, changed: () => Promise<unknown>) => Promise<void>
 const PRESSES: [string, Presses][] = [
-  ['a double click', (page, at) => page.mouse.dblclick(...at)],
+  ['a double click', async (page, at) => page.mouse.dblclick(...(await at()))],
   [
     'a second click as the words change',
     async (page, at, changed) => {
-      await page.mouse.click(...at)
+      await page.mouse.click(...(await at()))
       await changed()
       // (where it is now: what stood over it may have gone)
-      const box = (await page.locator('.scm-go .scm-main').boundingBox())!
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.click(...(await at()))
     },
   ],
   [
@@ -293,7 +292,10 @@ const PRESSES: [string, Presses][] = [
   ],
 ]
 
-for (const place of ['small window', 'full page'])
+/** The big button of each place, and its twin in the strip - there while what is next is no commit. */
+const BIG = { 'small window': '.scm-go .scm-main', 'full page': '.scm-go .scm-main', strip: '.scm-next .scm-main' }
+
+for (const [place, query] of Object.entries(BIG))
   test(`a press meant for one thing sends nothing: ${place}`, async ({ page }) => {
     test.setTimeout(180_000)
     // (a folder for each: git may still read the other one's as this one starts)
@@ -305,14 +307,15 @@ for (const place of ['small window', 'full page'])
     git('push', '-q', '-u', 'origin', 'feat')
     await openProject(page, TWICE)
     const small = await openSmall(page)
-    if (place === 'full page') await small.getByRole('button', { name: 'Full page' }).click()
-    const big = page.locator('.scm-go .scm-main')
+    if (place !== 'small window') await small.getByRole('button', { name: 'Full page' }).click()
+    const big = page.locator(query)
     const there = () => gitIn(origin)('rev-parse', 'feat')
     const says = (words: string) =>
-      page.waitForFunction(want => document.querySelector('.scm-go .scm-main')?.textContent?.startsWith(want), words, {
-        polling: 'raf',
-        timeout: 15_000,
-      })
+      page.waitForFunction(
+        ([query, want]) => document.querySelector(query)?.textContent?.startsWith(want),
+        [query, words],
+        { polling: 'raf', timeout: 15_000 },
+      )
     /** Git moved outside KOLONİ: read again as the user comes back to the page (at most every 2 s), till the button says so. */
     const readAgain = (words: string) =>
       expect(async () => {
@@ -325,11 +328,12 @@ for (const place of ['small window', 'full page'])
       // (it has just come to say that: a press counts a moment later)
       await page.waitForTimeout(900)
       const had = there()
-      const box = (await big.boundingBox())!
-      // (come to by the keyboard, as somebody does: not still holding the last Enter)
+      const at = async (): Promise<[number, number]> => {
+        const box = (await big.boundingBox())!
+        return [box.x + box.width / 2, box.y + box.height / 2]
+      }
       await big.focus()
-      await page.keyboard.press('Shift')
-      await presses(page, [box.x + box.width / 2, box.y + box.height / 2], () => says('Push'))
+      await presses(page, at, () => says('Push'))
       await says('Push')
       // (time for a push to reach a folder on this machine)
       await page.waitForTimeout(1500)
@@ -342,7 +346,7 @@ for (const place of ['small window', 'full page'])
       if (request.url().endsWith('/git/push')) sends.push(request.url())
     })
     let n = 0
-    for (const [name, presses] of PRESSES) {
+    for (const [name, presses] of place === 'strip' ? [] : PRESSES) {
       put(TWICE, { 'a.txt': `${++n}\n` })
       git('add', '-A')
       await readAgain('Commit 1 file')
@@ -351,6 +355,7 @@ for (const place of ['small window', 'full page'])
       expect(git('log', '-1', '--format=%s')).toBe(name)
     }
     expect(there()).toBe(git('rev-parse', 'main'))
+    if (place === 'strip') git('commit', '-q', '--allow-empty', '-m', 'to send')
     // Follow, and Pull with yours put on top: each is Push once it is done, too.
     for (const [name, presses] of [PRESSES[1], PRESSES[3], PRESSES[4]]) {
       git('branch', '--unset-upstream')
@@ -368,7 +373,6 @@ for (const place of ['small window', 'full page'])
         if (request.method() === 'POST' && request.url().includes('/git/')) asked.push(request.url())
       })
       await page.getByRole('button', { name: 'All commands' }).focus()
-      await page.keyboard.press('Shift')
       for (let k = 0; k < 40; k++) {
         await page.keyboard.down('Enter')
         await page.waitForTimeout(30)
@@ -379,39 +383,66 @@ for (const place of ['small window', 'full page'])
       expect(asked).toEqual([])
     }
     expect(sends).toEqual([])
+    const before = there()
+    // A double click where a question comes: it is asked, and not answered by the click's second half.
+    git('config', 'branch.feat.pushRemote', 'fork')
+    git('remote', 'add', 'fork', origin)
+    await turned(page)
+    await big.click()
+    const question = page.getByRole('alertdialog')
+    await expect(question).toContainText('Push feat to feat on fork?', READ)
+    await page.mouse.down({ clickCount: 2 })
+    await page.mouse.up({ clickCount: 2 })
+    await expect(question).toBeVisible()
+    await question.getByRole('button', { name: 'Not now' }).click()
+    expect(there()).toBe(before)
+    git('config', '--unset', 'branch.feat.pushRemote')
     // One press, a moment later, is what it says: it is sent.
     await turned(page)
     await big.click()
     await expect.poll(there, READ).toBe(git('rev-parse', 'feat'))
   })
 
-test('a button that comes under the pointer as git is read again takes a press only a moment later', async ({
-  page,
-}) => {
-  const MOVES = `${REPO}-moves`
-  repository(MOVES, { 'a.txt': 'one\n' })
-  put(MOVES, { 'm.txt': 'x\n', 'n.txt': 'x\n' })
-  await openProject(page, MOVES)
-  const small = await openSmall(page)
+test('two set aside by one name: a double click on Bring back brings one', async ({ page }) => {
+  const TWO = `${REPO}-two`
+  const git = repository(TWO, { 'a.txt': 'one\n', 'b.txt': 'one\n' })
+  for (const name of ['a.txt', 'b.txt']) {
+    put(TWO, { [name]: 'two\n' })
+    git('stash', 'push', '-q', '-m', 'the same')
+  }
+  await openProject(page, TWO)
+  await (await openSmall(page)).getByRole('button', { name: 'Take back' }).click()
+  const rows = places(page).full.getByRole('region', { name: 'Set aside' }).getByRole('listitem')
+  await expect(rows).toHaveCount(2, READ)
+  const back = rows.first().getByRole('button', { name: /^Bring back .*the same”$/ })
+  await back.click()
+  await expect(rows).toHaveCount(1, READ)
+  // (as slow as a double click may be: its second half lands on the other row, moved up by then)
+  await back.hover()
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+  await page.waitForTimeout(1500)
+  await expect(rows).toHaveCount(1)
+  expect(git('stash', 'list').split('\n')).toHaveLength(1)
+})
+
+test('a commit made elsewhere between the tick and the press is not the one changed', async ({ page }) => {
+  const NEWER = `${REPO}-newer`
+  const git = repository(NEWER, { 'a.txt': 'one\n' })
+  await openProject(page, NEWER)
+  await (await openSmall(page)).getByRole('button', { name: 'Full page' }).click()
   const { full } = places(page)
-  const row = (await small.getByRole('button', { name: 'n.txt', exact: true }).boundingBox())!
-  const at: [number, number] = [row.x + 10, row.y + row.height / 2]
-  await page.mouse.move(...at)
-  // One more file, before both: another one's name comes to stand where n.txt was.
-  put(MOVES, { 'b.txt': 'x\n' })
-  await expect(async () => {
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await page.waitForFunction(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.startsWith('m.txt'),
-      at,
-      { polling: 'raf', timeout: 1500 },
-    )
-    await page.mouse.click(...at)
-  }).toPass(READ)
-  await page.waitForTimeout(900)
-  await expect(full).toHaveCount(0)
-  await page.mouse.click(...at)
-  await expect(full.getByRole('region', { name: 'm.txt', exact: true })).toBeVisible(READ)
+  await full.getByRole('button', { name: 'Options' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Change the last commit instead' }).click()
+  await page.keyboard.press('Escape')
+  await full.getByRole('textbox', { name: 'Commit message' }).fill('Better words')
+  git('commit', '-q', '--allow-empty', '-m', 'From outside')
+  await full.getByRole('button', { name: 'Change the last commit', exact: true }).click()
+  await expect(full.getByRole('alert')).toContainText('a newer commit came, “From outside”', READ)
+  await expect(full.getByRole('button', { name: 'Change the last commit', exact: true })).toHaveCount(0, READ)
+  expect(git('log', '--format=%s')).toBe('From outside\nfirst')
+  await full.getByRole('tab', { name: 'History' }).click()
+  await expect(full.getByRole('region', { name: 'The last commits' })).toContainText('From outside', READ)
 })
 
 // A repository with a merged branch, a tag, a stash and files ticked, changed and new, one commit ahead of its remote.
@@ -481,7 +512,7 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   await file('calc.py').getByRole('button', { name: 'One column' }).click()
   await expect(file('calc.py').getByRole('button', { name: 'Side by side' })).toBeVisible()
   await page.screenshot({ path: path.join(SHOTS, 'page-changes-one-column.png') })
-  await turned(page)
+  // (a view's button is free: pressed again at once, it is back)
   await file('calc.py').getByRole('button', { name: 'Side by side' }).click()
   // A secret's lines are never shown, nor asked for.
   const reads: string[] = []
@@ -492,14 +523,12 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   expect(reads.filter(url => url.includes('.env'))).toEqual([])
 
   // Thrown away: asked first where it cannot be brought back; else kept, and brought back under Take back.
-  await turned(page)
   await file('.env').getByRole('button', { name: 'Throw away .env' }).click()
   const asked = full.getByRole('alertdialog')
   await expect(asked).toContainText('.env')
   await asked.getByRole('button', { name: 'Keep' }).click()
   expect(existsSync(path.join(LOOK, '.env'))).toBe(true)
   await full.getByRole('button', { name: 'notes.md', exact: true }).click()
-  await turned(page)
   await file('notes.md').getByRole('button', { name: 'Throw away notes.md' }).click()
   await expect(full.getByRole('button', { name: 'notes.md', exact: true })).toHaveCount(0, READ)
   expect(existsSync(path.join(LOOK, 'notes.md'))).toBe(false)

@@ -113,7 +113,8 @@ function SetAside({ repo }: { repo: Repo }) {
                 title="git stash pop: it goes from this list once it is back"
                 why={busyWhy(git)}
                 working={actions.working}
-                onClick={() => actions.stashApply(one.sha, true)}
+                // (a double click's second half may land on the row that moved up into this one's place)
+                onClick={event => event.detail < 2 && actions.stashApply(one.sha, true)}
               >
                 Bring back
               </Act>
@@ -122,7 +123,7 @@ function SetAside({ repo }: { repo: Repo }) {
                 title="git stash apply"
                 why={busyWhy(git)}
                 working={actions.working}
-                onClick={() => actions.stashApply(one.sha, false)}
+                onClick={event => event.detail < 2 && actions.stashApply(one.sha, false)}
               >
                 Bring back, keep it here
               </Act>

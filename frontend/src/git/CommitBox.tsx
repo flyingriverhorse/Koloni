@@ -1,7 +1,7 @@
 import { ArrowUp, CaretDown, PencilSimple } from '@phosphor-icons/react'
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { api, errorText } from '../api/client'
-import { Act } from './Act'
+import { Act, SendAct } from './Act'
 import { amendWhy, commitWhy, mainFor, press, tickedWords } from './commit'
 import type { Repo } from './repo'
 import { NO_MESSAGE, askOrchestrator, requests, useGit } from './scm'
@@ -62,16 +62,16 @@ function Box({ repo, main, full }: { repo: Repo; main: Main; full: boolean }) {
         />
       )}
       <div className="scm-go">
-        <Act
+        <SendAct
           className="btn scm-main"
+          words={main.label}
+          sends={!commits}
           why={off}
           working={repo.actions.working}
           title={main.form}
           described={said ? note : undefined}
           onClick={go}
-        >
-          {main.label}
-        </Act>
+        />
         {full ? <Options repo={repo} /> : <PushBeside repo={repo} main={main} />}
       </div>
       {said && (
@@ -85,14 +85,16 @@ function Box({ repo, main, full }: { repo: Repo; main: Main; full: boolean }) {
 }
 
 /** In the small window, which has no Options: where the last commit is to be changed, that it is, and the way back to a new one. */
-function ChangesLast({ repo: { projectId, draft } }: { repo: Repo }) {
-  const subject = useGit(projectId)?.current?.subject
+function ChangesLast({ repo: { projectId, git, draft } }: { repo: Repo }) {
+  const last = useGit(projectId)?.current
+  // (the page's other read of git: its words only where it has the same commit)
+  const subject = last?.sha && git.head?.startsWith(last.sha) && last.subject
   if (!draft.words.amend) return null
   return (
     <div className="scm-told">
       <p>This changes the last commit{subject && `, “${subject}”`}.</p>
       <div className="scm-buttons">
-        <Act onClick={() => draft.changeLast(false)}>Make a new commit instead</Act>
+        <Act onClick={() => draft.changeLast(null)}>Make a new commit instead</Act>
       </div>
     </div>
   )
@@ -147,16 +149,15 @@ function PushBeside({ repo: { git, actions }, main }: { repo: Repo; main: Main }
   const beside = pushBeside(git, main)
   if (!beside) return null
   return (
-    <Act
+    <SendAct
       className="btn"
+      words={`Push ${beside.n}`}
+      icon={<ArrowUp size={15} aria-hidden />}
       why={beside.why}
       working={actions.working}
       title="git push: what is committed already; your ticks stay"
       onClick={() => actions.sync('push')}
-    >
-      <ArrowUp size={15} aria-hidden />
-      Push {beside.n}
-    </Act>
+    />
   )
 }
 
@@ -195,7 +196,7 @@ function Options({ repo }: { repo: Repo }) {
               checked: amend,
               why: amendWhy(git),
               rule: 'Your message takes the place of its own.',
-              act: () => draft.changeLast(!amend),
+              act: () => draft.changeLast(amend ? null : git.head),
             },
             { name: 'Sign off (Signed-off-by)', checked: signoff, act: () => draft.put({ signoff: !signoff }) },
             {

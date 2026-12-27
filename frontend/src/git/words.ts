@@ -45,11 +45,11 @@ export function filesOf(git: GitState): ChangedFile[] {
   return [...found.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
-/** What the page calls where the branch goes: "GitHub", or the remote's own name. */
+/** What the page calls where a push goes: "GitHub", or the remote's own name. */
 export const home = (git: GitState) => git.remote ?? 'a remote'
 
-/** Where a pull brings from: the remote - or the branch here that this one follows. */
-export const from = (git: GitState) => (git.upstream_here && git.upstream) || home(git)
+/** Where a pull brings from: that remote, the one it follows where pushes go to another - or the branch here it follows. */
+export const from = (git: GitState) => (git.upstream_here && git.upstream) || (git.pulls_from ?? home(git))
 
 /** The branch's upstream is set, and the remote has it no more (as last read). */
 export const isGone = (git: GitState) => !!git.upstream && git.born && (git.ahead === null || git.behind === null)
@@ -75,11 +75,11 @@ export function standing(git: GitState): string {
 /** A branch that follows one of a remote: what each has that the other has not, as last read. */
 function besideRemote(git: GitState): string {
   const [ahead, behind] = [git.ahead ?? 0, git.behind ?? 0]
-  if (isGone(git)) return `${git.upstream} is not on ${home(git)} any more.`
-  if (ahead && behind) return `${behind} new on ${home(git)}, ${ahead} of yours not sent.`
-  if (behind) return `${many(behind, 'new commit')} on ${home(git)}.`
+  if (isGone(git)) return `${git.upstream} is not on ${from(git)} any more.`
+  if (ahead && behind) return `${behind} new on ${from(git)}, ${ahead} of yours not sent.`
+  if (behind) return `${many(behind, 'new commit')} on ${from(git)}.`
   if (ahead) return `${many(ahead, 'commit')} not sent yet.`
-  return `${home(git)} has everything you committed.`
+  return `${from(git)} has everything you committed.`
 }
 
 /** The one big button: what is next. `why`: why it cannot be done now; `say`: what it will do; `form`: git's own words for it. */
@@ -129,7 +129,7 @@ function apart(git: GitState): Main | undefined {
     return {
       act: 'push',
       label: `Push ${many(ahead, 'commit')}`,
-      say: `Sends ${ahead === 1 ? 'it' : 'them'} to ${git.upstream}. Nothing is forced.`,
+      say: `Sends ${ahead === 1 ? 'it' : 'them'} to ${git.pulls_from ? home(git) : git.upstream}. Nothing is forced.`,
       form: 'git push',
     }
   return undefined
@@ -218,8 +218,8 @@ function settled(git: GitState): string {
   if (!git.born) return 'Nothing is here to commit yet.'
   if (git.upstream_here) return 'Everything is committed.'
   if (isGone(git))
-    return `${git.upstream} is not on ${home(git)} any more. Push, under All commands, would put it there again.`
-  return git.upstream ? `Everything is committed, and ${home(git)} has it.` : 'Everything is committed.'
+    return `${git.upstream} is not on ${from(git)} any more. Push, under All commands, would put it there again.`
+  return git.upstream ? `Everything is committed, and ${from(git)} has it.` : 'Everything is committed.'
 }
 
 /** One of the strip's four places. `n`: how many wait there (null: not known); `full`: filled, as something is on its way there. */
@@ -266,7 +266,7 @@ function sent(git: GitState): Station {
     return {
       key: 'sent',
       n: git.behind || null,
-      title: `On ${home(git)}`,
+      title: `On ${from(git)}`,
       said: git.behind ? `${many(git.behind, 'new commit')} there` : git.upstream,
       full: !git.behind && !git.ahead,
     }
@@ -276,9 +276,9 @@ function sent(git: GitState): Station {
 /** ... where the branch follows none that is there. */
 function sentNowhere(git: GitState): Station {
   const base = { key: 'sent' as const, n: null, full: false }
-  const title = git.remote ? `Not on ${git.remote}` : 'Not sent anywhere'
+  const title = git.remote ? `Not on ${git.upstream ? from(git) : git.remote}` : 'Not sent anywhere'
   if (git.upstream) return { ...base, title, said: `${git.upstream} is gone there` }
-  if (git.there) return { ...base, title: `On ${home(git)}`, said: `${git.there}, not followed yet` }
+  if (git.there) return { ...base, title: `On ${from(git)}`, said: `${git.there}, not followed yet` }
   if (!git.branch) return { ...base, title, said: 'you are on no branch' }
   return { ...base, title, said: git.remotes ? 'nothing was sent yet' : 'the repository has no remote' }
 }

@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import type { GitStash, GitState } from '../api/types'
 import type { Actions, Ask } from './repo'
-import { untick, useGit, useScm, whyNot, type DraftKept } from './scm'
-import { busyWhy, home, isCommit, mainOf, rebaseWhy, type Main } from './words'
+import { untick, useScm, whyNot, type DraftKept } from './scm'
+import { busyWhy, from, isCommit, mainOf, rebaseWhy, type Main } from './words'
 
 const NONE: DraftKept = { message: '', amend: null, signoff: false, noHooks: false }
 
@@ -10,7 +10,7 @@ const NONE: DraftKept = { message: '', amend: null, signoff: false, noHooks: fal
 export const sentWhy = (git: GitState) =>
   git.born
     ? git.upstream && !git.upstream_here && git.ahead === 0
-      ? `${home(git)} has it already.`
+      ? `${from(git)} has it already.`
       : undefined
     : 'No commit yet.'
 
@@ -29,13 +29,12 @@ export function tickedWords({ signoff, noHooks }: Pick<DraftKept, 'signoff' | 'n
  * open: the same in both places, and as the project is left and come back to. Once a commit is made the message is
  * emptied and "change the last one" unticked, the other two stay; "and push" is a push of its own, with its own
  * questions (a "Not now" leaves the commit made). "Change the last one" is of the commit that was the last as it was
- * ticked: gone with a push, a branch change, or another commit on top; and only the button that says it (`amend`) does it.
+ * ticked, sent by its id (the server refuses it over a newer one): gone with a push, a branch change, or another commit
+ * on top; and only the button that says it (`amend`) does it.
  */
 export function useDraft(projectId: string, git: GitState | null | undefined, actions: Actions) {
   const kept = useScm(s => s.drafts[projectId]) ?? NONE
-  const top = useGit(projectId)
-  const last = top?.current?.sha ?? ''
-  const holds = !git || (!amendWhy(git) && (!top || kept.amend === last))
+  const holds = !git || (!amendWhy(git) && kept.amend === git.head)
   const stale = kept.amend !== null && !holds
   useEffect(() => {
     if (stale) untick(projectId)
@@ -45,13 +44,13 @@ export function useDraft(projectId: string, git: GitState | null | undefined, ac
     useScm.setState(s => ({ drafts: { ...s.drafts, [projectId]: { ...NONE, ...s.drafts[projectId], ...part } } }))
   const { message, signoff, noHooks } = words
   const commit = ({ amend = false, push = false } = {}) =>
-    actions.commit({ message, amend, signoff, hooks: !noHooks }, () => {
+    actions.commit({ message, amend: amend ? kept.amend : null, signoff, hooks: !noHooks }, () => {
       // (only the message committed: one written since - the commit on its way - is not this commit's to empty)
       if (useScm.getState().drafts[projectId]?.message === message) put({ message: '' })
       untick(projectId)
       if (push) actions.sync('push')
     })
-  return { words, put, commit, changeLast: (on: boolean) => put({ amend: on ? last : null }) }
+  return { words, put, commit, changeLast: (amend: string | null) => put({ amend }) }
 }
 
 export type Draft = ReturnType<typeof useDraft>

@@ -12,7 +12,7 @@ import { FileRow, TickAll } from './Files'
 import type { Read, Repo } from './repo'
 import { askOrchestrator, makeWay, requests, showPage, useGit, useScm, type Area } from './scm'
 import { useGitStart } from './start'
-import { filesOf, home, many, standing } from './words'
+import { filesOf, from, many, standing } from './words'
 
 const LINKS: [Area, string][] = [
   ['history', 'History'],
@@ -107,7 +107,7 @@ function Usual({ repo, asking }: { repo: Repo; asking: ReactNode }) {
           <Act
             className="scm-link"
             working={repo.actions.working}
-            title={`git fetch: reads what is new on ${home(git)}; none of your files move`}
+            title={`git fetch: reads what is new on ${from(git)}; none of your files move`}
             onClick={() => repo.actions.sync('fetch')}
           >
             Look again

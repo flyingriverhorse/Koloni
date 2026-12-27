@@ -8,7 +8,7 @@ import { Act } from './Act'
 import { pickBranch } from './commands'
 import type { Repo } from './repo'
 import { makeWay, useGit, useScm, useSwitch } from './scm'
-import { home, many, standing } from './words'
+import { from, many, standing } from './words'
 
 type Branch = GitStatus['branches'][number]
 
@@ -95,7 +95,7 @@ export function BranchesArea({ repo, projectId }: { repo: Repo; projectId: strin
           </Card>
         )}
         {remote.length > 0 && (
-          <Card title={`On ${home(repo.git)}`} note="As it was read last. Look again, above, reads what is new.">
+          <Card title={`On ${from(repo.git)}`} note="As it was read last. Look again, above, reads what is new.">
             {remote}
           </Card>
         )}

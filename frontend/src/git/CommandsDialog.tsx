@@ -63,7 +63,7 @@ function Dialog({ commands, working, onClose }: { commands: Command[]; working: 
       setAt(shown[(active + step + shown.length) % shown.length].name)
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      run(shown[active])
+      if (!event.repeat) run(shown[active])
     }
   }
   return (

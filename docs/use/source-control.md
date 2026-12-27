@@ -18,8 +18,8 @@ To see what changed in a file, click its name: the full page opens on its lines.
 
 *The full page.*
 
-A press counts once, and only for what the button said as you pressed it. After **Commit 3 files** the same button says **Push
-1 commit**: a double click, or **Enter** held down, does not send it. Press again a moment later and it is sent.
+After **Commit 3 files** the same button says **Push 1 commit**. A double click, or **Enter** held down, does not send it: a
+button that sends takes no press in the first moment (0.7 seconds) after its words changed. Press again and it is sent.
 
 Both places are on the Canvas page, and only one of them is open at a time. The message, the ticks and the file you chose are the
 same in both, and they stay while you are on another page. Only **Pull**, **Push**, **Publish**, **Look again** and **Look at origin
@@ -66,7 +66,8 @@ In a narrow window it lies over the canvas.
 **In your folder** → **In the next commit** → **Committed, not sent** → **On GitHub**
 
 The next step is under it in one sentence, with its button, and **Push** is always there while commits wait. The last place has the name of your remote, such
-as **On origin**, unless your pushes go to github.com.
+as **On origin**, unless your pushes go to github.com. If git is set to push to another remote than the branch follows
+(`remote.pushDefault`, a fork say), each is called by its own name.
 
 - **Changes**: the message, the files, and the chosen file's lines.
 - **History**: [the last commits](#the-graph).
@@ -106,6 +107,7 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
     - **Change the last commit instead**: your message takes the place of its own, and what is ticked goes into it. Only while it is on no
       remote. The big button then says **Change the last commit**, and no other button does it. It is off again after a commit, a push or a branch
       change; **Make a new commit instead**, in the small window, takes it off too.
+      If another commit came meanwhile, from a terminal say, nothing is changed and KOLONİ names the newer one.
     - **Sign off (Signed-off-by)** and **Skip the repository's commit hooks** stay on while you stay in the project, and the button's
       sentence says so.
 - Where git does not know who you are, KOLONİ asks for a name and an e-mail, and saves them for this repository alone. As whom

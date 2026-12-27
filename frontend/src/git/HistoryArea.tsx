@@ -195,7 +195,7 @@ function CommitCard({ repo, one, last }: { repo: Repo; one: GitCommitRow; last: 
             working={actions.working}
             title="git commit --amend"
             onClick={() => {
-              draft.changeLast(true)
+              draft.changeLast(one.sha)
               showPage('changes')
               focusSoon('.scm-message textarea')
             }}

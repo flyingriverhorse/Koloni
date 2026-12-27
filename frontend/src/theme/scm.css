@@ -640,10 +640,6 @@
   font-weight: var(--weight-strong);
 }
 
-.scm-look {
-  margin-left: auto;
-}
-
 /* Two sides: what there is, and the chosen one. */
 .scm-two {
   display: grid;
@@ -1141,10 +1137,6 @@
     width: 42px;
     height: 48px;
     font-size: var(--text-heading);
-  }
-
-  .scm-look {
-    margin-left: 0;
   }
 
   .scm-refs .scm-ref-remote,
