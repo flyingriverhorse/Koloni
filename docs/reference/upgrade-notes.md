@@ -33,7 +33,7 @@ left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A **Context window** you set on a role is its model's now. |
+| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -67,17 +67,6 @@ leads there ([Work](../use/ready.md)).
 **A wish for one project** ("from now on in this project …") is kept at once, with **Undo**, as one for every project is.
 To be asked first, choose **Ask me first** under **New preferences from your words** ([Settings](../settings.md)).
 
-**For scripts:** `POST /api/memory/{id}/approve` is gone, and a memory's `given_unasked` with it. The `proposals` list is
-gone too. `PATCH /api/memory/{id}` corrects an agent's sentence as well and makes it the user's own;
-`POST /api/memory/{id}/confirm` takes one whose source changed, not only one that moved, and answers with a new record that
-replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/projects/{id}/memory` gives the newest hundred of
-`past`, or as many as `?past=` asks for, and `past_total`.
-
-**Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
-offered for the Project notes there, and drops their table. 0253 gives the Researcher, Planner, Docs writer and Accessibility
-reviewer their new words, adds **Read pages** to the Dependency keeper, and moves the Data analyst to Data and the
-Performance engineer to Build. It leaves alone what you changed: your words, the tools you ticked off, the category you picked.
-
 **An approved plan leaves a file in your project** now, in `.koloni/plans/`, and an approved design in `.koloni/specs/`. If you do not want
 them in git, add those two folders to your `.gitignore` ([the document](../use/plan-first.md#the-document)).
 
@@ -89,15 +78,47 @@ numbers: the smaller one is kept. The number of any other role is dropped, the O
 than one model. If you use a model server of your own that does not say its size, look once: **Agents** › the
 Orchestrator › **How much it reads** › **not known, set it** ([How much it reads](../agents/roles.md#how-much-it-reads)).
 
-**For scripts:** a role has no `context_window` any more. `GET` and `PUT /api/model-windows` read and set a model's.
-Migration 0254 moves the numbers.
-
 **A slash command of your own named `/plan` or `/spec`** no longer takes words after it: `/plan` and `/spec` with a job after them are the
 built-in ones' now.
 
 **A slash command of your own named `/grill` or `/explain`** comes after the built-in one now, and `/grill` with
 words after it is always the built-in's: rename yours in Settings
 ([what the two do](../use/plan-first.md#grill-and-explain)).
+
+**A `pre-push` hook of your own** gets the commit's id as the local name, where it got the branch's. One that looks for a
+local branch's name finds none now, and lets the push through: have it look at the remote name
+([Fetch, pull and push](../use/source-control.md#fetch-pull-and-push)).
+
+**KOLONİ's link stays the same from now on**, also after a restart. Open it once in each browser you use; then a bookmark of the
+plain address works too ([The link](../settings.md#the-link)).
+
+**agy needs 1.6.2 or newer** to go on from its last answer and to read **Send now** while it works. An older one runs as before.
+
+**`KOLONI_HOST=::1`** is refused at the start: use `127.0.0.1` or `localhost`. The page never opened there.
+
+??? note "For scripts that use the API"
+
+    - **Memory**: `POST /api/memory/{id}/approve` is gone, and a memory's `given_unasked` with it. The `proposals` list is
+      gone too. `PATCH /api/memory/{id}` corrects an agent's sentence as well and makes it the user's own;
+      `POST /api/memory/{id}/confirm` takes one whose source changed, not only one that moved, and answers with a new record
+      that replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/projects/{id}/memory` gives the newest
+      hundred of `past`, or as many as `?past=` asks for, and `past_total`.
+    - **Commit**: `amend` is the id of the last commit you were shown, no longer `true`. It is refused where a newer one came.
+    - **Push**: `head`, the full id of the commit it is of, must be said, with `branch` and `upstream`. Where one of them is
+      another by now, the answer is a 409 whose `detail` is the question to ask anew.
+    - **Roles**: a role has no `context_window` any more. `GET` and `PUT /api/model-windows` read and set a model's.
+    - **Models**: a model row sent to `PATCH /api/providers/{id}` without `note` keeps its note; `null` clears it.
+
+#### Migrations { #023-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0249 | Adds what was tried, and the kind, to each note. Moves what waited for your Approve to History. |
+| 0250 | Moves the findings still offered for the Project notes to History, and drops their table. |
+| 0251 | A role keeps when you switched it off. One that is off already has no time. |
+| 0252 | An agent keeps the short name of its job. Older agents have none. |
+| 0253 | Gives the Researcher, Planner, Docs writer and Accessibility reviewer their new words, adds **Read pages** to the Dependency keeper, and moves the Data analyst to Data and the Performance engineer to Build. What you changed stays: your words, the tools you ticked off, the category you picked. |
+| 0254 | Moves a role's **Context window** to its model, or drops it, as said above. |
 
 ### 0.2.2
 

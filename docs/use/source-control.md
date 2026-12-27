@@ -210,7 +210,7 @@ that are not sent yet say so. At most three lanes are drawn; a commit past them 
 
 Choose a commit to see what it changed, file by file, the first one's lines already in sight. A merge shows what it brought into the
 branch. Up to 200 files are listed. Secrets, links and submodules are left out, and a large file shows only its changed parts. Nothing is checked out or
-changed. The newest commit has **Undo this commit** and **Change its message** while it is on no remote.
+changed. Select lines and press **Ask about this** to ask the Orchestrator about them. The newest commit has **Undo this commit** and **Change its message** while it is on no remote.
 
 ## Take back { #take-back }
 

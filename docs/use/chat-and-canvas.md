@@ -41,6 +41,8 @@ It has three tabs:
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
   `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
+- **Select text** in an answer, a file or a diff and press **Ask about this**: it is quoted in the box, with its file, lines and commit
+  where it has them. Write your question under it and send.
 
 **How it talks with you.** The Orchestrator is told to speak in plain sentences, first what it means for you, to ask one thing at a
 time with what it recommends, and to leave out file names, code and technical words you did not use yourself. When a job is
@@ -80,7 +82,7 @@ A thin bar over every page. From the left:
 - **The state, in words**: "Coder at work", "Orchestrator waits for you", "Done", "Held", or "Reconnecting…" while KOLONİ
   does not answer. What goes on in the open chat comes first. Else it says what waits or works in another chat, and in
   which: it says "Done" only when nothing runs or waits anywhere. Click it for a panel: **Go to it**, where something waits, the
-  answer's tokens, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
+  answer's tokens, how many of them were only the chat read again from the cache, and [how full each agent is](#the-context-button). On another page it begins with the open chat's name.
   "Reading…" means KOLONİ has not yet read what the other chats do. If it stops hearing of them, the panel says that it
   shows what was read last.
 - **Stop**, while anything runs; **Resume**, while everything is held.
@@ -177,7 +179,7 @@ KOLONİ has no Undo button for an answer. Taking work back is git's:
 - **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
   its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Each change has **Revert** on
-  its row in **Changes**. It puts the file back unless it was edited since.
+  its row in the Workspace's **Changes**. It puts the file back unless it was edited since.
 - **Your own last commit**, not pushed yet: **Undo this commit**, under **Take back** in [Source control](source-control.md#take-back), keeps its
   changes, ticked.
 - **Several answers back**: ask for each commit to be reverted, newest first, or use git yourself.

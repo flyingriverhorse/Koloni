@@ -218,7 +218,8 @@ remote but by a push.
   and changed a file outside the project that nobody had asked for. Run as a session, KOLONİ's judge refused the same (1
   try). Where a project's files are not yours to trust, use **One session per agent**.
 - **At Full access**, a plain read or a command its own allow rules cover may run without KOLONİ being asked.
-- **pytest's `tmp_path`** fails in its Windows sandbox with a PermissionError if your own account made the temp folder.
+- **pytest's `tmp_path`** fails in its Windows sandbox with a PermissionError if your own account made the temp folder. (A
+  role that changes no files has a temp folder of its own.)
   Use `--basetemp` in a folder git ignores, and say so in `AGENTS.md`.
 - Its review on a model server of your own is not measured.
 

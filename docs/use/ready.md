@@ -130,7 +130,8 @@ never holds up the answer.
 ## Where you see what waits { #where-you-see-what-waits }
 
 Work and its number show **the open project**: its chats' cards. In a chat with no folder, or with no chat open, they show every
-project's chats, and the rest of the page asks you to open a project's chat. To see every project's cards from a project, pick
+project's chats, and **Decided for you** lists what was decided in the chats with no folder. For your agents' work the page asks
+you to open a project's chat. To see every project's cards from a project, pick
 **All projects** on the [Chats](chats.md) page. That choice holds until you reload KOLONİ. A chat with no folder is in no project:
 its cards show only under **All projects**, or in such a chat.
 
