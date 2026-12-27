@@ -6,10 +6,20 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Added
+
+- **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](use/candidates.md)).
+
 ### Changed
 
 - **Tools**: every tool on the **KOLONİ's tools** tab has a switch now, not only a few. Switched off, no agent is given it, the Orchestrator included, whatever its role says: **Run commands**, **Write files**, **Open sub-agents**, **Ask questions**, **Show you a file** and the rest. A CLI run Native loses its own tools of the same kind too, its commands, writes, reads and sub-agents; the guide says what a switch cannot take from which CLI. The agent is told what is off, uses what it still has and says where the task needed one; the role keeps its tile. What you had switched off stays off ([docs](tools/built-in.md#the-switches)).
 - **Agents**: an Orchestrator that may open no agents, by the switch or by its own tile, keeps what is not about agents: git, waiting for GitHub's checks, the steps of a longer job, agreeing on a plan, the advisor and its notes. Before, it lost all of them with **Open sub-agents** ([docs](tools/built-in.md#the-orchestrators-own-tools)).
+- **Agents**: the Orchestrator is told to have work on passwords, sign-in, permissions, secrets, payments or input from outside read by a **Security reviewer** unasked, and to mend what it finds: a few lines itself, with no second look unless the mending was big. A small model may still leave it out: haiku opened one in 7 of 15 trials ([docs](agents/roles.md)).
+
+### Fixed
+
+- **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
+- **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
 
 ## [0.2.3] - 2026-12-27
 

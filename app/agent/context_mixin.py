@@ -36,6 +36,7 @@ from app.agent.summary import (
 from app.agent.words import (
     AGAIN_PROMPT,
     AS_UNDERSTOOD,
+    BRIEF_PROMPT,
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
@@ -221,18 +222,6 @@ HAND_ON_PROMPT = (
     "user one waits for them unless its ask_user question is still open. A question in its "
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
-# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
-BRIEF_PROMPT = (
-    'Where the user says an agent is to do it ("have an agent write a test"), call spawn_agent, '
-    "however small it is: never do it yourself then, whatever your role says of small jobs. Only "
-    "if that agent could not do it, see why in its report: send it on with what it lacked or, "
-    "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
-    "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
-    "is done sooner than explained, a small change among it, and open an agent where it pays: "
-    "parts that do not need each other and can go on side by side, much to read of which you need "
-    "only the outcome, a look by one who did not write it, a comparison or a review with angles "
-    "that each need a look of their own."
-)
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command. Said to a role that opens agents and has none of them.
 NO_WRITES_PROMPT = (
@@ -368,7 +357,13 @@ MCP_PROMPT = (
 # 0.2.1 every CLI was told "Don't ... commit or merge - KOLONİ does that. If you must, ask first
 # with ask_user" - untrue for the Orchestrator, which commits its own work (no commit is made for
 # it), and G98 (live): one asked the user for leave to commit its own edit.
-GIT_PROMPT = "Git: the project is a git repository, on {branch}. {where}{report}"
+# Claude Code tells its model of the empty folder a Session starts it in: "Is a git repository:
+# false" (haiku then said it of the project in 4 of 16 plans, 27 Dec 2026).
+GIT_PROMPT = (
+    "Git: the project is a git repository, on {branch}. Where your environment notes say "
+    '"Is a git repository: false", that is an empty folder KOLONİ started you in, never the '
+    "project: do not say or plan as if the project had no git. {where}{report}"
+)
 GIT_IN_PROJECT = "You work in the project itself."
 # ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
 # another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
@@ -1403,7 +1398,7 @@ class ContextMixin:
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + TESTS_YOURS + " " + REVIEW_YOURS  # (whose tests, whose review)
+            system += f"\n\n{TESTS_YOURS}\n\n{REVIEW_YOURS}"  # (whose tests, whose review)
         return system
 
     def _project_told(self: "AgentRunner", project: Project | None) -> str:
