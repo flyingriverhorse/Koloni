@@ -138,7 +138,8 @@ They do what you would type in a terminal, with your remote, your credentials an
 
 Pull waits while an agent works in the project. No pull sets anything aside: over files you have not committed, git refuses. Git itself writes over a
 file it ignores, such as a local config, where the remote has one of that name: KOLONİ looks first, names it and pulls nothing. Move
-it aside, then pull again.
+it aside, then pull again. A file you marked with `git update-index --assume-unchanged` stops a merge that could write it, as git could lose
+your edits in it: keep a copy, take the mark off as the message says, and try again.
 
 **Three pushes ask once more.** The question starts on **Not now**:
 

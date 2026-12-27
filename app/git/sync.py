@@ -12,6 +12,7 @@ no terminal prompt (a missing credential fails, it does not hang), nothing force
 along, a branch named to git by its full ref - never as a word git could read as an option.
 """
 
+import os
 import re
 from collections.abc import Sequence
 from pathlib import Path
@@ -275,21 +276,32 @@ def fetch(project: Path) -> str:
     return core._ran(project, git, "fetch", "fetch", "--no-recurse-submodules")
 
 
+def _one_file(one: Path, two: Path) -> bool:
+    try:
+        return os.path.samestat(one.lstat(), two.lstat())
+    except OSError:
+        return False
+
+
 def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[str]:
     """The files a pull of what was just fetched (`FETCH_HEAD`) would write over unasked
     (`_in_the_way`). A rebase begins from the remote's commit, and writes the user's own anew one by
     one: a file one of them has, taken out of git since, too. None where HEAD has no commit yet:
-    git looks itself there."""
+    git looks itself there. Nor a tracked file whose name's case alone changes, on a disk that takes
+    the two for one: git guards the user's edits in it."""
     if core._in(project, git, "rev-parse", "-q", "--verify", "HEAD")[0] != 0:
         return []
     found: set[str] = set()
+    gone: set[str] = set()
     # (a line: the commit, "not-for-merge" or nothing, what it is)
     for line in (folder / "FETCH_HEAD").read_text("utf-8", "replace").splitlines():
         sha, no, _what = line.split("\t", 2)
         if no:
             continue
         touched = core._touched(project, git, sha, "HEAD.." if rebase else "HEAD...")
-        found |= {path for path, (letter, _mode) in touched.items() if letter != "D"}
+        deleted = {path for path, (letter, _mode) in touched.items() if letter == "D"}
+        found |= touched.keys() - deleted
+        gone |= deleted
         if rebase:
             names = ("--format=", "--name-only", "-z", "--no-renames", "--diff-filter=d")
             asked = ("log", "--no-show-signature", *names, f"{sha}..HEAD", "--")
@@ -304,7 +316,16 @@ def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[s
             if code != 0:
                 raise core.Refused(f"git log failed: {core._text(out, said)[-core.TAIL :]}")
             found |= {path for path in out.decode("utf-8", "replace").split("\0") if path}
-    return sorted(core._in_the_way(project, git, found))
+    way = core._in_the_way(project, git, found)
+    # (A rebase begins only where no tracked file is edited: any tracked twin does there.)
+    own = [one for one in core._letters(project, git) if rebase or one in gone] if way else []
+    twins = {one.casefold(): one for one in own}
+
+    def renamed(path: str) -> bool:
+        twin = twins.get(path.casefold())
+        return twin is not None and _one_file(project / twin, project / path)
+
+    return sorted(path for path in way if not renamed(path))
 
 
 def pull(project: Path, rebase: bool = False, of: str = "") -> str:
@@ -316,8 +337,9 @@ def pull(project: Path, rebase: bool = False, of: str = "") -> str:
     branch is as it was. `of`: another branch of the remote (`_home_of`), merged into the open one
     as `git pull --no-rebase origin main` does - a merge git cannot end by itself stays open, the
     conflicts in the files (`Unfinished`, `MERGE_OPEN`); git begins none over files not committed
-    that it would write. Refused, too, over a file git would write over unasked (`_written_over`):
-    it is fetched first, then looked at, then pulled.
+    that it would write, nor KOLONİ over one git would lose an edit in (`_assumed`). Refused, too,
+    over a file git would write over unasked (`_written_over`): it is fetched first, then looked at,
+    then pulled.
     shortcut: what is pushed there between that fetch and the pull's own is not looked at; merge
     and rebase the commit fetched by hand if ever seen."""
     git, folder = core.repository(project)
@@ -338,6 +360,8 @@ def pull(project: Path, rebase: bool = False, of: str = "") -> str:
     # (git before 2.27 takes --no-autostash with --rebase alone)
     plain = [] if not rebase and core._version(git)[1] < (2, 27) else ["--no-autostash"]
     core._ran(project, git, "pull", "fetch", "--no-recurse-submodules", *where)
+    if of and (marked := core._assumed(project, git, "FETCH_HEAD")):
+        raise core.Refused(core.ASSUMED.format(files=", ".join(marked[:5])))
     if way := core._written_over(project, git, folder, rebase):
         raise core.Refused(core.WRITTEN_OVER.format(files=", ".join(way[:5])))
     try:

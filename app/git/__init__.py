@@ -752,6 +752,7 @@ from app.git.history import (  # noqa: E402, F401
     log,
 )
 from app.git.merge import (  # noqa: E402, F401
+    ASSUMED,
     GIT_OWN,
     HALF_SAID,
     HALF_SQUASH,
@@ -762,6 +763,7 @@ from app.git.merge import (  # noqa: E402, F401
     SHARE_MESSAGE,
     TEXT_MODES,
     WRITTEN_OVER,
+    _assumed,
     _carried,
     _commit_of,
     _entries_at,
@@ -771,6 +773,7 @@ from app.git.merge import (  # noqa: E402, F401
     _head,
     _in_the_way,
     _kolonis_links,
+    _letters,
     _line_of,
     _marked,
     _merged,

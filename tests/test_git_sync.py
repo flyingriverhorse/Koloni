@@ -582,3 +582,110 @@ def test_the_first_pull_into_a_repository_with_no_commit(tmp_path, repo, other, 
     (empty / "local.cfg").unlink()
     git.pull(empty)
     assert (empty / "a.txt").is_file()
+
+
+def one_case(folder) -> bool:
+    """Whether the disk takes two names that differ in case alone for one."""
+    return (folder / "A.TXT").exists()
+
+
+@pytest.mark.parametrize("how", HOW, ids=str)
+@pytest.mark.parametrize("ahead", [False, True])
+def test_a_name_whose_case_alone_changed_there_holds_no_pull(repo, origin, other, how, ahead):
+    if ahead and not how:
+        pytest.skip("two histories: a plain pull goes nowhere")
+    other("theirs.txt")
+    clone = origin.parent / "other"
+    run(clone, "mv", "a.txt", "A.txt")
+    run(clone, "commit", "-q", "-m", "another case")
+    run(clone, "push", "-q", "origin", "main")
+    if ahead:
+        own(repo, "mine.txt")
+    # an edit of the user's there is git's to guard
+    (repo / "a.txt").write_bytes(b"the user's\n")
+    assert "move it aside" not in refused(git.pull, repo, **how)
+    assert (repo / "a.txt").read_bytes() == b"the user's\n"
+    run(repo, "checkout", "--", "a.txt")
+    git.pull(repo, **how)
+    assert [one.name for one in repo.iterdir() if one.name.lower() == "a.txt"] == ["A.txt"]
+    assert (repo / "A.txt").read_bytes() == b"a\n"
+
+
+def test_a_case_the_user_changed_in_their_own_commits_holds_no_rebase(repo, other):
+    (repo / "a.txt").write_bytes(b"mine\n")
+    run(repo, "commit", "-q", "-a", "-m", "mine")
+    run(repo, "mv", "a.txt", "A.txt")
+    run(repo, "commit", "-q", "-m", "another case")
+    other("theirs.txt")
+    git.pull(repo, rebase=True)
+    assert (repo / "A.txt").read_bytes() == b"mine\n" and (repo / "theirs.txt").is_file()
+
+
+@pytest.mark.parametrize("how", HOW, ids=str)
+def test_an_ignored_file_of_another_case_still_holds(repo, other, how):
+    ignored(repo)
+    other("LOCAL.cfg")
+    if one_case(repo):
+        assert "LOCAL.cfg would be written over" in refused(git.pull, repo, **how)
+    else:
+        git.pull(repo, **how)
+    assert (repo / "local.cfg").read_bytes() == b"the user's\n"
+
+
+# --- a file git is told to assume unchanged ------------------------------------------------------
+
+
+@pytest.mark.parametrize("way", ["take in", "merge main in"])
+@pytest.mark.parametrize("shape", ["changed", "renamed here", "another case"])
+def test_no_merge_writes_over_a_file_marked_assume_unchanged(repo, other, tmp_path, way, shape):
+    """git's merge begins, meets the edit it was told not to look for, and stops with the file as
+    it was committed: the edit is in no object."""
+    if shape == "another case" and way == "take in":
+        pytest.skip("a branch that changes a name's case is refused before (_in_the_way)")
+    other("theirs.txt")
+    clone, name, body = tmp_path / "other", "a.txt", b"a\n" * 30
+    (repo / name).write_bytes(body)
+    run(repo, "commit", "-q", "-a", "-m", "long enough to be known by its lines")
+    run(repo, "pull", "-q", "--no-rebase", "--no-edit", "origin", "main")
+    run(repo, "push", "-q", "origin", "main")
+    run(clone, "pull", "-q", "--ff-only", "origin", "main")
+    if shape == "another case":
+        run(clone, "mv", name, "A.txt")
+    else:
+        (clone / name).write_bytes(body + b"theirs\n")
+    run(clone, "commit", "-q", "-a", "-m", "theirs")
+    run(clone, "push", "-q", "origin", "main")
+    if shape == "renamed here":
+        run(repo, "mv", name, "b.txt")
+        run(repo, "commit", "-q", "-m", "renamed")
+        name = "b.txt"
+    own(repo, "mine.txt")
+    run(repo, "update-index", "--assume-unchanged", name)
+    (repo / name).write_bytes(b"the user's\n")
+
+    def merge():
+        if way == "merge main in":
+            return git.pull(repo, of="main")
+        run(repo, "fetch", "-q", "origin")
+        tip = run(repo, "rev-parse", "origin/main")
+        return git.merge_branch(repo, tip, "m", tmp_path / "no-hooks", "main")
+
+    mine = run(repo, "rev-parse", "HEAD")
+    said = refused(merge)
+    assert (repo / name).read_bytes() == b"the user's\n", said
+    assert said == git.ASSUMED.format(files=name)
+    assert run(repo, "rev-parse", "HEAD") == mine and git.state(repo)["under_way"] is None
+    # what the words say lets it go on
+    (repo / name).write_bytes(body)
+    run(repo, "update-index", "--no-assume-unchanged", name)
+    merge()
+    assert run(repo, "rev-parse", "HEAD") != mine
+
+
+def test_a_file_marked_skip_worktree_is_gits_to_guard(repo, other, tmp_path):
+    other("a.txt")
+    own(repo, "mine.txt")
+    run(repo, "update-index", "--skip-worktree", "a.txt")
+    (repo / "a.txt").write_bytes(b"the user's\n")
+    refused(git.pull, repo, of="main")
+    assert (repo / "a.txt").read_bytes() == b"the user's\n"
