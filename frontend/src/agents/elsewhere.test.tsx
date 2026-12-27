@@ -44,11 +44,17 @@ test('an Undo of a role changed elsewhere since writes nothing, and says so', as
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
 
-test('a reset over a role changed elsewhere, taken back, does not bring back what was taken away there', async () => {
-  const { elsewhere, kept } = show([coder], {}, { tools: ['read_file', 'search'] })
+test('a reset over a role changed elsewhere writes nothing and says so; pressed again it does, and its Undo is by the role as it was then', async () => {
+  const { elsewhere, kept, onReset } = show([coder], {}, { tools: coder.tools })
   await open('Coder')
   elsewhere('c', READS)
   await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('It was changed somewhere else meanwhile')
+  expect(onReset).not.toHaveBeenCalled()
+  expect(kept.now[0].tools).toEqual(['read_file'])
+  expect(side('Change files')).toHaveAttribute('aria-pressed', 'false') // (the role as it is now)
+  await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }))
+  await waitFor(() => expect(kept.now[0].tools).toEqual(coder.tools))
   await userEvent.click(await undo())
   await waitFor(() => expect(kept.now[0].tools).toEqual(['read_file']))
 })
@@ -107,6 +113,19 @@ test('words typed and not saved are there again after the page was left, on thei
   expect(screen.queryByRole('complementary', { name: 'Role Coder' })).toBeNull()
   await open('Coder', 'Instructions')
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue('Be strict.')
+})
+
+test('what was typed of a role deleted since opens nothing', async () => {
+  const first = show([lead, coder])
+  await open('Coder', 'Instructions')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Instructions' }), ' Mine.')
+  await userEvent.click(screen.getByRole('tab', { name: 'Overview' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Make a copy' }))
+  await userEvent.type(form().getByLabelText('Name'), ' two')
+  first.unmount()
+  show([lead])
+  expect(panel('Orchestrator')).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
 })
 
 const newRole = () => userEvent.click(screen.getByRole('button', { name: 'New role' }))

@@ -270,14 +270,14 @@ test('a role is taught a skill or has it taken away in the panel, and one that l
   expect(coder).toHaveAttribute('aria-pressed', 'true')
   expect(coder).toHaveAccessibleName('Coder (no shell)')
   await userEvent.click(screen.getByRole('button', { name: 'Give Coder shell' }))
-  expect(onPatchRole).toHaveBeenLastCalledWith('r1', { tools: ['read_file', 'run_command'] })
+  expect(onPatchRole).toHaveBeenLastCalledWith('r1', { tools: ['read_file', 'run_command'] }, 't')
   await userEvent.click(coder)
-  expect(onPatchRole).toHaveBeenLastCalledWith('r1', { skills: [] })
+  expect(onPatchRole).toHaveBeenLastCalledWith('r1', { skills: [] }, 't')
   // the others are there when asked for: Writer can use it
   expect(screen.queryByRole('button', { name: 'Writer' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Teach it to others' }))
   await userEvent.click(known(/^Writer/))
-  expect(onPatchRole).toHaveBeenLastCalledWith('r2', { skills: ['tidy'] })
+  expect(onPatchRole).toHaveBeenLastCalledWith('r2', { skills: ['tidy'] }, 't')
   expect(screen.queryByRole('button', { name: 'Give Writer shell' })).toBeNull()
 })
 
@@ -327,7 +327,7 @@ test('a ready skill is read from GitHub and shown, then added and taught to its 
   await userEvent.click(teach)
   // from the commit it was read at, with the user's word on its scripts
   expect(a.onAddSkill).toHaveBeenCalledWith({ github: 'https://github.com/o/s@abc' }, false, 'sum', false)
-  expect(onPatchRole).toHaveBeenCalledWith('r1', { skills: ['tidy', 'test-driven-development'] })
+  expect(onPatchRole).toHaveBeenCalledWith('r1', { skills: ['tidy', 'test-driven-development'] }, 't')
 })
 
 test('a ready skill that cannot be read says why and adds nothing; without its role it is only added; Cancel puts it away', async () => {

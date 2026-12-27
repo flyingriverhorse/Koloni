@@ -6,6 +6,8 @@ import sqlite3
 import pytest
 from alembic import command
 
+from app.db.models import Role, now
+from app.db.session import make_engine, make_session_factory
 from tests.test_migration_0002 import _config
 
 EDITED = "As I like it."
@@ -62,3 +64,44 @@ def test_a_roles_number_goes_to_its_one_model_and_the_smaller_of_two_stays(tmp_p
         columns = {row[1] for row in conn.execute("PRAGMA table_info(providers)")}
         after = conn.execute("SELECT instructions FROM roles WHERE name = 'Planner'").fetchall()
     assert "windows" not in columns and after == said
+
+
+TIMES = {
+    "2026-11-01 10:00:00": "2026-11-01 10:00:00.000000",
+    "2026-11-01T10:00:00+00:00": "2026-11-01 10:00:00.000000",
+    "2026-11-01T12:30:00.5+02:00": "2026-11-01 10:30:00.500000",
+    "2026-11-01 10:00:00.123456": "2026-11-01 10:00:00.123456",  # (as the app writes it: as it was)
+    "yesterday": None,  # no time: that of the upgrade
+}
+
+
+def test_a_roles_time_in_another_form_is_kept_as_the_app_keeps_it_so_the_role_can_be_changed(
+    tmp_path,
+):
+    cfg = _config(db := tmp_path / "koloni.db")
+    command.upgrade(cfg, "0253")
+    with sqlite3.connect(db) as conn:
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(roles)")]
+        rest = ", ".join(one for one in columns if one not in ("id", "name", "updated_at"))
+        for said in TIMES:
+            conn.execute(
+                f"INSERT INTO roles (id, name, updated_at, {rest})"
+                f" SELECT ?, ?, ?, {rest} FROM roles LIMIT 1",
+                (said, said, said),
+            )
+    before = now()
+    command.upgrade(cfg, "head")
+    with sqlite3.connect(db) as conn:
+        kept = dict(conn.execute("SELECT id, updated_at FROM roles"))
+    for said, expected in TIMES.items():
+        assert kept[said] == expected or (expected is None and len(kept[said]) == 26)
+    engine = make_engine(db)
+    with make_session_factory(engine)() as session:
+        assert before <= session.get_one(Role, "yesterday").updated_at <= now()
+        for said in TIMES:
+            role = session.get_one(Role, said)
+            role.description = "Changed"
+            session.commit()
+            session.delete(role)
+            session.commit()
+    engine.dispose()

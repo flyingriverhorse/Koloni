@@ -307,9 +307,9 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** Start a server once and keep the tools it lists (osv: osv.dev asked first; inProject: its files from a project, as the
    * reading before told them, which the user said to start anyway); answers what that reading found. Throws ApiError. */
   readMcpServer(serverId: string, osv: boolean, inProject?: Record<string, string | null>): Promise<McpRead>
-  /** Say which MCP servers (their names) a role's agents may use. Throws ApiError. */
-  /** The Tools page's change of a role: whole lists, built on the role as it is drawn - refused where it was changed since. */
-  patchDrawnRole(roleId: string, change: RoleChange): Promise<void>
+  /** The Tools page's change of a role: whole lists, built on the role as drawn, whose `updated_at` is `seen` - refused where
+   *  it was changed since. Throws ApiError. */
+  patchDrawnRole(roleId: string, change: RoleChange, seen: string): Promise<void>
   /** KOLONİ's own tools the Tools page switches on or off for every agent (slice 61). */
   builtinTools: BuiltinTool[]
   loadBuiltinTools(): Promise<void>
@@ -1270,11 +1270,10 @@ export const useApp = create<AppStore>()((set, get) => {
       return read
     },
 
-    async patchDrawnRole(roleId, change) {
-      const drawn = get().roles.find(role => role.id === roleId)
+    async patchDrawnRole(roleId, change, seen) {
       // (Refused as changed since, the page shows the role as it is now: the user does it again over that.)
       await get()
-        .patchRole(roleId, change, drawn?.updated_at)
+        .patchRole(roleId, change, seen)
         .catch(async (err: unknown) => {
           await get().loadRoles()
           throw err

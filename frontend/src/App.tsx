@@ -744,7 +744,7 @@ export function App() {
       onSave={useApp.getState().saveMcpServer}
       onDelete={useApp.getState().deleteMcpServer}
       onRead={useApp.getState().readMcpServer}
-      onRoleServers={(id, mcp) => useApp.getState().patchDrawnRole(id, { mcp })}
+      onRoleServers={(id, mcp, seen) => useApp.getState().patchDrawnRole(id, { mcp }, seen)}
       builtin={builtinTools}
       onSwitchTool={useApp.getState().switchBuiltinTool}
       onAgents={() => show('agents')}

@@ -32,7 +32,7 @@ const server = (over: Partial<McpServer> = {}): McpServer => ({
   enabled: true,
   ...over,
 })
-const role = (id: string, name: string, mcp: string[] = []) => ({ id, name, mcp }) as Role
+const role = (id: string, name: string, mcp: string[] = []) => ({ id, name, mcp, updated_at: 't0' }) as Role
 const handlers = () => ({
   onAgents: vi.fn(),
   onAdd: vi.fn().mockResolvedValue(server({ id: 's2', name: 'new', tools: [], read_at: null })),
@@ -670,9 +670,9 @@ test('a mark is saved as it is chosen, and a role is given the server by its box
   expect(screen.getByLabelText('Orchestrator')).toBeChecked()
   expect(screen.getByLabelText('Coder')).not.toBeChecked()
   await userEvent.click(screen.getByLabelText('Coder'))
-  expect(h.onRoleServers).toHaveBeenCalledWith('r2', ['other', 'rea'])
+  expect(h.onRoleServers).toHaveBeenCalledWith('r2', ['other', 'rea'], 't0')
   await userEvent.click(screen.getByLabelText('Orchestrator'))
-  expect(h.onRoleServers).toHaveBeenLastCalledWith('r1', ['other'])
+  expect(h.onRoleServers).toHaveBeenLastCalledWith('r1', ['other'], 't0')
 })
 
 test('reading its tools says what that reading found', async () => {

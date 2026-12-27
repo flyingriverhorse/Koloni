@@ -1458,8 +1458,11 @@ test('the Tools page’s change of a role goes with the time of the role it was 
     if (init?.method === 'PATCH') return new Response(JSON.stringify({ detail: 'It was changed' }), { status: 409 })
     return new Response(JSON.stringify(String(url) === '/api/roles' ? [now] : []), { status: 200 })
   })
-  useApp.setState({ roles: [drawn] as never })
-  await expect(useApp.getState().patchDrawnRole('r1', { mcp: ['files'] })).rejects.toThrow('It was changed')
+  // (the store has a newer one already: the list was built on the one drawn)
+  useApp.setState({ roles: [now] as never })
+  await expect(useApp.getState().patchDrawnRole('r1', { mcp: ['files'] }, drawn.updated_at)).rejects.toThrow(
+    'It was changed',
+  )
   expect(asked[0]).toBe('PATCH /api/roles/r1?updated_at=2026-12-27T10%3A00%3A00.000001Z')
-  expect(useApp.getState().roles).toEqual([now])
+  expect(asked).toContain('GET /api/roles')
 })

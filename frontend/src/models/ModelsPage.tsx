@@ -581,7 +581,6 @@ export function ModelsPage(props: Props) {
         Fill tiers
       </h2>
       <FillTiers
-        providers={props.providers}
         onFillAll={onFillAll}
         onSaveFillAll={onSaveFillAll}
         onClose={saved => {

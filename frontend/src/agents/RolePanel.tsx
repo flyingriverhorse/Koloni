@@ -175,6 +175,8 @@ function RoleButtons({
       (after, before) => `Back to its default, saved.${toolsMoved(after, before)}`,
       now => onReset(role.id, now.updated_at),
       (before, after, now) => onPatch(role.id, backFrom(before, after, now), now.updated_at),
+      // (It may give tools: not over a role the user has not seen as it is now.)
+      () => false,
     )
   const remove = () => void onDelete(role.id).catch((err: Error) => saves.setError(err.message))
   return (

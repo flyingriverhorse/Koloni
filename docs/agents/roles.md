@@ -120,7 +120,8 @@ change and no other. Only the role's words have a **Save**.
 
 A role can be open in two windows. A change goes over the role as it is by then, so a permission you took away in one
 window does not come back with something you change in the other. Where both change the same thing, the first stays and
-the page says so. An Undo does nothing once the role was changed somewhere else.
+the page says so. An Undo or a **Reset to default** does nothing where the role was changed somewhere else first: look
+at it as it is now, and press **Reset to default** again if you still want it.
 
 | Tab | What it shows |
 |---|---|

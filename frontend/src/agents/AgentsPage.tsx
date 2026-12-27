@@ -448,14 +448,17 @@ function MakeRole({
 }
 
 /** What is open beside the cells: a role on one of its tabs, or a new one being made. */
-function useBeside(picked?: string) {
+function useBeside(roles: Role[], picked?: string) {
+  // (A draft of a role deleted since, in another window, opens nothing.)
+  const there = (id: string) => roles.some(role => role.id === id)
   // What was typed and not saved before the page was left: opened on that, unless a role was asked for.
-  const [left] = useState(() => (picked ? undefined : Object.keys(useRoleDrafts.getState().typed).at(-1)))
+  const [left] = useState(() => (picked ? undefined : Object.keys(useRoleDrafts.getState().typed).filter(there).at(-1)))
   const [selected, setSelected] = useState<string | null>(picked ?? left ?? null)
   const [tab, setTab] = useState<PanelTab>(left ? 'Instructions' : 'Overview')
   const [making, setMakingHere] = useState<Making | null>(() => {
     const drafts = useRoleDrafts.getState()
-    return !picked && drafts.making && hasDraft(drafts, drafts.making) ? drafts.making : null
+    const was = picked ? null : drafts.making
+    return was && hasDraft(drafts, was) && (was.start !== 'copy' || there(was.copyId)) ? was : null
   })
   const setMaking = (next: Making | null) => {
     setMakingHere(next)
@@ -476,7 +479,7 @@ export function AgentsPage(props: Props) {
   const [view, setView] = useState<View>('roles')
   const [days, setDays] = useState(30)
   const [historyOf, setHistoryOf] = useState('')
-  const { selected, setSelected, tab, setTab, making, setMaking } = useBeside(picked)
+  const { selected, setSelected, tab, setTab, making, setMaking } = useBeside(roles, picked)
   const typed = useRoleDrafts(s => s.typed)
   const [error, setError] = useState<string | null>(null)
   // What is open beside the cells. Opened, it takes the focus - in the page it comes after every cell -; closed, the
