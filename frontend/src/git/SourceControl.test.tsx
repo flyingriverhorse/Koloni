@@ -527,6 +527,30 @@ describe('sending and bringing', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('pushed')
   })
 
+  it.each(['Push to develop', 'Not now'])(
+    'does nothing by the second half of a double click on %s, whatever comes to stand under it',
+    async name => {
+      shown(state({ staged: [] }))
+      const post = vi
+        .spyOn(api, 'post')
+        .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
+        .mockResolvedValue({ said: 'sent', ask: null, ...where })
+      await box()
+      await press('Push 2 commits')
+      await answer(name)
+      const sent = post.mock.calls.length
+      fireEvent.click(screen.getByRole('button', { name: 'README.md' }), { detail: 2 })
+      fireEvent.click(tick('README.md'), { detail: 3 })
+      expect(full()).toBeNull()
+      await act(async () => {})
+      expect(post).toHaveBeenCalledTimes(sent)
+      expect(sent).toBe(name === 'Not now' ? 1 : 2)
+      // The next press is one of its own.
+      await press('README.md')
+      expect(full()).not.toBeNull()
+    },
+  )
+
   it('publishes only after asking, and keeps that yes for the next question', async () => {
     shown(state({ staged: [], upstream: null, ahead: null, behind: null }))
     const post = vi

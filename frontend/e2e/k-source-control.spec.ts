@@ -155,7 +155,7 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   expect(unasked.status()).toBe(403)
 
   // Changes, at the right end of the canvas's row, with how many files changed; by the keyboard, it opens the window.
-  const { opener, small, composer } = places(page)
+  const { opener, small, full, composer } = places(page)
   await expect(opener).toHaveAccessibleName('Changes: Source Control, 3 changed', READ)
   await expect(opener).toHaveAttribute('aria-pressed', 'false')
   await opener.focus()
@@ -225,8 +225,30 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await expect(push).toBeVisible(READ)
   await turned(page)
   await push.click()
-  await small.getByRole('alertdialog').getByRole('button', { name: 'Push to main' }).click()
+  // A double click on it: a file of the list comes to stand under the pointer, and is not opened; one push is sent.
+  const sent: string[] = []
+  page.on('request', one => {
+    if (one.url().endsWith('/git/push')) sent.push(one.postData() ?? '')
+  })
+  const yes = (await small.getByRole('alertdialog').getByRole('button', { name: 'Push to main' }).boundingBox())!
+  const [x, y] = [yes.x + yes.width / 2, yes.y + yes.height / 2]
+  const under = page.evaluate(
+    ([x, y]) =>
+      new Promise<string>(done =>
+        document.addEventListener(
+          'mousedown',
+          event => event.detail === 2 && done(document.elementFromPoint(x, y)?.closest('button')?.className ?? ''),
+          true,
+        ),
+      ),
+    [x, y],
+  )
+  await page.mouse.dblclick(x, y, { delay: 40 })
+  expect(await under).toBe('scm-name')
   await expect(push).toHaveCount(0, READ)
+  await expect(full).toHaveCount(0)
+  await expect(small).toBeVisible()
+  expect(sent).toHaveLength(1)
   expect(gitIn(origin)('rev-parse', 'main')).toBe(git('rev-parse', 'HEAD'))
 
   // Somebody else sends one: looked at again, right there, it is Pull - a plain step forward.
