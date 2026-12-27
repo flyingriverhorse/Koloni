@@ -1,6 +1,5 @@
 """The boxes of an approved plan's document (0.2.4): KOLONİ sets them by the request's list, on the
-lines it made of the plan's steps and on nothing else, and no agent is credited with it. Where the
-Orchestrator has no list, it is told to mark them itself, as before."""
+lines it made of the plan's steps and on nothing else, and no agent is credited with it."""
 
 import json
 import os
@@ -121,21 +120,20 @@ def test_a_swap_that_is_always_refused_leaves_nothing_behind(project_dir, monkey
 
 
 def test_who_marks_it_is_said_once():
-    for plan, design, lists_it, koloni_does in [
-        (PLAN, False, True, True),
-        (PLAN, False, False, False),
-        (PLAN, True, True, False),  # (a design's document stays the Orchestrator's)
-        ("Rename it.", False, True, False),  # (no steps, no list)
+    for plan, design, koloni_does in [
+        (PLAN, False, True),
+        (PLAN, True, False),  # (a design's document stays the Orchestrator's)
+        ("Rename it.", False, False),  # (no steps, no list)
     ]:
-        told = approved_work(plan, design, "/p/.koloni/plans/a.md", lists_it)
+        told = approved_work(plan, design, "/p/.koloni/plans/a.md")
         assert (MARKED in told, ITS_OWN in told) == (koloni_does, not koloni_does), plan
 
 
 @pytest.mark.parametrize("may_open", [True, False])
-def test_an_orchestrator_with_no_list_marks_the_document_itself(
+def test_koloni_marks_the_document_also_for_an_orchestrator_that_opens_no_agents(
     make_client, wait_run, project_dir, may_open
 ):
-    answers = [text(PLAN), *([update("u", row(1, "completed"))] if may_open else []), text("Done.")]
+    answers = [text(PLAN), update("u", row(1, "completed")), text("Done.")]
     client, model = make_client(answers)
     if not may_open:
         (lead,) = [one for one in client.get("/api/roles").json() if one["name"] == "Lead"]
@@ -147,10 +145,10 @@ def test_an_orchestrator_with_no_list_marks_the_document_itself(
     (told,) = [
         m["content"] for m in snap["messages"] if m["run_id"] == work and m["role"] == "user"
     ]
-    assert (MARKED in told, ITS_OWN in told) == (may_open, not may_open)
+    assert MARKED in told and ITS_OWN not in told
     offered = {one["function"]["name"] for one in model.tool_args[-1]}
-    assert ("update_plan" in offered) is may_open
-    assert bool(lists(snap, work)) is may_open and ("- [x] 1." in kept(project_dir)) is may_open
+    assert "update_plan" in offered and ("spawn_agent" in offered) is may_open
+    assert lists(snap, work) and "- [x] 1." in kept(project_dir)
 
 
 # --- while the work goes on -------------------------------------------------------------------

@@ -33,12 +33,15 @@ On the **Tools** page, tab **KOLONİ's tools**, press the picture **Use this com
 | Setting | What it does |
 |---|---|
 | **Use this computer** | Off: no agent is given any of these tools |
+| Each tool under it, such as **Look at a window** | Off: no agent is given that one. With **Look at a window** off no step brings back a picture, with **Read a window** off none brings back a reading, and with both off a step says only what was done |
 | **Where it works** | [Behind you, in front, or as the agent judges](#behind-or-in-front) |
 | **Light at the screen's edges** | Off: only the light goes. The bar with Stop always shows |
 
 ![The list under the picture Use this computer: its switch, its tools, Where it works at Its choice, and Light at the screen's edges](../images/tools-computer.png)
 
 *Use this computer, on Windows.*
+
+**Open a program** also goes with [**Run commands**](built-in.md#the-switches): a program is opened as a command is.
 
 To take the tools from one role alone, untick them on its **Tools** tab (**Agents** page), group **Computer**. The
 built-in roles that have the browser have them too, and so has any role of yours that had the browser when you updated to

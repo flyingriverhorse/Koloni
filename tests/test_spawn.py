@@ -13,7 +13,7 @@ import pytest
 from app.agent.rooms_mixin import KEEPS
 from app.checked.ledger import NO_CHANGE
 from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
-from app.teams.roles import BUILTIN_ROLES, effective_tools
+from app.teams.roles import BUILTIN_ROLES, COMPUTER, effective_tools
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
@@ -339,7 +339,8 @@ def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
         *NOTEBOOK,
         *MEMORY,
     ]
-    assert coder["tools"] == effective_tools(BUILTIN_ROLES["Coder"].tools, None)
+    here = [tool for tool in BUILTIN_ROLES["Coder"].tools if tool not in COMPUTER]
+    assert coder["tools"] == effective_tools(here, None)  # (no computer in the tests)
     assert {"write_file", "run_command"} <= set(coder["tools"])
     assert (coder["depth"], coder["parent_agent_id"]) == (2, planner["id"])
     assert "Your task comes from the Planner" in model.calls[2][0]["content"]

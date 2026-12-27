@@ -479,12 +479,13 @@ APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 APPROVED_DESIGN = f"{PLAN_GO}\n\nThe approved design:\n"
 
 
-def approved_work(plan: str, design: bool, document: str | None, lists: bool = True) -> str:
+def approved_work(plan: str, design: bool, document: str | None) -> str:
     """The message an approved plan's work starts with; `document`: the full path KOLONİ wrote it
-    to; `lists`: whether the Orchestrator has update_plan (`AgentRunner.lists_steps`). In the
-    message, not the instructions: a later answer on the same work reads it too."""
+    to. In the message, not the instructions: a later answer on the same work reads it too.
+    shortcut: an agy too old for KOLONİ's tools (`collaborates`) has no update_plan, and nobody
+    marks there; ask its client if that is missed."""
     told = f"KOLONİ wrote it to {document} - the document of this work. "
-    told += _MARKED if lists and not design and approved_steps(plan) else _MARK
+    told += _MARKED if not design and approved_steps(plan) else _MARK
     told += f" {_BY_DESIGN}" if design else ""
     head = APPROVED_DESIGN if design else APPROVED
     return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
@@ -691,6 +692,15 @@ LANGUAGE_PROMPT = (
     "tool's result or an earlier turn, and never one guessed from a name, a folder's path or a "
     "time zone: an English message gets an English answer."
 )
+
+# ...and at the end of KOLONİ's own English note that follows the user's message (`_plans_told`).
+# Told only by the words above, haiku ended 17 of 36 small Turkish jobs in English (a Session,
+# 27 Dec 2026); with this, 11 of 42. This note put before the user's words made it worse (9 of 12).
+# shortcut: only where that note stands, a CLI's plan was read; its own note if API models drift too
+NOT_THIS_NOTES = (
+    "This note is KOLONİ's, not the user's: write everything, your last words too, in {language}."
+)
+AS_THESE = "the language of these words of theirs: {words}"
 
 # Before the list of the models for sub-agents (`team.describe`). The order - quality, plan, speed -
 # is the user's own (25 Dec 2026). What is left of the plans goes after the user's message

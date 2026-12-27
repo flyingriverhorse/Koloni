@@ -16,7 +16,7 @@ import { useComputerAccess } from './useComputerAccess'
 /** Its name as a role's tile says it. */
 const tileOf = (name: string) => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name
 
-/** What each of KOLONİ's own switchable tools does; one the server lists that is not here shows by its name. */
+/** What a tool with no role's tile does, and those whose switch does more than the tile's line says; one the server lists that is in neither shows by its name. */
 const BUILT_IN: Record<string, { label: string; line: string }> = {
   web_search: { label: tileOf('web_search'), line: 'Looks things up on the web: a few results with their addresses' },
   http_request: {
@@ -34,6 +34,10 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
   diagram_image: {
     label: tileOf('diagram_image'),
     line: 'Draws a draw.io diagram of the project as a PNG or SVG picture beside it',
+  },
+  spawn_agent: {
+    label: tileOf('spawn_agent'),
+    line: 'Hands work on; off, the Orchestrator works alone and takes no agent’s work in. Its git and steps stay',
   },
   computer: {
     label: 'Use this computer',
@@ -144,8 +148,8 @@ interface Props {
 }
 
 /**
- * KOLONİ's own tools: six scenes of what agents do with them, as tabs over the list of the one open. The few tools
- * that can be taken from every agent, whatever its role lists, have their switch at their own row.
+ * KOLONİ's own tools: six scenes of what agents do with them, as tabs over the list of the one open. Each has a switch
+ * at its row, which takes it from every agent, whatever its role lists.
  */
 export function BuiltIn({ tools, onSwitch, wanted, onAgents }: Props) {
   const [error, setError] = useState<string | null>(null)
@@ -159,9 +163,7 @@ export function BuiltIn({ tools, onSwitch, wanted, onAgents }: Props) {
     more: scene.id === 'computer' ? tools.filter(({ name }) => name === COMPUTER || name === LIGHT) : [],
   }))
   const access = useComputerAccess(here.includes('Computer'))
-  // (Without Web requests no page is read for a question either.)
-  const none = switchedOff(tools)
-  const off = none.includes('http_request') ? [...none, 'read_page'] : none
+  const off = switchedOff(tools)
   const others = tools.filter(tool => !placed(tool.name)).map(tool => itemOf(tool.name))
   const found = wanted
     ? sceneWith(
@@ -182,8 +184,8 @@ export function BuiltIn({ tools, onSwitch, wanted, onAgents }: Props) {
     <ToolRow
       key={item.name}
       item={item}
-      on={tools.find(tool => tool.name === item.name)?.on}
-      off={off.includes(item.name)}
+      on={!off.includes(item.name)}
+      heldBy={tools.find(tool => tool.name === item.name)?.held_by}
       found={!!wanted && has(item, wanted)}
       onSwitch={on => {
         setError(null)
@@ -307,40 +309,31 @@ function SceneTab({
   )
 }
 
-/** A tool: its name and line, and its switch where it can be taken from every agent (`on` is known), else who gives it. */
+/** A tool: its name and line, and the switch that takes it from every agent - which waits while another keeps it off. */
 function ToolRow({
   item,
   on,
-  off,
+  heldBy,
   found,
   onSwitch,
 }: {
   item: Item
-  on: boolean | undefined
-  off: boolean
+  on: boolean
+  /** The other switch that keeps it off. */
+  heldBy?: string | null
   found: boolean
   onSwitch: (on: boolean) => void
 }) {
   const id = `builtin-${item.name}`
-  const name = found ? <mark>{item.label}</mark> : item.label
-  if (on === undefined)
-    return (
-      <div className="tool-switch">
-        <div>
-          <b>{name}</b> <span className="muted">{off ? 'switched off' : item.line}</span>
-        </div>
-        {/* (Show you a file is every agent's, whatever its role: app/teams/roles.py.) */}
-        <span className="muted tool-by">{item.name === 'show' ? 'every agent' : 'set by role'}</span>
-      </div>
-    )
+  const line = heldBy ? `off with ${BUILT_IN[heldBy]?.label ?? tileOf(heldBy)}` : item.line
   return (
     <div className="tool-switch">
       <div>
         <label htmlFor={id}>
-          <b>{name}</b>
+          <b>{found ? <mark>{item.label}</mark> : item.label}</b>
         </label>{' '}
         <span id={`${id}-line`} className="muted">
-          {item.line}
+          {line}
         </span>
       </div>
       <input
@@ -349,9 +342,10 @@ function ToolRow({
         role="switch"
         className="switch"
         aria-label={item.label}
-        aria-describedby={item.line ? `${id}-line` : undefined}
+        aria-describedby={line ? `${id}-line` : undefined}
         checked={on}
-        onChange={() => onSwitch(!on)}
+        aria-disabled={!!heldBy} // (not `disabled`: the keyboard still reaches it, and why is read out)
+        onChange={() => !heldBy && onSwitch(!on)}
       />
     </div>
   )

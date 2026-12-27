@@ -10,7 +10,7 @@ from alembic.migration import MigrationContext
 from app.db.models import Base, in_the_models
 from app.db.session import make_engine
 from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
-from app.teams.roles import ALL_TOOLS
+from app.teams.roles import ALL_TOOLS, COMPUTER
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_migration_0002 import _config
@@ -46,8 +46,10 @@ def test_a_plain_turn_has_one_lead_agent_that_owns_its_records(make_client, wait
     assert (agent["role_name"], agent["status"], agent["depth"]) == ("Lead", "completed", 0)
     assert agent["parent_agent_id"] is None and agent["task"] is None
     # (all but notify: the project has no desktop notifications on; nor learn and lookup, tiles
-    # offered only to a role that uses a knowledge here - k-uzman-kutucuk)
-    assert agent["tools"] == [t for t in ALL_TOOLS if t not in ("notify", "learn", "lookup")]
+    # offered only to a role that uses a knowledge here - k-uzman-kutucuk; nor the computer's,
+    # which the tests have none of)
+    without = {"notify", "learn", "lookup", *COMPUTER}
+    assert agent["tools"] == [t for t in ALL_TOOLS if t not in without]
     assert (agent["input_tokens"], agent["output_tokens"]) == (30, 9)
     assert agent["started_at"] and agent["ended_at"] and agent["run_id"] == run_id
 
@@ -115,6 +117,15 @@ def test_a_tool_the_role_lacks_is_neither_offered_nor_run(make_client, wait_run,
         "read_file",
         "search",
         "show",
+        # (the Orchestrator's own, that open no agent)
+        "stop_agent",
+        "agents_at_work",
+        "update_plan",
+        "agree_first",
+        "ask_advisor",
+        "note_decision",
+        "suggest_preference",
+        "note_model",
         "recall_output",
     ]
     assert snap["agents"][0]["tools"] == ["list_dir", "read_file", "search"]

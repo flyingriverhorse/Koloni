@@ -586,9 +586,13 @@ def who_line(
     return f"- {title_of(name)} ({title_of(role)} role): " + (f"{can}. {facts}" if can else facts)
 
 
-def discuss_schema(agents=()) -> dict:
-    """The discuss tool; with other agents in the turn, their `who_line`s are listed."""
+def discuss_schema(agents=(), opens: bool = True) -> dict:
+    """The discuss tool; with other agents in the turn, their `who_line`s are listed. Not `opens`:
+    no role may be named."""
     listed = "\n".join(agents)
+    whom = _DISCUSS_INPUTS["with"]
+    if not opens:
+        whom = {**whom, "description": whom["description"].partition(", or a role")[0] + "."}
     return _fn(
         "discuss",
         "Open a discussion: you and the agents you name talk about one topic in a shared place, in "
@@ -598,12 +602,12 @@ def discuss_schema(agents=()) -> dict:
         "or when the user ends it; you get back everything that was said. Use it when a decision is"
         " better made with other views - how to fix something, which of two designs - before you "
         "hand out the work." + (f"\nAgents of this turn now:\n{listed}" if listed else ""),
-        _DISCUSS_INPUTS,
+        {**_DISCUSS_INPUTS, "with": whom},
         ["topic", "with"],
     )
 
 
-_DISCUSS_INPUTS = {
+_DISCUSS_INPUTS: dict[str, dict] = {
     "topic": {
         "type": "string",
         "description": "What to talk about, with everything "

@@ -257,7 +257,8 @@ def test_read_page_switches_off_with_web_requests(client):
     with factory() as session:
         assert "read_page" not in tools_off(session)
     shown = client.put("/api/builtin-tools/http_request", json={"on": False})
-    assert shown.status_code == 200 and "read_page" not in {t["name"] for t in shown.json()}
+    page = {"name": "read_page", "on": False, "held_by": "http_request"}
+    assert shown.status_code == 200 and page in shown.json()
     with factory() as session:
         assert {"http_request", "read_page"} <= tools_off(session)
 
