@@ -713,7 +713,7 @@ const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
 function clearSent(key: string, sent: string) {
   const { drafts, setDraft } = useApp.getState()
   const left = drafts[key] ?? ''
-  if (left === sent || left.startsWith(`${sent}\n`)) setDraft(key, left.slice(sent.length + 1), true)
+  if (left.startsWith(sent)) setDraft(key, left.slice(sent.length).replace(/^\n/, ''), true)
 }
 
 /** Where the words of a message that did not go are now: the box they were written in, else - written before the first
