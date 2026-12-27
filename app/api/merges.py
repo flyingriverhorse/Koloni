@@ -3,6 +3,8 @@ user's approve and reject. Taking changes in is the user's to decide, on the app
 request that does not say where it is from is not taken for the user. (0.2.0: no side choice, no
 Take in of some files, no resolve, no commit step - a card is Take in all or Discard.)"""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,7 @@ from app.agent import as_shown, not_as_seen
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Compare, Merge, Run
 from app.shapes.schemas import MergeChoices, MergeOut
+from app.shapes.schemas_git import DiscardAllIn, DiscardedAllOut
 from app.shapes.serialize import merge_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
@@ -18,6 +21,8 @@ from app.shapes.serialize import merge_out
 router = APIRouter(
     prefix="/api/merges", tags=["merges"], dependencies=[Depends(require_own_origin)]
 )
+
+log = logging.getLogger(__name__)
 
 DECISION_TIMEOUT = 5.0
 NOT_AS_SEEN = "{files} changed since you looked: nothing was taken in. Check the card again"
@@ -67,11 +72,13 @@ async def _decide(
     request: Request,
     session: Session,
     body: MergeChoices | None = None,
+    unseen: bool = False,
 ) -> dict:
     """Pass the user's decision on a Take in card on - a kept card's, carried out here. 409 for a
     file that is not as the card showed it (nothing is taken in and it is shown again), and where
     the card is no longer waiting for a decision. Where the card was a comparison's side, 409:
-    choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409."""
+    choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409.
+    `unseen`: Discard all's (`_waiting_decided`)."""
     merge = _to_decide(session, merge_id, decision)
     card = {one["path"]: one for one in merge.files}
     # What the card the user said yes to showed; of a Take in that shows no files, what
@@ -103,7 +110,7 @@ async def _decide(
     if merge.status != "interrupted":
         raise HTTPException(409, "these changes are no longer waiting for a decision")
     as_seen()
-    said = {"keep_branch": body.keep_branch, "way": body.way} if body else None
+    said = {"keep_branch": body.keep_branch, "way": body.way} if body else {"unseen": unseen}
     await _decide_kept(merge, decision, request, session, said)
     as_seen(after=True)
     return merge_out(merge)
@@ -151,3 +158,31 @@ async def look(merge_id: str, request: Request, session: Session = Depends(get_s
 async def reject(merge_id: str, request: Request, session: Session = Depends(get_session)):
     """Throw the card's changes away."""
     return await _decide(merge_id, "reject", request, session)
+
+
+@router.post("/discard-all", response_model=DiscardedAllOut)
+async def discard_all(
+    body: DiscardAllIn, request: Request, session: Session = Depends(get_session)
+):
+    """Discard the kept copies the user was asked about (Settings › Your data), one after another,
+    each as its own Discard does. One that is at work, whose chat is, that holds what its card does
+    not show (each time: the user has not seen the card), or is refused, stays with why; the others
+    go on. One that is no kept copy any more is passed over."""
+    discarded, left = 0, []
+    for merge_id in dict.fromkeys(body.merge_ids):
+        session.rollback()  # (each is read as it is now)
+        merge = session.get(Merge, merge_id)
+        if merge is None or merge.status != "interrupted" or not merge.kept_in:
+            continue
+        try:
+            if (why := request.app.state.runner.not_now(merge_id)) is None:
+                await _decide(merge_id, "reject", request, session, unseen=True)
+                discarded += 1
+        except HTTPException as exc:
+            why = str(exc.detail)  # pyrefly: ignore[unnecessary-type-conversion]
+        except Exception:
+            log.exception("kept copy %s was not discarded", merge_id)
+            why = "it could not be discarded: KOLONİ's log says why"
+        if why is not None:
+            left.append({"merge_id": merge_id, "why": why})
+    return {"discarded": discarded, "left": left}

@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { Message } from '../api/types'
 import { type Listening, listen } from './listen'
 import { tabReads } from './reader'
-import { cannotRead, readAnswer, ready, stopReading, useVoice } from './voice'
+import { cannotRead, noSample, readAnswer, readSample, ready, stopReading, useVoice } from './voice'
 
 /** Opens the window that downloads the speech models. */
 export const askForModels = () => useVoice.setState({ asks: true })
@@ -85,6 +85,22 @@ export function ReadFailed() {
         <X size={12} />
       </button>
     </div>
+  )
+}
+
+/** Settings › Voice: hear the voice as it is set - or what it needs first. */
+export function VoiceListen() {
+  const canRead = useVoice(s => ready(s, 'reading'))
+  useEffect(() => noSample, [])
+  return (
+    <>
+      <button type="button" className="btn btn-small" disabled={!canRead} onClick={readSample}>
+        <SpeakerHigh size={13} />
+        Listen
+      </button>
+      {!canRead && <span className="muted">To hear the voice, download “Reads aloud” above.</span>}
+      <ReadFailed />
+    </>
   )
 }
 

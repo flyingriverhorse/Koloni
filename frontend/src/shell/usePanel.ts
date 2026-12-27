@@ -8,7 +8,7 @@ const GAP = 8
  * A panel that opens from a button: of the row under the message box (the
  * conversation's model, the sub-agents' settings, what runs without asking), or elsewhere
  * (Help in the top bar, the canvas's legend). They all open the same way. From the row, the
- * panel stands over it (and over More, for a button in it); from a button elsewhere, over it
+ * panel stands over it; from a button elsewhere, over it
  * or - in the top half of the window - under it. It stays inside the window - as wide and as
  * tall as the window leaves it, and what does not fit scrolls in it - and takes the focus. Esc
  * and a click anywhere else close it, and so does its own button; the focus then goes back
@@ -39,8 +39,7 @@ export function usePanel<P extends HTMLElement = HTMLDivElement>(mayClose?: () =
     const shown = panel.current
     if (!open || !shown) return
     const put = () => {
-      // Over the whole row, from its left end: the same place whichever button opened it - and
-      // over More, for a button in it, so that the button stays in sight.
+      // Over the whole row, from its left end: the same place whichever button opened it.
       const row = (button.current?.closest('.composer-row') ?? button.current)?.getBoundingClientRect()
       if (!row) return
       // A button high on the page, not the message box's (the top bar's, the canvas's), opens it under itself, inside the window's right edge.
@@ -53,20 +52,19 @@ export function usePanel<P extends HTMLElement = HTMLDivElement>(mayClose?: () =
         shown.style.maxHeight = `${Math.max(0, window.innerHeight - row.bottom - 2 * GAP)}px`
         return
       }
-      const top = button.current?.closest('.composer-more-panel')?.getBoundingClientRect().top ?? row.top
       // (A button at the right - the canvas's, bottom right - keeps the panel inside the window too.)
       const left = Math.max(GAP, Math.min(row.left, window.innerWidth - shown.offsetWidth - GAP))
       shown.style.left = `${left}px`
       shown.style.top = ''
-      shown.style.bottom = `${window.innerHeight - top + GAP}px`
+      shown.style.bottom = `${window.innerHeight - row.top + GAP}px`
       shown.style.maxWidth = `${Math.max(0, window.innerWidth - left - GAP)}px`
-      shown.style.maxHeight = `${Math.max(0, top - 2 * GAP)}px`
+      shown.style.maxHeight = `${Math.max(0, row.top - 2 * GAP)}px`
     }
     put()
     shown.focus({ preventScroll: true })
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      // A panel open inside this one (Compare's, under More) is the one Esc closes: one Esc, one panel.
+      // A panel open inside this one is the one Esc closes: one Esc, one panel.
       if (shown.querySelector('.allow-list-panel')) return
       event.stopPropagation()
       if (asked.current?.() !== false) close()

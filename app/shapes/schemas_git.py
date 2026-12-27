@@ -1,9 +1,10 @@
-"""Source Control's requests and answers (`app.api.git`)."""
+"""Source Control's requests and answers (`app.api.git`), and Discard all's, of the kept copies
+(`app.api.merges`)."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 # One path of the project, as git names it; what it may be is the engine's to say (`git._rel`).
 GitPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
@@ -221,3 +222,24 @@ class GitCommitRowOut(BaseModel):
     author: str
     refs: list[str]
     subject: str
+
+
+class DiscardAllIn(BaseModel):
+    """The kept copies the user was asked about, by their cards: no other is discarded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    merge_ids: list[str] = Field(min_length=1, max_length=100_000)
+
+
+class NotDiscardedOut(BaseModel):
+    merge_id: str
+    why: str
+
+
+class DiscardedAllOut(BaseModel):
+    """How many kept copies are gone, and each that stays with why. One that was decided meanwhile
+    is neither."""
+
+    discarded: int
+    left: list[NotDiscardedOut]

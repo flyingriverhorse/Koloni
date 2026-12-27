@@ -15,7 +15,8 @@ What needs your hands after an update, and what an update changes in your data. 
 
 **If you may want to go back**, keep a copy of your own<a id="a-copy-of-your-own"></a>: after the upgrade, copy the newest file
 that is not a `daily-…` one from `runtime/data/backups/` to another place. KOLONİ keeps the last five there, the update
-script's among them, and the last three `daily-…` ones, so an old one is deleted in time.
+script's among them, and the last three `daily-…` ones, so an old one is deleted in time. **Delete old backups** in
+Settings deletes all but the newest at once, the ones from before the upgrade too.
 
 To copy `runtime/data/koloni.db` itself, **stop KOLONİ first**. If `koloni.db-wal` and `koloni.db-shm` lie beside it, copy
 them with it: `koloni.db-wal` holds what is not yet in the database file. Put the three back together.
@@ -154,7 +155,8 @@ in an order, say so in your message, or keep it as a preference or in the projec
 **Write down which projects run their commands in Docker.** Afterwards no page of KOLONİ says which they were; only the
 copy of the database made before the upgrade still holds it. It is in `runtime/data/backups/`, named by the state your
 older version left: `koloni-0226-….db` from 0.2.0, a lower number from before. In 0.2.0 such a
-project has a `docker` tag beside the folder button. [What changes for them](#no-docker).
+project has a `docker` tag beside the folder button. Do not press **Delete old backups** in Settings before you have
+written them down: it deletes that copy too. [What changes for them](#no-docker).
 
 **Keep a copy of the database.** Going back without it does not bring back your recipes, teams and leads, which projects
 used Docker, or which chats were at Auto-edit files.

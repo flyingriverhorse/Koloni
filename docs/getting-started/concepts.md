@@ -43,7 +43,7 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Background agent**
 : A sub-agent that works on after the answer that opened it ended. Its report wakes a new answer. **Stop** on it, or
-  **Stop everything**, ends it; **Stop** on the answer does not. **A background agent runs at most (hours)** (Settings ›
+  **Stop everything**, ends it; **Stop** on the answer does not. **A background agent runs at most** (Settings ›
   Limits and money) bounds it. See
   [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 

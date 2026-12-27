@@ -42,6 +42,7 @@ from app.agent.take_in_texts import (
     HELD_CARD,
     HELD_THEIRS,
     KEPT_TITLE,
+    LOOK_FIRST,
     MARKED,
     MERGED,
     MERGED_NOTHING,
@@ -755,7 +756,9 @@ class TakeInMixin(TakeInWaysMixin):
             # (Deleted only at the tip merged, in one step - `drop_branch`'s `at` - and only with
             # its worktree gone; else left to git.)
             record = {"branch": copy.branch or "", "tip": look["tip"], "shown": look["tip"]}
-            self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
+            await self._kept_branch_gone(
+                ctx, copy.project, held, record, "kept" if holds else "merged"
+            )
         if not holds and copies.shut_in(copy.root):
             self._worktree_stays(merge_id, copy.root)
         how = "merged" if here else "sent"
@@ -882,7 +885,9 @@ class TakeInMixin(TakeInWaysMixin):
         next Discard deletes what it shows. None: Discard goes on as any kept card's. `kept`: the
         copy as `_decide_kept` found it on record (its project, name, tree, paths, part, branch).
         False too where its folder cannot be read: such a copy is only to discard. take_in's
-        discard, of any card: `_left_waiting`."""
+        discard, of any card: `_left_waiting`. `said["unseen"]`: Discard all, whose user has not
+        seen the card: what the card does not show is never deleted, however often it is pressed
+        (LOOK_FIRST), and the card is left as it was."""
         root, name, tree, recorded, part, record = kept
         runtime = self.settings.runtime_root
         if decision != "approve" and said.get("take_in"):
@@ -893,7 +898,7 @@ class TakeInMixin(TakeInWaysMixin):
             copy = _as_branch(copies.kept(root, runtime, name, tree, recorded, part), record)
         except (OSError, ValueError):  # (its folder unread: the branch is still compared)
             if decision != "approve":
-                await self._discard_unread(ctx, merge_id, root, record)
+                await self._discard_unread(ctx, merge_id, root, record, bool(said.get("unseen")))
                 return None
             held = tree or copies.place(runtime, name) / copies.TREE
             if (copy := waiting.from_ref(root, held, record)) is None:  # (C18: from its branch)
@@ -902,10 +907,10 @@ class TakeInMixin(TakeInWaysMixin):
             if not (said.get("click") or said.get("take_in")):
                 return False
             return await self._merge_waiting(ctx, merge_id, copy, said)
-        return await self._discard_waiting(ctx, merge_id, copy)
+        return await self._discard_waiting(ctx, merge_id, copy, bool(said.get("unseen")))
 
     async def _discard_unread(
-        self: "AgentRunner", ctx: Ctx, merge_id: str, root: Path, record: dict
+        self: "AgentRunner", ctx: Ctx, merge_id: str, root: Path, record: dict, unseen: bool
     ) -> None:
         """Discard of a waiting branch whose worktree cannot be read (gone): what it held is
         not to be looked at, but its branch is - not where git does not say where it is, nor
@@ -917,6 +922,8 @@ class TakeInMixin(TakeInWaysMixin):
         tip, known = await asyncio.to_thread(_tip_known, root, branch)
         if not known:
             raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
+        if unseen and tip not in (None, record["tip"]):
+            raise git.Refused(LOOK_FIRST)
         with self._factory() as session:
             state = dict(session.get_one(Merge, merge_id).branch or {})
         if tip is not None and tip == record["tip"] and self._back_at_tip(merge_id, state):
@@ -929,7 +936,7 @@ class TakeInMixin(TakeInWaysMixin):
         raise git.Refused(why)
 
     async def _discard_waiting(
-        self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy
+        self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy, unseen: bool
     ) -> bool | None:
         """Discard of a waiting branch: deleted only as its card shows it. Where its
         tip moved since (read from the ref, whatever branch the project is on), or its worktree
@@ -947,6 +954,8 @@ class TakeInMixin(TakeInWaysMixin):
         holds = await asyncio.to_thread(_unsaved_names, copy.root)  # (by name: never a count)
         if not known or holds == ["?"]:  # ("cannot look" never matches "looked, the same")
             raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
+        if unseen and (holds or tip not in (None, state.get("tip"))):
+            raise git.Refused(LOOK_FIRST)
         if tip is not None and tip == state.get("tip"):
             self._back_at_tip(merge_id, state)
         seen = (

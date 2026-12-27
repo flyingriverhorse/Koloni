@@ -3,7 +3,7 @@
 // after its name, to change before sending; with a role it is that role's chip. Both themes read
 // at 4.5; the command is deleted again, so no other spec's menu holds it.
 import { type APIRequestContext, expect, test, type Locator } from './fixtures'
-import { contrasts, OWN, openFreshConversation, shot, appSettings } from './helpers'
+import { contrasts, OWN, openFreshConversation, rarelyNeeded, shot, appSettings } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -24,9 +24,9 @@ for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme: added in the settings, used from the / menu`, async ({ page }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
-    // (How agents work › More since 0.1.10; every project’s since 0.1.11, shown where the chat has a folder)
+    // (How agents work, rarely needed: shown where the chat has a folder)
     const settings = await appSettings(page, 'How agents work')
-    await settings.getByRole('button', { name: /^More ·/ }).click()
+    await rarelyNeeded(settings)
     await settings.getByLabel('Name').fill(`test-yaz-${theme}`)
     await settings.getByLabel('What it does').fill('Write tests for it')
     await settings.getByLabel('Text it puts in the box').fill('Write tests for {args}')
@@ -34,7 +34,7 @@ for (const theme of ['light', 'dark'] as const)
     await settings.getByRole('button', { name: 'Add command' }).click()
     const row = settings.getByRole('listitem').filter({ hasText: `/test-yaz-${theme}` })
     await expect(row).toContainText('this project · to Tester')
-    await reads(page.locator('.settings-panel:not([hidden]) .role-editor'))
+    await reads(settings)
     if (process.env.KOLONI_SHOTS) await shot(page, `53-settings-${theme}`)
     await page.getByRole('button', { name: 'Close settings' }).click()
 
@@ -54,7 +54,7 @@ for (const theme of ['light', 'dark'] as const)
     await box.fill('')
 
     await appSettings(page, 'How agents work')
-    await settings.getByRole('button', { name: /^More ·/ }).click()
+    await rarelyNeeded(settings)
     await settings.getByRole('button', { name: `Delete /test-yaz-${theme}` }).click()
     await expect(row).toHaveCount(0)
   })

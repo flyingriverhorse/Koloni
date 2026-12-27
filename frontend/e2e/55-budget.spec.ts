@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { OWN, openFreshConversation, appSettings, rail, shot } from './helpers'
+import { OWN, openFreshConversation, appSettings, rail, settingsSaved, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -40,7 +40,7 @@ test('a monthly budget: set in Settings, a jar on Usage, beside the plans from 8
 
   const settings = await appSettings(page, 'Limits and money')
   await settings.getByLabel('Monthly budget').fill((spent / 0.85).toFixed(6))
-  await settings.getByRole('button', { name: 'Save' }).click()
+  await settingsSaved(page)
   const pill = page
     .getByRole('banner')
     .getByRole('button', { name: /^Left on your plans: .*Budget \d+% (left|over) this month$/ })

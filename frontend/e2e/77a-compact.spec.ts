@@ -1,5 +1,15 @@
 import { expect, test, type APIRequestContext } from './fixtures'
-import { appSettings, OWN, openAgentFold, openFreshConversation, rail, say, shot } from './helpers'
+import {
+  appSettings,
+  OWN,
+  openAgentFold,
+  openFreshConversation,
+  rail,
+  rarelyNeeded,
+  say,
+  settingsSaved,
+  shot,
+} from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -28,18 +38,17 @@ for (const theme of ['light', 'dark'] as const) {
     ).toBe(true)
     await openFreshConversation(page)
 
-    // The threshold: one setting of every project, in Settings › How agents work (under More since 0.1.11), with what
-    // it does not apply to behind ⓘ.
+    // The threshold: one setting of every project, in Settings › How agents work (rarely needed), with what it does not
+    // apply to behind ⓘ.
     const settings = await appSettings(page, 'How agents work')
-    await settings.getByRole('button', { name: /^More ·/ }).click()
-    const field = settings.getByLabel('Summarise a long context at (%)')
+    await rarelyNeeded(settings)
+    const field = settings.getByRole('textbox', { name: 'Summarise a long context at' })
     await expect(field).toHaveValue('75')
     await expect(field).toHaveAccessibleDescription(
       /passes this much of its model’s window, the older part is summarised before its next step\.$/,
     )
     await field.fill('90')
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings.getByRole('status').last()).toHaveText('Saved')
+    await settingsSaved(page)
     expect(await (await request.get('/api/compaction')).json()).toEqual({ compact_at: 90 })
     await shot(page, `77a-compact-setting-${theme}`)
     await page.getByRole('button', { name: 'Close settings' }).click()
