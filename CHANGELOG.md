@@ -89,6 +89,7 @@ How to write an entry (every release looks the same):
 - **Agents**: an agent's line in the chat shows its model, its level and the reason: "Codex · gpt-6.3-astra · High: a hard bug, and Codex has 93% of its week left" ([docs](docs/models/tiers.md#how-the-orchestrator-chooses)).
 - **Agents**: what is left of each plan reaches the Orchestrator with each message, with the share from which you want lower tiers, so it can spare a plan that runs low. It is also told of the credits an account goes on with once its plan is used up. Its list of models says which are on a plan, paid per token or on this computer ([docs](docs/models/tiers.md#how-the-orchestrator-chooses)).
 - **API**: a model row sent to `PATCH /api/providers/{id}` without `note` keeps the note it has; `null` clears it. Before, leaving it out cleared it.
+- **Chat**: **New chat** is under the message box, beside **New topic**. It opens a new chat in this chat's folder; what you have half written stays in the old one's box. **More** is gone from there: start **Candidates** and **Evolve** with `/candidates` and `/evolve`, or in your own words ([docs](docs/use/chat-and-canvas.md#writing-a-message)).
 
 ### Fixed
 
@@ -194,6 +195,8 @@ How to write an entry (every release looks the same):
 - **Chats**: a chat you just looked at leaves the comb as you go back to Chats. It stood there as "Done, not seen" for up to five seconds more.
 - **CLIs**: what Codex says between its steps stands in the chat where it said it, as Claude Code's does, run **Native** or as a session. Before, KOLONİ threw it away and you saw only its last words. An agent's report is still its answer alone ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
 - **CLIs**: a Reviewer, a Tester or another role that may not write files can run the project's tests on Codex **Native**. Its commands now have a temp folder of their own; the project stays read-only. Before, every test that made a temporary folder failed there, and the Orchestrator told you the tests do not pass ([docs](docs/agents/roles.md#what-a-role-may-do)).
+- **Tools**: an agent's browser that opens a page which at once goes on to another gives the agent the address it came to. Now and then it gave an error, "Inspected target navigated or closed".
+- **Work**: one waiting chat that KOLONİ cannot read no longer holds back the others. After 30 seconds without an answer the next chats are read, and that one is tried again. Before, three such chats kept the cards of all the others away.
 
 ### Security
 

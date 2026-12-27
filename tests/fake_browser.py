@@ -53,12 +53,10 @@ def fetch(url: str) -> str:
         return answer.read().decode("utf-8", errors="replace")
 
 
-def told(name: str, page: str) -> str | None:
+def told(name: str, page: str) -> str | list[str] | None:
     """What the page says of itself; None for a name that asks anything else."""
-    if name == "url":
-        return state["url"]
-    if name == "title":
-        return title_of(page)
+    if name == "where":
+        return [state["url"], title_of(page)]
     if name == "text":
         return text_of(page)
     if name == "scrolly":
