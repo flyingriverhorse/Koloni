@@ -32,6 +32,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Memory**: the cards of what your agents know stand in the order they were added. Two added in the same moment, such as Databricks and MLflow, could stand either way round.
 - **Tools**: on a slow computer the agents' browser says when a page may still be moving after a scroll. Where only a few frames were drawn in half a second, it gave the place it saw as the last one.
 - **Chat**: `take_in` with an agent's name takes the one piece that waits under it. Once that agent had gone on in a later answer, the Orchestrator was told that the name "names more than one piece", with one listed.
+- **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](use/workspace.md#when-merge-waits)).
 
 ## [0.2.3] - 2026-12-27
 

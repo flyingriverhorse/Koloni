@@ -343,7 +343,7 @@ def test_an_instruction_file_beside_a_secret_stays_the_users_click(
     lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
     client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
     answer = result_of(model_of(client), "t")
-    assert answer == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1)), answer
+    assert answer == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1, files="")), answer
     assert not (project_dir / "AGENTS.md").exists() and not (project_dir / "key.txt").exists()
     assert merges(snap) == ["kept"]
 
@@ -793,7 +793,7 @@ def test_the_clause_is_one_and_the_users_alone_wins():
 
     assert waiting.clause_of([], None, None, {}) == MAY
     for why in (
-        take_in_texts.HELD_THEIRS.format(n=1),
+        take_in_texts.HELD_THEIRS.format(n=1, files=""),
         take_in_texts.SECRET_THEIRS,
     ):
         assert waiting.clause_of([], None, why, {}) == take_in_texts.WAITS_FOR_USER
@@ -817,9 +817,9 @@ def test_a_secret_card_stays_the_users_at_every_take_in(
     )
     model = model_of(client)
     for one in ("t", "t2"):
-        assert result_of(model, one) == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1)), (
-            result_of(model, one)
-        )
+        assert result_of(model, one) == WAITS.format(
+            why=take_in_texts.HELD_THEIRS.format(n=1, files="")
+        ), result_of(model, one)
     assert lines(project_dir)[1] == "two" and not (project_dir / "key.txt").exists()
     assert merges(snap) == ["kept"]
 
@@ -903,7 +903,7 @@ def test_a_file_with_a_secret_waits_and_is_not_named(
         make_client, project_dir, wait_run, [SPAWN, take(), text("it waits")], coder=coder
     )
     answer = result_of(model_of(client), "t")
-    assert answer == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1)), answer
+    assert answer == WAITS.format(why=take_in_texts.HELD_THEIRS.format(n=1, files="")), answer
     assert lines(project_dir)[1] == "two" and not (project_dir / "key.txt").exists()
     assert merges(snap) == ["kept"]
 

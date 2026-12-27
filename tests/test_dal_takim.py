@@ -18,7 +18,6 @@ from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL
 from app.agent.take_in_texts import (
     CONFLICTED,
     HELD_CARD,
-    HELD_THEIRS,
     WAITS,
 )
 from app.llm.model_client import ModelUnavailable
@@ -531,7 +530,8 @@ def test_a_new_file_where_the_project_has_its_own_is_not_committed(make_client, 
     assert merge["status"] == "kept" and of(merge, "local.cfg")["state"] == "refused"
     assert "the project has its own file there" in of(merge, "local.cfg")["note"]
     # (a card that held a file back is the user's: take_in leaves it to them)
-    assert result_of(model_of(client), "t") == WAITS.format(why=HELD_THEIRS.format(n=1))
+    said = result_of(model_of(client), "t")
+    assert "(local.cfg, which the project has and git leaves out): the branch is the user's" in said
     assert (repo / "local.cfg").read_text() == "the user's\n" and lines(repo)[1] == "two"
     first = client.post(f"/api/merges/{merge['id']}/approve")  # (said once on the card)
     assert first.status_code == 409 and HELD_CARD.format(n=1) in first.text, first.text

@@ -33,6 +33,7 @@ from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
 from app.agent.take_in_texts import (
     AT_WORK,
+    BRANCH_THEIRS,
     COMMIT_FIRST,
     CONFIG_UNSAID,
     CONFLICTED,
@@ -40,6 +41,7 @@ from app.agent.take_in_texts import (
     FROM_HEAD_FACT,
     HELD_BACK,
     HELD_CARD,
+    HELD_NAMED,
     HELD_THEIRS,
     KEPT_TITLE,
     LOOK_FIRST,
@@ -137,7 +139,9 @@ class TakeInMixin(TakeInWaysMixin):
         """What the cards of `branch` in this project held back, by path and why
         (`state["held"]`), and how many secrets were given while its agents worked
         (`state["secrets"]`), since it was last merged or turned down there: a go-on withdraws a
-        card, never what it held or knew. Never another project's branch of that name."""
+        card, never what it held or knew - but a file of the project's own (`BRANCH_THEIRS`): git
+        may track it by now, and each look asks anew (`_commit_line`). Never another project's
+        branch of that name."""
         with self._factory() as session:
             rows = session.scalars(
                 select(Merge)
@@ -154,7 +158,8 @@ class TakeInMixin(TakeInWaysMixin):
             for merge in rows:
                 if merge.status in ("applied", "rejected"):
                     held, secrets = {}, 0
-                held.update((merge.branch or {}).get("held") or {})
+                was = (merge.branch or {}).get("held") or {}
+                held.update({path: why for path, why in was.items() if why != BRANCH_THEIRS})
                 secrets = max(secrets, int((merge.branch or {}).get("secrets") or 0))
             return held, secrets
 
@@ -462,6 +467,7 @@ class TakeInMixin(TakeInWaysMixin):
             # (What `_commit_line` held back, by path and why - never a secret's value: it stays
             # held at every later look of this card, whatever the branch holds then.)
             "held": {**carried, **{waiting.held_key(path): why for path, why in held.items()}},
+            "theirs": sorted(path for path, why in held.items() if why == BRANCH_THEIRS),
             "secrets": secrets,
             "named": named,
             **said_too,
@@ -1371,7 +1377,9 @@ def own_branch(name: str, agent_id: str) -> str:
 def _users_why(state: dict) -> str | None:
     """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
     if held := state.get("held") or {}:
-        return HELD_THEIRS.format(n=len(held))
+        theirs = state.get("theirs")
+        named = HELD_NAMED.format(files=waiting.paths_said(theirs)) if theirs else ""
+        return HELD_THEIRS.format(n=len(held), files=named)
     return SECRET_THEIRS if state.get("secrets") else None
 
 
