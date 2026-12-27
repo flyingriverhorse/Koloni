@@ -106,6 +106,15 @@ answered".
 
 ### A secret { #a-secret }
 
+An agent that needs a key asks for it and goes on with the work that does not need it. You can give it, or say no, while the
+agent works: it is told at its next step. With nothing else left to do, it waits for you.
+
+- A command that was already running when you gave the key does not have it. One started after does.
+- If the agent ends first, the card closes and the chat says so. Its report should say what was not done without the key.
+- When two agents need the same key, each has a card with its own reason. Giving it once answers both; a **Reject** answers
+  one.
+- A key is asked for once for each message of yours. If you mistyped it, say so in a new message.
+
 What you type goes only into the environment of the commands KOLONİ runs for that message. The model, the chat and the record never
 get it from KOLONİ. A command that gets it can still print it in another form, send it or write it to a file.
 See [Security model](../security/model.md#secrets).

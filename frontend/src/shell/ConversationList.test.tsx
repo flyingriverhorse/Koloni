@@ -33,6 +33,7 @@ const asking = {
   changes_to_approve: 0,
   questions: 0,
   own_questions: 0,
+  secrets: 0,
 }
 
 /** The comb, and what its cells of chats say, in their order: each named by its chat, how it stands and its marks. */

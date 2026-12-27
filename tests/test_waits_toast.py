@@ -85,9 +85,9 @@ def test_a_question_that_waits_is_told_once_on_the_desktop(
 
 def test_a_card_says_who_waits_and_never_what_it_holds(make_client, wait_run, project_dir, shown):
     # (0.2.1: a command and a file tool's write wait on no card - a secret asked for by its name
-    # still does)
+    # still does, once its agent has nothing else to do and asks again; told once)
     asks = {"name": "API_KEY", "why": "to deploy with TOKEN s3cret"}
-    client, _model = make_client([step(call("ask_secret", asks, "w")), text("ok")])
+    client, _model = make_client([*(step(call("ask_secret", asks, id)) for id in "wx"), text("ok")])
     clock = held(client)
     _pid, cid = chat(client, project_dir)
     run_id = say(client, cid)
@@ -97,6 +97,22 @@ def test_a_card_says_who_waits_and_never_what_it_holds(make_client, wait_run, pr
     (card,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
     client.post(f"/api/tool-calls/{card['id']}/secret", json={"value": None}, headers=OWN)
     wait_run(client, cid, run_id)
+
+
+def test_a_secrets_card_is_told_while_its_agent_works_on(
+    make_client, wait_run, project_dir, shown, gate
+):
+    asks = {"name": "API_KEY", "why": "to deploy"}
+    client, _model = make_client([step(call("ask_secret", asks, "w")), gate.step(text("ok"))])
+    clock = held(client)
+    _pid, cid = chat(client, project_dir)
+    run_id = say(client, cid)
+    gate.wait_partial()
+    ((_title, said),) = tell(client, clock, shown)
+    assert said == "Orchestrator waits for you"
+    gate.release()
+    wait_run(client, cid, run_id)
+    assert len(shown) == 1
 
 
 def test_with_the_setting_off_nothing_is_shown(make_client, wait_run, project_dir, shown):

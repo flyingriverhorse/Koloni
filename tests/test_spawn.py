@@ -879,12 +879,13 @@ def test_a_failed_child_still_says_how_far_it_got(make_client, wait_run, project
 
 def test_stop_while_a_childs_card_waits_settles_everything(make_client, wait_run, project_dir):
     # (0.2.0: no git here - the child works in the project itself; its card - a secret asked for by
-    # its name, since a file tool's write waits on none (0.2.1's k-yol-kartsiz) - closes at a Stop,
-    # and every call with it)
+    # its name, since a file tool's write waits on none (0.2.1's k-yol-kartsiz), and asked for
+    # again, which waits - closes at a Stop, and every call with it)
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("ask_secret", {"name": "API_KEY", "why": "the tests"})),
+            step(call("ask_secret", {"name": "API_KEY", "why": "the tests"}, "k")),
+            step(call("ask_secret", {"name": "API_KEY", "why": "the tests"}, "again")),
             text("given"),
         ]
     )

@@ -7,7 +7,6 @@ model. What the commands print is hidden. Design: `tasarim/specs/
 2026-10-23-referans-fikirleri-design.md`, row A3.
 """
 
-import asyncio
 import json
 import logging
 import subprocess
@@ -34,6 +33,11 @@ PRINTS = f"import os; print('key=' + str(os.environ.get('{NAME}')))"
 
 def ask(name=NAME, why="to charge the test card", id="a"):
     return step(call("ask_secret", {"name": name, "why": why}, id))
+
+
+def waits(name=NAME):
+    """The steps of an agent with nothing else to do: it asks, and asks again, which waits."""
+    return [ask(name), ask(name, id="again")]
 
 
 def give(client, call_id, value=SECRET, headers=ORIGIN):
@@ -63,7 +67,7 @@ def results(snap, run_id=None):
 def test_given_the_turns_command_has_it_its_output_hides_it_and_the_model_sees_only_given(
     make_client, wait_run, project_dir
 ):
-    client, model = make_client([ask(), cmd(py(PRINTS, project_dir)), text("charged")])
+    client, model = make_client([*waits(), cmd(py(PRINTS, project_dir)), text("charged")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     card = asked(client, cid)
     assert card["name"] == "ask_secret" and json.loads(card["arguments"]) == {
@@ -72,7 +76,7 @@ def test_given_the_turns_command_has_it_its_output_hides_it_and_the_model_sees_o
     }
     assert give(client, card["id"]).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=20)
-    (_, given_status, given), (_, ran, output) = results(snap)
+    _asks, (_, given_status, given), (_, ran, output) = results(snap)
     assert given_status == "succeeded" and given.startswith(f"{NAME} was given")
     # It was in the command's environment (else "key=None"), and hidden in what it printed.
     assert ran == "succeeded" and "key=***" in output
@@ -82,10 +86,10 @@ def test_given_the_turns_command_has_it_its_output_hides_it_and_the_model_sees_o
 def test_a_given_name_is_not_said_to_be_held_back(make_client, wait_run, project_dir, monkeypatch):
     monkeypatch.setenv(NAME, "the-machines-own-value")  # held back from commands (103)
     executor = ScriptedExecutor([Script(["ok\n"])])
-    client, _ = make_client([ask(), cmd("pytest -q"), text("done")], executor=executor)
+    client, _ = make_client([*waits(), cmd("pytest -q"), text("done")], executor=executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     give(client, asked(client, cid)["id"])
-    said = results(wait_run(client, cid, run_id))[1][2]
+    said = results(wait_run(client, cid, run_id))[2][2]
     (given,) = executor.envs
     assert given.pop("KOLONI_CANARY_KEY").startswith("sk-koloni-canary-")  # (101: planted too)
     assert given == {NAME: SECRET}
@@ -95,10 +99,10 @@ def test_a_given_name_is_not_said_to_be_held_back(make_client, wait_run, project
 def test_denied_the_model_is_told_so_and_the_command_does_not_have_it(
     make_client, wait_run, project_dir
 ):
-    client, _ = make_client([ask(), cmd(py(PRINTS, project_dir)), text("ok")])
+    client, _ = make_client([*waits(), cmd(py(PRINTS, project_dir)), text("ok")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     assert give(client, asked(client, cid)["id"], None).status_code == 200
-    (_, status, said), (_, _, output) = results(wait_run(client, cid, run_id, timeout=20))
+    _asks, (_, status, said), (_, _, output) = results(wait_run(client, cid, run_id, timeout=20))
     assert status == "denied" and said.startswith(f"rejected: the user declined to give {NAME}")
     assert "key=None" in output
 
@@ -108,10 +112,10 @@ def test_denied_the_model_is_told_so_and_the_command_does_not_have_it(
 
 def test_the_next_turns_command_does_not_have_it(make_client, wait_run, project_dir):
     script = py(PRINTS, project_dir)
-    client, _ = make_client([ask(), cmd(script), text("one"), cmd(script, id="k2"), text("two")])
+    client, _ = make_client([*waits(), cmd(script), text("one"), cmd(script, id="k2"), text("two")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     give(client, asked(client, cid)["id"])
-    assert "key=***" in results(wait_run(client, cid, run_id, timeout=20))[1][2]
+    assert "key=***" in results(wait_run(client, cid, run_id, timeout=20))[2][2]
     assert client.app.state.runner._secrets_given == {}
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
     snap = wait_run(client, cid, again.json()["run"]["id"], timeout=20)
@@ -119,7 +123,7 @@ def test_the_next_turns_command_does_not_have_it(make_client, wait_run, project_
 
 
 def test_a_stopped_turn_drops_it(make_client, wait_run, project_dir, gate):
-    client, _ = make_client([ask(), gate.step(text("held"))])
+    client, _ = make_client([*waits(), gate.step(text("held"))])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     give(client, asked(client, cid)["id"])
     gate.wait_partial()
@@ -130,7 +134,7 @@ def test_a_stopped_turn_drops_it(make_client, wait_run, project_dir, gate):
 
 
 def test_a_restart_drops_it(make_client, wait_run, project_dir):
-    client, _ = make_client([ask(), text("given")])
+    client, _ = make_client([*waits(), text("given")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     give(client, asked(client, cid)["id"])
     wait_run(client, cid, run_id)
@@ -149,7 +153,9 @@ def test_a_restart_drops_it(make_client, wait_run, project_dir):
 def test_only_the_apps_own_page_gives_it_and_only_on_a_secrets_card(
     make_client, wait_run, project_dir
 ):
-    client, _ = make_client([step(call("read_file", {"path": "hello.py"}, "f")), ask(), text("ok")])
+    client, _ = make_client(
+        [step(call("read_file", {"path": "hello.py"}, "f")), *waits(), text("ok")]
+    )
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     card = asked(client, cid)
     (read,) = [
@@ -189,7 +195,7 @@ def test_the_value_is_nowhere_but_in_the_commands_environment(
     writes = f"import os; open('cfg91.txt', 'w').write(os.environ['{NAME}'])"
     client, model = make_client(
         [
-            ask(),
+            *waits(),
             cmd(py(PRINTS, project_dir)),
             cmd(py(writes, project_dir), id="k2"),
             step(call("read_file", {"path": "cfg91.txt"}, "r1")),
@@ -209,9 +215,9 @@ def test_the_value_is_nowhere_but_in_the_commands_environment(
     answered = give(client, card["id"])
     snap = wait_run(client, cid, run_id, timeout=20)
     # It was there: the command printed it, hidden; the other wrote it, read back hidden.
-    assert "key=***" in results(snap)[1][2]
+    assert "key=***" in results(snap)[2][2]
     assert (project_dir / "cfg91.txt").read_text() == SECRET
-    assert results(snap)[3][:2] == ("read_file", "succeeded") and "***" in results(snap)[3][2]
+    assert results(snap)[4][:2] == ("read_file", "succeeded") and "***" in results(snap)[4][2]
     assert any("key=***" in event for event in events)
     assert SECRET not in answered.text
     assert SECRET not in json.dumps(snap)
@@ -250,7 +256,7 @@ def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
         project_dir,
         {
             "Lead": [
-                ask(),
+                *waits(),
                 step(call("spawn_agent", {"role": "Coder", "task": "set it"}, "s")),
                 text("done"),
             ],
@@ -290,7 +296,7 @@ def test_what_hides_secrets_everywhere_knows_a_given_one_at_once(
     from app.llm import raw
     from app.shell.commands import OutputMask, secret_values
 
-    client, _ = make_client([ask(), gate.step(text("held"))])
+    client, _ = make_client([*waits(), gate.step(text("held"))])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     card = asked(client, cid)
     assert raw.hidden(f"cat: {SECRET}") == f"cat: {SECRET}"  # (and its list read just now)
@@ -328,7 +334,7 @@ def test_a_variable_that_changes_what_runs_is_refused(make_client, wait_run, pro
 
 @pytest.mark.parametrize("name", ["GITHUB_TOKEN", "NPM_TOKEN", "PIP_INDEX_URL"])
 def test_a_secret_by_its_usual_name_is_asked_for(make_client, wait_run, project_dir, name):
-    client, _ = make_client([ask(name), text("ok")])
+    client, _ = make_client([*waits(name), text("ok")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     give(client, asked(client, cid)["id"], None)
     assert results(wait_run(client, cid, run_id))[0][1] == "denied"
@@ -345,7 +351,7 @@ def test_a_file_holding_it_written_otherwise_is_hidden_in_a_tool_result_too(
     )
     client, model = make_client(
         [
-            ask(),
+            *waits(),
             cmd(py(writes, project_dir)),
             step(call("read_file", {"path": "url91.txt"}, "r1")),
             text("ok"),
@@ -356,7 +362,7 @@ def test_a_file_holding_it_written_otherwise_is_hidden_in_a_tool_result_too(
     snap = wait_run(client, cid, run_id, timeout=20)
     quoted = "p%40ss%20word%2Fninety-one"
     assert (project_dir / "url91.txt").read_text() == quoted
-    assert results(snap)[2][:2] == ("read_file", "succeeded")
+    assert results(snap)[3][:2] == ("read_file", "succeeded")
     assert quoted not in json.dumps(snap) and quoted not in json.dumps(model.calls)
 
 
@@ -376,7 +382,7 @@ def test_a_read_stopped_midway_is_recorded_hidden(make_client, wait_run, project
 
     monkeypatch.setattr(agent_module, "run_read_tool", slow)
     client, _ = make_client(
-        [ask(), step(call("read_file", {"path": "cfg91.txt"}, "r1")), text("ok")]
+        [*waits(), step(call("read_file", {"path": "cfg91.txt"}, "r1")), text("ok")]
     )
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     give(client, asked(client, cid)["id"])
@@ -388,7 +394,7 @@ def test_a_read_stopped_midway_is_recorded_hidden(make_client, wait_run, project
 
 
 def test_a_late_word_after_the_turn_is_over_keeps_nothing(make_client, wait_run, project_dir):
-    client, _ = make_client([ask(), text("ok")])
+    client, _ = make_client([*waits(), text("ok")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     card = asked(client, cid)
     runner = client.app.state.runner
@@ -396,6 +402,6 @@ def test_a_late_word_after_the_turn_is_over_keeps_nothing(make_client, wait_run,
     client.post(f"/api/runs/{run_id}/cancel")
     wait_run(client, cid, run_id)
     # Were the ask still there once the turn is over, a word on it keeps nothing.
-    runner._secret_asks[card["id"]] = (run_id, NAME, asyncio.Future(loop=asking[2].get_loop()))
+    runner._secret_asks[card["id"]] = asking
     runner.give_secret(card["id"], SECRET)
     assert runner._secrets_given == {}

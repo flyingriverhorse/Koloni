@@ -56,7 +56,8 @@ questions, you answer the first. **After this answer** answers nothing.
 
 How long the question waits is set in [When you're
 away](../automation/answering-for-you.md#when-you-are-not-at-the-screen); after that the Orchestrator goes on without your
-answer. The card for a secret waits however long you take. A question that closed unanswered is never read as your yes, and the chat says so.
+answer. The card for a secret waits until you answer it or its agent's work ends;
+the agent goes on meanwhile with [what does not need it](ready.md#a-secret). A question that closed unanswered is never read as your yes, and the chat says so.
 
 A sub-agent's question goes to the Orchestrator, not to you
 ([Answering for you](../automation/answering-for-you.md#your-agents-questions)).

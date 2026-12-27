@@ -464,10 +464,11 @@ def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, proj
                 text("asked"),
                 text("it waits for you"),
             ],
-            # (a secret asked for by its name: its card waits - 0.2.1: a command and a file tool's
-            # write wait on none)
+            # (a secret asked for by its name, and again, which waits on its card - 0.2.1: a
+            # command and a file tool's write wait on none)
             "Coder": [
                 step(call("ask_secret", {"name": "API_KEY", "why": "the tests"}, "w1")),
+                step(call("ask_secret", {"name": "API_KEY", "why": "the tests"}, "w2")),
                 text("ran"),
             ],
         },

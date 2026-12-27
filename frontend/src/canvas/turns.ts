@@ -1,6 +1,7 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
 import { shortWords } from '../chat/planText'
+import { asksSecret } from '../chat/toolSummary'
 import { isBeside, isKept } from '../changes/copies'
 import { type ConvState, TERMINAL } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
@@ -88,7 +89,8 @@ function waitsIn(state: ConvState, run: Run): boolean {
     run.plan?.status === 'proposed' ||
     here(state.fileChanges).some(f => f.status === 'proposed') ||
     here(state.commands).some(c => c.status === 'proposed') ||
-    here(state.questions).some(q => q.status === 'pending')
+    here(state.questions).some(q => q.status === 'pending') ||
+    here(state.toolCalls).some(asksSecret)
   )
 }
 

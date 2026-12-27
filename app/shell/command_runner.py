@@ -28,6 +28,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
+from app.llm import raw
 from app.shapes.serialize import command_event, command_out
 from app.shell import planted
 from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS
@@ -1221,7 +1222,8 @@ class CommandRunner:
         self, cid: str, command_id: str, status: str, code: int | None, truncated: bool
     ) -> str:
         """Record how a command ended, with its output (no longer live); returns that output."""
-        output = self._live.pop(command_id, (cid, ""))[1]
+        # (Hidden once more: a secret may have been given after this was printed.)
+        output = raw.hidden(self._live.pop(command_id, (cid, ""))[1])
         self._heard.pop(command_id, None)
         self._set(
             cid,

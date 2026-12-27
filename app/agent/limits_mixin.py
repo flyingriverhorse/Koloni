@@ -607,14 +607,18 @@ class LimitsMixin:
         self._telling.add(stopping)  # (held till it is done, as a notice is)
         stopping.add_done_callback(self._telling.discard)
 
-    @staticmethod
     def _agent_busy(
-        session, agent_id: str, since, heard: bool = False, model: bool = True
+        self: "AgentRunner",
+        session,
+        agent_id: str,
+        since,
+        heard: bool = False,
+        model: bool = True,
     ) -> bool | None:
         """`_agent_due`: None where an agent's work ended; else whether something of it is under
         way, which has a time limit of its own or waits for someone else: it waits itself (for
-        its place, a file another holds, an agent it opened), a call of it is open (a card, a
-        command, a reply it waits for), a command of it waits on its card or runs - not one that
+        its place, a file another holds, an agent it opened), a call of it is open (a card - not a
+        secret's -, a command, a reply it waits for), a command of it waits or runs - not one that
         keeps running, a server's -, its model writes a message, a card
         of it waits for the user, or an agent it opened is at work - or a file of its own changed
         `since` (a native CLI's own edits, on record as they are seen, and never counted).
@@ -635,7 +639,9 @@ class LimitsMixin:
                     Agent.id == agent_id, (Agent.last_event_at >= after) if heard else false()
                 ),
                 select(ToolCall.id).where(
-                    ToolCall.agent_id == agent_id, ToolCall.status.in_(("pending", "running"))
+                    ToolCall.agent_id == agent_id,
+                    ToolCall.status.in_(("pending", "running")),
+                    ToolCall.id.not_in(list(self._secret_asks)),
                 ),
                 select(Command.id).where(
                     Command.agent_id == agent_id,
@@ -740,6 +746,7 @@ class LimitsMixin:
                         .where(
                             ToolCall.agent_id == ctx.agent_id,
                             ToolCall.status.in_(("pending", "running")),
+                            ToolCall.id.not_in(list(self._secret_asks)),
                         )
                         .limit(1)
                     )

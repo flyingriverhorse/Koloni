@@ -1131,8 +1131,6 @@ class LivingMixin:
                 self._keep_chain_secrets(run_id, cid)
         self._secrets_given.pop(run_id, None)
         self._canaries.pop(run_id, None)
-        for call_id in [c for c, (of, *_) in self._secret_asks.items() if of == run_id]:
-            del self._secret_asks[call_id]  # (no card of it is answered any more)
         self._saving.pop(run_id, None)
         self._todo_turns.discard(run_id)
         self._asked_again.pop(run_id, None)
