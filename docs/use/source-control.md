@@ -171,6 +171,7 @@ When both sides changed the same lines, the files say "in conflict" and a box sa
 
 - **Ask the Orchestrator to settle it**: writes the request into the chat's message box.
 - **Yourself**: open the file in your editor, choose the lines, then press **It is settled** beside the file on the full page.
+  If git's marks (`<<<<<<<`, `>>>>>>>`) are still in the file, KOLONİ asks once before it takes it: they may be the file's own text.
 
 With every file settled, the big button is **Finish the merge**. A rebase stopped half way is finished with git itself; KOLONİ says so.
 

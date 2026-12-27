@@ -92,16 +92,19 @@ class GitPathsIn(BaseModel):
 
 class GitStageIn(GitPathsIn):
     """Stage files. `secrets_too`: the user was asked about the secrets among them
-    (`GitStagedOut.left_out`)."""
+    (`GitStagedOut.left_out`); `marks_too`: about the conflict marks still in them (`marked`)."""
 
     secrets_too: bool = False
+    marks_too: bool = False
 
 
 class GitStagedOut(BaseModel):
-    """What staging did. `left_out`: the secrets by their names that were not staged - ask, and
-    send them again."""
+    """What staging did. `left_out`: the secrets by their names that were not staged; `marked`: the
+    files in conflict that were not, as git's marks still stand in them - ask, and send them
+    again."""
 
     left_out: list[str]
+    marked: list[str]
 
 
 class GitDiscardIn(GitPathsIn):

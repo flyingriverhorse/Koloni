@@ -60,6 +60,8 @@ BECAME_A_FOLDER = "it became a folder while it was staged: nothing of it is stag
 NOT_WRITTEN = "it could not be written"
 # The most of one discarded file KOLONİ keeps to bring back (a bigger one is gone for good).
 DISCARD_MOST = 1024 * 1024
+# The most of one file in conflict that is looked through for git's marks.
+MARKS_LOOKED = 4 * 1024 * 1024
 # What a project keeps of its discards to bring back: the newest `DISCARDS_KEPT`, of at most
 # `DISCARDS_BYTES` together - older ones go as new ones come, and of one request what does not
 # fit is not kept (asked about first, as a file too big is).
@@ -467,6 +469,37 @@ def stage(
         rest = ", ".join(path for path in take if path not in raw)[:300]
         raise core.Refused(f"{core.FILTER_NAMED}: {named}" + (f" (staged: {rest})" if rest else ""))
     return left
+
+
+def still_marked(project: Path, paths: list[str]) -> list[str]:
+    """Of these paths, the files in conflict that still hold a line git marks one with: staged as
+    they are, the marks would go into the commit. Such a line may be the file's own text - the
+    caller asks, it is no refusal. A link, what is no plain text (a NUL near its start, as git
+    tells it: it marks no such file) or cannot be read is not marked.
+    shortcut: a file is looked at up to `MARKS_LOOKED`, and marks of another length (the
+    `conflict-marker-size` attribute) are not known; read on, or ask git for the size, if that
+    bites."""
+    seen = core.state(project)
+    if seen is None:
+        raise core.Refused(core.NO_ANSWER_HERE)
+    clashed = {one["path"] for one in seen["conflicted"]}
+    marked = []
+    for path in dict.fromkeys(paths):
+        if (rel := core._rel(path)) not in clashed:
+            continue
+        place = core._inside(project, rel)
+        try:
+            if not stat.S_ISREG(place.lstat().st_mode):
+                continue
+            with open(place, "rb") as file:
+                data = file.read(core.MARKS_LOOKED)
+        except OSError:
+            continue
+        if b"\0" not in data[:8000] and any(
+            line.startswith(core.MARKS) for line in data.splitlines()
+        ):
+            marked.append(path)
+    return marked
 
 
 def _raw_staged(project: Path, git: str, take: list[str], filters: list[str]) -> list[str]:

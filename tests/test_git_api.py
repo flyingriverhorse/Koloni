@@ -5,6 +5,7 @@ work. The engine's own cases are `test_git_control`. Every repository is made by
 
 import os
 import sqlite3
+import subprocess
 
 import pytest
 from alembic import command
@@ -187,10 +188,10 @@ def test_stage_and_unstage_and_a_secret_is_asked_about_first(page, repo):
     (repo / "a.txt").write_bytes(b"changed\n")
     (repo / ".env").write_bytes(b"TOKEN=made-up\n")
     answer = client.post(f"{at}/stage", json={"paths": ["a.txt", ".env"]})
-    assert answer.status_code == 200 and answer.json() == {"left_out": [".env"]}
+    assert answer.status_code == 200 and answer.json() == {"left_out": [".env"], "marked": []}
     assert [one["path"] for one in state(client, at)["staged"]] == ["a.txt"]
     answer = client.post(f"{at}/stage", json={"paths": [".env"], "secrets_too": True})
-    assert answer.json() == {"left_out": []}
+    assert answer.json() == {"left_out": [], "marked": []}
     assert [one["path"] for one in state(client, at)["staged"]] == [".env", "a.txt"]
     assert client.post(f"{at}/unstage", json={"paths": [".env", "a.txt"]}).status_code == 204
     assert state(client, at)["staged"] == []
@@ -463,7 +464,7 @@ def test_a_hard_link_is_asked_about_before_it_is_staged(page, repo, tmp_path):
     except OSError:
         pytest.skip("no hard links here")
     answer = client.post(f"{at}/stage", json={"paths": ["notes.txt"]})
-    assert answer.json() == {"left_out": ["notes.txt"]}
+    assert answer.json() == {"left_out": ["notes.txt"], "marked": []}
     assert state(client, at)["staged"] == []
 
 
@@ -573,6 +574,55 @@ def test_the_discards_table_comes_and_goes(tmp_path):
     assert named == ["id", "project_id", "path", "kind", "content", "mode", "left", "created_at"]
     command.downgrade(cfg, "0198")
     assert "git_discards" not in tables() and "runs" in tables()
+
+
+def clash(repo, **files) -> None:
+    """A merge begun and stopped over these files: each by its stem, with what both sides begin
+    it with."""
+    run(repo, "switch", "-q", "-c", "other")
+    for side in ("theirs", "ours"):
+        for stem, before in files.items():
+            (repo / f"{stem}.txt").write_bytes(before + side.encode() + b"\n")
+        run(repo, "add", ".")
+        run(repo, "commit", "-q", "-m", side)
+        if side == "theirs":
+            run(repo, "switch", "-q", "main")
+    assert subprocess.run(["git", "merge", "other"], cwd=repo, capture_output=True).returncode
+
+
+def test_a_file_in_conflict_with_its_marks_still_in_it_is_asked_about_first(page, repo):
+    client, at = page
+    clash(repo, a=b"", b=b"", c=b"\0")
+    assert b"<<<<<<< " in (repo / "a.txt").read_bytes()
+    (repo / "b.txt").write_bytes(b"both\n")
+    # a file that is not in conflict may say what it likes, as may one that is no text
+    (repo / "plain.txt").write_bytes(b"<<<<<<< of mine\n")
+    (repo / "c.txt").write_bytes(b"\0\n<<<<<<< not text\n")
+    ask = {"paths": ["a.txt", "b.txt", "c.txt", "plain.txt"]}
+    answer = client.post(f"{at}/stage", json=ask).json()
+    assert answer == {"left_out": [], "marked": ["a.txt"]}
+    seen = state(client, at)
+    assert [one["path"] for one in seen["conflicted"]] == ["a.txt"]
+    assert {"b.txt", "c.txt", "plain.txt"} <= {
+        one["path"] for one in [*seen["staged"], *seen["changed"]]
+    }
+    # (only that one, still marked: nothing is staged, and nothing refused)
+    assert client.post(f"{at}/stage", json={"paths": ["a.txt"]}).json()["marked"] == ["a.txt"]
+    done = client.post(f"{at}/stage", json={"paths": ["a.txt"], "marks_too": True})
+    assert done.json() == {"left_out": [], "marked": []}
+    assert state(client, at)["conflicted"] == []
+
+
+def test_marks_are_looked_for_so_far_into_a_file_and_no_further(page, repo, monkeypatch):
+    client, at = page
+    clash(repo, a=b"")
+    monkeypatch.setattr(git, "MARKS_LOOKED", 64)
+    (repo / "a.txt").write_bytes(b"x\n" * 100 + b"<<<<<<< far\n")
+    assert git.still_marked(repo, ["a.txt"]) == []
+    (repo / "a.txt").write_bytes(b"x\r\n>>>>>>> near\r\n" + b"x\n" * 100)
+    assert git.still_marked(repo, ["a.txt"]) == ["a.txt"]
+    (repo / "a.txt").unlink()  # (settled by its deletion)
+    assert client.post(f"{at}/stage", json={"paths": ["a.txt"]}).json()["marked"] == []
 
 
 # --- fetch, pull, push -----------------------------------------------------------------------

@@ -107,11 +107,15 @@ async def git_stage(
 ):
     """Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
-    the paths left out are answered (`left_out`). 422 where git refuses."""
+    the paths left out are answered (`left_out`). So is a file in conflict with git's marks still
+    in it, unless `marks_too` (`marked`). 422 where git refuses."""
     project = _project(session, project_id)
+    root = Path(project.root_path)
     async with request.app.state.runner.switching(project.root_path):
-        left = await _done(git.stage, Path(project.root_path), body.paths, body.secrets_too)
-    return {"left_out": left}
+        marked = [] if body.marks_too else await _done(git.still_marked, root, body.paths)
+        paths = [path for path in body.paths if path not in marked]
+        left = await _done(git.stage, root, paths, body.secrets_too) if paths else []
+    return {"left_out": left, "marked": marked}
 
 
 @router.post("/unstage", status_code=204, dependencies=[Depends(require_own_origin)])

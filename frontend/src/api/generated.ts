@@ -3286,7 +3286,8 @@ export interface paths {
          * Git Stage
          * @description Stage paths, each a file git lists as changed, untracked or in conflict. A secret by its
          *     name, or a file with another name elsewhere (a hard link), is left out unless `secrets_too`:
-         *     the paths left out are answered (`left_out`). 422 where git refuses.
+         *     the paths left out are answered (`left_out`). So is a file in conflict with git's marks still
+         *     in it, unless `marks_too` (`marked`). 422 where git refuses.
          */
         post: operations["git_stage_api_projects__project_id__git_stage_post"];
         delete?: never;
@@ -7469,9 +7470,14 @@ export interface components {
         /**
          * GitStageIn
          * @description Stage files. `secrets_too`: the user was asked about the secrets among them
-         *     (`GitStagedOut.left_out`).
+         *     (`GitStagedOut.left_out`); `marks_too`: about the conflict marks still in them (`marked`).
          */
         GitStageIn: {
+            /**
+             * Marks Too
+             * @default false
+             */
+            marks_too: boolean;
             /** Paths */
             paths: string[];
             /**
@@ -7482,12 +7488,15 @@ export interface components {
         };
         /**
          * GitStagedOut
-         * @description What staging did. `left_out`: the secrets by their names that were not staged - ask, and
-         *     send them again.
+         * @description What staging did. `left_out`: the secrets by their names that were not staged; `marked`: the
+         *     files in conflict that were not, as git's marks still stand in them - ask, and send them
+         *     again.
          */
         GitStagedOut: {
             /** Left Out */
             left_out: string[];
+            /** Marked */
+            marked: string[];
         };
         /**
          * GitStashIn

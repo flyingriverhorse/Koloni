@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, errorText } from '../api/client'
-import type { GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
+import type { GitCommitted, GitDiscarded, GitEntry, GitStaged, GitStash, GitState, GitSynced } from '../api/types'
 import type { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
 import type { Draft } from './commit'
@@ -123,16 +123,25 @@ export function useActions(projectId: string, git: GitState | null | undefined, 
     }
     return { answers, rest: [] }
   }
-  const stage = (paths: string[], secretsToo = false, then = '') =>
+  const stage = (paths: string[], secretsToo = false, then = '', marksToo = false) =>
     doing(
-      () => inPieces<{ left_out: string[] }>('stage', paths, { secrets_too: secretsToo }),
+      () => inPieces<GitStaged>('stage', paths, { secrets_too: secretsToo, marks_too: marksToo }),
       ({ answers }) => {
+        const marked = answers.flatMap(one => one.marked)
+        if (marked.length > 0)
+          return ask(
+            `${names(marked)} still ${marked.length === 1 ? 'has' : 'have'} conflict marks (<<<<<<<), which would go into the commit. Settle ${marked.length === 1 ? 'it' : 'them'} anyway?`,
+            'Settle anyway',
+            () => stage(marked, secretsToo, then, true),
+            'Not yet',
+            true,
+          )
         const left = answers.flatMap(one => one.left_out)
         if (left.length === 0) return setNote(then || null)
         ask(
           `${names(left)} may hold a secret (by its name, or it is a hard link to a file elsewhere). Once committed, a secret stays in the repository's history. Put it in the commit anyway?`,
           'Put it in anyway',
-          () => stage(left, true),
+          () => stage(left, true, '', marksToo),
           'Leave it out',
           true,
         )

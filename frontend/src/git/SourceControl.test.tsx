@@ -152,31 +152,40 @@ describe('the two places', () => {
 describe('the ticks', () => {
   it('put a file in the next commit and take it out - a renamed one by both its names', async () => {
     shown(state({ staged: [entry('src/kept.txt', 'R', { was: 'src/keep.txt' })] }))
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [] })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ marked: [], left_out: [] })
     await box()
     expect(tick('src/kept.txt')).toBeChecked()
     expect(screen.getByText('src, was src/keep.txt')).toBeInTheDocument()
     await userEvent.click(tick('README.md'))
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['README.md'], secrets_too: false })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['README.md'],
+      secrets_too: false,
+      marks_too: false,
+    })
     await userEvent.click(tick('src/kept.txt'))
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/unstage', { paths: ['src/kept.txt', 'src/keep.txt'] })
   })
 
   it('leave a secret out of Tick all, and say so; ticked alone, it is asked about first', async () => {
     shown()
-    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ left_out: [] })
+    const post = vi.spyOn(api, 'post').mockResolvedValueOnce({ marked: [], left_out: [] })
     await box()
     await press('Tick all')
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
       paths: ['README.md', 'notes.md'],
       secrets_too: false,
+      marks_too: false,
     })
     expect(await screen.findByRole('status')).toHaveTextContent('Left out, as it may hold a secret: .env.')
-    post.mockResolvedValueOnce({ left_out: ['.env'] }).mockResolvedValueOnce({ left_out: [] })
+    post.mockResolvedValueOnce({ marked: [], left_out: ['.env'] }).mockResolvedValueOnce({ marked: [], left_out: [] })
     await userEvent.click(tick('.env'))
     expect(await question()).toHaveTextContent('.env may hold a secret (by its name')
     await answer('Put it in anyway')
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['.env'], secrets_too: true })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['.env'],
+      secrets_too: true,
+      marks_too: false,
+    })
   })
 
   it('never show a secret’s lines, nor ask for them', async () => {
@@ -191,14 +200,18 @@ describe('the ticks', () => {
     const by = { agent: 'coder', at: '2026-12-26T10:00:00', conversation_id: 'c9' }
     useApp.setState({ conversations: [{ id: 'c9', title: 'Checkout on one page' } as never] })
     shown(state({ staged: [], changed: [entry('a.py'), entry('b.py', 'M', { by })] }), 'changes')
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [] })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ marked: [], left_out: [] })
     const list = within(await screen.findByRole('region', { name: 'Changed files' }))
     expect(list.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual([
       'Checkout on one page',
       'Not by an agent, as far as KOLONİ knows',
     ])
     await userEvent.click(list.getAllByRole('button', { name: /^Tick these/ })[0])
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['b.py'], secrets_too: false })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['b.py'],
+      secrets_too: false,
+      marks_too: false,
+    })
     expect(screen.getByRole('region', { name: 'b.py' })).toHaveTextContent('in “Checkout on one page”')
     await press('a.py')
     expect(screen.getByRole('region', { name: 'a.py' })).toHaveTextContent('No agent is on record for this change')
@@ -243,11 +256,17 @@ describe('throwing changes away', () => {
   it('is of the files shown while one is looked for, as ticking is - and says so', async () => {
     const files = ['a.md', 'b.md', 'c.py', 'd.py', 'e.py'].map(path => entry(path))
     shown(state({ staged: [], changed: files, untracked: [] }), 'changes')
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [], discarded: [], stayed: [], not_kept: [] })
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValue({ marked: [], left_out: [], discarded: [], stayed: [], not_kept: [] })
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Find a file' }), '.md')
     expect(screen.queryByRole('button', { name: 'Tick all' })).toBeNull()
     await press('Tick the shown')
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['a.md', 'b.md'], secrets_too: false })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['a.md', 'b.md'],
+      secrets_too: false,
+      marks_too: false,
+    })
     await press('Throw away the shown')
     expect(await question()).toHaveTextContent('Throw away the 2 changes shown that are not ticked?')
     await answer('Throw away the shown')
@@ -308,7 +327,9 @@ describe('lists past 5000 files', () => {
     const all = Array.from({ length: 5001 }, (_, at) => entry(`f${at}.txt`, '?'))
     shown(state({ staged: [], changed: [], untracked: all }), 'changes')
     const post = vi.spyOn(api, 'post')
-    post.mockResolvedValueOnce({ left_out: [] }).mockResolvedValueOnce({ left_out: ['f5000.txt'] })
+    post
+      .mockResolvedValueOnce({ marked: [], left_out: [] })
+      .mockResolvedValueOnce({ marked: [], left_out: ['f5000.txt'] })
     await waitFor(() => expect(button('Tick all')).toBeDefined(), slow)
     fireEvent.click(button('Tick all'))
     const left = await asked()
@@ -606,18 +627,46 @@ describe('files both sides changed', () => {
   it('have no tick and no lines: settled in an editor and said so, or by the Orchestrator', async () => {
     useApp.setState({ projectId: 'p1' })
     const { get } = shown(state({ staged: [], conflicted: [entry('calc.py', 'U')], under_way: 'a merge' }))
-    const post = vi.spyOn(api, 'post').mockResolvedValue({ left_out: [] })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ marked: [], left_out: [] })
     expect(await screen.findByText('1 file to settle.')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /calc/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Finish the merge' })).toHaveAttribute('aria-disabled', 'true')
     await press('Settle it')
     expect(get.mock.calls.filter(([path]) => String(path).includes('/changes/diff'))).toEqual([])
     await press('It is settled: calc.py')
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', { paths: ['calc.py'], secrets_too: false })
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['calc.py'],
+      secrets_too: false,
+      marks_too: false,
+    })
     await press('Ask the Orchestrator to settle it')
     expect(useApp.getState().drafts['new in p1']).toMatch(/"calc\.py" is in conflict/)
     // (asked from the page: back to the chat, where its message box is)
     expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it('with git’s marks still in it is asked about once, and settled on the yes', async () => {
+    shown(state({ staged: [], conflicted: [entry('calc.py', 'U')], under_way: 'a merge' }), 'changes')
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({ left_out: [], marked: ['calc.py'] })
+      .mockResolvedValueOnce({ left_out: [], marked: ['calc.py'] })
+      .mockResolvedValueOnce({ left_out: [], marked: [] })
+    await screen.findByText('1 file to settle.')
+    await press('calc.py')
+    await press('It is settled: calc.py')
+    expect(await question()).toHaveTextContent('calc.py still has conflict marks (<<<<<<<)')
+    expect(within(await question()).getByRole('button', { name: 'Not yet' })).toHaveFocus()
+    await answer('Not yet')
+    expect(post).toHaveBeenCalledTimes(1)
+    await press('It is settled: calc.py')
+    await answer('Settle anyway')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/stage', {
+      paths: ['calc.py'],
+      secrets_too: false,
+      marks_too: true,
+    })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })
 
@@ -828,7 +877,7 @@ describe('a question about what goes out or cannot be taken back', () => {
       await answer(name)
     }
     await userEvent.type(await box(), 'Words')
-    post.mockResolvedValueOnce({ left_out: ['.env'] })
+    post.mockResolvedValueOnce({ marked: [], left_out: ['.env'] })
     await userEvent.click(tick('.env'))
     await no('Leave it out')
     post.mockResolvedValueOnce({ commit: null, busy: 'Coder is at work' })
