@@ -46,6 +46,10 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
+- **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
+- **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](docs/automation/todo.md#working-through-to-do)).
+- **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
 - **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](docs/settings.md)).
