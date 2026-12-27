@@ -51,14 +51,14 @@ A **provider** is where a model runs. KOLONİ starts with one called **Local**: 
 `http://127.0.0.1:8080/v1`. If yours answers there, this step is done already. If not, take the way that fits you:
 
 - **Claude Code or Codex, installed before KOLONİ's first start:** it is on the list already. Go on below.
-- **Another CLI, or one installed later:** press **Add a provider**, give it a **Name**, choose its **Kind** and press
-  **Add provider**. Its **Setup** box shows the command for what is missing.
-- **An API key or another model server:** press **Add a provider**, give it a **Name** and choose **Anthropic API** (your
-  key and a **Default model**) or **OpenAI-compatible server** (its **Address**, and a key if it needs one). Press **Add
+- **Another CLI, or one installed later:** press **Add a provider**, pick it and press **Add provider**. Its **Setup** box shows the command for what is missing.
+- **An API key or another model server:** press **Add a provider** and pick **Anthropic** (your key and a **Default
+  model**), **Another service** or **Your own model server** (its **Address**, and a key if it needs one). Press **Add
   provider**.
 
 **Then make it the one new chats run on.** First steps says that Local isn't answering and offers another provider: press
-**Use … for new chats**. Or open yours on the **Models** page and press **Make default**. **Test** beside it checks it.
+**Use … for new chats**. Or open the **Settings** of yours on the **Models** page and press **Make default** on its
+**Connection** tab. **Test** beside it checks it.
 
 ![First steps on the canvas: Local isn't answering, and new chats run on it; Claude Code is set up too, with the button Use Claude Code for new chats](../images/first-steps.png)
 
@@ -68,8 +68,8 @@ Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it u
 
 ## 3. Choose a folder { #3-choose-a-folder }
 
-Press the folder button at the top left, then **Open a folder…**, and pick a project your agents may work in. For a first
-try, take a small one. (**No folder · a plain chat** only talks: no files, no commands.)
+Press **+** over the canvas, then **Choose a folder on this computer**, and pick a project your agents may work in. For a first
+try, take a small one. (**Chat without a folder** only talks: no files, no commands.)
 
 ??? note "If the folder is not a git repository yet"
 

@@ -636,7 +636,11 @@ export function ServerEditor({
                 disabled={busy}
                 onChange={() =>
                   void run(() =>
-                    onRoleServers(role.id, has ? role.mcp.filter(n => n !== server.name) : [...role.mcp, server.name]),
+                    onRoleServers(
+                      role.id,
+                      has ? role.mcp.filter(n => n !== server.name) : [...role.mcp, server.name],
+                      role.updated_at,
+                    ),
                   )
                 }
               />

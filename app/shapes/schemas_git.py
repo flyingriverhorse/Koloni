@@ -1,9 +1,10 @@
-"""Source Control's requests and answers (`app.api.git`)."""
+"""Source Control's requests and answers (`app.api.git`), and Discard all's, of the kept copies
+(`app.api.merges`)."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 # One path of the project, as git names it; what it may be is the engine's to say (`git._rel`).
 GitPath = Annotated[str, StringConstraints(min_length=1, max_length=4096)]
@@ -49,15 +50,21 @@ class GitDiscardOut(BaseModel):
 
 
 class GitStateOut(BaseModel):
-    """The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
-    has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
-    the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-    none does, there is nowhere to publish a branch to. `there`: the remote's branch of its name
-    ("origin/main"), where the branch has no upstream though that one is there."""
+    """The repository as Source control shows it (`git.state`). `born` False: the branch
+    has no commit yet; else `head` is the last one's id. `busy`: why nothing is discarded now,
+    and a commit asks first - a turn of the project at work, a Take in that waits. `remotes`:
+    whether `git remote` lists any - where none does, there is nowhere to publish a branch to.
+    `remote`: what the page calls the one a push of the branch goes to: "GitHub", or its own name;
+    none where it is not known. `pulls_from`: the one the branch follows, only where its pushes are
+    set to go to another.
+    `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
+    remote's branch of its name ("origin/main"), where the branch has no upstream though that one
+    is there. `merge_message`: what git would write as the message of the merge under way."""
 
     branch: str | None
     detached: bool
     born: bool
+    head: str | None
     upstream: str | None
     ahead: int | None
     behind: int | None
@@ -67,8 +74,12 @@ class GitStateOut(BaseModel):
     untracked: list[GitEntryOut]
     conflicted: list[GitEntryOut]
     under_way: str | None
+    merge_message: str | None
     identity: GitIdentity | None
     remotes: bool
+    remote: str | None
+    pulls_from: str | None
+    upstream_here: bool
     there: str | None
     busy: str | None
     discards: list[GitDiscardOut]
@@ -82,16 +93,19 @@ class GitPathsIn(BaseModel):
 
 class GitStageIn(GitPathsIn):
     """Stage files. `secrets_too`: the user was asked about the secrets among them
-    (`GitStagedOut.left_out`)."""
+    (`GitStagedOut.left_out`); `marks_too`: about the conflict marks still in them (`marked`)."""
 
     secrets_too: bool = False
+    marks_too: bool = False
 
 
 class GitStagedOut(BaseModel):
-    """What staging did. `left_out`: the secrets by their names that were not staged - ask, and
-    send them again."""
+    """What staging did. `left_out`: the secrets by their names that were not staged; `marked`: the
+    files in conflict that were not, as git's marks still stand in them - ask, and send them
+    again."""
 
     left_out: list[str]
+    marked: list[str]
 
 
 class GitDiscardIn(GitPathsIn):
@@ -121,11 +135,13 @@ class GitDiscardedOut(BaseModel):
 
 
 class GitCommitIn(BaseModel):
-    """Make a commit. `anyway`: the user was asked about the work under way (`GitCommitOut.busy`).
+    """Make a commit. `amend`: the id of the last commit, as the user was shown it, to change that
+    one instead; refused where another one is the last by now. `anyway`: the user was asked about
+    the work under way (`GitCommitOut.busy`).
     `hooks` False: without the repository's commit hooks."""
 
     message: str = Field(min_length=1, max_length=20_000)
-    amend: bool = False
+    amend: str | None = Field(default=None, pattern=r"^[0-9a-f]{4,64}$")
     signoff: bool = False
     hooks: bool = True
     anyway: bool = False
@@ -149,14 +165,19 @@ class GitPullIn(BaseModel):
 class GitPushIn(BaseModel):
     """Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
-    place opens no other."""
+    place opens no other. `head`: the commit the user was shown as that branch's last, by the page
+    or by the question - always said: no other one is sent. `upstream`: what the page showed the
+    branch to follow (`GitStateOut`), for a push that asks nothing: it goes there and nowhere
+    else."""
 
+    head: str = Field(pattern=r"^[0-9a-f]{40,64}$")
     publish: bool = False
     protected: bool = False
     elsewhere: bool = False
     branch: str | None = Field(default=None, max_length=300)
     remote: str | None = Field(default=None, max_length=300)
     to: str | None = Field(default=None, max_length=300)
+    upstream: str | None = Field(default=None, max_length=600)
 
 
 class GitSyncOut(BaseModel):
@@ -164,14 +185,20 @@ class GitSyncOut(BaseModel):
     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-    `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
-    there already ("origin/main"), only not tracked."""
+    `remote`, `to`: what a push is of and where it goes; `head`, `count`: its last commit, and how
+    many it sends as this repository knows the remote (None: not known); `there`, of a "publish":
+    the branch is there already ("origin/main"), only not tracked.
+    The same is the `detail` of a push's 409: another commit, branch or place than the request
+    named. Nothing was sent, `said` says so, and it is asked anew - as "moved" where there is
+    nothing else to ask."""
 
     said: str | None
-    ask: Literal["publish", "elsewhere", "protected"] | None = None
+    ask: Literal["publish", "elsewhere", "protected", "moved"] | None = None
     branch: str | None = None
     remote: str | None = None
     to: str | None = None
+    head: str | None = None
+    count: int | None = None
     there: str | None = None
 
 
@@ -210,3 +237,24 @@ class GitCommitRowOut(BaseModel):
     author: str
     refs: list[str]
     subject: str
+
+
+class DiscardAllIn(BaseModel):
+    """The kept copies the user was asked about, by their cards: no other is discarded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    merge_ids: list[str] = Field(min_length=1, max_length=100_000)
+
+
+class NotDiscardedOut(BaseModel):
+    merge_id: str
+    why: str
+
+
+class DiscardedAllOut(BaseModel):
+    """How many kept copies are gone, and each that stays with why. One that was decided meanwhile
+    is neither."""
+
+    discarded: int
+    left: list[NotDiscardedOut]

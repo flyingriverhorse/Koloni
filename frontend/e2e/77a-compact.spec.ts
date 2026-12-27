@@ -1,15 +1,23 @@
 import { expect, test, type APIRequestContext } from './fixtures'
-import { appSettings, OWN, openAgentFold, openFreshConversation, rail, say, shot } from './helpers'
+import {
+  appSettings,
+  OWN,
+  openAgentFold,
+  openFreshConversation,
+  rail,
+  rarelyNeeded,
+  say,
+  sayWindow,
+  settingsSaved,
+  shot,
+} from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const lead = async (request: APIRequestContext) =>
-  (await (await request.get('/api/roles')).json()).find((r: { name: string }) => r.name === 'Lead')
-
-// The backend is shared with the other specs: the threshold and the Lead's window are put back.
+// The backend is shared with the other specs: the threshold and the model's window are put back.
 async function putBack({ request }: { request: APIRequestContext }) {
   await request.put('/api/compaction', { headers: OWN, data: { compact_at: 75 } })
-  await request.post(`/api/roles/${(await lead(request)).id}/reset`, { headers: OWN })
+  await sayWindow(request, null)
 }
 test.beforeEach(putBack)
 test.afterEach(putBack)
@@ -21,32 +29,30 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     // A window the fake model's 120 tokens fill to 12% (the fake is no llama-server).
-    expect(
-      (
-        await request.patch(`/api/roles/${(await lead(request)).id}`, { data: { context_window: 1000 }, headers: OWN })
-      ).ok(),
-    ).toBe(true)
+    await sayWindow(request, 1000)
     await openFreshConversation(page)
 
-    // The threshold: one setting of every project, in Settings › How agents work (under More since 0.1.11), with what
-    // it does not apply to behind ⓘ.
+    // The threshold: one setting of every project, in Settings › How agents work (rarely needed), with what it does not
+    // apply to behind ⓘ.
     const settings = await appSettings(page, 'How agents work')
-    await settings.getByRole('button', { name: /^More ·/ }).click()
-    const field = settings.getByLabel('Summarise a long context at (%)')
+    await rarelyNeeded(settings)
+    const field = settings.getByRole('textbox', { name: 'Summarise a long context at' })
     await expect(field).toHaveValue('75')
     await expect(field).toHaveAccessibleDescription(
       /passes this much of its model’s window, the older part is summarised before its next step\.$/,
     )
     await field.fill('90')
-    await settings.getByRole('button', { name: 'Save' }).click()
-    await expect(settings.getByRole('status').last()).toHaveText('Saved')
+    await settingsSaved(page)
     expect(await (await request.get('/api/compaction')).json()).toEqual({ compact_at: 90 })
     await shot(page, `77a-compact-setting-${theme}`)
     await page.getByRole('button', { name: 'Close settings' }).click()
 
     // A short turn: nothing summarised by itself. The header says how full its lead is.
     await say(page, 'Compact me.', 'It prints hi.')
-    await expect(page.locator('.topbar')).toContainText('context 12%')
+    // (In the state's panel: beside the state only while no other chat is at work or waits.)
+    await page.locator('.topbar .now').click()
+    await expect(page.getByRole('dialog', { name: 'What is going on' }).getByRole('listitem')).toContainText('12%')
+    await page.keyboard.press('Escape')
 
     await rail(page, 'Canvas').click()
     const node = page

@@ -58,7 +58,7 @@ for (const theme of ['light', 'dark'] as const)
         await document.fonts.ready
       })
       const first = await at()
-      await expect(page.locator('.agents-page, .agents-list, .composer-warning')).toHaveCount(0)
+      await expect(page.locator('.ag-page, .agents-list, .composer-warning')).toHaveCount(0)
       await expect(page.getByText('How this works')).toHaveCount(0)
       // each way from the menu (0.1.0-ui)
       const way = async (name: RegExp) => {

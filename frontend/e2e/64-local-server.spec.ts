@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, rail, shot } from './helpers'
+import { OWN, contrasts, openFreshConversation, openProvider, rail, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -15,10 +15,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     await rail(page, 'Models').click()
-    await page.getByRole('button', { name: /^Local/ }).click()
-    const dialog = page.getByRole('dialog', { name: 'Local' })
-    await dialog.getByRole('tab', { name: 'Server' }).click()
-    const panel = dialog.getByRole('tabpanel', { name: 'Server' })
+    const panel = (await openProvider(page, 'Local', 'Server')).getByRole('tabpanel', { name: 'Server' })
     const state = panel.getByRole('status')
     await expect(state).toHaveText(/Stopped/)
     const model = panel.getByLabel('Model')

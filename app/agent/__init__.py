@@ -114,6 +114,7 @@ from app.agent.ctx import (
     _NobodyToAsk,
     _Slow,
     _Watch,
+    to_its_end,
 )
 from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
@@ -128,7 +129,7 @@ from app.agent.living_mixin import LivingMixin
 from app.agent.long_command_mixin import LongCommandMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
 from app.agent.loop_mixin import OVERFLOW as OVERFLOW
-from app.agent.loop_mixin import ROLE_WINDOW_LARGER as ROLE_WINDOW_LARGER
+from app.agent.loop_mixin import SET_WINDOW_LARGER as SET_WINDOW_LARGER
 from app.agent.loop_mixin import STARTED_AGAIN as STARTED_AGAIN
 from app.agent.loop_mixin import SUMMARISED_FOR_NEXT as SUMMARISED_FOR_NEXT
 from app.agent.loop_mixin import LoopMixin
@@ -2188,9 +2189,15 @@ class AgentRunner(
         if not left:
             held = copies.place(runtime, name)  # (once gone, no folder says where)
             copies.forget(runtime, name)
-            with contextlib.suppress(OSError, ValueError):
-                copies.remove(runtime, name)
-            self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
+
+            async def gone() -> None:
+                async with self._way_in(root):  # (no reopen of its branch lands between the two)
+                    with contextlib.suppress(OSError, ValueError):
+                        # (off the event loop, as its branch is: seconds for thousands of files)
+                        await asyncio.to_thread(copies.remove, runtime, name)
+                    await self._kept_branch_gone(ctx, Path(root), held, on_branch, decision)
+
+            await to_its_end(gone())
         applied, payloads = self._kept_closed(ctx, merge_id, decision, files, asked, left)
         self._kept_said(ctx, payloads)  # (its line of where its work is, too)
         return True

@@ -56,7 +56,7 @@ from app.llm.model_client import (
     provider_call_id,
 )
 from app.llm.model_session import CliSessionClient, SessionStop
-from app.llm.providers import mode_of
+from app.llm.providers import mode_of, window_said
 from app.llm.told_changes import on_record
 from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
@@ -147,9 +147,9 @@ def refused_for_size(exc: ModelUnavailable) -> bool:
     return exc.failure is None and bool(OVERFLOW.search(str(exc)))
 
 
-ROLE_WINDOW_LARGER = (
-    " (the context window set in its role may be larger than the model's: set it smaller "
-    "on the Agents page, or empty it to use the one found)"
+SET_WINDOW_LARGER = (
+    " (the context window you set for this model may be larger than its own: set it smaller, "
+    'or empty it, on the Agents page under "How much it reads")'
 )
 # After an Orchestrator's turn that was refused for its size (`AgentRunner._lead_after`), where it
 # could not be started again by itself (`_loop_again`).
@@ -165,7 +165,10 @@ FULL_AGAIN = (
     " Its context filled again after KOLONİ summarised its earlier work and started its answer "
     "again."
 )
-FULL_AGAIN_DO = " Start a New topic or set a smaller context window on its role."
+FULL_AGAIN_DO = (
+    " Start a New topic, or set a smaller number for its model on the Agents page under "
+    '"How much it reads".'
+)
 # Refused for its size with nothing a summary could stand for (the live refusal: a message of
 # the user's larger than its model takes) - no number of the CLI's is read into a claim: its
 # own line, before this, has them.
@@ -291,7 +294,6 @@ class LoopMixin:
             ):
                 tools = [*tools, "web_search"]
             role_tokens = limits.max_tokens if limits else None
-            window = limits.context_window if limits else None
             effort = effort or (limits.effort if limits else None)
             # The MCP servers it may use: its role's, and never one the agent that opens it has
             # not (the Orchestrator, which nobody opens, has its role's). Unlike its tools: those
@@ -319,6 +321,7 @@ class LoopMixin:
                         f"an agent named {name} is in this turn already: message that one"
                     )
             provider = session.get(Provider, provider_id) if provider_id else None
+            window = window_said(provider, model_name) if provider else None
             # What of its role's skills it starts with, and why not the others -
             # on its record for its window and the skills' track record.
             given, left_out = self._skill_split(session, role, tools, mcp, provider_id, model_name)
@@ -1077,7 +1080,7 @@ class LoopMixin:
         # (Anthropic's API too: KOLONİ's own compaction, not its server-side one.)
         compacts = getattr(ctx.model, "compacts_itself", False)
         # A model that keeps its own context (a CLI) is measured against no window of the
-        # role's where it says none: what it reports is not the size of what it holds.
+        # user's where it says none: what it reports is not the size of what it holds.
         window = (
             None
             if compacts and not info.context_window
@@ -1220,16 +1223,11 @@ class LoopMixin:
 
     @staticmethod
     def _model_step_larger(ctx: Ctx, info: ModelInfo, exc: ModelUnavailable) -> None:
-        """`_model_step`, failed: where it was refused for its size, measured against a window
-        its role sets above the one found, the failure says so."""
-        # Refused for its size, measured against a window its role sets above the one
-        # found (or none found): that may be why. The failure stays as it was.
-        if (
-            ctx.context_window
-            and refused_for_size(exc)
-            and ctx.context_window > (info.context_window or 0)
-        ):
-            exc.args = (f"{exc}{ROLE_WINDOW_LARGER}",)
+        """`_model_step`, failed: where it was refused for its size, measured against the window
+        the user said of its model, that may be why, and the failure says so."""
+        larger = (ctx.context_window or 0) > (info.context_window or 0)
+        if larger and refused_for_size(exc):
+            exc.args = (f"{exc}{SET_WINDOW_LARGER}",)
 
     def _model_step_more(
         self: "AgentRunner", ctx: Ctx, client, effort, early: dict

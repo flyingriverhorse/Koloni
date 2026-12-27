@@ -821,7 +821,7 @@ def run_pinned(root: Path, args: tuple[str, ...]) -> tuple[int, str]:
         return 1, NOT_KNOWN_SENT.format(why=str(exc) or "git did not answer")
     except Exception as exc:  # (KOLONİ's own error: the row says it - the push may have gone)
         return 1, NOT_KNOWN_SENT.format(why=f"{type(exc).__name__}: {exc}")
-    return code, git._IN_AN_ADDRESS.sub("//***@", git._text(out, said))
+    return code, git.without_login(git._text(out, said))
 
 
 class PinnedPush:

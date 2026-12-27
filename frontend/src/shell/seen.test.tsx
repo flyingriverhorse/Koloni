@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
@@ -6,7 +6,7 @@ import type { Board } from '../api/types'
 import { waitCount, waitingTotal } from '../board/waiting'
 import { commandStatus } from '../commands/commandStatus'
 import { Inspector } from '../inspector/Inspector'
-import { agent, boardTurn, convState, question, run } from '../test-fixtures'
+import { agent, boardTurn, convState, run } from '../test-fixtures'
 import { Rail } from './Rail'
 import { RunStatus } from './RunStatus'
 import { NotificationBell } from './NotificationBell'
@@ -49,7 +49,10 @@ const boardOf = (...conversations: BoardConversation[]): Board => ({
   conflicts: [],
 })
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 // --- what waits for you: one count, from the Board's own data -----------------------------------
 
@@ -349,34 +352,33 @@ test('what waits for you has one name and one colour: an agent, a sub-agent aske
     tone: 'warn',
   })
   const asking = convState({ runs: [run('r', 'waiting_approval')], agents: [agent('r')] })
-  // (The run status: its warning colour and dot; the words are the Ready pill’s, tek-ev §1.)
-  const { container } = render(<RunStatus conv={asking} connection="open" />)
-  expect(container.querySelector('.tag-warn > .dot')).toBeInTheDocument()
+  const bar = { connection: 'open', board: null, every: 60_000, onOpen: () => {}, onWork: () => {} } as const
+  const { container } = render(<RunStatus conv={asking} {...bar} />)
+  expect(container.querySelector('.now-wait')).toHaveTextContent(/waits for you/i)
   cleanup()
   // the inspector says the word too, not the record's own ("waiting approval")
   render(<Inspector state={asking} selectedId="agent:r" onClose={() => {}} />)
   expect(within(screen.getByRole('complementary', { name: 'Inspector' })).getByText(WAITS)).toHaveClass('status')
 })
 
-test('a turn that ended well says "done" in the top bar, as its agents, its row in the turn list and the Conversations list do', () => {
-  render(
+test('a turn that ended well says "done" in the top bar, as its agents, its row in the turn list and the Conversations list do', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ held: false, running: 0, stopped: [] }))),
+  )
+  const { container } = render(
     <RunStatus
       conv={convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })}
       connection="open"
+      board={{ conversations: [] } as unknown as Board}
+      every={60_000}
+      onOpen={() => {}}
+      onWork={() => {}}
     />,
   )
-  expect(screen.getByText(AGENT_STATUS.completed[0].toUpperCase())).toHaveClass('tag-ok')
-})
-
-test('a turn that waits for an answer is the warning colour, its words left to the Ready pill (tek-ev §1)', () => {
-  const conv = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [agent('r')],
-    questions: [question('q', 'r')],
-  })
-  const { container } = render(<RunStatus conv={conv} connection="open" />)
-  // (its word for a screen reader alone)
-  expect(container.querySelector('.tag-warn')).toHaveTextContent(`, ${WAITS}`)
-  expect(screen.getByText(`, ${WAITS}`)).toHaveClass('visually-hidden')
-  expect(screen.queryByText(/WAITS FOR YOU/)).toBeNull()
+  await waitFor(() =>
+    expect(container.querySelector('.now-ok .now-words')).toHaveTextContent(
+      new RegExp(`^${AGENT_STATUS.completed[0]}$`, 'i'),
+    ),
+  )
 })

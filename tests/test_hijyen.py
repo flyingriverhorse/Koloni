@@ -189,6 +189,7 @@ def test_what_kolonis_data_takes_is_counted_following_no_link(
         "logs_mb": None,
         "kept": [],
         "kept_mb": 0.0,  # (none kept: nothing to count)
+        "old_backups": None,  # (koloni-1.db: no name KOLONİ gives)
     }
 
 

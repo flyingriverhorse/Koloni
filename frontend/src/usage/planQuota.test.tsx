@@ -71,13 +71,9 @@ test('the plan meter shows agy and Copilot by their short names, each window nam
     <PlanUse providers={[agy, copilot]} onLimits={id => Promise.resolve(told[id])} every={60000} onOpen={() => {}} />,
   )
   const button = await screen.findByRole('button', {
-    name: 'Left on your plans: agy 92% of Gemini Models this week, Copilot 10% of premium requests; open Usage',
+    name: 'Left on your plans: agy 92% left of Gemini Models this week; Copilot 10% left of premium requests',
   })
-  expect(button).toHaveTextContent('agy92% leftCopilot10% left')
-  expect(button).toHaveAttribute(
-    'title',
-    'agy: 92% left of Gemini Models this week, read just now\nCopilot: 10% left of premium requests, read just now',
-  )
+  expect(button).toHaveTextContent('agy92%Copilot10%')
 })
 
 test('their cards say what is left of each window, by the name its CLI gives it', () => {
@@ -153,7 +149,7 @@ test('Copilot’s AI credits are said in number on its card’s face, with their
   })
 })
 
-test('their cards and Usage’s Check now read them afresh: neither costs a turn', async () => {
+test('their frames and Usage’s Check now read them afresh: neither costs a turn', async () => {
   const onLimits = vi.fn((id: string, afresh: boolean) =>
     Promise.resolve(afresh ? told[id] : { ...reading([]), unknown: 'not read yet' }),
   )
@@ -169,9 +165,7 @@ test('their cards and Usage’s Check now read them afresh: neither costs a turn
   )
   await userEvent.click(await screen.findByRole('button', { name: 'Read agy’s plan now' }))
   await userEvent.click(screen.getByRole('button', { name: 'Read Copilot’s plan now' }))
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: /^Copilot.*10%\s*left of premium requests/ })).toBeInTheDocument(),
-  )
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Limits of Copilot: 10% left/ })).toBeInTheDocument())
   expect(screen.queryByText('one short request')).not.toBeInTheDocument()
   unmount()
   onLimits.mockClear()

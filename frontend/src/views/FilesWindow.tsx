@@ -7,13 +7,12 @@ import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import { isBeside, madeBy } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
+import { SIDE_BY_SIDE, useSplit } from '../changes/split'
 import { useWorkingCopy } from '../changes/WorkingCopy'
 import { AT_WORK } from '../agents/agentStatus'
 import { LONGEST_COLOURED, MOST_COLOURED, colourLines, languageOf } from '../changes/highlight'
 import { Markdown } from '../chat/Markdown'
 import { commandStatus } from '../commands/commandStatus'
-import { SCM_DIFF, SIDE_WORDS, diffName, useScm } from '../git/scm'
-import { ScmDiff } from '../git/ScmDiff'
 import { useMove } from '../shell/move'
 import { useApp } from '../state/store'
 import { DrawioView } from './DrawioView'
@@ -71,12 +70,6 @@ type Shape = (typeof SHAPES)[number]
 const PREVIEWS = 'Previews'
 // What agents changed in their working copies so far (slice 70), each copy one entry: `copy:` and its agent's id.
 const COPIES = 'Working copies'
-const SPLIT_KEY = 'koloni-diff-split'
-/**
- * Narrower than this, a diff is one column whatever was chosen: on a 1280-1366 px screen the window as it opens
- * is wider (577-620 px) once its files are hidden.
- */
-const SIDE_BY_SIDE = 560
 const outside = (key: string) => /^([a-z]:)?\//i.test(key)
 const at = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 // K-dallar: what a question about the project's files adds to read a branch instead.
@@ -109,24 +102,9 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
   }
 }
 
-/** How the window is wide: as asked (Expand), for Source Control's diff, or not. */
-type Wide = 'asked' | 'scm' | false
-
-/**
- * Whether the window is wide: as asked (Expand), or while it shows Source Control's diff - as an editor opens one in
- * its main area: over the canvas beside the open chat, its message box in sight (theme/scm.css) -, where Shrink puts it
- * back as it was (and Expand again widens it).
- */
-function useWide(asked: boolean, chosen: string | null, onExpand: () => void) {
-  const [shrunk, setShrunk] = useState(false)
-  const scm = chosen === SCM_DIFF && !asked
-  const expanded: Wide = asked ? 'asked' : scm && !shrunk ? 'scm' : false
-  return { expanded, toggle: () => (scm ? setShrunk(!shrunk) : onExpand()) }
-}
-
 /** The window's class and its place: wide when expanded, else as tall as `height` of the canvas and where it was moved to. */
-const frameOf = (expanded: Wide, moved: boolean, height: number, spot: CSSProperties) => ({
-  className: `view-panel${expanded ? ' view-panel-wide' : ''}${expanded === 'scm' ? ' view-panel-scm' : ''}${moved ? ' moved' : ''}`,
+const frameOf = (expanded: boolean, moved: boolean, height: number, spot: CSSProperties) => ({
+  className: `view-panel${expanded ? ' view-panel-wide' : ''}${moved ? ' moved' : ''}`,
   // (As tall as this share of the canvas less the row it stands on, beside the closed chat: base.css.)
   style: expanded ? undefined : { ['--h' as string]: `${height * 100}%`, ...(moved ? spot : {}) },
 })
@@ -151,7 +129,7 @@ export function FilesWindow({
   open,
   at: asked,
   height,
-  expanded: expandedAsked,
+  expanded,
   onExpand,
   onClose,
   onSeen,
@@ -199,7 +177,6 @@ export function FilesWindow({
   const box = useRef<HTMLElement>(null)
   const tabList = useRef<HTMLDivElement>(null)
   const move = useMove('koloni-view-spot', box)
-  const { expanded, toggle } = useWide(expandedAsked, chosen, onExpand)
   const moved = move.moved && !expanded
   const who = (id: string | null) => {
     const agent = agents.find(a => a.id === id)
@@ -228,21 +205,6 @@ export function FilesWindow({
     if (!named.has(key)) named.set(key, path.replaceAll('\\', '/'))
     return named.get(key) as string
   }
-  // Source Control's diff (0.1.11): its tab named by its file and side; closed there - its ✕, or its file has nothing
-  // left on that side - the tab goes, the focus left where it is.
-  const scmDiff = useScm(s => s.diff)
-  const scmTab = () => {
-    if (scmDiff) nameIn(SCM_DIFF, `${diffName(scmDiff)} (${SIDE_WORDS[scmDiff.side]})`)
-    else if (tabs.includes(SCM_DIFF)) dropTab(SCM_DIFF)
-  }
-  scmTab()
-  // Made anew - another chat, a branch looked at or back from it - and not asked for the bar's diff: that diff is on no
-  // tab of it, so it is closed (its row in the bar no longer marked as the one open).
-  const madeFor = useRef(asked.key)
-  useEffect(() => {
-    if (madeFor.current !== SCM_DIFF) useScm.setState({ diff: null })
-  }, [])
-
   // The folders read so far, by their path in the project ('' the root), and when: read again as
   // changes come and are decided, and as it opens - each kept on screen till its new answer comes.
   // B-338: and as the user comes back to the page (a file added outside KOLONİ), at most every 2 s.
@@ -480,14 +442,10 @@ export function FilesWindow({
     event.stopPropagation()
     onClose()
   }
-  function dropTab(key: string) {
+  function closeTab(key: string) {
     const left = tabs.filter(other => other !== key)
     setTabs(left)
     if (chosen === key) setChosen(left.at(-1) ?? null)
-  }
-  function closeTab(key: string) {
-    dropTab(key)
-    if (key === SCM_DIFF) useScm.setState({ diff: null })
     // (the focus stays among the tabs: on the one shown now)
     requestAnimationFrame(() => tabList.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus())
   }
@@ -512,8 +470,9 @@ export function FilesWindow({
       !branch &&
       path &&
       !outside(path) &&
-      !/^(copy|preview):/.test(file.id) &&
-      file.id !== SCM_DIFF && <FileButtons projectId={project.id} path={path} tabIndex={current ? 0 : -1} />
+      !/^(copy|preview):/.test(file.id) && (
+        <FileButtons projectId={project.id} path={path} tabIndex={current ? 0 : -1} />
+      )
     )
   }
   const change = chosen ? pane.on.get(chosen) : undefined
@@ -567,7 +526,7 @@ export function FilesWindow({
         className="icon-btn"
         aria-label={expanded ? 'Shrink workspace' : 'Expand workspace'}
         title={expanded ? 'Shrink workspace' : 'Expand workspace'}
-        onClick={toggle}
+        onClick={onExpand}
       >
         {expanded ? <ArrowsIn size={14} /> : <ArrowsOut size={14} />}
       </button>
@@ -687,8 +646,7 @@ export function FilesWindow({
           group={changeList.find(row => row.key === chosen)?.group}
         />
       )}
-      {chosen === SCM_DIFF && <ScmDiff projectId={project.id} />}
-      {!server && chosen && !chosen.startsWith('copy:') && chosen !== SCM_DIFF && opened(chosen)}
+      {!server && chosen && !chosen.startsWith('copy:') && opened(chosen)}
       {!chosen && <p className="view-empty muted">Pick a file in the tree.</p>}
     </>
   )
@@ -708,8 +666,6 @@ export function FilesWindow({
         isOpen={pane.isOpen}
         onFolder={pane.onFolder}
         head={paneHead()}
-        // (the bar's diff, wide: its code has the window, the files a button away - as in a narrow window)
-        folded={expanded === 'scm'}
         rowTools={rowTools}
       >
         {right()}
@@ -888,11 +844,7 @@ function Opened({
   const [asCode, setAsCode] = useState(firstAsCode(diffed, kind, shown))
   const body = useWidth()
   const wide = (body.width ?? Infinity) >= SIDE_BY_SIDE
-  const [split, setSplit] = useState(() => stored(SPLIT_KEY, true, read => typeof read === 'boolean'))
-  function chooseSplit() {
-    setSplit(!split)
-    keep(SPLIT_KEY, !split)
-  }
+  const [split, chooseSplit] = useSplit()
   const src = previewSrc(view, path, projectId)
   const showsCode = asCode || !kind || gone
 

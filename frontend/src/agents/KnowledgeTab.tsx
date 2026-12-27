@@ -2,13 +2,14 @@ import { type CSSProperties, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Knowledge, KnowledgeItem, KnowsMode, Provider, Role } from '../api/types'
 import { type Sent, Sources } from '../knowledge/KnowledgeParts'
-import type { RoleValues } from './AgentsPage'
+import { useRoleDrafts } from './drafts'
+import type { RoleValues } from './roleValues'
 
 export interface KnowledgeActions {
   /** K-bilgi: an expert made at once in the open project (its knowledge kept on its Knowledge page), and that knowledge saved. */
   createExpert?(role: RoleValues, knowledge: Knowledge): Promise<Role>
   /** A role uses a knowledge in full, as a map, or (null) no more. Throws ApiError with the server's reason. */
-  useKnowledge?(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<void>
+  useKnowledge?(knowledgeId: string, roleId: string, mode: KnowsMode | null, seen?: string): Promise<Role>
 }
 
 /** Agents → New role → Expert: only what it knows and where it reads it. */
@@ -21,7 +22,9 @@ export function ExpertForm({
   onCreate: (name: string, knowledge: Knowledge) => Promise<void>
   onCancel: () => void
 }) {
-  const [topic, setTopic] = useState('')
+  const { topic, sources } = useRoleDrafts(s => s.expert)
+  const type = (change: { topic?: string; sources?: string }) =>
+    useRoleDrafts.setState(({ expert }) => ({ expert: { ...expert, ...change } }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = (sent: Sent) => {
@@ -42,7 +45,7 @@ export function ExpertForm({
           maxLength={40}
           placeholder="Stripe"
           aria-describedby="expert-topic-note"
-          onChange={e => setTopic(e.target.value)}
+          onChange={e => type({ topic: e.target.value })}
         />
         <span id="expert-topic-note" className="muted">
           It reads its sources once, writes a short guide in the project, and answers from it when asked.
@@ -58,6 +61,8 @@ export function ExpertForm({
         providers={providers}
         busy={busy || !topic.trim()}
         button="Create expert"
+        typed={sources}
+        onTyped={text => type({ sources: text })}
         onSave={save}
       />
       <button type="button" className="btn btn-small" onClick={onCancel}>
@@ -78,28 +83,13 @@ export function KnowledgeTab({
   role: Role
   projectId: string | null
   items?: KnowledgeItem[]
-  onUse?: KnowledgeActions['useKnowledge']
+  /** Gives the role a knowledge in this mode, or (null) takes it away: the panel saves it and says so. */
+  onUse?: (item: KnowledgeItem, mode: KnowsMode | null) => void
   onOpenKnowledge?: () => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
   const modeOf = (item: KnowledgeItem) => (role.knows ?? []).find(one => one.knowledge_id === item.id)?.mode ?? null
   const full = items?.find(item => modeOf(item) === 'full')
-  const use = (item: KnowledgeItem, mode: KnowsMode | null) => {
-    if (!onUse) return
-    setBusy(true)
-    setSaid(null)
-    onUse(item.id, role.id, mode)
-      .then(
-        () =>
-          setSaid({
-            text: `${item.knowledge.topic}: ${mode === 'full' ? 'Full' : mode === 'map' ? 'Map' : 'off'}, saved.`,
-            error: false,
-          }),
-        err => setSaid({ text: errorText(err), error: true }),
-      )
-      .finally(() => setBusy(false))
-  }
+  const use = (item: KnowledgeItem, mode: KnowsMode | null) => onUse?.(item, mode)
   if (!projectId) return <p className="muted">Open a folder: knowledge is a project’s, added on its Knowledge page.</p>
   if (!items) return <p className="muted">Reading the project’s knowledge…</p>
   return (
@@ -107,11 +97,6 @@ export function KnowledgeTab({
       {full && (
         <p className="muted">
           <span className="chip-knows">knows: {full.knowledge.topic}</span> carries its guide
-        </p>
-      )}
-      {said?.error && (
-        <p role="alert" className="alert">
-          {said.text}
         </p>
       )}
       {items.length === 0 ? (
@@ -134,7 +119,7 @@ export function KnowledgeTab({
                       aria-label={`Knowledge ${topic}`}
                       aria-describedby={`knows-${item.id}-line`}
                       checked={!!mode}
-                      disabled={busy}
+                      disabled={!onUse}
                       onChange={e => use(item, e.target.checked ? 'map' : null)}
                     />
                   </span>
@@ -157,7 +142,6 @@ export function KnowledgeTab({
                         type="button"
                         className="view-run"
                         aria-pressed={mode === 'full'}
-                        disabled={busy}
                         title="An expert in it: its guide at each step, up to 12,000 characters"
                         onClick={() => mode !== 'full' && use(item, 'full')}
                       >
@@ -167,7 +151,6 @@ export function KnowledgeTab({
                         type="button"
                         className="view-run"
                         aria-pressed={mode === 'map'}
-                        disabled={busy}
                         onClick={() => mode !== 'map' && use(item, 'map')}
                       >
                         Map
@@ -185,9 +168,6 @@ export function KnowledgeTab({
           on Knowledge →
         </button>
       )}
-      <span role="status" className="muted provider-note">
-        {said && !said.error && said.text}
-      </span>
     </>
   )
 }

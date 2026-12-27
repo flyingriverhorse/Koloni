@@ -2,7 +2,7 @@ import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, putAppBack, rail } from './helpers'
+import { OWN, contrasts, openFreshConversation, putAppBack, rail, waitingCard } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -48,8 +48,7 @@ for (const theme of ['light', 'dark'] as const) {
     // A question, said by whom, and answered here. (k-soru, 0.2.1: the Coder's question went to the Orchestrator,
     // which asks you itself - a sub-agent's question is never a card of its own. Other chats of the run may wait too:
     // this chat's is the one that names it.)
-    const waits = work.getByRole('region', { name: 'Waits for you' })
-    const question = waits.getByRole('group', { name: new RegExp(`^Question: .*make it, kb ${theme}`) })
+    const question = await waitingCard(page, new RegExp(`^Question: .*make it, kb ${theme}`))
     await expect(question).toContainText('Orchestrator asks')
     await expect(question).toContainText('Which name for it?')
     mkdirSync(SHOTS, { recursive: true })
@@ -66,7 +65,8 @@ for (const theme of ['light', 'dark'] as const) {
     const { agents } = await (await request.get(`/api/conversations/${id}`)).json()
     const done = work.locator(`#ready-${agents.find((one: { name: string }) => one.name === 'Coder').id}`)
     await expect(done).toContainText('in the project', { timeout: 20_000 })
-    await done.getByRole('button', { name: /^Coder / }).click()
+    await done.getByRole('button', { expanded: false }).click()
+    await done.getByText(/^1 file/).click()
     await expect(done.getByRole('list', { name: 'Its files' })).toContainText(`bekleyen-${theme}.txt`)
     expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await page.screenshot({ path: path.join(SHOTS, `finished-${theme}.png`) })

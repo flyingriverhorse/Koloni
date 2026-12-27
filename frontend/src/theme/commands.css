@@ -166,6 +166,12 @@
   min-width: 0;
 }
 
+/* Where the card stands alone (Work), its steps and the rest of its text scroll, so its buttons stay in sight. */
+.plan-long {
+  max-height: max(120px, min(420px, 100dvh - 650px));
+  overflow: auto;
+}
+
 /* A folder's path in it (a kept copy's): it has no spaces to break at, so it breaks anywhere rather than run past the card. */
 .cmd-approval-path {
   overflow-wrap: anywhere;
@@ -340,49 +346,11 @@
   overflow-wrap: anywhere;
 }
 
-/* --- folders (slice 86a): the folder button, its panel, the folder browser -- */
-
-.folder-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  max-width: 260px;
-  padding: 4px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font-weight: var(--weight-title);
-  cursor: pointer;
-}
-
-/* A long name is cut short; the caret stays in sight. */
-.folder-button-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.folder-button[aria-expanded='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.folder-button[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+/* --- folders (slice 86a): the project's panel, the folder browser -- */
 
 .folder-icon {
   flex: none;
   color: var(--accent-fill);
-}
-
-/* (Drawn inside the top bar's title, which keeps to one line: its lines wrap.) */
-.folder-panel {
-  width: 440px;
-  white-space: normal;
 }
 
 .folder-panel-title,
@@ -419,7 +387,6 @@ button.folder-row {
 }
 
 button.folder-row:hover,
-.folder-row-on,
 .folder-row[aria-pressed='true'] {
   background: var(--accent-soft);
 }
@@ -780,162 +747,6 @@ fieldset.choice > label .choice-note {
   flex: none;
 }
 
-/* The Agents page (slices 81b, 63b): the Orchestrator and the roles' cards, and a role opened beside. */
-
-.agents-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.agents-pill {
-  padding: 4px 11px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-note);
-  cursor: pointer;
-}
-
-.agents-pill[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-}
-
-.role-card-now {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ok);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-strong);
-}
-
-.role-card-now::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ok);
-}
-
-.agents-add {
-  width: 100%;
-  padding: 7px;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: 12px;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--text-note);
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-}
-
-.agents-legend {
-  margin: 6px 0 0;
-  font-size: var(--text-meta);
-}
-
-/* The page's tabs (slices 63a, 63b): Roles and History, under the head. */
-.agents-tabs {
-  margin: 8px 32px 0;
-  padding: 0;
-}
-
-/* A role's face (slice 63b): its first letter on a tint of its category's colour, edged in it; the
-   letter is in the text's colour, so it reads in both themes. */
-.role-av {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  box-sizing: border-box;
-  border: 1px solid var(--c);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--c) 28%, var(--surface));
-  color: var(--text);
-  font-size: var(--text-kicker);
-  font-weight: var(--weight-title);
-}
-
-/* The roles (slice 63b): the Orchestrator's strip, then each role once, a card in its category, across the page. */
-.paged > .agents-page > .agents-roles {
-  flex: 1;
-  min-width: 0;
-}
-
-/* The filter stays at the top while the cards scroll under it. */
-.role-lib-top {
-  position: sticky;
-  z-index: 2;
-  /* (The scroll's own padding: it sticks to the very top.) */
-  top: -16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 0 8px;
-  background: var(--bg);
-}
-
-.role-lib-search.input {
-  width: 260px;
-  max-width: 100%;
-  min-height: 30px;
-}
-
-.cat-h {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 14px 0 8px;
-  font-size: var(--text-note);
-  font-weight: var(--weight-title);
-}
-
-.cat-fold {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 3px 2px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.cat-fold .muted {
-  font-weight: var(--weight-body);
-}
-
-.cat-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.cat-note {
-  margin: -6px 0 8px 16px;
-  font-size: var(--text-meta);
-}
-
-.cat-more.icon-btn {
-  width: 22px;
-  height: 22px;
-}
-
 .cat-menu {
   width: fit-content;
   display: flex;
@@ -1008,225 +819,12 @@ fieldset.choice > label .choice-note {
   outline-offset: 2px;
 }
 
-.lib-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
-  gap: 10px;
-}
-
-.lib-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-content: start;
-  align-items: center;
-  gap: 2px 8px;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.lib-card:hover {
-  border-color: var(--border-strong);
-}
-
-.lib-card-chosen,
-.lib-card-chosen:hover {
-  border-color: var(--accent);
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)) var(--surface);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
-.lib-card-open {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: var(--weight-strong);
-  text-align: left;
-  cursor: pointer;
-  /* (Brought into view: clear of the filter over the cards, with what the role does under its name.) */
-  scroll-margin: 64px 0 96px;
-}
-
-/* The whole card is the button's: its reach, and its focus ring. */
-.lib-card-open::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.lib-card-open:focus-visible {
-  outline: none;
-}
-
-.lib-card:has(> .lib-card-open:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.lib-card .role-av {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: var(--text-note);
-}
-
-.lib-card-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* (Under the name, clear of the face.) */
-.lib-card-what {
-  grid-column: 1 / -1;
-  margin-left: 38px;
-  font-size: var(--text-note);
-  overflow-wrap: anywhere;
-}
-
-/* Over the button's reach: the grip drags the card, the switch switches. */
-.lib-grip,
-.lib-switch {
-  position: relative;
-  z-index: 1;
-}
-
-.lib-grip {
-  color: var(--muted);
-  font-size: var(--text-kicker);
-  letter-spacing: -1px;
-  cursor: grab;
-}
-
-.lib-card-off {
-  border-style: dashed;
-  background: none;
-}
-
-.lib-card-off .lib-card-open {
-  color: var(--muted);
-}
-
-.role-lib-new {
-  margin-top: 12px;
-}
-
-.role-lib-foot {
-  margin: 10px 0 0;
-  font-size: var(--text-meta);
-}
-
-.lead-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  background: var(--surface);
-  font-size: var(--text-note);
-}
-
-.lead-strip .role-av {
-  --c: var(--accent);
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  font-size: var(--text-body);
-}
-
-.lead-strip-what {
-  flex: 1;
-  min-width: 0;
-}
-
-.lead-strip-what .role-card-now {
-  margin-left: 6px;
-}
-
-.lead-strip-chosen {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* A role's panel: its category. */
-.role-category.input {
-  width: auto;
-  max-width: 100%;
-  min-height: 28px;
-}
-
 /* The knob, half over the step's edge: the stem ends on it. */
 
 .recipe-rows {
   margin: 8px 0;
   padding: 0;
   border: 0;
-}
-
-.role-panel {
-  flex: none;
-  width: 400px;
-  box-sizing: border-box;
-}
-
-/* A box of its own beside the cards, from their top; it scrolls inside itself. */
-.paged > .agents-page > .role-panel {
-  align-self: flex-start;
-  max-height: calc(100% - 32px);
-  margin: 16px 0 16px;
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.role-panel-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.role-panel-head > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.role-panel-head h2 {
-  margin: 0 0 2px;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.role-panel .tabs {
-  flex-wrap: wrap;
-  row-gap: 0;
-  margin: 12px 0 4px;
-}
-
-.role-panel .role-editor {
-  max-width: none;
-}
-
-.role-kv {
-  display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-note);
-  overflow-wrap: anywhere;
-}
-
-.role-kv:first-child {
-  border-top: 0;
 }
 
 .chip {
@@ -1282,16 +880,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-.role-read {
-  margin: 10px 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.role-read-long {
-  font-size: var(--text-note);
-}
-
 /* Agents and Models (slice 60d): the page's name and its buttons across the top, then what
    waits for you, then the list and what is chosen in it. */
 .paged {
@@ -1341,102 +929,9 @@ fieldset.choice > label .choice-note {
   box-shadow: 0 0 0 2px var(--accent);
 }
 
-.fill-tiers-open h3,
-.role-section > h3 {
+.fill-tiers-open h3 {
   font-size: var(--text-heading);
   font-weight: var(--weight-title);
-}
-
-/* Models (slice 81a): a card for each provider, the tiers' order under them, a provider in a window. */
-.models-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 24px;
-}
-
-.provider-cards {
-  display: grid;
-  /* A card grows rather than cut its words. */
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  padding: 16px 32px 0;
-}
-
-.provider-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.provider-card:hover {
-  border-color: var(--border-strong);
-}
-
-.provider-card[aria-current='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* Switched off: nobody uses it; greyed, still opened to switch it on. */
-.provider-card.provider-off {
-  opacity: 0.55;
-}
-
-/* Its name, with room on the right for its switch. */
-.provider-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 36px;
-}
-
-.provider-card-name {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-  overflow-wrap: anywhere;
-}
-
-.provider-card-kind,
-.provider-card-status {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-/* What is left: the value and its words in a line, a bar under them. */
-.gauge {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 6px 0 2px;
-}
-
-.gauge-value {
-  font-weight: var(--weight-title);
-}
-
-.gauge-label {
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-.gauge .plan-use-bar {
-  width: 100%;
-  height: 6px;
-}
-
-.tier-read-failed {
-  margin: 0;
-  padding: 18px 32px 0;
 }
 
 /* A limit's box between its words: "At most $ [ ] a day". */
@@ -1451,20 +946,6 @@ fieldset.choice > label .choice-note {
   width: 8em;
 }
 
-.provider-card-state {
-  color: var(--del);
-  font-size: var(--text-note);
-}
-
-.tier-counts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: var(--text-meta);
-}
-
 .tier-strongest {
   --tier: var(--tier-strongest);
 }
@@ -1477,132 +958,11 @@ fieldset.choice > label .choice-note {
   --tier: var(--tier-fast);
 }
 
-.tier-count {
-  min-width: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--tier);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tier) 18%, var(--surface));
-  text-align: center;
-}
-
-.provider-add {
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  border: 1.5px dashed var(--border-strong);
-  background: transparent;
-  text-align: center;
-}
-
-.provider-add-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-}
-
-.tier-slots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  padding: 18px 32px 0;
-}
-
-.tier-slot {
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-}
-
-/* "+N more" under a tier's first few. */
-.tier-more {
-  margin-top: 8px;
-}
-
-.tier-slot h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
 .tier-mark {
   width: 10px;
   height: 10px;
   border-radius: 3px;
   background: var(--tier);
-}
-
-.tier-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tier-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 6px 5px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  cursor: grab;
-}
-
-.tier-item-dragged {
-  border-style: dashed;
-}
-
-/* Its provider does not run now: passed over, and said so beside it. (Faded in colour, not by opacity: it
-   still reads at 4.5.) */
-.tier-item-down {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-.tier-item-down .tier-model {
-  font-weight: var(--weight-body);
-}
-
-.tier-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-title);
-}
-
-.tier-model {
-  min-width: 0;
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.tier-from {
-  margin-left: auto;
-  font-size: var(--text-meta);
-  text-align: right;
-}
-
-.tier-none,
-.tier-error {
-  grid-column: 1 / -1;
-  margin: 0;
 }
 
 .dialog-back {
@@ -1640,10 +1000,6 @@ fieldset.choice > label .choice-note {
   margin: 0;
   font-size: 18px;
   font-weight: var(--weight-title);
-}
-
-.provider-dialog-close {
-  margin-left: auto;
 }
 
 .provider-tabs {
@@ -1691,38 +1047,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-.fill-tiers-window {
-  margin: 0;
-  max-height: none;
-  box-shadow: none;
-}
-
-.model-untiered :is(td, input, select) {
-  color: var(--muted);
-}
-
-.model-facts > td {
-  padding: 12px 16px 14px 36px;
-  background: var(--panel);
-}
-
-.model-facts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px 22px;
-  margin: 0;
-  text-align: left;
-}
-
-.model-facts-grid dt {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.model-facts-grid dd {
-  margin: 0;
-}
-
 /* A model is named once, when it is added: one line under the table. */
 .model-add {
   display: flex;
@@ -1732,31 +1056,6 @@ fieldset.choice > label .choice-note {
 
 .model-add .input {
   max-width: 40ch;
-}
-
-/* A model's name keeps its own width - at most 40 characters, a longer one cut in the middle (`shortName`), the
-   whole name in its title: beside a long reason it was squeezed to a letter a line. The reason it is off stands on a
-   line of its own under it. */
-.model-name-text {
-  max-width: 40ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.model-off-why {
-  display: block;
-  max-width: 40ch;
-  margin: 2px 0 0 32px;
-}
-
-/* What a model takes besides text (slice 85b): small icons by its name. */
-.model-inputs {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 6px;
-  color: var(--muted);
-  vertical-align: middle;
 }
 
 .model-mark-inputs {
@@ -1769,10 +1068,6 @@ fieldset.choice > label .choice-note {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.usage-table.model-table td {
-  vertical-align: middle;
 }
 
 /* A switch (whether agents may use a model; Plan first), still a checkbox to the keyboard and a screen reader. */
@@ -1818,27 +1113,6 @@ fieldset.choice > label .choice-note {
   outline-offset: 2px;
 }
 
-/* A provider's state: a dot beside its name; the words are in the row's second line. */
-.state-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.state-dot + .conv-row-title {
-  margin-right: auto;
-}
-
-.state-ok {
-  background: var(--ok);
-}
-
-.state-bad {
-  background: var(--del);
-}
-
 /* Where a value came from, beside it. */
 .src {
   margin-left: 6px;
@@ -1850,28 +1124,6 @@ fieldset.choice > label .choice-note {
   white-space: nowrap;
 }
 
-.model-table {
-  width: 100%;
-}
-
-/* What you type reads left to right; the facts beside it line up on the right. */
-.model-table :is(th, td):nth-child(-n + 3) {
-  text-align: left;
-}
-
-.model-table td {
-  vertical-align: middle;
-}
-
-.model-table td:first-child input {
-  min-width: 18ch;
-}
-
-.model-table td:nth-child(2) input {
-  min-width: 16ch;
-}
-
-.model-table select,
 .fill-tiers-table select {
   width: auto;
 }
@@ -1884,36 +1136,6 @@ fieldset.choice > label .choice-note {
   overflow-x: auto;
 }
 
-/* A narrow window, no room for one column of cards beside it: what is open takes their place. They keep theirs, and
-   how far they were scrolled, unseen and out of the Tab order until it is closed. */
-@media (max-width: 860px) {
-  .paged > .agents-page {
-    position: relative;
-  }
-
-  .paged > .agents-page:has(> .role-panel) > .agents-roles {
-    visibility: hidden;
-  }
-
-  .paged > .agents-page > .role-panel {
-    position: absolute;
-    inset: 0 32px auto;
-    width: auto;
-    margin-inline: 0;
-  }
-}
-
-/* A role in sections (slice 60d): where it runs on top, then what it does, its model, its tools. */
-.role-section {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
 .role-runs {
   padding: 10px 12px;
   border-radius: var(--radius);
@@ -1923,49 +1145,6 @@ fieldset.choice > label .choice-note {
 
 .role-runs b {
   color: var(--accent);
-}
-
-/* What stands in a role's way where it runs (B-89): on its panel. */
-.role-cannot {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--warn);
-  font-size: var(--text-note);
-  line-height: 1.45;
-}
-
-.tool-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.tool-group > h4 {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-title);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-/* (A role's tool rows only: unscoped, these laid the chat's tool rows out side by side - K-arac-satiri.) */
-.tool-group > .tool-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 0;
-}
-
-.tool-group > .tool-row > span {
-  flex: 1;
-  min-width: 0;
-}
-
-.tool-group > .tool-row input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
 }
 
 /* A role's Tools tab (slice 81d): a block for each group, a tile for each tool. On: solid, the group's colour on its
@@ -3641,35 +2820,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-/* A role's record in its form: a table, a row for each model (the Usage page's table). Eleven
-   columns do not fit the fields' width: the form takes the page's, its fields keep theirs. */
-.role-editor:has(.role-record) {
-  max-width: none;
-  /* (Not as wide as the table at least: the table scrolls in its own box.) */
-  min-width: 0;
-}
-
-.role-editor:has(.role-record) > :not(:has(.role-record)) {
-  max-width: var(--form-w);
-}
-
-.role-record .tools-table {
-  margin-bottom: 6px;
-}
-
-.role-record .usage-table {
-  font-size: var(--text-meta);
-}
-
-.role-record > summary {
-  width: auto;
-  margin-bottom: 6px;
-}
-
-.role-record .usage-table :is(th, td) {
-  padding: 6px 10px;
-}
-
 /* A sign's chip opens a panel of its own, above everything (the browser's top layer). */
 .sign-chip {
   border: none;
@@ -3718,20 +2868,6 @@ fieldset.choice > label .choice-note {
   margin-bottom: 6px;
 }
 
-/* A model's name with its mark (slice 40): the mark has a slot of its own, so the names of
-   rows with and without one line up. */
-.model-name {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.model-mark {
-  display: flex;
-  flex: 0 0 26px;
-  justify-content: center;
-}
-
 /* Over this month's budget: the message waits for the user's word (slice 55). */
 .composer-budget {
   display: flex;
@@ -3743,39 +2879,6 @@ fieldset.choice > label .choice-note {
 .composer-budget > span {
   flex: 1;
   min-width: 12em;
-}
-
-/* A card's own controls (its switch, Read now or Check, its ⓘ): beside the card's button, drawn inside its frame. */
-.provider-card-box {
-  position: relative;
-  display: grid;
-  min-width: 0;
-}
-
-.provider-card-box .provider-card {
-  padding-bottom: 48px;
-}
-
-.provider-card-switch {
-  position: absolute;
-  top: 17px;
-  right: 16px;
-}
-
-.provider-card-foot {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: var(--text-meta);
-}
-
-.provider-card-foot .hint {
-  margin-left: auto;
 }
 
 /* K-uzman: an expert's chip - what it knows. */
@@ -4031,81 +3134,12 @@ fieldset.choice > label .choice-note {
   white-space: nowrap;
 }
 
-/* Slice 70: the project's git in the top bar ("⑂ main · 4 changed"); its branch picker and where the work is - each
-   piece of work with how it gets back, in the Source Control bar since 0.1.11 - are in theme/scm.css and below. */
 /* A long branch name is cut short; the whole label is its title. */
 .git-button {
-  flex: 0 1 auto;
-  min-width: 0;
+  display: block;
   max-width: 24ch;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--text-mono);
-  cursor: pointer;
-}
-
-.git-button[aria-expanded='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.git-branches {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Each piece of work a box: what it is and how it stands in words, a line under it, its buttons at the right. */
-.git-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.git-what {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.git-what b {
-  font-weight: var(--weight-strong);
-}
-
-.git-what small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-/* How it stands, in words: the colour only adds to them. */
-.git-state {
-  font-size: var(--text-note);
-  font-weight: var(--weight-strong);
-}
-
-.git-state-ok {
-  color: var(--ok);
-}
-
-.git-state-wait {
-  color: var(--warn);
-}
-
-.git-state-q {
-  color: var(--muted);
 }
 
 .git-note {
@@ -4182,19 +3216,6 @@ fieldset.choice > label .choice-note {
   gap: 8px;
 }
 
-.role-panel-head h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.role-panel-head h2 .role-av {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: var(--text-note);
-}
-
 .tool-extra-head {
   display: flex;
   align-items: baseline;
@@ -4215,11 +3236,6 @@ fieldset.choice > label .choice-note {
 
 .tool-extra .warn {
   color: var(--warn);
-}
-
-/* New role · A: one form; the model as one segmented row, what it may do as packs, a live summary, a footer that stays. */
-.role-starts {
-  margin: 12px 0;
 }
 
 .role-seg {
@@ -4268,101 +3284,6 @@ fieldset.choice > label .choice-note {
 .role-seg-one:has(input:disabled) {
   color: var(--muted);
   cursor: not-allowed;
-}
-
-/* K-rol-model: a role's Model part as question cards; open while edited, so the panel never jumps. */
-.role-q {
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.role-q > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.role-q > summary::-webkit-details-marker {
-  display: none;
-}
-
-.role-q > summary::after {
-  content: '▾';
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.role-q:not([open]) > summary::after {
-  transform: rotate(-90deg);
-}
-
-.role-q > summary h4 {
-  margin: 0;
-  flex: none;
-  font-size: var(--text-body);
-  font-weight: var(--weight-title);
-}
-
-.role-q-now {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-note);
-  color: var(--muted);
-  text-align: right;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.role-q-body {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--border);
-}
-
-.role-q-body .q {
-  font-size: var(--text-note);
-  color: var(--muted);
-}
-
-/* How much it reads: a bar marked where KOLONİ summarizes (--at), striped where the window is unknown. */
-.role-meter {
-  position: relative;
-  height: 8px;
-  margin: 6px 0 16px;
-  border-radius: 4px;
-  background: var(--border);
-}
-
-.role-meter > b {
-  position: absolute;
-  left: var(--at);
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--accent);
-}
-
-.role-meter > span {
-  position: absolute;
-  left: var(--at);
-  top: 12px;
-  transform: translateX(-50%);
-  font-size: var(--text-kicker);
-  color: var(--accent);
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.role-meter-unknown {
-  background: repeating-linear-gradient(45deg, var(--border) 0 4px, transparent 4px 8px);
 }
 
 /* The thinking ladder (K-ladder), Off to Max, as radios: the checked one filled (Auto's most, with
@@ -4426,6 +3347,8 @@ fieldset.choice > label .choice-note {
 
 /* A saved level its model does not take: still checked, but not filled. */
 .role-ladder-one.role-ladder-no:has(input:checked) {
+  background: repeating-linear-gradient(45deg, transparent 0 4px, var(--hover) 4px 8px);
+  color: var(--muted);
   outline: 2px dashed var(--accent);
   outline-offset: -2px;
 }
@@ -4481,248 +3404,6 @@ fieldset.choice > label .choice-note {
   padding-left: 14px;
   color: var(--muted);
   line-height: 1.5;
-}
-
-/* Its read view: the cards' answers, two by two. */
-.role-model-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 14px 0 8px;
-}
-
-.role-answers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.role-answer {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  padding: 10px 11px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.role-answer:hover {
-  border-color: var(--border-strong);
-}
-
-.role-answer-wide {
-  grid-column: 1 / -1;
-}
-
-.role-answer-v {
-  font-size: var(--text-body);
-  font-weight: var(--weight-title);
-  line-height: 1.35;
-}
-
-.role-answer-s {
-  font-size: var(--text-meta);
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.role-packs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.role-pack {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  font-size: var(--text-note);
-  cursor: pointer;
-}
-
-.role-pack:has(input:checked) {
-  border-color: var(--accent);
-}
-
-.role-pack > span {
-  display: flex;
-  flex-direction: column;
-}
-
-.role-summary {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  font-size: var(--text-note);
-}
-
-.role-summary p {
-  margin: 0;
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
-}
-
-.role-summary p:first-child {
-  border-top: 0;
-}
-
-.paged > .agents-page > .role-panel .role-actions {
-  position: sticky;
-  z-index: 1;
-  bottom: -16px;
-  margin: 0 -18px -16px;
-  padding: 12px 18px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-
-/* The History tab: totals, the roles' box, then the jobs. */
-.paged > .agents-page > .history {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.history-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.history-head .input {
-  width: auto;
-}
-
-.history-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-}
-
-.history-stat {
-  display: flex;
-  flex-direction: column;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-}
-
-.history-stat b {
-  font-size: 20px;
-  font-weight: var(--weight-title);
-}
-
-.history-boxes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-
-.history-box {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-}
-
-.history-box h3 {
-  margin: 0 0 8px;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.history-box h3 .muted {
-  font-size: var(--text-note);
-  font-weight: var(--weight-body);
-}
-
-.history-row {
-  display: grid;
-  grid-template-columns: minmax(80px, 120px) 1fr auto;
-  gap: 8px;
-  align-items: center;
-  margin: 6px 0;
-  font-size: var(--text-note);
-}
-
-.history-name {
-  overflow-wrap: anywhere;
-}
-
-.history-bar {
-  display: flex;
-  height: 10px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--text) 8%, var(--panel));
-  overflow: hidden;
-}
-
-.history-bar i,
-.history-key i {
-  display: inline-block;
-  height: 100%;
-}
-
-.history-key i {
-  width: 10px;
-  height: 10px;
-  margin-left: 8px;
-  border-radius: 2px;
-  vertical-align: -1px;
-}
-
-.history-done {
-  background: var(--ok);
-}
-
-.history-failed {
-  background: var(--del);
-}
-
-.history-running {
-  background: var(--cat-blue);
-}
-
-.history-foot,
-.history-key {
-  margin: 8px 0 0;
-  font-size: var(--text-meta);
-}
-
-.history-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.history-filters .input {
-  width: auto;
-}
-.history-jobs .usage-table th,
-.history-jobs .usage-table td {
-  text-align: left;
-}
-
-.role-editor-what {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 /* --- Settings (tek-ev): its own page, App · Project ----------------------------------------- */
@@ -5063,11 +3744,6 @@ fieldset.choice > label .choice-note {
     max-height: none;
     border-radius: 0;
   }
-}
-
-/* ⚙ beside the folder button in the top bar: the Project page's window. */
-.folder-page-button {
-  flex: none;
 }
 
 .project-page .delete-project {

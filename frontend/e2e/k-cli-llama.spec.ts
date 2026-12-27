@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, openFreshConversation } from './helpers'
+import { addProvider, OWN, openFreshConversation } from './helpers'
 import { FAKE_CLAUDE, MODEL_URL } from './paths.mjs'
 
 const NAME = 'Claude local'
@@ -20,15 +20,14 @@ test.describe('Claude Code on a model server of your own', () => {
   test('its Check asks that server, and one that does not answer is refused', async ({ page }) => {
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
+    await addProvider(page, 'Claude Code')
     await page.getByLabel('Name').fill(NAME)
-    await page.getByLabel('Kind').selectOption({ label: 'Claude Code (CLI)' })
     await page.getByLabel('Path to the command').fill(FAKE_CLAUDE)
     await page.getByText('Use a model server of your own instead (optional)').click()
     await page.getByLabel('Model server address').fill(`${MODEL_URL}/v1`)
     await page.getByRole('button', { name: 'Add provider' }).click()
-    // (Added, its window goes on, on its Connection.)
-    await expect(page.getByRole('dialog', { name: NAME })).toBeVisible()
+    // (Added, its settings go on beside, on its Connection.)
+    await expect(page.getByRole('complementary', { name: NAME })).toBeVisible()
     await expect(page.getByLabel('Model server address')).toHaveValue(`${MODEL_URL}/v1`)
     await page.getByRole('button', { name: 'Test', exact: true }).click()
     await expect(page.getByText('The claude command was found, and your model server answered.')).toBeVisible()

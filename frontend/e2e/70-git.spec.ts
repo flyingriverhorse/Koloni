@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { contrasts, discard, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, discard, leadWritesTiles, LINK, OWN, putAppBack, projectPanel, projectTab } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -58,7 +58,7 @@ async function both(page: Page, target: Locator | Page, name: string) {
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
 }
 
-test('the project’s git in the top bar, its branch picker, where the work is in the Source Control bar, a copy’s way back to main, and a branch switched in a turn', async ({
+test('the project’s git in the top bar, its branch picker, where the work is on Source control’s Branches, a copy’s way back to main, and a branch switched in a turn', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -76,13 +76,16 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.goto(LINK)
   await page.getByLabel('Message', { exact: true }).waitFor()
 
-  // The top bar: the branch and what is not committed, read with git.
+  // The branch, in the project's panel, and what is not committed, on Changes: read with git.
   // (What waits on git's read waits longer: the server gives git up to 5 s, LOOK_SECONDS - under load one read took 4.7 s
   // - and an open map reads again 3 s after each answer.)
   const READ = { timeout: 15_000 }
   const bar = page.locator('.topbar')
-  const status = page.getByRole('button', { name: '⑂ main · 1 changed' })
-  await expect(status).toBeVisible(READ)
+  const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
+  await expect(changes).toHaveAccessibleName('Changes: Source Control, 1 changed', READ)
+  const status = (await projectPanel(page)).getByRole('button', { name: 'Branch: main' })
+  await expect(status).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies, in git')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -92,41 +95,30 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     timeout: 15_000,
   })
 
-  // Where the work is, in the Source Control bar (0.1.11; it was the top bar's map): the agents' copies of this chat
-  // and the other branches, each a section folded until asked for - with its count and a line - and in words once opened.
-  await page
-    .getByRole('navigation', { name: 'Side bars' })
-    .getByRole('button', { name: 'Source Control, 1 changed' })
-    .click()
-  const map = page.getByRole('complementary', { name: 'Source control' })
-  await expect(map).toBeVisible()
-  const copies = map.getByRole('group', { name: 'Agents’ copies' })
-  const others = map.getByRole('group', { name: 'Branches' })
+  // Where the work is, on Source control's Branches: yours, the agents' copies of this chat, each in words.
+  await changes.click()
+  const small = page.getByRole('complementary', { name: 'Source control' })
+  await small.getByRole('button', { name: 'Branches' }).click(READ)
+  const map = page.getByRole('region', { name: 'Source control', exact: true })
+  const yours = map.getByRole('region', { name: 'Your branches' })
+  const copies = map.getByRole('region', { name: 'Agents’ copies' })
   // (0.2.0: a finished agent's copy is kept on its card at once - "kept", with Look to its card.)
-  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · kept/, READ)
-  // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
-  // (and the two Coders' own, koloni/… - 0.2.0: each works on a branch of its own)
-  await expect(others.locator('summary')).toHaveText(/^Branches4/)
-  for (const one of ['docs', 'spike', 'koloni/coder-2-', 'koloni/coder-'])
-    await expect(others.locator('summary')).toContainText(one)
-  await expect(map.locator('.git-row').first()).toBeHidden()
-  await copies.locator('summary').click()
-  await others.locator('summary').click()
-  const row = (what: string | RegExp) => map.locator('.git-row', { hasText: what })
-  await expect(row(/^Coder · working/)).toContainText('1 file so far')
-  await expect(row(/^Coder · /)).toContainText('waits on its card when it finishes')
-  await expect(row(/^Coder 2 · /)).toContainText('kept')
-  await expect(row(/^Coder 2 · /)).toContainText('goes in only once it is taken in')
-  await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Look' })).toBeVisible()
-  await expect(row('Branch spike')).toContainText('not joined')
-  await expect(row('Branch spike')).toContainText('1 commit ahead of main')
-  await expect(row('Branch spike')).toContainText('nobody said where it goes')
-  await expect(row('Branch docs')).toContainText('joined ✓')
-  await expect(map.getByRole('region', { name: 'Changes' }).getByRole('listitem')).toHaveText(['hello.pyM'])
-  // K-dallar: each branch with its last commit; no switch while a coder works in the project.
-  await expect(row('Branch spike')).toContainText(/[0-9a-f]{7} spike · /)
-  await expect(others).toContainText("Can't switch branches now: Coder is at work — wait for the answer to end.", READ)
-  await expect(row('Branch spike').getByRole('button', { name: 'Switch to' })).toBeDisabled()
+  const row = (what: string | RegExp) => copies.locator('.scm-plain-row', { hasText: what })
+  await expect(row(/^Coder[^ ]/)).toContainText('working', READ)
+  await expect(row(/^Coder[^ ]/)).toContainText('1 file so far')
+  await expect(row(/^Coder[^ ]/)).toContainText('waits on its card when it finishes')
+  await expect(row(/^Coder 2/)).toContainText('kept')
+  await expect(row(/^Coder 2/)).toContainText('goes in only once it is taken in')
+  // (and the two Coders' own branches, koloni/… - 0.2.0: each works on a branch of its own)
+  await expect(copies.getByRole('button', { name: /^koloni\/coder-/ })).toHaveCount(2)
+  await expect(yours.getByRole('button', { name: /^docs/ })).toContainText('all in main')
+  await expect(yours.getByRole('button', { name: /^spike/ })).toContainText('1 ahead')
+  // K-dallar: no switch while a coder works in the project - and it says so.
+  await yours.getByRole('button', { name: /^spike/ }).click()
+  const chosen = map.getByRole('region', { name: 'The chosen branch' })
+  await expect(chosen).toContainText('It has 1 commit that main does not')
+  await expect(chosen).toContainText('To switch: Coder is at work — wait for the answer to end.', READ)
+  await expect(chosen.getByRole('button', { name: 'Switch to it' })).toBeDisabled()
   await both(page, map, 'map')
   // Every word of it stands out from what it is on, light and dark (contrast 4.5 or more).
   for (const dark of [false, true]) {
@@ -135,9 +127,12 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   }
   await page.evaluate(() => document.documentElement.classList.remove('dark'))
   await both(page, bar, 'top-bar')
+  await map.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(small).toBeVisible()
 
-  // The top bar's git button opens the branch picker alone: a field, New branch, the local branches - the one the
+  // The panel's Branch opens the branch picker alone: a field, New branch, the local branches - the one the
   // project is on marked; no switch while a coder works in the project, and each row says why.
+  await projectPanel(page)
   await status.click()
   const picker = page.getByRole('dialog', { name: 'Switch to a branch' })
   await expect(picker.getByRole('combobox', { name: 'Switch to a branch' })).toBeFocused()
@@ -184,17 +179,22 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.keyboard.press('Escape')
   await expect(picker).toBeHidden()
   await expect(status).toBeFocused()
-  // In a narrow window the bar lies over the page: Look in it closes it first - the inspector it opens is in sight.
+  await page.keyboard.press('Escape')
+  await expect(projectTab(page)).toBeFocused()
+  // In a narrow window the small window lies over the canvas: Look, on the page, closes it first - the inspector it
+  // opens is in sight.
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await page.setViewportSize({ width: 1100, height: 900 })
-  await row(/^Coder 2 · /)
-    .getByRole('button', { name: 'Look' })
+  await small.getByRole('button', { name: 'Branches' }).click()
+  await row(/^Coder 2/)
+    .getByRole('button', { name: /^Look/ })
     .click()
-  await expect(map).toBeHidden()
+  await expect(map).toHaveCount(0)
+  await expect(small).toHaveCount(0)
   await expect(inspector).toBeVisible()
   await expect(inspector).toContainText('Coder 2')
-  // (the focus on the strip's button, not lost with the bar)
-  await expect(page.getByRole('navigation', { name: 'Side bars' }).getByRole('button')).toBeFocused()
+  // (the focus on Changes, not lost with the page)
+  await expect(changes).toBeFocused()
   await page.setViewportSize({ width: 1440, height: 900 })
 
   // The agent window: its working copy so far, its diff in the Workspace.
@@ -208,27 +208,24 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     await expect(
       page.locator('.react-flow__node-agent').filter({ has: page.locator('.node-title', { hasText: name }) }),
     ).toContainText('1 file')
-  // In a narrow window the inspector lies over the page - beside Source Control's strip, not over it: the strip's
-  // button can still be pressed.
+  // In a narrow window the inspector lies over the page - under the canvas's row, not over it: Changes can still be
+  // pressed.
   await page.setViewportSize({ width: 1100, height: 900 })
   // (Polled: the inspector slides in - 160 ms - and is measured where it comes to rest.)
   await expect
     .poll(() =>
       page.evaluate(() => {
         const box = (query: string) => document.querySelector(query)?.getBoundingClientRect()
-        const [over, strip] = [box('.inspector'), box('.scm-strip')]
+        const [over, row] = [box('.inspector'), box('.canvas-row')]
         const position = getComputedStyle(document.querySelector('.inspector') as Element).position
-        return { position, beside: over?.right === strip?.left, edge: strip?.right }
+        return { position, under: over!.top >= row!.bottom, edge: over?.right }
       }),
     )
-    .toEqual({ position: 'absolute', beside: true, edge: 1100 })
-  const stripButton = page
-    .getByRole('navigation', { name: 'Side bars' })
-    .getByRole('button', { name: /^Source Control/ })
-  await stripButton.click()
-  await expect(stripButton).toHaveAttribute('aria-pressed', 'true')
-  await stripButton.click()
-  await expect(stripButton).toHaveAttribute('aria-pressed', 'false')
+    .toEqual({ position: 'absolute', under: true, edge: 1100 })
+  await changes.click()
+  await expect(changes).toHaveAttribute('aria-pressed', 'true')
+  await changes.click()
+  await expect(changes).toHaveAttribute('aria-pressed', 'false')
   await page.setViewportSize({ width: 1440, height: 900 })
   await inspector.getByRole('button', { name: 'Open window' }).click()
   const own = page.getByRole('region', { name: 'Agent window' })
@@ -255,20 +252,18 @@ test('the project’s git in the top bar, its branch picker, where the work is i
     { timeout: 15_000 },
   )
   await both(page, said, 'chat-warning')
-  // (Show git: the Source Control bar opens, where the work is)
+  // (Show git: Source control opens on Branches, where the work is)
   await said.getByRole('button', { name: 'Show git' }).click()
-  await expect(map).toBeVisible()
-  await expect(page.getByRole('button', { name: /^⑂ fix-login/ })).toBeVisible(READ)
-  await expect(map.locator('.scm-branch')).toContainText('fix-login', READ)
-  await others.locator('summary').click()
-  await expect(row('Branch main')).toContainText('joined ✓', READ)
+  await expect(map.getByRole('tab', { name: /^Branches/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(map.locator('.scm-top .scm-branch')).toContainText('fix-login', READ)
+  await expect(yours.getByRole('button', { name: /^main/ })).toContainText('all in fix-login', READ)
   // K-dallar: what is not committed keeps the branch where it is; Look reads another one read only, from git.
-  await expect(others).toContainText(/Can't switch branches now: \d+ files? changed, not saved in git/, READ)
-  await row('Branch spike').getByRole('button', { name: 'Look' }).click()
+  await yours.getByRole('button', { name: /^spike/ }).click()
+  await expect(chosen).toContainText(/To switch: \d+ files? changed, not saved in git/, READ)
+  await chosen.getByRole('button', { name: 'Look at its files' }).click()
+  await expect(map).toHaveCount(0)
+  await expect(page.locator('body')).not.toBeFocused()
   const looked = page.getByRole('region', { name: 'Workspace' })
-  // (Beside the open bar the Workspace is narrow, and a narrow one folds its tree - where the branch is said - behind
-  // Show files: the bar closed, it has its room.)
-  await map.getByRole('button', { name: 'Close Source Control' }).click()
   await expect(looked).toContainText('spike · read only')
   await looked.getByRole('treeitem', { name: 'spike.txt' }).click()
   await expect(looked.locator('.diff-text').first()).toHaveText('spike')

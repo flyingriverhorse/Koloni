@@ -111,7 +111,7 @@ class StoryBranchMixin:
         named = pr_words.titled(named, copy.every_secret())  # (as the task line is: `first`)
         return f"{self._shown_name(ctx)}: {named}\n\n{first}\n\nKoloni-Agent: {ctx.name}"
 
-    def _kept_branch_gone(
+    async def _kept_branch_gone(
         self: "AgentRunner",
         ctx: Ctx,
         project: Path,
@@ -141,7 +141,8 @@ class StoryBranchMixin:
         force = decision in ("reject", "merged") or bool(on_branch.get("card"))
         force = force or not on_branch["tip"]  # (all taken in, no go-on on record: 0.1.13's)
         try:
-            git.drop_branch(
+            await asyncio.to_thread(  # (some five git calls: a second and more on a busy machine)
+                git.drop_branch,
                 project,
                 held / copies.TREE,
                 on_branch["branch"],

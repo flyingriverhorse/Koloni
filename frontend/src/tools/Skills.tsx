@@ -21,8 +21,9 @@ export interface SkillActions {
   onSkillOn: (skillId: string, on: boolean) => Promise<void>
   onDeleteSkill: (skillId: string) => Promise<void>
   onSkillRecord: () => Promise<SkillRecordRow[]>
-  /** A skill given to a role or taken from it, or a group of tools it asks for given (0.1.0-ui: here, not on the role). */
-  onPatchRole?: (roleId: string, change: RoleChange) => Promise<void>
+  /** A skill given to a role or taken from it, or a group of tools it asks for given (0.1.0-ui: here, not on the role). `seen`:
+   *  the `updated_at` of the role the change was built on. */
+  onPatchRole?: (roleId: string, change: RoleChange, seen: string) => Promise<void>
 }
 
 interface Props extends SkillActions {
@@ -100,7 +101,7 @@ export function SkillsSection({
   const patch = (role: Role, change: RoleChange) => {
     setUntaught(null)
     if (change.skills && change.skills.length > role.skills.length) setGuest(role.id)
-    void act(onPatchRole!(role.id, change))
+    void act(onPatchRole!(role.id, change, role.updated_at))
   }
   async function add(source: SkillSource, unasked: boolean, sha256: string, replace: boolean, role?: Role) {
     const made = await actions.onAddSkill(source, unasked, sha256, replace)
@@ -117,7 +118,7 @@ export function SkillsSection({
   /** Gives a skill just added to its role; what kept it from that, if anything did. */
   async function taught(role: Role, made: Skill) {
     setGuest(role.id)
-    return onPatchRole!(role.id, { skills: [...role.skills, made.name] }).then(() => null, errorText)
+    return onPatchRole!(role.id, { skills: [...role.skills, made.name] }, role.updated_at).then(() => null, errorText)
   }
   async function remove(skill: Skill) {
     setError(null)

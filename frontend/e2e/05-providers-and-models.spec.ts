@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { openFreshConversation, editRole } from './helpers'
+import { addProvider, openFreshConversation, openProvider, editRole } from './helpers'
 import { MODEL_URL } from './paths.mjs'
 
 async function ask(page: Page, text: string) {
@@ -11,20 +11,18 @@ test('a second provider is added, tested, chosen for a conversation and used by 
   await openFreshConversation(page)
 
   await page.getByRole('button', { name: 'Models', exact: true }).click()
-  await expect(page.getByRole('button', { name: /Local.*default/ })).toBeVisible()
-  await page.getByRole('button', { name: /Add a provider/ }).click()
+  await expect(page.getByRole('region', { name: 'Local', exact: true })).toContainText('default')
+  await addProvider(page, 'Another service')
   await page.getByLabel('Name').fill('Second')
   await page.getByLabel('Address').fill(`${MODEL_URL}/v1`)
   await page.getByLabel('API key').fill('sk-e2e-secret')
   await page.getByRole('button', { name: 'Add provider' }).click()
-  await page.getByRole('button', { name: /^Second/ }).click()
-  await page.getByRole('tab', { name: 'Connection' }).click()
+  await openProvider(page, 'Second', 'Connection')
   // the key is saved but never comes back
   await expect(page.getByLabel('API key')).toHaveValue('')
   await expect(page.getByText(/A key is saved/)).toBeVisible()
   await page.getByRole('button', { name: 'Test' }).click()
   await expect(page.getByText(/Reachable · fake-qwen/)).toBeVisible()
-  await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
@@ -51,7 +49,7 @@ test('a role can be given its own model on the Agents page', async ({ page }) =>
   await editRole(page, 'Reviewer', 'tiers')
   await page.getByRole('radio', { name: 'One model' }).check()
   await page.getByLabel('Provider', { exact: true }).selectOption({ label: 'Second' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Which model, saved.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Canvas', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })

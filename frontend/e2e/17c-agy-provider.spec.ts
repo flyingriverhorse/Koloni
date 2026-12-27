@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, openFreshConversation, openAgentFold, windowFromPanel } from './helpers'
+import { OWN, openFreshConversation, openAgentFold, openProvider, windowFromPanel } from './helpers'
 import { E2E_ROOT, FAKE_AGY, PROJECT_DIR } from './paths.mjs'
 
 /** The stand-in provider is taken off the list, however many of it there are. */
@@ -26,12 +26,10 @@ test.describe('with the agy CLI as a provider that only reads', () => {
     expect(made.ok()).toBe(true)
     await page.reload()
     await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /^agy/ }).click()
-    await page.getByRole('tab', { name: 'Connection' }).click()
+    const beside = await openProvider(page, 'agy', 'Connection')
     // It keeps the way it was saved with, and the page says what that means.
     await expect(page.getByLabel('How it runs')).toHaveValue('reads')
-    await expect(page.getByRole('note')).toContainText('agy itself refuses to write a file or run a command')
-    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(beside.getByRole('note')).toContainText('agy itself refuses to write a file or run a command')
   })
 
   test.afterEach(async ({ request }) => {

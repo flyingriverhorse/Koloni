@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { contrasts, editRole, openFreshConversation, OWN, rail, roleRow, shot } from './helpers'
+import { contrasts, editRole, openFreshConversation, openProvider, OWN, rail, roleRow, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -13,13 +13,13 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
   ).toBe(true)
   await openFreshConversation(page)
   const agents = page.getByRole('button', { name: 'Agents', exact: true })
-  const save = page.getByRole('button', { name: 'Save' })
 
   // The user says how strong two models of the default provider are.
   await rail(page, 'Models').click()
-  await page.getByRole('button', { name: /^Local/ }).click()
-  const rows = page.locator('.model-table tbody tr:not(.model-facts)')
-  const had = await rows.count()
+  await openProvider(page, 'Local')
+  const local = page.getByRole('region', { name: 'Local', exact: true })
+  const cells = local.getByRole('listitem')
+  const had = await cells.count()
   // Each is named once, when added, and its tier is saved as it is chosen (slice 81a).
   for (const [name, tier] of [
     ['fake-quick', 'fast'],
@@ -28,12 +28,13 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
     await page.getByRole('button', { name: 'Add a model' }).click()
     await page.getByLabel('New model’s name').fill(name)
     await page.getByLabel('New model’s name').press('Enter')
-    // Its tier only once the add is saved: each save sends the whole list and its note takes the one status line,
-    // so an add's save that lands after the tier's said "fake-strong added." over "fake-strong: strongest." (CI;
-    // forced here by holding the add's answer until the tier's had landed: the CI message exactly).
-    await expect(page.getByRole('status').filter({ hasText: `${name} added.` })).toBeVisible()
-    await page.getByLabel(`Tier of ${name}`).selectOption(tier)
-    await expect(page.getByRole('status').filter({ hasText: `${name}: ${tier}.` })).toBeVisible()
+    // (Its cell stands in its provider's frame once the add is saved.)
+    await local.getByLabel(`Tier of ${name}`).selectOption(tier)
+    await expect
+      .poll(async () =>
+        ((await (await page.request.get('/api/tiers')).json())[tier] as { model: string }[]).map(one => one.model),
+      )
+      .toContain(name)
   }
   // (What a tier is for is behind the ⓘ: one click away.)
   await page
@@ -41,10 +42,8 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
     .getByRole('button', { name: 'About this' })
     .click()
   await expect(page.getByText(/A model with no tier is only ever picked by name/)).toBeVisible()
-  await page.getByLabel('Tier of fake-strong').scrollIntoViewIfNeeded()
   await shot(page, '28a-model-tiers')
   await page.keyboard.press('Escape') // the ⓘ
-  await page.keyboard.press('Escape') // the window
 
   // The built-in roles are there, each with no tier of its own: the Lead picks one for each job (slice 81b).
   await agents.click()
@@ -73,7 +72,6 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
   await page.getByRole('radio', { name: 'Strongest' }).check()
   await page.getByRole('radiogroup', { name: 'Who picks it?' }).scrollIntoViewIfNeeded()
   await shot(page, '28a-role-tier')
-  await save.click()
   const reviewer = page.getByRole('complementary', { name: 'Role Reviewer' })
   await expect(reviewer).toContainText('Which modelAlways strongest')
 
@@ -81,14 +79,15 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
   await agents.click()
   await editRole(page, 'Reviewer', 'tiers')
   await page.getByRole('radio', { name: 'Fast' }).check()
-  await save.click()
   await expect(reviewer).toContainText('Which modelAlways fast')
-  await editRole(page, 'Reviewer', 'tiers')
   await page.getByRole('button', { name: 'Reset to default' }).click()
   await expect(page.getByRole('radio', { name: 'Orchestrator', exact: true })).toBeChecked() // as it came (slice 81b)
   await rail(page, 'Models').click()
-  await page.getByRole('button', { name: /^Local/ }).click()
-  await page.getByRole('button', { name: 'Remove fake-strong' }).click()
-  await page.getByRole('button', { name: 'Remove fake-quick' }).click()
-  await expect(rows).toHaveCount(had)
+  for (const name of ['fake-strong', 'fake-quick']) {
+    await local.getByRole('button', { name, exact: true }).click()
+    await page.getByText('More: sizes, price, on or off, tier').click()
+    await page.getByRole('button', { name: `Remove ${name}` }).click()
+    await expect(local.getByRole('button', { name, exact: true })).toHaveCount(0)
+  }
+  await expect(cells).toHaveCount(had)
 })

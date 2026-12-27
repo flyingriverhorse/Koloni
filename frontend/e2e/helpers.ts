@@ -314,10 +314,20 @@ export async function seeRow(chat: Locator, row: Locator, timeout = 20_000) {
   }).toPass({ timeout })
 }
 
-/** The open chat's Project page (0.1.11), opened by ⚙ beside the folder button in a window over the chat: its form.
+/** The open project's tab, over the canvas. */
+export const projectTab = (page: Page) =>
+  page.getByRole('tablist', { name: 'Open projects' }).getByRole('tab', { selected: true })
+
+/** What the open project's tab opens (0.2.3): its folder, branch, the chat's other folders, the part to work in. */
+export async function projectPanel(page: Page) {
+  await projectTab(page).click()
+  return page.getByRole('dialog', { name: 'This project' })
+}
+
+/** The open chat's Project page (0.1.11), opened from its project's panel in a window over the chat: its form.
  *  Its ✕ (`closeProjectPage`) or Esc closes it. */
 export async function projectPage(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Project page', exact: true }).click()
+  await (await projectPanel(page)).getByRole('button', { name: 'Project page', exact: true }).click()
   return page.getByRole('dialog', { name: /^Project · / }).getByRole('form', { name: 'Project page' })
 }
 
@@ -330,41 +340,43 @@ export async function closeProjectPage(page: Page) {
 /** Settings › Voice (this browser's), opened from ⚙ on the rail; ⚙ again closes it. */
 export async function voiceSettings(page: Page) {
   await appSettings(page, 'Voice')
-  return page.getByRole('region', { name: 'Voice' })
+  return page.getByRole('region', { name: 'Voice', exact: true })
 }
 
 /** Settings' sections, in their order (0.1.11: one list, no levels). */
 export type Section =
-  | 'How agents work'
-  | 'When you’re asked'
-  | 'Limits and money'
-  | 'Memory and web'
-  | 'Notifications'
-  | 'Voice'
-  | 'Your data'
+  'How agents work' | 'When you’re asked' | 'Limits and money' | 'Memory and web' | 'Voice' | 'Your data'
 
-/** Settings at a section, opened from ⚙ on the rail; what it shows: a section with a Save, its form. ⚙ again closes
- *  it. */
+/** Settings at a section, opened from ⚙ on the rail; that section. ⚙ again closes it. */
 export async function appSettings(page: Page, section: Section) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await page
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('button', { name: section, exact: true })
     .click()
-  // (the sections with a Save are forms of their own)
-  if (!['Voice', 'Your data'].includes(section)) return page.getByRole('form', { name: section })
-  // (The section shown: the others are hidden beside it.)
-  return page.locator('.settings-panel .role-editor > :not([hidden])')
+  return page.getByRole('region', { name: section, exact: true })
 }
 
-/** A section of Settings saved (`form` its name), and Settings closed: back on the canvas. */
-export async function saveSettings(page: Page, form: Section) {
-  const settings = page.getByRole('form', { name: form })
-  await settings.getByRole('button', { name: 'Save' }).click()
-  // (the section's own Save's line: the last - a list saved row by row under More has its own)
-  await expect(settings.getByRole('status').last()).toHaveText('Saved')
+/** The settings of a section few need, opened where they are folded. */
+export async function rarelyNeeded(section: Locator) {
+  const fold = section.getByRole('button', { name: /^Rarely needed/ })
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click()
+}
+
+/** What was changed in Settings is saved (a field as it is left, the rest at once), and none of it was refused. */
+export async function settingsSaved(page: Page) {
+  const settings = page.getByRole('region', { name: 'Settings', exact: true })
+  await settings.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await expect(settings.getByText(/^Saved\. /)).toBeVisible()
+  await expect(settings).toHaveAttribute('aria-busy', 'false')
+  await expect(settings.getByText(/^Not saved/)).toHaveCount(0)
+}
+
+/** What was changed in Settings is saved, and Settings closed: back on the canvas. */
+export async function saveSettings(page: Page) {
+  await settingsSaved(page)
   await page.getByRole('button', { name: 'Close settings' }).click()
-  await expect(settings).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Settings', exact: true })).toHaveCount(0)
 }
 
 /** What runs without asking in the open chat with a folder: on its Project page (0.1.11), the rules shown. */
@@ -374,7 +386,7 @@ export async function projectRules(page: Page) {
   return form
 }
 
-/** Recent, opened from its button in the top bar where it is not open (slice 38b; 107). */
+/** Recent, opened from its button in the canvas's row where it is not open (slice 38b; 107). */
 export async function openTurns(page: Page) {
   const button = page.getByRole('button', { name: /^Recent/ })
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click()
@@ -407,8 +419,52 @@ export async function clickCanvas(page: Page) {
   await page.locator('.canvas-flow').click({ position: { x: chat.x + chat.width - canvas.x + 5, y: 5 } })
 }
 
-export const rail = (page: Page, name: 'Memory' | 'Canvas' | 'Chats' | 'Models' | 'Tools' | 'Usage' | 'Work') =>
-  page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true })
+export const rail = (
+  page: Page,
+  name: 'Agents' | 'Canvas' | 'Chats' | 'Memory' | 'Models' | 'Settings' | 'Tools' | 'Usage' | 'Work',
+) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true })
+
+/** On Work, the waiting card of this name, brought up by its cell: one card is shown at a time (0.2.4), the rest are drawn,
+ *  hidden. Ready to be pressed: a card that came a moment ago takes no press. */
+export async function waitingCard(page: Page, name: RegExp) {
+  const waits = page.getByRole('region', { name: 'Waits for you now' })
+  const card = waits.locator('.wk-cards').getByRole('group', { name, includeHidden: true })
+  await expect(async () => {
+    const at = await card.evaluate(li => [...li.parentElement!.children].indexOf(li))
+    if (!(await card.isVisible())) await waits.locator('.wk-pips button').nth(at).click()
+    await expect(card).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(waits.locator('.wk-now')).toHaveAttribute('aria-busy', 'false')
+  return card
+}
+
+/** On the Models page, a provider's settings beside its frame, at one of their tabs. */
+export async function openProvider(page: Page, name: string, tab = 'Models') {
+  await page.getByRole('button', { name: `Settings of ${name}`, exact: true }).click()
+  const beside = page.getByRole('complementary', { name, exact: true })
+  await beside.getByRole('tab', { name: tab, exact: true }).click()
+  return beside
+}
+
+/** What of the Models page is too faint. A cell's face is drawn over its edge, which is what its background reads as: those
+ *  are in theme/contrast.test.ts. */
+export async function faintModels(page: Page) {
+  const faint = []
+  for (const part of await page.locator('.mp-top, .mp-lead, .mp-bar, .mp-key, .mp-reserve, .mp-reading').all())
+    faint.push(...(await part.evaluate(contrasts)).filter(piece => piece.ratio < 4.5))
+  return faint
+}
+
+/** On the Models page, Add a provider at one of its ways ("What do you have?"); a CLI's own settings unfolded. */
+export async function addProvider(page: Page, way: string) {
+  await page.getByRole('button', { name: 'Add a provider', exact: true }).click()
+  const beside = page.getByRole('complementary', { name: 'Add a provider' })
+  await beside.getByRole('button', { name: new RegExp(`^${way}`) }).click()
+  await beside.getByLabel('Kind').waitFor()
+  const more = beside.getByText('More settings (optional)')
+  if (await more.isVisible()) await more.click()
+  return beside
+}
 
 /** To-do (0.1.10): the Work page's To-do tab, from the rail's Work - its region. */
 export async function todo(page: Page) {
@@ -419,8 +475,8 @@ export async function todo(page: Page) {
   return half
 }
 
-/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"). Another story's
- *  panel, open over the cards, is closed first. */
+/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"), beside the
+ *  list. Another one's, a story's or a task's, is closed first. */
 export async function story(page: Page, name: string) {
   const panel = page.getByRole('complementary', { name, exact: true })
   if (await panel.isVisible()) return panel
@@ -442,21 +498,30 @@ export const roleRow = (page: Page, name: string) =>
     ? page.getByRole('button', { name: 'Open the Orchestrator' })
     : page
         .getByRole('region', { name: 'Roles', exact: true })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
-        .first()
+        .getByRole('button', { name: new RegExp(`^${name}, o(n|ff)\\.`) })
 
 /**
- * On the Agents page (slice 81b): a role opened, then one part of its form - its model, reasoning
- * and limits ("Edit model" on its Overview), or the form behind its Instructions or Tools tab.
+ * On the Agents page (slice 81b): a role opened, then one part of it - every answer about its model opened, on its
+ * Overview -, or its Instructions or Tools tab. (Each change there is kept at once; only its words have a Save.)
  */
 export async function editRole(page: Page, name: string, part: 'tiers' | 'Instructions' | 'Tools') {
   await roleRow(page, name).click()
   const panel = page.getByRole('complementary', { name: `Role ${name === 'Lead' ? 'Orchestrator' : name}` })
-  if (part === 'tiers') return panel.getByRole('button', { name: 'Edit model' }).click()
-  await panel.getByRole('tab', { name: part }).click()
-  // (Slice 81d: its tools are the tab's own tiles; K-skill-uyum: its skills too.)
-  if (part === 'Tools') return
-  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await panel.getByRole('tab', { name: part === 'tiers' ? 'Overview' : part }).click()
+  if (part === 'tiers')
+    await panel
+      .locator('details.ag-answer')
+      .evaluateAll(all => all.forEach(one => ((one as HTMLDetailsElement).open = true)))
+}
+
+/** How much the first provider's own model reads, as the user's number for it; null takes it away. */
+export async function sayWindow(request: APIRequestContext, tokens: number | null) {
+  const [local] = await (await request.get('/api/providers')).json()
+  const said = await request.put('/api/model-windows', {
+    headers: OWN,
+    data: { provider_id: local.id, model_id: local.default_model ?? '', context_window: tokens },
+  })
+  expect(said.ok()).toBe(true)
 }
 
 /**

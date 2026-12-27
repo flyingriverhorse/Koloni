@@ -99,7 +99,7 @@ interface Props {
   onDecideCompare?: (compareId: string, runId: string | null) => Promise<Compare>
   /** Show a message's work on the canvas: its turn. */
   onShowTurn?: (runId: string) => void
-  /** Open the Source Control bar, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
+  /** Open Source control's Branches, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
   onShowGit?: () => void
   /** Open a CLI's Setup on the Models page, by its provider's id: from an answer that failed as it is not signed in. */
   onSetup?: (providerId: string) => void
@@ -400,7 +400,13 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
-      return <QuestionCard question={row.item} onAnswer={answer => on.onAnswer(row.item.id, answer)} />
+      return (
+        <QuestionCard
+          question={row.item}
+          chat={state.conversation.id}
+          onAnswer={answer => on.onAnswer(row.item.id, answer)}
+        />
+      )
     case 'change':
       return (
         <ChangeLine
@@ -427,7 +433,14 @@ function turnCard(
 ): ReactNode {
   switch (row.what) {
     case 'plan':
-      return <PlanCard alone run={row.item} onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)} />
+      return (
+        <PlanCard
+          alone
+          run={row.item}
+          chat={state.conversation.id}
+          onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)}
+        />
+      )
     case 'merge':
       return (
         <MergeCard
@@ -1081,7 +1094,9 @@ export function MessageList({
     ) : run?.plan_turn && !planWords(message, run) ? null : (
       <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
         {run?.plan_turn ? (
-          <PlanText written={message.status === 'complete'}>{planWords(message, run)}</PlanText>
+          <PlanText written={message.status === 'complete'} waits={run.plan?.status === 'proposed'}>
+            {planWords(message, run)}
+          </PlanText>
         ) : (
           <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
         )}

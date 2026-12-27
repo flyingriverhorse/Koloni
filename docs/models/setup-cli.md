@@ -7,10 +7,10 @@ you. Read [Subscription rules](subscription-rules.md) first.
 ## Steps
 
 1. Open **Models** and press **Add a provider**.
-2. Give it a **Name** and pick its **Kind**: **Claude Code (CLI)**, **Codex (CLI)**, **GitHub Copilot CLI** or, under
-   **Experimental**, **agy (CLI)**. Leave **Path to the command** empty: KOLONİ finds the CLI on your PATH.
-3. Leave **How it runs** at the choice marked "(recommended)", and press **Add provider**.
-4. The window goes on at the **Setup** box. It says what is still missing and gives the command to install it or
+2. Pick **Claude Code**, **Codex**, **GitHub Copilot** or, under **Experimental**, **agy**.
+3. Press **Add provider**. The rest is under **More settings (optional)**: KOLONİ finds the CLI on your PATH, and **How it
+   runs** stands at the choice marked "(recommended)".
+4. It goes on at the **Setup** box. It says what is still missing and gives the command to install it or
    sign in. Run that command in your own terminal.
 5. Press **Check again** until the box says **✓ Ready**. For agy it never does, as KOLONİ cannot tell its sign-in: go on
    once **Installed** has its **✓**.
@@ -241,14 +241,15 @@ a stand-in only).
     - Copilot updates itself when you run it yourself, and KOLONİ then runs that version too.
     - Native needs Copilot 1.0.114 or newer, with [the mode its level asks for](../use/permissions.md#copilots-own-check).
       Without it, the answer stops before it acts and says to update Copilot or run it as a session. A Copilot that does
-      not say its version, or speaks a protocol KOLONİ does not know, runs as **One session per agent**; its card says
-      why.
+      not say its version, or speaks a protocol KOLONİ does not know, runs as **One session per agent**; its
+      frame says why.
     - Models such as gpt-6-luna and mai-code-2-flash change files with `apply_patch`. Each file of a patch is held to
       KOLONİ's limits and has its own row. If one file is refused, the whole patch is.
 
 ## Experimental CLIs
 
-agy is less measured than the rest. It is under **Experimental** in **Kind**, and its card is tagged **Experimental**.
+agy is less measured than the rest. It is under **Experimental** in **Add a provider**, and its frame is tagged
+**Experimental**.
 
 !!! warning "Google's terms"
 
@@ -278,7 +279,7 @@ sent only what is new. This holds run **Native** or as **One session per agent**
 - **A new session starts** with **New topic**, or when the model, folder, permission level, role setup or **How it runs**
   changes. If the CLI cannot go on in the old one, it starts a new one, is sent the whole chat, and the record says so.
 - **The CLI compacts its session itself** when its window is nearly full. After that it knows the earlier messages only
-  from its own summary, and details can be lost. **Summarise a long context at (%)** does not apply to it. For agy this
+  from its own summary, and details can be lost. **Summarise a long context at** does not apply to it. For agy this
   was not measured.
 - **Put a rule that must last** in the project's `AGENTS.md`.
 - **Press New topic for other work.** It starts fresh, and costs less.
@@ -286,13 +287,14 @@ sent only what is new. This holds run **Native** or as **One session per agent**
   ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
 
 Claude Code run **One run per model step**, and Claude Code or Codex on a model server of your own start each answer anew
-and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past **Summarise a long context at
-(%)** of the window set on the role, or else of the model's window in the catalogue. For agy the catalogue has none, so
-set one on its role. One run per model step is never summarised: each step is sent a trimmed history.
+and are sent the whole chat. So is an agy that only reads. KOLONİ summarises that chat past **Summarise a long context
+at** of the number you set for the model, or else of the model's window in the catalogue. For agy the catalogue has none,
+so set one under [How much it reads](../agents/roles.md#how-much-it-reads). One run per model step is never summarised:
+each step is sent a trimmed history.
 
 **When the context fills during an answer**, and the Orchestrator was working alone, KOLONİ summarises its earlier work
 and starts the answer again, once, with a line in the chat. **Stop** stops that too. If it fills again, start a **New
-topic** or set a smaller context window on the role. In these cases nothing is started again:
+topic** or set a smaller number for the model. In these cases nothing is started again:
 
 - The Orchestrator had opened sub-agents. KOLONİ summarises after the failure: send your message again.
 - One message is larger than its model takes. Send a shorter one, or use a model with a larger window.
@@ -312,8 +314,8 @@ topic** or set a smaller context window on the role. In these cases nothing is s
       claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as much for input past 272,000.
       claude-sonnet-5.6 costs the same throughout.
     - Copilot took 272,000 tokens of prompt for gpt-6-luna on the default context, where the catalogue says 1,050,000.
-      Run Native, Copilot says its own window and the agent keeps it where the role sets none. As a session, set the
-      role's window to what your context tier takes.
+      Run Native, Copilot says its own window and the agent keeps it where you set no number for the model. As
+      a session, set the model's number to what your context tier takes.
     - One of Copilot's wordings for a full context was seen live (CLI 1.0.107). The others, and Codex's (0.179.0), were
       read in their programs.
     - The chat KOLONİ sends leaves out older tool outputs past about 240,000 characters, so only a chat with very long
@@ -324,7 +326,7 @@ How full the context is shows in the top bar and in the agent's details
 
 ## Plan meters
 
-The provider's card and its **Limits** tab show what is left of your plan. **Read now** reads it again; for Claude Code
+The provider's jar shows what is left of your plan. **Read now** reads it again; for Claude Code
 that is one short request on your plan. See [Plan meters](../money/usage.md#plan-meters).
 
 For Claude Code, the **Limits** tab also offers **Keep it fresh from your Claude Code sessions**: a status line you add
@@ -339,8 +341,8 @@ KOLONİ does not run Qoder. A Qoder provider you added before stays on the Model
 role that still names it fails and says why. To clear it up:
 
 1. Pick another model for the chats and roles that used it.
-2. If it was your default provider, the first on the page, make another one the default. If it is your only provider, add
+2. If it was your default provider, make another one the default. If it is your only provider, add
    another first: the last one cannot be deleted.
-3. Open it and press **Delete provider**.
+3. Open its **Settings** and press **Delete provider**.
 
 See [CLIs](../reference/cli.md) for what has been measured of each CLI.

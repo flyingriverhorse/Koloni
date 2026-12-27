@@ -223,7 +223,7 @@ function SetupHead({ said, ready, open, onOpen }: HeadProps) {
  * What a CLI still needs before it runs, and how to do it: only what is missing stands open, and one line says
  * all is done. KOLONİ runs none of it.
  */
-function SavedSetup(props: Props) {
+export function Setup(props: Props) {
   const { avail, stale, onCheck } = props
   const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
@@ -271,12 +271,9 @@ function SavedSetup(props: Props) {
   )
 }
 
-/** A provider's Setup; for one being added, what comes next: nothing can be looked at before it is saved. */
-export function Setup({ provider, ...props }: Omit<Props, 'provider'> & { provider: Provider | null }) {
-  if (provider) return <SavedSetup provider={provider} {...props} />
-  return (
-    <section className="cli-setup provider-note" aria-label="Setup">
-      <p className="cli-setup-next">Next: once you add it, KOLONİ shows here what is still to install or sign in to.</p>
-    </section>
-  )
-}
+/** For a provider being added, what comes next: nothing can be looked at before it is saved. */
+export const NextSetup = () => (
+  <section className="cli-setup provider-note" aria-label="Setup">
+    <p className="cli-setup-next">Next: once you add it, KOLONİ shows here what is still to install or sign in to.</p>
+  </section>
+)

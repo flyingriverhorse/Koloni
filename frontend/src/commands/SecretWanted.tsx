@@ -15,8 +15,17 @@ function argsOf(call: ToolCall): { why?: unknown; name?: unknown } {
 /**
  * An agent asks, saying why, for a secret its commands need by its variable's name (ask_secret, slice 91). The value is
  * sent once from here, for that turn's commands only, and is never shown again - nor told to the model.
+ * `onSent`: told once it was given (true) or refused - never what was given.
  */
-export function SecretWanted({ call, who }: { call: ToolCall; who: string }) {
+export function SecretWanted({
+  call,
+  who,
+  onSent,
+}: {
+  call: ToolCall
+  who: string
+  onSent?: (given: boolean) => void
+}) {
   // Uncontrolled: a controlled input would put the value in the page, as its value attribute.
   const field = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -29,6 +38,7 @@ export function SecretWanted({ call, who }: { call: ToolCall; who: string }) {
     try {
       await api.post(`/tool-calls/${call.id}/secret`, { value: give ? (field.current?.value ?? '') : null })
       if (field.current) field.current.value = ''
+      onSent?.(give)
     } catch (err) {
       setError(errorText(err))
     } finally {

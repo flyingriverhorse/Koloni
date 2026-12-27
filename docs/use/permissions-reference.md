@@ -171,10 +171,10 @@ read risky where your words do not call for it.
 A **fine** covers the same read by the same agent for the rest of the answer, while your words stay as they were.
 
 **A path you type opens its folder.** When your message holds a file's full path, or a folder's, that folder is open to
-read for the rest of the chat (**Also in this chat**), with no judge and no row in Decided for you. Everything in it is
+read for the rest of the chat (**Other folders this chat may use**), with no judge and no row in Decided for you. Everything in it is
 then read and searched, whatever it holds, but for a file with a secret's name. A folder too wide for that is never
 opened so: your home folder, a drive's root, APPDATA, `~/.config`, your key folders, or one that holds any of them. To add
-a folder yourself, use the folder button.
+a folder yourself, use [the project's panel](chat-and-canvas.md#the-folder-button).
 
 ### Never opened by a file tool { #never-opened }
 
@@ -274,13 +274,13 @@ Agents page.
 ### What limits sub-agents { #what-limits-sub-agents }
 
 - **Sub-agents per request** (6 at first) and **Sub-agent levels** hold one answer.
-- **Stop the work on a message over this many tokens** stops a whole answer in its middle. A CLI run **Native** says what
+- **Tokens one message's work may take** stops a whole answer in its middle. A CLI run **Native** says what
   it used only as its answer ends, so its tokens count only before the next answer begins.
 - A role's **At most this many tokens** stops that agent alone.
 - A provider's day or month limit: no agent opens on a provider past it.
 - The monthly [budget](../money/usage.md) is checked before a new message and a woken answer, not in the middle of one.
   It counts only models with a price.
-- **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** hold each agent.
+- **Stuck after** and **A background agent runs at most** hold each agent.
 
 An agent on a provider paid per token, where its role's first model is not on one, is marked **paid per token** in the
 chat. A sub-agent that Claude Code or Copilot opens by itself is never a card.
@@ -435,8 +435,8 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 
     Another program outside the project may be refused ("Access is denied"), such as a virtual environment you keep
     elsewhere. agy may ask its own check to run it outside; else run agy as a session, or use Full access. For the
-    Orchestrator you can also add its folder as **read & write** with
-    [the folder button](chat-and-canvas.md#the-folder-button) (not measured). A sub-agent is not given such folders.
+    Orchestrator you can also add its folder as **read and write** in
+    [the project's panel](chat-and-canvas.md#the-folder-button) (not measured). A sub-agent is not given such folders.
 
 ## How a command is read { #how-a-command-is-read }
 

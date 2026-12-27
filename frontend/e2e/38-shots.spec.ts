@@ -21,7 +21,7 @@ for (const theme of ['light', 'dark'] as const) {
     await snap('main')
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
     // (0.1.11: ⚙ opens Settings › How agents work)
-    await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'How agents work', exact: true })).toBeVisible()
     await snap('project-settings')
     await page.getByRole('button', { name: 'Close settings' }).click()
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
@@ -64,7 +64,10 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Hide chat' }).click()
     await settled(page)
     await snap('main-chat-closed')
-    await page.getByRole('button', { name: /^Chat\b/ }).click()
+    await page
+      .getByRole('region', { name: 'Chat' })
+      .getByRole('button', { name: /^Chat\b/ })
+      .click()
     await page.getByRole('button', { name: /^Recent/ }).click()
     await expect(page.getByRole('complementary', { name: 'Recent' })).toBeVisible()
     await snap('main-turns')
@@ -84,7 +87,7 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// Slice 38c: the list and detail pages - a role that ran with its record table, and the pages
+// Slice 38c: the list and detail pages - a role that ran with its record, and the pages
 // with nothing on them yet (Tools) saying so with their action.
 for (const theme of ['light', 'dark'] as const) {
   test(`shots: the list and detail pages of slice 38c, ${theme}`, async ({ page }) => {
@@ -95,25 +98,23 @@ for (const theme of ['light', 'dark'] as const) {
     await say(page, 'review the greeting', 'The reviewer found no problems.')
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await page.getByRole('tab', { name: 'History' }).click() // (0.1.0-ui: the page's, its jobs listed)
-    await page.getByRole('combobox', { name: 'Role' }).selectOption('Reviewer')
-    // Folded, closed (slice 38d): its line says the gist; opened, the table is there.
-    const record = page.getByRole('table', { name: 'Record of the last 30 days' })
-    await expect(record).toBeHidden()
+    await page.getByRole('button', { name: /^Reviewer: / }).click()
+    const record = page.getByRole('complementary', { name: 'A role’s record' })
+    await expect(record.getByText('Steps, tokens and cost').first()).toBeVisible()
     await snap('agents-folded')
-    await page.locator('.role-record > summary').click()
-    await expect(record).toBeVisible()
+    await record.getByText('Steps, tokens and cost').first().click()
     await snap('agents')
-    // A smaller window: the table scrolls in its own box, the page does not scroll sideways.
+    // A smaller window: the jobs scroll in their own box, the page does not scroll sideways.
     await page.setViewportSize({ width: 1024, height: 768 })
     expect(
       await page
-        .locator('.agents-page')
+        .locator('.ag-page')
         .evaluate(p => p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
     await snap('agents-1024')
     await page.setViewportSize({ width: 1440, height: 900 })
     await rail(page, 'Models').click()
-    await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Models', exact: true })).toBeVisible()
     await snap('models')
     await rail(page, 'Tools').click()
     await expect(page.getByRole('heading', { name: 'Tools' })).toBeVisible()

@@ -69,6 +69,25 @@ def own(repo, name: str) -> str:
     return run(repo, "rev-parse", "HEAD")
 
 
+def test_a_branch_that_follows_one_here_is_pulled_from_it_and_published_not_pushed(repo, origin):
+    """What the page offers there: Pull brings the followed branch's commits, Publish puts it on the
+    remote by its own name - asked for first - and follows it there from then on."""
+    run(repo, "switch", "-q", "-c", "side", "--track", "main")
+    run(repo, "switch", "-q", "main")
+    newer = own(repo, "newer.txt")
+    run(repo, "switch", "-q", "side")
+    git.pull(repo)
+    assert run(repo, "rev-parse", "HEAD") == newer
+    to = git.target(repo)
+    assert (to["remote"], to["to"], to["publish"]) == ("origin", "side", True)
+    refused(git.push, repo)
+    assert run(origin, "branch", "--list", "side") == ""
+    git.push(repo, publish=True)
+    assert run(origin, "rev-parse", "side") == newer
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["upstream_here"]) == ("origin/side", False)
+
+
 def test_a_fetch_says_how_far_behind_the_branch_is_and_touches_nothing_else(repo, other):
     theirs = other("theirs.txt")
     assert git.state(repo)["behind"] == 0  # (as git knows here: nothing was fetched)
@@ -346,12 +365,29 @@ def test_a_password_in_an_address_is_not_repeated(repo, tmp_path):
     gone = (tmp_path / "not-there.git").as_posix()
     run(repo, "remote", "add", "origin", f"file://user:made-up-token@{gone}")
     # (whether git repeats the address's sign-in part at all is the system's: only that the
-    # token is not there is asked of the run - the mask itself, of a line as git writes one)
+    # token is not there is asked of the run - the mask itself: the test below)
     assert "made-up-token" not in refused(git.fetch, repo)
-    line = "fatal: unable to access 'https://user:made-up-token@example.com/o/r.git/'"
-    assert git._IN_AN_ADDRESS.sub("//***@", line) == (
-        "fatal: unable to access 'https://***@example.com/o/r.git/'"
-    )
+
+
+@pytest.mark.parametrize(
+    "text, shown",
+    [
+        (
+            "unable to access 'https://u:t@host/o/r.git/'",
+            "unable to access 'https://***@host/o/r.git/'",
+        ),
+        ("https://u:t@host/r", "https://***@host/r"),
+        ("https://u:p@ss@host/r", "https://***@host/r"),
+        # (git goes to bad.example here: the host after the @ is none)
+        ("https://bad.example?x@github.com/r", "https://***/r"),
+        ("https://bad.example#x@github.com/r", "https://***/r"),
+        ("https://u:p#s@host/r", "https://***/r"),
+        ("nothing to push", "nothing to push"),
+        ("git@host:r", "git@host:r"),
+    ],
+)
+def test_an_address_is_shown_without_its_password_and_with_no_host_it_may_not_have(text, shown):
+    assert git.without_login(text) == shown
 
 
 def test_a_pull_leaves_a_rebase_it_did_not_start_as_it_is(repo, other):

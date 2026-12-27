@@ -33,7 +33,7 @@ but it takes no routing. Pick `fusion` instead.
 
 ## Routing
 
-`fusion` has a routing: how Copilot picks the model for a request. Set it on the row of the **Models** tab, or under
+`fusion` has a routing: how Copilot picks the model for a request. Set it beside the model on the **Models** page, or under
 **Thinking** in the chat's model panel. It is saved on the row, so every chat and agent on that provider and model uses
 it. For two chats to differ, add a second Copilot provider.
 
@@ -59,7 +59,7 @@ offered. If Copilot refuses a routing, KOLONİ says to pick another.
 
 ## Plan limits
 
-The provider's card, the top bar and its jars on the Usage page show two counters apart: **chat requests** and
+The provider's jar, the top bar and its jars on the Usage page show two counters apart: **chat requests** and
 **premium requests**. Where Copilot bills your account by tokens, the second is your **AI credits**, such as "1,398 of
 1,500 AI credits left · resets 1 Jan". A plan with no premium requests says "none", never "100% used".
 
@@ -77,7 +77,7 @@ KOLONİ asks Copilot which models and tiers your account offers, and what is lef
 It asks:
 
 - when you add the provider,
-- for the top bar's plan meter, at most once in 10 minutes, and on **Read now** on the card,
+- for the top bar's plan meter, at most once in 10 minutes, and on **Read now** on its frame,
 - on **Fill from the catalogue** and **Fill tiers**,
 - right after Copilot refuses a model or a routing.
 

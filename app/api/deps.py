@@ -2,11 +2,14 @@
 
 import hmac
 from collections.abc import Iterator
+from typing import Annotated
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Query, Request
+from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers, QueryParams
 
+from app.db.models import Role
 from app.workspace import views
 
 
@@ -14,6 +17,18 @@ def get_session(request: Request) -> Iterator[Session]:
     """A database session for one request."""
     with request.app.state.session_factory() as session:
         yield session
+
+
+CHANGED_SINCE = "It was changed somewhere else meanwhile, so this was not saved. Try it again."
+# The `updated_at` a page's change was built on; left out, the change goes over the role as it is.
+Seen = Annotated[AwareDatetime | None, Query(alias="updated_at")]
+
+
+def check_seen(role: Role, seen: AwareDatetime | None) -> None:
+    """409 where the role was changed since the page read it. (One changed between this and the
+    commit is refused by the UPDATE itself: `Role.updated_at`.)"""
+    if seen is not None and seen != role.updated_at:
+        raise HTTPException(409, CHANGED_SINCE)
 
 
 def require_origin(request: Request) -> None:

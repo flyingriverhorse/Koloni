@@ -8,34 +8,34 @@ The same in every project and chat. See [Settings](../settings.md).
 
 | Section | Settings |
 |---|---|
-| **How agents work** | Answer in · Permission level · Before the work starts · Model |
-| **When you're asked** | Full auto's judge · Judge model · When you're away |
-| **Limits and money** | Monthly budget · Stop the work on a message over this many tokens |
-| **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too |
-| **Notifications** | Show a desktop notification |
+| **How agents work** | Permission level · Before the work starts · Model · Answer in |
+| **When you're asked** | A judge looks at commands · Judge model · When you do not answer · It goes on after · Show a desktop notification |
+| **Limits and money** | Monthly budget · Tokens one message's work may take · Agents at the same time · Sub-agents per request · Sub-agent levels |
+| **Memory and web** | Your own search (SearXNG) · Otherwise search with · Let agy search too |
+| **Voice** | What is read · Voice · Rate · Microphone · When you pause, it waits · Let me interrupt while it reads |
 
-Under each section's **More**, closed until you open it:
+Under each section's **Rarely needed**, closed until you open it:
 
 | Section | Settings |
 |---|---|
-| **How agents work** | Summarise a long context at (%) · Advisor model · Advisor asks in one answer, where it is paid per token · New preferences from your words |
-| **When you're asked** | Longest command (minutes) · Planted test key (canary) |
-| **Limits and money** | At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · A background agent runs at most (hours) |
-| **Memory and web** | Knowledge reads at most (files) · Knowledge reads at most (MB) |
+| **How agents work** | Summarise a long context at · Advisor model · Advisor asks in one answer · New preferences from your words · Slash commands |
+| **When you're asked** | Longest command · Planted test key (canary) |
+| **Limits and money** | Agents at work, all chats together · Tokens of one discussion · Candidates at most · Evolve rounds · Stuck after · A background agent runs at most |
+| **Memory and web** | Knowledge reads at most, files · Knowledge reads at most, size |
+| **Voice** | Written down by · How the Orchestrator speaks |
 
-Your slash commands are under How agents work › **More** too, where the open chat has a folder. **Let agy search too** shows
-where you have an agy provider.
+Slash commands show where the open chat has a folder. **Let agy search too** shows where you have an agy provider.
+**Find a setting** on the page looks through all of them, and **What I changed** lists those that are not as KOLONİ comes.
 
-Then come [Voice](../settings.md#voice) (the speech models, what is read, the microphone, the voice and its rate, how the
-Orchestrator speaks) and [Your data](../settings.md#your-data) (Export, Restore, kept working copies, the link to
-KOLONİ, Always blocked).
+[Voice](../settings.md#voice) also holds the speech models, and [Your data](../settings.md#your-data) holds the link to
+KOLONİ, Export, Restore, the work kept for your word and the places never opened.
 
 A section or setting that had another name before is in
 [Looking for a setting that moved?](../settings.md#the-apps-sections-that-were-this-projects).
 
 ## The Project page
 
-The open chat's project alone. ⚙ beside the folder button opens it. See [The Project page](../use/project-page.md).
+The open chat's project alone. **Project page** in the project's panel, from its tab over the canvas, opens it. See [The Project page](../use/project-page.md).
 
 | Section | Settings |
 |---|---|
@@ -57,15 +57,16 @@ and **Delete project…**.
 | Under the box | **Workspace**, **New topic**, and **More** (**Candidates**, **Evolve**) |
 | Over a web page's preview in the Workspace | **Run once**, **Always run in this chat**, **Don’t run**, and **Ask each time** or **Turn off Always** |
 
-In a chat with no folder, ⚙ beside the folder button opens **Runs without asking in this chat**. See
+In a chat with no folder, its tab over the canvas has **Runs without asking in this chat**. See
 [Chat and canvas](../use/chat-and-canvas.md).
 
 ## Models page
 
-- **Each provider**: on / off, and the tabs **Models** (each model's Tier, Agents may use, On and note; for Copilot also
-  Context and Routing), **Connection**, **Limits**, and **Server** for a model server on this machine. See
+- **Each model**, on its cell or beside it: Tier, Agents, On and your word; for Copilot also Context and Routing.
+- **Each provider**: on / off, and under **Settings** the tabs **Models**, **Connection**, **Limits**, and **Server** for a model server on this machine. See
   [Providers](../models/providers.md).
-- **The page**: **Update catalogue**, **Keep the catalogue fresh**, **Fill tiers**, and the tier lists.
+- **The page**: **Research my models** and **Read or edit it all**, **Update catalogue**, **Keep the catalogue fresh**, and the
+  reserve order with **Fill tiers from the catalogue**.
 
 ## Other pages
 

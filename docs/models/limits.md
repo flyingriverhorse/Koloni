@@ -1,6 +1,6 @@
 # Limits
 
-Use a provider's **Limits** tab to say how much of your plan or your money KOLONİ may use there. What the tab offers
+Press a provider's jar on the Models page, or **Settings** and then **Limits**, to say how much of your plan or your money KOLONİ may use there. What the tab offers
 depends on how the provider is paid. Press **Save limits** to keep a change.
 
 | Provider | What you can set |
@@ -51,8 +51,8 @@ What limits the spending of one answer is yours to set:
 
 | Limit | Where |
 |---|---|
-| **Sub-agents per request** (6 at first) and **Sub-agent levels** (2 at first) | Settings › Limits and money › More limits |
-| **Stop the work on a message over this many tokens** (none at first) | Settings › Limits and money. The only one that stops a whole answer in its middle. |
+| **Sub-agents per request** (6 at first) and **Sub-agent levels** (2 at first) | Settings › Limits and money, under The team |
+| **Tokens one message's work may take** (none at first) | Settings › Limits and money. The only one that stops a whole answer in its middle. |
 | **At most this many tokens** | A role. It stops that agent alone. |
 | Dollars a day or a month | A provider's **Limits** tab. No agent opens on a provider past it. |
 
@@ -63,7 +63,6 @@ Two things to know:
   only models with a price.
 
 With no budget and no token limit, a chain of answers is held only by **Sub-agents per request**, a provider's limit, and
-each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most
-(hours)**).
+each agent's time limits (**Stuck after**, **A background agent runs at most**).
 
 See also [Usage and budgets](../money/usage.md).

@@ -8,7 +8,7 @@ shows only what the models and CLIs reported, and "–" where they said nothing.
 | What one answer used | **details** under the answer |
 | What a whole request used, and how long it took | **details** under its last answer ([A whole request](#a-whole-request)) |
 | What a day, a chat or a model used and cost | [The Usage page](#the-usage-page) |
-| How much of a plan is left | The top bar, the provider's card, and the jars on Usage ([Plan meters](#plan-meters)) |
+| How much of a plan is left | The top bar, the provider's jar on the Models page, and the jars on Usage ([Plan meters](#plan-meters)) |
 | How much of the month's money is left | The top bar and Usage ([The monthly budget](#the-monthly-budget)) |
 
 ## A whole request { #a-whole-request }
@@ -97,12 +97,14 @@ to the catalogue's.
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is **left**, such as "7% left", from what
-each CLI last reported. Click a meter to open Usage. At 10% left KOLONİ tells you.
+For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is **left**, such as "7%", from what
+each CLI last reported: of its windows, the one with the least left. At 20% or less it is in the warning colour. Click the jars
+for each plan in words, when it fills again, how old the reading is, and **Open Usage**. When the monthly budget is near its
+end it is there too, with **Open the budget**. A plan that was never read is not there. At 10% left KOLONİ tells you.
 
 - **Check now**, above the jars on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
   takes a request on your plan.
-- **Read now** on a provider's card on the Models page reads that one. For Claude Code that is one short request.
+- **Read now** on a provider's frame on the Models page reads that one. For Claude Code that is one short request.
 - **Where a subscription steps down a tier**, its jar has a line. With the honey under it the jar says "Picks go one tier
   lower" ([Limits](../models/limits.md)).
 - **A used-up plan that your account's credits carry on** says "on credits", and how many are left. What runs then spends
@@ -114,7 +116,7 @@ each CLI last reported. Click a meter to open Usage. At 10% left KOLONİ tells y
 Set it under Settings › Limits and money › **Monthly budget**, in the currency of your prices, or else USD. It is for all
 of KOLONİ: this calendar month's messages in every project and every chat, and what KOLONİ asks a model for itself.
 
-- **At 80% spent** the top bar says how much is left ("Budget 20% left"), KOLONİ tells you once, on the top bar's bell, and an agent at work is told to do no more than its task needs.
+- **At 80% spent** the budget joins the plans in the top bar ("Budget 20%"), KOLONİ tells you once, on the top bar's bell, and an agent at work is told to do no more than its task needs.
 - **At 100% spent** a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on anyway** or
   **Cancel**. **Learn** on a knowledge asks the same way.
 
@@ -130,14 +132,14 @@ With prices in more than one currency, the budget is held for each currency on i
 
 ## A job's budget
 
-Set Settings › Limits and money › **Stop the work on a message over this many tokens**. A job is all the work on one
+Set Settings › Limits and money › **Tokens one message's work may take**. A job is all the work on one
 message, by all its agents. KOLONİ checks before each model step and stops the job once it is over: "the work on this
 message used N tokens, over the limit of M". A job tried again, or a message that goes on with it, starts from zero.
 
 It counts tokens, not money, so it holds a CLI on a plan too, where the CLI reports them. **A CLI run Native reports them
 only as its answer ends**, so its own tokens stop it only before an answer begins.
 
-The other limits are under [More limits](../settings.md#more-limits). Each provider can also have
+The other limits are in [Limits and money](../settings.md#limits-and-money) too. Each provider can also have
 [limits of its own](../models/limits.md).
 
 ## What each CLI says { #what-each-cli-says }

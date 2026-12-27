@@ -1,17 +1,8 @@
-import { FilePdf, FilmStrip, Image, SpeakerHigh } from '@phosphor-icons/react'
 import { INPUTS, type ModelFacts, type ModelInput } from '../api/types'
 
-const ICON = { image: Image, video: FilmStrip, audio: SpeakerHigh, pdf: FilePdf }
 const WORD: Record<ModelInput, string> = { image: 'images', video: 'video', audio: 'audio', pdf: 'PDFs' }
 
 type Said = ModelFacts['inputs'][number]
-
-/** One kind a model takes or does not, and who said it: "images ✓ (seen)", "takes video, said by models.dev". */
-export function inputText(said: Said): string {
-  const word = WORD[said.kind]
-  if (said.source === 'tried') return said.takes ? `${word} ✓ (seen)` : `doesn’t take ${word} (tried)`
-  return `${said.takes ? 'takes' : 'doesn’t take'} ${word}, ${said.source === 'you' ? 'set by you' : 'said by models.dev'}`
-}
 
 const FROM = { tried: 'tried', you: 'set by you', 'models.dev': 'models.dev' } as const
 
@@ -43,25 +34,6 @@ export function withMarks(
     source: 'you' as const,
   }))
   return { ...facts, inputs: [...mine, ...tried] }
-}
-
-/** Small icons for what a model takes besides text (slice 85b); none where nothing says it takes any. */
-export function InputIcons({ facts }: { facts: ModelFacts | null | undefined }) {
-  // (Facts from before slice 85b have no inputs.)
-  const taken = facts?.inputs?.filter(said => said.takes) ?? []
-  if (!taken.length) return null
-  return (
-    <span className="model-inputs">
-      {taken.map(said => {
-        const Icon = ICON[said.kind]
-        return (
-          <span key={said.kind} role="img" aria-label={inputText(said)} title={inputText(said)}>
-            <Icon size={13} />
-          </span>
-        )
-      })}
-    </span>
-  )
 }
 
 /** The kinds the user marks a model to take by hand (null: not marked). Unmarked, the boxes show what is known
