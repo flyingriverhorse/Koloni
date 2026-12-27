@@ -24,7 +24,7 @@ from tests.test_chat_flow import text
 from tests.test_decisions_redo import finished, redo_it
 from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401  (a fixture)
 from tests.test_plain_chat_scenarios import say
-from tests.test_plan_document import approve
+from tests.test_plan_document import approve, documents
 from tests.test_plan_first_scenarios import planned
 from tests.test_session_resume import (
     EVERY,
@@ -439,8 +439,15 @@ def test_kolonis_list_is_no_step_or_deed_of_the_agents(make_client, wait_run, pr
 
 @EVERY
 @pytest.mark.parametrize("native", [True, False])
-def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(chat, kind, native, wait_run):  # noqa: F811
-    """Its approved work: told of the list as KOLONİ wrote it, its session gone on in as ever."""
+def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(
+    chat,  # noqa: F811
+    kind,
+    native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """Its approved work: told of the list as KOLONİ wrote it, its session gone on in as ever - and
+    its document marked by that list, as no change of the CLI's."""
     calls = (kind, native) != ("claude", True)  # (that stand-in makes no call to KOLONİ's server)
     if calls:
         asked = [calling(kind, "agree_first", way="plan", plan=SIX), {"say": "It is on its card."}]
@@ -463,6 +470,10 @@ def test_whatever_cli_runs_it_the_list_is_there_and_goes_on(chat, kind, native, 
     listed = "\n".join(f"{n}. Part {n}" for n in range(1, 7))
     assert PLAN_LISTED.format(steps=listed) in told and LISTED_CALL not in told
     assert "carry out the approved plan below" in told
+    (document,) = documents(project_dir).values()
+    done = "x" if calls else " "
+    assert document.startswith(f"- [{done}] 1. Part 1\n- [ ] 2. Part 2\n")
+    assert snap["file_changes"] == []
 
 
 @pytest.mark.parametrize("kind", ["codex"])

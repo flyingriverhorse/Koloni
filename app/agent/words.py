@@ -471,7 +471,8 @@ def approved_work(plan: str, design: bool, document: str | None, lists: bool = T
 
 # The name of a plan's document in that message.
 PLAN_KEPT = re.compile(
-    re.escape(PLAN_GO) + r"\n\nKOLONİ wrote it to .*[\\/]plans[\\/](.+\.md) - the document of this"
+    re.escape(PLAN_GO)
+    + r"\n\nKOLONİ wrote it to .*[\\/]\.koloni[\\/]plans[\\/]([^\\/]+\.md) - the document of this"
 )
 
 

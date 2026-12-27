@@ -17,7 +17,7 @@ from tests.test_agree_first import PLAN
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text
 from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401  (a fixture)
-from tests.test_plan_document import approve, documents, lines_of
+from tests.test_plan_document import DESIGN, approve, documents, lines_of
 from tests.test_plan_first_scenarios import planned
 from tests.test_plan_list import SIX, calling, lists, row
 from tests.test_session_resume import (
@@ -25,7 +25,7 @@ from tests.test_session_resume import (
     native,  # noqa: F401  (a fixture)
     users_home,  # noqa: F401  (a fixture)
 )
-from tests.test_spawn import call, step
+from tests.test_spawn import begin, call, step
 from tests.test_spec_and_plan import OWN
 from tests.test_wake_scenarios import settled, woken_one
 
@@ -166,6 +166,18 @@ def test_the_boxes_follow_the_list_also_in_an_answer_a_report_wakes(
     snap = settled(client, cid, 30)
     assert kept(project_dir) == "- [ ] 1. A\n- [x] 2. B\n- [ ] 3. C" + theirs % "x"
     assert snap["file_changes"] == [] and lines_of(snap, "landed") == []
+
+
+def test_a_designs_document_is_left_to_the_orchestrator(make_client, wait_run, tmp_path):
+    (project := tmp_path / "plans" / "app").mkdir(parents=True)  # (a folder of that name is none)
+    answers = [step(call("agree_first", DESIGN, "a")), text("On its card.")]
+    client, _model = make_client([*answers, update("u", row(1, "completed")), text("Done.")])
+    cid, run_id = begin(client, project, plan_first="spec", content="an export")
+    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, work := approve(client, run_id))
+    assert [one["status"] for one in lists(snap, work)[-1]["steps"]][0] == "completed"
+    ((name, kept_there),) = documents(project).items()
+    assert name.startswith("specs/") and "- [ ] 1." in kept_there and "[x]" not in kept_there
 
 
 def test_a_document_that_is_gone_fails_no_call_and_is_not_made_again(
