@@ -954,7 +954,8 @@ def requeued(
     failure, a turn that never came to its loop: `AtWorkMixin._shut_door`), each into a turn of
     its own - queued, as After this turn would have put it: in the turn's topic, planned first
     where the chat plans first, with what it asked of a spoken answer (`spoken`, by word), the
-    user's own as the turn was (a word is sent now only from their own page). Not committed."""
+    user's own, whoever's the turn was (a word is sent now only from their own page). Not
+    committed."""
     conversation = session.get_one(Conversation, turn.conversation_id)
     plans = conversation.plan_first == "plan" and project_of(session, conversation) is not None
     runs = []
@@ -962,7 +963,7 @@ def requeued(
         run = Run(
             conversation_id=turn.conversation_id,
             topic_id=turn.topic_id,
-            by_user=turn.by_user,
+            by_user=True,
             status="queued",
             plan_turn=plans,
             spoken=asked,
@@ -993,7 +994,9 @@ def _users_own_message(
 ) -> None:
     """For a message from the user's own page (`require_own_page_message`): in a chat with a
     folder, folders their own words name (`typed`, `_typed`) are read in from now on; the chat is
-    no longer archived and its turn counts as the user's."""
+    no longer archived and its turn counts as the user's - but an approved plan's work, which they
+    wrote into (Send now): it stays their click's, as its first message holds the plan, a model's
+    words. There their word is found by itself (`sent_into_work`)."""
     # A folder the user names in their own message is one this conversation reads in from here
     # on, with no card. (What anybody else names opens nothing.) A name in a message is no leave
     # to change files there, nor a word that nobody may (`named_in`): a write is judged as anywhere
@@ -1023,7 +1026,8 @@ def _users_own_message(
     # The user writes in it again, from the app's own page: it is back.
     conversation.archived_at = None
     # A role named here is the user's word for it, though off.
-    run.by_user = True
+    if not run.users_click:
+        run.by_user = True
 
 
 def _typed(body: MessageIn) -> str:
