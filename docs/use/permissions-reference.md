@@ -274,13 +274,13 @@ Agents page.
 ### What limits sub-agents { #what-limits-sub-agents }
 
 - **Sub-agents per request** (6 at first) and **Sub-agent levels** hold one answer.
-- **Stop the work on a message over this many tokens** stops a whole answer in its middle. A CLI run **Native** says what
+- **Tokens one message's work may take** stops a whole answer in its middle. A CLI run **Native** says what
   it used only as its answer ends, so its tokens count only before the next answer begins.
 - A role's **At most this many tokens** stops that agent alone.
 - A provider's day or month limit: no agent opens on a provider past it.
 - The monthly [budget](../money/usage.md) is checked before a new message and a woken answer, not in the middle of one.
   It counts only models with a price.
-- **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** hold each agent.
+- **Stuck after** and **A background agent runs at most** hold each agent.
 
 An agent on a provider paid per token, where its role's first model is not on one, is marked **paid per token** in the
 chat. A sub-agent that Claude Code or Copilot opens by itself is never a card.

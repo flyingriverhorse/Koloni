@@ -25,5 +25,5 @@ broke off with an error; **Stopped** means its Orchestrator stopped waiting for 
 
 !!! warning "Set a token limit"
     Each step sends the speaker's whole work so far again, so the tokens grow faster than the talk. The limit is Settings › Limits and
-    money › More limits › **A discussion's tokens, at most**. Empty means no limit. It holds for discussions opened after
+    money › Rarely needed › **Tokens of one discussion**. Empty means no limit. It holds for discussions opened after
     you save it. The limit for the whole message counts the speakers too.

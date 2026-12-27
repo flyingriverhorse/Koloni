@@ -278,7 +278,7 @@ sent only what is new. This holds run **Native** or as **One session per agent**
 - **A new session starts** with **New topic**, or when the model, folder, permission level, role setup or **How it runs**
   changes. If the CLI cannot go on in the old one, it starts a new one, is sent the whole chat, and the record says so.
 - **The CLI compacts its session itself** when its window is nearly full. After that it knows the earlier messages only
-  from its own summary, and details can be lost. **Summarise a long context at (%)** does not apply to it. For agy this
+  from its own summary, and details can be lost. **Summarise a long context at** does not apply to it. For agy this
   was not measured.
 - **Put a rule that must last** in the project's `AGENTS.md`.
 - **Press New topic for other work.** It starts fresh, and costs less.

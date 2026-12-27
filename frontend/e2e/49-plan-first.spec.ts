@@ -235,12 +235,12 @@ test.describe('A new chat starts with (Settings, 0.1.11)', () => {
     page,
   }) => {
     await openFreshConversation(page)
-    const form = await appSettings(page, 'How agents work')
-    const group = form.getByRole('group', { name: 'A new chat starts with' })
+    const section = await appSettings(page, 'How agents work')
+    await expect(section.getByRole('heading', { name: 'A new chat starts with' })).toBeVisible()
     // (0.2.1: Full auto and Full access - the level row, at Full auto as it comes)
-    await expect(group.getByLabel('Permission level', { exact: true })).toHaveValue('full_auto')
-    await group.getByRole('combobox', { name: 'Before the work starts' }).selectOption('Plan first')
-    await saveSettings(page, 'How agents work')
+    await expect(section.getByRole('radio', { name: 'Full auto' })).toBeChecked()
+    await section.getByRole('radio', { name: 'Plan first' }).click()
+    await saveSettings(page)
     const chat = page.getByRole('region', { name: 'Chat' })
     // (made before: it keeps its own - Plan first off)
     await expect(chat.getByRole('button', { name: /^Permission level: Full auto$/ })).toBeVisible()

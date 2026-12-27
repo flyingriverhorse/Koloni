@@ -119,7 +119,7 @@ If the card says **N of M code files in the guide**, press **Learn more** to go 
     - **Learn** clones the last commit into a temporary folder outside your project and deletes that folder after reading. **Nothing in
       it is run**, and none of your git settings or sign-ins are used.
     - A repository of more than 50,000 files or 300 MB is refused, and so is a clone with less than 2 GB free. Change the
-      limits in Settings › Memory and web, under **More**: **Knowledge reads at most (files)** (100 to 1,000,000) and **(MB)** (1 to 10,240).
+      limits in Settings › Memory and web, under **Rarely needed**: **Knowledge reads at most, files** (100 to 1,000,000) and **size** (1 to 10,240 MB).
     - The guide, the pages and the code are kept as text in `.koloni/knowledge/<topic>/`, out of git, search and the list of
       changes. Hidden folders are not kept. The code map reads at most 4 MB a file and 64 MB in all.
     - Changing it to another kind of source deletes the kept code and pages too. A knowledge cannot be changed while it learns.

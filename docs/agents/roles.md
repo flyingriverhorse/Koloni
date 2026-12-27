@@ -205,8 +205,8 @@ not say its size, or where a CLI takes less than its model's catalogue says. You
 role and chat that runs on it, and is used before the one found. **Back to automatic** takes it away. **Esc** and
 **Close** save nothing.
 
-Past **Summarise a long context at** (Settings › How agents work) KOLONİ summarizes the older part, unless the CLI goes on
-in a session of its own ([Going on from the last
+Past **Summarise a long context at** (Settings › How agents work, under Rarely needed) KOLONİ summarizes the older part,
+unless the CLI goes on in a session of its own ([Going on from the last
 answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the number is not known, nothing is summarized early.
 
 ### Who may move it

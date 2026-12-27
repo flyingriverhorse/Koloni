@@ -258,7 +258,7 @@ export function ReadsAnswer({
       <details className="more">
         <summary>Learn more</summary>
         <div className="role-learn">
-          <p>The % is in Settings › How agents work (“Summarise a long context at”).</p>
+          <p>The % is in Settings › How agents work (“Summarise a long context at”, under Rarely needed).</p>
           <p>KOLONİ also keeps what it sends under a fixed size, dropping the oldest tool output first.</p>
           <p>
             A model reached over an API that says it’s full gets its older part summarized then. KOLONİ never summarizes

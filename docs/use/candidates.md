@@ -18,8 +18,7 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 
 1. **Set a measure command** if a number can tell which try is better, such as a speed or a size
    ([The Project page](project-page.md#tests-and-git) › **Measure command**). You can do without. `/evolve` then has only one round.
-2. **Write `/candidates`** and the task, or press **Candidates** or **Evolve** in **More** under the message box. A number after the
-   command is how many.
+2. **Write `/candidates`** or `/evolve` and the task in the message box. A number after the command is how many.
 3. **Go on with your work.** The candidates work in the background, each with its own card and its own **Stop**.
 4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
    **Discard** it.
@@ -30,8 +29,8 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 
 | Limit | Default | Where to change it |
 |---|---|---|
-| **Candidates at most** | 3 (2 to 5) | Settings › Limits and money › **More limits** |
-| **Evolve rounds** | 4 | Settings › Limits and money › **More limits** |
+| **Candidates at most** | 3 (2 to 5) | Settings › Limits and money › **Rarely needed** |
+| **Evolve rounds** | 4 | Settings › Limits and money › **Rarely needed** |
 
 Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models.
 

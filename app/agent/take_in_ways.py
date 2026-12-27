@@ -13,15 +13,19 @@ import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sqlalchemy import select
+
 from app import git
 from app.agent import push_words, waiting
-from app.agent.chain import plan_work
+from app.agent.chain import busy_runs, plan_work
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.on_top import UNCOMMITTED, OnTopMixin
 from app.agent.take_in_texts import (
     ALREADY_DISCARDED,
     ALREADY_IN,
     ALREADY_SENT,
+    AT_WORK,
+    CHAT_AT_WORK,
     DECIDED,
     DECIDING,
     DISCARDED,
@@ -40,7 +44,7 @@ from app.agent.take_in_texts import (
     WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
-from app.agent.words import PLAN_GO
+from app.agent.words import AGENT_TERMINAL, PLAN_GO
 from app.db.models import Agent, Command, Merge, Run, ToolCall, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
@@ -249,6 +253,22 @@ class TakeInWaysMixin(OnTopMixin):
         why = why.removeprefix("no pull request was opened: ")
         why = why.removeprefix(f"{branch} was pushed to origin, but ")
         return PUSHED_ONLY.format(sha=sha[:12], branch=branch, why=why)
+
+    def not_now(self: "AgentRunner", merge_id: str) -> str | None:
+        """Why Discard all leaves a kept card as it is: a decision on it is being carried out; its
+        agent, or one in its folder, is at work; or a turn of its chat is, whose Orchestrator may
+        still take it in. None: it may be discarded."""
+        if merge_id in self._deciding:
+            return DECIDING
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            agent = session.get_one(Agent, merge.agent_id)
+            busy = agent.status not in AGENT_TERMINAL or agent.id in self._copies
+            if busy or any(c and str(c.root) == merge.kept_in for c in self._copies.values()):
+                return AT_WORK.format(name=agent.name or agent.role_name)
+            cid = session.get_one(Run, merge.run_id).conversation_id
+            turns = select(Run.id).where(Run.conversation_id == cid, busy_runs())
+            return CHAT_AT_WORK if session.scalar(turns.limit(1)) else None
 
     def _not_decided(self: "AgentRunner", merge_id: str, name: str) -> str:
         """take_in's answer where `decide_kept` decided nothing: the user's own click under way,

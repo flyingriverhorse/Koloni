@@ -3,7 +3,6 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '.
 import {
   contrasts,
   editRole,
-  more,
   openFreshConversation,
   openTurns,
   OWN,
@@ -14,6 +13,7 @@ import {
   turnDown,
   answerAsk,
   usageTable,
+  rarelyNeeded,
 } from './helpers'
 import { FAKE_CLAUDE, FAKE_MCP, MCP_PLAN, MCP_RECORD, PYTHON } from './paths.mjs'
 
@@ -95,7 +95,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await openFreshConversation(page)
   expect(await page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(theme === 'dark')
 
-  // 1 and 2: the row under the message box, and the three panels that open from it.
+  // 1 and 2: the message box and its rows, and the model's panel.
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong')
@@ -103,9 +103,6 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await chat.getByRole('button', { name: 'Use this model' }).click()
   await expect(chat.getByRole('button', { name: /^Model: Local · fake-strong/ })).toBeVisible()
   await snap('1-composer')
-  await more(page)
-  await snap('2-more')
-  await page.keyboard.press('Escape')
 
   // 4: a turn of two nodes; the lead's three lines (what was guessed is in the side panel - the user's, 5 Nov).
   await say(page, 'hello, everything at once', 'Hello! Ask me to read or change a file.')
@@ -116,7 +113,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   // 3: the notes under the settings - the app's here (0.1.11: ⚙ opens How agents work); a provider's, a role's and a
   // server's below.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByRole('form', { name: 'How agents work' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'How agents work', exact: true })).toBeVisible()
   await snap('3-project-settings')
   await page.getByRole('button', { name: 'Close settings' }).click()
 
@@ -231,7 +228,7 @@ test('the row under the message box reads whole, and the model opens its panel i
     await openFreshConversation(page)
     const chat = page.getByRole('region', { name: 'Chat' })
     const model = await longModelName(page)
-    const moreButton = chat.getByRole('button', { name: 'More', exact: true })
+    const newChat = chat.getByRole('button', { name: 'New chat', exact: true })
 
     // The model's button, on the line over the message box (0.1.5), says the model first: where the chat is narrow it is
     // its arrow alone, and its tooltip says all of it.
@@ -239,21 +236,20 @@ test('the row under the message box reads whole, and the model opens its panel i
     await expect(model).toHaveAttribute('title', /^Local · fake-strong: /)
     // A chat with a folder has no settings of its own under the box (0.1.11): Settings is on the rail.
     await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveCount(0)
-    // The model stands over how far the conversation may go and Send, which share the box's row; More is under the box.
-    const [m, level, opener, send] = await Promise.all(
+    // The model stands over how far the conversation may go and Send, which share the box's row; New chat is under the box.
+    const [m, level, under, send] = await Promise.all(
       [
         model,
         chat.getByRole('button', { name: /^Permission level:/ }),
-        moreButton,
+        newChat,
         chat.getByRole('button', { name: 'Send', exact: true }),
       ].map(async control => (await control.boundingBox())!),
     )
     const middle = (box: { y: number; height: number }) => Math.round(box.y + box.height / 2)
     expect(m.y + m.height).toBeLessThanOrEqual(level.y)
     expect(middle(send)).toBe(middle(level))
-    expect(opener.y).toBeGreaterThanOrEqual(level.y + level.height)
+    expect(under.y).toBeGreaterThanOrEqual(level.y + level.height)
 
-    // (The model's last: More, open from above, lies over its button.)
     const panels: [button: Locator, panel: Locator][] = [
       [model, chat.getByRole('form', { name: 'Model for this conversation' })],
     ]
@@ -482,12 +478,9 @@ for (const theme of ['light', 'dark'] as const)
       const model = await longModelName(page)
       await expect(page.locator('html')).not.toHaveClass(/theme-switching/)
 
-      // The row under the message box with More open, and each of its panels; the chat's top row.
-      await more(page)
+      // The row under the message box, and the model's panel; the chat's top row.
       await check(page.locator('.composer'), 6)
       await check(chat.locator('.chat-top'), 3)
-      // (More closed: open, it lies over the model's line.)
-      await page.keyboard.press('Escape')
       const picker = chat.getByRole('form', { name: 'Model for this conversation' })
       await model.click()
       await expect(picker).toBeVisible()
@@ -547,14 +540,17 @@ for (const theme of ['light', 'dark'] as const)
       // asked. Its list is the eight sections' names: the line under it, "… has its own page: Project page →", went
       // with slice 4 - the Project page opens in its own window from ⚙ beside the folder button, the Chats page and
       // Ctrl+K.)
-      const settings = page.locator('.settings-panel')
-      // (0.2.0: seven - When the work is done is gone)
-      await check(settings.locator('.agents-list'), 7)
+      const settings = page.getByRole('region', { name: 'Settings', exact: true })
+      await check(settings.getByRole('navigation', { name: 'Settings sections' }), 7)
       let pieces = 0
-      for (const section of ['Limits and money', 'Memory and web', 'Notifications']) {
-        await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
-        pieces += (await check(settings.getByRole('form', { name: section }), 1)).length
+      for (const section of ['When you’re asked', 'Limits and money', 'Memory and web']) {
+        await settings.getByRole('button', { name: section, exact: true }).click()
+        const shown = settings.getByRole('region', { name: section, exact: true })
+        await rarelyNeeded(shown)
+        pieces += (await check(shown, 1)).length
       }
+      // (what the picture beside them says)
+      await check(settings.locator('.st-picture'), 4)
       expect(pieces).toBeGreaterThanOrEqual(30)
       await page.getByRole('button', { name: 'Close settings' }).click()
       await rail(page, 'Models').click()
@@ -670,23 +666,20 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
   // commit, is gone since 0.2.0 with When the work is done.)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   // (0.1.11: the section list and the shown section's form - one list)
-  const settings = page.getByRole('region', { name: 'Settings' })
+  const settings = page.getByRole('region', { name: 'Settings', exact: true })
   await expect(settings).toBeVisible()
 
   // A field is described by all of its note: what is behind ⓘ too, while it is closed. (A browser reads what a
   // description points at, shown or not.)
-  const described = async () => (await readOut(page, /^At most this many agents at work$/))[0].description
-  await settings.getByRole('button', { name: /^Limits and money/ }).click()
-  // (Under More limits since 0.1.10: closed, it is hidden; its description is read all the same.)
-  await expect(settings.getByLabel('At most this many agents at work')).toBeHidden()
-  await settings
-    .getByRole('form', { name: 'Limits and money' })
-    .getByText(/^More limits/)
-    .click()
-  await expect(settings.getByLabel('At most this many agents at work')).toBeVisible()
+  const described = async () => (await readOut(page, /^Agents at work, all chats together$/))[0].description
+  await settings.getByRole('button', { name: 'Limits and money', exact: true }).click()
+  const field = settings.getByRole('textbox', { name: 'Agents at work, all chats together' })
+  await expect(field).toHaveCount(0)
+  await rarelyNeeded(settings)
+  await expect(field).toBeVisible()
   await expect(settings.locator('.hint-bubble', { hasText: /waits for a slot/ })).toBeHidden()
   expect(await described()).toMatch(
-    /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
+    /^When that many are at work, a new one waits for its turn\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
   )
   expect(await described()).not.toContain('About this')
 })

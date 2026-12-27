@@ -52,6 +52,10 @@ ENDED = (
 # drawn): nothing of it answers until a page is loaded again - each call said at once, not after
 # 30 s.
 CRASHED = "the page crashed the browser's tab"
+# What Chrome answers a read of a page that goes to another as it is read (macOS CI, once: a meta
+# refresh); `Browser.where` reads again, after each of these pauses.
+MOVED_ON = "Inspected target navigated or closed"
+MOVED_PAUSES = (0.1, 0.2, 0.4, 0.8)
 BLANK = "about:blank"
 LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
 # What a browser that went out never resolves (`Browser.start`): this machine and its network
@@ -500,8 +504,7 @@ MAX_REFUSED = 8
 MAX_MESSAGE = 64 * 1024 * 1024
 MAX_DIALOG = 200
 SHOTS_KEPT = 7 * 24 * 3600
-_URL_JS = _tag("url") + "location.href"
-_TITLE_JS = _tag("title") + "document.title"
+_WHERE_JS = _tag("where") + "[location.href, document.title]"  # (in one: of the same page)
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
 _MOVED_JS = _tag("scrolly") + (  # (moved from %s, held a frame: on Linux it may land frames late)
     "(f => new Promise(r => { let n = 0, l = f; const k = () => scrollY != f && scrollY == l ? "
@@ -1056,8 +1059,16 @@ class Browser:
 
     async def where(self) -> str:
         """Where the page is, and its title: "http://127.0.0.1:5173/ - Vite App"."""
-        url, title = await self._eval(_URL_JS), await self._eval(_TITLE_JS)
-        return f"{url} - {title}" if title else str(url)
+        pauses = iter(MOVED_PAUSES)
+        while True:
+            try:
+                url, title = await self._eval(_WHERE_JS)
+                return f"{url} - {title}" if title else str(url)
+            except BrowserError as exc:
+                pause = next(pauses, None)
+                if pause is None or MOVED_ON not in str(exc):
+                    raise
+            await asyncio.sleep(pause)
 
     async def screenshot(self, marks: bool = False) -> tuple[bytes, str]:
         """The picture, and with `marks` the list of the numbers stamped on it for that picture
