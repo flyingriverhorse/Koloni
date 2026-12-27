@@ -1,0 +1,334 @@
+import { expect, test } from 'vitest'
+import { agent, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
+import { type AgentData, deriveGraph } from './deriveGraph'
+import { nodeOf } from './foldGraph'
+import { withPlanMaps } from './planMap'
+import { at, mapOf, planWork, row, shows, taken, worker } from './planMap.fixtures'
+
+const jobOf = (state: ReturnType<typeof planWork>) =>
+  (mapOf(state).nodes.find(node => node.kind === 'agent')!.data as AgentData).job
+
+test('an approved plan is its steps by what they wait for, under one Orchestrator; its small box is gone', () => {
+  const state = planWork([
+    shows([
+      row(1),
+      row(2, 'pending', { after: [1] }),
+      row(3, 'pending', { after: [1] }),
+      row(4, 'pending', { after: [2, 3] }),
+    ]),
+  ])
+  const { nodes, lines, boxes } = mapOf(state)
+  expect(nodes.map(node => node.id)).toEqual(['request:w', 'agent:w', 'step:w:1', 'step:w:2', 'step:w:3', 'step:w:4'])
+  expect(boxes.map(box => box.row)).toEqual([0, 1, 1, 2])
+  expect(lines).toEqual(['W..1', '1..2', '1..3', '2..4', '3..4'])
+  expect(jobOf(state)).toBe('4 steps, none started')
+})
+
+test('a line another one leads to already is not drawn; a circle and a number no step has are dropped, the rest drawn', () => {
+  const after = (...of: number[]) => ({ after: of })
+  const surplus = mapOf(planWork([shows([row(1), row(2, 'pending', after(1)), row(3, 'pending', after(1, 2))])]))
+  expect(surplus.lines).toEqual(['W..1', '1..2', '2..3'])
+  // (As a call of before the server dropped them would have it.)
+  const odd = mapOf(
+    planWork([shows([row(1, 'pending', after(3)), row(2, 'pending', after(1, 9)), row(3, 'pending', after(2, 3))])]),
+  )
+  expect(odd.lines).toEqual(['3..1', '1..2', 'W..3'])
+  expect(odd.boxes.map(box => box.row)).toEqual([1, 2, 0])
+})
+
+test('with no word of what waits for what the steps stand one under the other, no wait made up', () => {
+  const { boxes, lines } = mapOf(
+    planWork([shows([row(1, 'completed'), row(2), row(3)], [{ point: 'It runs', met: false }])]),
+  )
+  expect(boxes.map(box => box.row)).toEqual([0, 1, 2])
+  expect(lines).toEqual(['W>1', '3..G'])
+})
+
+test('a list of three steps is drawn without a plan, numbered as it stands; one of two, one of a comparison and none are not', () => {
+  const plain = (steps: number, over = {}) => {
+    const list = Array.from({ length: steps }, (_, i) => ({ step: `Do ${i + 1}`, status: 'pending' as const }))
+    const state = convState({
+      runs: [run('w', 'running', over)],
+      agents: [agent('w')],
+      messages: [userMessage('w', 'x')],
+      toolCalls: steps ? [shows(list)] : [],
+    })
+    return { ...mapOf(state), same: withPlanMaps(state, deriveGraph(state)).nodes, was: deriveGraph(state).nodes }
+  }
+  expect(plain(3).boxes.map(box => [box.n, box.name])).toEqual([
+    [1, 'Do 1'],
+    [2, 'Do 2'],
+    [3, 'Do 3'],
+  ])
+  for (const none of [plain(2), plain(0), plain(3, { compare_id: 'c' })]) expect(none.same).toEqual(none.was)
+})
+
+test('waiting: who is meant for it and those not done that it waits for; nothing known, that it is not begun', () => {
+  const { said, lines } = mapOf(
+    planWork([
+      shows([
+        row(1, 'completed'),
+        row(2),
+        row(3, 'pending', { after: [1, 2], who: 'Coder' }),
+        row(4, 'pending', { after: [1, 2], who: 'Orchestrator' }),
+        row(5, 'pending', { after: [3, 4], who: 'UI designer', added: true }),
+        row(6, 'pending', { after: [1], who: 'Auditor' }),
+      ]),
+    ]),
+  )
+  expect([2, 3, 4, 5, 6].map(n => said(n)[1])).toEqual([
+    'Not begun',
+    'For a Coder, after 2',
+    'For the Orchestrator, after 2',
+    'For UI designer, after 3 and 4. Added on the way',
+    'For an Auditor',
+  ])
+  expect(lines).toContain('1>3')
+  expect(lines).toContain('2..3')
+})
+
+test('at work comes from an agent alone: its live line, whatever the list says of the step', () => {
+  const state = planWork(
+    [shows([row(1, 'completed'), row(2, 'inProgress', { who: 'Tester' }), row(3)])],
+    [worker('Coder', 1, 1), worker('Coder 2', 3, 1)],
+  )
+  const { said, box, nodes } = mapOf(state)
+  expect(said(1)).toEqual(['run', 'Waiting for the model…'])
+  expect(said(3)[0]).toBe('run')
+  // The list says it is under way, and nobody is on it: no agent is drawn, nor said to work.
+  expect(said(2)).toEqual(['begun', 'Begun, the Orchestrator says'])
+  expect(box(2).agent).toBeNull()
+  expect(box(1).agent).toMatchObject({ id: 'Coder', name: 'Coder', model: 'qwen', since: at(1), until: null })
+  // (Those steps' agents have no box of their own.)
+  expect(nodes.filter(node => node.kind === 'agent').map(node => node.id)).toEqual(['agent:w'])
+  expect(jobOf(state)).toBe('1 of 3 done, 2 at work')
+})
+
+test('the Orchestrator is on a step it says is under way, while it works and nobody else could be meant', () => {
+  const steps = [row(1, 'inProgress', { who: 'Orchestrator' }), row(2, 'inProgress'), row(3)]
+  expect(mapOf(planWork([shows(steps)])).said(1)).toEqual(['run', 'The Orchestrator works on it'])
+  expect(mapOf(planWork([shows(steps)])).said(2)[0]).toBe('run')
+  expect(mapOf(planWork([shows(steps)], [worker('Coder', 3, 1)])).said(2)[0]).toBe('begun')
+})
+
+test('an agent that asks: its question on its step, and one that waits for you on the Orchestrator', () => {
+  const state = planWork([shows([row(1, 'completed'), row(2, 'inProgress'), row(3)])], [worker('Coder', 2, 1)], {
+    questions: [question('q', 'w', { agent_id: 'Coder', question: 'May a guest keep one?\nI need to know.' })],
+  })
+  expect(mapOf(state).said(2)).toEqual(['asks', 'Asks: May a guest keep one?'])
+  expect(jobOf(state)).toBe('1 of 3 done, 1 waits for you')
+})
+
+test('done: its files, else its findings, else the first words of its report, else that the Orchestrator did it', () => {
+  const state = planWork(
+    [shows([row(1, 'completed'), row(2, 'completed'), row(3, 'completed'), row(4, 'completed')])],
+    [
+      worker('Coder', 1, 1, 7),
+      worker('Reviewer', 2, 1, 7, { findings: [] }),
+      worker('Tester', 3, 1, 7, { report: '## All 14 pass\n\nmore' }),
+    ],
+    {
+      fileChanges: [
+        fileChange('a', 'w', { agent_id: 'Coder', path: 'a.py', additions: 100, deletions: 9 }),
+        fileChange('b', 'w', { agent_id: 'Coder', path: 'a.py', additions: 40, deletions: 0 }),
+        fileChange('c', 'w', { agent_id: 'Coder', path: 'b.py', additions: 2, deletions: 0, status: 'in_copy' }),
+        fileChange('d', 'w', { agent_id: 'Coder', path: 'c.py', status: 'rejected' }),
+      ],
+    },
+  )
+  const { said } = mapOf(state)
+  expect([1, 2, 3, 4].map(said)).toEqual([
+    ['done', '2 files, +142 −9'],
+    ['done', 'No findings'],
+    ['done', 'All 14 pass'],
+    ['done', 'By the Orchestrator'],
+  ])
+  expect(jobOf(state)).toBe('All 4 done')
+  const over = {
+    ...state,
+    runs: [state.runs[0], run('w', 'completed', { started_at: at(0), ended_at: at(34) })],
+    agents: state.agents.map(one => (one.id === 'w' ? { ...one, ended_at: at(34) } : one)),
+  }
+  expect(jobOf(over)).toBe('All 4 done, in 34m 00s')
+})
+
+test('left out: it stays, with why or that no reason was given, and what waited for it waits for what it did', () => {
+  const { said, lines, nodes } = mapOf(
+    planWork([
+      shows([
+        row(1, 'completed'),
+        row(2, 'left_out', { after: [1], why: 'there is such a page' }),
+        row(3, 'pending', { after: [2] }),
+        row(4, 'left_out'),
+      ]),
+    ]),
+  )
+  expect(said(2)).toEqual(['out', 'Left out: there is such a page'])
+  expect(said(4)).toEqual(['out', 'Left out: no reason given'])
+  expect(lines).toEqual(['W>1', '1..2', '1>3', 'W..4'])
+  expect(nodes).toHaveLength(6)
+})
+
+test('sent back: the step is in its second round, the line of its findings goes back to it, and the finder looks again', () => {
+  const steps = (four: 'completed' | 'inProgress', six: 'completed' | 'pending') => [
+    row(1, 'completed'),
+    row(4, four, { after: [1] }),
+    row(6, six, { after: [4] }),
+  ]
+  const finding = { what: 'x', kind: 'code' as const, role: 'Coder', blocking: true }
+  const found = {
+    id: 'f',
+    run_id: 'w',
+    from_agent_id: 'Reviewer',
+    to_agent_id: 'Coder 3',
+    kind: 'findings' as const,
+    content: 'Findings:\n- one\n- two',
+    created_at: at(20),
+  }
+  const reviewer = worker('Reviewer', 6, 10, 15, { role_name: 'Reviewer', findings: [finding, finding] })
+  const lists = [shows(steps('completed', 'completed')), shows(steps('inProgress', 'pending'))]
+  const state = planWork(lists, [worker('Coder 2', 4, 1, 5), reviewer, worker('Coder 3', 4, 20)], {
+    channelMessages: [found],
+  })
+  const { said, box, edges } = mapOf(state)
+  expect(said(4)).toEqual(['run', 'Second round: mends 2 findings'])
+  expect(box(4).agent?.id).toBe('Coder 3')
+  expect(said(6)).toEqual(['wait', '2 findings. Looks again after 4'])
+  const back = (all: typeof edges) => all.filter(e => e.findings).map(e => [e.source, e.target, e.findings])
+  expect(back(edges)).toEqual([['step:w:6', 'step:w:4', 2]])
+  // Mended: the round stays on the box, the line back is gone.
+  const mended = mapOf({
+    ...state,
+    agents: state.agents.map(a => (a.id === 'Coder 3' ? { ...a, status: 'completed', ended_at: at(25) } : a)),
+    toolCalls: [...lists, shows(steps('completed', 'pending'))],
+  })
+  expect(mended.said(4)).toEqual(['done', 'Done, second round'])
+  expect(back(mended.edges)).toEqual([])
+})
+
+test('an agent that names no step, or one the list has not, stands beside the Orchestrator; one a step’s agent opened is of that step', () => {
+  const state = planWork(
+    [shows([row(1), row(2), row(3)])],
+    [
+      worker('Scout', null, 1),
+      worker('Lost', 9, 1),
+      worker('Coder', 1, 1),
+      worker('Helper', null, 2, undefined, { parent_agent_id: 'Coder', depth: 2 }),
+      worker('Under', null, 2, undefined, { parent_agent_id: 'Scout', depth: 2 }),
+    ],
+  )
+  const { nodes, edges } = mapOf(state)
+  expect(nodes.filter(node => node.kind === 'agent').map(node => node.id)).toEqual([
+    'agent:w',
+    'agent:Scout',
+    'agent:Lost',
+  ])
+  expect(edges.filter(e => e.spawn).map(e => [e.source, e.target])).toEqual([
+    ['agent:w', 'agent:Scout'],
+    ['agent:w', 'agent:Lost'],
+  ])
+  // One picked elsewhere is found at the box that stands for it.
+  const found = (id: string) => nodeOf({ nodes, edges }, id)?.id
+  expect([found('agent:Helper'), found('agent:Under')]).toEqual(['step:w:1', 'agent:Scout'])
+})
+
+test('two agents on one step: the one at work is named; over, its agent back and not ticked, it says so', () => {
+  const two = [worker('Coder', 1, 1, 3), worker('Coder 2', 1, 2)]
+  expect(mapOf(planWork([shows([row(1, 'inProgress'), row(2)])], two)).box(1)).toMatchObject({
+    look: 'run',
+    agent: { id: 'Coder 2' },
+    tries: [],
+  })
+  const back = planWork([shows([row(1, 'inProgress'), row(2)])], [worker('Coder', 1, 1, 3, { report: 'It is in' })])
+  expect(mapOf(back).said(1)).toEqual(['begun', 'It is in. Not ticked'])
+})
+
+test('the answers a report woke are one Orchestrator, the list the last of them showed', () => {
+  const state = planWork(
+    [shows([row(1, 'inProgress'), row(2)]), shows([row(1, 'completed'), row(2)], undefined, 'x')],
+    [worker('Coder', 1, 1, 3), agent('x')],
+  )
+  state.runs = [
+    state.runs[0],
+    run('w', 'completed', { started_at: at(0), ended_at: at(2) }),
+    run('x', 'running', { woken: 'report', woken_by: 'w' } as never),
+  ]
+  const { nodes, edges } = mapOf(state)
+  expect(nodes.filter(node => node.kind === 'agent').map(node => node.id)).toEqual(['agent:x'])
+  expect(nodeOf({ nodes, edges }, 'agent:w')?.id).toBe('agent:x')
+  expect(jobOf(state)).toBe('1 of 2 done')
+})
+
+test('when it is done: a box under what nothing waits for, a point not met as it was said', () => {
+  const points = [
+    { point: 'It is kept', met: true, shown_by: '5 tests' },
+    { point: 'It fits a phone', met: false },
+  ]
+  const { nodes, lines } = mapOf(
+    planWork([
+      shows([row(1, 'completed'), row(2, 'completed', { after: [1] }), row(3, 'left_out', { after: [2] })], points),
+    ]),
+  )
+  expect(nodes.at(-1)).toMatchObject({ id: 'goal:w', kind: 'goal', data: { points, over: true } })
+  expect(lines).toEqual(['W>1', '1>2', '2..3', '2>G'])
+})
+
+const tries = (names: string[], from: number, to?: number) =>
+  names.map(name => worker(name, 2, from, to, { created_at: at(from) }))
+const tried = (score: number | null, round = 1, rounds = 1) => ({ waits: false, tried: { score, round, rounds } })
+const asked = toolCall('t', 'w', 'try_ways', 'succeeded', '{"kind":"candidates"}')
+const trying = (status: 'inProgress' | 'completed') =>
+  shows([row(1, 'completed'), row(2, status, { after: [1] }), row(3)])
+
+test('a step tried several ways: a row for each, a score only where one was measured, and the one taken', () => {
+  const names = ['Coder', 'Coder 2', 'Coder 3']
+  const agents = tries(names, 1).map((one, i) => (i ? one : { ...one, status: 'completed' as const, ended_at: at(4) }))
+  const under = planWork([trying('inProgress'), asked], agents, { merges: [taken('Coder', 'interrupted', tried(84))] })
+  expect(mapOf(under).box(2)).toMatchObject({
+    look: 'run',
+    line: 'Tries 3 ways',
+    tries: [
+      { name: 'Coder', score: 84, atWork: false, taken: false },
+      { name: 'Coder 2', score: null, atWork: true, taken: false },
+      { name: 'Coder 3', score: null, atWork: true, taken: false },
+    ],
+    more: 0,
+  })
+  const over = (merges: ReturnType<typeof taken>[]) =>
+    mapOf(planWork([trying('completed'), asked], tries(names, 1, 5), { merges })).box(2).line
+  expect(over([taken('Coder', 'interrupted', tried(84)), taken('Coder 2', 'applied', tried(91))])).toBe(
+    'Coder 2 taken, 91',
+  )
+  expect(over([taken('Coder 2', 'applied', tried(null))])).toBe('Coder 2 taken')
+  expect(over([taken('Coder', 'discarded', tried(84))])).toBe('None taken')
+})
+
+test('past four ways the rest is counted, the one taken among those shown; with nobody asking for tries, two agents are two agents', () => {
+  const names = ['A', 'B', 'C', 'D', 'E', 'F']
+  const state = planWork([trying('completed'), asked], tries(names, 1, 5), {
+    merges: [taken('F', 'applied', tried(9))],
+  })
+  expect(mapOf(state).box(2)).toMatchObject({ more: 2 })
+  expect(
+    mapOf(state)
+      .box(2)
+      .tries.map(one => one.name),
+  ).toEqual(['A', 'B', 'C', 'F'])
+  expect(mapOf({ ...state, toolCalls: [trying('completed')] }).box(2).tries).toEqual([])
+})
+
+test('an evolve says its round and the best so far, and shows this round’s ways', () => {
+  const state = planWork(
+    [trying('inProgress'), asked],
+    [...tries(['Coder', 'Coder 2'], 1, 5), ...tries(['Coder 3', 'Coder 4'], 6)],
+    {
+      merges: [taken('Coder', 'interrupted', tried(70, 1, 4)), taken('Coder 2', 'applied', tried(84, 1, 4))],
+    },
+  )
+  expect(mapOf(state).box(2)).toMatchObject({ line: 'Round 2 of 4, best 84' })
+  expect(
+    mapOf(state)
+      .box(2)
+      .tries.map(one => one.name),
+  ).toEqual(['Coder 3', 'Coder 4'])
+})

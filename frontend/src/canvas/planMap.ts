@@ -292,11 +292,11 @@ function notAtWork(of: Reading, step: Step, undone: number[], back: number): { l
   const last = roundsOf(of.on.get(step.n) ?? []).at(-1) ?? []
   const result = cameTo(of, last)
   if (step.status === 'completed') return { look: 'done', line: doneLine(last, result, back) }
+  if (last.length && !byLead(step.who)) return cameBack(of, step, last, result, undone)
   if (leadOn(of, step)) {
     const line = `The ${ORCHESTRATOR} works on it`
     return { look: 'run', line: back ? againLine(back, 0, step, line) : line }
   }
-  if (last.length) return cameBack(of, step, last, result, undone)
   if (step.status === 'inProgress') return { look: 'begun', line: `Begun, the ${ORCHESTRATOR} says` }
   const added = step.added ? '. Added on the way' : ''
   return { look: 'wait', line: (of.list.look === 'working' ? waitLine(step, undone) : 'Not ticked') + added }

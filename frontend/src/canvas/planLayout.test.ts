@@ -1,0 +1,106 @@
+import { expect, test } from 'vitest'
+import type { GraphEdge, GraphNode } from './deriveGraph'
+import { type Direction, crosses, layoutGraph, withPut } from './layout'
+import { at, mapOf, planWork, row, shows, worker } from './planMap.fixtures'
+import { mapSize } from './planLayout'
+
+const FOUND = {
+  id: 'f',
+  run_id: 'w',
+  from_agent_id: 'Reviewer',
+  to_agent_id: 'Coder',
+  kind: 'findings' as const,
+  content: '- one',
+  created_at: at(9),
+}
+const after = (...of: number[]) => ({ after: of })
+/** Six steps, one that goes past a row, one sent back; an agent of no step, and when it is done. */
+const six = () =>
+  planWork(
+    [
+      shows(
+        [
+          row(1, 'completed'),
+          row(2, 'inProgress', { ...after(1), step: 'A page to add them and to change them, with a long name' }),
+          row(3, 'pending', after(1)),
+          row(4, 'pending', after(1)),
+          row(5, 'pending', after(2, 3)),
+          row(6, 'pending', after(5, 4)),
+        ],
+        [{ point: 'It runs', met: false }],
+      ),
+    ],
+    [worker('Coder', 2, 10), worker('Reviewer', 6, 1, 8), worker('Scout', null, 1), worker('Scout 2', null, 1)],
+    { channelMessages: [FOUND] },
+  )
+
+const boxesOf = (nodes: GraphNode[], { positions, sizes }: ReturnType<typeof layoutGraph>) =>
+  nodes.map(node => {
+    const size = sizes[node.id] ?? (['step', 'goal'].includes(node.kind) ? mapSize(node) : { width: 220, height: 80 })
+    return { id: node.id, ...positions[node.id], ...size }
+  })
+
+/** No box on another, and no line through a box but at its two ends. */
+function clean(nodes: GraphNode[], edges: GraphEdge[], layout: ReturnType<typeof layoutGraph>) {
+  const boxes = boxesOf(nodes, layout)
+  const hits: string[] = []
+  for (const [i, a] of boxes.entries())
+    for (const b of boxes.slice(i + 1))
+      if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)
+        hits.push(`${a.id} on ${b.id}`)
+  for (const edge of edges) {
+    const line = layout.trunks[edge.id]
+    if (!line) continue
+    line.slice(1).forEach((to, i) => {
+      const leg = { x1: line[i].x, y1: line[i].y, x2: to.x, y2: to.y }
+      for (const box of boxes) if (crosses(leg, [box])) hits.push(`${edge.id} through ${box.id}`)
+    })
+  }
+  return hits
+}
+
+const ways: [Direction, number][] = [
+  ['down', 5],
+  ['down', 3],
+  ['down', 2],
+  ['down', 1],
+  ['right', 5],
+]
+test.each(ways)('going %s, %i in a row: nothing on another, no line through a box', (direction, columns) => {
+  const { nodes, edges } = mapOf(six())
+  const own = edges.filter(e => nodes.some(n => n.id === e.source))
+  const layout = layoutGraph(nodes, own, direction, columns)
+  expect(clean(nodes, own, layout)).toEqual([])
+  // Every line of the map has its way.
+  expect(own.filter(e => !layout.trunks[e.id])).toEqual([])
+  expect(Math.min(...Object.values(layout.positions).map(p => (direction === 'down' ? p.x : p.y)))).toBe(0)
+})
+
+test('steps that wait for nothing between them stand side by side, those that wait under them; the message beside the Orchestrator', () => {
+  const { nodes, edges } = mapOf(six())
+  const { positions: p } = layoutGraph(nodes, edges, 'down', 5)
+  expect(new Set([2, 3, 4].map(n => p[`step:w:${n}`].y)).size).toBe(1)
+  const down = ['agent:w', 'step:w:1', 'step:w:2', 'step:w:5', 'step:w:6', 'goal:w'].map(id => p[id].y)
+  expect(down).toEqual([...down].sort((a, b) => a - b))
+  expect(p['request:w'].y).toBe(p['agent:w'].y)
+  expect(p['request:w'].x).toBeLessThan(p['agent:w'].x)
+  expect(p['agent:Scout'].x).toBeGreaterThan(p['agent:w'].x)
+})
+
+test('a box as high as it was measured moves those under it down', () => {
+  const { nodes, edges } = mapOf(six())
+  const high = nodes.map(node => (node.id === 'step:w:3' ? { ...node, size: { width: 230, height: 300 } } : node))
+  const y = (all: GraphNode[]) => layoutGraph(all, edges, 'down', 5).positions['step:w:5'].y
+  expect(y(high) - y(nodes)).toBe(300 - mapSize(nodes.find(node => node.id === 'step:w:2')!).height)
+  expect(clean(high, edges, layoutGraph(high, edges, 'down', 5))).toEqual([])
+})
+
+test('a box dragged takes its lines along; the others stay', () => {
+  const { nodes, edges } = mapOf(six())
+  const auto = layoutGraph(nodes, edges, 'down', 5)
+  const to = { x: 900, y: auto.positions['step:w:4'].y + 60 }
+  const { trunks } = withPut(nodes, edges, auto, { 'step:w:4': to })
+  const moved = trunks['step:w:1>step:w:4']
+  expect(moved.at(-1)).toEqual({ x: to.x + 115, y: to.y })
+  expect(trunks['step:w:1>step:w:2']).toEqual(auto.trunks['step:w:1>step:w:2'])
+})

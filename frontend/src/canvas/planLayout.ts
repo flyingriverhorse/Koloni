@@ -76,7 +76,7 @@ export function planLayout(
     nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
   const lead = nodes.find(node => node.kind === 'agent')!
   const top = boxOf(lead)
-  const rows = [[top], ...rowsOf(nodes, edges, down ? columns : Infinity, boxOf), of('goal')].filter(row => row.length)
+  const rows = [[top], ...rowsOf(nodes, edges, down ? columns : nodes.length, boxOf), of('goal')].filter(row => row.length)
   rows.forEach(centre)
   const inGap = railsOf(rows, edges)
   // The message, with its files, before the Orchestrator; behind it what no step has.
