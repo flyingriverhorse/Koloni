@@ -43,6 +43,8 @@ export const draggedRole = (event: DragEvent) => event.dataTransfer.getData('tex
 
 /** What opens a role - its card's button, the Orchestrator's Open: the focus goes back to it as the role is closed. */
 export const openerId = (roleId: string) => `role-open-${roleId}`
+/** The New role button. */
+export const NEW_ROLE = 'agents-new-role'
 
 const isBuiltin = (role: Role, name: string) => role.builtin && role.name === name
 /** The roles drawn under the Lead: all but the Lead itself. */

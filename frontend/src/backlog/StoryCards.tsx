@@ -181,6 +181,7 @@ function TaskLine({
 }: { task: BacklogTask; drag: object } & CardsProps) {
   const [stands, word] = standsOn(task, pushes.has(task.id))
   const marks = [...(task.priority === 'high' ? ['High'] : []), ...(task.kind === 'bug' ? ['Bug'] : [])]
+  const quietMarks = task.priority === 'low' ? ['Low'] : []
   return (
     <Line
       {...drag}
@@ -192,6 +193,7 @@ function TaskLine({
       quiet={stands === 'queued' || asksDone(task)}
       what={task.title}
       marks={marks}
+      quietMarks={quietMarks}
       why={whyOf(task)}
       open={openTask === task.id}
       beside

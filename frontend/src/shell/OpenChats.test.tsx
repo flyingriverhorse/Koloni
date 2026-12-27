@@ -111,12 +111,28 @@ test('a project with a chat at Full access says so on its tab and in its panel',
   const open = { ...conversations[0], permission_mode: 'full_access' as const }
   tabs({ conversations: [open, ...conversations.slice(1)] })
   const tab = screen.getByRole('tab', { selected: true })
-  expect(tab).toHaveAccessibleName('greeter, a chat at Full access')
-  expect(tab).toHaveTextContent('Full access')
+  expect(tab).toHaveAccessibleName('greeter, this chat at Full access')
+  expect(tab).toHaveTextContent(/^greeterFull access$/)
   await userEvent.click(tab)
   expect(screen.getByRole('dialog', { name: 'This project' })).toHaveTextContent(
     'A chat of it runs commands without asking.',
   )
+})
+
+test('a tab does not read as the open chat’s own level where only others run at Full access: it says how many', () => {
+  const full = (chat: ListedConversation) => ({ ...chat, permission_mode: 'full_access' as const })
+  const other = full(listed('d', 'Ship it', 'p'))
+  const on = tabs({ conversations: [conversations[0], other, conversations[1], full(conversations[2])] })
+  const [open, , docs] = within(tabList()).getAllByRole('tab')
+  expect(open).toHaveTextContent(/^greeter1 chat at Full access$/)
+  expect(open).toHaveAccessibleName('greeter, 1 chat at Full access')
+  expect(docs).toHaveTextContent(/^docs1 chat at Full access$/)
+  expect(docs).toHaveAccessibleName('docs, working, 1 chat at Full access')
+  on.again({ conversations: [conversations[0], other, full(listed('e', 'Sign it', 'p'))] })
+  expect(open).toHaveTextContent(/^greeter2 chats at Full access$/)
+  // the open one too: its own level is what counts
+  on.again({ conversations: [full(conversations[0]), other] })
+  expect(open).toHaveTextContent(/^greeterFull access$/)
 })
 
 test("a click goes to a tab's project; the open one's opens its panel, whose Close this tab closes no chat", async () => {

@@ -258,8 +258,8 @@ function AddTab({
   )
 }
 
-/** A tab's cell, name, and what is to know of it in words: that a chat of it waits, or runs at Full access; on the open one,
- *  how many `also` folders its chat may use. */
+/** A tab's cell, name, and what is to know of it in words: that a chat of it waits, or runs at Full access - how many do,
+ *  where the open one is none of them -; on the open one, how many `also` folders its chat may use. */
 function TabLook({
   about,
   selected = false,
@@ -269,7 +269,7 @@ function TabLook({
   selected?: boolean
   also?: number
 }) {
-  const { name, waits, works, full } = about
+  const { name, waits, works, full, own } = about
   return (
     <>
       <Cell
@@ -281,9 +281,18 @@ function TabLook({
       <span className="open-chat-title">{name}</span>
       {/* (The open one's is the strip's to say.) */}
       {waits && !selected && <span className="open-chat-word">waits</span>}
-      {full && (
+      {full > 0 && (
         <span className="tag level-full-access">
-          Full<span className="open-chat-access"> access</span>
+          {/* (one line of words in it: a tag sets its own pieces apart) */}
+          <span>
+            {!own && (
+              <>
+                {full}
+                <span className="open-chat-access"> {chatsOf(full)}</span> at{' '}
+              </>
+            )}
+            Full<span className="open-chat-access"> access</span>
+          </span>
         </span>
       )}
       {also > 0 && <span className="tag tag-accent open-chat-also">+{also}</span>}
@@ -291,18 +300,23 @@ function TabLook({
   )
 }
 
+const chatsOf = (n: number) => (n === 1 ? 'chat' : 'chats')
+
 function aboutTab(
   tab: string,
-  { conversations, projects, board }: Pick<Props, 'conversations' | 'projects' | 'board'>,
+  { conversations, projects, board, chatId }: Pick<Props, 'conversations' | 'projects' | 'board' | 'chatId'>,
 ) {
   const name = tab === 'none' ? 'No folder' : (projects.find(p => p.id === tab)?.name ?? 'A folder')
   const said = standingOfTab(tab, conversations, board)
   // (0.2.1: a chat of it at Full access - no judge, no card there - marked on its tab as on its row)
-  const full = conversations.some(
+  const at = conversations.filter(
     c => tabOf(c.project_id) === tab && !c.archived_at && c.permission_mode === 'full_access',
   )
-  const label = [name, said, full && 'a chat at Full access'].filter(Boolean).join(', ')
-  return { name, waits: said === WAITS, works: said !== null && said !== WAITS, full, label }
+  const full = at.length
+  const own = at.some(c => c.id === chatId)
+  const level = full > 0 && `${own ? 'this chat' : `${full} ${chatsOf(full)}`} at Full access`
+  const label = [name, said, level].filter(Boolean).join(', ')
+  return { name, waits: said === WAITS, works: said !== null && said !== WAITS, full, own, label }
 }
 
 /**
@@ -321,8 +335,8 @@ export function OpenChats(props: Props) {
   const about = (tab: string) => aboutTab(tab, props)
   const least = (tab: string) => (about(tab).full ? fullWidth(about(tab).waits) : undefined)
   const also = alsoCount(own.conversation)
-  const roomOf = (tab: string) =>
-    tab === openTab ? OPEN_W + (about(tab).full ? 90 : 0) + (also > 0 ? 35 : 0) : (least(tab) ?? TAB_W)
+  const openFull = about(openTab).full ? (about(openTab).own ? 90 : 150) : 0
+  const roomOf = (tab: string) => (tab === openTab ? OPEN_W + openFull + (also > 0 ? 35 : 0) : (least(tab) ?? TAB_W))
   const { shown, more } = split(tabs, openTab, width - ADD_W, roomOf)
   const at = `${openTab} ${chatId}`
   useClosesWith(at, project.setOpen)
@@ -485,7 +499,7 @@ export function OpenChats(props: Props) {
         conversations={conversations}
         onOpenFolder={props.onOpenFolder}
         onBrowse={props.onBrowse}
-        full={about(openTab).full}
+        full={about(openTab).full > 0}
         onClose={tabs.length > 1 ? () => closeTab(openTab) : undefined}
       />
     </div>

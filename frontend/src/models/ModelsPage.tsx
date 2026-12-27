@@ -26,7 +26,6 @@ import type {
 } from '../api/types'
 import { useConfirm } from '../shell/Confirm'
 import { limitUnkept } from '../usage/cost'
-import { JarColours } from '../usage/Jar'
 import { AddProvider, type Way } from './AddProvider'
 import { paidOf, readingOf } from './cards'
 import { FillTiers } from './FillTiers'
@@ -601,7 +600,6 @@ export function ModelsPage(props: Props) {
   const some = providers.some(p => p.models.length > 0)
   return (
     <div className="paged mp-page">
-      <JarColours />
       <div className="mp-body">
         <div className="mp-top">
           <h2>Models</h2>

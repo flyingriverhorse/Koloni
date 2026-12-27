@@ -339,13 +339,18 @@ test('a tab keeps its words whole and inside it - waits, Full access, the chatâ€
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await manyProjects(page, 6)
-  // (On the page only: a chat of every project runs at Full access.)
+  // (On the page only: a chat of every project runs at Full access, the open one too - then only others.)
+  let own = true
+  let id = ''
   await page.route('**/api/conversations', async route => {
     if (route.request().method() !== 'GET') return route.fallback()
     const read = await (await route.fetch()).json()
-    await route.fulfill({ json: read.map((one: object) => ({ ...one, permission_mode: 'full_access' })) })
+    const level = (one: { id: string }) => (own || one.id !== id ? 'full_access' : 'full_auto')
+    await route.fulfill({ json: read.map((one: { id: string }) => ({ ...one, permission_mode: level(one) })) })
   })
-  const id = await openFreshConversation(page)
+  const second = { project_id: await e2eProject(page) }
+  expect((await page.request.post('/api/conversations', { headers: OWN, data: second })).ok()).toBe(true)
+  id = await openFreshConversation(page)
   const changed = await page.request.patch(`/api/conversations/${id}`, {
     headers: OWN,
     data: { read_in: [OUTSIDE_DIR] },
@@ -355,31 +360,41 @@ test('a tab keeps its words whole and inside it - waits, Full access, the chatâ€
   const tab = projectTab(page)
   await expect(tab).toHaveAccessibleName(/, and 1 more folder in this chat$/, { timeout: 20_000 })
   const last = page.locator('[role="tab"]', { hasText: 'waits' })
-  for (const width of [...WIDTHS].reverse()) {
-    await page.setViewportSize({ width, height: 900 })
-    await expect(tab.locator('.level-full-access')).toBeInViewport({ ratio: 1 })
-    if (width > 560)
-      expect(await tab.locator('.open-chat-title').evaluate(el => el.scrollWidth - el.clientWidth), `${width}`).toBe(0)
-    // (on a phone the count of folders goes: it is in the tab's name and its panel)
-    await expect(tab.getByText('+1')).toBeVisible({ visible: width > 560 })
-    await expect(async () => {
-      await oneLine(page, '.open-chats', 44)
-      // Each word of a tab ends inside the tab, and no tab lies over the next.
-      const past = await page.locator('.open-chat').evaluateAll(all =>
-        all.flatMap(one => {
-          const box = one.getBoundingClientRect()
-          const next = one.nextElementSibling?.getBoundingClientRect().left ?? Infinity
-          const name = one.querySelector('.chat-name')?.getBoundingClientRect().left ?? Infinity
-          return [...one.querySelectorAll('[role="tab"] > :not(.open-chat-title)')]
-            .map(el => [el.textContent, el.getBoundingClientRect()] as const)
-            .filter(([, at]) => at.width > 0 && at.right > Math.min(box.right, next, name) + 0.5)
-            .map(([text, at]) => `${text}: ${at.right} past ${box.right}, ${next}, ${name}`)
-        }),
-      )
-      expect(past, `at ${width}`).toEqual([])
-    }).toPass({ timeout: 10_000 })
-    await shot(page, `bar-tags-${width}`)
-    if (width === 2540) await expect(last).toContainText('Full access')
+  for (const [mine, said, short] of [
+    [true, 'Full access', 'Full'],
+    [false, /^\d+ chats? at Full access$/, /^\d+ at Full$/],
+  ] as const) {
+    own = mine
+    await page.reload()
+    for (const width of [...WIDTHS].reverse()) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(tab.locator('.level-full-access')).toBeInViewport({ ratio: 1 })
+      await expect(tab.locator('.level-full-access')).toHaveText(width > 560 ? said : short, { useInnerText: true })
+      if (width > 560)
+        expect(await tab.locator('.open-chat-title').evaluate(el => el.scrollWidth - el.clientWidth), `${width}`).toBe(
+          0,
+        )
+      // (on a phone the count of folders goes: it is in the tab's name and its panel)
+      await expect(tab.getByText('+1')).toBeVisible({ visible: width > 560 })
+      await expect(async () => {
+        await oneLine(page, '.open-chats', 44)
+        // Each word of a tab ends inside the tab, and no tab lies over the next.
+        const past = await page.locator('.open-chat').evaluateAll(all =>
+          all.flatMap(one => {
+            const box = one.getBoundingClientRect()
+            const next = one.nextElementSibling?.getBoundingClientRect().left ?? Infinity
+            const name = one.querySelector('.chat-name')?.getBoundingClientRect().left ?? Infinity
+            return [...one.querySelectorAll('[role="tab"] > :not(.open-chat-title)')]
+              .map(el => [el.textContent, el.getBoundingClientRect()] as const)
+              .filter(([, at]) => at.width > 0 && at.right > Math.min(box.right, next, name) + 0.5)
+              .map(([text, at]) => `${text}: ${at.right} past ${box.right}, ${next}, ${name}`)
+          }),
+        )
+        expect(past, `at ${width}`).toEqual([])
+      }).toPass({ timeout: 10_000 })
+      await shot(page, `bar-tags-${own ? 'own' : 'others'}-${width}`)
+      if (width === 2540) await expect(last).toContainText('1 chat at Full access')
+    }
   }
 
   // Ã— on hover, and while the tab has the focus: the tab as wide as before; on one that is not open alone.

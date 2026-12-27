@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { Provider, Role } from '../api/types'
+import type { Category, Provider, Role } from '../api/types'
 import { AgentsPage, type Props } from './AgentsPage'
 import type { RoleChange, RoleValues } from './roleValues'
 
@@ -69,6 +69,7 @@ export function show(roles: Role[], { onPatch, ...props }: Partial<Props> = {}, 
   const kept = { now: roles }
   let changes = 0
   let shown: (roles: Role[]) => void = () => {}
+  const categories = { put: (_: Category[]) => {} }
   const put = (next: Role[]) => {
     kept.now = next
     shown(next)
@@ -99,6 +100,8 @@ export function show(roles: Role[], { onPatch, ...props }: Partial<Props> = {}, 
   function Page() {
     const [now, setNow] = useState(roles)
     shown = setNow
+    const [named, setNamed] = useState(props.categories)
+    categories.put = setNamed
     return (
       <AgentsPage
         {...h}
@@ -116,6 +119,7 @@ export function show(roles: Role[], { onPatch, ...props }: Partial<Props> = {}, 
         }}
         {...props}
         roles={now}
+        categories={named}
       />
     )
   }
@@ -123,7 +127,7 @@ export function show(roles: Role[], { onPatch, ...props }: Partial<Props> = {}, 
   const elsewhere = (id: string, change: Partial<Role>) => {
     kept.now = kept.now.map(one => (one.id === id ? { ...one, ...change, updated_at: `t${++changes}` } : one))
   }
-  return { ...render(<Page />), ...h, kept, write, elsewhere, stamps }
+  return { ...render(<Page />), ...h, kept, write, elsewhere, stamps, categories }
 }
 
 export const hive = () => screen.getByRole('region', { name: 'Roles' })

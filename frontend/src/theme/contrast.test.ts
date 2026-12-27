@@ -6,6 +6,7 @@ import { expect, test } from 'vitest'
 const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8')
 const base = readFileSync(new URL('./base.css', import.meta.url), 'utf8')
 const tools = readFileSync(new URL('./tools.css', import.meta.url), 'utf8')
+const usage = readFileSync(new URL('./usage.css', import.meta.url), 'utf8')
 const agents = readFileSync(new URL('./agents.css', import.meta.url), 'utf8')
 // The Agents page's own grounds: its rooms, the wood of a category's bar, a cell.
 const rooms = (selector: string) =>
@@ -168,6 +169,12 @@ const lab = (hex: string) => {
 }
 const distance = (a: string, b: string) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]))
 
+test('the honey in a jar moves only where the system does not ask for less motion', () => {
+  const [still, moves] = usage.split('@media (prefers-reduced-motion: no-preference) {')
+  expect(moves).toMatch(/animation: jar-fill/)
+  expect(still).not.toMatch(/animation|transition|\.jar-wave/)
+})
+
 test('muted text is a visible step from faint text in the dark theme (K-38f1)', () => {
   // (The light theme's two are as close; only the dark one was asked for.)
   expect(distance(dark['--muted'], dark['--faint']), '--muted from --faint').toBeGreaterThanOrEqual(5)
@@ -231,12 +238,19 @@ for (const [name, theme] of [
   ['light', light],
   ['dark', dark],
 ] as const) {
-  test(`what is written on Usage's shelf and its jars' labels reads, in the ${name} theme`, () => {
-    for (const wall of ['--shelf', '--shelf-far'])
-      for (const fg of ['--text', '--muted', '--accent'])
-        expect(ratio(theme[fg], theme[wall]), `${fg} on ${wall}`).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(theme['--honey-ink'], theme['--honey-lid']), 'a label').toBeGreaterThanOrEqual(4.5)
-    expect(ratio(theme['--glass'], theme['--shelf']), 'a jar’s glass').toBeGreaterThanOrEqual(3)
+  test(`what is written on Usage's shelf reads, on its wall and on its board's edge, in the ${name} theme`, () => {
+    for (const fg of ['--text', '--muted', '--accent'])
+      expect(ratio(theme[fg], theme['--shelf-wall']), `${fg} on the wall`).toBeGreaterThanOrEqual(4.5)
+    // A plan's words, its warnings too, are in the shelf's own colour: --warn does not read on the edge.
+    expect(ratio(theme['--shelf-text'], theme['--shelf-edge']), 'on the edge').toBeGreaterThanOrEqual(4.5)
+    expect(usage.match(/\n\.usage-jar-words \{[^}]*\}/)?.[0]).toMatch(
+      /background: var\(--shelf-edge\)[^;]*;\s*color: var\(--shelf-text\);/,
+    )
+    expect(usage.match(/\n\.usage-hot \{[^}]*\}/)?.[0]).not.toMatch(/color/)
+  })
+
+  test(`the glass of the jar in Settings is seen, in the ${name} theme`, () => {
+    expect(ratio(theme['--glass'], theme['--shelf'])).toBeGreaterThanOrEqual(3)
   })
 
   test(`what is written on the memory's hive reads before its ground, and on the flat comb, in the ${name} theme`, () => {

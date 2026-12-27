@@ -33,13 +33,14 @@ While something of it is still at work, only each answer's own numbers show.
 Open **Usage** on the left rail. It says what is left, what was spent and where it went. No model is asked: it is counted
 from the record.
 
-![The Usage page for all projects this month: on the shelf a jar of honey for each plan and one for the monthly budget, the last 30 days under it, where it went by chat, and on the right the reading of the month](../images/usage.png)
+![The Usage page for all projects this month: on the shelf a jar of honey for each plan and one for the monthly budget, with their names on the board's edge, the last 30 days under it, where it went by chat, and on the right the reading of the month](../images/usage.png)
 
-**What is left** is a shelf of jars, one for each plan and, with **All projects**, one for the monthly budget. The honey is
-what is left: a full jar is unused, an empty one is used up, and says when it refills.
+**What is left** is a shelf of jars like the one for [skills](../tools/skills.md#the-shelf), one for each plan and, with **All
+projects**, one for the monthly budget. The honey is what is left: a full jar is unused, an empty one is used up. The words
+under a jar say when it refills; the lid of the one you press opens.
 
 - A plan's large jar is its main limit, such as the week. The small ones beside it are its other limits, such as 5 hours.
-- A jar with no honey and a dashed line has no level that is known now, and says why: **Not read**, **Read too long ago to
+- A dashed jar with no honey has no level that is known now, and says why: **Not read**, **Read too long ago to
   say**, **Filled again since it was read**, or **Its CLI names no limit**, as with a Copilot plan that has none. KOLONİ
   guesses no level, and does not say when a plan will run out.
 - **Not read just now, last read 3 h ago**: the last **Check now** failed. The honey is the last reading's.
@@ -109,7 +110,7 @@ end it is there too, with **Open the budget**. A plan that was never read is not
 - **An older Claude Code that cannot say it that way** is read from its own runs here and your own sessions. Only your
   **Read now** then takes one short request on your plan, and the reading says it came from a short run.
 - **An account with no plan limits**, such as Claude Code signed in with an API key, says so.
-- **Where a subscription steps down a tier**, its jar has a line. With the honey under it the jar says "Picks go one tier
+- **Where a subscription steps down a tier**, its jar has a dashed line across it. With the honey under it the jar says "Picks go one tier
   lower" ([Limits](../models/limits.md)).
 - **A used-up plan that your account's credits carry on** says "on credits", and how many are left. What runs then spends
   those credits ([what that covers](../models/providers.md#plan-meters)).
