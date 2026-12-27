@@ -363,15 +363,17 @@ REVIEW_TESTS_WHERE = (
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
-    "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses that"
-    " others send, or outside input that reaches a command, a query, a path or a page is not done "
-    "when its tests pass. The next step is always spawn_agent with the role Security reviewer, "
-    "small work and your own too. Then mend what it finds: a few lines yourself, and see that the "
-    "mended work is in the project. One look is enough unless the mending was a big change itself;"
-    " tell the user what you leave as it is. Have any other big change read by a Reviewer. Either "
-    "is told not to change files, and its commands are judged as any agent's: name the branch the "
-    "work is on in its task, and what was asked for, not what you think of the work: its look is "
-    "worth most when it is its own. " + REVIEW_TESTS_WHERE
+    "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
+    "that others send, or outside input that reaches a command, a query, a path or a page is not "
+    "done when its tests pass. The next step is always spawn_agent with the role Security "
+    "reviewer, small work and your own too. Have any other big change read by a Reviewer. Then "
+    "mend what keeps the work from what was asked or lets someone do harm: a few lines yourself, "
+    "and see that the mended work is in the project. One look is enough; where the mending was a "
+    "big change itself, a second look, at that change alone, is the last. A review always finds "
+    "more: tell the user what you leave as it is, and go on. Either reviewer is told not to "
+    "change files, and its commands are judged as any agent's: name the branch the work is on in "
+    "its task, and what was asked for, not what you think of the work: its look is worth most "
+    "when it is its own. " + REVIEW_TESTS_WHERE
 )
 # To every agent, whatever its tools (`_history_head`). A file the user sends it to is theirs.
 SETTLED_PROMPT = (

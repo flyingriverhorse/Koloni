@@ -22,6 +22,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](automation/todo.md#working-through-to-do)).
 - **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
