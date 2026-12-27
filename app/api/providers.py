@@ -418,8 +418,8 @@ def get_providers(session: Session = Depends(get_session)):
 @router.get("/{provider_id}/limits", response_model=LimitsOut)
 async def get_limits(provider_id: str, request: Request, session: Session = Depends(get_session)):
     """What is known of what is left of the provider's plan: what was last read, by Codex,
-    Claude Code, the user's own Claude Code session, agy or Copilot. Claude Code, agy and Copilot
-    are asked for it, with no model turn - in the background, at most once in ten minutes
+    Claude Code, the user's own Claude Code session, agy or Copilot. The CLI is asked
+    for it, with no model turn - in the background, at most once in ten minutes
     (`Limits.refresh`); this answers at once."""
     provider = _provider(session, provider_id)
     limits = request.app.state.providers.limits

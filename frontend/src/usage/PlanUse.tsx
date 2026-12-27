@@ -96,7 +96,7 @@ export function PlanUse({ providers, onLimits, every, budget, onOpen, onBudget, 
         )
     }
     ask()
-    // Asked as often as the Board: the last reading is looked up. Claude Code, agy and Copilot are asked
+    // Asked as often as the Board: the last reading is looked up. Each CLI is asked
     // afresh by the server meanwhile, with no model called, at most once in 10 minutes.
     const timer = setInterval(() => document.hidden || ask(), every)
     return () => {

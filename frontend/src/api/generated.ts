@@ -4305,8 +4305,8 @@ export interface paths {
         /**
          * Get Limits
          * @description What is known of what is left of the provider's plan: what was last read, by Codex,
-         *     Claude Code, the user's own Claude Code session, agy or Copilot. Claude Code, agy and Copilot
-         *     are asked for it, with no model turn - in the background, at most once in ten minutes
+         *     Claude Code, the user's own Claude Code session, agy or Copilot. The CLI is asked
+         *     for it, with no model turn - in the background, at most once in ten minutes
          *     (`Limits.refresh`); this answers at once.
          */
         get: operations["get_limits_api_providers__provider_id__limits_get"];

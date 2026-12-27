@@ -425,11 +425,11 @@ export function HowReading() {
       <div className="usage-note">
         What is left of a plan is what its CLI last said, for the account it is signed in to on this machine.{' '}
         <Hint doc={GUIDE.planMeters}>
-          The page shows the last reading; Claude Code, agy and Copilot are read again in the background once it is over
-          10 minutes old. “Check now” asks all of them and Codex again, without calling a model. Claude Code’s limits
-          are also read from its own runs and your own Claude Code sessions. Each last reading is kept with its time,
-          also after KOLONİ restarts. An API says its rate limits in each answer (kept until KOLONİ restarts); “Check
-          now” asks DeepSeek its balance.
+          The page shows the last reading; each CLI is read again in the background once it is over 10 minutes old.
+          “Check now” asks them all at once, without calling a model. Claude Code’s limits are also read from its own
+          runs and your own Claude Code sessions. Each last reading is kept with its time, also after KOLONİ restarts.
+          An API says its rate limits in each answer (kept until KOLONİ restarts); “Check now” asks DeepSeek its
+          balance.
         </Hint>
       </div>
     </>

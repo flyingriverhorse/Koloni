@@ -194,22 +194,19 @@ writeFileSync(path.join(E2E_ROOT, 'local-server.json'), JSON.stringify({ executa
 // (its first commit by KOLONİ): an empty global config of the run's own, and no system one.
 writeFileSync(path.join(E2E_ROOT, 'gitconfig'), '')
 
-// `claude` on PATH is the stand-in too: a provider on the CLI's own command is asked what is left of its plan as a page
-// shows it, and no real CLI ever is. For the guide's pictures (KOLONI_SHOTS) `codex` as well, so that it names no folder of
-// this machine. (Codex's has no plan: its models and its limits.)
+// `claude` and `codex` on PATH are stand-ins too: a provider on a CLI's own command is asked what is left of its plan as a
+// page shows it - never a real CLI, and it names no folder of this machine. (Codex's has no plan: its models and limits.)
 const clis = path.join(E2E_ROOT, 'clis')
 mkdirSync(clis)
-if (process.platform === 'win32') writeFileSync(path.join(clis, 'claude.cmd'), `@"${python}" "${fake}" %*\r\n`)
-else writeFileSync(path.join(clis, 'claude'), `#!/bin/sh\nexec "${python}" "${fake}" "$@"\n`, { mode: 0o755 })
-if (process.env.KOLONI_SHOTS) {
-  const codex = path.join(REPO_ROOT, 'tests', 'fake_codex_app_server.py')
-  if (process.platform === 'win32') {
-    writeFileSync(path.join(clis, 'codex.cmd'), `@set "FAKE_CLI_PLAN="\r\n@"${python}" "${codex}" %*\r\n`)
-  } else {
-    writeFileSync(path.join(clis, 'codex'), `#!/bin/sh\nunset FAKE_CLI_PLAN\nexec "${python}" "${codex}" "$@"\n`, {
-      mode: 0o755,
-    })
-  }
+const codex = path.join(REPO_ROOT, 'tests', 'fake_codex_app_server.py')
+if (process.platform === 'win32') {
+  writeFileSync(path.join(clis, 'claude.cmd'), `@"${python}" "${fake}" %*\r\n`)
+  writeFileSync(path.join(clis, 'codex.cmd'), `@set "FAKE_CLI_PLAN="\r\n@"${python}" "${codex}" %*\r\n`)
+} else {
+  writeFileSync(path.join(clis, 'claude'), `#!/bin/sh\nexec "${python}" "${fake}" "$@"\n`, { mode: 0o755 })
+  writeFileSync(path.join(clis, 'codex'), `#!/bin/sh\nunset FAKE_CLI_PLAN\nexec "${python}" "${codex}" "$@"\n`, {
+    mode: 0o755,
+  })
 }
 
 const PATH_KEY = Object.keys(process.env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH'

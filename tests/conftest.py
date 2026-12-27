@@ -271,11 +271,12 @@ def claude_is_never_run_to_read_its_limits(monkeypatch):
 
     monkeypatch.setattr(app.llm.limits, "claude_turn", refused)
 
-    # Nor the real Claude Code, agy or Copilot, which a look at their limits reads in the background, nor
+    # Nor the real Codex, Claude Code, agy or Copilot, which a look at their limits reads in the background, nor
     # Copilot asked whether it is signed in (a provider's check): not known, as unstarted.
     async def unread(*args, **more):
         raise ModelUnavailable("a test reached a CLI's own word on its plan without standing it in")
 
+    monkeypatch.setattr(app.llm.limits, "app_server", unread)
     monkeypatch.setattr(app.llm.limits, "claude_usage", unread)
     monkeypatch.setattr(app.llm.limits, "agy_quota", unread)
     monkeypatch.setattr(app.llm.limits, "copilot_quota", unread)

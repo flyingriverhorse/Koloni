@@ -57,8 +57,8 @@ test('the Usage page says what each CLI says of its plan, and what is not known 
   // (Claude Code and agy say their plan without a turn: the top bar's look has them read in the background. This Claude
   // Code does not know the request yet: nothing is known, and no run is made to find out.)
   await expect(limits.getByRole('button', { name: 'Limits Claude. Not read, so no level', exact: true })).toBeVisible()
-  // Opening the page starts nothing: Codex's reading says it was not read, and how to have it read.
-  await expect(await read('Limits Codex')).toContainText('Not read yet. Check now asks it.')
+  // Codex is looked for as the page is, once: its reading says it was not read, or already why.
+  await expect(await read('Limits Codex')).toContainText(/Not read yet|the codex command was not found/)
   expect(afresh).toEqual([])
   // A model server is not a CLI on a plan: it has no jar.
   await expect(limits.getByText('Local', { exact: true })).toHaveCount(0)

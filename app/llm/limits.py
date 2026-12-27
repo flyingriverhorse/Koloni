@@ -104,7 +104,7 @@ FAILURES = (
 )
 # The CLIs that say what is left of their plan without a model turn, read as they are looked
 # at (`Limits.refresh`): no more often than this, in seconds, read well or not.
-QUIET = ("claude_cli", "agy_cli", "copilot_cli")
+QUIET = ("codex_cli", "claude_cli", "agy_cli", "copilot_cli")
 AUTO_EVERY = 600
 # How long Copilot's `models.list` is waited for after its getQuota, at most (`_copilot_asked`).
 ALSO_SECONDS = 5.0
@@ -1079,7 +1079,8 @@ class Limits:
 
     def codex_said(self, of: tuple, told: dict) -> None:
         """Codex said its limits in a native run (`account/rateLimits/updated`, which holds
-        what `app_server` reads): kept as a reading of it is. Only its plan's own limit."""
+        what `app_server` reads): kept as a reading of it is, its background read not due again
+        until AUTO_EVERY from now. Only its plan's own limit."""
         # shortcut: a limit of another id (one model's, say) is passed over, not shown;
         # show it beside the plan's once such a notification is seen.
         limits = told.get("rateLimits")
@@ -1089,6 +1090,7 @@ class Limits:
         if "unknown" not in reading:
             with self._taking:
                 self._keep(of, reading)
+            self._tried[of] = time.monotonic()
 
     def copilot_said(self, of: tuple, told: dict) -> None:
         """Copilot said what is left of its plan in a native run (`account.getQuota` asked of its
@@ -1144,7 +1146,7 @@ class Limits:
         kept = self._known(account(provider))
         if kept:
             return _as_of(kept, datetime.now(UTC))
-        if provider.kind in ("codex_cli", *QUIET) or is_deepseek(provider):
+        if provider.kind in QUIET or is_deepseek(provider):
             return {"unknown": NOT_READ}
         if provider.kind == "anthropic":
             return {"unknown": NOT_ANSWERED}
@@ -1256,10 +1258,10 @@ class Limits:
                             "windows": [],
                         },
                     )
-                elif not turn:
-                    self._keep(of, told)
-                else:
+                elif turn:
                     self._take_now(of, told)
+                elif not fresher:
+                    self._keep(of, told)
             return None
         finally:
             del self._reading[of]
