@@ -61,7 +61,10 @@ def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
                 code = ""
         elif fence and not (fence[1][0] == "`" and "`" in fence[2]):
             code = fence[1]
-        elif line.rstrip() == DETAILS:
+        elif line.rstrip() == DETAILS and next(filter(str.strip, lines[at + 1 :]), "") not in (
+            *LEFT_OUT,
+            *ADDED,
+        ):  # (with nothing under it, the page puts what the user chose there)
             break
         else:
             plain.append(at)
@@ -70,10 +73,11 @@ def _read(text: str) -> tuple[list[str], list[int], set[str], list[int]]:
     return lines, plain, out, _under(lines[:end], ADDED)
 
 
-def approved_steps(text: str) -> list[str]:
+def approved_steps(text: str) -> dict[int, str]:
     """The steps of an approved plan, as its card had them as boxes (`planSteps` there, held to it
-    by tests/data/plan_steps.json): the words of each, none the user left out, their own lines last.
-    [] where the card had none: nothing says which lines are its steps."""
+    by tests/data/plan_steps.json): the words of each by the plan's own number, none the user left
+    out, their own lines numbered on after the plan's last. {} where the card had none: nothing says
+    which lines are its steps."""
     lines, plain, out, own = _read(text)
     steps: list[tuple[str, str]] = []
     headings = False
@@ -82,17 +86,18 @@ def approved_steps(text: str) -> list[str]:
         found = _STEP.match(line)
         if not found:
             if (part := _PART.match(line)) and (part[1] or steps):
-                return []
+                return {}
             continue
         headings = headings if steps else bool(found[2])
         if bool(found[2]) != headings or int(found[1] or found[2]) != len(steps) + 1:
-            return []
+            return {}
         bold = "**" if "**" in found[0] else ""  # (it began before the number)
         steps.append((line, bold + line[found.end() - 1 :]))
     if len(steps) < 2:
-        return []
-    left = [words for line, words in steps if line not in out]
-    return [_unmarked(words) for words in (*left, *(lines[at][2:] for at in own))]
+        return {}
+    left = {at: words for at, (line, words) in enumerate(steps, 1) if line not in out}
+    left |= {n: lines[at][2:] for n, at in enumerate(own, len(steps) + 1)}
+    return {n: _unmarked(words) for n, words in left.items()}
 
 
 def _unmarked(words: str) -> str:

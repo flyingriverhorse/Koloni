@@ -473,7 +473,8 @@ def approved_text(message: str) -> str:
 PLAN_LISTED = (
     "This answer carries out an approved plan. The user sees its steps as your list:\n{steps}\n"
     "Before the first, send the list with update_plan: the same ids and words, and for each what "
-    "it waits for (after) and who does it. Then again as each is done."
+    "it waits for (after) and who does it. Then again as each is done. Never drop a step: one no "
+    "longer needed is left_out, with why."
 )
 PLAN_STEPS = (
     "This answer carries out an approved plan. If it has several steps, show them with update_plan "

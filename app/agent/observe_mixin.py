@@ -24,7 +24,7 @@ from app.agent.merge import (
     _as_dict,
     _file_now,
 )
-from app.agent.plan_list import shown_steps
+from app.agent.plan_list import marked, shown_steps
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
@@ -529,12 +529,14 @@ class ObserveMixin:
     def _own_plan_kept(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", steps: list[dict]
     ) -> None:
-        """The Orchestrator's plan as its CLI's own tool showed it (Codex's), kept as its steps -
-        not in an approved plan's work: that plan's steps are the request's, and its own list has
-        no ids to tell them by. It shows in its window alone there."""
+        """The Orchestrator's plan as its CLI's own tool showed it (Codex's), kept as its steps. In
+        an approved plan's work that plan's steps are the request's: it only marks those it has in
+        their words (`marked`), and shows as it is in its window alone."""
         with self._factory() as session:
-            _last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
-        if not approved:
+            last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        if approved:
+            steps = marked(steps, last)
+        if steps != last or not approved:
             self._note(ctx, transcript, "update_plan", {"steps": steps}, "succeeded", None)
 
     async def _observe(
