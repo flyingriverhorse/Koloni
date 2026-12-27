@@ -273,6 +273,18 @@ def test_a_done_step_stays_where_a_model_sends_only_what_is_left(
     before = [row(1, "completed"), row(2), row(3)]
     steps, _told = plan_list.brought_up([row(3)], before, {})
     assert steps == [before[0], row(3)]
+
+
+def test_all_done_and_other_words_is_a_new_list():
+    before = [
+        row(n, "completed", step=words) for n, words in enumerate(["Read", "Test", "Ship"], 1)
+    ]
+    new = [row(1, "inProgress", step="Write docs"), row(2, step="Proofread")]
+    assert plan_list.brought_up(new, before, {})[0] == new
+    # One of the words from before, and it is the same list, gone on with.
+    more = [row(3, "completed", step="ship."), row(4, step="Write docs")]
+    steps, _told = plan_list.brought_up(more, before, {})
+    assert [one["id"] for one in steps] == [1, 2, 3, 4]
     steps, _told = plan_list.brought_up([{"step": "New", "status": "pending"}], before, {})
     assert steps == [{"id": 4, "step": "New", "status": "pending"}]
 

@@ -94,7 +94,7 @@ where. Nothing is written before that, and nothing if you reject it.
 - It holds the text you approved, word for word, with your edits.
 - Each step is a checkbox. In a plan, KOLONİ ticks it when the Orchestrator marks the step done in
   [your list](#after-you-approve), and clears it when the step goes back to work. A line you reworded in the file is left alone.
-- KOLONİ ticks only while that work goes on: after **Stop** and "go on" nobody does.
+- While that work goes on the boxes follow the list, so a tick you set by hand is cleared too. After **Stop** and "go on" nobody ticks.
 - In a design, or where there is no such list (a plan with no numbered steps, say), the Orchestrator is told to mark the document itself.
 - An agent the Orchestrator opens gets the path to read, not to mark.
 - A step you left out is struck through, and your own lines stand under "The user added, in their own words".

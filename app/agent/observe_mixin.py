@@ -377,14 +377,13 @@ class ObserveMixin:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
             # What KOLONİ itself wrote in the project and is still as it wrote it
-            # (`koloni.WROTE`: `.koloni/.gitignore`, the page's rules) is not
+            # (`koloni.its_own`: `.koloni/.gitignore`, the page's rules) is not
             # the CLI's doing either.
             here = str(Path(ctx.folder).resolve())
             found = [
                 one
                 for one in found
-                if (None if one[2] is None else one[2].encode())
-                not in koloni.WROTE.get((here, one[0]), ())
+                if not koloni.its_own(here, one[0], None if one[2] is None else one[2].encode())
             ]
             # Nor what KOLONİ wrote there for another agent, taken in from its copy say, and
             # still as it wrote it - however this look and that write met in time (a look waits
@@ -538,7 +537,7 @@ class ObserveMixin:
             steps = marked(steps, last)
         if steps != last or not approved:
             self._note(ctx, transcript, "update_plan", {"steps": steps}, "succeeded", None)
-            await self._document_marked(ctx, steps)
+            await self._document_marked(ctx, steps, approved)
 
     async def _observe(
         self: "AgentRunner",

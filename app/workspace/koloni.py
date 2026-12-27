@@ -25,7 +25,7 @@ from app.workspace.views import Refused
 FOLDER = ".koloni"
 # What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed), by (the folder as it
 # resolves, the path in it): no agent's doing, so no CLI's change on its record (`_record_found`).
-# The last two: a look may have read the one before (a plan's boxes, set twice while it reads).
+# The last two: a look may have read the one before (`its_own`).
 # shortcut: three within one look are not told apart; keep more if a CLI is seen credited so.
 WROTE: dict[tuple[str, str], tuple[bytes | None, ...]] = {}
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
@@ -60,18 +60,17 @@ def state(project) -> dict:
     }
 
 
-def _replace(temp: Path, target: Path) -> None:
-    """os.replace, tried again (5 tries, 0.1 s apart) where Windows refuses it because the file is
-    open - by another program: this server's own reads wait for the write (`held`). Elsewhere a
-    refusal is the folder's own: said at once."""
-    for attempt in range(5):
-        try:
-            os.replace(temp, target)
-            return
-        except PermissionError:
-            if os.name != "nt" or attempt == 4:
-                raise
-            time.sleep(0.1)
+def its_own(root: str, rel: str, found: bytes | None) -> bool:
+    """Whether what a look found in a file of the folder (as it resolves) is KOLONİ's own write: its
+    last - or the one before, read just before the last came, which is there now. (That one back in
+    the file is somebody's undo.)"""
+    wrote = WROTE.get((root, rel), ())
+    if found not in wrote or found == wrote[-1]:
+        return found in wrote
+    target = Path(root) / rel
+    with project_files.held(target), contextlib.suppress(OSError):
+        return target.read_bytes() == wrote[-1]
+    return wrote[-1] is None  # (not there to read: removed, as the last did)
 
 
 def _written(target: Path, temp: Path, name: str, data: bytes | None) -> None:
@@ -86,8 +85,35 @@ def _written(target: Path, temp: Path, name: str, data: bytes | None) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     # Whole or not at all: a half-written file would be broken for git and the page.
     temp.unlink(missing_ok=True)  # (never written through one a command left there)
-    temp.write_bytes(data)
-    _replace(temp, target)
+    try:
+        temp.write_bytes(data)
+        os.replace(temp, target)
+    except OSError:
+        with contextlib.suppress(OSError):
+            temp.unlink()
+        raise
+
+
+def _once(root: Path, name: str, data: bytes | None, changed: Callable | None) -> None:
+    """One try of `write`, whole: every check, the read, the change and the swap."""
+    rel = f"{FOLDER}/{name}"
+    target = project_files._where(root, rel)
+    if target.exists() and has_other_names(target):
+        raise Refused(422, "it is another name of a file elsewhere")
+    if changed is not None:
+        if not target.is_file() or target.stat().st_size > MAX_READ_BYTES:
+            raise Refused(422, "it is gone, no file or too large")
+        # shortcut: what another program saves in the millisecond from here to the swap is lost;
+        # compare the file's time right before the swap if that is met.
+        if (data := changed(was := target.read_bytes())) == was:
+            return
+    before = WROTE.get((str(root), rel), ())
+    WROTE[(str(root), rel)] = (*before[-1:], data)
+    try:
+        _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, data)
+    except OSError:
+        WROTE[(str(root), rel)] = before
+        raise
 
 
 def write(
@@ -98,22 +124,21 @@ def write(
     It is never written through a link, and never over another name of a file elsewhere. Refused
     (422) says why it was not."""
     rel = f"{FOLDER}/{name}"
+    top = Path(root).resolve()
     data = None if text is None else f"{text}\n".encode()  # (\n, not this machine's: git's)
     try:
-        # (No read of it by this server is open meanwhile: `_replace`'s tries are for another
-        # program's - an editor's, a virus scan's. Every check of it is made under the lock.)
-        with project_files.held(Path(root).resolve() / rel):
-            target = project_files._where(Path(root).resolve(), rel)
-            if target.exists() and has_other_names(target):
-                raise Refused(422, "it is another name of a file elsewhere")
-            if changed is not None:
-                if not target.is_file() or target.stat().st_size > MAX_READ_BYTES:
-                    raise Refused(422, "it is gone, no file or too large")
-                if (data := changed(was := target.read_bytes())) == was:
+        # (No read of it by this server is open meanwhile. Windows refuses to replace or remove a
+        # file another program has open - an editor, a virus scan: tried again, 5 times in all,
+        # 0.1 s apart. Elsewhere a refusal is the folder's own: said at once.)
+        with project_files.held(top / rel):
+            for left in range(4, -1, -1):
+                try:
+                    _once(top, name, data, changed)
                     return
-            wrote = (str(Path(root).resolve()), rel)
-            WROTE[wrote] = (*WROTE.get(wrote, ())[-1:], data)
-            _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, data)
+                except PermissionError:
+                    if os.name != "nt" or not left:
+                        raise
+                    time.sleep(0.1)
     except Refused as exc:
         why = (
             "a link, or a place KOLONİ does not open, is in its path" if exc.status == 404 else exc

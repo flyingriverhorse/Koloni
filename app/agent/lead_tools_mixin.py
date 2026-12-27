@@ -220,19 +220,21 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         kept = json.dumps({"steps": steps}, ensure_ascii=False)
         self._set_call(ctx.cid, call_id, arguments=kept)
         self._show_steps(ctx, steps)
-        await self._document_marked(ctx, steps)
+        await self._document_marked(ctx, steps, approved)
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
         return PLAN_SHOWN.format(k=min(done + 1, most), m=most) + told
 
-    async def _document_marked(self: "AgentRunner", ctx: Ctx, steps: list[dict]) -> None:
+    async def _document_marked(
+        self: "AgentRunner", ctx: Ctx, steps: list[dict], approved: dict[int, str]
+    ) -> None:
         """The boxes of an approved plan's document, set by the request's list as it now stands
         (`plan_document.mark`; a design's the Orchestrator marks). What is in its way is logged."""
+        if not (approved and ctx.root):
+            return
         with self._factory() as session:
             message = work_message(session, ctx.run_id) or ""
-            _last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
-        document = PLAN_KEPT.match(message)
-        if not (approved and document and ctx.root):
+        if (document := PLAN_KEPT.match(message)) is None:
             return
         done = {one["id"] for one in steps if one["status"] == "completed"}
         plan, secrets = approved_text(message), self.given_spellings()

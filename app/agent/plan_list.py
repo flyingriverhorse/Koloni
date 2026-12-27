@@ -130,7 +130,8 @@ def brought_up(
     the same) stands, unless its words are others now. A step of an approved plan is never lost: it
     keeps its words, and one the call dropped is left out; where the call gave no ids at all, it
     stands as it was, as nobody can tell which are dropped. One the plan did not have is `added`.
-    Any step that was done stays, done, where a call with ids drops it: models send what is left."""
+    Any step that was done stays, done, where a call with ids drops it (models send what is left) -
+    but where none of the call's steps has the words of one from before: that is a new list."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
         return _fitted(given, approved)
     was = {one["id"]: one for one in before if "id" in one}
@@ -153,7 +154,9 @@ def brought_up(
             | ({"added": True} if approved and own not in approved else {})
         )
     dropped = []
+    goes_on = {_same(one["step"]) for one in steps} & {_same(one["step"]) for one in was.values()}
     done = {own for own, one in was.items() if one["status"] == "completed" and not unsaid}
+    done = done if goes_on else set()
     for own in sorted((approved.keys() | done) - {one["id"] for one in steps}):
         one = was[own]
         if one["status"] not in OVER:

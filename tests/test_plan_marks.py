@@ -3,6 +3,9 @@ lines it made of the plan's steps and on nothing else, and no agent is credited 
 Orchestrator has no list, it is told to mark them itself, as before."""
 
 import json
+import os
+from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -79,6 +82,39 @@ def test_a_line_somebody_reworded_or_took_out_is_left_alone(project_dir):
     with pytest.raises(Refused, match="gone"):
         plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
     assert not file.exists()
+
+
+def test_what_an_editor_saves_while_the_swap_is_refused_is_kept(project_dir, monkeypatch):
+    """Windows refuses to replace a file that is open: each try reads it again."""
+    approved = "1. A\n2. B"
+    path = koloni.write_new(str(project_dir), "plans", "day-a", as_document(approved))
+    file, tries = project_dir / path, []
+
+    def replace(temp, target):
+        tries.append(target)
+        if len(tries) == 1:
+            file.write_bytes(file.read_bytes() + b"my note\n")
+            raise PermissionError(13, "open elsewhere")
+        os.replace(temp, target)
+
+    monkeypatch.setattr(koloni, "os", SimpleNamespace(name="nt", path=os.path, replace=replace))
+    plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
+    assert file.read_bytes() == b"- [x] 1. A\n- [ ] 2. B\nmy note\n" and len(tries) == 2
+
+
+def test_a_swap_that_is_always_refused_leaves_nothing_behind(project_dir, monkeypatch):
+    approved = "1. A\n2. B"
+    path = koloni.write_new(str(project_dir), "plans", "day-a", as_document(approved))
+    was, wrote = (project_dir / path).read_bytes(), dict(koloni.WROTE)
+
+    def refused(_temp, _target):
+        raise PermissionError(13, "open elsewhere")
+
+    monkeypatch.setattr(koloni, "os", SimpleNamespace(name="nt", path=os.path, replace=refused))
+    with pytest.raises(Refused, match="could not be written"):
+        plan_document.mark(str(project_dir), "day-a.md", approved, {1}, [])
+    assert [one.name for one in (project_dir / path).parent.iterdir()] == ["day-a.md"]
+    assert (project_dir / path).read_bytes() == was and wrote == koloni.WROTE
 
 
 # --- who is told to mark it -------------------------------------------------------------------
@@ -229,3 +265,18 @@ def test_a_clis_own_plan_marks_it_and_is_credited_with_no_mark(
     assert seen, json.dumps(snap["tool_calls"])[:2000]
     assert kept(project_dir).startswith("- [x] 1. Part 1\n- [x] 2. Part 2\n- [ ] 3. Part 3\n")
     assert [one["path"] for one in snap["file_changes"]] == ["a.py"]
+
+
+@pytest.mark.parametrize("kind", ["codex"])
+@pytest.mark.parametrize("native", [True])
+def test_a_cli_that_undoes_a_mark_is_credited_with_it(chat, kind, wait_run, project_dir):  # noqa: F811
+    chat.stand.plan([calling(kind, "agree_first", way="plan", plan=SIX)])
+    run_id = chat("do six things")["runs"][-1]["id"]
+    done = [{"id": 1, "step": "Part 1", "status": "completed"}]
+    path = f".koloni/plans/{date.today().isoformat()}-{plan_document.stem('do six things')}.md"
+    undo = {"write": path, "content": f"{as_document(SIX)}\n"}
+    chat.stand.plan([calling(kind, "update_plan", steps=done), undo, {"say": "Done."}])
+    work = approve(chat.client, run_id)
+    snap = wait_run(chat.client, chat.cid, work, 30.0)
+    assert "[x]" not in kept(project_dir)
+    assert [one["path"] for one in snap["file_changes"]] == [path]
