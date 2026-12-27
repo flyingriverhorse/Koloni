@@ -465,6 +465,7 @@ let memoryReads = 0
 /** How many hundreds of what is no longer in effect are read with it (Show older, on the Memory page). */
 let memoryPast = 1
 let backlogReads = 0
+let backlogReading = Promise.resolve()
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
@@ -805,16 +806,25 @@ export const useApp = create<AppStore>()((set, get) => {
       if (!projectId) return
       // Only the latest reading counts, as with the memory.
       const mine = ++backlogReads
-      try {
-        const [backlog, drafter, tree] = await Promise.all([
-          api.get<BacklogTask[]>('/projects/' + projectId + '/backlog'),
-          api.get<BacklogDrafter>('/projects/' + projectId + '/backlog/drafter' + inChat(get())),
-          api.get<TodoTree>('/projects/' + projectId + '/stories'),
-        ])
-        if (mine === backlogReads) set({ backlog, drafter, stories: tree.stories, backlogError: null })
-      } catch (err) {
-        if (mine === backlogReads) set({ backlogError: errorText(err) })
+      const read = async () => {
+        try {
+          const [backlog, drafter, tree] = await Promise.all([
+            api.get<BacklogTask[]>('/projects/' + projectId + '/backlog'),
+            api.get<BacklogDrafter>('/projects/' + projectId + '/backlog/drafter' + inChat(get())),
+            api.get<TodoTree>('/projects/' + projectId + '/stories'),
+          ])
+          if (mine === backlogReads) set({ backlog, drafter, stories: tree.stories, backlogError: null })
+        } catch (err) {
+          if (mine === backlogReads) set({ backlogError: errorText(err) })
+        }
       }
+      backlogReading = read()
+      // (One overtaken is over with the latest: who waits for its change finds it in the list.)
+      let last
+      do {
+        last = backlogReading
+        await last
+      } while (last !== backlogReading)
     },
 
     async addStory(title) {

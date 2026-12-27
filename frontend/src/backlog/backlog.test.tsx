@@ -837,7 +837,59 @@ test('the draft dropped, the note is back as it was; nothing was saved', async (
   expect(onAddTree).not.toHaveBeenCalled()
 })
 
-test('the stories, each a plain list of its tasks: a word only where one is at work, blocked or done, High and Bug said; the filters', async () => {
+test('a task moved stands in its new place at once, and goes back with the reason if it could not be saved', async () => {
+  const props = page()
+  const answers: { kept: () => void; refused: (why: Error) => void }[] = []
+  props.onChange.mockImplementation(
+    () => new Promise<void>((kept, refused) => answers.push({ kept: () => kept(), refused })),
+  )
+  const backlog = [
+    // (one that waits for your word is in no list, and has its place in the order all the same)
+    task({ title: 'offered', status: 'proposed', position: 0 }),
+    task({ title: 'login', position: 1 }),
+    task({ title: 'logout', position: 2 }),
+    task({ title: 'crash', position: 3, story_id: 's1', priority: 'high' }),
+    task({ title: 'mail', position: 4 }),
+  ]
+  const { rerender } = render(<BacklogPage {...props} backlog={backlog} stories={STORIES} />)
+  const tasksOf = (story: string) =>
+    within(screen.getByRole('list', { name: `Tasks of ${story}` }))
+      .getAllByRole('listitem')
+      .map(one => one.getAttribute('aria-label'))
+  const down = within(await open('login')).getByRole('button', { name: 'Move down' })
+  await userEvent.click(down)
+  expect(tasksOf('Without a story')).toEqual(['logout', 'login', 'mail'])
+  // The next goes on from there, and waits its turn.
+  await userEvent.click(down)
+  expect(tasksOf('Without a story')).toEqual(['logout', 'mail', 'login'])
+  expect(props.onChange.mock.calls).toEqual([['login', { position: 3 }]])
+  await act(async () => answers[0].refused(new Error('the database is locked')))
+  expect(props.onChange).toHaveBeenCalledTimes(2)
+  await act(async () => answers[1].refused(new Error('the database is locked')))
+  expect(tasksOf('Without a story')).toEqual(['login', 'logout', 'mail'])
+  expect(screen.getByRole('alert')).toHaveTextContent('the database is locked')
+  // Dragged into a story: there at once, and it stays once the server has it so.
+  fireEvent.dragStart(row('login'), { dataTransfer: {} })
+  fireEvent.dragOver(row('crash'))
+  fireEvent.drop(row('crash'))
+  expect(tasksOf('Şifre sıfırlama')).toEqual(['login', 'crash'])
+  expect(tasksOf('Without a story')).toEqual(['logout', 'mail'])
+  const [change] = props.onChange.mock.calls[2].slice(1) as unknown as [Partial<BacklogTask>]
+  expect(change).toEqual({ position: 3, priority: 'high', story_id: 's1' })
+  const at = { offered: 0, logout: 1, login: 2, crash: 3, mail: 4 } as Record<string, number>
+  const saved = backlog.map(one => ({
+    ...one,
+    position: at[one.title],
+    ...(one.title === 'login' && { priority: 'high' as const, story_id: 's1' }),
+  }))
+  rerender(<BacklogPage {...props} backlog={saved} stories={STORIES} />)
+  expect(tasksOf('Şifre sıfırlama')).toEqual(['login', 'crash'])
+  await act(async () => answers[2].kept())
+  expect(tasksOf('Şifre sıfırlama')).toEqual(['login', 'crash'])
+  expect(tasksOf('Without a story')).toEqual(['logout', 'mail'])
+})
+
+test('the stories, each a plain list of its tasks: a word only where one is at work, blocked or done, High, Low and Bug said; the filters', async () => {
   const more = task({
     id: 't4',
     title: 'Spam',
@@ -847,7 +899,8 @@ test('the stories, each a plain list of its tasks: a word only where one is at w
     priority: 'high',
     assessment: 'No SPF record.',
   })
-  render(<BacklogPage {...page()} backlog={[...TREE_TASKS, more]} stories={STORIES} />)
+  const last = { ...TREE_TASKS[2], priority: 'low' as const }
+  render(<BacklogPage {...page()} backlog={[...TREE_TASKS.slice(0, 2), last, more]} stories={STORIES} />)
   const cards = screen.getByRole('list', { name: 'Stories' })
   const names = () =>
     within(cards)
@@ -856,6 +909,9 @@ test('the stories, each a plain list of its tasks: a word only where one is at w
   expect(names()).toEqual(['Şifre sıfırlama: 0 of 2 done', 'Without a story: 0 of 1 done'])
   expect(row('E-posta gönderimi')).toHaveTextContent('E-posta gönderimi doing')
   expect(row('Spam')).toHaveTextContent('Spam High Bug blocked No SPF record.')
+  // (Low is said quieter than High.)
+  expect(within(row('Footer’daki yıl yanlış')).getByText('Low')).toHaveClass('wk-mark-quiet')
+  expect(within(row('Spam')).getByText('High')).not.toHaveClass('wk-mark-quiet')
   // To do is the plain state: said to a screen reader only.
   expect(within(row('Footer’daki yıl yanlış')).getByText('to do')).toHaveClass('visually-hidden')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('1 is blocked. 1 is being worked on.')
