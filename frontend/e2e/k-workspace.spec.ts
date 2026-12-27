@@ -1,0 +1,162 @@
+// The Workspace beside the Canvas (0.2.4): a file from Source control's small window on a tab of its own, its changes
+// walked, its lines picked and asked about; the list with Find a file and Changed; all that changed with no file open;
+// a folder without git; a phone's width. (No stand-in raises a change that waits - see 42c -: its Approve and Reject
+// under What changed are `WhatChanged.test.tsx`'s.)
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { expect, test, type Page } from './fixtures'
+import { middleTabs, openFreshConversation, repoProject } from './helpers'
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+const spaceOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
+const tab = (page: Page, name: string | RegExp) => middleTabs(page).getByRole('tab', { name })
+const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+const STEP = (n: number) => `def step_${n}(basket):\n    total = basket.sum + ${n}\n    return total\n\n\n`
+const BEFORE = Array.from({ length: 12 }, (_, n) => STEP(n)).join('')
+/** One line replaced near the top, one taken out in the middle, two put in near the end. */
+const AFTER = BEFORE.replace('def step_1(basket)', 'def step_1(basket, rate)')
+  .replace('basket.sum + 6\n    return total', 'basket.sum + 6')
+  .replace('def step_11(', '# the last one\nLAST = 11\ndef step_11(')
+
+/** A git project with a file changed, one new in a folder and one deleted; opened on a fresh chat. */
+async function aChangedShop(page: Page) {
+  const root = repoProject('workspace', { 'steps.py': BEFORE, 'gone.py': 'old = 1\n', 'README.md': '# Shop\n' })
+  writeFileSync(path.join(root, 'steps.py'), AFTER)
+  mkdirSync(path.join(root, 'pay'))
+  writeFileSync(path.join(root, 'pay', 'rates.py'), 'RATE = 2\n')
+  rmSync(path.join(root, 'gone.py'))
+  await openFreshConversation(page, { root })
+}
+
+test('a file from the small window opens on its tab at what changed; its changes are walked, the lines taken out shown, three picked by their numbers and asked about; × goes back', async ({
+  page,
+}) => {
+  await aChangedShop(page)
+  const opener = page.getByRole('button', { name: /^Changes: Source Control/ })
+  await opener.click()
+  const small = page.getByRole('complementary', { name: 'Source control' })
+  await small.getByRole('button', { name: 'steps.py', exact: true }).click()
+  await expect(tab(page, 'steps.py')).toHaveAttribute('aria-selected', 'true')
+  const space = spaceOf(page)
+  await expect(space.getByRole('button', { name: 'Changes', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(space.getByText('changed, 3 added, 2 removed')).toBeVisible()
+
+  await space.getByRole('button', { name: 'The next change' }).click()
+  await expect(space.getByText('1 of 3 changes')).toBeVisible()
+  await space.getByRole('button', { name: 'The next change' }).click()
+  await expect(space.getByText('2 of 3 changes')).toBeVisible()
+  await expect(space.locator('.diff-del', { hasText: 'return total' })).toBeInViewport()
+
+  await space.getByRole('button', { name: 'File', exact: true }).click()
+  const taken = space.getByRole('button', { name: /^1 line removed here/ })
+  await taken.click()
+  await expect(space.locator('.diff-del', { hasText: 'return total' })).toBeVisible()
+
+  const number = (line: number) => space.locator(`[data-line="${line}"] .diff-no`)
+  await number(6).scrollIntoViewIfNeeded()
+  await number(6).hover()
+  await page.mouse.down()
+  await number(8).hover()
+  await page.mouse.up()
+  await space.getByRole('button', { name: 'Ask about these lines' }).click()
+  const box = page.getByLabel('Message', { exact: true })
+  await expect(box).toBeFocused()
+  await expect(box).toHaveValue(/^steps\.py:6–8 on main:\n```\ndef step_1\(basket, rate\):\n[^`]*return total\n```\n/)
+
+  await tab(page, 'steps.py').hover()
+  await tab(page, 'steps.py').locator('.view-tab-close').click()
+  await expect(tab(page, 'steps.py')).toHaveCount(0)
+  await box.fill('')
+})
+
+test('with no file open all that changed stands under each other; the list finds a file by its name and lists what changed; a line’s number opens the file there', async ({
+  page,
+}) => {
+  await aChangedShop(page)
+  await tab(page, /^Workspace/).click()
+  const space = spaceOf(page)
+  await expect(space.getByRole('heading', { name: 'What changed' })).toBeVisible()
+  await expect(space.getByText('3 files, 4 lines added, 3 removed, since the last commit')).toBeVisible()
+  await expect(space.getByRole('treeitem', { name: /^steps\.py changed/ })).toBeVisible()
+  // (its folder is shut: dotted)
+  await expect(space.getByRole('treeitem', { name: 'pay changed' })).toHaveAttribute('aria-expanded', 'false')
+
+  await space.getByRole('button', { name: 'Changed 3' }).click()
+  const changed = space.getByRole('tree', { name: 'Changed' })
+  await expect(changed.getByRole('treeitem', { name: /^gone\.py deleted/ })).toBeVisible()
+  await expect(changed.getByRole('treeitem', { name: /^rates\.py in pay new/ })).toBeVisible()
+
+  const find = space.getByRole('searchbox', { name: 'Find a file' })
+  await find.fill('RATE')
+  await expect(space.getByRole('tree', { name: 'Found' }).getByRole('treeitem')).toHaveText([/^rates\.py/])
+  await find.press('Escape')
+  await expect(find).toHaveValue('')
+  await expect(space).toBeVisible()
+
+  const steps = space.getByRole('region', { name: 'steps.py' })
+  await steps.getByRole('button', { name: 'Open at line 6', exact: true }).click()
+  await expect(tab(page, 'steps.py')).toHaveAttribute('aria-selected', 'true')
+  await expect(space.locator('[data-line="6"].line-picked')).toBeInViewport()
+  // Esc: the Canvas again (the number pressed is gone with its page: the focus went to the tab)
+  await expect(tab(page, 'steps.py')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(tab(page, 'Canvas')).toHaveAttribute('aria-selected', 'true')
+})
+
+test('a folder without git: What changed is what this chat’s agents changed, and it says so; the file can be put back', async ({
+  page,
+}) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'koloni-e2e-nogit-'))
+  writeFileSync(path.join(root, 'view42c.html'), '<!doctype html>\n<h1>A page before the agent</h1>\n')
+  writeFileSync(path.join(root, 'mine.txt'), 'mine\n')
+  await openFreshConversation(page, { root })
+  // (KOLONİ made it a repository as it was added: as where git is not to be had)
+  rmSync(path.join(root, '.git'), { recursive: true, force: true, maxRetries: 5 })
+  await page.reload()
+  await tab(page, /^Workspace/).click()
+  const space = spaceOf(page)
+  await expect(space.getByRole('heading', { name: 'Nothing changed' })).toBeVisible()
+
+  await page.getByLabel('Message', { exact: true }).fill('change the 42c view page')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText('The page is written.')).toBeVisible({
+    timeout: 20_000,
+  })
+  await tab(page, /^Workspace/).click()
+  await expect(space.getByText(/^1 file, .*by this chat’s agents\. Your own edits are not listed$/)).toBeVisible()
+  await expect(space.getByRole('button', { name: 'Look at another branch' })).toHaveCount(0)
+  await space
+    .getByRole('region', { name: 'view42c.html' })
+    .getByRole('button', { name: /^view42c\.html/ })
+    .click()
+  await space.getByRole('button', { name: 'Changes', exact: true }).click()
+  await space.getByRole('button', { name: 'Put it back as it was' }).click()
+  await tab(page, /^Workspace/).click()
+  await expect(space.getByRole('heading', { name: 'Nothing changed' })).toBeVisible()
+})
+
+test('on a phone: the chat is the first tab, the list and what changed take turns, a file fills the width; nothing scrolls sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await aChangedShop(page)
+  await expect(tab(page, 'Chat')).toHaveAttribute('aria-selected', 'true')
+  await tab(page, /^Workspace/).click()
+  const space = spaceOf(page)
+  await expect(space.getByRole('tree', { name: 'Files' })).toBeVisible()
+  await expect(space.getByRole('heading', { name: 'What changed' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show changes' }).click()
+  await expect(space.getByRole('heading', { name: 'What changed' })).toBeVisible()
+  await expect(space.getByRole('tree')).toHaveCount(0)
+  expect(await fits(page)).toBe(true)
+  await space
+    .getByRole('region', { name: 'steps.py' })
+    .getByRole('button', { name: /^steps\.py/ })
+    .click()
+  await expect(tab(page, 'steps.py')).toBeInViewport()
+  await expect(space.getByRole('heading', { name: 'steps.py' })).toBeInViewport()
+  expect(await fits(page)).toBe(true)
+})

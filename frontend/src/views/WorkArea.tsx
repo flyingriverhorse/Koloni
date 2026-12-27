@@ -115,6 +115,10 @@ function filesOf(at: string, width: number, listed: boolean, beside: boolean): F
   return width < SLIM ? 'alone' : 'beside'
 }
 
+/** The focus on the tab shown, once it is drawn. */
+const focusShown = () =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.work-row [aria-selected="true"]')?.focus())
+
 function Panel({
   conv,
   project,
@@ -139,6 +143,12 @@ function Panel({
     const panel = at !== CANVAS && document.getElementById('files-window')
     if (panel) toFront(panel)
   }, [at, asked])
+  const was = useRef(at)
+  useEffect(() => {
+    // (what was pressed to open a file may be gone with the page it stood on: the focus goes to the file's tab)
+    if (was.current !== at && document.activeElement === document.body) focusShown()
+    was.current = at
+  }, [at])
   return (
     <section
       ref={measure}
@@ -150,7 +160,7 @@ function Panel({
         if (event.key !== 'Escape') return
         event.stopPropagation()
         useApp.getState().showTab(CANVAS)
-        requestAnimationFrame(() => document.querySelector<HTMLElement>('.work-row [aria-selected="true"]')?.focus())
+        focusShown()
       }}
     >
       <Workspace

@@ -102,11 +102,17 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props
   function onKeyDown(event: KeyboardEvent) {
     const now = all.indexOf(at)
     if (event.key === 'Delete' && now > 1) return close(at)
-    const to = ({ ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: all.length - 1 } as Record<string, number>)[
-      event.key
-    ]
+    const keys = {
+      ArrowRight: now + 1,
+      ArrowLeft: now - 1,
+      Home: 0,
+      End: all.length - 1,
+      ...(now > 0 && { Escape: 0 }),
+    }
+    const to = (keys as Record<string, number>)[event.key]
     if (to === undefined) return
     event.preventDefault()
+    event.stopPropagation()
     showTab(all[(to + all.length) % all.length])
     focusShown()
   }

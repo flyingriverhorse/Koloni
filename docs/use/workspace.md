@@ -440,7 +440,7 @@ is what this chat's agents changed: your own edits are not listed.
   message, with the file's name. In the box you can type a line, or lines such as `34-37`.
 - A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
-  agent changed, **Put it back as it was**. Without git that is the button **Revert**.
+  agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
 
 **What an agent shows you** opens in a tab. It comes to the front while you look at the Canvas or the Workspace. While you
 read a file it waits in its tab, with a mark. A change that waits for you only gets a marked tab: its card in the chat asks

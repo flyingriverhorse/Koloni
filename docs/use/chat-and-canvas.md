@@ -179,7 +179,8 @@ KOLONİ has no Undo button for an answer. Taking work back is git's:
 - **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
   its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
 - **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Open the file in
-  the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, **Revert**), puts it back unless it was edited since.
+  the [Workspace](workspace.md#a-file): **Put it back as it was**, under **More** (without git, over its lines), does so unless it was
+  edited since.
 - **Your own last commit**, not pushed yet: **Undo this commit**, under **Take back** in [Source control](source-control.md#take-back), keeps its
   changes, ticked.
 - **Several answers back**: ask for each commit to be reverted, newest first, or use git yourself.
