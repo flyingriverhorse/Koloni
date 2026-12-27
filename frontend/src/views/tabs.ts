@@ -2,6 +2,11 @@ import type { ConvState } from '../state/applyEvent'
 import { keep, stored } from './TwoPane'
 import { FOLDER, PREVIEW_OF, keyOf, servedOf } from './views'
 
+/**
+ * On a phone the chat and the Canvas are a tab each: there `CANVAS` - what is under the files - is the chat, and this the
+ * Canvas alone. On a wide page the two stand beside each other, and this is `CANVAS`.
+ */
+export const MAP = '~canvas'
 /** The two tabs that are always there; any other is a file's path, `copy:` and an agent's id, or `preview:` and a server's. */
 export const CANVAS = ''
 export const SPACE = '~workspace'
@@ -48,12 +53,14 @@ export const tabsIn = (tabs: string[], conv: ConvState | null) =>
   )
 
 /** The tab shown in this chat: the Canvas where the one chosen is another chat's. */
-export const tabShown = ({ at }: Middle, conv: ConvState | null) =>
-  at === SPACE ? at : (tabsIn([at], conv)[0] ?? CANVAS)
+export function tabShown({ at }: Middle, conv: ConvState | null, phone = false) {
+  if (at === MAP) return phone ? MAP : CANVAS
+  return at === SPACE ? at : (tabsIn([at], conv)[0] ?? CANVAS)
+}
 
 /** On `at`: a file not on a tab yet comes at the end, one that is on one keeps its place. `beside`: from the list, which stays beside it. */
 export function onTab(middle: Middle, at: string, beside = middle.beside): Middle {
-  if (at === CANVAS || at === SPACE) return { ...middle, at }
+  if (at === CANVAS || at === SPACE || at === MAP) return { ...middle, at }
   const was = middle.tabs.find(tab => keyOf(tab) === keyOf(at))
   return { tabs: was ? middle.tabs : [...middle.tabs, at], at: was ?? at, beside }
 }

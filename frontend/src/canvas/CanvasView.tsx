@@ -55,6 +55,7 @@ import { type Actions, NodeActions, ToggleGroup } from './toggleGroup'
 import { talkColours } from '../agents/teamRun'
 import { titleOf } from '../agents/agentStatus'
 import { MOVED } from '../shell/move'
+import { onPhone } from '../shell/phone'
 import { usePanel } from '../shell/usePanel'
 import { Legend } from './Legend'
 import { TimelineStrip } from './TimelineStrip'
@@ -203,8 +204,11 @@ function lastOf(state: ConvState, runId: string): string | null {
 function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
   if (!flow) return []
   const corner = flow.getBoundingClientRect()
+  // (On a phone the chat has a tab of its own: it never lies over the canvas that is shown.)
+  const chat = onPhone() ? flow.closest('.stage')?.querySelector('.chat') : null
   // (The inspector stands beside the stage, or over it.)
   return Array.from(flow.closest('.stage')?.parentElement?.querySelectorAll(over) ?? [])
+    .filter(element => element !== chat)
     .map(element => {
       const box = element.getBoundingClientRect()
       return { x: box.left - corner.left, y: box.top - corner.top, width: box.width, height: box.height }
