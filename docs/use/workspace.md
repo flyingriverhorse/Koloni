@@ -418,6 +418,9 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 - **All files** is the project's folders. A file that changed says so: "changed", "new", "deleted", or "waits" when it waits
   for you. Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
   folder holds.
+- **Files named like a secret** (`.env`, a key) are listed with the word "secret", and open as any other file. They are yours to
+  see: agents are given no more of them than before ([the security model](../security/model.md#secrets)). KOLONİ's own keys and data
+  stay hidden.
 - **Changed** lists only what changed, in groups by what you have to do: **Waits for you**, **At work**, **Kept**,
   **In the project**, **Not by an agent**, **Needs a look** and **Closed**. **Show folders as a tree** puts the files in their
   folders. An agent's copy opens on what it holds, with **Take in…** or **Look**, which go to its card.
@@ -435,11 +438,13 @@ agents changed: your own edits are not listed. The same is shown when git does n
 ![A file in its tab: the lines that changed, three lines picked, and Ask about these lines](../images/workspace-file.png)
 
 - **Changes** shows the lines that changed, side by side or in **One column**. **File** shows all of it, with a mark where
-  lines were removed: press it to see them. A page, picture or document has **Preview**.
+  lines were removed: press it to see them. A page, picture or document has **Preview**, but not one
+  named like a secret.
 - **The two arrows** go to the change before and the next one.
 - **Pick lines** by clicking a line's number, or by dragging over several. **Ask about these lines** puts them into your
   message, with the file's name. In the box you can type a line, or lines such as `34-37`. When the lines you picked change
-  in the file, they are no longer picked.
+  in the file, they are no longer picked. Of a file named like a secret, only the lines you picked go, and the values KOLONİ knows
+  are masked in them, as in [a file you attach](attachments.md); any other value goes to the model as it is.
 - A file that waits has **Approve** and **Reject** over its lines, and **Next waiting** goes on to the next one.
 - **More** has **Its history** (which agents changed it last), **Tick its lines for a commit**, **Copy its path** and, for what an
   agent changed, **Put it back as it was**. Without git that button stands over the file's lines.
@@ -477,7 +482,7 @@ you trust it. Office opens a file made on this computer without Protected View, 
     scripts, programs and files with no suffix.
 
     Both work on the project's own files only: not a branch you look at, nor a file still in an agent's worktree or on a
-    card. Both refuse a secret, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
+    card. Both refuse KOLONİ's own keys and data, a path out of the project or through a link, anything in `.git/` or in KOLONİ's own folders
     in `.koloni/` (the agents' working copies, their browser's files), a path on a network share, and a path with a
     character your system could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason
     is shown over the file, or beside the button.
