@@ -1,115 +1,71 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test, vi } from 'vitest'
-import type { Category, Role, RoleModel, RolesActivity } from '../api/types'
+import { expect, test, vi } from 'vitest'
+import type { Category, ModelWindow, RoleModel, RolesActivity } from '../api/types'
 import { ranOn } from '../shell/modelName'
-import { AgentsPage } from './AgentsPage'
-import { groupsOf, lastLine, mayDo, ruleText } from './chart'
-import { ROLE_TOOLS } from './roleTools'
+import { groupsOf, ruleText } from './chart'
+import { modelLine } from './modelLine'
+import { windowOf, withSaid } from './reads'
+import { answer, cell, hive, open, panel, provider, role, show } from './testPage'
 
-// Slice 81b: a role's lines say its tier rule and where it last ran; a role opens beside. Slice 63b: the roles once, by
-// the user's own categories, each a card across the page, under the Orchestrator's strip. (Teams and recipes are gone: 0.2.1.)
+// The Agents page: the Orchestrator's row, each role once as a cell in its category's frame, the one read beside them.
 
-const role = (over: Partial<Role>): Role => ({
-  id: 'r1',
-  name: 'Summarizer',
-  description: 'Sums up',
-  instructions: '',
-  tools: ['read_file', 'run_command'],
-  builtin: true,
-  created_by_agent: false,
-  models: null,
-  provider_id: null,
-  model_id: null,
-  tier: null,
-  tier_min: null,
-  tier_max: null,
-  kind: 'write',
-  enabled: true,
-  pick_from: null,
-  max_tokens: null,
-  effort: 'low',
-  max_effort: 'high',
-  context_window: null,
-  mcp: [],
-  skills: [],
-  inside_cli: false,
-  knows: [],
-  created_at: 't',
-  updated_at: 't',
-  ...over,
-})
-const row = (over: Partial<RoleModel>): RoleModel => ({
-  role: 'Summarizer',
-  provider_name: 'Claude Code',
-  model_id: 'haiku',
-  source: 'tier',
-  tier: 'balanced',
-  pick_from: [],
-  cannot_run: null,
-  cannot_pick: {},
-  run_on: [],
-  level_named: false,
-  follows_chat: false,
-  ...over,
-})
 const categories: Category[] = [
   { key: 'plan', name: 'Plan', colour: 'violet' },
   { key: 'build', name: 'Build', colour: 'amber' },
   { key: 'check', name: 'Check', colour: 'green' },
   { key: 'write', name: 'Write & keep up', colour: 'blue' },
 ]
-const handlers = () => ({
-  onSave: vi.fn().mockResolvedValue(undefined),
-  onCreate: vi.fn().mockResolvedValue(undefined),
-  onDelete: vi.fn().mockResolvedValue(undefined),
-  onReset: vi.fn().mockResolvedValue(undefined),
-  onPatch: vi.fn().mockResolvedValue(undefined),
-  categories,
-  categoryActions: {
-    addCategory: vi.fn().mockResolvedValue('k-new'),
-    changeCategory: vi.fn().mockResolvedValue(undefined),
-    orderCategories: vi.fn().mockResolvedValue(undefined),
-    deleteCategory: vi.fn().mockResolvedValue(undefined),
-  },
+const actions = () => ({
+  addCategory: vi.fn().mockResolvedValue('k-new'),
+  changeCategory: vi.fn().mockResolvedValue(undefined),
+  orderCategories: vi.fn().mockResolvedValue(undefined),
+  deleteCategory: vi.fn().mockResolvedValue(undefined),
 })
-
 const lead = role({ id: 'lead', name: 'Lead', kind: 'plan', description: 'Talks with the user' })
-const coder = role({ id: 'c', name: 'Coder', kind: 'build' })
+const coder = role({ id: 'c', name: 'Coder', description: 'Writes code', tools: ['read_file', 'run_command'] })
 const tester = role({ id: 't', name: 'Tester', kind: 'check', tier: 'fast' })
-const devops = role({ id: 'd', name: 'DevOps', kind: 'build', enabled: false, tier_min: 'balanced' })
+const devops = role({ id: 'd', name: 'DevOps', enabled: false, tier_min: 'balanced' })
 const mine = role({ id: 'm', name: 'Shipper', kind: 'Ship it', builtin: false })
 const activity: RolesActivity = {
-  last: {
-    Coder: { provider_name: 'Claude Code', model_id: 'sonnet-4-8', tier: 'balanced' },
-    Lead: { provider_name: 'Claude Code', model_id: 'opus-4-8', tier: null },
-  },
-  running: { Lead: 1 },
+  last: { Coder: { provider_name: 'Claude Code', model_id: 'sonnet-4-8', tier: 'balanced' } },
+  running: {},
 }
-const library = () => screen.getByRole('region', { name: 'Roles' })
-const region = (name: string, inside: HTMLElement = document.body) => within(inside).getByRole('region', { name })
+const frame = (name: string) => within(hive()).getByRole('region', { name })
+const frames = () =>
+  within(hive())
+    .queryAllByRole('region')
+    .map(one => one.getAttribute('aria-label'))
 
-beforeEach(() => localStorage.clear())
-
-test('a role’s lines: the tier rule, then whose rule it is, where it last ran, or that it has not', () => {
-  const providers = [{ id: 'p', name: 'Claude Code' }]
+test('a cell’s line on its model: at work, what stands in its way, your rule, where it last ran, or not opened yet', () => {
+  const providers = [provider('p', 'Claude Code')]
+  const runs = { cannot_run: 'no such model' } as RoleModel
+  const line = (...one: Parameters<typeof modelLine>) => modelLine(...one)
+  expect(line(coder, providers, runs, { ...activity, running: { Coder: 2 } })).toEqual({
+    text: '2 at work now',
+    how: 'now',
+  })
+  expect(line(coder, providers, runs, activity)).toEqual({ text: 'Cannot run: no such model', how: 'no' })
+  expect(line(coder, providers, undefined, activity)).toEqual({ text: 'last on sonnet-4-8', how: '' })
+  expect(line(devops, providers, undefined, activity)).toEqual({ text: 'not opened yet', how: '' })
+  // not read: nothing is said of it
+  expect(line(coder, providers, undefined, null).text).toBe('')
+  expect(line(tester, providers, undefined, activity)).toEqual({ text: 'Always fast', how: 'yours' })
+  expect(line({ ...coder, provider_id: 'p', model_id: 'opus' }, providers, undefined, activity).text).toBe(
+    'Always opus',
+  )
+  expect(line({ ...coder, provider_id: 'p' }, providers, undefined, activity).text).toBe('Claude Code · its default')
+  expect(line({ ...coder, models: [{ provider_id: 'p', model_id: 'big' }] }, providers, undefined, activity).text).toBe(
+    'big first',
+  )
   expect(ruleText(coder, providers)).toBe('Orchestrator · fast–strongest')
   expect(ruleText(devops, providers)).toBe('Orchestrator · balanced–strongest')
-  expect(ruleText(tester, providers)).toBe('Always fast')
   expect(ruleText(role({ tier_min: 'strongest' }), providers)).toBe('Always strongest') // a range of one
-  expect(ruleText(role({ provider_id: 'p' }), providers)).toBe('Claude Code · its default')
-  expect(ruleText(role({ provider_id: 'p', model_id: 'opus' }), providers)).toBe('Claude Code · opus')
   expect(ruleText(role({ tier: 'conversation' }), providers)).toBe('As the chat')
   expect(ruleText(role({}), providers, true)).toBe('As the chat') // the Lead's own none
-  expect(lastLine(role({ tier: 'conversation' }), undefined)).toBe('your rule')
-  expect(lastLine(coder, activity.last.Coder)).toBe('Last: sonnet-4-8, balanced')
-  expect(lastLine(coder, { provider_name: 'Local', model_id: null, tier: null })).toBe('Last: Local')
-  expect(lastLine(coder, undefined)).toBe('Not used yet')
-  expect(lastLine(tester, activity.last.Coder)).toBe('your rule')
-  expect(mayDo(['read_file', 'write_file', 'run_command'])).toBe('read and search · write files · run commands')
 })
 
-test('the library’s groups: the categories in their order, an empty one too, then a kind no category has', () => {
+test('the frames: the categories in their order, an empty one too, then a kind no category has', () => {
   expect(
     groupsOf([coder, tester, devops, mine], categories).map(g => [g.name, g.roles.map(r => r.name), g.listed]),
   ).toEqual([
@@ -121,439 +77,405 @@ test('the library’s groups: the categories in their order, an empty one too, t
   ])
 })
 
-test('the library: every role once by category, a card with what it does, on / off; found by name, off - no team column, no “In no team”', async () => {
-  const h = handlers()
-  render(<AgentsPage roles={[lead, coder, tester, devops, mine]} {...h} />)
-  const lib = library()
-  expect(
-    within(lib)
-      .getAllByRole('region')
-      .map(r => r.getAttribute('aria-label')),
-  ).toEqual(['Plan', 'Build', 'Check', 'Write & keep up', 'Ship it'])
-  const build = region('Build', lib)
-  expect(within(build).getByRole('button', { name: /^Build/, expanded: true })).toHaveTextContent('Build2 · 1 off')
-  // a card's button is named by the role alone, and described by what it does; nothing it holds is a control
-  const open = within(build).getByRole('button', { name: 'Coder' })
-  expect(open).toHaveAccessibleDescription('Sums up')
-  expect(open.querySelector('input, button')).toBeNull()
-  expect(within(lib).queryByText(/no team|teams?$/)).not.toBeInTheDocument()
-  expect(
-    within(build)
-      .getByRole('button', { name: /^DevOps/ })
-      .closest('.lib-card'),
-  ).toHaveClass('lib-card-off')
-  // the Lead is on its strip, not in the library; its switch is none
-  expect(within(lib).queryByRole('button', { name: /^Lead/ })).not.toBeInTheDocument()
-  expect(screen.queryByRole('switch', { name: 'Lead on' })).not.toBeInTheDocument()
-  // a switch saves at once
-  await userEvent.click(within(lib).getByRole('switch', { name: 'DevOps on' }))
-  expect(h.onPatch).toHaveBeenCalledWith('d', { enabled: true })
-  // a group folds
-  await userEvent.click(within(build).getByRole('button', { name: /^Build/, expanded: true }))
-  expect(within(build).queryByRole('button', { name: /^Coder/ })).not.toBeInTheDocument()
-  // the filters, with their counts; looking for some leaves out the categories with none
-  expect(
-    within(within(lib).getByRole('group', { name: 'Show' }))
-      .getAllByRole('button')
-      .map(b => b.textContent),
-  ).toEqual(['All · 4', 'Off · 1'])
-  await userEvent.click(within(lib).getByRole('button', { name: 'Off · 1' }))
-  expect(
-    within(lib)
-      .getAllByRole('region')
-      .map(r => r.getAttribute('aria-label')),
-  ).toEqual(['Build'])
-  expect(within(lib).getByRole('button', { name: /^DevOps/ })).toBeInTheDocument()
-  expect(within(lib).queryByRole('button', { name: /^Coder/ })).not.toBeInTheDocument()
-  await userEvent.click(within(lib).getByRole('button', { name: 'All · 4' }))
-  await userEvent.type(within(lib).getByLabelText('Search roles'), 'test')
-  expect(
-    within(lib)
-      .getAllByRole('region')
-      .map(r => r.getAttribute('aria-label')),
-  ).toEqual(['Check'])
+test('every role once by category, its cell named by what it can do in words; the Orchestrator apart, with no switch', async () => {
+  show([lead, coder, tester, devops, mine], { categories, onActivity: vi.fn().mockResolvedValue(activity) })
+  expect(frames()).toEqual(['Plan', 'Build', 'Check', 'Write & keep up', 'Ship it'])
+  expect(frame('Build')).toHaveTextContent('2 roles, 1 off')
+  expect(frame('Plan')).toHaveTextContent('No role here yet.')
+  await waitFor(() =>
+    expect(cell('Coder')).toHaveAccessibleName(
+      'Coder, on. Writes code Can read files (in part), run commands. last on sonnet-4-8.',
+    ),
+  )
+  expect(cell('DevOps')).toHaveAccessibleName(/^DevOps, off\./)
+  expect(within(hive()).queryByRole('button', { name: /^Lead/ })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Lead on' })).toBeNull()
+  // a frame folds
+  await userEvent.click(within(frame('Build')).getByRole('button', { name: 'Build', expanded: true }))
+  expect(within(frame('Build')).queryByRole('button', { name: /^Coder/ })).toBeNull()
 })
 
-test('a role switched on under Off leaves the list, and the focus goes to the next card, then to the search', async () => {
-  const h = handlers()
-  const off = role({ id: 'o', name: 'Security', kind: 'check', enabled: false })
-  const page = (roles: Role[]) => <AgentsPage roles={[lead, coder, ...roles]} {...h} />
-  const { rerender } = render(page([devops, off]))
-  await userEvent.click(screen.getByRole('button', { name: 'Off · 2' }))
-  await userEvent.click(screen.getByRole('switch', { name: 'DevOps on' }))
-  rerender(page([{ ...devops, enabled: true }, off]))
-  expect(screen.queryByRole('switch', { name: 'DevOps on' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Security/ })).toHaveFocus()
-  // open beside the cards: closed, with no card to go back to, the page's own button
-  await userEvent.keyboard('{Enter}')
-  await userEvent.click(screen.getAllByRole('switch', { name: 'Security on' })[0])
-  rerender(page([devops, off].map(one => ({ ...one, enabled: true }))))
-  expect(screen.getByRole('searchbox', { name: 'Search roles' })).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Close the role' }))
-  expect(screen.getByRole('button', { name: 'New role' })).toHaveFocus()
+test('a cell’s switch switches at once, opens nothing and keeps the focus', async () => {
+  const { onPatch } = show([lead, coder, devops], { categories })
+  const it = () => within(hive()).getByRole('switch', { name: 'DevOps on' })
+  await userEvent.click(it())
+  expect(onPatch).toHaveBeenCalledWith('d', { enabled: true })
+  expect(it()).toBeChecked()
+  expect(it()).toHaveFocus()
+  expect(screen.queryByRole('complementary', { name: 'Role DevOps' })).toBeNull()
+  await userEvent.keyboard(' ')
+  expect(onPatch).toHaveBeenLastCalledWith('d', { enabled: false })
+  expect(it()).toHaveFocus()
 })
 
-test('the tabs: Roles and History, with the arrows, Home and End; the head makes a role, and no team', async () => {
-  const h = handlers()
-  render(<AgentsPage roles={[lead, coder, tester]} {...h} />)
-  expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['Roles', 'History'])
-  expect(screen.getByRole('tab', { name: 'Roles' })).toHaveAttribute('aria-selected', 'true')
-  screen.getByRole('tab', { name: 'Roles' }).focus()
+test('a switch the server refuses goes back, and says why', async () => {
+  show([lead, coder], { categories, onPatch: vi.fn().mockRejectedValue({ detail: 'down' }) })
+  await userEvent.click(within(hive()).getByRole('switch', { name: 'Coder on' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('down')
+  expect(within(hive()).getByRole('switch', { name: 'Coder on' })).toBeChecked()
+})
+
+test('roles are found by name or words, those that are off, and by what they can do; the search keeps its cursor', async () => {
+  show([lead, coder, tester, devops, mine], { categories })
+  const all = within(hive()).getByRole('button', { name: 'All 4' })
+  expect(all).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(within(hive()).getByRole('button', { name: 'Off 1' }))
+  expect(frames()).toEqual(['Build'])
+  expect(cell('DevOps')).toBeInTheDocument()
+  await userEvent.click(all)
+  // who can run commands: the Coder alone; pressed again, all of them
+  await userEvent.click(within(hive()).getByRole('button', { name: 'run commands 1' }))
+  expect(frames()).toEqual(['Build'])
+  expect(within(hive()).queryByRole('button', { name: /^DevOps/ })).toBeNull()
+  await userEvent.click(within(hive()).getByRole('button', { name: 'run commands 1' }))
+  const search = screen.getByRole('searchbox', { name: 'Find a role' })
+  await userEvent.type(search, 'tst')
+  expect(within(hive()).getByText(/No role is like that\./)).toBeInTheDocument()
+  // typed into the middle, letter by letter, over cells drawn again each time
+  await userEvent.type(search, 'e', { initialSelectionStart: 1, initialSelectionEnd: 1 })
+  expect(search).toHaveValue('test')
+  expect(search).toHaveFocus()
+  expect((search as HTMLInputElement).selectionStart).toBe(2)
+  expect(frames()).toEqual(['Check'])
+  await userEvent.clear(search)
+  await userEvent.type(search, 'zzz')
+  await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+  expect(frames()).toHaveLength(5)
+})
+
+test('a role switched on under Off leaves the list, and the focus goes to the next cell, then to the search', async () => {
+  show([lead, coder, devops, role({ id: 'o', name: 'Security', kind: 'check', enabled: false })], { categories })
+  await userEvent.click(screen.getByRole('button', { name: 'Off 2' }))
+  await userEvent.click(within(hive()).getByRole('switch', { name: 'DevOps on' }))
+  await waitFor(() => expect(within(hive()).queryByRole('switch', { name: 'DevOps on' })).toBeNull())
+  expect(cell('Security')).toHaveFocus()
+  await userEvent.click(within(hive()).getByRole('switch', { name: 'Security on' }))
+  await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Find a role' })).toHaveFocus())
+})
+
+test('the tabs: Roles and History, with the arrows, Home and End', async () => {
+  show([lead, coder, tester], { categories })
+  const tab = (name: string) => screen.getByRole('tab', { name })
+  tab('Roles').focus()
   await userEvent.keyboard('{End}')
-  expect(screen.getByRole('tab', { name: 'History' })).toHaveFocus()
-  expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('tabindex', '0')
-  expect(screen.getByRole('tab', { name: 'Roles' })).toHaveAttribute('tabindex', '-1')
-  expect(screen.queryByRole('button', { name: 'New role' })).not.toBeInTheDocument()
+  expect(tab('History')).toHaveFocus()
+  expect(tab('History')).toHaveAttribute('tabindex', '0')
+  expect(tab('Roles')).toHaveAttribute('tabindex', '-1')
+  expect(screen.queryByRole('button', { name: 'New role' })).toBeNull()
   await userEvent.keyboard('{ArrowRight}')
-  expect(screen.getByRole('tab', { name: 'Roles' })).toHaveFocus()
+  expect(tab('Roles')).toHaveFocus()
   await userEvent.keyboard('{ArrowLeft}')
-  expect(screen.getByRole('tab', { name: 'History' })).toHaveFocus()
+  expect(tab('History')).toHaveFocus()
   await userEvent.keyboard('{Home}')
-  expect(screen.getByRole('tab', { name: 'Roles' })).toHaveAttribute('aria-selected', 'true')
-  expect(screen.queryByRole('button', { name: 'New team' })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'New role' }))
-  expect(screen.getByRole('complementary', { name: 'New role' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Category')).toHaveDisplayValue('Build')
+  expect(tab('Roles')).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('button', { name: 'New role' })).toBeInTheDocument()
 })
-test('the Orchestrator’s strip: what it does, that it is at work, where it last ran; it opens the Lead - and no team is drawn', async () => {
-  const h = handlers()
-  render(<AgentsPage roles={[lead, coder, tester]} {...h} onActivity={() => Promise.resolve(activity)} />)
-  expect(await screen.findByText(/· Talks with the user · Last: opus-4-8/)).toBeInTheDocument()
-  expect(screen.getByText('now')).toBeInTheDocument()
-  expect(screen.queryByText(/team/i)).not.toBeInTheDocument()
+
+test('the Orchestrator’s row: what it does and how many are at work, in every chat; it is read as the page opens', async () => {
+  const { unmount } = show([lead, coder], {
+    categories,
+    onActivity: vi.fn().mockResolvedValue({ last: {}, running: { Coder: 2, Tester: 1 } }),
+  })
+  expect(screen.getByRole('heading', { name: 'You talk to the Orchestrator' })).toBeInTheDocument()
+  expect(await screen.findByText('3 at work now')).toBeInTheDocument()
+  expect(panel('Orchestrator')).toHaveTextContent('Talks with the user')
+  await open('Coder')
   await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
-  expect(screen.getByRole('complementary', { name: 'Role Orchestrator' })).toBeInTheDocument()
+  expect(panel('Orchestrator')).toHaveFocus()
+  unmount()
+  // not read: no number is said
+  show([lead, coder], { categories, onActivity: vi.fn().mockRejectedValue(new Error('down')) })
+  expect(screen.queryByText(/at work now/)).toBeNull()
 })
-test('a role whose kind no category has is in a group of that name, and a role as any other - one of kind “lead” too', async () => {
-  const captain = role({ id: 'k', name: 'Captain', kind: 'lead', builtin: false })
-  render(<AgentsPage roles={[lead, captain]} {...handlers()} />)
-  const own = region('lead', library())
-  expect(within(own).queryByRole('button', { name: 'lead: more' })).not.toBeInTheDocument()
-  expect(within(own).getByRole('switch', { name: 'Captain on' })).toBeInTheDocument()
-  await userEvent.click(within(own).getByRole('button', { name: /^Captain/ }))
-  const panel = screen.getByRole('complementary', { name: 'Role Captain' })
-  expect(within(panel).getByLabelText("Captain's category")).toHaveDisplayValue('lead')
-  expect(within(panel).getByRole('switch', { name: 'Captain on' })).toBeInTheDocument()
-  await userEvent.click(within(panel).getByRole('tab', { name: 'Instructions' }))
-  await userEvent.click(within(panel).getByRole('button', { name: 'Edit' }))
-  expect(within(panel).getByLabelText('Name')).not.toHaveAttribute('readonly')
-  expect(within(panel).getByRole('button', { name: 'Delete role' })).toBeInTheDocument()
+
+test('a role whose kind no category has is in a frame of that name, with no menu and nothing dropped on it', async () => {
+  show([lead, role({ id: 'k', name: 'Captain', kind: 'lead', builtin: false })], { categories })
+  expect(within(frame('lead')).queryByRole('button', { name: 'lead: more' })).toBeNull()
+  expect(within(frame('lead')).getByRole('switch', { name: 'Captain on' })).toBeInTheDocument()
+  const read = await open('Captain')
+  expect(within(read).getByLabelText("Captain's category")).toHaveDisplayValue('lead')
+  expect(within(read).getByRole('button', { name: 'Delete role' })).toBeInTheDocument()
 })
 
 test('categories: renamed and recoloured, put in order, a new one added; KOLONİ’s four and one with roles are not deleted, an empty one is', async () => {
-  const h = handlers()
-  const scout = role({ id: 'x', name: 'Forager', kind: 'k1', builtin: false })
-  const mineToo = [
-    ...categories,
-    { key: 'k1', name: 'Research', colour: 'rose' as const },
-    { key: 'k2', name: 'Ops', colour: 'teal' as const },
-  ]
-  render(<AgentsPage roles={[lead, coder, tester, scout]} {...h} categories={mineToo} />)
-  const lib = library()
-  // Check says what its key does beyond a label
-  expect(region('Check', lib)).toHaveTextContent('Roles here report findings')
-  await userEvent.click(within(lib).getByRole('button', { name: 'Check: more' }))
-  expect(within(lib).getByRole('button', { name: 'Delete — one of KOLONİ’s four: rename it instead' })).toBeDisabled()
-  await userEvent.click(within(lib).getByRole('button', { name: 'Rename…' }))
-  await userEvent.clear(within(lib).getByLabelText('Category’s name'))
-  await userEvent.type(within(lib).getByLabelText('Category’s name'), 'Review')
-  await userEvent.click(within(lib).getByRole('radio', { name: 'teal' }))
-  await userEvent.click(within(lib).getByRole('button', { name: 'Save' }))
-  expect(h.categoryActions.changeCategory).toHaveBeenCalledWith('check', { name: 'Review', colour: 'teal' })
-  await userEvent.click(within(lib).getByRole('button', { name: 'Check: more' }))
-  await userEvent.click(within(lib).getByRole('button', { name: 'Move up' }))
-  expect(h.categoryActions.orderCategories).toHaveBeenCalledWith(['plan', 'check', 'build', 'write', 'k1', 'k2'])
-  await userEvent.click(within(lib).getByRole('button', { name: 'Research: more' }))
-  expect(within(lib).getByRole('button', { name: 'Delete — move its role first' })).toBeDisabled()
-  await userEvent.click(within(lib).getByRole('button', { name: 'Research: more' }))
-  await userEvent.click(within(lib).getByRole('button', { name: 'Ops: more' }))
-  expect(within(lib).getByRole('button', { name: 'Move down' })).toBeDisabled()
-  await userEvent.click(within(lib).getByRole('button', { name: 'Delete' }))
-  expect(h.categoryActions.deleteCategory).toHaveBeenCalledWith('k2')
-  await userEvent.click(within(lib).getByRole('button', { name: '+ New category' }))
-  await userEvent.type(within(lib).getByLabelText('Category’s name'), 'Docs{Enter}')
-  expect(h.categoryActions.addCategory).toHaveBeenCalledWith('Docs', 'rose')
-  // the server's refusal is said
-  h.categoryActions.deleteCategory.mockRejectedValue({
-    detail: 'Ops holds 1 role: move them to another category first',
+  const h = actions()
+  const forager = role({ id: 'x', name: 'Forager', kind: 'k1', builtin: false })
+  show([lead, coder, tester, forager], {
+    categoryActions: h,
+    categories: [
+      ...categories,
+      { key: 'k1', name: 'Research', colour: 'rose' },
+      { key: 'k2', name: 'Ops', colour: 'teal' },
+    ],
   })
-  await userEvent.click(within(lib).getByRole('button', { name: 'Ops: more' }))
-  await userEvent.click(within(lib).getByRole('button', { name: 'Delete' }))
+  const lib = within(hive())
+  const press = (name: string) => userEvent.click(lib.getByRole('button', { name }))
+  // Check says what its key does beyond a label
+  expect(frame('Check')).toHaveTextContent('Roles here report findings')
+  await press('Check: more')
+  expect(lib.getByRole('button', { name: 'Delete: one of KOLONİ’s four, rename it instead' })).toBeDisabled()
+  await press('Rename or recolour')
+  await userEvent.clear(lib.getByLabelText('Category’s name'))
+  await userEvent.type(lib.getByLabelText('Category’s name'), 'Review')
+  await userEvent.click(lib.getByRole('radio', { name: 'teal' }))
+  await press('Save')
+  expect(h.changeCategory).toHaveBeenCalledWith('check', { name: 'Review', colour: 'teal' })
+  await press('Check: more')
+  await press('Move up')
+  expect(h.orderCategories).toHaveBeenCalledWith(['plan', 'check', 'build', 'write', 'k1', 'k2'])
+  await press('Research: more')
+  expect(lib.getByRole('button', { name: 'Delete: move its role first' })).toBeDisabled()
+  // Esc puts the menu away, and the focus goes back to its button
+  await userEvent.keyboard('{Tab}{Escape}')
+  expect(lib.getByRole('button', { name: 'Research: more' })).toHaveFocus()
+  await press('Ops: more')
+  expect(lib.getByRole('button', { name: 'Move down' })).toBeDisabled()
+  await press('Delete')
+  expect(h.deleteCategory).toHaveBeenCalledWith('k2')
+  await press('New category')
+  await userEvent.type(lib.getByLabelText('Category’s name'), 'Docs{Enter}')
+  expect(h.addCategory).toHaveBeenCalledWith('Docs', 'rose')
+  await press('Build: more')
+  await press('Fold all others')
+  expect(lib.getAllByRole('button', { expanded: true }).map(one => one.textContent)).toEqual(['Build'])
+  // the server's refusal is said
+  h.deleteCategory.mockRejectedValue({ detail: 'Ops holds 1 role: move them to another category first' })
+  await press('Ops: more')
+  await press('Delete')
   expect(await screen.findByRole('alert')).toHaveTextContent('Ops holds 1 role: move them to another category first')
 })
 
-test('a role dropped on a category’s heading is put in it, and that is said; a kind no category has takes none', async () => {
-  const h = handlers()
-  render(<AgentsPage roles={[lead, coder, tester, mine]} {...h} />)
-  fireEvent.drop(region('Ship it', library()), { dataTransfer: { getData: () => 'library c' } })
-  expect(h.onPatch).not.toHaveBeenCalled()
-  fireEvent.drop(region('Check', library()), { dataTransfer: { getData: () => 'library c' } })
-  expect(h.onPatch).toHaveBeenCalledWith('c', { kind: 'check' })
-  expect(await screen.findByText('Coder is in Check now.')).toHaveAttribute('role', 'status')
+test('a role dropped on a category’s frame is put in it, and that is said; a kind no category has takes none', async () => {
+  const { onPatch } = show([lead, coder, tester, mine], { categories })
+  fireEvent.drop(frame('Ship it'), { dataTransfer: { getData: () => 'library c' } })
+  expect(onPatch).not.toHaveBeenCalled()
+  fireEvent.drop(frame('Check'), { dataTransfer: { getData: () => 'library c' } })
+  expect(onPatch).toHaveBeenCalledWith('c', { kind: 'check' })
+  expect((await screen.findByText('Coder is in Check now, saved.')).closest('[role=status]')).not.toBeNull()
 })
 
-test('a role opened takes the focus; its × or Esc gives it back to its card, to Open for the Orchestrator - a form’s Esc closes nothing', async () => {
-  render(<AgentsPage roles={[lead, coder, tester]} {...handlers()} />)
-  const card = () => within(library()).getByRole('button', { name: 'Coder' })
-  await userEvent.click(card())
-  expect(screen.getByRole('complementary', { name: 'Role Coder' })).toHaveFocus()
-  expect(card()).toHaveAttribute('aria-current', 'true')
+test('a role opened takes the focus; Esc or Back gives it back to its cell', async () => {
+  show([lead, coder, tester], { categories })
+  await userEvent.click(cell('Coder'))
+  expect(panel('Coder')).toHaveFocus()
+  expect(cell('Coder')).toHaveAttribute('aria-current', 'true')
   await userEvent.keyboard('{Escape}')
-  expect(screen.queryByRole('complementary', { name: 'Role Coder' })).toBeNull()
-  expect(card()).toHaveFocus()
-  expect(card()).not.toHaveAttribute('aria-current')
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Close the role' }))
-  expect(screen.getByRole('button', { name: 'Open the Orchestrator' })).toHaveFocus()
-  // what is typed in its form is not lost to an Esc
-  await userEvent.click(card())
-  await userEvent.click(screen.getByRole('tab', { name: 'Instructions' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
-  await userEvent.type(screen.getByLabelText('What it does'), ' more{Escape}')
-  expect(screen.getByLabelText('What it does')).toHaveValue('Sums up more')
+  expect(cell('Coder')).toHaveFocus()
+  await userEvent.click(cell('Tester'))
+  await userEvent.click(within(panel('Tester')).getByRole('button', { name: 'Back to the roles' }))
+  expect(cell('Tester')).toHaveFocus()
 })
 
-test('a new role’s form opens where a role does, with the focus; its × or Cancel gives it back to New role', async () => {
-  render(<AgentsPage roles={[lead, coder]} {...handlers()} />)
-  const button = screen.getByRole('button', { name: 'New role' })
-  await userEvent.click(button)
-  expect(screen.getByRole('complementary', { name: 'New role' })).toHaveFocus()
-  // (A copy with none picked has no form yet, so no Cancel.)
-  await userEvent.click(screen.getByRole('button', { name: 'A copy' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Close the new role' }))
-  expect(screen.queryByRole('complementary', { name: 'New role' })).toBeNull()
-  expect(button).toHaveFocus()
-  await userEvent.click(button)
-  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-  expect(screen.queryByRole('complementary', { name: 'New role' })).toBeNull()
-  expect(button).toHaveFocus()
-})
-
-test('the panel’s tabs go with the arrow keys, the chosen one alone in the Tab order', async () => {
-  render(<AgentsPage roles={[lead, coder]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Coder/ }))
-  const overview = screen.getByRole('tab', { name: 'Overview' })
-  expect(screen.getByRole('tab', { name: 'Knowledge' })).toHaveAttribute('tabindex', '-1')
-  overview.focus()
-  await userEvent.keyboard('{ArrowRight}')
-  expect(screen.getByRole('tab', { name: 'Instructions' })).toHaveFocus()
-  expect(screen.getByRole('tab', { name: 'Instructions' })).toHaveAttribute('aria-selected', 'true')
-  await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
-  expect(screen.getByRole('tab', { name: 'Knowledge' })).toHaveFocus()
-})
-
-test('the Lead has no range to be picked in: always a tier, a model, or the conversation’s (its own default)', async () => {
-  render(<AgentsPage roles={[lead, coder]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
-  const uses = screen.getByRole('radiogroup', { name: 'Who picks it?' })
-  expect(within(uses).getByRole('radio', { name: 'As the chat' })).toBeChecked()
+test('the panel’s tabs go with the arrow keys, the chosen one alone in the Tab order; another role opens on the same tab', async () => {
+  show([lead, coder, tester], { categories })
+  await userEvent.click(cell('Coder'))
+  const tab = (name: string) => screen.getByRole('tab', { name })
   expect(
-    within(uses)
-      .getAllByRole('radio')
-      .map(o => o.closest('label')?.textContent),
-  ).toEqual(['As the chat', 'One tier', 'One model'])
-  expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
-})
-
-test('k-uzman-kutucuk: the Planner has the switch every role has; the Lead has none', () => {
-  render(<AgentsPage roles={[lead, role({ id: 'p', name: 'Planner', kind: 'plan' }), coder]} {...handlers()} />)
-  expect(screen.getByRole('button', { name: /^Planner/ })).toBeInTheDocument()
-  expect(screen.getByRole('switch', { name: 'Planner on' })).toBeChecked()
-  expect(screen.queryByRole('switch', { name: 'Lead on' })).not.toBeInTheDocument()
-  expect(screen.getByRole('switch', { name: 'Coder on' })).toBeChecked()
-})
-
-test('the role panel: its category, tiers, thinking and what it may do - no teams', async () => {
-  const h = handlers()
-  render(<AgentsPage roles={[lead, coder]} {...h} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Coder/ }))
-  const panel = screen.getByRole('complementary', { name: 'Role Coder' })
-  // 0.1.0-ui: its history is the page's History tab; no "Last picks" or "30 days" here
-  expect(
-    within(panel)
+    within(panel('Coder'))
       .getAllByRole('tab')
-      .map(t => t.textContent),
-  ).toEqual(['Overview', 'Instructions', 'Tools', 'Knowledge'])
-  expect(panel).not.toHaveTextContent('Last picks')
-  expect(panel).not.toHaveTextContent('30 days')
-  expect(within(panel).getByLabelText("Coder's category")).toHaveDisplayValue('Build')
-  expect(panel).not.toHaveTextContent(/In teams|No team yet/)
-  expect(panel).toHaveTextContent('Which modelOrchestrator · fast–strongest')
-  expect(panel).toHaveTextContent('How hard it thinksLow, up to HighHow much')
-  expect(panel).toHaveTextContent('Mayread and search · run commands')
-  // its category: another, or a new one it is put in
-  await userEvent.selectOptions(within(panel).getByLabelText("Coder's category"), 'check')
-  expect(h.onPatch).toHaveBeenLastCalledWith('c', { kind: 'check' })
-  await userEvent.selectOptions(within(panel).getByLabelText("Coder's category"), '+ New category…')
-  await userEvent.type(within(panel).getByLabelText('Category’s name'), 'Research')
-  await userEvent.click(within(panel).getByRole('button', { name: 'Add' }))
-  expect(h.categoryActions.addCategory).toHaveBeenCalledWith('Research', 'rose')
-  await vi.waitFor(() => expect(h.onPatch).toHaveBeenLastCalledWith('c', { kind: 'k-new' }))
+      .map(one => one.textContent),
+  ).toEqual(['Overview', 'Instructions', 'Tools', 'Knowledge', 'Lately'])
+  expect(tab('Lately')).toHaveAttribute('tabindex', '-1')
+  tab('Overview').focus()
+  await userEvent.keyboard('{ArrowRight}')
+  expect(tab('Instructions')).toHaveFocus()
+  expect(tab('Instructions')).toHaveAttribute('aria-selected', 'true')
+  await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+  expect(tab('Lately')).toHaveFocus()
+  await userEvent.click(cell('Tester'))
+  expect(tab('Lately')).toHaveAttribute('aria-selected', 'true')
 })
 
-test('a role’s model part says where it runs now, then its sections; a new role’s every tool is one switch', async () => {
-  const onRoleModels = vi
-    .fn()
-    .mockResolvedValue([row({ cannot_run: 'Claude Code does not run with the model "haiku" here' })])
-  render(<AgentsPage roles={[role({})]} {...handlers()} onRoleModels={onRoleModels} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Summarizer/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
-  expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
-    'Runs on Claude Code · haiku, thinking Low, up to High — the first balanced model of your team guide, where the Orchestrator names no model. It would not run there now: Claude Code does not run with the model "haiku" here',
+test('Ctrl+K opens the page on a role; each answer of its model is closed on what it is now', () => {
+  show([lead, coder], { categories, picked: 'c' })
+  expect(panel('Coder')).toBeInTheDocument()
+  expect(panel('Coder').querySelectorAll('details.ag-answer[open]')).toHaveLength(0)
+  expect(answer('Which model').now).toBe('Orchestrator · fast–strongest')
+  expect(answer('How much it reads').now).toBe('As its model')
+})
+
+const windows = (...rows: [string, number | null, number | null][]) =>
+  vi.fn().mockResolvedValue(
+    rows.map(([model_id, context_window, said_by_you]) => ({
+      provider_id: 'p1',
+      model_id,
+      context_window,
+      source: context_window ? 'server' : null,
+      said_by_you,
+    })),
   )
-  // 0.1.0-ui: the whole form, the same as a new role's, opened at its model
+
+test('how much it reads is its model’s: a number not known is set there for the model', async () => {
+  const own = role({ id: 'c', name: 'Coder', provider_id: 'p1', model_id: 'small' })
+  const onSayWindow = vi.fn().mockResolvedValue(undefined)
+  const onWindows = windows(['small', null, null], ['big', 200000, null])
+  const { onPatch } = show([lead, { ...own, models: [{ provider_id: 'p1', model_id: 'big' }] }], {
+    categories,
+    providers: [provider('p1', 'Local')],
+    onWindows,
+    onSayWindow,
+  })
+  await open('Coder')
+  const reads = answer('How much it reads')
+  const list = await reads.findByRole('list', { name: 'How much each model reads, in tokens' })
+  expect(within(list).getByText('200,000')).toBeInTheDocument()
+  expect(within(list).getByText('Local · from the server')).toBeInTheDocument()
+  // (where the % is set, by the names the Settings page has)
   expect(
-    screen
-      .getAllByRole('region')
-      .filter(r => r.classList.contains('role-section'))
-      .map(s => document.getElementById(s.getAttribute('aria-labelledby')!)?.textContent),
-  ).toEqual(['Model', 'It may', 'This role will'])
-  // the safety stops after them, folded and closed: they are no money limit
-  const stops = screen.getByText('Safety stops for one agent').closest('details')!
-  expect(stops).not.toHaveAttribute('open')
-  expect(
-    screen.getByRole('region', { name: 'It may' }).compareDocumentPosition(stops) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-  // a new role's tools: packs, and every tool one switch behind "Pick tools one by one"
-  await userEvent.click(screen.getByRole('button', { name: 'New role' }))
-  const tools = screen.getByRole('region', { name: 'It may' })
-  expect(
-    within(tools)
-      .getAllByRole('heading')
-      .map(h => h.textContent),
-  ).toEqual(['It may', 'Files', 'Commands', 'Web', 'Browser', 'Computer', 'Team', 'To-do', 'Memory'])
-  const switches = within(tools).getAllByRole('switch')
-  expect(switches.map(s => s.getAttribute('aria-label')).sort()).toEqual(ROLE_TOOLS.map(t => t.name).sort())
-  expect(within(tools).getByRole('switch', { name: 'run_command' })).not.toBeChecked()
+    reads.getByText(/Settings › How agents work \(“Summarise a long context at”, under Rarely needed\)/),
+  ).toBeInTheDocument()
+  await userEvent.click(within(list).getByRole('button', { name: 'Not known, set how much small on Local reads' }))
+  await userEvent.type(within(list).getByLabelText('At most this many tokens small reads'), '32000{Enter}')
+  expect(onSayWindow).toHaveBeenCalledWith('p1', 'small', 32000)
+  // read again, and the role itself was not written
+  await waitFor(() => expect(onWindows.mock.calls.length).toBeGreaterThan(1))
+  expect(onPatch).not.toHaveBeenCalled()
 })
 
-test('why a role runs where it does, where its tier did not give its first model, is said as its agent’s card says it (B-314)', async () => {
-  const moved = 'Copilot cannot be chosen now: the conversation’s model'
-  const onRoleModels = vi.fn().mockResolvedValue([row({ source: 'conversation', moved })])
-  render(<AgentsPage roles={[role({})]} {...handlers()} onRoleModels={onRoleModels} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Summarizer/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
-  expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
-    `Runs on the conversation’s model, thinking Low, up to High — ${moved}.`,
-  )
+test('your number goes before the one found, is said and taken back, and gives way to the automatic one again', async () => {
+  const own = role({ id: 'c', name: 'Coder', provider_id: 'p1', model_id: 'big' })
+  let yours: number | null = null
+  const onWindows = vi.fn(async () => [
+    { provider_id: 'p1', model_id: 'big', context_window: 1050000, source: 'server', said_by_you: yours },
+  ])
+  const onSayWindow = vi.fn(async (_p: string, _m: string, tokens: number | null) => void (yours = tokens))
+  show([own], { categories, providers: [provider('p1', 'Local')], onWindows, onSayWindow })
+  await open('Coder')
+  const reads = answer('How much it reads')
+  const change = () => reads.findByRole('button', { name: 'Change how much big on Local reads' })
+  const field = () => reads.getByLabelText('At most this many tokens big reads')
+  // Esc, and Close: nothing is saved, and the role stays open
+  await userEvent.click(await change())
+  expect(field()).toHaveAttribute('placeholder', '1,050,000')
+  await userEvent.type(field(), '9{Escape}')
+  expect(await change()).toHaveFocus()
+  await userEvent.click(await change())
+  expect(field()).toHaveValue('')
+  await userEvent.type(field(), '9')
+  await userEvent.click(reads.getByRole('button', { name: 'Close' }))
+  // from the keyboard too
+  await userEvent.click(await change())
+  await userEvent.type(field(), '9{Tab}{Enter}')
+  expect(reads.queryByRole('textbox')).toBeNull()
+  expect(onSayWindow).not.toHaveBeenCalled()
+
+  await userEvent.click(await change())
+  await userEvent.type(field(), '272000{Enter}')
+  expect(await reads.findByText('big reads at most 272,000 tokens, saved.')).toBeInTheDocument()
+  expect(await reads.findByText('272,000')).toBeInTheDocument()
+  expect(reads.getByText('Local · set by you')).toBeInTheDocument()
+  await userEvent.click(await reads.findByRole('button', { name: 'Undo' }))
+  expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', null)
+  expect(await reads.findByText('1,050,000')).toBeInTheDocument()
+
+  await userEvent.click(await change())
+  await userEvent.type(field(), '8000{Enter}')
+  await userEvent.click(await reads.findByRole('button', { name: /^Back to automatic \(1,050,000\)/ }))
+  expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', null)
+  expect(await reads.findByText('big: the automatic number again, saved.')).toBeInTheDocument()
+  await userEvent.click(await reads.findByRole('button', { name: 'Undo' }))
+  expect(onSayWindow).toHaveBeenLastCalledWith('p1', 'big', 8000)
 })
 
-test('where the gate took a provider’s first model allowed for agents, the role says that model and why, not the conversation’s', async () => {
-  const moved =
-    "the first model allowed for agents on Local: no model is named for it, and none of Local's models for agents has the balanced tier"
-  const taken = row({ source: 'default', provider_name: 'Local', model_id: 'fake-quick', moved })
-  const onRoleModels = vi.fn().mockResolvedValue([taken])
-  render(<AgentsPage roles={[role({})]} {...handlers()} onRoleModels={onRoleModels} />)
-  await userEvent.click(screen.getByRole('button', { name: /^Summarizer/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
-  expect(await screen.findByText(/^Runs on/)).toHaveTextContent(
-    `Runs on Local · fake-quick, thinking Low, up to High — ${moved}.`,
+test('a number saved stands as soon as the server kept it, whatever list is still being read; one refused never does', async () => {
+  const own = role({ id: 'c', name: 'Coder', provider_id: 'p1' })
+  const answers: ((yours: number | null) => Promise<void>)[] = []
+  const onWindows = vi.fn(
+    () =>
+      new Promise<ModelWindow[]>(done =>
+        answers.push(said_by_you =>
+          // (its provider's own model, and its default by name: one number for both)
+          act(async () =>
+            done(
+              ['', 'big'].map(model_id => ({
+                provider_id: 'p1',
+                model_id,
+                context_window: 1050000,
+                source: 'server',
+                said_by_you,
+              })),
+            ),
+          ),
+        ),
+      ),
   )
+  let kept = () => {}
+  const onSayWindow = vi.fn(() => new Promise<void>(done => (kept = done)))
+  const local = provider('p1', 'Local', { default_model: 'big' })
+  const other = role({ id: 'o', name: 'Other', provider_id: 'p1', model_id: 'big' })
+  show([own, other], { categories, providers: [local], onWindows, onSayWindow })
+  await answers[0](null)
+  await open('Coder')
+  const reads = () => answer('How much it reads')
+  const set = async (tokens: string) => {
+    await userEvent.click(reads().getByRole('button', { name: 'Change how much big on Local reads' }))
+    const field = reads().getByLabelText('At most this many tokens big reads')
+    await userEvent.clear(field)
+    await userEvent.type(field, `${tokens}{Enter}`)
+  }
+  await set('8000')
+  // not before the server kept it
+  expect(reads().now).toBe('1,050,000 tokens, as big')
+  expect(reads().queryByText(/saved\./)).toBeNull()
+  await act(async () => kept())
+  expect(reads().getByText('big reads at most 8,000 tokens, saved.')).toBeInTheDocument()
+  expect(reads().now).toBe('8,000 tokens, as big')
+  expect(reads().getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  // a second one, and the list read after the first comes late: it does not put the first back
+  await set('9000')
+  await act(async () => kept())
+  expect(answers).toHaveLength(3) // (still being read again)
+  await answers[1](8000)
+  expect(reads().now).toBe('9,000 tokens, as big')
+  // every role on that model
+  await open('Other')
+  expect(reads().now).toBe('9,000 tokens, as big')
+  await userEvent.click(reads().getByRole('button', { name: /^Back to automatic \(1,050,000\)/ }))
+  await act(async () => kept())
+  expect(reads().now).toBe('1,050,000 tokens, as big')
+  await userEvent.click(reads().getByRole('button', { name: 'Undo' }))
+  await act(async () => kept())
+  expect(reads().now).toBe('9,000 tokens, as big')
+  // read since, the list is what counts again
+  await answers.at(-1)!(7000)
+  expect(reads().now).toBe('7,000 tokens, as big')
+  onSayWindow.mockRejectedValueOnce(new Error('The model says 8192 itself'))
+  await set('6000')
+  expect(await reads().findByRole('alert')).toHaveTextContent('The model says 8192 itself')
+  expect(reads().now).toBe('7,000 tokens, as big')
 })
 
-test('what stands in a role’s way where it runs is said before any run, on its panel (B-89)', async () => {
-  const tools = 'The Tester role cannot work on Codex: write files and run commands'
-  const onRoleModels = vi.fn().mockResolvedValue([row({ role: 'Tester', cannot_run: tools })])
-  render(<AgentsPage roles={[lead, coder, tester]} {...handlers()} onRoleModels={onRoleModels} />)
-  await userEvent.click(within(library()).getByRole('button', { name: /^Tester/ }))
-  await vi.waitFor(() =>
-    expect(
-      within(screen.getByRole('list', { name: 'Will not run' }))
-        .getAllByRole('listitem')
-        .map(item => item.textContent),
-    ).toEqual([`⚠ It would not run there now: ${tools}`]),
-  )
+test('a number taken away where none is found is not known again', () => {
+  const row = { provider_id: 'p1', model_id: 'big', context_window: null, said_by_you: 8000 }
+  const taken = withSaid([row], [{ provider_id: 'p1', model_id: 'big', tokens: null }], [])
+  expect(windowOf(taken, row)).toBeUndefined()
+  // one that is in no list yet has its number too
+  const named = { provider_id: 'p1', model_id: 'new' }
+  expect(windowOf(withSaid([row], [{ ...named, tokens: 9000 }], []), named)?.tokens).toBe(9000)
 })
+
+test('where what the models read could not be looked up, that is said, and a number refused says why', async () => {
+  const own = role({ id: 'c', name: 'Coder', provider_id: 'p1', model_id: 'small' })
+  const providers = [provider('p1', 'Local')]
+  const { unmount } = show([own], { categories, providers, onWindows: vi.fn().mockRejectedValue(new Error('x')) })
+  await open('Coder')
+  expect(await screen.findByText('Could not look up what the models read.')).toBeInTheDocument()
+  unmount()
+  const onSayWindow = vi.fn().mockRejectedValue(new Error('The model says 8192 itself'))
+  show([own], { categories, providers, onWindows: windows(['small', null, 4096]), onSayWindow })
+  await open('Coder')
+  const reads = answer('How much it reads')
+  expect(await reads.findByText(/set by you/)).toBeInTheDocument()
+  await userEvent.click(reads.getByRole('button', { name: 'Change how much small on Local reads' }))
+  const field = reads.getByLabelText('At most this many tokens small reads')
+  expect(field).toHaveValue('4096')
+  await userEvent.clear(field)
+  await userEvent.keyboard('{Enter}')
+  expect(onSayWindow).toHaveBeenCalledWith('p1', 'small', null)
+  expect(await reads.findByRole('alert')).toHaveTextContent('The model says 8192 itself')
+})
+
 test('where an agent ran says its tier between its model and its level; with none known, none', () => {
   expect(ranOn('Claude Code', 'Opus 4.8', null, 'high', 'strongest')).toBe('Claude Code · Opus 4.8 · strongest · High')
   expect(ranOn('Claude Code', 'Opus 4.8', null, 'high', null)).toBe('Claude Code · Opus 4.8 · High')
-})
-
-test('a role panel’s head: on or off, made by an agent; nothing of teams', async () => {
-  const scout = role({
-    id: 'x',
-    name: 'Forager',
-    kind: 'build',
-    builtin: false,
-    enabled: false,
-    created_by_agent: true,
-  })
-  const { unmount } = render(<AgentsPage roles={[lead, scout]} {...handlers()} />)
-  await userEvent.click(within(library()).getByRole('button', { name: /^Forager/ }))
-  let panel = screen.getByRole('complementary', { name: 'Role Forager' })
-  expect(panel.querySelector('h2 .tag')).toHaveTextContent(/^off$/)
-  expect(panel.querySelector('h2 .tag')?.className).toBe('tag')
-  expect(panel.querySelector('.role-panel-head .tag-accent')).toHaveTextContent('Created by an agent')
-  expect(panel).not.toHaveTextContent('— shown as')
-  expect(panel).not.toHaveTextContent(/In teams|No team yet|— shown as/)
-  unmount()
-  // The Lead is called the Orchestrator on its own panel.
-  render(<AgentsPage roles={[lead, coder]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
-  panel = screen.getByRole('complementary', { name: 'Role Orchestrator' })
-  expect(panel.querySelector('h2')).toHaveTextContent('Orchestrator')
-})
-
-test('History says a record not read; a role open beside stays on Roles only', async () => {
-  const history = {
-    days: 30,
-    lead_turns: 0,
-    jobs_limit: 200,
-    roles: [{ name: 'Coder', done: 1, failed: 0, running: 0 }],
-    jobs: [],
-  }
-  render(
-    <AgentsPage
-      roles={[lead, coder]}
-      picked="c"
-      projectId="p"
-      onRecord={vi.fn().mockRejectedValue({ detail: 'down' })}
-      onHistory={vi.fn().mockResolvedValue(history)}
-      {...handlers()}
-    />,
-  )
-  expect(screen.getByRole('complementary', { name: 'Role Coder' })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('tab', { name: 'History' }))
-  expect(screen.queryByRole('complementary', { name: 'Role Coder' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'New role' })).toBeNull()
-  expect(screen.queryByRole('region', { name: 'Teams' })).toBeNull()
-  expect(screen.queryByRole('region', { name: 'Recipes' })).toBeNull()
-  await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Role' }), 'Coder')
-  expect(await screen.findByRole('alert')).toHaveTextContent('The record could not be read: down')
-})
-test('a category with two roles says to move both before it is deleted', async () => {
-  const scouts = [
-    role({ id: 'x', name: 'Forager', kind: 'k1', builtin: false }),
-    role({ id: 'y', name: 'Ranger', kind: 'k1', builtin: false }),
-  ]
-  render(
-    <AgentsPage
-      roles={[lead, coder, tester, ...scouts]}
-
-      {...handlers()}
-      categories={[...categories, { key: 'k1', name: 'Research', colour: 'rose' as const }]}
-    />,
-  )
-  const lib = library()
-  await userEvent.click(within(lib).getByRole('button', { name: 'Research: more' }))
-  expect(within(lib).getByRole('button', { name: 'Delete — move its 2 roles first' })).toBeDisabled()
-  expect(within(lib).getByRole('button', { name: 'Move down' })).toBeDisabled()
-  expect(within(lib).getByRole('button', { name: 'Move up' })).toBeEnabled()
-})
-
-test('the built-in Scout’s card says what an opened Scout does, and nothing of a request after each turn (gone in 0.2.0)', async () => {
-  const scout = role({
-    id: 'sc',
-    name: 'Scout (built-in)',
-    kind: 'plan',
-    builtin: true,
-    description: 'Keeps watch on the To-do list.',
-  })
-  const mine = role({ id: 'fo', name: 'Forager', kind: 'plan', builtin: false })
-  render(<AgentsPage roles={[lead, scout, mine]} {...handlers()} />)
-  await userEvent.click(within(library()).getByRole('button', { name: /^Scout \(built-in\)/ }))
-  const card = screen.getByRole('complementary', { name: 'Role Scout (built-in)' })
-  expect(card).toHaveTextContent('Keeps watch on the To-do list.')
-  expect(card).not.toHaveTextContent(/After each turn KOLONİ also asks/)
 })

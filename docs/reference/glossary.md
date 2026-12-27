@@ -259,7 +259,7 @@ KOLONİ's own words, as they appear on screen.
   [Voice](../use/voice.md).
 
 **Thinking**
-: How hard a role's model thinks, set on its Model card: **Auto** or **One fixed level**, from Off to Max. See
+: How hard a role's model thinks, set on its Overview: **Auto** or **One fixed level**, from Off to Max. See
   [Roles](../agents/roles.md#editing-a-role).
 
 **Tier**

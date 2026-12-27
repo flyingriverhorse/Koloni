@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll } from 'vitest'
+import { useRoleDrafts } from './agents/drafts'
 import { resetLookingForTests } from './api/looking'
 import { useScm } from './git/scm'
 import { useOwn } from './shell/settings/now'
@@ -10,6 +11,8 @@ import { resetStoreForTests } from './state/store'
 import { DEFAULTS, useVoice } from './voice/voice'
 
 afterEach(cleanup)
+// (What was typed on the Agents page outlives it: none of one test's is in the next.)
+afterEach(() => useRoleDrafts.setState(useRoleDrafts.getInitialState(), true))
 // The files of a worker share their modules (isolate: false, vite.config.ts): each starts from the stores a new page has.
 beforeAll(() => {
   // (And the browser storage a new page has: an earlier file's closed chat panel hid the tabs of a later one.)

@@ -35,6 +35,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -73,6 +74,9 @@ from app.api import (
     mcp_servers,
     memory,
     merges,
+    model_windows,
+    models_page,
+    models_web,
     own_commands,
     projects,
     providers,
@@ -91,7 +95,7 @@ from app.api import (
 )
 from app.api import git as source_control
 from app.api import settings as settings_api  # (`settings` is create_app's)
-from app.api.deps import carries_key, require_own_origin
+from app.api.deps import CHANGED_SINCE, carries_key, require_own_origin
 from app.config import Settings, load_settings
 from app.db.models import Agent, Flag, McpServer, Project, Provider
 from app.db.session import (
@@ -471,7 +475,9 @@ def create_app(
     factory = make_session_factory(make_engine(settings.db_path))
     # What a session reads the user's copy of the catalogue from (`app.api.usage`'s prices),
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
-    factory.configure(info={"runtime_root": settings.runtime_root, "looked_down": {}})
+    factory.configure(
+        info={"runtime_root": settings.runtime_root, "looked_down": {}, "looked_at": {}}
+    )
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
     lead_questions.closed_on_restart(factory)  # (no asker waits for its note now)
     recover_interrupted(factory)
@@ -513,6 +519,11 @@ def create_app(
             for error in exc.errors()
         ]
         return JSONResponse(status_code=422, content={"detail": problems})
+
+    @app.exception_handler(StaleDataError)
+    async def _changed_since(request: Request, exc: StaleDataError) -> JSONResponse:
+        # Two writes of one role at once: the second changed nothing (`Role.updated_at`).
+        return JSONResponse(status_code=409, content={"detail": CHANGED_SINCE})
 
     @app.exception_handler(Exception)
     async def _failed(request: Request, exc: Exception) -> PlainTextResponse:
@@ -594,9 +605,13 @@ def create_app(
         hold,
         backup,
         knowledge_page,
+        models_page,
+        models_web,
         judge,
+        model_windows,
     ):
         app.include_router(module.router)
+    app.include_router(models_page.known)
     app.include_router(providers.catalogue_router)
     app.include_router(providers.session_router)
     app.include_router(judge.advisor_router)  # (the Advisor model)

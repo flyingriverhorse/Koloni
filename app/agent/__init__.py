@@ -129,7 +129,7 @@ from app.agent.living_mixin import LivingMixin
 from app.agent.long_command_mixin import LongCommandMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
 from app.agent.loop_mixin import OVERFLOW as OVERFLOW
-from app.agent.loop_mixin import ROLE_WINDOW_LARGER as ROLE_WINDOW_LARGER
+from app.agent.loop_mixin import SET_WINDOW_LARGER as SET_WINDOW_LARGER
 from app.agent.loop_mixin import STARTED_AGAIN as STARTED_AGAIN
 from app.agent.loop_mixin import SUMMARISED_FOR_NEXT as SUMMARISED_FOR_NEXT
 from app.agent.loop_mixin import LoopMixin

@@ -260,8 +260,7 @@ export function Composer({
       const added = files.length ? { attachments: files.map(one => one.id), save_to_project: save } : undefined
       const why = await sendWith(onSend, content, fresh, overBudget, added, into, pasted)
       if (typeof why === 'string') setQueued({ key: from, said: `Queued: ${why}` })
-      // Only what was sent is cleared: words written meanwhile stay. (The files go with their message.)
-      if (useApp.getState().drafts[from] === draft) useApp.getState().setDraft(from, '')
+      clearSent(from, draft) // (The files go with their message.)
       setFreshIn(null)
       dropRefused()
     } catch (err) {
@@ -712,6 +711,13 @@ function Notes(p: {
 /** A switch of the box whose failure is said over it (`say`). */
 const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
   set && ((to: PlanFirst) => void Promise.resolve(set(to)).catch(err => say(errorText(err))))
+
+/** Only what was sent is cleared: words written meanwhile stay, and a card's that came under it (`cardDrafts.toBox`). */
+function clearSent(key: string, sent: string) {
+  const { drafts, setDraft } = useApp.getState()
+  const left = drafts[key] ?? ''
+  if (left.startsWith(sent)) setDraft(key, left.slice(sent.length).replace(/^\n/, ''), true)
+}
 
 /** Where the words of a message that did not go are now: the box they were written in, else - written before the first
  *  chat - the box of the chat made for them, open now (`firstChat` carries them there). */

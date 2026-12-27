@@ -4,7 +4,7 @@ A tool is one thing an agent can do: read a file, run a command, search the web.
 you can look one up. On the left rail, **Tools** has three tabs: **KOLONİ's tools**, **Servers**
 ([MCP servers](mcp.md)) and **Skills** ([Skills](skills.md)).
 
-- **To choose which role has which tool**: **Agents** › the role › **Tools** ([Roles](../agents/roles.md#editing-a-role)).
+- **To choose which role has which tool**: **Agents** › the role › **Tools** ([Roles](../agents/roles.md#what-a-role-may-do)).
   A role needs at least one, and its tiles are all it can do.
 - **To switch a tool off for every agent**: the **KOLONİ's tools** tab, [below](#the-kolonis-tools-tab).
 

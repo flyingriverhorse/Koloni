@@ -8,7 +8,7 @@ shows only what the models and CLIs reported, and "–" where they said nothing.
 | What one answer used | **details** under the answer |
 | What a whole request used, and how long it took | **details** under its last answer ([A whole request](#a-whole-request)) |
 | What a day, a chat or a model used and cost | [The Usage page](#the-usage-page) |
-| How much of a plan is left | The top bar, the provider's card, and the jars on Usage ([Plan meters](#plan-meters)) |
+| How much of a plan is left | The top bar, the provider's jar on the Models page, and the jars on Usage ([Plan meters](#plan-meters)) |
 | How much of the month's money is left | The top bar and Usage ([The monthly budget](#the-monthly-budget)) |
 
 ## A whole request { #a-whole-request }
@@ -104,7 +104,7 @@ end it is there too, with **Open the budget**. A plan that was never read is not
 
 - **Check now**, above the jars on Usage, asks Codex, agy and Copilot again. It does not ask Claude Code, because that
   takes a request on your plan.
-- **Read now** on a provider's card on the Models page reads that one. For Claude Code that is one short request.
+- **Read now** on a provider's frame on the Models page reads that one. For Claude Code that is one short request.
 - **Where a subscription steps down a tier**, its jar has a line. With the honey under it the jar says "Picks go one tier
   lower" ([Limits](../models/limits.md)).
 - **A used-up plan that your account's credits carry on** says "on credits", and how many are left. What runs then spends

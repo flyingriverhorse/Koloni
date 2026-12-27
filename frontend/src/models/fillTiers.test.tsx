@@ -10,7 +10,7 @@ import { dayOf } from './levels'
 import { ModelsPage, stateOf } from './ModelsPage'
 
 // Slice 60d: with no model given a tier, every role runs on the conversation's model; a box says so on
-// Agents (on Models since 81a: a button) and opens one preview of every provider's tiers, saved only on Save.
+// Agents (on Models: a button in the spare order) and opens one preview of every provider's tiers, saved only on Save.
 
 const provider = (over: Partial<Provider>): Provider => ({
   id: 'p1',
@@ -60,25 +60,18 @@ const proposal: FilledProvider[] = [
   },
 ]
 
-test('the box opens a preview; Save sends what is shown, as it was changed; Cancel sends nothing', async () => {
+test('Save sends what is shown, as it was changed; Cancel sends nothing', async () => {
   const onFillAll = vi.fn().mockResolvedValue({ providers: proposal, notes: NOTES })
   const onSaveFillAll = vi.fn().mockResolvedValue(undefined)
-  const { rerender } = render(
-    <FillTiers providers={[provider({})]} onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} />,
-  )
-  expect(screen.getByRole('region', { name: 'No model has a tier' })).toHaveTextContent(
-    'No model has a tier yet, so the Orchestrator cannot pick one: every role runs on the conversation’s model. Fill the tiers',
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Fill the tiers' }))
+  const onClose = vi.fn()
+  render(<FillTiers onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} onClose={onClose} />)
   const preview = await screen.findByRole('region', { name: 'Tiers from the catalogue' })
-  expect(screen.getByRole('heading', { name: 'Tiers from the catalogue' })).toHaveFocus()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Tiers from the catalogue' })).toHaveFocus())
   expect(within(preview).getByLabelText('Agents may use this provider: Claude Code')).toBeChecked()
   expect(within(preview).getByLabelText('Tier of opus on Claude Code')).toHaveValue('strongest')
-  // Cancel: nothing is sent, and the box is back, with the keyboard on its button.
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(onClose).toHaveBeenLastCalledWith()
   expect(onSaveFillAll).not.toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: 'Fill the tiers' })).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Fill the tiers' }))
   // A tier given to the server the catalogue does not know ticks it; the catalogue's note follows a
   // changed tier, the user's own does not.
   await userEvent.selectOptions(await screen.findByLabelText('Tier of qwen on Local'), 'balanced')
@@ -99,17 +92,6 @@ test('the box opens a preview; Save sends what is shown, as it was changed; Canc
       ],
     },
   ])
-  // Once a model has a tier the box is gone, and what Save did is said where it was.
-  rerender(
-    <FillTiers
-      providers={[provider({ models: [{ name: 'qwen', note: null, tier: 'fast', agents: true }] })]}
-      onFillAll={onFillAll}
-      onSaveFillAll={onSaveFillAll}
-    />,
-  )
-  expect(screen.queryByRole('region', { name: 'No model has a tier' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Tiers from the catalogue' })).not.toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent(/^The tiers are saved/)
 })
 
 const avail = (over: Partial<Availability>): Availability => ({ installed: null, models: [], ...over }) as Availability
@@ -169,7 +151,7 @@ test('a server that does not answer is said once, not by each lookup that failed
   expect(screen.queryByText(/Could not look up/)).not.toBeInTheDocument()
 })
 
-test('only the open provider and a server on this machine are read in full; the others’ dots from what costs nothing', async () => {
+test('only the open provider and a server on this machine are read in full; the others from what costs nothing', async () => {
   const onAvailability = vi.fn().mockResolvedValue({ installed: true, models: [] })
   const claude = provider({ id: 'p2', name: 'Claude Code', kind: 'claude_cli', base_url: null })
   render(
@@ -185,11 +167,10 @@ test('only the open provider and a server on this machine are read in full; the 
   await waitFor(() => expect(onAvailability).toHaveBeenCalledTimes(2))
   // (p1 in full, as `free` left out says)
   expect(onAvailability.mock.calls).toEqual(expect.arrayContaining([['p1'], ['p2', true]]))
-  const card = screen.getByRole('button', { name: /^Claude Code/ })
-  await waitFor(() => expect(card.querySelector('.state-dot')).toHaveClass('state-ok'))
   // opened, it is read in full
-  await userEvent.click(card)
+  await userEvent.click(screen.getByRole('button', { name: 'Settings of Claude Code' }))
   await waitFor(() => expect(onAvailability).toHaveBeenLastCalledWith('p2'))
+  expect(await screen.findByText(/^subscription · installed/)).toBeInTheDocument()
 })
 
 test('a catalogue read on a day is that day, wherever this machine is', () => {
@@ -197,62 +178,29 @@ test('a catalogue read on a day is that day, wherever this machine is', () => {
   expect(dayOf('2026-10-21')).toBe('21 Oct')
 })
 
-test('as a button: always there, its preview a window; what Save said is read out, and why a fill failed is said beside it', async () => {
+test('beside, on the Models page: the preview comes at once; why it could not is said there, and Save says what it did', async () => {
   const onFillAll = vi
     .fn()
     .mockRejectedValueOnce(new ApiError(502, 'the catalogue is not answering'))
     .mockResolvedValue({ providers: proposal, notes: NOTES })
   const onSaveFillAll = vi.fn().mockResolvedValue(undefined)
-  const tiered = provider({ models: [{ name: 'qwen', note: null, tier: 'fast', agents: true }] })
-  const { container, rerender } = render(
-    <FillTiers providers={[tiered]} onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} button />,
-  )
-  const shownAs = () => Array.from(container.children, one => `${one.tagName}.${one.className}`)
-  expect(shownAs()).toEqual(['BUTTON.btn btn-small'])
-  await userEvent.click(screen.getByRole('button', { name: 'Fill tiers' }))
+  const onClose = vi.fn()
+  const panel = <FillTiers onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} onClose={onClose} />
+  const { unmount } = render(panel)
   expect(await screen.findByRole('alert')).toHaveTextContent('the catalogue is not answering')
-  expect(shownAs()).toEqual(['BUTTON.btn btn-small', 'DIV.alert'])
-  await userEvent.click(screen.getByRole('button', { name: 'Fill tiers' }))
-  const preview = await screen.findByRole('dialog', { name: 'Tiers from the catalogue' })
-  expect(shownAs()).toEqual(['DIV.dialog-back'])
-  expect(preview.querySelector('section')).toHaveClass('fill-tiers', 'fill-tiers-open', 'fill-tiers-window')
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(onClose).toHaveBeenLastCalledWith()
+  unmount()
+  render(panel)
+  const preview = await screen.findByRole('region', { name: 'Tiers from the catalogue' })
+  expect(preview).toHaveClass('fill-tiers-open', 'fill-tiers-panel')
   await userEvent.click(within(preview).getByRole('button', { name: 'Save these tiers' }))
-  await waitFor(() => expect(shownAs()).toEqual(['BUTTON.btn btn-small', 'SPAN.visually-hidden']))
-  expect(screen.getByRole('status')).toHaveTextContent(
-    /^The tiers are saved: each role now runs on the first model of its tier that may be picked for it\.$/,
+  expect(onSaveFillAll).toHaveBeenCalledWith(proposal)
+  await waitFor(() =>
+    expect(onClose).toHaveBeenLastCalledWith(
+      'The tiers are saved: each role now runs on the first model of its tier that may be picked for it.',
+    ),
   )
-  // (the focus goes there in an effect, after the button is drawn)
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Fill tiers' })).toHaveFocus())
-  // not as a button, with a tier there already and nothing saved here: nothing at all; with no way to fill, nothing either
-  rerender(<FillTiers key="box" providers={[tiered]} onFillAll={onFillAll} onSaveFillAll={onSaveFillAll} />)
-  expect(container).toBeEmptyDOMElement()
-  rerender(<FillTiers key="none" providers={[provider({})]} />)
-  expect(container).toBeEmptyDOMElement()
-})
-
-test('in the box, the preview stands in the page - no window - and the line its Save leaves is a paragraph', async () => {
-  const onFillAll = vi.fn().mockResolvedValue({ providers: proposal, notes: NOTES })
-  const tiered = provider({ models: [{ name: 'qwen', note: null, tier: 'fast', agents: true }] })
-  const { container, rerender } = render(
-    <FillTiers providers={[provider({})]} onFillAll={onFillAll} onSaveFillAll={vi.fn().mockResolvedValue(undefined)} />,
-  )
-  expect(Array.from(container.children, one => `${one.tagName}.${one.className}`)).toEqual([
-    'SECTION.muted provider-note fill-tiers',
-  ])
-  expect(screen.getByRole('button', { name: 'Fill the tiers' })).toHaveClass('link-btn')
-  await userEvent.click(screen.getByRole('button', { name: 'Fill the tiers' }))
-  await screen.findByRole('region', { name: 'Tiers from the catalogue' })
-  expect(Array.from(container.children, one => `${one.tagName}.${one.className}`)).toEqual([
-    'SECTION.fill-tiers fill-tiers-open',
-  ])
-  expect(screen.queryByRole('dialog')).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Save these tiers' }))
-  // (as the page does once they are saved: a model has a tier now)
-  await waitFor(() => expect(screen.queryByRole('region', { name: 'Tiers from the catalogue' })).toBeNull())
-  rerender(<FillTiers providers={[tiered]} onFillAll={onFillAll} onSaveFillAll={vi.fn()} />)
-  expect(Array.from(container.children, one => `${one.tagName}.${one.className}`)).toEqual([
-    'P.muted provider-note fill-tiers',
-  ])
 })
 
 // CI (e2e 60d, dark): the page drew again just before the preview came; that render's effect ran after the
@@ -264,6 +212,7 @@ test('a page render that commits just before the preview comes does not take the
   const root = createRoot(div)
   let release: ((value: FillAll) => void) | undefined
   let bump = () => {}
+  const propose = () => new Promise<FillAll>(resolve => (release = resolve))
   function Page() {
     const [n, setN] = useState(0)
     bump = () => setN(n + 1)
@@ -271,18 +220,12 @@ test('a page render that commits just before the preview comes does not take the
     while (performance.now() < end);
     return (
       <div data-n={n}>
-        <FillTiers
-          providers={[provider({})]}
-          onFillAll={() => new Promise<FillAll>(resolve => (release = resolve))}
-          onSaveFillAll={vi.fn()}
-        />
+        <FillTiers onFillAll={propose} onSaveFillAll={vi.fn()} onClose={vi.fn()} />
       </div>
     )
   }
   try {
     root.render(<Page />)
-    await waitFor(() => expect(within(div).getByRole('button', { name: 'Fill the tiers' })).toBeInTheDocument())
-    within(div).getByRole('button', { name: 'Fill the tiers' }).click()
     await waitFor(() => expect(release).toBeDefined())
     // Right after the page's commit, before its effects run, the preview comes.
     const seen = new MutationObserver(() => {

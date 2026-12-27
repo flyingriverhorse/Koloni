@@ -34,6 +34,7 @@ from app.agent.summary import (
     compact_at,
 )
 from app.agent.words import (
+    AGAIN_PROMPT,
     AS_UNDERSTOOD,
     FINDING_KINDS,
     FROM,
@@ -46,6 +47,7 @@ from app.agent.words import (
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
     TALK_PROMPT,
+    TEAM_PROMPT,
     TESTS_YOURS,
     UNFINISHED,
     true_for,
@@ -70,7 +72,7 @@ from app.executors.host import shell_name, shell_writes
 from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
-from app.memory import earlier, knowledge, knows, project_notes
+from app.memory import earlier, knowledge, knows, models_md, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
@@ -345,18 +347,6 @@ MESSAGE_PROMPT = (
 PROVIDERS_PROMPT = (
     "If the user asks for a provider or model that is not in your list of models for "
     "sub-agents, say what the list has - or that you have none - instead of trying it."
-)
-# Before the list of them (`team.describe`). The order - quality, plan, speed - is the user's
-# own (25 Dec 2026). What is left of the plans goes after the user's message (`plans_left`).
-TEAM_PROMPT = (
-    "For each sub-agent choose model and effort from the list below: first the quality its job "
-    "needs (tiers go from fast, the lightest, to strongest), then what is left of the plan, then "
-    "speed; a plan before paid per token. A model the user names comes first, then their notes, "
-    "then what was measured. A role whose model the user chose keeps it, unless they name another."
-)
-AGAIN_PROMPT = (  # (to the Orchestrator alone, who answers for the work)
-    " Work that came out badly goes back to the same agent once; if that does not mend it, to a "
-    "stronger model, and say why. Important work may be checked by a different model than wrote it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder
@@ -728,9 +718,9 @@ class ContextMixin:
         it. A CLI's Orchestrator only where its next turn starts anew, sent the whole history (none
         kept to go on in: `Agent.compacts_itself` - nor after a turn that failed, which leaves no
         session: `_cli_session`), measured by that history's size - what its CLI reports
-        counts its own instructions, cache and steps. Against its role's window, else the
-        catalogue's for its model (`_catalogued_window`); with neither only Compact now
-        compacts it, or a refusal for its size."""
+        counts its own instructions, cache and steps. Against the window the user said of its
+        model, else the one it said itself, else the catalogue's (`_catalogued_window`); with
+        none only Compact now compacts it, or a refusal for its size."""
         if not _koloni_compacts(ctx.model) or self._living.get(ctx.run_id):
             return None  # (agents of it at work past it hold its places: the next one compacts)
         cli = getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False)
@@ -738,11 +728,11 @@ class ContextMixin:
             lead = session.get_one(Agent, ctx.agent_id)
             if lead.compacts_itself:
                 return None
-            # (A CLI's Orchestrator has its role's window only in its ctx: no step recorded it.)
+            # (The user's word for a CLI's model is only in its ctx: no step recorded it.)
             sent, window = (
                 lead.input_tokens,
-                lead.context_window
-                or ctx.context_window
+                ctx.context_window
+                or lead.context_window
                 or (self._catalogued_window(session, ctx, lead.model_id) if cli else None),
             )
             # What KOLONİ asks a model for a turn counts in what the turn may spend.
@@ -777,9 +767,9 @@ class ContextMixin:
     def _catalogued_window(
         self: "AgentRunner", session: Session, ctx: Ctx, model_id: str | None
     ) -> int | None:
-        """The catalogue's window for the model a CLI's Orchestrator ran on, where its role sets
-        none: Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
-        known - nothing is made up, and it is compacted as before (`_idle_after`).
+        """The catalogue's window for the model a CLI's Orchestrator ran on: Claude Code's, Codex's
+        and Copilot's are in models.dev under their vendors'. None: not known - nothing is made up,
+        and it is compacted as before (`_idle_after`).
         shortcut: none for agy, a CLI on a model server of the user's, or a model the
         CLI names its own way ("claude default"). What Codex says of its window in a turn
         (`modelContextWindow`) is on its agent's record only for a kept turn (`_window_said`, read
@@ -1364,7 +1354,8 @@ class ContextMixin:
         # (Read at every step, as the tool's own: what the user unticks is gone at once.)
         if team := guide(list_providers(session), models_dev.load(self.settings.runtime_root)):
             again = "" if ctx.depth else AGAIN_PROMPT
-            system += f"\n\n{TEAM_PROMPT}{again}\n\n{describe(team)}"
+            says = models_md.told(self.settings.runtime_root)
+            system += f"\n\n{TEAM_PROMPT}{again}\n\n{describe(team, says)}"
         if ctx.depth == 0 and turn is not None and turn.started_at is not None:
             # As it stood when the turn began, made once: the same at every step.
             measured = self._measured.get(ctx.run_id)

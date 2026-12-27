@@ -40,6 +40,7 @@ test('a noted decision says the Orchestrator decided, why, and takes your OK and
   const onLoad = vi.fn().mockResolvedValue({ rows: [noted], judge_fine: 0, more: false })
   render(<Shown onLoad={onLoad} />)
   const row = (await screen.findByText('Use SQLite for the cart')).closest('li') as HTMLElement
+  await userEvent.click(within(row).getAllByRole('button')[0])
   expect(row).toHaveTextContent('Orchestrator')
   expect(row).toHaveTextContent('Decided: Use SQLite for the cart')
   expect(within(row).getByText('One user, no server to run')).toBeInTheDocument()
@@ -65,8 +66,9 @@ test('a noted decision a later one replaced says so, with no Change and no OK', 
   const onLoad = vi.fn().mockResolvedValue({ rows: [was], judge_fine: 0, more: false })
   render(<Shown onLoad={onLoad} />)
   const row = (await screen.findByText('Use SQLite for the cart')).closest('li') as HTMLElement
+  await userEvent.click(within(row).getAllByRole('button')[0])
   expect(row).toHaveTextContent('replaced by a later decision')
-  expect(row).not.toHaveTextContent("can't be undone")
+  expect(row).not.toHaveTextContent("Can't be undone")
   expect(within(row).queryByRole('button', { name: 'Change' })).toBeNull()
   expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
 })

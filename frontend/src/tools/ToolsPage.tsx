@@ -17,7 +17,8 @@ export interface Props {
   /** Starts the server once and keeps the tools it lists; `osv`: osv.dev is asked first; `inProject`: the files from a
    * project the reading before named, which the user said to start anyway (97). */
   onRead: (serverId: string, osv: boolean, inProject?: Record<string, string | null>) => Promise<McpRead>
-  onRoleServers: (roleId: string, mcp: string[]) => Promise<void>
+  /** `seen`: the `updated_at` of the role the list was built on. */
+  onRoleServers: (roleId: string, mcp: string[], seen: string) => Promise<void>
   /** KOLONİ's own tools, each on or off for every agent (slice 61). */
   builtin?: BuiltinTool[]
   /** Throws ApiError. */

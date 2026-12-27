@@ -17,7 +17,7 @@ decide.
 
     Whether KOLONİ starting `agy` counts as "third party software … to access the Service" is not settled, but it is
     close to the example Google gives. So KOLONİ never adds agy by itself and offers it only under
-    [Experimental](setup-cli.md#experimental-clis). The Models page says why when you pick it, and on its card. Using it
+    [Experimental](setup-cli.md#experimental-clis). The Models page says why when you pick it, and on its frame. Using it
     is your choice, and your risk with your Google account.
 
 For Codex, no rule either way was found.

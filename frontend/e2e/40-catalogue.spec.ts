@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, test } from './fixtures'
-import { OWN, openFreshConversation, rail, shot } from './helpers'
+import { addProvider, OWN, openFreshConversation, openProvider as openBeside, rail, shot } from './helpers'
 import { FAKE_CLAUDE } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -39,12 +39,12 @@ test.afterEach(async ({ request }) => {
 })
 
 async function openProvider(page: Page, name: string) {
-  // (Another provider's window is closed first: the page behind it is not reached.)
-  if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape')
   await rail(page, 'Models').click()
-  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(name)
+  return openBeside(page, name)
 }
+
+/** The models proposed, not saved yet. */
+const listed = (page: Page) => page.locator('.mp-list-draft li > span:first-child')
 
 test('Fill from catalogue proposes the known models, marks each, and they are kept only once saved', async ({
   page,
@@ -60,10 +60,8 @@ test('Fill from catalogue proposes the known models, marks each, and they are ke
   await expect(card.getByRole('link', { name: 'Install docs' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Models' }).click()
   await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-  await expect(page.locator('.provider-dialog .model-name-text').first()).toHaveText('gpt-6-astra')
-  await expect(page.getByRole('img', { name: 'Cannot be used: not installed' })).toHaveCount(
-    (await proposed(request)).length,
-  )
+  await expect(listed(page).first()).toHaveAttribute('title', 'gpt-6-astra')
+  await expect(listed(page).filter({ hasText: 'not installed' })).toHaveCount((await proposed(request)).length)
   await expect(page.getByRole('status').filter({ hasText: 'not saved yet' })).toBeVisible()
   const saved = async () =>
     (await (await request.get('/api/providers')).json()).find((p: { name: string }) => p.name === 'Catalogue Codex')
@@ -75,9 +73,9 @@ test('Fill from catalogue proposes the known models, marks each, and they are ke
   // Claude Code is installed and signed in, but lists nothing itself: not known, never "usable".
   await openProvider(page, 'Catalogue Claude')
   await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-  await expect(page.locator('.provider-dialog .model-name-text').first()).toHaveText('fable')
-  await expect(page.getByRole('img', { name: /^Not known if usable/ }).first()).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Usable now' })).toHaveCount(0)
+  await expect(listed(page).first()).toHaveAttribute('title', 'fable')
+  await expect(listed(page).first()).toContainText('not checked yet')
+  await expect(listed(page).filter({ hasText: 'usable' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Connection' }).click()
   await page.getByRole('button', { name: 'Ready' }).click()
   await expect(card).toContainText('Signed in')
@@ -87,12 +85,11 @@ test('Fill from catalogue proposes the known models, marks each, and they are ke
 test('a new provider is filled from the catalogue, and the models are saved with it', async ({ page, request }) => {
   await openFreshConversation(page)
   await rail(page, 'Models').click()
-  await page.getByRole('button', { name: /Add a provider/ }).click()
+  await addProvider(page, 'Codex')
   await page.getByLabel('Name', { exact: true }).fill('Catalogue New')
-  await page.getByLabel('Kind').selectOption('codex_cli')
   await page.getByLabel('Path to the command').fill('no-such-codex-for-the-catalogue-test')
   await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-  await expect(page.locator('.provider-dialog .model-name-text').first()).toHaveText('gpt-6-astra')
+  await expect(listed(page).first()).toHaveAttribute('title', 'gpt-6-astra')
   await page.getByRole('button', { name: 'Add provider' }).click()
   await expect
     .poll(async () =>
@@ -106,16 +103,16 @@ test('a new provider is filled from the catalogue, and the models are saved with
 for (const theme of ['light', 'dark'] as const) {
   test(`shots: the team guide of slice 40, ${theme}`, async ({ page }) => {
     test.skip(!process.env.KOLONI_SHOTS, 'screenshots are taken with KOLONI_SHOTS=1')
-    const guide = page.locator('.provider-dialog')
+    const guide = page.locator('.mp-reading')
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     await openProvider(page, 'Catalogue Codex')
     await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-    await expect(page.locator('.provider-dialog .model-name-text').nth(3)).toBeVisible()
+    await expect(listed(page).nth(3)).toBeVisible()
     await shot(guide, `40-not-installed-${theme}`)
     await openProvider(page, 'Catalogue Claude')
     await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-    await expect(page.locator('.provider-dialog .model-name-text').nth(5)).toBeVisible()
+    await expect(listed(page).nth(5)).toBeVisible()
     await shot(guide, `40-not-known-${theme}`)
     // The model server lists its models: what it lists is usable, what it does not is not.
     await openProvider(page, 'Local')
@@ -124,10 +121,15 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByLabel('New model’s name').fill(name)
       await page.getByLabel('New model’s name').press('Enter')
     }
-    await expect(page.getByRole('img', { name: 'Usable now' })).toBeVisible()
-    await expect(page.getByRole('img', { name: 'Cannot be used: not offered by the provider now' })).toBeVisible()
+    const cells = page.getByRole('region', { name: 'Local', exact: true }).getByRole('listitem')
+    await expect(cells.filter({ hasText: 'fake-qwen' })).toContainText('usable')
+    await expect(cells.filter({ hasText: 'gone-model' })).toContainText('not offered now')
     await shot(guide, `40-listed-${theme}`)
-    await page.getByRole('button', { name: 'Remove fake-qwen' }).click()
-    await page.getByRole('button', { name: 'Remove gone-model' }).click()
+    for (const name of ['fake-qwen', 'gone-model']) {
+      await cells.getByRole('button', { name, exact: true }).click()
+      await page.getByText('More: sizes, price, on or off, tier').click()
+      await page.getByRole('button', { name: `Remove ${name}` }).click()
+      await expect(cells.getByRole('button', { name, exact: true })).toHaveCount(0)
+    }
   })
 }

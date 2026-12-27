@@ -29,7 +29,7 @@ interface Props {
   otherProjects: Project[]
   /** 0.1.10: the roles a card gives its knowledge to, a tick each (as a role's Knowledge tab does); left out, only shown. */
   roles?: Role[]
-  onUse?(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<void>
+  onUse?(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<unknown>
   onReload(): Promise<void>
   onAdd(body: KnowledgeIn): Promise<KnowledgeItem>
   /** Each of these throws ApiError with the server's reason. */

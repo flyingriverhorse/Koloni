@@ -10,6 +10,7 @@ import re
 import secrets
 import shlex
 import sys
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from ipaddress import ip_address, ip_network
 from pathlib import Path
@@ -29,7 +30,7 @@ from app.llm import catalog, limits, models_dev, not_on_plan, own_models
 from app.llm.copilot_offers import offered_names
 from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
-from app.llm.model_cli import HOMES
+from app.llm.model_cli import HOMES, level_in_name
 from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
 from app.llm.providers import (
     ANTHROPIC_URL,
@@ -68,6 +69,7 @@ from app.shapes.schemas import (
     LimitsOut,
     ModelFactsOut,
     ProviderIn,
+    ProviderModel,
     ProviderModelsOut,
     ProviderOut,
     ProviderPatch,
@@ -334,6 +336,36 @@ def _agents_follow(provider: Provider, body: ProviderIn | ProviderPatch) -> None
         provider.for_agents = any(m["agents"] for m in provider.models)
 
 
+class ProviderChange(ProviderPatch):
+    # Single models, beside a list that stays as it is kept now: each changed (or added) by what is
+    # sent of it, and names taken off. The page sends these; `models` is the whole list.
+    changed: list[ProviderModel] = []
+    removed: list[str] = []
+
+
+def change_models(
+    provider: Provider, changed: list[ProviderModel], removed: Sequence[str] = ()
+) -> None:
+    """Change, add or take off single models of the provider's list, each by what is sent of it:
+    every other row stays as it is kept now - a page open for a while writes nothing old over it."""
+    if not (changed or removed):
+        return
+    rows = {
+        # (A provider closed to agents says so of each row, as the page shows them.)
+        row["name"]: {**row, "agents": provider.for_agents and row.get("agents", True)}
+        for row in provider.models or []
+        if row["name"] not in removed
+    }
+    for one in changed:
+        sent = one.model_dump(exclude_unset=True, exclude={"off_why"})
+        rows[one.name] = {**rows.get(one.name, {}), **sent}
+    _guide(provider, provider.note, list(rows.values()), old=True)
+    if removed or any("agents" in one.model_fields_set for one in changed):
+        # (With no list left, it keeps the flag it had: `_agents_follow`.)
+        left = provider.models or [{"agents": provider.for_agents}]
+        provider.for_agents = any(row["agents"] for row in left)
+
+
 def _listed(provider: Provider) -> None:
     """ "Only these models" means something only while there is a list."""
     if provider.only_listed and not provider.models:
@@ -576,7 +608,7 @@ def _stays_off(provider: Provider, body: ProviderPatch) -> None:
 )
 async def patch_provider(
     provider_id: str,
-    body: ProviderPatch,
+    body: ProviderChange,
     request: Request,
     session: Session = Depends(get_session),
 ):
@@ -612,6 +644,7 @@ async def patch_provider(
             old="models" not in sent,
         )
     _agents_follow(provider, body)
+    change_models(provider, body.changed, body.removed)
     if body.only_listed is not None:
         provider.only_listed = body.only_listed
     if body.enabled is not None:
@@ -922,6 +955,22 @@ def _reached_by(provider: Provider) -> tuple:
     return provider.base_url, provider.api_key, provider.executable, provider.options
 
 
+def _looked(session: Session, provider: Provider) -> dict:
+    """What is known of a provider with nobody asked: whether a CLI's command is on this machine,
+    and its last full reading where it is still reached as it was then."""
+    down = looked_down(session)
+    cli = provider.kind in CLI_NAMES
+    installed = catalog.installed(provider.kind, provider.executable) if cli else None
+    if installed is False:
+        down[provider.id] = ("not installed", None)
+    elif installed and down.get(provider.id, ("",))[0] == "not installed":
+        del down[provider.id]  # (whether it is signed in is not read here)
+    read_as, told = looked_at(session).get(provider.id, (None, None))
+    if told and told["installed"] == installed and read_as == _reached_by(provider):
+        return told
+    return {"installed": installed, "models": []}
+
+
 @router.get(
     "/{provider_id}/availability",
     response_model=AvailabilityOut,
@@ -938,20 +987,11 @@ async def availability(
     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
     provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
     `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
-    on this machine - nothing is started and nobody is asked."""
+    on this machine, and what the last full reading said - nothing is started, nobody is asked."""
     provider = _provider(session, provider_id)
-    down = looked_down(session)
     if free:
-        installed = (
-            catalog.installed(provider.kind, provider.executable)
-            if (provider.kind in CLI_NAMES)
-            else None
-        )
-        if installed is False:
-            down[provider.id] = ("not installed", None)
-        elif installed and down.get(provider.id, ("",))[0] == "not installed":
-            del down[provider.id]  # (whether it is signed in is not read here)
-        return {"installed": installed, "models": []}
+        return _looked(session, provider)
+    down = looked_down(session)
     kind = provider.kind
     copy = _copy(request)
     names = dict.fromkeys(
@@ -1002,7 +1042,8 @@ async def availability(
         else {"name": name, "state": "unknown", "why": unknown}
         if listed is None
         else {"name": name, "state": "usable", "why": None}
-        if name in listed
+        # (agy's is offered without its level, and runs under either name: `listed_models`.)
+        if name in listed or level_in_name(kind, name) and name.rpartition("-")[0] in listed
         else {"name": name, "state": "unusable", "why": "not offered by the provider now"}
         for name in names
     ]
@@ -1011,7 +1052,15 @@ async def availability(
             catalog.facts(kind, provider.base_url, row["name"], copy)[0]["deprecated"] is True
         )
         row.update(own_models.facts(provider, row["name"]))  # (as the CLI's own list says it)
+    looked_at(session)[provider.id] = read_as, told
     return told
+
+
+def looked_at(session: Session) -> dict[str, tuple[tuple, dict]]:
+    """Provider id -> what it was reached by and what its last full reading said (`availability`),
+    one for all the app's sessions as `looked_down` is: the page opens on it and asks nobody.
+    shortcut: in memory only, so after a restart the page says "not checked yet" until a Check."""
+    return session.info.setdefault("looked_at", {})
 
 
 async def _listed_by(provider: Provider, providers) -> tuple[list[str] | None, str | None]:
@@ -1219,8 +1268,9 @@ def _cli_says(provider: Provider, name: str | None, told: dict, said: dict) -> N
     """What a CLI's own list says of a model: its levels, over the catalogue's (never over the
     user's); and its window (Codex's own catalogue) as `own_window`, beside models.dev's, which is
     the vendor API's - a CLI may use less (Codex's catalogue says 272,000 where models.dev says
-    1,050,000 for gpt-6-luna). The Models page shows it first; a role's window card and a run keep
-    `context_window`, which nothing compacts against this one for."""
+    1,050,000 for gpt-6-luna). The Models page shows it first; the Agents page ("How much it reads")
+    and a run keep `context_window`, or the user's own number where they set one: nothing compacts
+    against this one."""
     if said.get("efforts") != "you" and (levels := own_models.levels(provider, name)) is not None:
         told["efforts"], said["efforts"] = levels, own_models.LABELS[provider.kind]
     if (own := own_models.window(provider, name)) is not None:

@@ -42,7 +42,6 @@ test('a model that says no levels offers none; levels kept for a role and a conv
   // Its most removed, taken back to Auto on the page, and kept.
   await page.getByRole('button', { name: 'Remove the most of XHigh' }).click()
   await mode('Auto').check()
-  await page.getByRole('button', { name: 'Save' }).click()
   await expect.poll(async () => [(await coder()).effort, (await coder()).max_effort]).toEqual([null, null])
   await editRole(page, 'Coder', 'tiers')
   await expect(mode('Auto')).toBeChecked()

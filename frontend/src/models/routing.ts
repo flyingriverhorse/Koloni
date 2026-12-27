@@ -1,5 +1,4 @@
 import type { Provider } from '../api/types'
-import type { ListedModel } from './ModelsPage'
 
 export type Routing = NonNullable<Provider['models'][number]['routing']>
 
@@ -89,15 +88,4 @@ export function routingOf(
   model: string | null | undefined,
 ): 'auto' | 'fusion' | null {
   return provider?.kind === 'copilot_cli' && !provider.base_url && model === 'fusion' ? model : null
-}
-
-/** A provider's list as its Models tab saves it, with one model's routing changed (null: Copilot's default). (No
- *  notes: the server keeps them, one the chat wrote since this page was read too.) */
-export function withRouting(provider: Provider, model: string, routing: Routing | null): ListedModel[] {
-  return provider.models.map(m => ({
-    name: m.name,
-    tier: m.tier ?? null,
-    agents: provider.for_agents && m.agents !== false,
-    ...(m.name === model && { routing }),
-  }))
 }

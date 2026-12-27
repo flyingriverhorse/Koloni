@@ -3,14 +3,20 @@ import { api } from '../api/client'
 import { useAsk } from '../memory/useAsk'
 
 /** Stop, for something at work: asks `path` for it; a refusal stands beside it. */
-export function StopButton(props: { path: string; label: string; title: string; onStopped?: () => void }) {
-  const { path, label, title, onStopped } = props
+export function StopButton(props: {
+  path: string
+  label: string
+  title: string
+  className?: string
+  onStopped?: () => void
+}) {
+  const { path, label, title, className = 'btn btn-small', onStopped } = props
   const { busy, error, ask } = useAsk()
   return (
     <>
       <button
         type="button"
-        className="btn btn-small"
+        className={className}
         aria-label={label}
         title={title}
         disabled={busy}

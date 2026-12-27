@@ -424,6 +424,48 @@ export const rail = (
   name: 'Agents' | 'Canvas' | 'Chats' | 'Memory' | 'Models' | 'Settings' | 'Tools' | 'Usage' | 'Work',
 ) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name, exact: true })
 
+/** On Work, the waiting card of this name, brought up by its cell: one card is shown at a time (0.2.4), the rest are drawn,
+ *  hidden. Ready to be pressed: a card that came a moment ago takes no press. */
+export async function waitingCard(page: Page, name: RegExp) {
+  const waits = page.getByRole('region', { name: 'Waits for you now' })
+  const card = waits.locator('.wk-cards').getByRole('group', { name, includeHidden: true })
+  await expect(async () => {
+    const at = await card.evaluate(li => [...li.parentElement!.children].indexOf(li))
+    if (!(await card.isVisible())) await waits.locator('.wk-pips button').nth(at).click()
+    await expect(card).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 20_000 })
+  await expect(waits.locator('.wk-now')).toHaveAttribute('aria-busy', 'false')
+  return card
+}
+
+/** On the Models page, a provider's settings beside its frame, at one of their tabs. */
+export async function openProvider(page: Page, name: string, tab = 'Models') {
+  await page.getByRole('button', { name: `Settings of ${name}`, exact: true }).click()
+  const beside = page.getByRole('complementary', { name, exact: true })
+  await beside.getByRole('tab', { name: tab, exact: true }).click()
+  return beside
+}
+
+/** What of the Models page is too faint. A cell's face is drawn over its edge, which is what its background reads as: those
+ *  are in theme/contrast.test.ts. */
+export async function faintModels(page: Page) {
+  const faint = []
+  for (const part of await page.locator('.mp-top, .mp-lead, .mp-bar, .mp-key, .mp-reserve, .mp-reading').all())
+    faint.push(...(await part.evaluate(contrasts)).filter(piece => piece.ratio < 4.5))
+  return faint
+}
+
+/** On the Models page, Add a provider at one of its ways ("What do you have?"); a CLI's own settings unfolded. */
+export async function addProvider(page: Page, way: string) {
+  await page.getByRole('button', { name: 'Add a provider', exact: true }).click()
+  const beside = page.getByRole('complementary', { name: 'Add a provider' })
+  await beside.getByRole('button', { name: new RegExp(`^${way}`) }).click()
+  await beside.getByLabel('Kind').waitFor()
+  const more = beside.getByText('More settings (optional)')
+  if (await more.isVisible()) await more.click()
+  return beside
+}
+
 /** To-do (0.1.10): the Work page's To-do tab, from the rail's Work - its region. */
 export async function todo(page: Page) {
   await rail(page, 'Work').click()
@@ -433,8 +475,8 @@ export async function todo(page: Page) {
   return half
 }
 
-/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"). Another story's
- *  panel, open over the cards, is closed first. */
+/** A card of To-do, opened: its story's panel (the tasks of no story are the card "Without a story"), beside the
+ *  list. Another one's, a story's or a task's, is closed first. */
 export async function story(page: Page, name: string) {
   const panel = page.getByRole('complementary', { name, exact: true })
   if (await panel.isVisible()) return panel
@@ -456,21 +498,30 @@ export const roleRow = (page: Page, name: string) =>
     ? page.getByRole('button', { name: 'Open the Orchestrator' })
     : page
         .getByRole('region', { name: 'Roles', exact: true })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
-        .first()
+        .getByRole('button', { name: new RegExp(`^${name}, o(n|ff)\\.`) })
 
 /**
- * On the Agents page (slice 81b): a role opened, then one part of its form - its model, reasoning
- * and limits ("Edit model" on its Overview), or the form behind its Instructions or Tools tab.
+ * On the Agents page (slice 81b): a role opened, then one part of it - every answer about its model opened, on its
+ * Overview -, or its Instructions or Tools tab. (Each change there is kept at once; only its words have a Save.)
  */
 export async function editRole(page: Page, name: string, part: 'tiers' | 'Instructions' | 'Tools') {
   await roleRow(page, name).click()
   const panel = page.getByRole('complementary', { name: `Role ${name === 'Lead' ? 'Orchestrator' : name}` })
-  if (part === 'tiers') return panel.getByRole('button', { name: 'Edit model' }).click()
-  await panel.getByRole('tab', { name: part }).click()
-  // (Slice 81d: its tools are the tab's own tiles; K-skill-uyum: its skills too.)
-  if (part === 'Tools') return
-  await panel.getByRole('button', { name: 'Edit', exact: true }).click()
+  await panel.getByRole('tab', { name: part === 'tiers' ? 'Overview' : part }).click()
+  if (part === 'tiers')
+    await panel
+      .locator('details.ag-answer')
+      .evaluateAll(all => all.forEach(one => ((one as HTMLDetailsElement).open = true)))
+}
+
+/** How much the first provider's own model reads, as the user's number for it; null takes it away. */
+export async function sayWindow(request: APIRequestContext, tokens: number | null) {
+  const [local] = await (await request.get('/api/providers')).json()
+  const said = await request.put('/api/model-windows', {
+    headers: OWN,
+    data: { provider_id: local.id, model_id: local.default_model ?? '', context_window: tokens },
+  })
+  expect(said.ok()).toBe(true)
 }
 
 /**

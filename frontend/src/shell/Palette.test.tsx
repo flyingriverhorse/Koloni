@@ -233,7 +233,6 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   // a role: the Agents page, open on it rather than on the first
   await pick('documenter')
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   expect(screen.getByRole('textbox', { name: 'Instructions' })).toHaveValue("Documenter's instructions")
   // a section of the settings (the app's since 0.1.11) - the focus on its heading, not given back to the box under it
   await pick('memory and web')
@@ -281,7 +280,6 @@ test('a section of the settings picked over a page picked before leaves that pag
   }
   await pick('documenter')
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
   const instructions = screen.getByRole('textbox', { name: 'Instructions' })
   await userEvent.type(instructions, ' Not saved yet.')
   await pick('notifications')
@@ -504,6 +502,16 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   }
   // (What the add-a-provider form asks as it opens: nothing known.)
   answers['/api/providers/suggest'] = { models: [], service: null, api: null, env: [], addresses: [] }
+  answers['/api/models/web'] = {
+    says: [],
+    models: 0,
+    payer: null,
+    why_not: null,
+    running: null,
+    missed: 0,
+    rest: 0,
+    undo: false,
+  }
   render(<App />)
   const steps = await screen.findByRole('region', { name: 'First steps' })
   const items = () => within(screen.getByRole('region', { name: 'First steps' })).getAllByRole('listitem')
@@ -516,7 +524,7 @@ test('the first steps are one path - a provider, a folder, a message: the first 
   ])
   expect(current()).toBe(0)
   await userEvent.click(within(steps).getByRole('button', { name: 'Add a provider' }))
-  expect(await screen.findByRole('dialog', { name: 'Add a provider' })).toBeInTheDocument()
+  expect(await screen.findByRole('complementary', { name: 'Add a provider' })).toBeInTheDocument()
   // a provider that answers: the folder is the next
   answers['/api/health'] = { ...health, provider_id: 'pv' }
   await act(() => import('../state/store').then(({ useApp }) => useApp.getState().loadHealth()))

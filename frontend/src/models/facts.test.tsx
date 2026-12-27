@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { Effort, ModelFacts, Provider, Role } from '../api/types'
-import { AgentsPage } from '../agents/AgentsPage'
+import type { Effort, ModelFacts, Provider } from '../api/types'
+import { open, role, show } from '../agents/testPage'
 import { ModelPicker } from './ModelPicker'
 import { ModelsPage } from './ModelsPage'
 
@@ -110,59 +110,13 @@ test('a lookup that failed says so; a model that takes none says nothing is sent
   expect(screen.getByLabelText('Thinking')).toBeDisabled()
 })
 
-test('the role editor shows the levels of the model picked for the role, before it is saved', async () => {
-  const role: Role = {
-    id: 'r1',
-    name: 'Coder',
-    description: '',
-    instructions: '',
-    tools: [],
-    builtin: false,
-    created_by_agent: false,
-    models: null,
-    provider_id: null,
-    model_id: null,
-    tier: null,
-    tier_min: null,
-    tier_max: null,
-    kind: 'build',
-    enabled: true,
-    pick_from: null,
-    max_tokens: null,
-    effort: null,
-    max_effort: null,
-    context_window: null,
-    mcp: [],
-    skills: [],
-    inside_cli: false,
-    knows: [],
-    created_at: 't',
-    updated_at: 't',
-  }
-  const onFacts = vi.fn().mockResolvedValue(
-    facts(['low', 'medium'], {
-      context_window: 200000,
-      sources: { context_window: 'models.dev' },
-      catalogue_date: '2026-10-21',
-    }),
-  )
-  render(
-    <AgentsPage
-      roles={[role]}
-      providers={[provider({}), claude]}
-      onFacts={onFacts}
-      onSave={vi.fn()}
-      onCreate={vi.fn()}
-      onDelete={vi.fn()}
-      onReset={vi.fn()}
-    />,
-  )
-  await userEvent.click(screen.getByRole('button', { name: /^Coder/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
+test('a role鈥檚 answers show the levels of the model picked for it, as it is picked', async () => {
+  const onFacts = vi.fn().mockResolvedValue(facts(['low', 'medium']))
+  show([role({ name: 'Coder' })], { providers: [provider({}), claude], onFacts })
+  await open('Coder')
   await userEvent.click(screen.getByRole('radio', { name: 'One model' }))
   await userEvent.selectOptions(screen.getByLabelText('Provider'), 'p2')
   expect(await screen.findByText(/Its model takes: Low, Medium\./)).toBeInTheDocument()
-  expect(screen.getByText('Found automatically: 200,000 tokens (from models.dev, 21 Oct).')).toBeInTheDocument()
   expect(onFacts).toHaveBeenLastCalledWith('p2', 'sonnet')
 })
 
@@ -203,6 +157,7 @@ test('an OpenAI-compatible provider is offered the known addresses, and a plan鈥
   ]
   const onSuggest = vi.fn(async () => ({ models: [], service: null, api: null, env: [], addresses }))
   render(<ModelsPage providers={[provider({})]} picked="new" {...pageHandlers()} onSuggest={onSuggest} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   const address = screen.getByLabelText('Address')
   await waitFor(() => expect(address).toHaveAttribute('list'))
   const offered = document.getElementById(address.getAttribute('list')!)!.querySelectorAll('option')
@@ -234,6 +189,7 @@ test('a provider not added yet is offered the catalogue鈥檚 names, its service鈥
       : { models: [], service: null, api: null, env: [], addresses: [] },
   )
   render(<ModelsPage providers={[provider({})]} picked="new" {...pageHandlers()} onSuggest={onSuggest} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Address'), 'https://dashscope-intl.aliyuncs.com')
   await userEvent.tab()
   // the address that named only the service is completed; the key is named as its docs name it
@@ -275,11 +231,11 @@ test('the page updates the catalogue only when the button is pressed, and says w
     />,
   )
   // The copy read, by its date and count: the shipped one here.
-  expect(await screen.findByText('Catalogue: models.dev, 20 Oct 路 6 services')).toHaveAttribute('role', 'status')
+  expect(await screen.findByText('Sizes and prices: models.dev, 20 Oct 路 6 services')).toHaveAttribute('role', 'status')
   expect(onUpdateCatalogue).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Update catalogue' }))
   // After an update it names the updated copy (kalan-isler 1i a), not the shipped one.
-  expect(await screen.findByText(/^Catalogue: models\.dev, 21 Oct, \d\d:\d\d 路 120 services$/)).toHaveAttribute(
+  expect(await screen.findByText(/^Sizes and prices: models\.dev, 21 Oct, \d\d:\d\d 路 120 services$/)).toHaveAttribute(
     'role',
     'status',
   )
