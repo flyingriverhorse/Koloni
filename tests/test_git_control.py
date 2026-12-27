@@ -72,6 +72,7 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "untracked": [],
         "conflicted": [],
         "under_way": None,
+        "merge_message": None,
         "identity": {"name": "The User", "email": "user@example.com"},
         "remotes": False,
         "remote": None,
@@ -255,6 +256,9 @@ def test_a_merge_that_met_a_conflict_is_under_way_and_its_file_is_conflicted(rep
     seen = git.state(repo)
     assert (seen["under_way"], paths(seen["conflicted"])) == ("a merge", [("a.txt", "U")])
     assert (seen["staged"], seen["changed"]) == ([], [])
+    # git's own message for it, without the comment that lists the files
+    assert "a.txt" in (repo / ".git" / "MERGE_MSG").read_text()
+    assert seen["merge_message"] == "Merge branch 'other'"
 
 
 def test_a_folder_that_is_no_repository_shows_none(tmp_path):

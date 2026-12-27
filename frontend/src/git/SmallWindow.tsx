@@ -10,7 +10,7 @@ import { lookWhy } from './commands'
 import { CommitBox } from './CommitBox'
 import { FileRow, TickAll } from './Files'
 import type { Read, Repo } from './repo'
-import { askOrchestrator, makeWay, requests, showPage, useGit, useScm, type Area } from './scm'
+import { makeWay, requests, showPage, useGit, useScm, type Area } from './scm'
 import { useGitStart } from './start'
 import { filesOf, from, many, standing } from './words'
 
@@ -181,7 +181,7 @@ export function Busy({ repo: { git } }: { repo: Repo }) {
  * Files both sides changed: what KOLONİ can do for them today - show which, and ask the Orchestrator; or settle them
  * in an editor, and say so on the full page (`settle`: the way there).
  */
-export function Conflict({ repo: { git }, settle = false }: { repo: Repo; settle?: boolean }) {
+export function Conflict({ repo: { git, actions }, settle = false }: { repo: Repo; settle?: boolean }) {
   const n = git.conflicted.length
   if (n === 0) return null
   const ask = requests(git).find(one => one.label === 'Resolve the conflict')
@@ -200,7 +200,7 @@ export function Conflict({ repo: { git }, settle = false }: { repo: Repo; settle
         {ask && (
           <Act
             title={`Writes into the chat's message box, for you to send: “${ask.text}”`}
-            onClick={() => askOrchestrator(ask.text)}
+            onClick={() => actions.askChat(ask.text)}
           >
             Ask the Orchestrator to settle {n === 1 ? 'it' : 'them'}
           </Act>

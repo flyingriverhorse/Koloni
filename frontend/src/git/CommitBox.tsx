@@ -4,7 +4,7 @@ import { api, errorText } from '../api/client'
 import { Act, SendAct } from './Act'
 import { amendWhy, commitWhy, mainFor, press, tickedWords } from './commit'
 import type { Repo } from './repo'
-import { NO_MESSAGE, askOrchestrator, requests, useGit } from './scm'
+import { NO_MESSAGE, requests, useGit } from './scm'
 import { MenuButton } from './ScmMenu'
 import { isCommit, pushBeside, type Main } from './words'
 
@@ -56,7 +56,8 @@ function Box({ repo, main, full }: { repo: Repo; main: Main; full: boolean }) {
           words={draft.words.message}
           onWords={message => {
             setMissing(false)
-            draft.put({ message })
+            // (emptied, a merge's own words do not come back into it)
+            draft.put({ message: message || (git.merge_message ? '' : null) })
           }}
           onCommit={() => commits && go()}
         />
@@ -169,7 +170,7 @@ export function WriteForMe({ repo }: { repo: Repo }) {
       className="btn btn-small scm-write"
       why={write ? undefined : 'Tick something first.'}
       title={write && `Writes into the chat's message box, for you to send: “${write.text}”`}
-      onClick={() => write && askOrchestrator(write.text)}
+      onClick={() => write && repo.actions.askChat(write.text)}
     >
       <PencilSimple size={14} aria-hidden />
       Write it for me

@@ -4,7 +4,7 @@ import type { Actions, Ask } from './repo'
 import { untick, useScm, whyNot, type DraftKept } from './scm'
 import { busyWhy, from, isCommit, mainOf, rebaseWhy, type Main } from './words'
 
-const NONE: DraftKept = { message: '', amend: null, signoff: false, noHooks: false }
+const NONE: DraftKept = { message: null, amend: null, signoff: false, noHooks: false }
 
 /** Why the last commit cannot be changed or undone: the remote has it already; undefined where it may be (the server holds to it). */
 export const sentWhy = (git: GitState) =>
@@ -39,14 +39,18 @@ export function useDraft(projectId: string, git: GitState | null | undefined, ac
   useEffect(() => {
     if (stale) untick(projectId)
   }, [stale, projectId])
-  const words = { ...kept, amend: kept.amend !== null && !!git && holds }
+  const words = {
+    ...kept,
+    message: kept.message ?? git?.merge_message ?? '',
+    amend: kept.amend !== null && !!git && holds,
+  }
   const put = (part: Partial<DraftKept>) =>
     useScm.setState(s => ({ drafts: { ...s.drafts, [projectId]: { ...NONE, ...s.drafts[projectId], ...part } } }))
   const { message, signoff, noHooks } = words
   const commit = ({ amend = false, push = false } = {}) =>
     actions.commit({ message, amend: amend ? kept.amend : null, signoff, hooks: !noHooks }, made => {
       // (only the message committed: one written since - the commit on its way - is not this commit's to empty)
-      if (useScm.getState().drafts[projectId]?.message === message) put({ message: '' })
+      if (useScm.getState().drafts[projectId]?.message === message) put({ message: null })
       untick(projectId)
       if (push) actions.push(made)
     })

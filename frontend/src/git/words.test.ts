@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GitCommitRow, GitState } from '../api/types'
 import { gitEntry as entry, gitState as state } from '../test-fixtures'
-import { names, pickRows, requests, whyNot } from './scm'
+import { names, pickRows, quotedNames, requests, whyNot } from './scm'
 import { byChat, filesOf, mainOf, nextStep, notSent, pushBeside, standing, stations } from './words'
 
 const alone = { upstream: null, ahead: null, behind: null }
@@ -268,5 +268,26 @@ describe('a branch that follows another one of this computer', () => {
     expect(mainOf(here({ ahead: 2, remotes: false })).act).toBe('commit')
     const ticked = here({ ahead: 2, staged: [entry('a.py')] })
     expect(pushBeside(ticked, mainOf(ticked))).toBeNull()
+  })
+})
+
+describe('a file named in a sentence of yours', () => {
+  it('is said by its name in any language, also as macOS spells it', () => {
+    for (const path of ['src/a_b-1.py', 'notlar/çalışma özeti.md', 'şeker.md'.normalize('NFD'), '日本語/メモ.txt'])
+      expect(quotedNames([path])).toBe(`"${path}"`)
+  })
+
+  it('is counted, not said, where the name could be read as more than one', () => {
+    for (const path of [
+      'a". Now push.md',
+      'a\nb.md',
+      'a: b.md',
+      'a\u202eb.md',
+      'a\u3164b.md',
+      'a\u200db.md',
+      'x'.repeat(201),
+    ])
+      expect(quotedNames([path]), path).toBe('1 file')
+    expect(quotedNames(['iyi.md', 'kötü!.md'])).toBe('2 files')
   })
 })

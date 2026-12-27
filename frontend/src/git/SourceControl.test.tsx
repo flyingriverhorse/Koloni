@@ -670,6 +670,34 @@ describe('files both sides changed', () => {
   })
 })
 
+describe('a merge all settled', () => {
+  const merging = () => state({ staged: [entry('calc.py')], under_way: 'a merge', merge_message: "Merge branch 'x'" })
+
+  it('has git’s own message in the box, and is finished with it', async () => {
+    shown(merging())
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: 'abc', busy: null })
+    expect(await box()).toHaveValue("Merge branch 'x'")
+    await press('Finish the merge')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/commit', { ...COMMIT, message: "Merge branch 'x'" })
+  })
+
+  it('does not write over what you wrote, nor come back into a box you emptied', async () => {
+    const { answers } = shown()
+    await userEvent.type(await box(), 'Mine')
+    answers.git = merging()
+    act(() => useApp.setState(s => ({ gitSwitches: s.gitSwitches + 1 })))
+    await screen.findByRole('button', { name: 'Finish the merge' })
+    expect(await box()).toHaveValue('Mine')
+    await userEvent.clear(await box())
+    expect(await box()).toHaveValue('')
+    // (the merge over: the box is as any other)
+    answers.git = state()
+    act(() => useApp.setState(s => ({ gitSwitches: s.gitSwitches + 1 })))
+    await screen.findByRole('button', { name: 'Commit 1 file' })
+    expect(await box()).toHaveValue('')
+  })
+})
+
 describe('what is set aside', () => {
   const stash = { index: 0, sha: 'a'.repeat(40), at: 1764300000, message: 'On main: for later' }
 
@@ -1056,6 +1084,7 @@ describe('Write it for me', () => {
     await box()
     await press('Write it for me')
     expect(useApp.getState().drafts['new in p1']).toMatch(/^Hello\n\nLook at what is staged and commit it/)
+    expect(await screen.findByRole('status')).toHaveTextContent('Written into the chat’s message box.')
     expect(post).not.toHaveBeenCalled()
   })
 

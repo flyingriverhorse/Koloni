@@ -52,8 +52,8 @@ From top to bottom:
 - **The message** and one big button for whatever is next ([below](#commit)). A sentence under the button says what it will do, or why it cannot be pressed
   now.
 - **Push** beside the big button, while commits wait to be sent.
-- **Write it for me** writes a request into the chat's message box: the Orchestrator then writes the message and commits. Nothing is
-  sent until you send it.
+- **Write it for me** writes a request into the chat's message box, and says so here: the Orchestrator then writes the message and
+  commits. Nothing is sent until you send it.
 - **The changed files**: a tick, the name, and "new", "changed", "deleted", "renamed" or "in conflict" in words.
 - **Full page**, and at the bottom **History**, **Branches** and **Take back**: each opens the full page there.
 
@@ -173,7 +173,7 @@ When both sides changed the same lines, the files say "in conflict" and a box sa
 - **Yourself**: open the file in your editor, choose the lines, then press **It is settled** beside the file on the full page.
   If git's marks (`<<<<<<<`, `>>>>>>>`) are still in the file, KOLONİ asks once before it takes it: they may be the file's own text.
 
-With every file settled, the big button is **Finish the merge**. A rebase stopped half way is finished with git itself; KOLONİ says so.
+With every file settled, the big button is **Finish the merge**. Git's own message for it stands in the box, for you to keep or change. What you had written there stays. A rebase stopped half way is finished with git itself; KOLONİ says so.
 
 ## Branches
 

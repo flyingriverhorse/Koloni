@@ -4,7 +4,7 @@ import type { GitCommitted, GitDiscarded, GitEntry, GitStaged, GitStash, GitStat
 import type { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
 import type { Draft } from './commit'
-import { movedKey, names, unstaged, untick, useGit, useScm } from './scm'
+import { askOrchestrator, movedKey, names, unstaged, untick, useGit, useScm } from './scm'
 import { many } from './words'
 
 export type Read = { git: GitState | null } | { failed: string } | null
@@ -215,6 +215,12 @@ export function useActions(projectId: string, git: GitState | null | undefined, 
     )
   return {
     working: working > 0,
+    /** A request for the Orchestrator, written into the chat's message box (`askOrchestrator`) - and said here. */
+    askChat: (text: string) => {
+      askOrchestrator(text)
+      setSaid(null)
+      setNote('Written into the chat’s message box. Nothing is sent until you send it.')
+    },
     said,
     note,
     sync,

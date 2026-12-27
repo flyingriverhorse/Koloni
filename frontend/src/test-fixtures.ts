@@ -495,6 +495,7 @@ export const gitState = (over: Partial<GitState> = {}): GitState => ({
   untracked: [gitEntry('.env', '?', { secret: true }), gitEntry('notes.md', '?')],
   conflicted: [],
   under_way: null,
+  merge_message: null,
   identity: { name: 'The User', email: 'user@example.com' },
   remotes: true,
   remote: 'GitHub',

@@ -3,7 +3,7 @@ import { fold } from '../shell/fold'
 import { useApp } from '../state/store'
 import { amendWhy, commitWhy, dropStash, mainFor, onTopWhy, pullWhy, sentWhy } from './commit'
 import type { Repo } from './repo'
-import { askOrchestrator, makeWay, requests, showPage, useScm } from './scm'
+import { makeWay, requests, showPage, useScm } from './scm'
 import { busyWhy, from, home, isCommit } from './words'
 
 /** One thing that can be done here: its name, what it does in a plain sentence, git's own form of it, and why it is off. */
@@ -231,11 +231,11 @@ function branchRows(repo: Repo, top: GitStatus | null): Row[] {
 }
 
 /** What the Orchestrator can be asked here: into the chat's message box, sent only when you send it. */
-const askRows = ({ git }: Repo): Row[] =>
+const askRows = ({ git, actions }: Repo): Row[] =>
   requests(git).map(one => ({
     name: one.label,
     say: `Written into the chat’s message box, for you to send: “${one.text}”`,
-    act: () => askOrchestrator(one.text),
+    act: () => actions.askChat(one.text),
   }))
 
 const placeRows = ({ git, reload, projectId }: Repo): Row[] => {

@@ -11,7 +11,7 @@ import { CommitBox, WriteForMe } from './CommitBox'
 import { FileDiff } from './Diff'
 import { FileRow, TickAll } from './Files'
 import { shownOf, staged, type Repo } from './repo'
-import { askOrchestrator, makeWay, quotedNames, useScm } from './scm'
+import { makeWay, quotedNames, useScm } from './scm'
 import { Conflict, NothingChanged } from './SmallWindow'
 import { busyWhy, byChat, filesOf, many, type ChangedFile } from './words'
 
@@ -239,7 +239,7 @@ function FileCard({
             {split ? 'One column' : 'Side by side'}
           </Act>
         )}
-        {lines && <Explain path={one.path} />}
+        {lines && <Explain repo={repo} path={one.path} />}
         <OpenFile one={one} />
         {!conflict && <ThrowAway repo={repo} one={one} />}
       </header>
@@ -304,10 +304,13 @@ function Beside({
   )
 }
 
-function Explain({ path }: { path: string }) {
+function Explain({ repo, path }: { repo: Repo; path: string }) {
   const text = `Explain the change in ${quotedNames([path])}: what it does, and what could go wrong with it.`
   return (
-    <Act title={`Writes into the chat's message box, for you to send: “${text}”`} onClick={() => askOrchestrator(text)}>
+    <Act
+      title={`Writes into the chat's message box, for you to send: “${text}”`}
+      onClick={() => repo.actions.askChat(text)}
+    >
       <ChatCircle size={14} aria-hidden />
       Explain it
     </Act>

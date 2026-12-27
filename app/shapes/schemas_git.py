@@ -59,7 +59,7 @@ class GitStateOut(BaseModel):
     set to go to another.
     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
-    is there."""
+    is there. `merge_message`: what git would write as the message of the merge under way."""
 
     branch: str | None
     detached: bool
@@ -74,6 +74,7 @@ class GitStateOut(BaseModel):
     untracked: list[GitEntryOut]
     conflicted: list[GitEntryOut]
     under_way: str | None
+    merge_message: str | None
     identity: GitIdentity | None
     remotes: bool
     remote: str | None

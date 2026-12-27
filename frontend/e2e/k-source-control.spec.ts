@@ -197,6 +197,7 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await small.getByRole('button', { name: 'Write it for me' }).click()
   await expect(composer).toBeFocused()
   await expect(composer).toHaveValue(/^Look at what is staged and commit it/)
+  await expect(small.getByRole('status')).toContainText('Written into the chat’s message box.')
   await composer.fill('')
   await message.fill('Say hi there')
   await expect(small.getByText('Write what the commit is about first.')).toHaveCount(0)
@@ -728,10 +729,12 @@ test('both sides changed a file, and a folder with no git: each in words, with w
   expect(git('ls-files', '--unmerged')).toContain('hello.py')
   put(CLASH, { 'hello.py': "print('hey, hello')\n" })
   await settled.click()
-  await full.getByRole('textbox', { name: 'Commit message' }).fill('Say both')
+  // git's own message for the merge is in the box, without its comment lines.
+  await expect(full.getByRole('textbox', { name: 'Commit message' })).toHaveValue("Merge branch 'theirs'")
   await full.getByRole('button', { name: 'Finish the merge' }).click(READ)
   await expect(full).toContainText('Nothing changed', READ)
-  expect(git('log', '-1', '--format=%s %P').split(' ')).toHaveLength(4)
+  expect(git('log', '-1', '--format=%B')).toBe("Merge branch 'theirs'")
+  expect(git('log', '-1', '--format=%P').split(' ')).toHaveLength(2)
   await full.getByRole('button', { name: 'Back to the chat' }).click()
 
   // A folder in no git - KOLONİ makes one as it opens a project, so it is taken away again: the button is there all the

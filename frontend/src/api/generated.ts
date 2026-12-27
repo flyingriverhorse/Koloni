@@ -7554,7 +7554,7 @@ export interface components {
          *     set to go to another.
          *     `upstream_here`: the branch follows one of this repository's own, on no remote. `there`: the
          *     remote's branch of its name ("origin/main"), where the branch has no upstream though that one
-         *     is there.
+         *     is there. `merge_message`: what git would write as the message of the merge under way.
          */
         GitStateOut: {
             /** Ahead */
@@ -7578,6 +7578,8 @@ export interface components {
             /** Head */
             head: string | null;
             identity: components["schemas"]["GitIdentity"] | null;
+            /** Merge Message */
+            merge_message: string | null;
             /** Pulls From */
             pulls_from: string | null;
             /** Remote */

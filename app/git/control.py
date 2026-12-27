@@ -72,6 +72,8 @@ DISCARDS_BYTES = 64 * 1024 * 1024
 PENDING = "pending"
 OTHER = "other"
 IDENTITY_CHARS = 200
+# The most of a merge's ready message that is shown (what a commit's may be: `GitCommitIn`).
+MESSAGE_CHARS = 20_000
 # `status --show-stash` says the stashes in its v2 form since this git; before, none.
 STASH_COUNTED = (2, 35)
 _NOT_IN_A_NAME = re.compile(r"[\x00-\x1f\x7f<>]")
@@ -125,6 +127,20 @@ def _hidden(rel: str) -> bool:
 def _under_way(folder: Path) -> str | None:
     """What is under way in a git folder (a merge, a rebase, ...: `_UNDER_WAY`); None if nothing."""
     return next((what for name, what in core._UNDER_WAY.items() if (folder / name).exists()), None)
+
+
+def _merge_message(project: Path, git: str, folder: Path, until: float) -> str | None:
+    """The message git has ready for the merge under way (`MERGE_MSG`), without its comment lines -
+    the files in conflict; None where it has none."""
+    try:
+        with open(folder / "MERGE_MSG", "rb") as file:
+            ready = file.read(core.MESSAGE_CHARS)
+    except OSError:
+        return None
+    code, out, _said = core._fed(
+        project, git, ready, "stripspace", "--strip-comments", seconds=core._left(until)
+    )
+    return out.decode("utf-8", "replace").strip() or None if code == 0 else None
 
 
 def identity(project: Path) -> dict | None:
@@ -239,7 +255,8 @@ def state(project: Path) -> dict | None:
     fetched), what the page calls its remotes and whether it follows a branch of this repository's
     own (`_remote_names`), what is staged, changed, untracked and in
     conflict - each by its path, one letter and whether its name is a secret's -,
-    what is under way (a merge, a rebase), how many stashes (None: this git does not say), who the
+    what is under way (a merge, a rebase) and a merge's ready message,
+    how many stashes (None: this git does not say), who the
     user is to git and whether the repository has any remote (`remotes`: `git remote` lists one),
     and the remote's branch of its name where it has no upstream though that is there (`there`).
     Read only, in one look's time, no program of the repository's run. None where the project is
@@ -272,13 +289,17 @@ def state(project: Path) -> dict | None:
         if remotes and seen["branch"] and not seen["upstream"]:
             there = core._there(project, git, until, seen["branch"], remotes)
         names = core._remote_names(project, git, until, seen, remotes)
+        under_way = core._under_way(folder)
+        merging = under_way == "a merge"
+        ready = core._merge_message(project, git, folder, until) if merging else None
     except core.Refused:
         return None
     if seen["stashes"] is None and core._version(git)[1] >= core.STASH_COUNTED:
         seen["stashes"] = 0
     return {
         **seen,
-        "under_way": core._under_way(folder),
+        "under_way": under_way,
+        "merge_message": ready,
         "identity": who,
         "remotes": bool(remotes),
         **names,

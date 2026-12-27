@@ -36,9 +36,12 @@ interface Scm {
   drafts: Record<string, DraftKept>
 }
 
-/** The message, and how the commit is made: signed off, without the repository's hooks - `amend`: the commit to be changed instead (its id). */
+/**
+ * The message - null: nothing was written, a merge's own stands in the box -, and how the commit is made: signed off,
+ * without the repository's hooks - `amend`: the commit to be changed instead (its id).
+ */
 export interface DraftKept {
-  message: string
+  message: string | null
   amend: string | null
   signoff: boolean
   noHooks: boolean
@@ -271,11 +274,12 @@ export function movedKey(conv: ConvState | null): string {
 
 /**
  * File names for a sentence the user sends as their own: each in quotes - and only where every one is a plain
- * path (letters, digits, . _ / - and spaces). A file can be named anything: one named like an instruction is
- * counted, not said.
+ * path (letters and digits of any language, . _ / - and spaces; no letter that is not seen). A file can be named
+ * anything: one named like an instruction is counted, not said.
  */
 export function quotedNames(paths: string[]): string {
-  if (!paths.every(path => /^[\w./ -]{1,200}$/.test(path)))
+  // (`\p{M}`: macOS writes "ü" as u and its dots)
+  if (!paths.every(path => /^(?:(?!\p{DI})[\p{L}\p{M}\p{N}_./ -]){1,200}$/u.test(path)))
     return paths.length === 1 ? '1 file' : `${paths.length} files`
   return names(paths.map(path => `"${path}"`))
 }
