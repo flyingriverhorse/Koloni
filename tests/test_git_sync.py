@@ -499,3 +499,86 @@ def test_a_merge_needs_a_branch_there_one_open_here_and_a_name_to_commit_as(repo
     assert refused(git.pull, repo, of="main") == git.NO_IDENTITY
     run(repo, "switch", "-q", "--detach")
     assert refused(git.pull, repo, of="main") == git.NO_BRANCH
+
+
+# --- a file git ignores where the remote has one (K134) ------------------------------------------
+
+HOW = [{}, {"rebase": True}, {"of": "main"}]
+
+
+def ignored(repo) -> None:
+    """`local.cfg` in `repo` is the user's own, and git ignores it there."""
+    (repo / ".git" / "info" / "exclude").write_text("/local.cfg\n")
+    (repo / "local.cfg").write_bytes(b"the user's\n")
+
+
+@pytest.mark.parametrize("how", HOW, ids=str)
+@pytest.mark.parametrize("ahead", [False, True])
+def test_a_pull_writes_over_no_file_git_ignores(repo, other, how, ahead):
+    ignored(repo)
+    other("local.cfg")
+    if ahead:  # (two histories: a plain pull goes nowhere anyhow)
+        own(repo, "mine.txt")
+    mine = run(repo, "rev-parse", "HEAD")
+    said = refused(git.pull, repo, **how)
+    assert said == "local.cfg would be written over: move it aside first"
+    assert (repo / "local.cfg").read_bytes() == b"the user's\n"
+    assert run(repo, "rev-parse", "HEAD") == mine and git.state(repo)["under_way"] is None
+    # moved aside, it goes on
+    (repo / "local.cfg").rename(repo / "local.mine")
+    if ahead and not how:
+        assert refused(git.pull, repo).startswith("git pull failed:")
+    else:
+        git.pull(repo, **how)
+        assert (repo / "local.cfg").read_bytes() == b"local.cfg"
+
+
+@pytest.mark.parametrize("theirs_too", [False, True])
+def test_a_rebase_writes_over_no_file_taken_out_of_git_here(repo, origin, other, theirs_too):
+    """Committed once, then taken out of git and ignored, as a .env is: a rebase writes it anew on
+    its way - the remote's, or that of the user's own older commit - and takes it out again."""
+    own(repo, "local.cfg")
+    if theirs_too:
+        run(repo, "push", "-q", "origin", "main")
+    run(repo, "rm", "-q", "--cached", "local.cfg")
+    run(repo, "commit", "-q", "-m", "taken out")
+    ignored(repo)
+    other("theirs.txt")
+    mine = run(repo, "rev-parse", "HEAD")
+    assert "local.cfg would be written over" in refused(git.pull, repo, rebase=True)
+    assert (repo / "local.cfg").read_bytes() == b"the user's\n"
+    assert run(repo, "rev-parse", "HEAD") == mine and git.state(repo)["under_way"] is None
+    # (a merge never writes it: theirs is as it was where the two parted)
+    git.pull(repo, of="main")
+    assert (repo / "local.cfg").read_bytes() == b"the user's\n"
+
+
+def test_a_file_both_sides_took_out_of_git_holds_no_pull(repo, origin, other):
+    own(repo, "local.cfg")
+    run(repo, "push", "-q", "origin", "main")
+    other("theirs.txt")
+    clone = origin.parent / "other"
+    run(clone, "rm", "-q", "local.cfg")
+    run(clone, "commit", "-q", "-m", "theirs took it out")
+    run(clone, "push", "-q", "origin", "main")
+    run(repo, "rm", "-q", "--cached", "local.cfg")
+    run(repo, "commit", "-q", "-m", "taken out")
+    ignored(repo)
+    git.pull(repo, of="main")
+    assert (repo / "local.cfg").read_bytes() == b"the user's\n" and (repo / "theirs.txt").is_file()
+
+
+def test_the_first_pull_into_a_repository_with_no_commit(tmp_path, repo, other, origin):
+    other("local.cfg")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    run(empty, "init", "-q", "-b", "main")
+    run(empty, "remote", "add", "origin", str(origin))
+    run(empty, "config", "branch.main.remote", "origin")
+    run(empty, "config", "branch.main.merge", "refs/heads/main")
+    ignored(empty)
+    assert "local.cfg" in refused(git.pull, empty)  # (git's own look: it writes over none there)
+    assert (empty / "local.cfg").read_bytes() == b"the user's\n"
+    (empty / "local.cfg").unlink()
+    git.pull(empty)
+    assert (empty / "a.txt").is_file()

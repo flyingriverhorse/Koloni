@@ -70,6 +70,7 @@ HALF_SAID = (
     " - what it wrote is in your working tree and index; `git reset --merge` undoes it, "
     "keeping your own uncommitted edits"
 )
+WRITTEN_OVER = "{files} would be written over: move it aside first"
 HALF_SQUASH = (
     "a half-done squash is in your tree (files staged or unmerged): `git reset "
     "--merge` undoes it - nothing is merged until then"
@@ -830,7 +831,7 @@ def merge_branch(
     ref = tip
     touched = core._touched(project, git, ref)
     if way := sorted(core._in_the_way(project, git, touched)):
-        raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
+        raise core.Refused(core.WRITTEN_OVER.format(files=", ".join(way[:5])))
     off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:

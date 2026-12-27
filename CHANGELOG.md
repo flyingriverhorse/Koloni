@@ -40,6 +40,7 @@ How to write an entry (every release looks the same):
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
 - **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](docs/settings.md)).
+- **Workspace**: a pull no longer writes over a file git ignores, such as a local config, where the remote has one of that name. It says which file is in the way and changes nothing, for **Pull**, **Pull, then put yours on top** and merging another branch in. Before, git replaced it without a word, and what was in it was gone ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 
 ## [0.2.3] - 2026-12-27
 

@@ -275,6 +275,38 @@ def fetch(project: Path) -> str:
     return core._ran(project, git, "fetch", "fetch", "--no-recurse-submodules")
 
 
+def _written_over(project: Path, git: str, folder: Path, rebase: bool) -> list[str]:
+    """The files a pull of what was just fetched (`FETCH_HEAD`) would write over unasked
+    (`_in_the_way`). A rebase begins from the remote's commit, and writes the user's own anew one by
+    one: a file one of them has, taken out of git since, too. None where HEAD has no commit yet:
+    git looks itself there."""
+    if core._in(project, git, "rev-parse", "-q", "--verify", "HEAD")[0] != 0:
+        return []
+    found: set[str] = set()
+    # (a line: the commit, "not-for-merge" or nothing, what it is)
+    for line in (folder / "FETCH_HEAD").read_text("utf-8", "replace").splitlines():
+        sha, no, _what = line.split("\t", 2)
+        if no:
+            continue
+        touched = core._touched(project, git, sha, "HEAD.." if rebase else "HEAD...")
+        found |= {path for path, (letter, _mode) in touched.items() if letter != "D"}
+        if rebase:
+            names = ("--format=", "--name-only", "-z", "--no-renames", "--diff-filter=d")
+            asked = ("log", "--no-show-signature", *names, f"{sha}..HEAD", "--")
+            code, out, said = core._in(
+                project,
+                git,
+                *core.UNASKED,
+                *asked,
+                seconds=core.SHORT_SECONDS,
+                **core.UNASKED_ENV,
+            )
+            if code != 0:
+                raise core.Refused(f"git log failed: {core._text(out, said)[-core.TAIL :]}")
+            found |= {path for path in out.decode("utf-8", "replace").split("\0") if path}
+    return sorted(core._in_the_way(project, git, found))
+
+
 def pull(project: Path, rebase: bool = False, of: str = "") -> str:
     """`git pull --ff-only` - the branch moves on to what its upstream has, and only where that
     is a plain step forward - or, `rebase`, the user's own commits put onto it (`--rebase`).
@@ -284,7 +316,10 @@ def pull(project: Path, rebase: bool = False, of: str = "") -> str:
     branch is as it was. `of`: another branch of the remote (`_home_of`), merged into the open one
     as `git pull --no-rebase origin main` does - a merge git cannot end by itself stays open, the
     conflicts in the files (`Unfinished`, `MERGE_OPEN`); git begins none over files not committed
-    that it would write."""
+    that it would write. Refused, too, over a file git would write over unasked (`_written_over`):
+    it is fetched first, then looked at, then pulled.
+    shortcut: what is pushed there between that fetch and the pull's own is not looked at; merge
+    and rebase the commit fetched by hand if ever seen."""
     git, folder = core.repository(project)
     # (Looked at before it is tried: the rebase aborted below is this pull's own, never one the
     # user had under way.)
@@ -302,6 +337,9 @@ def pull(project: Path, rebase: bool = False, of: str = "") -> str:
         )
     # (git before 2.27 takes --no-autostash with --rebase alone)
     plain = [] if not rebase and core._version(git)[1] < (2, 27) else ["--no-autostash"]
+    core._ran(project, git, "pull", "fetch", "--no-recurse-submodules", *where)
+    if way := core._written_over(project, git, folder, rebase):
+        raise core.Refused(core.WRITTEN_OVER.format(files=", ".join(way[:5])))
     try:
         return core._ran(
             project, git, "pull", "pull", *how, *plain, "--no-recurse-submodules", *where
