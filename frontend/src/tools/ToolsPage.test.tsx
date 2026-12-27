@@ -60,11 +60,9 @@ const builtInPage = (tools: Record<string, boolean>, over: Partial<ComponentProp
   />
 )
 const ALL = {
-  web_search: true,
-  http_request: true,
+  ...Object.fromEntries(ROLE_TOOLS.map(tool => [tool.name, true])),
   read_attachment: true,
   recall_output: true,
-  diagram_image: true,
   computer: true,
   computer_light: true,
 }
@@ -84,6 +82,8 @@ test('KOLONİ’s tools: a scene for each thing they do, one always open; every 
     expect(scene(name)).toHaveAttribute('aria-selected', 'true')
     const items = listOf(name).getAllByRole('listitem')
     expect(items).toHaveLength(count)
+    // each with a switch of its own, that takes it from every agent
+    for (const item of items) expect(within(item).getByRole('switch')).toBeChecked()
     expect(scene(name)).toHaveTextContent(`${count} tools`)
     seen.push(...items.map(item => item.querySelector('b')!.textContent!))
   }
@@ -131,11 +131,30 @@ test('a switch at its own tool takes it from every agent; a scene with all of it
   expect(onSwitchTool).toHaveBeenCalledWith('web_search', false)
   await userEvent.click(web.getByRole('switch', { name: 'Web requests' }))
   expect(onSwitchTool).toHaveBeenCalledWith('http_request', true)
-  // without Web requests no page is read either; one of the three is left
-  expect(web.getAllByRole('listitem')[2]).toHaveTextContent('Read pages switched off')
-  expect(scene('Look things up')).toHaveTextContent('Search the web and read pages 3 tools · 2 off')
-  rerender(builtInPage({ web_search: false, http_request: false }))
+  expect(scene('Look things up')).toHaveTextContent('Search the web and read pages 3 tools · 1 off')
+  rerender(builtInPage({ web_search: false, http_request: false, read_page: false }))
   expect(scene('Look things up')).toHaveTextContent('Switched off for every agent')
+})
+
+test('a tool that another switch keeps off says which, and its own switch waits', async () => {
+  const onSwitchTool = vi.fn().mockResolvedValue(undefined)
+  const builtin = [
+    { name: 'run_command', on: false },
+    { name: 'http_request', on: false },
+    { name: 'read_page', on: false, held_by: 'http_request' },
+    { name: 'computer', on: true },
+    { name: 'computer_open', on: false, held_by: 'run_command' },
+    { name: 'computer_look', on: false, held_by: null },
+  ]
+  render(<ToolsPage servers={[]} roles={[]} {...handlers()} {...{ builtin, onSwitchTool }} picked="builtin" />)
+  await userEvent.click(scene('Look things up'))
+  const pages = screen.getByRole('switch', { name: 'Read pages' })
+  expect(pages).toBeDisabled()
+  expect(pages).toHaveAccessibleDescription('off with Web requests')
+  await userEvent.click(scene('Use this computer'))
+  expect(screen.getByRole('switch', { name: 'Open a program' })).toHaveAccessibleDescription('off with Run commands')
+  await userEvent.click(screen.getByRole('switch', { name: 'Look at a window' }))
+  expect(onSwitchTool).toHaveBeenCalledExactlyOnceWith('computer_look', true)
 })
 
 test('the search opens the scene that has the tool, marked; each scene says how many it has; none says where else', async () => {
@@ -174,7 +193,8 @@ test('the computer’s scene says that macOS has not given a permission, without
   await userEvent.click(scene('Use this computer'))
   expect(screen.getByText(`On this Mac ${why}.`)).toBeInTheDocument()
   // switched off, it needs none - though its light is a switch of its own
-  rerender(builtInPage({ ...ALL, computer: false }))
+  const none = Object.fromEntries(Object.keys(ALL).map(name => [name, !/^computer(?!_light)/.test(name)]))
+  rerender(builtInPage(none))
   expect(scene('Use this computer')).toHaveTextContent('Switched off for every agent')
 })
 

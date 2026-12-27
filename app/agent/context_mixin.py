@@ -75,7 +75,7 @@ from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, models_md, project_notes
 from app.shell.commands import recallable
-from app.teams import board, handoff, record
+from app.teams import board, handoff, record, roles
 from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, title_of, tools_off
 from app.teams.team import describe, guide, quoted
 from app.todo import topics
@@ -234,8 +234,7 @@ BRIEF_PROMPT = (
     "that each need a look of their own."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
-# Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
-# to a role that opens agents and has none of the write tiles (`_history_head`).
+# Coder, or wrote the file through a command. Said to a role that opens agents and has none of them.
 NO_WRITES_PROMPT = (
     "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
     "that needs no leave from the user - and do not make the change yourself through a command."
@@ -1056,10 +1055,10 @@ class ContextMixin:
         taken_from: str | None = None
         cid = ctx.cid
         with self._factory() as session:
-            # What is switched off on the Tools page is not spoken of either.
+            # What is switched off on the Tools page is not spoken of either (but `off_told`).
             off = tools_off(session)
-            # The Orchestrator sees its own topic: the turns that go on with the same work, and
-            # of the conversation's other topics nothing but their names.
+            ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool not in off))
+            # The Orchestrator sees its own topic, and only the names of the conversation's others.
             turn = session.get(Run, ctx.run_id)
             topic_id = turn.topic_id if turn else None
             in_topic = Run.topic_id == topic_id if topic_id else Run.topic_id.is_(None)
@@ -1097,6 +1096,7 @@ class ContextMixin:
             else:
                 messages = self._history_sub(session, ctx, has, system, off, links)
             self._history_told(ctx, has, messages, briefing, write_in, skills)
+            messages[0]["content"] += roles.off_told(session, ctx.role, off)
             # The triggers that started turns of this conversation, by the turn.
             started_by = dict(
                 session.execute(
@@ -1314,8 +1314,8 @@ class ContextMixin:
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)
             # (its tiles, not what is offered: a CLI that writes with its own tools is offered none;
-            # not where nobody writes - a chat with no folder, a plan answer)
-            writes = any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM))
+            # not where nobody writes: a chat with no folder, a plan answer, writing switched off)
+            writes = {*WRITE, *DIAGRAM} & {*ctx.tools} or {*WRITE} <= tools_off(session)
             if not (writes or root is None or (turn is not None and turn.plan_turn)):
                 system += "\n\n" + NO_WRITES_PROMPT
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)

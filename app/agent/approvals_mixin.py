@@ -624,7 +624,7 @@ class ApprovalsMixin:
         at = None if far else at
         noted = {"command": command, **({"cwd": cwd} if cwd else {})}
         if "run_command" not in ctx.tools:
-            why = self._only_plans(ctx, ("run_command",)) or (
+            why = self._not_its_role(ctx, ("run_command",)) or (
                 f"the {title_of(ctx.role)} role may not run commands"
             )
             self._note(ctx, transcript, "run_command", noted, "denied", why, parent=under)
@@ -856,8 +856,8 @@ class ApprovalsMixin:
         too: its tiles, as any role's), and an agent started read-only (it writes with KOLONİ's
         write tools). Returns the refusal as `deny` gives it, or None where none applies."""
         if not any(name in ctx.tools for name in WRITE_TOOLS):
-            plans = self._only_plans(ctx, WRITE_TOOLS)
-            why = plans or f"the {title_of(ctx.role)} role may not change files"
+            other = self._not_its_role(ctx, WRITE_TOOLS)
+            why = other or f"the {title_of(ctx.role)} role may not change files"
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(NO_CHANGES.format(why=why), fixed=True)
         if reads_only(ctx.model, ctx.tools):

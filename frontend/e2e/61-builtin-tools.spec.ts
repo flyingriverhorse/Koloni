@@ -7,7 +7,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 test.afterEach(async ({ request }) => {
   // Put back as every other spec finds them: all on.
-  for (const name of ['web_search', 'http_request', 'read_attachment'])
+  for (const name of ['web_search', 'http_request', 'run_command'])
     expect((await request.put(`/api/builtin-tools/${name}`, { headers: OWN, data: { on: true } })).ok()).toBe(true)
 })
 
@@ -28,6 +28,18 @@ for (const theme of ['light', 'dark'] as const)
     await web.click()
     await expect(web).not.toBeChecked()
     await expect(group.getByRole('tab', { name: /^Look things up/ })).toContainText('3 tools · 1 off')
+    // One that another goes with says so, and its own switch waits.
+    const list = group.getByRole('tabpanel', { name: 'Look things up' })
+    await list.getByRole('switch', { name: 'Web requests' }).click()
+    await expect(list.getByRole('switch', { name: 'Read pages' })).toBeDisabled()
+    await expect(list.getByText('off with Web requests')).toBeVisible()
+    expect((await group.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    await list.getByRole('switch', { name: 'Web requests' }).click()
+    await expect(list.getByRole('switch', { name: 'Read pages' })).toBeChecked()
+    // Every tool has a switch: what an agent needs most too.
+    await group.getByRole('tab', { name: /^Run commands/ }).click()
+    await group.getByRole('switch', { name: 'Run commands' }).click()
+    await expect(group.getByRole('switch', { name: 'Run commands' })).not.toBeChecked()
     // In a narrow, low window the list is under all the scenes: it comes in sight.
     await page.setViewportSize({ width: 420, height: 800 })
     await group.getByRole('tab', { name: /^Files/ }).click()
@@ -65,6 +77,7 @@ for (const theme of ['light', 'dark'] as const)
     await panel.getByRole('tab', { name: 'Overview' }).click()
     await expect(panel.getByRole('button', { name: /^Use the web/ })).toContainText('1 off on the Tools page')
     await panel.getByRole('tab', { name: 'Tools' }).click()
+    await expect(panel.getByRole('button', { name: 'Run commands' })).toContainText('off on the Tools page')
     await expect(panel.getByRole('button', { name: 'Web requests' })).not.toContainText('off on the Tools page')
     await shot(panel, `61-role-off-${theme}`)
     expect((await panel.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])

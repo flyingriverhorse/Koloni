@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Collection, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -230,6 +231,8 @@ class TalkMixin:
             if "run_command" not in ctx.tools:
                 off |= {"computer_open"}  # (it is a command: `ComputerMixin._program_opened`)
             tools = [tool for tool in tools if tool not in off]
+            # (and what is offered by its tools: its skills' scripts, the Orchestrator's own)
+            ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool not in off))
             roles = []
             if "spawn_agent" in tools:
                 # Only those it may open now: on, or named.
@@ -295,7 +298,7 @@ class TalkMixin:
             team,
             others,
             earlier,
-            show,
+            show and "show" not in off,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)

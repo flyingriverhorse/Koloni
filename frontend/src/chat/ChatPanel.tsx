@@ -20,6 +20,7 @@ import { AutoReader } from '../voice/useAutoRead'
 import { VoiceWindow } from '../voice/Models'
 import { cannotRead, useVoice } from '../voice/voice'
 import { ModelPicker } from '../models/ModelPicker'
+import { switchedOff } from '../agents/roleTools'
 import { modelName } from '../shell/modelName'
 import { NotesPanel } from '../notes/NotesPanel'
 import { notebookRun } from '../notes/notesText'
@@ -582,6 +583,7 @@ export function ChatPanel({ onSetup, onModels }: PanelProps) {
   const opening = useApp(s => (s.conv && s.chatOpening !== s.conv.conversation.id ? s.chatOpening : null))
   const providers = useApp(s => s.providers)
   const roles = useApp(s => s.roles)
+  const opensNone = useApp(s => switchedOff(s.builtinTools).includes('spawn_agent'))
   const turnId = useApp(s => s.turnId)
   const tab = useApp(s => s.chatTab)
   // The turn on screen: the one picked, else the newest - not the canvas's front (slice 107), so
@@ -667,7 +669,7 @@ export function ChatPanel({ onSetup, onModels }: PanelProps) {
         judge={appSettings?.full_auto_judge}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         ownCheck={whoLooks(chosen)}
-        candidates={candidatesHere(conv, roles, appSettings)}
+        candidates={candidatesHere(conv, roles, opensNone, appSettings)}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open the Work page.
         waits={{ count: elsewhere, onOpen: () => openWork() }}
@@ -701,16 +703,16 @@ function wishOf(content: string) {
 
 /**
  * Where a message's Candidates may be asked for, and Settings' bounds to say: not in a plain chat (each works in a copy of
- * the folder), nor where the chat's Orchestrator opens no agents (the Lead role has no spawn_agent) - as the server
- * refuses them; what the page cannot know (a CLI that cannot open agents), the server's refusal says. Settings not read
- * yet: no number said.
+ * the folder), nor where the chat's Orchestrator opens no agents (the Lead role has no spawn_agent, or `opensNone`: it
+ * is off on the Tools page) - as the server refuses them; what the page cannot know (a CLI that cannot open agents),
+ * the server's refusal says. Settings not read yet: no number said.
  */
-function candidatesHere(conv: ConvState | null, roles: Role[], settings: AppSettings | null) {
+function candidatesHere(conv: ConvState | null, roles: Role[], opensNone: boolean, settings: AppSettings | null) {
   const lead = roles.find(role => role.name === 'Lead')
   return {
     off: !conv?.conversation.project_id
       ? 'Candidates need a project folder: each works in a copy of it'
-      : lead && !lead.tools.includes('spawn_agent')
+      : opensNone || (lead && !lead.tools.includes('spawn_agent'))
         ? 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'
         : null,
     most: settings?.candidates_most ?? null,

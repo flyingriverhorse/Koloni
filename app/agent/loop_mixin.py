@@ -266,8 +266,7 @@ class LoopMixin:
                 tools = [tool for tool in tools if tool != LOOKUP]
             # Its learn tile, only where it is an expert here that learns its own sources -
             # reading an address (researching a topic) only where the turn's sub-agents may make
-            # web requests (and search): `_caps`, as for any tool a helper holds.
-            # (Not with a web tool switched off on the Tools page.) The code's is
+            # web requests (and search): `_caps`, as for any tool a helper holds. The code's is
             # scanned on the Knowledge page, with no model; the Project notes are
             # written from the user's ticks.
             if not (
@@ -277,14 +276,13 @@ class LoopMixin:
                 and (
                     not (needs := knowledge.web_tools(known))
                     or above is not None
-                    and needs <= set(self._caps(above)) - self._off()
+                    and needs <= set(self._caps(above))
                 )
             ):
                 tools = [tool for tool in tools if tool != LEARN]
             # Its web search while answering, where the user switched it on on the knowledge,
             # whatever its tiles (a switch of the knowledge's own, capped as any tool by the
-            # turn's `_caps`; one switched off on the Tools page is taken off as offered,
-            # `_offered`): through `_web`, asked as any search is.
+            # turn's `_caps`): through `_web`, asked as any search is.
             if (
                 known is not None
                 and known.get("search_answering")

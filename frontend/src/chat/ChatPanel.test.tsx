@@ -550,11 +550,18 @@ test('under the message box: the model, the level and Send; no More (Voice is Th
 test('/candidates and /evolve are off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
   const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
   const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
-  for (const [conv, roles, why] of [
-    [plainChat, [lead(['spawn_agent'])], 'Candidates need a project folder: each works in a copy of it'],
-    [state, [lead(['read_file'])], 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'],
+  const none = 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'
+  for (const [conv, tools, on, why] of [
+    [plainChat, ['spawn_agent'], true, 'Candidates need a project folder: each works in a copy of it'],
+    [state, ['read_file'], true, none],
+    [state, ['spawn_agent'], false, none], // (off on the Tools page)
   ] as const) {
-    useApp.setState({ conv, projectId: 'p', roles: [...roles] })
+    useApp.setState({
+      conv,
+      projectId: 'p',
+      roles: [lead([...tools])],
+      builtinTools: [{ name: 'spawn_agent', on }],
+    })
     const shown = render(<ChatPanel />)
     for (const name of ['candidates', 'evolve']) {
       await userEvent.clear(screen.getByLabelText('Message'))

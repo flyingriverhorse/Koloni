@@ -2,6 +2,7 @@
 whatever its role lists, and a call to one is refused; switched on again they are back; left
 alone, nothing changes."""
 
+from app.agent.planning_mixin import SWITCHED_OFF
 from app.db.models import Flag
 from app.teams.roles import COMPUTER, SWITCHABLE, tools_off
 from tests.kept_helpers import OWN, fake_search, offered_to
@@ -30,10 +31,14 @@ def switch(client, name, on):
     return client.put(f"/api/builtin-tools/{name}", json={"on": on})
 
 
+def switched_off(answer):
+    return {tool["name"] for tool in answer.json() if not tool["on"]}
+
+
 def test_left_alone_every_one_is_on_and_offered(make_client, wait_run, project_dir):
     client, model, _pid, cid = began(make_client, project_dir, [text("hi")])
     assert client.get("/api/builtin-tools").json() == [
-        {"name": name, "on": True} for name in SWITCHABLE
+        {"name": name, "on": True, "held_by": None} for name in SWITCHABLE
     ]
     wait_run(client, cid, send(client, cid, "hello"))
     assert {"web_search", "http_request"} <= set(names(model.tool_args[0]))
@@ -46,7 +51,7 @@ def test_switched_off_it_is_offered_to_no_role_that_lists_it_and_back_when_on(
         make_client, project_dir, [spawn("Researcher"), text("found"), text("one"), text("two")]
     )
     lead = next(role for role in client.get("/api/roles").json() if role["name"] == "Lead")
-    assert switch(client, "web_search", False).json()[0] == {"name": "web_search", "on": False}
+    assert "web_search" in switched_off(switch(client, "web_search", False))
     wait_run(client, cid, send(client, cid, "first"))
     # Neither the Lead nor its Researcher, though both roles list it; the other web tool stays.
     for offered in model.tool_args[:2]:
@@ -57,7 +62,7 @@ def test_switched_off_it_is_offered_to_no_role_that_lists_it_and_back_when_on(
         == lead["tools"]
     )
 
-    assert switch(client, "web_search", True).json()[0]["on"] is True
+    assert "web_search" not in switched_off(switch(client, "web_search", True))
     wait_run(client, cid, send(client, cid, "second"))
     assert "web_search" in names(model.tool_args[-1])
 
@@ -68,7 +73,7 @@ def test_a_call_to_one_switched_off_is_refused(make_client, wait_run, project_di
     )
     switch(client, "web_search", False)
     wait_run(client, cid, send(client, cid, "look it up"))
-    assert model.calls[1][-1]["content"] == "error: web_search is not available"
+    assert model.calls[1][-1]["content"] == (f"error: web_search is not available: {SWITCHED_OFF}")
 
 
 def test_read_attachment_switched_off_is_not_offered_nor_said(make_client, wait_run, project_dir):
@@ -88,10 +93,12 @@ def test_read_attachment_switched_off_is_not_offered_nor_said(make_client, wait_
 
 def test_only_its_own_tools_from_the_apps_own_page(make_client, project_dir):
     client, *_ = began(make_client, project_dir, [])
-    assert switch(client, "run_command", False).status_code == 404
+    # (the Orchestrator's own have no row there, nor has assess_task a tile)
+    for name in ("git", "assess_task", "computer_look"):  # (no computer in the tests)
+        assert switch(client, name, False).status_code == 404
     del client.headers["Origin"]
     assert switch(client, "web_search", False).status_code == 403
-    assert client.get("/api/builtin-tools").json()[0]["on"] is True
+    assert switched_off(client.get("/api/builtin-tools")) == set()
 
 
 def test_http_request_switched_off_the_links_line_does_not_name_it(
@@ -169,13 +176,13 @@ def test_web_search_switched_off_an_expert_neither_gets_learn_nor_learns(
 def test_a_row_of_a_tool_no_longer_switched_here_keeps_nothing_off(make_client, project_dir):
     client, *_ = began(make_client, project_dir, [])
     with client.app.state.session_factory() as session:
-        session.add(Flag(name="tool_off:run_command", value="1"))
+        session.add(Flag(name="tool_off:assess_task", value="1"))
         session.commit()
         assert tools_off(session) == frozenset(COMPUTER)  # (no computer in the tests)
     # Switched twice the same way, as a double click sends it: no error, one row.
     assert switch(client, "web_search", False).status_code == 200
-    assert switch(client, "web_search", False).json()[0]["on"] is False
-    assert switch(client, "web_search", True).json()[0]["on"] is True
+    assert switched_off(switch(client, "web_search", False)) == {"web_search"}
+    assert switched_off(switch(client, "web_search", True)) == set()
     assert switch(client, "web_search", True).status_code == 200
 
 

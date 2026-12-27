@@ -2320,6 +2320,7 @@ class BuiltinToolOut(BaseModel):
 
     name: str
     on: bool
+    held_by: str | None = None  # the other switch that keeps it off (`roles.GOES_WITH`)
 
 
 class BuiltinToolIn(BaseModel):

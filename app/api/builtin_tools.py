@@ -13,7 +13,7 @@ from app.api.deps import get_session, require_own_origin
 from app.computer import macos
 from app.db.models import Flag
 from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
-from app.teams.roles import COMPUTER_WAY, OFF, computer_way, switches, tools_off
+from app.teams.roles import COMPUTER_WAY, GOES_WITH, OFF, computer_way, switches, tools_off
 from app.workspace import opening
 from app.workspace.views import Refused
 
@@ -39,7 +39,14 @@ class ComputerAccessOut(BaseModel):
 def builtin_tools(session: Session = Depends(get_session)):
     """Each tool that can be switched here, and whether it is on."""
     off = tools_off(session)
-    return [{"name": name, "on": name not in off} for name in switches()]
+    return [
+        {
+            "name": name,
+            "on": name not in off,
+            "held_by": next((other for other in GOES_WITH.get(name, ()) if other in off), None),
+        }
+        for name in switches()
+    ]
 
 
 @router.get("/computer/access", response_model=ComputerAccessOut)

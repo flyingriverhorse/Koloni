@@ -1234,7 +1234,7 @@ class ComputerMixin:
         """A line a computer tool would run, by the way of a command: the role's leave to run
         one, code's limits, then Full auto's judge (`judge`; `facts`: what it is told besides).
         Gives its record, {} for none. Raises where it does not go."""
-        if "run_command" not in ctx.tools:
+        if "run_command" not in set(ctx.tools) - self._off():
             raise ToolError(NEEDS_COMMANDS)
         line = line.strip()
         if not line:
