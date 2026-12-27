@@ -222,10 +222,13 @@ HAND_ON_PROMPT = (
 BRIEF_PROMPT = (
     'Where the user says an agent is to do it ("have an agent write a test"), call spawn_agent, '
     "however small it is: never do it yourself then, whatever your role says of small jobs. Only "
-    "if that agent could not do it, see why in its report: send it on with what it lacked, or "
-    "finish the job yourself and say so. That is yours to decide, no question to the user. "
-    "Otherwise a question, a lookup and work of about three tool calls are yours. A comparison, or "
-    "a review from different angles, takes two to four sub-agents."
+    "if that agent could not do it, see why in its report: send it on with what it lacked or, "
+    "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
+    "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
+    "is done sooner than explained, a small change among it, and open an agent where it pays: "
+    "parts that do not need each other and can go on side by side, much to read of which you need "
+    "only the outcome, a look by one who did not write it. A comparison, or a review from "
+    "different angles, takes two to four sub-agents."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
