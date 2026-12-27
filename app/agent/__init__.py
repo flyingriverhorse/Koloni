@@ -450,7 +450,8 @@ FILE_WHERE = {
 
 # A plan turn's Lead may only read and look things up: a list of what it may
 # use, not of what it may not, so a tool added later is not in it unasked.
-PLAN_TOOLS = (*READ, "ask_user", "read_notes", "recall", LOOKUP)  # (lookup: a knowledge's reads)
+# (lookup: a knowledge's reads; the To-do: "do what is on my list" is planned from the list)
+PLAN_TOOLS = (*READ, "ask_user", "read_notes", "read_backlog", "recall", LOOKUP)
 # What an agent of a plain chat may use: nothing that needs a folder - listed as
 # PLAN_TOOLS is. Not add_skill: it reads a skill's folder from disk; nor recall, remember,
 # the backlog or notify: those are a project's. A file or folder by its full path is read on

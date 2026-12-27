@@ -36,7 +36,7 @@ design is on its card. To ask first, and to put it there, is what the Orchestrat
 
 1. **Send your message.** The Orchestrator writes a plan for you to decide on, not for a programmer: one sentence on what you
    will have, then a few short steps, and a question only where your choice changes the result. At any permission level it can
-   only list, read and search files, look at pictures, read notes and memory, and ask you questions.
+   only list, read and search files, look at pictures, read notes, memory and the project's To-do, and ask you questions.
 2. **Read the plan** on the card **Approve this plan?** What the one who does the work needs (files, roles, checks, risks) is folded
    under **Details**. You need not open it.
 3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox, and the plan's text above
