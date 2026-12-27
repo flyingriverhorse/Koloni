@@ -213,7 +213,9 @@ WAYS_PROMPT = (
     "If the user wants a job tried several ways and the best taken, or worked at until the result "
     "is good enough, call try_ways before you open agents. If they said nothing of it and several "
     "ways would clearly help, ask once whether to, as it costs about that many times the quota, "
-    "and start only on their yes. A small job, or one with a clear way: just do it."
+    "and start only on their yes. If they said you may do so in this chat without asking, that "
+    "is their yes for the whole chat: start it yourself where several ways would clearly help. A "
+    "small job, or one with a clear way: just do it."
 )
 
 # A role that is off, open in this chat as the user named it there (`OpenHereMixin._close_role`).

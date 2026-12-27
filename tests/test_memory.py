@@ -169,7 +169,7 @@ def plain(value, root: str):
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS, "\n\n" + OWN_TESTS),  # (0.2.0, 0.2.1)
+            *("\n\n" + TESTS_YOURS, "\n\n" + REVIEW_YOURS, "\n\n" + OWN_TESTS),  # (0.2.0, 0.2.1)
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
             # JSON keeps its letters as they are)
