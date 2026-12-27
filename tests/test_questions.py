@@ -230,8 +230,10 @@ def test_a_role_without_ask_user_cannot_ask(make_client, wait_run, project_dir):
     client.patch(f"/api/roles/{role_id(client, 'Lead')}", json={"tools": ["read_file"]})
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    # (show and recall_output: every agent's, slice 39 and K-gecmis-zengin)
-    assert names(model.tool_args[0]) == ["read_file", "show", "recall_output"]
+    # (show and recall_output: every agent's; the rest: the Orchestrator's own, not about agents)
+    own = ["stop_agent", "agents_at_work", "update_plan", "agree_first", "ask_advisor"]
+    own += ["note_decision", "suggest_preference", "note_model"]
+    assert names(model.tool_args[0]) == ["read_file", "show", *own, "recall_output"]
     assert "ask_user is not available to the Orchestrator role" in snap["tool_calls"][0]["result"]
     assert snap["questions"] == []
 

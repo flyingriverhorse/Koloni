@@ -1731,15 +1731,15 @@ test('KOLONİ’s lines of a question nobody answered, or told to ask in its rep
   })
   const state = twoSteps('completed')
   const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
-  const inReply =
-    'Coder asked while the Orchestrator waited for its reply: "Strict or lenient?" - it was told to ask in its reply.'
+  const inReply = 'Coder asked, and was told to ask in its reply: "Strict or lenient?"'
   const [again, ended] = ['Evolve: round 2 of 3 opened by the Orchestrator - why.', 'Evolve ended after round 1 of 3.']
-  const lines = [unanswered, inReply, 'Tester was not opened.', again, ended].map((one, at) => said(`k${at}`, one))
+  const kept = [unanswered, inReply, 'A asked while the Orchestrator waited for its reply: "B?"', again, ended]
+  const lines = ['Tester was not opened.', ...kept].map((one, at) => said(`k${at}`, one))
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
   )
   const fold = container.querySelector('details.turn-steps') as HTMLElement
-  for (const line of [unanswered, inReply, again, ended]) expect(fold).not.toContainElement(screen.getByText(line))
+  for (const line of kept) expect(fold).not.toContainElement(screen.getByText(line))
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 

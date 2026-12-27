@@ -18,7 +18,7 @@ from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Agent, Conversation, Message, Provider, Run
 from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import conversation_out, run_out
-from app.teams.roles import ALL_TOOLS, find_role, shown_name
+from app.teams.roles import ALL_TOOLS, find_role, shown_name, tools_off
 from app.teams.team import Would, quoted, would_run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, TRY_WAYS_SCHEMA
@@ -69,10 +69,14 @@ NO_PLAN_ON = (
 )
 
 
-# Why a plan turn's Orchestrator may not do what its role may (`_only_plans`). (Seen of agy: told
+# Why a plan turn's Orchestrator may not do what its role may (`_not_its_role`). (Seen of agy: told
 # that its role may not, it believed so after the approval too, and ran no test.)
 NOT_IN_A_PLAN = (
     "not in a plan answer: this answer only plans, and once the user has approved the plan you can"
+)
+# ...and by the Tools page, whoever asks.
+SWITCHED_OFF = (
+    "it is switched off on the Tools page for every project, where only the user can switch it on"
 )
 
 
@@ -104,7 +108,8 @@ class PlanningMixin:
         """`_lead_offered`'s part."""
         with self._factory() as session:
             if self._by_words(session, ctx):
-                schemas += [AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA]
+                schemas.append(AGREE_FIRST_SCHEMA)
+                schemas += [TRY_WAYS_SCHEMA] if self._opens_agents(ctx) else []
 
     def _agree_first(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The agree_first tool: `way` "plan" puts `plan` on the approval card (`_plan_on_card`),
@@ -293,14 +298,18 @@ class PlanningMixin:
             told = TURNED_DOWN if newest == run_id else TURNED_DOWN_TOO
             nudged.setdefault(ends[last], []).append(told.format(what=what, why=why))
 
-    def _only_plans(self: "AgentRunner", ctx: Ctx, tools: Collection[str]) -> str | None:
-        """`NOT_IN_A_PLAN` where this is a plan turn's Orchestrator, whose own role has one of
-        `tools`: what refuses it is the turn, not the role."""
+    def _not_its_role(self: "AgentRunner", ctx: Ctx, tools: Collection[str]) -> str | None:
+        """What refuses `tools` to an agent whose own role has one of them: `NOT_IN_A_PLAN` for a
+        plan turn's Orchestrator, `SWITCHED_OFF` where the Tools page took it: no plan's approval
+        gives that one back. None: the role."""
         with self._factory() as session:
-            if ctx.depth or not session.get_one(Run, ctx.run_id).plan_turn:
-                return None
-            lead = find_role(session, ctx.role)
-            return NOT_IN_A_PLAN if set(tools) & set(lead.tools if lead else ALL_TOOLS) else None
+            role = find_role(session, ctx.role)
+            ticked = set(tools) & set(role.tools if role else ALL_TOOLS)
+            off = tools_off(session)
+            plans = select(Run.plan_turn).where(Run.id == ctx.run_id)
+            if ticked - off and not ctx.depth and session.scalar(plans):
+                return NOT_IN_A_PLAN
+            return SWITCHED_OFF if ticked & off else None
 
     def _plan_holds(self: "AgentRunner", ctx: Ctx, tool: str, reads: frozenset[str]) -> str | None:
         """`HELD` for a tool that is none of `reads` in an answer whose plan waits on its card.

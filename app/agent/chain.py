@@ -54,20 +54,25 @@ def answers_of(session: Session, run_id: str) -> list[str]:
 
 
 def plan_work(session: Session, run_id: str) -> bool:
-    """Whether a turn counts with an approved plan's work: its chain's head is the user's click
-    (`Run.users_click`) whose message KOLONİ wrote as one (`approved_work`) - not
-    Change and redo's click, nor any message that only reads like it. From the run, never from
-    a model's words (k-canli-2a review: take_in's `said` could claim it)."""
+    """Whether a turn counts with an approved plan's work (`work_message`)."""
+    return work_message(session, run_id) is not None
+
+
+def work_message(session: Session, run_id: str) -> str | None:
+    """The message an approved plan's work started with, where a turn counts with one: its chain's
+    head is the user's click (`Run.users_click`) whose message KOLONİ wrote as one
+    (`approved_work`) - not Change and redo's click, nor any message that only reads like it. From
+    the run, never from a model's words (k-canli-2a review: take_in's `said` could claim it)."""
     head = session.get(Run, chain_of(session, run_id)[0])
     if head is None or not head.users_click:
-        return False
+        return None
     first = session.scalar(
         select(Message.content)
         .where(Message.run_id == head.id, Message.role == "user")
         .order_by(Message.created_at, literal_column("messages.rowid"))
         .limit(1)
     )
-    return (first or "").startswith(PLAN_GO)
+    return first if first and first.startswith(PLAN_GO) else None
 
 
 def plan_waits(session: Session, cid: str) -> str | None:

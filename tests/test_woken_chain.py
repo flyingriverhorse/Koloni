@@ -69,10 +69,9 @@ def _agent(session, run_id, spent=0, status="completed", name="Coder", depth=1):
 
 
 def _lead(run_id, cid):
-    """The Orchestrator of a turn, in a folder (take_in is offered only there)."""
-    return Ctx(
-        run_id=run_id, cid=cid, root=".", agent_id="lead", role="Orchestrator", tools=(), depth=0
-    )
+    """The Orchestrator of a turn that may open agents, in a folder (take_in is offered so only)."""
+    who = {"agent_id": "lead", "role": "Orchestrator", "tools": ("spawn_agent",), "depth": 0}
+    return Ctx(run_id=run_id, cid=cid, root=".", **who)
 
 
 def test_where_each_wake_leads_back_to():

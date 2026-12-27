@@ -394,6 +394,10 @@
       "job": {
        "type": "string",
        "description": "The job's name, in the language the user writes in: at most 60 characters, e.g. Fix the login test."
+      },
+      "step": {
+       "type": "integer",
+       "description": "The id of your update_plan step this is for."
       }
      },
      "required": [

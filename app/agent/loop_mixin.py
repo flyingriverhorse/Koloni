@@ -32,6 +32,7 @@ from app.agent.words import (
     STEERED,
     KoloniWord,
 )
+from app.checked.proof import LISTED_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -266,8 +267,7 @@ class LoopMixin:
                 tools = [tool for tool in tools if tool != LOOKUP]
             # Its learn tile, only where it is an expert here that learns its own sources -
             # reading an address (researching a topic) only where the turn's sub-agents may make
-            # web requests (and search): `_caps`, as for any tool a helper holds.
-            # (Not with a web tool switched off on the Tools page.) The code's is
+            # web requests (and search): `_caps`, as for any tool a helper holds. The code's is
             # scanned on the Knowledge page, with no model; the Project notes are
             # written from the user's ticks.
             if not (
@@ -277,14 +277,13 @@ class LoopMixin:
                 and (
                     not (needs := knowledge.web_tools(known))
                     or above is not None
-                    and needs <= set(self._caps(above)) - self._off()
+                    and needs <= set(self._caps(above))
                 )
             ):
                 tools = [tool for tool in tools if tool != LEARN]
             # Its web search while answering, where the user switched it on on the knowledge,
             # whatever its tiles (a switch of the knowledge's own, capped as any tool by the
-            # turn's `_caps`; one switched off on the Tools page is taken off as offered,
-            # `_offered`): through `_web`, asked as any search is.
+            # turn's `_caps`): through `_web`, asked as any search is.
             if (
                 known is not None
                 and known.get("search_answering")
@@ -522,6 +521,7 @@ class LoopMixin:
         """The Orchestrator's work in its turn, from its first place to its end: (status, why)."""
         run_id, cid = ctx.run_id, ctx.cid
         try:
+            self._plan_listed(ctx)
             # Before it takes any place: the summary it waits for may need the last one.
             await self._after_idle(ctx)
             if ctx.root is not None:
@@ -659,13 +659,16 @@ class LoopMixin:
             )
 
     def _calls_of(self: "AgentRunner", ctx: Ctx) -> int:
-        """How many tool calls the agent has on record."""
+        """How many tool calls the agent has made (not KOLONİ's own list of a plan's steps)."""
         with self._factory() as session:
             return (
                 session.scalar(
                     select(func.count())
                     .select_from(ToolCall)
-                    .where(ToolCall.agent_id == ctx.agent_id)
+                    .where(
+                        ToolCall.agent_id == ctx.agent_id,
+                        ~ToolCall.provider_call_id.startswith(LISTED_CALL),
+                    )
                 )
                 or 0
             )

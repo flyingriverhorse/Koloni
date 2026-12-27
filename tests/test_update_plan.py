@@ -6,6 +6,7 @@ runs it, never to its agents."""
 import json
 import time
 
+from app.agent.plan_list import NOT_FIT
 from app.toolbox.tools_at_work import PLAN_SHOWN, STEPS_PROMPT
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import tool_result
@@ -74,7 +75,9 @@ def test_the_orchestrators_plan_is_shown_masked_cut_and_gone_with_the_turn(
     while not sent and time.monotonic() < deadline:
         time.sleep(0.05)
     late = client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
-    assert tool_result(model.calls_of["Lead"][1], "p1") == PLAN_SHOWN.format(k=3, m=30)
+    assert tool_result(model.calls_of["Lead"][1], "p1") == PLAN_SHOWN.format(
+        k=3, m=30
+    ) + NOT_FIT.format(which="")
     (shown,) = sent
     plan = shown["plan"]
     assert len(plan) == 30  # (31 asked)
@@ -130,7 +133,9 @@ def test_update_plan_is_the_orchestrators_alone(make_client, wait_run, project_d
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert "only the Orchestrator at its own work" in tool_result(model.calls_of["Coder"][1], "p1")
+    assert "only the Orchestrator's, at its own work" in tool_result(
+        model.calls_of["Coder"][1], "p1"
+    )
     assert "steps:" in tool_result(model.calls_of["Lead"][2], "p0")  # (an empty plan: refused)
     offered = [names(tools) for tools in model.tool_args]
     assert sum("update_plan" in one for one in offered) == len(model.calls_of["Lead"])

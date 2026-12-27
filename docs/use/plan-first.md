@@ -69,6 +69,13 @@ Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4
 runs as it does for any message:
 
 - KOLONİ keeps what you approved as [a document in your project](#the-document).
+- **Its steps are your list from the first moment.** KOLONİ puts them over the message box itself, in your plan's words:
+  without those you left out, with the lines you added. The Orchestrator marks each as it goes
+  ([The steps of a job](chat-and-canvas.md#the-steps-of-a-job)).
+- **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
+  drops stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did
+  not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
+  its answer.
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.
 - The Orchestrator takes the work in when it judges it ready. If you want to look first, say so in the chat.
@@ -85,8 +92,11 @@ When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<n
 where. Nothing is written before that, and nothing if you reject it.
 
 - It holds the text you approved, word for word, with your edits.
-- Each step is a checkbox. The Orchestrator is told to mark a step there as soon as it is done. An agent it opens
-  gets the path to read, not to mark.
+- Each step is a checkbox. In a plan, KOLONİ ticks it when the Orchestrator marks the step done in
+  [your list](#after-you-approve), and clears it when the step goes back to work. A line you reworded in the file is left alone.
+- While that work goes on the boxes follow the list, so a tick you set by hand is cleared too. After **Stop** and "go on" nobody ticks.
+- In a design, or where there is no such list (a plan with no numbered steps, say), the Orchestrator is told to mark the document itself.
+- An agent the Orchestrator opens gets the path to read, not to mark.
 - A step you left out is struck through, and your own lines stand under "The user added, in their own words".
 - A secret KOLONİ knows, or knows by its shape, is written as `***`.
 - No file is written over: a second one of the same name gets a number.

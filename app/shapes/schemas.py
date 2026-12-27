@@ -1297,6 +1297,7 @@ class AgentOut(Out):
     mcp: list[str]
     task: str | None
     job: str | None = None  # the short name its opener gave the job
+    step: int | None = None  # the number of the step it works on, as the Orchestrator said it
     depth: int
     status: AgentStatus
     report: str | None
@@ -2327,6 +2328,7 @@ class BuiltinToolOut(BaseModel):
 
     name: str
     on: bool
+    held_by: str | None = None  # the other switch that keeps it off (`roles.GOES_WITH`)
 
 
 class BuiltinToolIn(BaseModel):

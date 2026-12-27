@@ -10,6 +10,7 @@ from sqlalchemy import literal_column, select
 
 from app.agent.ctx import Ctx
 from app.agent.model_gate import for_agent
+from app.agent.planning_mixin import SWITCHED_OFF
 from app.agent.words import (
     ANSWER_TOOLS,
     PAID_TOLD,
@@ -344,6 +345,11 @@ class DiscussionsMixin:
     ) -> Role:
         """`_discuss`: the role a new member is invited in - one there is, and may be opened."""
         role = named_role(session, name)
+        if role is not None and "spawn_agent" in self._off():
+            raise ToolError(
+                f"no {role.name} can be opened without spawn_agent: {SWITCHED_OFF}. "
+                "Invite agents that already exist."
+            )
         if role is None:
             agents = ", ".join(title_of(c.name) for c in here.values() if c is not ctx)
             raise ToolError(

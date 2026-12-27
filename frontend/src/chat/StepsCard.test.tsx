@@ -232,3 +232,38 @@ test('Tab goes from the line into its open list', async () => {
   await userEvent.tab()
   expect(screen.getByRole('region', { name: 'Steps' })).toHaveFocus()
 })
+
+test('a step left out stays, struck, with why, and counts nowhere; one the plan did not have says so', async () => {
+  const rows = [
+    { id: 1, step: 'Read it', status: DONE, after: [], who: 'Scout' },
+    { id: 2, step: 'Ask them', status: 'left_out', why: 'the file says it' },
+    { id: 3, step: 'Write to them', status: 'left_out' },
+    { id: 4, step: 'Mend it', status: DONE },
+    { id: 5, step: 'Mend the build', status: DONE, added: true, why: 'it was red' },
+    { id: 6, step: 'Look again', status: DONE, added: true },
+  ]
+  const listed = (marks: typeof rows) => plan('p2', 'r', [], { arguments: JSON.stringify({ steps: marks }) })
+  const state = (status: Run['status'], marks = rows) => chat(status, [], { toolCalls: [listed(marks)] })
+  const { container, rerender } = render(both(state('completed')))
+  const summary = () => inChat(container)[0].querySelector('summary')!
+  expect(summary()).toHaveTextContent(/^4 of 4 steps done$/)
+  expect(summary().querySelector('.step-mark-done')).not.toBeNull()
+  const read = () => Array.from(container.querySelectorAll('.step-list li')).map(one => one.textContent)
+  expect(read()).toEqual([
+    'Read itdone',
+    'Ask themLeft out: the file says it',
+    'Write to themLeft out: no reason given',
+    'Mend itdone',
+    'Mend the buildAdded on the way: it was reddone',
+    'Look againAdded on the waydone',
+  ])
+  expect(container.querySelectorAll('.step-left_out')).toHaveLength(2)
+  // Stopped, those left out are not named as open; at work, the line over the box counts without them.
+  const open = rows.map(one => (one.id === 4 ? { ...one, status: NOW } : one))
+  rerender(both(state('cancelled', open)))
+  expect(summary()).toHaveTextContent('Stopped · 3 of 4 steps tickedNot ticked: Mend it')
+  rerender(both(state('running', open)))
+  expect(pinned()).toHaveTextContent('3 of 4 done')
+  await userEvent.click(pinned()!)
+  expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('Left out: the file says it')
+})

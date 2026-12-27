@@ -338,12 +338,13 @@ function leave(messages) {
 }
 
 // 0.2.3, steps-in-chat.spec.ts: a job in four steps, shown with update_plan - begun, then two done, and there its step
-// is held till it is stopped; "...and finish" shows them all done, and answers.
+// is held till it is stopped; "...and finish" shows them all done, a fifth left out, and answers.
 const JOB_23 = /^add a dark mode, in four steps( and finish)?$/
 const STEPS_23 = ['Read the settings page', 'Add the dark colours', 'Write the tests', 'Check it in the browser']
 const shown23 = done => ({
   steps: STEPS_23.map((step, i) => ({ step, status: i < done ? 'completed' : i === done ? 'inProgress' : 'pending' })),
 })
+const LEFT_23 = { step: 'Ask which colours', status: 'left_out', why: 'the settings page names them' }
 const since23 = messages => messages.slice(messages.findLastIndex(m => m.role === 'user'))
 const job23 = messages => JOB_23.exec(String(since23(messages)[0]?.content))
 const heldSteps23 = messages =>
@@ -358,7 +359,9 @@ function steps23(messages) {
   const calls = since23(messages).filter(m => m.role === 'tool').length
   if (calls === 0) return toolCall(`s23a${messages.length}`, 'update_plan', shown23(0))
   if (calls === 1) return toolCall(`s23b${messages.length}`, 'read_file', { path: 'hello.py' })
-  if (calls === 2) return toolCall(`s23c${messages.length}`, 'update_plan', shown23(job[1] ? 4 : 2))
+  if (calls === 2 && job[1])
+    return toolCall(`s23c${messages.length}`, 'update_plan', { steps: [...shown23(4).steps, LEFT_23] })
+  if (calls === 2) return toolCall(`s23c${messages.length}`, 'update_plan', shown23(2))
   return say('Dark mode is in the settings page.')
 }
 

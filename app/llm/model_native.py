@@ -2494,14 +2494,14 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
         without += CLAUDE_WRITES
     if "run" in withheld:
         without += CLAUDE_SHELLS
-    if "agents" in withheld:  # (its model is closed to agents)
+    # (its model is closed to agents, or none may be opened and none reads a page for it)
+    if "agents" in withheld or {"spawn", "fetch"} <= {*withheld}:
         without += CLAUDE_AGENTS
-    # KOLONİ's web_search or http_request switched off on the Tools page.
-    return without + [
-        tool
-        for tool, what in zip(CLAUDE_REACHES, ("fetch", "search"), strict=True)
-        if what in withheld and tool not in without
-    ]
+    # What is switched off on the Tools page (its own by their names: `approvals_mixin.claude_off`).
+    web = dict(zip(("fetch", "search"), CLAUDE_REACHES, strict=True))
+    own = {one for tools in CLAUDE_OF.values() for one in tools}
+    without += [web.get(one, one) for one in withheld if web.get(one, one) in own]
+    return list(dict.fromkeys(without))
 
 
 def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:

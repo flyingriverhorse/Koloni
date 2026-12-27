@@ -735,6 +735,7 @@ class SpawnMixin(OpenHereMixin):
             tier=tier,
             job=job_name(args.get("job")),
         )
+        self._on_step(ctx, child, args)
         if asked and effort:  # (the opener's pick, and its reason, after what its record says)
             self._effort_note(
                 child,
@@ -891,7 +892,12 @@ class SpawnMixin(OpenHereMixin):
         return unmoved
 
     async def _go_on(
-        self: "AgentRunner", ctx: Ctx, call_id: str, earlier: topics.Earlier, body: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        earlier: topics.Earlier,
+        body: str,
+        args: dict,
     ) -> tuple[str, str]:
         """Go on with an agent that ended in an earlier turn of the topic: open a new agent of that
         name in this turn, which starts with what the earlier one did and said, give it the message,
@@ -953,6 +959,7 @@ class SpawnMixin(OpenHereMixin):
             earlier=earlier,
             effort=capped_effort(had, role),
         )
+        self._on_step(ctx, child, args)
         ran: list[bool] = []
         self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:

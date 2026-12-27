@@ -55,7 +55,7 @@ from app.agent.words import (
     true_for,
 )
 from app.checked import ledger
-from app.checked.proof import PROOF_CALL
+from app.checked.proof import LISTED_CALL, UNSAID_CALLS
 from app.db.models import (
     Agent,
     BoardPost,
@@ -223,8 +223,7 @@ HAND_ON_PROMPT = (
     "report is yours: answer it, or ask the user with ask_user." + TRUST_RECORD + NO_CHANGE_TOLD
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
-# Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
-# to a role that opens agents and has none of the write tiles (`_history_head`).
+# Coder, or wrote the file through a command. Said to a role that opens agents and has none of them.
 NO_WRITES_PROMPT = (
     "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
     "that needs no leave from the user - and do not make the change yourself through a command."
@@ -494,7 +493,7 @@ def _led_before(session, ctx: Ctx) -> str | None:
             .where(
                 Message.agent_id == before.id,
                 Message.role == "assistant",
-                (Message.content != "") | ToolCall.id.is_not(None),
+                (Message.content != "") | ~ToolCall.provider_call_id.startswith(LISTED_CALL),
             )
             .limit(1)
         ):
@@ -1051,10 +1050,10 @@ class ContextMixin:
         taken_from: str | None = None
         cid = ctx.cid
         with self._factory() as session:
-            # What is switched off on the Tools page is not spoken of either.
+            # What is switched off on the Tools page is not spoken of either (but `off_told`).
             off = tools_off(session)
-            # The Orchestrator sees its own topic: the turns that go on with the same work, and
-            # of the conversation's other topics nothing but their names.
+            ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool not in off))
+            # The Orchestrator sees its own topic, and only the names of the conversation's others.
             turn = session.get(Run, ctx.run_id)
             topic_id = turn.topic_id if turn else None
             in_topic = Run.topic_id == topic_id if topic_id else Run.topic_id.is_(None)
@@ -1092,6 +1091,7 @@ class ContextMixin:
             else:
                 messages = self._history_sub(session, ctx, has, system, off, links)
             self._history_told(ctx, has, messages, briefing, write_in, skills)
+            messages[0]["content"] += self._off_told(session, ctx, turn, off)
             # The triggers that started turns of this conversation, by the turn.
             started_by = dict(
                 session.execute(
@@ -1256,8 +1256,8 @@ class ContextMixin:
             ):
                 # (Not an old chat's KOLONİ test run, put on an answer after the fact - run_checks'
                 # or an end check's, before 0.2.1: that answer is sent back as it was given - its
-                # thinking too. `PROOF_CALL`.)
-                if not call.provider_call_id.startswith(PROOF_CALL):
+                # thinking too. Nor KOLONİ's own list of a plan's steps.)
+                if not call.provider_call_id.startswith(UNSAID_CALLS):
                     calls.setdefault(call.message_id, []).append(call)
         return calls
 
@@ -1304,13 +1304,13 @@ class ContextMixin:
             system += "\n\n" + STEPS_PROMPT
         if "remember" in has:
             system += "\n\n" + REMEMBER_PROMPT
-        if "message_agent" in ctx.tools:
+        if "message_agent" in (ctx.tools if ctx.depth or "spawn_agent" in ctx.tools else has):
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)
             # (its tiles, not what is offered: a CLI that writes with its own tools is offered none;
-            # not where nobody writes - a chat with no folder, a plan answer)
-            writes = any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM))
+            # not where nobody writes: a chat with no folder, a plan answer, writing switched off)
+            writes = {*WRITE, *DIAGRAM} & {*ctx.tools} or {*WRITE} <= tools_off(session)
             if not (writes or root is None or (turn is not None and turn.plan_turn)):
                 system += "\n\n" + NO_WRITES_PROMPT
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)

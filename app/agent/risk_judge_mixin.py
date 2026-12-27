@@ -1209,12 +1209,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     @staticmethod
     def _risk_earlier(session, ctx: Ctx) -> list[str]:
-        """What the same agent did before in the turn (as Claude Code's auto mode's classifier
-        reads it): its tool calls that ended, succeeded or failed - not refused nor turned down -
-        a command, a file written or read, a page opened, by its name and arguments
-        (`risk_judge.action`), never what it gave back -, at most `EARLIER`, oldest first, each's
-        first `EARLIER_READ` characters masked (`raw.hidden`) - one on a secret file by its path and
-        its texts' lengths only (`_secret_step`, `risk_judge.unshown`)."""
+        """What the same agent did before in the turn (as Claude Code's auto mode's classifier reads
+        it): its calls that ended, succeeded or failed - not refused nor turned down - a command, a
+        file written or read, a page opened, by name and arguments (`risk_judge.action`), never what
+        it gave back -, at most `EARLIER`, oldest first, each's first `EARLIER_READ` characters
+        masked - one on a secret file by its path and its texts' lengths only (`_secret_step`)."""
         done = session.execute(
             select(
                 ToolCall.id,
@@ -1225,6 +1224,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 ToolCall.run_id == ctx.run_id,
                 ToolCall.agent_id == ctx.agent_id,
                 ToolCall.status.in_(("succeeded", "failed")),
+                ~ToolCall.provider_call_id.startswith(proof.LISTED_CALL),  # (KOLONİ's)
             )
             .order_by(literal_column("tool_calls.rowid").desc())
             .limit(risk_judge.EARLIER)
