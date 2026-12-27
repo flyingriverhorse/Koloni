@@ -395,7 +395,12 @@ test('Edit changes all a task says, what it waits for, its story and type; what 
   render(
     <BacklogPage
       {...props}
-      backlog={[task({ title: 'one' }), task({ title: 'two', position: 1 })]}
+      backlog={[
+        task({ title: 'one' }),
+        task({ title: 'two', position: 1 }),
+        task(agentDid({ title: 'agent done' })),
+        task({ title: 'mine done', status: 'done' }),
+      ]}
       stories={STORIES}
     />,
   )
@@ -405,6 +410,9 @@ test('Edit changes all a task says, what it waits for, its story and type; what 
   expect(title).toHaveFocus()
   await userEvent.type(title, '!')
   await userEvent.click(within(form()).getByRole('checkbox', { name: 'one' }))
+  // One an agent calls done waits for your Done: it can still be waited for. One you called done cannot.
+  expect(within(form()).getByRole('checkbox', { name: 'agent done' })).toBeInTheDocument()
+  expect(within(form()).queryByRole('checkbox', { name: 'mine done' })).toBeNull()
   await open('one')
   await userEvent.click(within(row('two')).getByRole('button'))
   expect(within(form()).getByLabelText('Title')).toHaveValue('two!')

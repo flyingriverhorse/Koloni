@@ -29,7 +29,7 @@ _STEP = re.compile(
     r"|#{1,6} +(?:\*\*)?step +(\d{1,2})(?:[.):]| +[—–-]) +\S",
     re.IGNORECASE,
 )
-_FENCE = re.compile(r"\s*(```|~~~)")
+_FENCE = re.compile(r"\s*(`{3,}|~{3,})(.*)")
 WORDS, CHARACTERS = 6, 40  # of a document's name, most
 
 WRITTEN = "The approved {what} is in the project: {path}"
@@ -51,13 +51,17 @@ def as_document(text: str) -> str:
     added a box too. Numbered lines that are not one list, 1 to n, stay as they are, and so does
     everything under `DETAILS`."""
     lines = text.replace("\r\n", "\n").split("\n")
-    plain, code = [], False  # the lines before the details, outside code blocks
+    plain, code = [], ""  # the lines before the details, outside code blocks (`code`: its fence)
     for at, line in enumerate(lines):
-        if _FENCE.match(line):
-            code = not code
-        elif not code and line.rstrip() == DETAILS:
+        fence = _FENCE.match(line)
+        if code:  # (over at a fence as long or longer, with nothing after it)
+            if fence and fence[1].startswith(code) and not fence[2].strip():
+                code = ""
+        elif fence and not (fence[1][0] == "`" and "`" in fence[2]):
+            code = fence[1]
+        elif line.rstrip() == DETAILS:
             break
-        elif not code:
+        else:
             plain.append(at)
     end = plain[-1] + 1 if plain else 0
     out = {lines[at][2:].rstrip() for at in _under(lines[:end], LEFT_OUT)}

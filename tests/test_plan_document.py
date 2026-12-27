@@ -87,6 +87,11 @@ def test_steps_are_boxes_one_left_out_is_struck_and_the_users_lines_are_theirs(l
             "- [ ] Step 1: Add it\nwhy\n- [ ] Step 2 — Try",
         ),
         ("```\n1. code\n```\n1. a\r\n2. b", "```\n1. code\n```\n- [ ] 1. a\n- [ ] 2. b"),
+        # A longer fence holds shorter ones: it is over at one as long.
+        (
+            "````md\n```\n1. code\n```\n## Details\n````\n1. a\n2. b",
+            "````md\n```\n1. code\n```\n## Details\n````\n- [ ] 1. a\n- [ ] 2. b",
+        ),
         # (the model's own line that ends as the page's head does strikes nothing)
         (
             "1. a\n2. b\n\nKept, though the user left them out:\n- 2. b",

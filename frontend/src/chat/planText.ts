@@ -27,12 +27,9 @@ const ADDED = 'The user added, in their own words:'
 /** A plan's text parted: what the user reads and decides on, and what stands under its `## Details` line for the one who
  *  does the work. Null `details`, the text whole: no such line (one in other words is none), or nothing before or after it. */
 export function planParts(text: string): { plain: string; details: string | null } {
-  let code = false
   const lines = text.split('\n')
-  const at = lines.findIndex(line => {
-    if (FENCE.test(line)) code = !code
-    return !code && line.trimEnd() === DETAILS
-  })
+  const code = inCode(lines)
+  const at = lines.findIndex((line, nth) => !code[nth] && line.trimEnd() === DETAILS)
   const plain = lines.slice(0, at).join('\n').trim()
   const details = lines
     .slice(at + 1)
@@ -42,7 +39,19 @@ export function planParts(text: string): { plain: string; details: string | null
 }
 
 /** (A backtick after the backticks: code inside a line, not a block's fence.) */
-const FENCE = /^\s*(```[^`]*$|~~~)/
+const FENCE = /^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$/
+
+/** Which lines are of a code block, its fences too: it is over at a fence as long or longer, with nothing after it. */
+function inCode(lines: string[]): boolean[] {
+  let open = ''
+  return lines.map(line => {
+    const [, fence = '', after = ''] = FENCE.exec(line) ?? []
+    const was = open
+    if (!open) open = fence
+    else if (fence.startsWith(open) && !after.trim()) open = ''
+    return Boolean(was || open)
+  })
+}
 
 /** "1. Read it", "2) Read it", "Step 3: Read it", "**4. Read it** — why": the number, and the words after it. No heading. */
 const NUMBERED = /^(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
@@ -77,15 +86,9 @@ function stepOf(line: string, words: string): PlanStep {
 
 /** The text's lines outside its code blocks. */
 function written(text: string): string[] {
-  let code = false
-  return text
-    .split('\n')
-    .filter(line => {
-      const fence = FENCE.test(line)
-      if (fence) code = !code
-      return !code && !fence
-    })
-    .map(line => line.trimEnd())
+  const lines = text.split('\n')
+  const code = inCode(lines)
+  return lines.filter((_line, nth) => !code[nth]).map(line => line.trimEnd())
 }
 
 /** Whether `line` heads a numbered part that no box stands for: "## Phase 2" anywhere, "## 2. Files" after a step. */

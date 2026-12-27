@@ -13,12 +13,14 @@ export const cardKey = (chat: string, card: string, field = '') => `card:${chat}
 /** The boxes whose words are on their way: not sent yet, and not left behind either. */
 const onWay = new Set<string>()
 
-/** Sends the words of these boxes: they are dropped once the server took them, and stay where it did not. */
+/** Sends the words of these boxes: they are dropped once the server took them, and stay where it did not - or where
+ *  they were changed meanwhile, here or where the card is open too. */
 export async function carry(boxes: string[], send: () => Promise<void>): Promise<void> {
   for (const box of boxes) onWay.add(box)
+  const sent = useApp.getState().drafts
   try {
     await send()
-    for (const box of boxes) useApp.getState().setDraft(box, '')
+    for (const box of boxes) if (useApp.getState().drafts[box] === sent[box]) useApp.getState().setDraft(box, '')
   } finally {
     for (const box of boxes) onWay.delete(box)
     // (Its card may have gone first: a refused answer's words have none to stay on.)
@@ -99,7 +101,8 @@ export function useCardDraft(key: string, base = '', whole = (value: string, _wa
   // (A paste's text arrives as the change after it, sometimes as typing.)
   const pasting = useRef(false)
   return {
-    value: changed ? draft : base,
+    // (Typed in the same card open elsewhere, it is there: one draft.)
+    value: changed || draft ? draft : base,
     set: (text: string) => {
       setChanged(true)
       setDraft(key, text, true)
@@ -110,7 +113,7 @@ export function useCardDraft(key: string, base = '', whole = (value: string, _wa
       onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const typed = !pasting.current && typedInput((event.nativeEvent as InputEvent).inputType)
         pasting.current = false
-        if (!changed) setDraft(key, base)
+        if (!changed && !draft) setDraft(key, base)
         setChanged(true)
         setDraft(key, whole(event.target.value, draft), typed)
       },
