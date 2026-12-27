@@ -838,6 +838,10 @@ p.hive-empty {
   background: var(--accent-fill);
 }
 
+.view-dot-waits {
+  background: var(--warn);
+}
+
 /* Over the canvas, all of it beside the open chat's column: the Workspace, or the file on the tab shown. (Left of the
    inspector where that lies over the stage: B-157, canvas.css.) */
 .view-panel {
@@ -873,8 +877,25 @@ p.hive-empty {
   }
 }
 
-/* On a phone the file has the whole width: the chat is a tab away. */
+/* On a phone one thing fits: the chat, or the file on the tab shown - and no canvas. */
 @media (max-width: 800px) {
+  .stage:has(> .chat:not(.chat-closed)) {
+    --chat-w: 100%;
+  }
+
+  .stage > .chat:not(.chat-closed) {
+    bottom: 0;
+  }
+
+  .stage > .canvas,
+  .stage .react-flow__node {
+    visibility: hidden !important;
+  }
+
+  .chat-top > [aria-label='Hide chat'] {
+    display: none;
+  }
+
   .stage:has(> .view-panel:not([hidden])) > .chat {
     visibility: hidden;
   }
@@ -887,6 +908,15 @@ p.hive-empty {
   display: flex;
   align-self: flex-end;
   gap: 2px;
+  /* (over the row's line, so the tab shown is one with what is under it) */
+  margin-bottom: -1px;
+}
+
+/* (Canvas and Workspace stay as the files go by.) */
+.view-tabs-files {
+  min-width: 0;
+  display: flex;
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -896,8 +926,9 @@ p.hive-empty {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  padding: 0 12px;
+  /* (30px as the buttons beside it, and down to the row's line) */
+  height: 35px;
+  padding: 0 12px 5px;
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: 8px 8px 0 0;
@@ -910,12 +941,18 @@ p.hive-empty {
   cursor: pointer;
 }
 
-/* A file's gives way before the row scrolls, so Canvas and Workspace stay in reach; whole in its tooltip. */
+/* A file's gives way before the files scroll; whole in its tooltip. */
 .view-tab-file {
   flex: 0 1 auto;
   min-width: 84px;
   max-width: 240px;
   padding-right: 6px;
+}
+
+/* (The one shown keeps its name while there is room for one.) */
+.view-tab-file[aria-selected='true'] {
+  flex-shrink: 0;
+  max-width: min(240px, 100%);
 }
 
 .view-tab-name {

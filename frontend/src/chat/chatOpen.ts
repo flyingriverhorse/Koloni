@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { onPhone, useOnPhone } from '../shell/phone'
 import { useApp } from '../state/store'
 
 const OPEN_KEY = 'koloni-chat-open'
@@ -21,12 +22,15 @@ export function keepChatOpen(open: boolean) {
 }
 
 export function setChatOpen(open: boolean) {
+  if (onPhone()) return // (nothing under it to show)
   useApp.setState({ chatOpen: open })
   keepChatOpen(open)
 }
 
-/** Whether the chat is open: as said since the page was loaded, else as this browser kept it. */
+/** Whether the chat is open: as said since the page was loaded, else as this browser kept it; on a phone always. */
 export function useChatIsOpen(): boolean {
   const [kept] = useState(storedOpen)
-  return useApp(s => s.chatOpen) ?? kept
+  const said = useApp(s => s.chatOpen)
+  const phone = useOnPhone()
+  return phone || (said ?? kept)
 }

@@ -526,11 +526,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  height: 39px;
 }
 
 .work-row-canvas {
   flex: none;
+}
+
+/* (As high as Changes, and on its line.) */
+.work-row-canvas .turns-button {
+  height: 30px;
+  border-radius: 8px;
 }
 
 .work-tools {
@@ -562,23 +568,14 @@
   top: 42px;
 }
 
-/* ...and the first tab, the way back, stays in reach as the others go by. */
-.work-row-tight > .view-tabs {
-  scroll-padding-left: 96px;
+/* With no room for the names beside the files, the first two tabs are their icons (named still, for a screen reader and on hovering). */
+.work-row-icons .view-tab-word {
+  display: none;
 }
 
-.work-row-tight .view-tab:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-}
-
-.work-row-tight .view-tab:first-child:not([aria-selected='true']) {
-  background: var(--panel);
-}
-
-/* On a phone there is no chat beside the file to put away; and Changes is its mark and its number. */
+/* On a phone there is no canvas, nor a chat beside the file to put away; and Changes is its mark and its number. */
 @media (max-width: 800px) {
+  .work-row-canvas,
   .work-wide,
   .work-tools:not(:has(> :not(.work-wide))),
   .scm-word {
@@ -632,7 +629,7 @@
 }
 
 /* (In a narrow window the open chat may take the whole stage: it stays under the row, whose buttons it would cover.) */
-@media (min-width: 761px) {
+@media (min-width: 801px) {
   .stage > .chat:not(.chat-closed) {
     top: -40px;
   }

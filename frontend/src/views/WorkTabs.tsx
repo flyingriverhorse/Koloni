@@ -1,24 +1,16 @@
 import { ChatsCircle, FolderSimple, Graph, X } from '@phosphor-icons/react'
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { waitingIn } from '../board/waiting'
 import { setChatOpen, useChatIsOpen } from '../chat/chatOpen'
 import { useScm } from '../git/scm'
+import { useOnPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import type { FilesAt } from './WorkArea'
 import { endsRow, inView } from './rowEnd'
 import { CANVAS, SPACE, tabsIn } from './tabs'
-import { fileName, servedOf } from './views'
-
-/** From this width down the first tab is the chat's: a file may take the chat's room (base.css), and it leads back to it. */
-const CHAT_FIRST = '(max-width: 1100px)'
-const watched = (told: () => void) => {
-  const media = window.matchMedia?.(CHAT_FIRST)
-  media?.addEventListener?.('change', told)
-  return () => media?.removeEventListener?.('change', told)
-}
-const useChatFirst = () => useSyncExternalStore(watched, () => window.matchMedia?.(CHAT_FIRST).matches ?? false)
+import { fileName, keyOf, servedOf } from './views'
 
 /** A tab's name: a file's, an agent's copy or a server's address. */
 function nameOf(tab: string, conv: ConvState | null): string {
@@ -36,6 +28,13 @@ function namesOf(tabs: string[], conv: ConvState | null): string[] {
       ? tabs[n].split('/').slice(-2).join('/')
       : name,
   )
+}
+
+/** Why a file's tab is marked: its change waits for you, or an agent put it there and you have not opened it. */
+function markOf(tab: string, fresh: string[], conv: ConvState | null): string | null {
+  const key = keyOf(tab)
+  if (conv?.fileChanges.some(c => c.status === 'proposed' && keyOf(c.path) === key)) return 'waits for you'
+  return fresh.includes(key) ? 'new' : null
 }
 
 /** The Workspace tab's name, with what waits for you and whether something is new. */
@@ -63,42 +62,38 @@ interface Props {
   at: string
   tabs: string[]
   conv: ConvState | null
-  /** The views not opened yet. */
+  /** What agents wrote or showed and you have not opened yet, by its key. */
   fresh: string[]
   files: FilesAt
   /** Whether a file has room for the list of files beside it. */
   roomy: boolean
   onFiles(on: boolean): void
-  onTouch(): void
 }
 
 /**
  * Canvas | Workspace | the files opened, as tabs over the middle (arrows, Home and End go from one to the next, Delete
  * closes a file's), and at their right what the one shown can do: Close all, its list of files, Full width.
  */
-export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles, onTouch }: Props) {
+export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles }: Props) {
   const { showTab, closeFile } = useApp.getState()
   const chatOpen = useChatIsOpen()
   // (what waits for you in the open chat, as the Board counts it)
   const waiting = useApp(s => waitingIn(s.everywhere, s.conv?.conversation.id)) ?? 0
-  const chatFirst = useChatFirst()
+  const phone = useOnPhone()
   const row = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => endsRow(row.current?.closest('.stage')), [])
   const drawn = tabsIn(tabs, conv)
   const names = namesOf(drawn, conv)
   const all = [CANVAS, SPACE, ...drawn]
-  const fresher = fresh.length > 0 && at !== SPACE
+  const first = phone ? 'Chat' : 'Canvas'
+  // (new with no tab of its own: in the Workspace's list)
+  const fresher = at !== SPACE && fresh.some(key => !drawn.some(id => keyOf(id) === key))
   const glows = at === CANVAS && (fresh.length > 0 || waiting > 0)
   useEffect(inView, [at])
   // (the focus stays among the tabs: on the one shown now)
   const focusShown = () =>
     requestAnimationFrame(() => row.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus())
-  function go(to: string) {
-    onTouch()
-    showTab(to)
-  }
   function close(tab?: string) {
-    onTouch()
     closeFile(tab)
     focusShown()
   }
@@ -110,7 +105,7 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles, onTouch
     ]
     if (to === undefined) return
     event.preventDefault()
-    go(all[(to + all.length) % all.length])
+    showTab(all[(to + all.length) % all.length])
     focusShown()
   }
   const tab = (id: string, label: ReactNode, more: { title?: string; name?: string; className?: string } = {}) => (
@@ -125,7 +120,7 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles, onTouch
       tabIndex={at === id ? 0 : -1}
       className={`view-tab${more.className ?? ''}`}
       title={more.title}
-      onClick={() => go(id)}
+      onClick={() => showTab(id)}
     >
       {label}
     </button>
@@ -142,45 +137,50 @@ export function WorkTabs({ at, tabs, conv, fresh, files, roomy, onFiles, onTouch
         {tab(
           CANVAS,
           <>
-            {chatFirst ? <ChatsCircle size={15} aria-hidden /> : <Graph size={15} aria-hidden />}
-            {chatFirst ? 'Chat' : 'Canvas'}
+            {phone ? <ChatsCircle size={15} aria-hidden /> : <Graph size={15} aria-hidden />}
+            <span className="view-tab-word">{first}</span>
           </>,
+          { name: first, title: first },
         )}
         {tab(
           SPACE,
           <>
             <FolderSimple size={15} aria-hidden />
-            Workspace
+            <span className="view-tab-word">Workspace</span>
             {waiting > 0 && <span className="mono view-tab-count">{waiting}</span>}
             {fresher && <span className="view-dot" aria-hidden />}
           </>,
           {
             name: spaceLabel(waiting, fresher),
-            title: "The project's files, what agents changed, wrote or showed, and what waits for you",
+            title: "Workspace: the project's files, what agents changed, wrote or showed, and what waits for you",
             className: glows ? ' glow' : '',
           },
         )}
         {/* A tab's × is for the mouse; from the keyboard Delete closes it (a tablist holds tabs only). */}
-        {drawn.map((id, n) =>
-          tab(
-            id,
-            <>
-              <span className="view-tab-name">{names[n]}</span>
-              <span
-                className="view-tab-close"
-                aria-hidden
-                title={`Close ${names[n]}`}
-                onClick={event => {
-                  event.stopPropagation()
-                  close(id)
-                }}
-              >
-                <X size={11} />
-              </span>
-            </>,
-            { title: id, className: ' view-tab-file' },
-          ),
-        )}
+        <div className="view-tabs-files" role="presentation">
+          {drawn.map((id, n) => {
+            const mark = id === at ? null : markOf(id, fresh, conv)
+            return tab(
+              id,
+              <>
+                {mark && <span className={mark === 'new' ? 'view-dot' : 'view-dot view-dot-waits'} aria-hidden />}
+                <span className="view-tab-name">{names[n]}</span>
+                <span
+                  className="view-tab-close"
+                  aria-hidden
+                  title={`Close ${names[n]}`}
+                  onClick={event => {
+                    event.stopPropagation()
+                    close(id)
+                  }}
+                >
+                  <X size={11} />
+                </span>
+              </>,
+              { name: mark ? `${names[n]} ${mark}` : undefined, title: id, className: ' view-tab-file' },
+            )
+          })}
+        </div>
       </div>
       <Tools
         many={drawn.length > 2}

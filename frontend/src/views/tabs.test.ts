@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import { agent, convState } from '../test-fixtures'
-import { CANVAS, NO_TABS, SPACE, askedFor, keepTabs, keptTabs, offTab, onTab, shownIn, tabsIn } from './tabs'
+import { CANVAS, NO_TABS, SPACE, askedFor, cameTo, keepTabs, keptTabs, offTab, onTab, tabShown, tabsIn } from './tabs'
 
 beforeEach(() => localStorage.clear())
 
@@ -21,14 +21,20 @@ test('the one shown closed, the tab before it is shown; the first, the list it s
   expect(offTab(onTab(three, 'a', true), 'a', three.tabs)).toMatchObject({ at: SPACE })
 })
 
+test('what comes by itself is on a tab, shown now only where it may be', () => {
+  const reading = askedFor(NO_TABS, 'a.py')
+  expect(cameTo(reading, 'b.py', false)).toEqual({ ...reading, tabs: ['a.py', 'b.py'] })
+  expect(cameTo(NO_TABS, 'b.py', true)).toMatchObject({ tabs: ['b.py'], at: 'b.py' })
+})
+
 test('an agent’s copy is on a tab in its own chat only, and not kept over a reload; the files of each project are', () => {
   const tabs = ['a.py', 'copy:c1']
   const chat = convState({ agents: [agent('r1', 'running', { id: 'c1' })] })
   const middle = { tabs, at: 'copy:c1', beside: false }
   expect(tabsIn(tabs, chat)).toEqual(tabs)
-  expect(shownIn(middle, chat)).toBe('copy:c1')
+  expect(tabShown(middle, chat)).toBe('copy:c1')
   expect(tabsIn(tabs, convState())).toEqual(['a.py'])
-  expect(shownIn(middle, convState())).toBe(CANVAS)
+  expect(tabShown(middle, convState())).toBe(CANVAS)
   keepTabs({ p: middle, q: { tabs: ['b.py'], at: 'b.py', beside: true } })
   expect(keptTabs()).toEqual({
     p: { tabs: ['a.py'], at: CANVAS, beside: false },

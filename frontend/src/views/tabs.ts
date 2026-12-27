@@ -48,7 +48,7 @@ export const tabsIn = (tabs: string[], conv: ConvState | null) =>
   )
 
 /** The tab shown in this chat: the Canvas where the one chosen is another chat's. */
-export const shownIn = ({ at }: Middle, conv: ConvState | null) =>
+export const tabShown = ({ at }: Middle, conv: ConvState | null) =>
   at === SPACE ? at : (tabsIn([at], conv)[0] ?? CANVAS)
 
 /** On `at`: a file not on a tab yet comes at the end, one that is on one keeps its place. `beside`: from the list, which stays beside it. */
@@ -61,6 +61,12 @@ export function onTab(middle: Middle, at: string, beside = middle.beside): Middl
 /** What was asked for from outside (`openFiles`): a file on its tab; the Workspace for nothing named, or a folder. */
 export const askedFor = (middle: Middle, key: string | null) =>
   onTab(middle, key === null || key.startsWith(FOLDER) ? SPACE : key.replace(PREVIEW_OF, '').replaceAll('\\', '/'))
+
+/** What comes by itself, not asked for by the user: on its tab, shown now only if `front`. */
+export const cameTo = (middle: Middle, key: string, front: boolean): Middle => {
+  const now = askedFor(middle, key)
+  return front ? now : { ...now, at: middle.at, beside: middle.beside }
+}
 
 /** A tab closed. The one shown gives its place to the tab before it (of those `drawn`); the first, to the list it stood beside, else the Canvas. */
 export function offTab(middle: Middle, tab: string, drawn: string[]): Middle {

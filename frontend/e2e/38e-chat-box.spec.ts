@@ -276,7 +276,7 @@ async function oneLine(chat: Locator) {
 }
 
 for (const theme of ['light', 'dark'] as const)
-  for (const width of [1440, 700, 600, 574])
+  for (const width of [1440, 700, 600, 404])
     test(`while a turn runs each row of the message box is one line, ${width}px wide, ${theme} theme`, async ({
       page,
     }) => {
@@ -301,7 +301,8 @@ async function chatWide(page: Page, width: number) {
   expect(Math.round((await box(chatOf(page))).width)).toBe(width)
 }
 
-for (const width of [574])
+// (a phone's window: the rail's 64 px beside the chat)
+for (const width of [404])
   test('each row of the message box is one line in the narrowest chat, at Full auto', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await openFreshConversation(page)

@@ -16,7 +16,7 @@ import type { FilesAt } from './WorkArea'
 import { CLOSED, LIVE, changeRows, changeTree, changesCount, changesSaid, standsOn } from './changeGroups'
 import { TwoPane, type TreeFile, keep, stored } from './TwoPane'
 import { CANVAS, SPACE } from './tabs'
-import { FOLDER, type Item, LETTER, PREVIEW_OF, STATUS_WORDS, clock, keyOf, onBranch, outside } from './views'
+import { FOLDER, type Item, LETTER, PREVIEW_OF, STATUS_WORDS, clock, keyOf, onBranch, outside, shownIn } from './views'
 
 interface Props {
   project: { id: string; root_path: string }
@@ -142,12 +142,7 @@ export function FilesWindow({
   const merges = useApp(s => s.conv?.merges ?? NONE)
   const messages = useApp(s => s.conv?.messages ?? NONE)
   // B-165: the file the chat's last `show` put before the user, as its result names it - on record, so over a reload too.
-  const lastShown = useApp(
-    s =>
-      /^shown: (.+) is in the view/.exec(
-        s.conv?.toolCalls.filter(c => c.name === 'show' && c.status === 'succeeded').at(-1)?.result ?? '',
-      )?.[1] ?? null,
-  )
+  const lastShown = useApp(s => shownIn(s.conv).at(-1) ?? null)
   const folderKey = `koloni-files-folders-${project.id}`
   const [folders, setFolders] = useState<Record<string, boolean>>(() =>
     stored(folderKey, {}, read => typeof read === 'object' && read !== null && !Array.isArray(read)),

@@ -82,7 +82,19 @@ import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
 import { FOLDER } from '../views/views'
-import { CANVAS, askedFor, keepTabs, keptTabs, type Middle, NO_TABS, offTab, onTab, tabsIn } from '../views/tabs'
+import { onPhone } from '../shell/phone'
+import {
+  CANVAS,
+  askedFor,
+  cameTo,
+  keepTabs,
+  keptTabs,
+  type Middle,
+  NO_TABS,
+  offTab,
+  onTab,
+  tabsIn,
+} from '../views/tabs'
 import { inScope } from '../ready/ready'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { forgetBroughtUp, toBringUp } from './bringUp'
@@ -441,6 +453,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   filesAt: { key: string | null; n: number }
   /** Open a file on its tab - or the Workspace, none named - from the project's own files. */
   openFiles(key?: string): void
+  /** A file or a server that comes by itself: on its tab, shown now only if `front`. */
+  bringFile(key: string, front: boolean): void
   /** K-dallar: the branch the Workspace shows read only, by its full name (Look in the git map); null: the project. */
   filesRef: string | null
   lookAt(ref: string): void
@@ -723,7 +737,7 @@ export const useApp = create<AppStore>()((set, get) => {
         ...(open && { chatOpen: true, chatOpenAsked: get().chatOpenAsked + 1 }),
       })
       // (On a phone a file lies over the chat: the chat asked for, it makes way.)
-      if (open && window.matchMedia?.('(max-width: 800px)').matches) get().showTab(CANVAS)
+      if (open && onPhone()) get().showTab(CANVAS)
     },
     cardsShown: false,
     readyTab: 'ready',
@@ -1437,14 +1451,15 @@ export const useApp = create<AppStore>()((set, get) => {
                 return { conv, turnId: null }
             }
             // When a run stops to ask about a file change, that change is the thing to
-            // look at: bring it up, once (`toBringUp`). Edits the agent may write directly never
+            // look at: put on a tab, once (`toBringUp`). Edits the agent may write directly never
             // pause the run, so they stay out of the way.
             if (conv !== s.conv) {
               const waiting = toBringUp(conv, type, payload)
               if (waiting)
                 return {
                   conv,
-                  ...asking(s, waiting.path),
+                  // (on its tab, marked: the card in the chat is what asks)
+                  ...middled(s, one => cameTo(one, waiting.path, false)),
                 }
             }
             return { conv }
@@ -1755,6 +1770,10 @@ export const useApp = create<AppStore>()((set, get) => {
 
     openFiles(key) {
       set(s => asking(s, key ?? null))
+    },
+
+    bringFile(key, front) {
+      set(s => (front ? asking(s, key) : middled(s, one => cameTo(one, key, false))))
     },
 
     lookAt(ref) {

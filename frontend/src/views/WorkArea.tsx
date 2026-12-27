@@ -1,45 +1,58 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { inProject } from '../changes/copies'
 import { toFront } from '../shell/move'
+import { onPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { FilesWindow } from './FilesWindow'
 import { useWidth } from './TwoPane'
 import { WorkTabs } from './WorkTabs'
-import { CANVAS, NO_TABS, SPACE, shownIn } from './tabs'
-import { type Item, useViews } from './views'
+import { CANVAS, NO_TABS, SPACE, tabShown, tabsIn } from './tabs'
+import { type Item, keyOf, shownIn, useViews } from './views'
 
 /** Narrower than this, the Workspace shows its files alone; and a file has them beside it only from this on. */
 const SLIM = 700
 const ROOMY = 880
 /** A row of tabs narrower than this has what the one shown can do under it, not beside them. */
 const TIGHT = 620
+/** What Canvas and Workspace need for their names, and a file's tab: with less room for up to three files, the two are icons. */
+const NAMED = 210
+const A_FILE = 86
+const rowClass = (width: number, files: number) =>
+  [
+    'work-row',
+    width < TIGHT && 'work-row-tight',
+    width < Math.min(TIGHT, NAMED + A_FILE * Math.min(files, 3)) && 'work-row-icons',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+/** The tab a view opens on. */
+const tabOf = (view: Item) => (view.kind === 'server' ? `preview:${view.id}` : view.path)
+
+/** Whether an agent put it before the user: a server once its address is known, a file by `show` - not one it only wrote. */
+function isShown(view: Item, conv: ConvState | null): boolean {
+  if (view.kind === 'server') return Boolean(view.command.preview_url)
+  // (a change that waits for you comes as its run stops to ask, once: the store's `toBringUp`)
+  if (view.status === 'proposed') return false
+  return view.status === 'shown' || shownIn(conv).some(path => keyOf(path) === keyOf(view.path))
+}
 
 /**
- * What comes new - a file an agent shows or writes to be seen, a server once its address is known - opens on its tab, the
- * focus left where it is. A file or the Workspace shown already, it does so only if that one opened by itself and was not
- * touched since (what this returns says it was); else it is marked new in the Workspace.
+ * What an agent shows comes on its tab, the focus left where it is - in front of the Canvas or the Workspace; where the
+ * user reads a file, or on a phone the chat, only marked on its tab.
  */
-function useArrivals(views: Item[], fresh: string[], at: string) {
-  const opened = useRef(new Set<string>())
-  const byItself = useRef(false)
-  const arrived = views.find(
-    v => fresh.includes(v.id) && !opened.current.has(v.id) && (v.kind !== 'server' || v.command.preview_url),
-  )
-  const arrivedAt = arrived && (arrived.kind === 'server' ? `preview:${arrived.id}` : arrived.path)
+function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at: string) {
+  const brought = useRef(new Set<string>())
+  const arrived = views.find(v => fresh.includes(v.id) && !brought.current.has(v.id) && isShown(v, conv))
+  const arrivedAt = arrived && tabOf(arrived)
   useEffect(() => {
     if (!arrived || !arrivedAt) return
-    opened.current.add(arrived.id)
-    // (a change that waits for you is brought up once, as its run stops to ask (the store's `toBringUp`): not a second
-    // time when the list of what is new comes - on CI that came after the user had left it)
-    if (arrived.kind !== 'server' && arrived.status === 'proposed') return
-    if (at !== CANVAS && !byItself.current) return
-    byItself.current = true
-    useApp.getState().openFiles(arrivedAt)
+    brought.current.add(arrived.id)
+    useApp.getState().bringFile(arrivedAt, at === SPACE || (at === CANVAS && !onPhone()))
     // (as it arrives: not again as the user goes to another tab)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arrived, arrivedAt])
-  return () => void (byItself.current = false)
 }
 
 /**
@@ -51,9 +64,9 @@ export function WorkArea({ children }: { children?: ReactNode }) {
   const conv = useApp(s => s.conv)
   const project = useApp(s => s.projects.find(p => p.id === s.projectId))
   const middle = useApp(s => (s.projectId && s.middles[s.projectId]) || NO_TABS)
-  const at = project ? shownIn(middle, conv) : CANVAS
+  const at = project ? tabShown(middle, conv) : CANVAS
   const { views, fresh, see } = useViews(conv, at !== CANVAS)
-  const touched = useArrivals(views, fresh, at)
+  useArrivals(views, fresh, conv, at)
   const box = useWidth()
   const row = useWidth()
   // The Workspace's own files, shown or hidden by the user.
@@ -62,17 +75,16 @@ export function WorkArea({ children }: { children?: ReactNode }) {
   const files = filesOf(at, width, listed, middle.beside)
   return (
     <>
-      <div ref={row.measure} className={`work-row${(row.width ?? Infinity) < TIGHT ? ' work-row-tight' : ''}`}>
+      <div ref={row.measure} className={rowClass(row.width ?? Infinity, tabsIn(middle.tabs, conv).length)}>
         {project && (
           <WorkTabs
             at={at}
             tabs={middle.tabs}
             conv={conv}
-            fresh={fresh}
+            fresh={views.filter(v => fresh.includes(v.id)).map(v => keyOf(tabOf(v)))}
             files={files}
             roomy={width >= ROOMY}
             onFiles={on => (at === SPACE ? setListed(on) : useApp.getState().showTab(at, on))}
-            onTouch={touched}
           />
         )}
         <span className="work-row-canvas" hidden={at !== CANVAS}>
@@ -89,7 +101,6 @@ export function WorkArea({ children }: { children?: ReactNode }) {
           files={files}
           onSeen={see}
           measure={box.measure}
-          onTouch={touched}
         />
       )}
     </>
@@ -119,7 +130,6 @@ function Panel({
   files: FilesAt
   measure: (el: HTMLElement | null) => void
   onSeen(ids: string[]): void
-  onTouch(): void
 }) {
   const branch = useApp(s => s.filesRef)
   const asked = useApp(s => s.filesAt)
@@ -136,8 +146,6 @@ function Panel({
       className="view-panel"
       aria-label="Workspace"
       hidden={at === CANVAS}
-      onPointerDownCapture={rest.onTouch}
-      onKeyDownCapture={rest.onTouch}
       onKeyDown={event => {
         if (event.key !== 'Escape') return
         event.stopPropagation()

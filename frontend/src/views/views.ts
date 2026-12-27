@@ -94,6 +94,12 @@ export const servedOf = (conv: ConvState): Served[] =>
     }))
     .reverse()
 
+/** The files its agents put before the user with `show`, oldest first, as each result names it. */
+export const shownIn = (conv: ConvState | null): string[] =>
+  (conv?.toolCalls ?? [])
+    .filter(c => c.name === 'show' && c.status === 'succeeded')
+    .flatMap(c => /^shown: (.+) is in the view/.exec(c.result ?? '')?.[1] ?? [])
+
 /** What the list is read again for: a change made or decided, a file shown. */
 export function viewsStamp(conv: ConvState): string {
   return [

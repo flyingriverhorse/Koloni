@@ -4,6 +4,7 @@ import { useSettings } from './settings'
 import { resetStoreForTests, useApp } from './store'
 
 /** The tab shown beside the chat in the open project ('' the Canvas). */
+const onTabs = () => useApp.getState().middles[useApp.getState().projectId ?? '']?.tabs ?? []
 const shownTab = () => useApp.getState().middles[useApp.getState().projectId ?? '']?.at ?? ''
 
 /** A stand-in for the browser's EventSource that tests can drive by hand. */
@@ -381,7 +382,7 @@ test('a failed first load is reported instead of leaving a blank page', async ()
   expect(useApp.getState().loadError).toContain('Failed to fetch')
 })
 
-test('the Changes window opens when a run stops to ask about a file change, not for direct edits', async () => {
+test('a file change a run stops to ask about comes on a tab, never in front; a direct edit does not', async () => {
   await useApp.getState().openConversation('a')
   const source = FakeEventSource.open()[0]
   const change = {
@@ -401,36 +402,37 @@ test('the Changes window opens when a run stops to ask about a file change, not 
   // An edit the agent may write directly is recorded and applied without a pause.
   source.emit('file_change.created', { ...change, status: 'proposed' }, '4')
   source.emit('file_change.updated', { ...change, status: 'applied' }, '5')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
 
   // A run that waits for a command decision has no change to show.
   source.emit('run.updated', waiting, '6')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   // (nor an agent's direct edit in its copy while the run waits on another card - e2e 19b / 70: the Workspace came
   // up on a Coder's write while the run waited on Open agent, and the spec's own click closed it)
   source.emit('file_change.created', { ...change, id: 'd1', status: 'proposed' }, '6a')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   source.emit('file_change.updated', { ...change, id: 'd1', status: 'applied' }, '6b')
 
   // A run that waits on a proposed change brings that change up - as the run's event for it comes, after the change.
   source.emit('file_change.created', { ...change, id: 'f2', status: 'proposed' }, '7')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   source.emit('run.updated', waiting, '8')
-  expect(shownTab()).toBe('a.py')
+  expect(onTabs()).toEqual(['a.py'])
 
   // Once: closed by you, a later event of the same wait does not bring it up again (CI: it came back after ✕).
   useApp.getState().closeFile('a.py')
   source.emit('run.updated', { ...waiting, input_tokens: 5 }, '9')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   // The next change it stops to ask about is brought up, the run's event first this time.
   source.emit('run.updated', { ...waiting, status: 'running' }, '10')
   source.emit('file_change.created', { ...change, id: 'f3', path: 'b.py', status: 'proposed' }, '11')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   source.emit('run.updated', waiting, '12')
-  expect(shownTab()).toBe('b.py')
+  expect(onTabs()).toEqual(['b.py'])
+  expect(shownTab()).toBe('')
 })
 
-test('a background agent that outlived its answer and stops to ask about a change brings it up; its direct edits do not', async () => {
+test('a background agent that outlived its answer and stops to ask about a change puts it on a tab; its direct edits do not', async () => {
   // (review: its run is over - the backend keeps an over run's status, so no run.updated says it waits - and the
   // Workspace never showed the change; the card still asked in the chat)
   await useApp.getState().openConversation('a')
@@ -441,16 +443,17 @@ test('a background agent that outlived its answer and stops to ask about a chang
   // (a direct edit in its copy: proposed as it comes, applied at once)
   source.emit('file_change.created', fileChange('f1', 'r', { agent_id: 'coder', status: 'proposed' }), '6')
   source.emit('file_change.updated', fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' }), '7')
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   // (one it asks about: it waits on it)
   source.emit(
     'file_change.created',
     fileChange('f2', 'r', { agent_id: 'coder', status: 'proposed', path: 'b.py' }),
     '8',
   )
-  expect(shownTab()).toBe('')
+  expect(onTabs()).toEqual([])
   source.emit('agent.updated', { ...coder, status: 'waiting' }, '9')
-  expect(shownTab()).toBe('b.py')
+  expect(onTabs()).toEqual(['b.py'])
+  expect(shownTab()).toBe('')
 })
 
 test('B-127: See the changes of a file new in a copy shows its diff, not the project file it is not yet', async () => {

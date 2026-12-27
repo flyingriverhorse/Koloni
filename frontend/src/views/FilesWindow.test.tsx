@@ -10,7 +10,7 @@ import { resetStoreForTests, useApp } from '../state/store'
 import { useScm } from '../git/scm'
 import { agent, command, convState, fileChange, run, toolCall } from '../test-fixtures'
 import { FilesWindow } from './FilesWindow'
-import { CANVAS, NO_TABS, shownIn } from './tabs'
+import { CANVAS, NO_TABS, tabShown } from './tabs'
 import { type Item, servedOf, useViews, viewsStamp } from './views'
 import { WorkArea } from './WorkArea'
 import { WorkTabs } from './WorkTabs'
@@ -63,12 +63,13 @@ function Shown({ asked, ...rest }: Props) {
       <WorkTabs
         {...{ conv, roomy: true }}
         {...middle}
-        fresh={rest.fresh}
+        fresh={rest.views
+          .filter(v => rest.fresh.includes(v.id))
+          .map(v => (v.kind === 'server' ? `preview:${v.id}` : v.path))}
         files="beside"
         onFiles={none}
-        onTouch={none}
       />
-      <FilesWindow {...rest} at={shownIn(middle, conv)} asked={filesAt} />
+      <FilesWindow {...rest} at={tabShown(middle, conv)} asked={filesAt} />
     </>
   )
 }
@@ -722,13 +723,13 @@ test('a file asked for from outside has the middle to itself; one picked in the 
 })
 
 /** An agent shows a file: the views listed again with it on top. */
-function shows(conv: ReturnType<typeof opened>, path: string, n: number) {
-  viewsListed = [view(`v${n}`, path, { status: 'shown' }), ...viewsListed]
+function shows(conv: ReturnType<typeof opened>, path: string, n: number, status: View['status'] = 'shown') {
+  viewsListed = [view(`v${n}`, path, { status }), ...viewsListed]
   const show = toolCall(`t${n}`, 'r1', 'show', 'succeeded')
   act(() => useApp.setState({ conv: { ...conv, toolCalls: [...(useApp.getState().conv?.toolCalls ?? []), show] } }))
 }
 
-test('what comes new opens Workspace at it by itself, the focus left in the message box; opened by itself and untouched it goes to the next, in use it only marks it new', async () => {
+test('what an agent shows opens on its tab in front of the Canvas, the focus left in the message box; with a file in front the next only comes on a tab, marked till opened; what it only wrote is new in the Workspace', async () => {
   const conv = opened()
   render(<Page />)
   await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
@@ -738,21 +739,38 @@ test('what comes new opens Workspace at it by itself, the focus left in the mess
   await waitFor(() => expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible(), { timeout: 3000 })
   expect(screen.getByRole('tab', { name: 'one.html' })).toHaveAttribute('aria-selected', 'true')
   expect(box).toHaveFocus()
-  // untouched: the next one is shown
+  // a file in front: the next is on a tab, marked, till it is opened
   shows(conv, 'two.html', 2)
-  await waitFor(() => expect(screen.getByRole('tab', { name: 'two.html' })).toHaveAttribute('aria-selected', 'true'), {
-    timeout: 3000,
-  })
-  // in use: the next is only marked new there
-  fireEvent.pointerDown(screen.getByRole('region', { name: 'Workspace' }))
-  shows(conv, 'three.html', 3)
-  await waitFor(() => expect(workspace()).toHaveAccessibleName('Workspace new'), { timeout: 3000 })
-  expect(screen.getByRole('tab', { name: 'two.html' })).toHaveAttribute('aria-selected', 'true')
-  // the Canvas again, it is new on the tab still, and dotted in the list
-  await userEvent.click(within(row()).getByRole('tab', { name: 'Canvas' }))
-  expect(workspace()).toHaveAccessibleName('Workspace new')
+  const marked = await screen.findByRole('tab', { name: 'two.html new' }, { timeout: 3000 })
+  expect(screen.getByRole('tab', { name: 'one.html' })).toHaveAttribute('aria-selected', 'true')
+  expect(workspace()).toHaveAccessibleName('Workspace')
+  await userEvent.click(marked)
+  await waitFor(() => expect(marked).toHaveAccessibleName('two.html'))
+  // the Workspace in front: it comes to the front
   await userEvent.click(workspace())
-  expect(await within(treeOf()).findByRole('treeitem', { name: 'three.html new Shown' })).toBeInTheDocument()
+  shows(conv, 'three.html', 3)
+  await waitFor(
+    () => expect(screen.getByRole('tab', { name: 'three.html' })).toHaveAttribute('aria-selected', 'true'),
+    { timeout: 3000 },
+  )
+  // written, not shown: no tab, new in the Workspace and dotted in its list
+  shows(conv, 'four.html', 4, 'applied')
+  await waitFor(() => expect(workspace()).toHaveAccessibleName('Workspace new'), { timeout: 3000 })
+  expect(tabs()).toEqual(['one.html', 'two.html', 'three.html'])
+  await userEvent.click(workspace())
+  expect(await within(treeOf()).findByRole('treeitem', { name: /^four\.html new/ })).toBeInTheDocument()
+})
+
+test('on a phone the first tab is the chat, always open; what an agent shows comes on a tab beside it, marked, not over what you write', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 800px)' }))
+  const conv = opened()
+  act(() => useApp.setState({ chatOpen: false }))
+  render(<Page />)
+  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
+  expect(document.querySelector('.chat')).not.toHaveClass('chat-closed')
+  shows(conv, 'one.html', 1)
+  expect(await screen.findByRole('tab', { name: 'one.html new' }, { timeout: 3000 })).toBeInTheDocument()
+  expect(within(row()).getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {
@@ -766,6 +784,15 @@ test('a change that waits for you, new on the list, does not open Workspace a se
     timeout: 3000,
   })
   expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
+})
+
+test('a file whose change waits for you says so on its tab, till it is the one shown', async () => {
+  opened({ fileChanges: [fileChange('f1', 'r1', { path: 'a.py', status: 'proposed' })] })
+  render(<Page />)
+  act(() => useApp.getState().bringFile('a.py', false))
+  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(within(row()).getByRole('tab', { name: 'a.py waits for you' }))
+  expect(within(row()).getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('"View diff" and a change that waits open Workspace at that file', async () => {
