@@ -140,10 +140,21 @@ Pull waits while an agent works in the project. No pull sets anything aside: ove
 
 **Three pushes ask once more.** The question starts on **Not now**:
 
-- the first push of a branch: "feat/halve is not on origin yet. Publish it there? It leaves this machine.";
-- a push to `main`, `master` or the remote's default branch: "Push straight to main on origin?";
-- a push that goes elsewhere than a plain `git push` would: "Push feature to develop on origin? A plain git push would not
-  send it there."
+- the first push of a branch: "feat/halve is not on origin yet. Publish it there, with 2 commits? It leaves this computer.";
+- a push to `main`, `master` or the remote's default branch: "Push 1 commit straight to main on origin?";
+- a push that goes elsewhere than a plain `git push` would: "Push 2 commits of feature to develop on origin? A plain git push
+  would not send it there."
+
+The number is left out where git here knows nothing of that remote yet.
+
+**A push sends the commits you were shown, and no others.** If a commit came after that, from a terminal or an agent, or the branch or
+where it goes is another by now, nothing is sent. KOLONİ asks again as it stands: "Something changed since this was shown, and nothing was sent.
+Push 2 commits straight to main on origin?" It is so for a push that would ask nothing, too.
+
+??? note "The first push of a branch"
+
+    Git sets what a branch follows by its name, so that push goes by the name and not by the commit. KOLONİ looks at the commit
+    right before it. A commit made in the instant between that look and git's own goes along.
 
 What git said is shown where you pressed, with a name and password in an address taken out. A missing credential fails instead
 of waiting for a prompt, after at most two minutes. A remote that would run a program (`ext::`) or use plain `http` is not reached. A

@@ -186,7 +186,7 @@ function Strip({ repo, onArea }: { repo: Repo; onArea: (area: Area) => void }) {
             why={beside.why}
             working={actions.working}
             title="git push: what is committed already; your ticks stay"
-            onClick={() => actions.sync('push')}
+            onClick={() => actions.push()}
           />
         )}
       </div>

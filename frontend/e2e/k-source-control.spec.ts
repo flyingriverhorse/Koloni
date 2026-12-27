@@ -426,6 +426,47 @@ test('two set aside by one name: a double click on Bring back brings one', async
   expect(git('stash', 'list').split('\n')).toHaveLength(1)
 })
 
+test('a yes to a push sends what was asked about: a commit made elsewhere meanwhile is asked about first', async ({
+  page,
+}) => {
+  const MOVED = `${REPO}-moved`
+  const git = repository(MOVED, { 'a.txt': 'one\n' })
+  const origin = withOrigin(MOVED)
+  const there = (branch = 'main') => gitIn(origin)('rev-parse', branch)
+  const more = (name: string) => git('commit', '-q', '--allow-empty', '-m', name)
+  const was = there()
+  more('one')
+  await openProject(page, MOVED)
+  const small = await openSmall(page)
+  await small.getByRole('button', { name: 'Push 1 commit' }).click(READ)
+  const asked = small.getByRole('alertdialog')
+  await expect(asked).toContainText('Push 1 commit straight to main on origin?', READ)
+  more('two')
+  await asked.getByRole('button', { name: 'Push to main' }).click()
+  await expect(asked).toContainText('nothing was sent. Push 2 commits straight to main on origin?', READ)
+  expect(there()).toBe(was)
+  await page.screenshot({ path: path.join(SHOTS, 'small-push-moved.png') })
+  await asked.getByRole('button', { name: 'Push to main' }).click()
+  await expect(small).toContainText('origin has everything you committed.', READ)
+  expect(there()).toBe(git('rev-parse', 'main'))
+
+  // A branch whose push asks nothing: the button said 1, there are 2 by now.
+  git('switch', '-q', '-c', 'feat')
+  git('push', '-q', '-u', 'origin', 'feat')
+  more('three')
+  await page.reload()
+  const push = small.getByRole('button', { name: 'Push 1 commit' })
+  await expect(push).toBeVisible(READ)
+  await turned(page)
+  more('four')
+  await push.click()
+  await expect(asked).toContainText('nothing was sent. Push 2 commits to feat on origin?', READ)
+  expect(there('feat')).toBe(git('rev-parse', 'main'))
+  await asked.getByRole('button', { name: 'Push', exact: true }).click()
+  await expect(small).toContainText('origin has everything you committed.', READ)
+  expect(there('feat')).toBe(git('rev-parse', 'feat'))
+})
+
 test('a commit made elsewhere between the tick and the press is not the one changed', async ({ page }) => {
   const NEWER = `${REPO}-newer`
   const git = repository(NEWER, { 'a.txt': 'one\n' })

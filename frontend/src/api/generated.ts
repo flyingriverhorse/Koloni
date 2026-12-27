@@ -3262,8 +3262,9 @@ export interface paths {
          * @description A push of the branch to its upstream is the click's own word. Three things are asked
          *     once more: a branch that is on no remote yet (it leaves the machine for the first time), a
          *     push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
-         *     set for pushes), and one to main, master or the remote's default branch. A yes holds for
-         *     the place it was asked about: where the target is another by now, it is asked again.
+         *     set for pushes), and one to main, master or the remote's default branch. The click holds for
+         *     the commit and the branch the page showed, and a yes for the place it was asked about too:
+         *     where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
          */
         post: operations["git_push_api_projects__project_id__git_push_post"];
         delete?: never;
@@ -7415,7 +7416,8 @@ export interface components {
          * GitPushIn
          * @description Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
          *     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
-         *     place opens no other.
+         *     place opens no other. `head`: the commit the user was shown as that branch's last, by the page
+         *     or by the question - always said: no other one is sent.
          */
         GitPushIn: {
             /** Branch */
@@ -7425,6 +7427,8 @@ export interface components {
              * @default false
              */
             elsewhere: boolean;
+            /** Head */
+            head: string;
             /**
              * Protected
              * @default false
@@ -7605,14 +7609,22 @@ export interface components {
          *     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
          *     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
          *     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-         *     `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
-         *     there already ("origin/main"), only not tracked.
+         *     `remote`, `to`: what a push is of and where it goes; `head`, `count`: its last commit, and how
+         *     many it sends as this repository knows the remote (None: not known); `there`, of a "publish":
+         *     the branch is there already ("origin/main"), only not tracked.
+         *     The same is the `detail` of a push's 409: another commit, branch or place than the request
+         *     named. Nothing was sent, `said` says so, and it is asked anew - as "moved" where there is
+         *     nothing else to ask.
          */
         GitSyncOut: {
             /** Ask */
-            ask?: ("publish" | "elsewhere" | "protected") | null;
+            ask?: ("publish" | "elsewhere" | "protected" | "moved") | null;
             /** Branch */
             branch?: string | null;
+            /** Count */
+            count?: number | null;
+            /** Head */
+            head?: string | null;
             /** Remote */
             remote?: string | null;
             /** Said */

@@ -51,6 +51,8 @@ function later() {
   const now = performance.now() + 1000
   vi.spyOn(performance, 'now').mockReturnValue(now)
 }
+/** What a push says it is of: the branch and its last commit, as the page showed them. */
+const SHOWN = { branch: 'feat/halve', head: 'aaaa'.repeat(10) }
 const COMMIT = { message: 'Add halve(x)', amend: null, signoff: false, hooks: true }
 
 afterEach(() => {
@@ -471,25 +473,34 @@ describe('a commit', () => {
 })
 
 describe('sending and bringing', () => {
-  const where = { branch: 'feat/halve', remote: 'origin', to: 'develop' }
+  const where = { branch: 'feat/halve', remote: 'origin', to: 'develop', head: 'b'.repeat(40) }
 
   it.each([
-    ['publish', 'feat/halve is not on origin yet. Publish it there? It leaves this computer.', 'Publish'],
-    ['elsewhere', 'Push feat/halve to develop on origin? A plain git push would not send it there.', 'Push there'],
-    ['protected', 'Push straight to develop on origin?', 'Push to develop'],
+    [
+      'publish',
+      'feat/halve is not on origin yet. Publish it there, with 2 commits? It leaves this computer.',
+      'Publish',
+    ],
+    [
+      'elsewhere',
+      'Push 2 commits of feat/halve to develop on origin? A plain git push would not send it there.',
+      'Push there',
+    ],
+    ['protected', 'Push 2 commits straight to develop on origin?', 'Push to develop'],
   ])('asks first where a push would %s, and sends nothing more before the yes', async (ask, words, yes) => {
     shown(state(), 'changes')
     const post = vi
       .spyOn(api, 'post')
       .mockResolvedValueOnce({ commit: 'def456', busy: null })
-      .mockResolvedValueOnce({ said: null, ask, ...where })
+      .mockResolvedValueOnce({ said: null, ask, count: 2, ...where })
       .mockResolvedValueOnce({ said: 'pushed', ask: null, ...where })
     await userEvent.type(await box(), 'Add halve(x)')
     await press('Options')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Commit and push' }))
     expect(await question()).toHaveTextContent(words)
     expect(post.mock.calls.map(([path]) => path)).toEqual(['/projects/p1/git/commit', '/projects/p1/git/push'])
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
+    // (the commit just made: the page has not read git again yet)
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { branch: 'feat/halve', head: 'def456' })
     await answer(yes)
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { [ask]: true, ...where })
     expect(await screen.findByRole('status')).toHaveTextContent('pushed')
@@ -510,6 +521,46 @@ describe('sending and bringing', () => {
     expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { publish: true, protected: true, ...where })
   })
 
+  it('sends nothing on a yes to what is another by now: asked anew, with how many go', async () => {
+    shown(state({ staged: [] }))
+    const now = { ...where, head: 'c'.repeat(40), count: 3 }
+    const changed = 'Something changed since this was shown, and nothing was sent.'
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({ said: null, ask: 'publish', ...where })
+      .mockResolvedValueOnce({ said: null, ask: 'protected', ...where })
+      .mockRejectedValueOnce(new ApiError(409, '409 Conflict', { said: changed, ask: 'protected', ...now }))
+      .mockRejectedValueOnce(new ApiError(409, '409 Conflict', { said: changed, ask: 'moved', ...now, count: 4 }))
+      .mockResolvedValueOnce({ said: 'sent', ask: null, ...now })
+    await box()
+    await press('Push 2 commits')
+    await answer('Publish')
+    await waitFor(async () => expect(await question()).toHaveTextContent('Push straight to develop on origin?'))
+    await answer('Push to develop')
+    await waitFor(async () =>
+      expect(await question()).toHaveTextContent(`${changed} Push 3 commits straight to develop on origin?`),
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+    // (the earlier yeses were to something else: none of them is kept)
+    await answer('Push to develop')
+    const { count: _count, ...named } = now
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', { protected: true, ...named })
+    await waitFor(async () =>
+      expect(await question()).toHaveTextContent(`${changed} Push 4 commits to develop on origin?`),
+    )
+    await answer('Push')
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', named)
+    expect(await screen.findByRole('status')).toHaveTextContent('sent')
+  })
+
+  it('says any other refusal of a push as it is', async () => {
+    shown(state({ staged: [] }))
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(422, 'git push failed: no'))
+    await box()
+    await press('Push 2 commits')
+    expect(await screen.findByRole('alert')).toHaveTextContent('git push failed: no')
+  })
+
   it('offers to follow the branch that is there already, with nothing sent', async () => {
     shown(state({ staged: [], upstream: null, ahead: null, behind: null, there: 'origin/main' }))
     const post = vi
@@ -525,7 +576,7 @@ describe('sending and bringing', () => {
   })
 
   it.each([
-    [{ ahead: 2 }, 'Push 2 commits', 'push', {}],
+    [{ ahead: 2 }, 'Push 2 commits', 'push', SHOWN],
     [{ ahead: 0, behind: 3 }, 'Pull 3 commits', 'pull', {}],
     [{ changed: [], ahead: 1, behind: 3 }, 'Pull 3, then put yours on top', 'pull', { rebase: true }],
   ])('does one thing by the big button: %o', async (over, name, path, body) => {
@@ -751,7 +802,7 @@ describe('a press', () => {
     })
     await waitFor(() => expect(commit).not.toHaveAttribute('aria-disabled'))
     fireEvent.click(screen.getByRole('button', { name: 'Push 2 commits' }))
-    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', {})
+    expect(post).toHaveBeenLastCalledWith('/projects/p1/git/push', SHOWN)
   })
 })
 

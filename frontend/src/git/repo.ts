@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, errorText } from '../api/client'
+import { api, ApiError, errorText } from '../api/client'
 import type { GitCommitted, GitDiscarded, GitEntry, GitStash, GitState, GitSynced } from '../api/types'
 import type { useConfirm } from '../shell/Confirm'
 import { useApp } from '../state/store'
 import type { Draft } from './commit'
 import { movedKey, names, unstaged, untick, useGit, useScm } from './scm'
+import { many } from './words'
 
 export type Read = { git: GitState | null } | { failed: string } | null
 
@@ -62,7 +63,26 @@ const pieces = (paths: string[]) =>
   Array.from({ length: Math.ceil(paths.length / MOST_PATHS) }, (_, at) =>
     paths.slice(at * MOST_PATHS, (at + 1) * MOST_PATHS),
   )
+type PushBody = Partial<Pick<GitSynced, 'branch' | 'remote' | 'to' | 'head'>> & Record<string, unknown>
 type CommitBody = { message: string; amend: string | null; signoff: boolean; hooks: boolean; anyway?: boolean }
+
+/** The server's answer to a push of what is another by now (409): how it stands, to be asked about anew. */
+function moved(error: unknown): GitSynced {
+  const now = error instanceof ApiError && error.status === 409 ? (error.raw as GitSynced | undefined) : undefined
+  if (!now?.ask) throw error
+  return now
+}
+
+/** What is asked before a push: how many commits go - where this computer knows the remote -, and where to. */
+function pushQuestion({ ask, branch, remote, to, count }: GitSynced): string {
+  const some = count ? many(count, 'commit') : ''
+  if (ask === 'publish')
+    return `${branch} is not on ${remote} yet. Publish it there${some && `, with ${some}`}? It leaves this computer.`
+  if (ask === 'elsewhere')
+    return `Push ${some && `${some} of `}${branch} to ${to} on ${remote}? A plain git push would not send it there.`
+  if (ask === 'protected') return `Push ${some && `${some} `}straight to ${to} on ${remote}?`
+  return `Push ${some || branch} to ${to} on ${remote}?`
+}
 
 /**
  * What the buttons do. Each is one request from the page (a list past `MOST_PATHS` files: a few, in a row);
@@ -71,7 +91,7 @@ type CommitBody = { message: string; amend: string | null; signoff: boolean; hoo
  * discard could not keep, a commit under an agent's work - and is asked here, then sent again with the yes. A question
  * about what goes out or cannot be taken back starts on its no.
  */
-export function useActions(projectId: string, reload: () => void, ask: Ask) {
+export function useActions(projectId: string, git: GitState | null | undefined, reload: () => void, ask: Ask) {
   // (how many requests are on their way: a push sent after a commit or a pull is sent before the first one's end)
   const [working, setWorking] = useState(0)
   const [said, setSaid] = useState<string | null>(null)
@@ -137,9 +157,9 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
           )
       },
     )
-  const commit = (body: CommitBody, done: () => void) =>
+  const commit = (body: CommitBody, done: (made: string) => void) =>
     send<GitCommitted>('commit', body, answer => {
-      if (answer.commit) done()
+      if (answer.commit) done(answer.commit)
       else if (answer.busy)
         ask(
           `${answer.busy}. A commit now may take half-done files. Commit anyway?`,
@@ -149,58 +169,48 @@ export function useActions(projectId: string, reload: () => void, ask: Ask) {
           true,
         )
     })
-  // A push asks once more for a branch that leaves the machine for the first time, and for main.
-  // (each yes is sent with the place it was asked about: it opens no other)
-  const sync = (
-    path: 'fetch' | 'pull' | 'push' | 'track',
-    body: Record<string, boolean | string | null | undefined> = {},
-  ) =>
+  const sync = (path: 'fetch' | 'pull' | 'track', body: { rebase?: boolean } = {}) =>
     send<GitSynced>(path, body, answer => {
-      const yes = (to: string) => () =>
-        sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
-      if (answer.ask === 'publish' && answer.there)
-        ask(
-          `${answer.branch} does not follow ${answer.there}, though that is there. Follow it first? Push then goes to it.`,
-          `Follow ${answer.there}`,
-          () => sync('track'),
-          'Not now',
-        )
-      else if (answer.ask === 'publish')
-        ask(
-          `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this computer.`,
-          'Publish',
-          yes('publish'),
-          'Not now',
-          true,
-        )
-      else if (answer.ask === 'elsewhere')
-        ask(
-          `Push ${answer.branch} to ${answer.to} on ${answer.remote}? A plain git push would not send it there.`,
-          'Push there',
-          yes('elsewhere'),
-          'Not now',
-          true,
-        )
-      else if (answer.ask === 'protected')
-        ask(
-          `Push straight to ${answer.to} on ${answer.remote}?`,
-          `Push to ${answer.to}`,
-          yes('protected'),
-          'Not now',
-          true,
-        )
       // (a look: what is new shows by itself, in the counts)
-      else if (path === 'fetch') setNote('Read again, as it is there now.')
-      else {
-        untick(projectId)
-        setNote(answer.said || 'Done.')
-      }
+      if (path === 'fetch') return setNote('Read again, as it is there now.')
+      untick(projectId)
+      setNote(answer.said || 'Done.')
     })
+  // A push is of the branch and the commit the page showed, and each yes of what its question named: where one of them
+  // is another by now the server sends nothing (`moved`), and it is asked anew, from the first question on.
+  const push = (body: PushBody): void =>
+    doing(
+      () => api.post<GitSynced>(`/projects/${projectId}/git/push`, body).catch(moved),
+      answer => {
+        if (!answer.ask) {
+          untick(projectId)
+          return setNote(answer.said || 'Done.')
+        }
+        if (answer.ask === 'publish' && answer.there)
+          return ask(
+            `${answer.branch} does not follow ${answer.there}, though that is there. Follow it first? Push then goes to it.`,
+            `Follow ${answer.there}`,
+            () => sync('track'),
+            'Not now',
+          )
+        const { branch, remote, to, head } = answer
+        const yes = answer.ask === 'moved' ? {} : { [answer.ask]: true }
+        ask(
+          [answer.said, pushQuestion(answer)].filter(Boolean).join(' '),
+          { publish: 'Publish', elsewhere: 'Push there', protected: `Push to ${to}`, moved: 'Push' }[answer.ask],
+          () => push({ ...(answer.said ? {} : body), ...yes, branch, remote, to, head }),
+          'Not now',
+          true,
+        )
+      },
+    )
   return {
     working: working > 0,
     said,
     note,
     sync,
+    /** Sends the branch as the page shows it - or at `head`, the commit just made. */
+    push: (head = git?.head) => push({ branch: git?.branch, head }),
     stage,
     discard,
     commit,

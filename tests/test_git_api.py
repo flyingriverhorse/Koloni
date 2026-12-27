@@ -588,34 +588,52 @@ def origin(repo, tmp_path):
     return bare
 
 
+def pushed(client, at, shown, status=200, **more):
+    """A push from the page, which showed `shown` (its read of git: the branch and its last
+    commit) or was asked about it (an answer of `ask`); what the server says."""
+    named = {key: shown[key] for key in ("branch", "remote", "to", "head") if key in shown}
+    if "upstream" in shown:  # (a read of git: what it calls the remote is for the page's words)
+        named.pop("remote")
+    answer = client.post(f"{at}/push", json={**named, **more})
+    assert answer.status_code == status, answer.text
+    return answer.json() if status == 200 else answer.json()["detail"]
+
+
+def commit(repo, name: str) -> str:
+    (repo / name).write_bytes(name.encode())
+    run(repo, "add", name)
+    run(repo, "commit", "-q", "-m", name)
+    return run(repo, "rev-parse", "HEAD")
+
+
 def test_a_push_is_asked_about_once_more_to_main_and_for_a_branch_not_on_the_remote(
     page, repo, origin
 ):
     client, at = page
-    (repo / "a.txt").write_bytes(b"x\n")
-    run(repo, "commit", "-q", "-am", "mine")
-    mine = run(repo, "rev-parse", "HEAD")
-    where = {"branch": "main", "remote": "origin", "to": "main"}
-    asked = client.post(f"{at}/push", json={}).json()
+    mine = commit(repo, "mine.txt")
+    where = {"branch": "main", "remote": "origin", "to": "main", "head": mine, "count": 1}
+    asked = pushed(client, at, state(client, at))
     assert asked == {"said": None, "ask": "protected", "there": None, **where}
     assert run(origin, "rev-parse", "main") != mine  # (nothing was sent)
     # a yes without the place it was asked about, or with another place, is no yes
-    for body in ({"protected": True}, {"protected": True, **where, "to": "develop"}):
-        assert client.post(f"{at}/push", json=body).json()["ask"] == "protected"
+    again = {**asked, "said": git.WAS_MOVED}
+    assert pushed(client, at, state(client, at), 409, protected=True) == again
+    assert pushed(client, at, asked, 409, protected=True, to="develop") == again
     assert run(origin, "rev-parse", "main") != mine
-    done = client.post(f"{at}/push", json={"protected": True, **where}).json()
+    done = pushed(client, at, asked, protected=True)
     assert done["ask"] is None and run(origin, "rev-parse", "main") == mine
+    assert (state(client, at)["ahead"], state(client, at)["upstream"]) == (0, "origin/main")
     run(repo, "switch", "-q", "-c", "feat/halve")
-    where = {"branch": "feat/halve", "remote": "origin", "to": "feat/halve"}
-    asked = client.post(f"{at}/push", json={}).json()
-    assert asked == {"said": None, "ask": "publish", "there": None, **where}
+    where = {"branch": "feat/halve", "remote": "origin", "to": "feat/halve", "head": mine}
+    asked = pushed(client, at, state(client, at))
+    assert asked == {"said": None, "ask": "publish", "there": None, "count": 0, **where}
     assert "feat/halve" not in run(origin, "branch", "--list")
-    done = client.post(f"{at}/push", json={"publish": True, **where}).json()
+    done = pushed(client, at, asked, publish=True)
     assert done["ask"] is None and run(origin, "rev-parse", "feat/halve") == mine
     assert state(client, at)["upstream"] == "origin/feat/halve"
     run(repo, "branch", "--unset-upstream")  # (there already, only not tracked: said so)
-    asked = client.post(f"{at}/push", json={}).json()
-    assert asked == {"said": None, "ask": "publish", "there": "origin/feat/halve", **where}
+    asked = pushed(client, at, state(client, at))
+    assert asked["ask"] == "publish" and asked["there"] == "origin/feat/halve"
     assert client.post(f"{at}/track", headers={"Origin": "http://evil.example"}).status_code == 403
     assert client.post(f"{at}/track").status_code == 200
     assert state(client, at)["upstream"] == "origin/feat/halve"
@@ -627,15 +645,89 @@ def test_a_push_to_a_branch_of_another_name_is_asked_about(page, repo, origin):
     run(repo, "push", "-q", "origin", "main:develop")
     run(repo, "fetch", "-q", "origin")
     run(repo, "switch", "-q", "-c", "feature", "--track", "origin/develop")
-    (repo / "a.txt").write_bytes(b"x\n")
-    run(repo, "commit", "-q", "-am", "mine")
-    where = {"branch": "feature", "remote": "origin", "to": "develop"}
-    asked = client.post(f"{at}/push", json={}).json()
-    assert asked == {"said": None, "ask": "elsewhere", "there": None, **where}
-    assert run(origin, "rev-parse", "develop") != run(repo, "rev-parse", "HEAD")
-    done = client.post(f"{at}/push", json={"elsewhere": True, **where}).json()
-    assert done["ask"] is None
-    assert run(origin, "rev-parse", "develop") == run(repo, "rev-parse", "HEAD")
+    mine = commit(repo, "mine.txt")
+    asked = pushed(client, at, state(client, at))
+    assert (asked["ask"], asked["branch"], asked["to"]) == ("elsewhere", "feature", "develop")
+    assert run(origin, "rev-parse", "develop") != mine
+    assert pushed(client, at, asked, elsewhere=True)["ask"] is None
+    assert run(origin, "rev-parse", "develop") == mine
+
+
+def test_a_yes_sends_the_commit_it_was_asked_about_not_one_that_came_since(page, repo, origin):
+    client, at = page
+    was = run(origin, "rev-parse", "main")
+    commit(repo, "one.txt")
+    asked = pushed(client, at, state(client, at))
+    newer = commit(repo, "two.txt")  # (from a terminal, the question open)
+    again = pushed(client, at, asked, 409, protected=True)
+    assert run(origin, "rev-parse", "main") == was
+    assert (again["said"], again["ask"]) == (git.WAS_MOVED, "protected")
+    assert (again["head"], again["count"]) == (newer, 2)
+    assert pushed(client, at, again, protected=True)["ask"] is None
+    assert run(origin, "rev-parse", "main") == newer
+    # the same of a branch's first push
+    run(repo, "switch", "-q", "-c", "feat")
+    asked = pushed(client, at, state(client, at))
+    newer = commit(repo, "three.txt")
+    again = pushed(client, at, asked, 409, publish=True)
+    assert run(origin, "branch", "--list", "feat") == ""
+    assert (again["ask"], again["head"], again["count"]) == ("publish", newer, 1)
+    # ...and of a push that asks nothing: the page showed another commit than the last
+    assert pushed(client, at, again, publish=True)["ask"] is None
+    commit(repo, "four.txt")
+    shown, newest = state(client, at), commit(repo, "five.txt")
+    again = pushed(client, at, shown, 409)
+    assert run(origin, "rev-parse", "feat") == newer
+    assert (again["ask"], again["head"], again["count"]) == ("moved", newest, 2)
+    assert pushed(client, at, again)["ask"] is None
+    assert run(origin, "rev-parse", "feat") == newest and state(client, at)["ahead"] == 0
+
+
+def test_a_yes_is_of_the_branch_and_the_place_it_was_asked_about(page, repo, origin, tmp_path):
+    client, at = page
+    was = run(origin, "rev-parse", "main")
+    commit(repo, "one.txt")
+    asked = pushed(client, at, state(client, at))
+    fork = tmp_path / "fork.git"
+    run(tmp_path, "init", "-q", "--bare", "-b", "main", str(fork))
+    run(repo, "remote", "add", "fork", str(fork))
+    run(repo, "config", "branch.main.pushRemote", "fork")
+    again = pushed(client, at, asked, 409, protected=True)
+    # (nothing is known here of what the fork holds: no number is made up)
+    assert (again["ask"], again["remote"], again["count"]) == ("elsewhere", "fork", None)
+    run(repo, "config", "--unset", "branch.main.pushRemote")
+    # another branch, at the very same commit
+    run(repo, "switch", "-q", "-c", "side")
+    again = pushed(client, at, asked, 409, protected=True)
+    assert (again["ask"], again["branch"]) == ("publish", "side")
+    assert (run(origin, "rev-parse", "main"), run(fork, "branch")) == (was, "")
+    # a request that does not say what it is of sends nothing
+    assert client.post(f"{at}/push", json={"publish": True}).status_code == 422
+
+
+def test_what_is_committed_while_a_push_is_being_made_stays_here(page, repo, origin, monkeypatch):
+    """The look and git's own push are two moments: the commit sent is the one looked at - or,
+    where the branch goes there by its name (its first push), it is looked at again."""
+    client, at = page
+    real = git.push
+
+    def late(*args, **more):
+        monkeypatch.setattr(git, "push", real)
+        commit(repo, f"late {run(repo, 'branch', '--show-current')}.txt")
+        return real(*args, **more)
+
+    one = commit(repo, "one.txt")
+    asked = pushed(client, at, state(client, at))
+    monkeypatch.setattr(git, "push", late)
+    assert pushed(client, at, asked, protected=True)["ask"] is None
+    assert run(origin, "rev-parse", "main") == one
+    assert state(client, at)["ahead"] == 1
+    run(repo, "switch", "-q", "-c", "feat")
+    asked = pushed(client, at, state(client, at))
+    monkeypatch.setattr(git, "push", late)
+    again = pushed(client, at, asked, 409, publish=True)
+    assert (again["ask"], again["head"]) == ("publish", run(repo, "rev-parse", "HEAD"))
+    assert run(origin, "branch", "--list", "feat") == ""
 
 
 def test_a_fetch_and_a_pull_and_no_pull_under_an_agent_s_work(

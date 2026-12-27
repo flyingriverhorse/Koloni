@@ -161,8 +161,10 @@ class GitPullIn(BaseModel):
 class GitPushIn(BaseModel):
     """Push. `publish`, `protected`, `elsewhere`: the user was asked (`GitSyncOut.ask`) and said
     yes - to the push of `branch` to `to` on `remote`, as the question named them: a yes to one
-    place opens no other."""
+    place opens no other. `head`: the commit the user was shown as that branch's last, by the page
+    or by the question - always said: no other one is sent."""
 
+    head: str = Field(pattern=r"^[0-9a-f]{40,64}$")
     publish: bool = False
     protected: bool = False
     elsewhere: bool = False
@@ -176,14 +178,20 @@ class GitSyncOut(BaseModel):
     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-    `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
-    there already ("origin/main"), only not tracked."""
+    `remote`, `to`: what a push is of and where it goes; `head`, `count`: its last commit, and how
+    many it sends as this repository knows the remote (None: not known); `there`, of a "publish":
+    the branch is there already ("origin/main"), only not tracked.
+    The same is the `detail` of a push's 409: another commit, branch or place than the request
+    named. Nothing was sent, `said` says so, and it is asked anew - as "moved" where there is
+    nothing else to ask."""
 
     said: str | None
-    ask: Literal["publish", "elsewhere", "protected"] | None = None
+    ask: Literal["publish", "elsewhere", "protected", "moved"] | None = None
     branch: str | None = None
     remote: str | None = None
     to: str | None = None
+    head: str | None = None
+    count: int | None = None
     there: str | None = None
 
 

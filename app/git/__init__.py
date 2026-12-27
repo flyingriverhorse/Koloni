@@ -68,6 +68,10 @@ class Unfinished(Refused):
     """...a merge git began and left open: conflicts to settle, then a commit (`pull`)."""
 
 
+class Moved(Refused):
+    """...for a push of another commit than the one the user was shown (`push`)."""
+
+
 class NotCommitted(Refused):
     """...for changes a worktree holds that are not committed (`merge_in`)."""
 
@@ -967,6 +971,8 @@ from app.git.sync import (  # noqa: E402, F401
     ON_GITHUB,
     PROTECTED,
     SYNC_SECONDS,
+    WAS_MOVED,
+    _at,
     _default,
     _goes,
     _head_branch,
@@ -979,6 +985,7 @@ from app.git.sync import (  # noqa: E402, F401
     _ways,
     fetch,
     give_up_merge,
+    outgoing,
     pull,
     push,
     target,

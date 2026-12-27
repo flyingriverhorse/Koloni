@@ -55,7 +55,7 @@ function remoteRows({ git, actions }: Repo): Row[] {
       say: `Sends your commits to ${home(git)}. Nothing is forced; a branch that is not there yet, and main, are asked about first.`,
       form: 'git push',
       why: git.branch ? (git.remotes ? undefined : NO_REMOTE) : 'You are on no branch.',
-      act: () => actions.sync('push'),
+      act: () => actions.push(),
     },
     ...(git.branch && !git.upstream && git.there
       ? [

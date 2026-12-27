@@ -156,7 +156,7 @@ function PushBeside({ repo: { git, actions }, main }: { repo: Repo; main: Main }
       why={beside.why}
       working={actions.working}
       title="git push: what is committed already; your ticks stay"
-      onClick={() => actions.sync('push')}
+      onClick={() => actions.push()}
     />
   )
 }

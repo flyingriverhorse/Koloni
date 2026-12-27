@@ -44,11 +44,11 @@ export function useDraft(projectId: string, git: GitState | null | undefined, ac
     useScm.setState(s => ({ drafts: { ...s.drafts, [projectId]: { ...NONE, ...s.drafts[projectId], ...part } } }))
   const { message, signoff, noHooks } = words
   const commit = ({ amend = false, push = false } = {}) =>
-    actions.commit({ message, amend: amend ? kept.amend : null, signoff, hooks: !noHooks }, () => {
+    actions.commit({ message, amend: amend ? kept.amend : null, signoff, hooks: !noHooks }, made => {
       // (only the message committed: one written since - the commit on its way - is not this commit's to empty)
       if (useScm.getState().drafts[projectId]?.message === message) put({ message: '' })
       untick(projectId)
-      if (push) actions.sync('push')
+      if (push) actions.push(made)
     })
   return { words, put, commit, changeLast: (amend: string | null) => put({ amend }) }
 }
@@ -63,7 +63,7 @@ export function press(main: Main, actions: Actions, draft: Draft) {
   if (isCommit(main)) draft.commit({ amend: main.act === 'amend' })
   else if (main.act === 'rebase') actions.sync('pull', { rebase: true })
   else if (main.act === 'pull' || main.act === 'track') actions.sync(main.act)
-  else actions.sync('push')
+  else actions.push()
 }
 
 /** Why a plain pull cannot be made now. */

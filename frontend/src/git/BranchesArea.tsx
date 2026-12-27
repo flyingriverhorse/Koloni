@@ -228,7 +228,7 @@ function YourBranch({ repo: { git, actions } }: { repo: Repo }) {
               className="btn btn-small scm-main"
               working={actions.working}
               title="git push: the branch goes there for the first time - asked first"
-              onClick={() => actions.sync('push')}
+              onClick={() => actions.push()}
             >
               Publish this branch
             </Act>

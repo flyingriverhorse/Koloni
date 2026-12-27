@@ -62,8 +62,8 @@ function Places({ projectId }: { projectId: string }) {
   const page = useScm(s => s.page)
   const { read, stamp, reload } = useGitState(projectId)
   const confirm = useConfirm()
-  const actions = useActions(projectId, reload, confirm.ask)
   const git = read && 'git' in read ? read.git : undefined
+  const actions = useActions(projectId, git, reload, confirm.ask)
   const draft = useDraft(projectId, git, actions)
   const stashes = useStashes(projectId, !!git && git.stashes !== 0, stamp)
   const remotes = useRemotes(projectId, git)

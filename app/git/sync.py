@@ -24,6 +24,8 @@ NO_UPSTREAM = "the branch is on no remote yet: publish it first"
 # The same with the remote's branch of its name there (`there`): pushed once without -u, say.
 NOT_TRACKED = "the branch tracks no branch, though {there} is there: track that one first"
 NOTHING_TO_TRACK = "the branch tracks one already, or no remote has a branch of its name"
+# A push the user pressed, or said yes to, that is of something else by now (`outgoing`).
+WAS_MOVED = "Something changed since this was shown, and nothing was sent."
 SYNC_SECONDS = 120.0
 # The names a push never goes to without the user being asked once more, beside the remote's own
 # default branch.
@@ -128,6 +130,36 @@ def target(project: Path) -> dict:
         "protected": to.casefold() in core.PROTECTED or to == core._default(project, git, remote),
         "elsewhere": apart or to != branch,
     }
+
+
+def _at(project: Path, git: str, branch: str) -> str:
+    """The commit a branch is at. Refused where it has none yet."""
+    ref = f"refs/heads/{branch}^{{commit}}"
+    code, out, _said = core._in(project, git, "rev-parse", "-q", "--verify", ref)
+    if code != 0:
+        raise core.Refused(core.NO_COMMIT)
+    return out.decode("ascii", "replace").strip()
+
+
+def outgoing(project: Path) -> tuple[dict, str, int | None]:
+    """A push as it stands now: its `target`, the commit that would be the branch's there, and how
+    many commits that sends - as this repository knows the remote (nothing is fetched): the ones
+    its branch there has not or, where that one is not known, none of its branches has. None where
+    nothing of that remote is known here."""
+    to = core.target(project)
+    git, _folder = core.repository(project)
+    sha = core._at(project, git, to["branch"])
+    refs = f"refs/remotes/{to['remote']}/"
+    code, known, _said = core._in(project, git, "for-each-ref", "--format=%(refname)", refs)
+    names = known.decode("utf-8", "replace").splitlines() if code == 0 else []
+    if not names:
+        return to, sha, None
+    there = f"{refs}{to['to']}"
+    has = [there] if there in names else [f"--remotes={to['remote']}"]
+    code, out, _said = core._in(
+        project, git, *core.NO_GRAPH, "rev-list", "--count", sha, "--not", *has, "--"
+    )
+    return to, sha, int(out) if code == 0 else None
 
 
 def _goes(of: str, pushes: str) -> tuple[str, bool]:
@@ -294,17 +326,25 @@ def give_up_merge(project: Path) -> str:
     return core._text(out, said)
 
 
-def push(project: Path, publish: bool = False) -> str:
+def push(project: Path, publish: bool = False, *, shown: tuple[dict, str] | None = None) -> str:
     """Push the branch HEAD is on to where `target` says, nothing forced, no tag along: what git
     said. A branch that is on no remote yet goes up only with `publish` (and follows it from
     then on); without, Refused (`NO_UPSTREAM`, `NOT_TRACKED`). Whether a push to a `protected`
     branch, or one that goes `elsewhere`, is asked about once more is the caller's (the route
-    asks)."""
-    to = core.target(project)
+    asks). `shown`: the target and the commit the user was shown (`outgoing`) - that commit is sent
+    there, whatever the branch or the settings say by now. A publish names the branch to git, so
+    that it follows the one there from then on: it is looked at right before, and `Moved` where it
+    is at another commit. What is committed in the moment between that look and git's own goes
+    along."""
+    to, sha = shown or (core.target(project), "")
     if to["publish"] and not publish:
         there = core.there(project)
         raise core.Refused(core.NOT_TRACKED.format(there=there) if there else core.NO_UPSTREAM)
     git, _folder = core.repository(project)
-    spec = f"refs/heads/{to['branch']}:refs/heads/{to['to']}"
-    follow = ["--set-upstream"] if to["publish"] else []
+    source, follow = sha or f"refs/heads/{to['branch']}", []
+    if to["publish"]:
+        source, follow = f"refs/heads/{to['branch']}", ["--set-upstream"]
+        if sha and core._at(project, git, to["branch"]) != sha:
+            raise core.Moved(core.WAS_MOVED)
+    spec = f"{source}:refs/heads/{to['to']}"
     return core._ran(project, git, "push", "push", *follow, "--", to["remote"], spec)

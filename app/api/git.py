@@ -308,17 +308,37 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     """A push of the branch to its upstream is the click's own word. Three things are asked
     once more: a branch that is on no remote yet (it leaves the machine for the first time), a
     push that goes elsewhere than a plain `git push` would (a branch of another name, a remote
-    set for pushes), and one to main, master or the remote's default branch. A yes holds for
-    the place it was asked about: where the target is another by now, it is asked again."""
+    set for pushes), and one to main, master or the remote's default branch. The click holds for
+    the commit and the branch the page showed, and a yes for the place it was asked about too:
+    where one of them is another by now nothing is sent, and it is asked anew (409: `GitSyncOut`).
+    """
     root = Path(_project(session, project_id).root_path)
-    to = await _done(git.target, root)
+    to, head, count = await _done(git.outgoing, root)
     where = {"branch": to["branch"], "remote": to["remote"], "to": to["to"]}
+    now = {**where, "head": head, "count": count}
+    needs = [ask for ask in ("publish", "elsewhere", "protected") if to[ask]]
+
+    async def question(ask: str) -> dict:
+        there = await _done(git.there, root) if ask == "publish" else ""
+        return {"said": None, "ask": ask, "there": there or None, **now}
+
+    said_yes = body.publish or body.elsewhere or body.protected or body.remote or body.to
     same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
-    for ask in ("publish", "elsewhere", "protected"):
-        if to[ask] and not (getattr(body, ask) and same):
-            there = await _done(git.there, root) if ask == "publish" else ""
-            return {"said": None, "ask": ask, "there": there or None, **where}
-    return {"said": await _done(git.push, root, body.publish), **where}
+    if (body.head, body.branch) != (head, to["branch"]) or (said_yes and not same):
+        again = await question(needs[0] if needs else "moved")
+        raise HTTPException(409, {**again, "said": git.WAS_MOVED})
+    for ask in needs:
+        if not getattr(body, ask):
+            return await question(ask)
+    try:
+        return {
+            "said": await asyncio.to_thread(git.push, root, body.publish, shown=(to, head)),
+            **now,
+        }
+    except git.Moved:  # (since the look above: looked at again, and asked)
+        return await git_push(project_id, body, session)
+    except git.Refused as refused:
+        raise HTTPException(422, str(refused)) from None
 
 
 @router.post("/track", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
