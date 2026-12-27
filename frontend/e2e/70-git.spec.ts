@@ -275,7 +275,7 @@ test('the project’s git in the top bar, its branch picker, where the work is o
   await expect(map).toHaveCount(0)
   await expect(page.locator('body')).not.toBeFocused()
   const looked = page.getByRole('region', { name: 'Workspace' })
-  await expect(looked).toContainText('spike · read only')
+  await expect(looked).toContainText('spike, read only')
   await looked.getByRole('treeitem', { name: 'spike.txt' }).click()
   await expect(looked.locator('.diff-text').first()).toHaveText('spike')
   await looked.getByRole('button', { name: 'Back to the project' }).click()

@@ -1,7 +1,7 @@
 """Routes for projects: the folders KOLONİ works in. Opening, deleting and every setting
 of a project is the user's, from the app's own page; reading is open, except that listing a
 GitHub repository's issues reads GitHub as the user and is the app's own page's alone. Also a
-project's git state, Files window, Changes, shared folder, project map and its `.koloni/`
+project's git state, Workspace, Changes, shared folder, project map and its `.koloni/`
 settings."""
 
 import asyncio
@@ -498,7 +498,7 @@ async def switch_branch(
     return _git_out(session, project, seen, unsaved)
 
 
-# The Files window: the project's tree one level at a time, and a file read only.
+# The Workspace: the project's tree one level at a time, and a file read only.
 # `ref`, a branch's full name from the git map, reads that branch from git instead -
 # without switching to it - and Changes is what it changed since it left the project's branch.
 @router.get(
@@ -509,7 +509,7 @@ async def switch_branch(
 def project_files_of(
     project_id: str, path: str = "", ref: str | None = None, session: Session = Depends(get_session)
 ):
-    """One level of the project's tree for the Files window; with `ref`, a branch's full name
+    """One level of the project's tree for the Workspace; with `ref`, a branch's full name
     from the git map, that branch is read from git instead - without switching to it."""
     root = _root(session, project_id)
     return (

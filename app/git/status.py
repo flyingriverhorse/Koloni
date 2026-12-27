@@ -453,7 +453,7 @@ def _tree(said: str) -> list[tuple[str, str, str, str, str]]:
 
 
 def folder_at(project: Path, ref: str, rel: str) -> list[dict] | None:
-    """One folder of a branch ("" its top), as the Files window lists one: each entry's name,
+    """One folder of a branch ("" its top), as the Workspace lists one: each entry's name,
     kind ("dir", "file") and size - a link or a submodule left out, as a link is in the
     project. None where the branch has no such folder. Refused as `_branch`."""
     git, until = core._branch(project, ref)

@@ -1083,7 +1083,7 @@ export interface paths {
         put?: never;
         /**
          * Add Project File
-         * @description "A file of the project…": one of the chat's project, by the Files window's rules -
+         * @description "A file of the project…": one of the chat's project, by the Workspace's rules -
          *     never a secret, a link or a place KOLONİ never opens.
          */
         post: operations["add_project_file_api_conversations__conversation_id__attachments_project_post"];
@@ -3172,7 +3172,7 @@ export interface paths {
         };
         /**
          * Project Files Of
-         * @description One level of the project's tree for the Files window; with `ref`, a branch's full name
+         * @description One level of the project's tree for the Workspace; with `ref`, a branch's full name
          *     from the git map, that branch is read from git instead - without switching to it.
          */
         get: operations["project_files_of_api_projects__project_id__files_get"];

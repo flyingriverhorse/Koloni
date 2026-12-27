@@ -993,9 +993,7 @@ p.hive-empty {
   background: var(--hover);
 }
 
-/* (.view-last-on: the "Last on this file" line, K-devir-4 - drawn as the path line is, under its own name) */
-.view-where,
-.view-last-on {
+.view-where {
   flex: none;
   display: flex;
   align-items: center;
@@ -1004,8 +1002,7 @@ p.hive-empty {
   border-bottom: 1px solid var(--border);
 }
 
-.view-where p,
-.view-last-on p {
+.view-where p {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -1039,11 +1036,6 @@ a.view-run {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
-}
-
-.view-note {
-  font-family: var(--sans);
-  font-size: var(--text-note);
 }
 
 .view-body {

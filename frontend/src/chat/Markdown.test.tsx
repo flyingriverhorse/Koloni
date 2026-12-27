@@ -120,7 +120,7 @@ test('there is no sixth place: Markdown is rendered by the shared component alon
   const rendering = Object.keys(sources).filter(
     path => !path.endsWith('.test.tsx') && /from 'react-markdown'|<img\b|dangerouslySetInnerHTML/.test(sources[path]),
   )
-  // (and the Files window's picture: a file of the project or the conversation, at the app's own address -
+  // (and the Workspace's picture: a file of the project or the conversation, at the app's own address -
   // slices 39, 42c; and coloured code, a diff's or a file's: highlight.js's own output, which escapes the text - 42a;
   // and a picture the user attached, at the app's own address, typed by its bytes - 85b;
   // and a browser screenshot of the agent's call, at the app's own address, its name KOLONİ's own - 51;

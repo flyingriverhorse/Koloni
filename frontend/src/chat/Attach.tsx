@@ -276,7 +276,7 @@ export function AttachMenu({
   )
 }
 
-/** The project's tree one folder at a time, as the Files window reads it: a file is picked by a click. */
+/** The project's tree one folder at a time, as the Workspace reads it: a file is picked by a click. */
 function ProjectPicker({ id, projectId, onPick }: { id: string; projectId: string; onPick: (path: string) => void }) {
   const [folder, setFolder] = useState('')
   const [entries, setEntries] = useState<ProjectEntry[] | string | null>(null)
