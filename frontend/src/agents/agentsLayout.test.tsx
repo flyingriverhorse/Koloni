@@ -245,6 +245,29 @@ test('categories: renamed and recoloured, put in order, a new one added; KOLONİ
   expect(await screen.findByRole('alert')).toHaveTextContent('Ops holds 1 role: move them to another category first')
 })
 
+test('a category deleted from the keyboard gives the focus to the one before it, else to New role; one not deleted keeps it', async () => {
+  const h = actions()
+  const own: Category = { key: 'k1', name: 'Research', colour: 'rose' }
+  const page = show([lead, coder], { categoryActions: h, categories: [...categories, own] })
+  const button = (name: string) => within(hive()).getByRole('button', { name })
+  const remove = async () => {
+    await userEvent.click(button('Research: more'))
+    button('Delete').focus()
+    await userEvent.keyboard('{Enter}')
+  }
+  h.deleteCategory.mockRejectedValueOnce(new Error('Research holds 1 role'))
+  await remove()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Research holds 1 role')
+  expect(button('Research: more')).toHaveFocus()
+  h.deleteCategory.mockImplementation(async () => page.categories.put(categories))
+  await remove()
+  await waitFor(() => expect(button('Write & keep up')).toHaveFocus())
+  // the first of the list
+  act(() => page.categories.put([own, ...categories]))
+  await remove()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'New role' })).toHaveFocus())
+})
+
 test('a role dropped on a category’s frame is put in it, and that is said; a kind no category has takes none', async () => {
   const { onPatch } = show([lead, coder, tester, mine], { categories })
   fireEvent.drop(frame('Ship it'), { dataTransfer: { getData: () => 'library c' } })
