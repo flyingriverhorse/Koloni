@@ -695,6 +695,7 @@ from app.git.copies import (  # noqa: E402, F401
     ignored,
     listed,
     merge_base_known,
+    real_tops,
     reopen_worktree,
     tracked,
     within,

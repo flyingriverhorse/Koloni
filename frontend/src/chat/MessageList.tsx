@@ -65,7 +65,7 @@ import { answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine } from './AskCard'
 import { asksSecret } from './toolSummary'
 import type { Waiting } from './waiting'
-import { type Group, type Piece, splitTurn } from './splitTurn'
+import { answersOf, type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
 import { CompareView } from './CompareView'
@@ -616,8 +616,8 @@ const OPENERS = new Set<Message['role']>(['user', 'trigger'])
  * A Lead's words as the turn's answer (`msg-answer`): once the turn is over - while it runs, each step's words could be
  * its answer until the next step writes.
  */
-const answerLook = (message: Message, answer: Message | undefined, run: Run | undefined) =>
-  message === answer && run && TERMINAL.has(run.status) ? ' msg-answer' : ''
+const answerLook = (message: Message, answer: Message[] | undefined, run: Run | undefined) =>
+  answer?.includes(message) && run && TERMINAL.has(run.status) ? ' msg-answer' : ''
 
 /** Its words: while the turn runs without the label of a line to say, which the server takes off at the turn's end. */
 const answerText = (message: Message, run: Run | undefined) =>
@@ -959,9 +959,10 @@ export function MessageList({
   }
   const rowsOf = (calls: ToolCall[]) =>
     calls.flatMap(callPiece).map(piece => <Fragment key={piece.key}>{piece.node}</Fragment>)
-  // Each turn's answer: its last message of the Lead's with words. It opens with its point, and its foot copies and reads it.
-  const answerOf = new Map(
-    ordered.filter(m => m.role === 'assistant' && m.content && !waitsForRest(m, ordered)).map(m => [m.run_id, m]),
+  // Each turn's answer, in its parts. It opens with its point, and its foot copies and reads it.
+  const answerOf = answersOf(
+    ordered.filter(m => m.role !== 'assistant' || !waitsForRest(m, ordered)),
+    callsOf,
   )
   const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
   // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
@@ -970,8 +971,8 @@ export function MessageList({
    * A finished turn's groups (0.1.5): its steps before its answer folded into one line once there are two, what of them
    * stays in sight after it in its order (a group split in two keeps its key: kept, it stays mounted), the answer on.
    */
-  const turnBody = (run: Run, answer: Message | undefined, inside: Group[]): ReactNode[] => {
-    const split = answer && TERMINAL.has(run.status) ? splitTurn(inside, answer.id) : null
+  const turnBody = (run: Run, answer: Message[] | undefined, inside: Group[]): ReactNode[] => {
+    const split = answer && TERMINAL.has(run.status) ? splitTurn(inside, answer[0].id) : null
     if (!split?.fold) return inside.map(drawGroup)
     const spent = run.started_at && run.ended_at ? took(Date.parse(run.ended_at) - Date.parse(run.started_at)) : null
     // shortcut: a row opened by hand comes back closed inside the fold (its open is its own); keep it if that is missed.
@@ -1001,7 +1002,8 @@ export function MessageList({
     const run = runs.get(runId)
     if (!run) return inside.map(drawGroup)
     const lead = state.agents.find(a => a.run_id === runId && a.depth === 0)
-    const answer = answerOf.get(runId)
+    const parts = answerOf.get(runId)
+    const answer = parts && { ...parts.at(-1)!, content: parts.map(one => one.content).join('\n\n') }
     const summary =
       run.started_at && TERMINAL.has(run.status) && !run.compare_id ? (
         <TurnSummary
@@ -1029,7 +1031,7 @@ export function MessageList({
         goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
         wordsEnd={endsInWords(inside, answer)}
       >
-        {turnBody(run, answer, inside)}
+        {turnBody(run, parts, inside)}
         {queued}
       </TurnCard>,
     ]

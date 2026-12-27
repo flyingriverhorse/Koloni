@@ -67,6 +67,7 @@ from app.workspace import (
     stands_over_later_turns,
     unified_diff,
 )
+from app.workspace.changes import made_by
 from app.workspace.project_view import hooks_folder
 
 # Why a file both sides changed is asked about as a whole, not merged line by line.
@@ -376,7 +377,7 @@ def kept_on_record(
     changes = (
         session.scalars(
             select(FileChange)
-            .where(FileChange.agent_id.in_(line), FileChange.status == "in_copy")
+            .where(*made_by(line), FileChange.status == "in_copy")
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
         if line
@@ -584,7 +585,7 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     recorded = list(
         session.scalars(
             select(FileChange.path).where(
-                FileChange.agent_id.in_(_line_on_record(session, agent_id)),
+                *made_by(_line_on_record(session, agent_id)),
                 FileChange.status == "in_copy",
             )
         )
@@ -658,8 +659,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)
 
-        def keep(name: str) -> bool:
-            held = copies.place(runtime_root, name)
+        def keep(name: str, under: list[Path]) -> bool:
+            held = copies.place(runtime_root, name, under)
             first = name.split("-")[0]
             line = _line_on_record(session, _last_in(session, held / copies.TREE) or first)
             if not line:
@@ -676,7 +677,9 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             record = _kept_branch(session, line[0], held)
             try:
                 copy = _as_branch(
-                    copies.kept(Path(project.root_path), runtime_root, name, tree, recorded, part),
+                    copies.kept(
+                        Path(project.root_path), runtime_root, name, tree, recorded, part, under
+                    ),
                     record,
                 )
                 # Looked at once: whether it holds anything, and what its card shows - but a
@@ -724,8 +727,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         # agent worked on a branch of: git keeps them, locked (`git.LOCK_REASON`).
         # shortcut: a crash between `git worktree add` and its agent's record leaves that one
         # record; look in every project in git if one is ever seen to stay.
-        # (Worked out once: it looks at the disk for every project known.)
-        under = copies.folders(runtime_root)
+        # (Worked out once, anew since the sweep: it looks at the disk for every project known.)
+        tops = git.real_tops(copies.folders(runtime_root))
         for root in set(
             session.scalars(
                 select(Project.root_path)
@@ -736,7 +739,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             )
         ):
             with contextlib.suppress(git.Refused, OSError):
-                git.forget_worktrees(Path(root), under, runtime_root / "no-hooks")
+                git.forget_worktrees(Path(root), tops, runtime_root / "no-hooks")
         for change in session.scalars(
             select(FileChange).where(
                 FileChange.status == "in_copy", FileChange.agent_id.not_in(kept)
@@ -1194,7 +1197,7 @@ def _branch_sides(session, merge: Merge, path: str, until) -> tuple[str | None, 
     rows = session.scalars(
         select(FileChange)
         .where(
-            FileChange.agent_id.in_(_line_on_record(session, merge.agent_id)),
+            *made_by(_line_on_record(session, merge.agent_id)),
             FileChange.path == path,
             FileChange.status == "merged",
             FileChange.decided_at >= merge.decided_at,

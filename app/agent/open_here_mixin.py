@@ -1,5 +1,5 @@
 """What the user's own words in a chat name (`OpenHereMixin`): a role that is off, open there until
-the Orchestrator closes it again (close_role), and what they typed, for a model they chose."""
+the Orchestrator closes it again (close_role)."""
 
 import json
 from datetime import datetime
@@ -85,17 +85,6 @@ class OpenHereMixin:
                 if (shut := off[name]) is None or at > shut:
                     found[name] = max((place, at), found.get(name, (place, at)))
         return found
-
-    @staticmethod
-    def _typed(session, run_id: str) -> str:
-        """The user's own words (`_users_words`) since the message the answer `run_id` goes back to
-        (before an approved plan: the last one), one text. Not older ones: a model named for one
-        job is not theirs for the next."""
-        head = chain_of(session, run_id)[0]
-        at = session.scalar(select(RUN_PLACE).select_from(Run).where(Run.id == head))
-        said = OpenHereMixin._users_words(session, run_id)
-        since = max((place for place, *_rest in said if place <= at), default=at)
-        return "\n".join(told for place, *_when, told in said if place >= since)
 
     @staticmethod
     def _users_words(session, run_id: str) -> list[tuple]:

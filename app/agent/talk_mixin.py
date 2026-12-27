@@ -44,6 +44,7 @@ from app.teams.roles import closed, list_roles, on_record_as, title_of, tools_of
 from app.teams.team import guide, quoted
 from app.todo import backlog, topics
 from app.toolbox import web
+from app.toolbox.arguments import arguments_of
 from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,
     ATTACHMENTS_UNREAD,
@@ -330,13 +331,15 @@ class TalkMixin:
             schemas = [*schemas, RECALL_OUTPUT_SCHEMA]
         schemas += self._serving_offered(ctx, tools)
         # (A turn of plans' candidates: its allow-list alone - `candidates_plans.allowed`.)
-        return candidates_plans.offered(
+        offered = candidates_plans.offered(
             self,
             ctx,
             schemas
             + [mcp_client.schema(server.name, tool) for server, tool in self._mcp(ctx).values()]
             + self._skills_offered(ctx),
         )
+        ctx.arguments.update(arguments_of(offered))
+        return offered
 
     def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
         """The schemas where the user attached files: spawn_agent and message_agent take

@@ -10,7 +10,7 @@ import logging
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
@@ -92,7 +92,7 @@ class CandidatesMixin:
             message_id = session.scalar(
                 select(Message.id)
                 .where(Message.agent_id == child.agent_id, Message.role == "assistant")
-                .order_by(Message.created_at.desc())
+                .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
                 .limit(1)
             )
         copy = self._copies.get(child.agent_id)

@@ -386,7 +386,8 @@ def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_di
     assert "missing required argument: message" in results[2]
     assert "at most 8000 characters" in results[3]
     named = "missing required argument: to - the agent's name goes in to, not in name"
-    assert [one for one in results if one.endswith(named)], results
+    named += '\n[KOLONİ: message_agent has no argument "name"; it has: to, message'  # (K86)
+    assert [one for one in results if named in one], results
     assert [c["kind"] for c in snap["channel_messages"]] == ["task", "report"]
     assert not [m for m in snap["messages"] if m["role"] == "agent"]
 

@@ -294,7 +294,7 @@ def test_a_model_named_alone_is_not_looked_for_at_one_past_its_limit(
 @pytest.mark.parametrize("own", [True, False])
 def test_an_agent_told_which_provider_to_use_goes_to_no_other(codex, wait_run, project_dir, own):
     # (`own`: the provider named is the role's anyway - the opener's word all the same.)
-    picked = named(provider="Codex", **({} if own else {"model": OFF[1]}))
+    picked = named(provider="Codex", user_named="provider", **({} if own else {"model": OFF[1]}))
     client, _codex_id, asked = codex([step(picked), text("done")], off=NAMES)
     paid_api(client, "z")
     other = {"name": "Codex 2", "kind": "codex_cli", "mode": "native", "for_agents": True}
@@ -325,7 +325,7 @@ def test_the_orchestrators_own_pick_goes_on_to_another_provider(codex, wait_run,
 
 
 def test_a_model_the_user_named_is_never_moved_off(codex, wait_run, project_dir):
-    client, _codex_id, asked = codex([step(named(model=OFF[0])), text("done")])
+    client, _codex_id, asked = codex([step(named(model=OFF[0], user_named="model")), text("done")])
     (agent,) = agents(client, wait_run, project_dir, content="Let 6.1 sol'a review this.")
     assert (agent["status"], asked) == ("failed", [OFF[0]])
     assert USERS_WORD.format(what="model") in heard(client)

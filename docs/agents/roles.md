@@ -103,11 +103,14 @@ Computer (on Windows and a Mac), Team, To-do and Memory ([every tool](../tools/b
 **Reset to default** gives a built-in role its own tiles back.
 
 - **A role can do what its tiles say.** But **Run commands** is a wide one: a command can change files even where **Write
-  files** is off. Only Codex starts such a role in its read-only sandbox.
+  files** is off. Only Codex starts such a role in its read-only sandbox. There its commands can write
+  temporary files, in a folder of their own, so the project's tests can run (Codex 0.179.0; one that does not know such
+  a folder writes nothing at all). KOLONİ removes the folder at the end; on Windows what a test left in it may stay in
+  your temp folder.
 - **No tile waits for your yes.** What leaves the ordinary goes to Full auto's judge ([Permission
   levels](../use/permissions.md)).
 - **Writing means a branch.** A role that can write files works on a branch of its own. One that cannot looks at the work
-  where it is.
+  where it is, and the Orchestrator reads "changes no files" beside it when it picks a role.
 - **The Orchestrator** comes with every tile. To have it hand every change on, untick **Write files**, **Edit files**
   and **Diagram pictures**. It is then told not to make the change through a command.
 - **A sub-agent has its own role's tiles**, also those its opener lacks. MCP servers differ: an agent has none its

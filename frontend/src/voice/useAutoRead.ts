@@ -3,6 +3,8 @@ import type { Message, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { planParts } from '../chat/planText'
+import { answersOf } from '../chat/splitTurn'
+import { callsByMessage } from '../chat/toolRuns'
 import { firstTwo, sentences, speakable, WORDS } from './speakable'
 import { loadModels, read, useVoice } from './voice'
 
@@ -64,7 +66,7 @@ export function AutoReader() {
       const content = planTurns.has(message.run_id) ? planParts(said).plain : said
       readWhole(k, { ...message, content }, !autoRead || mode !== 'whole' || stopped)
     }
-    for (const run of conv.runs) readSummary(k, run, answers, !autoRead || mode !== 'summary')
+    for (const run of conv.runs) readSummary(k, run, conv, answers, !autoRead || mode !== 'summary')
   }, [conv, autoRead, mode, stops])
   return null
 }
@@ -84,15 +86,18 @@ function readWhole(k: Known, message: Message, off: boolean) {
 }
 
 /** A turn that is over, once: the short line of its Lead's answer is said - `off`, it is not. */
-function readSummary(k: Known, run: Run, answers: Message[], off: boolean) {
+function readSummary(k: Known, run: Run, conv: ConvState, answers: Message[], off: boolean) {
   if (k.past.has(run.id) || run.status !== 'completed') return
   k.past.add(run.id)
   if (off) return
-  const last = answers.findLast(m => m.run_id === run.id && m.content)
-  if (!last) return
+  // (Its parts, as the chat has them: "I noted that." after the answer is not what is said.)
+  const its = conv.messages.filter(m => m.run_id === run.id && (m.role !== 'assistant' || answers.includes(m)))
+  const parts = answersOf(its, callsByMessage(conv.toolCalls)).get(run.id)
+  const last = parts?.at(-1)
+  if (!parts || !last) return
   // shortcut: the line to say shows in the answer while the turn runs, without its label, and is taken off at the
   // turn's end; upgrade to hiding the line itself if it distracts.
-  const said = last.spoken ?? firstTwo(last.content)
+  const said = last.spoken ?? firstTwo(parts.map(one => one.content).join('\n\n'))
   if (!said) return // (dots alone: it waits for the rest of what the user says)
   if (!last.spoken) useVoice.setState(s => ({ fromStart: { ...s.fromStart, [last.id]: said } }))
   read(last.id, said)
