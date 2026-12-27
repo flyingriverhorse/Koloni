@@ -4,7 +4,7 @@ An expert is a role that knows one topic from its sources, and can be asked abou
 
 1. **Make the expert.** Agents → **New role** → **An expert**. Fill in **Knows** with the topic, and its sources, one a
    line: a docs site's address, files or a folder in the project. Press **Create expert**.
-2. **Let it learn.** On the Memory page, in the part with the sources, the topic's card shows beside **Learn** what
+2. **Let it learn.** On the Memory page, tab **Sources**, the topic's card shows beside **Learn** what
    learning may cost. Set **At most this much a learning (USD)** and **Learn with** (the model that writes the guide) if
    you like, then press **Learn**.
 3. **Check what it learned.** Open the card: **Guide** shows the guide, **Pages** what was read and skipped. Press **Try

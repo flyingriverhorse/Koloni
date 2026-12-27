@@ -37,7 +37,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 | 🎙️ **Say it aloud** | [Talk](docs/use/voice.md) in Turkish or English, with speech models on this computer |
 | 🖥️ **Uses your programs** | On Windows, agents can [see and use the programs open on your computer](docs/tools/computer.md); on a Mac this is experimental |
 | 🔍 **See what happened** | [The canvas](docs/use/chat-and-canvas.md) shows every agent, command and changed file |
-| 📐 **Agree on it first** | [A plan you approve step by step](docs/use/plan-first.md), or a spec and a plan, before the work starts |
+| 📐 **Agree on it first** | [A plan you approve step by step](docs/use/plan-first.md), or a design, before the work starts |
 | 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
 | 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules and preferences, and what agents learned: the next chat starts with it |
 | 📊 **Know what it costs** | [Usage](docs/money/usage.md) shows tokens, plan limits and your budget |
@@ -47,7 +47,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 <table>
 <tr>
 <td width="50%"><img src="docs/images/agent-window.png" alt="The Reviewer's window: its task, its report and the steps it took"><br><sub>What one agent did, step by step</sub></td>
-<td width="50%"><img src="docs/images/source-control.png" alt="Source control: the way of a change from your folder to the remote, the files of the next commit and one file's lines before and after"><br><sub>Your git repository, beside the chat</sub></td>
+<td width="50%"><img src="docs/images/source-control.png" alt="Source control: the way of a change from your folder to the remote, the files of the next commit and one file's lines before and after"><br><sub>Your git repository, from your folder to the remote</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/chats.png" alt="The Chats page: a comb of the chats that wait for you, work or just finished, and a list of the others"><br><sub>What is done and what waits for you</sub></td>

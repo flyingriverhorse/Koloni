@@ -14,7 +14,7 @@ Nothing is written into your project.
 3. Read the row: what was decided, who decided it and when. Click it for the reason in quotes, the chat, and the way to it.
 4. Press **OK** on the row if it is fine. Not fine? Open the row and press **Change**.
 
-![Decided for you on Work, one row marked new and opened: Decided: "Use SQLite for the cart", Orchestrator, OK; under it the chat Keep the cart between visits, the reason "One user and no server to run: a file is enough.", The chat and Change](../images/ready-decided.png)
+![Decided for you on Work, one row marked new and opened: Decided: "Use SQLite for the cart", Orchestrator, OK; under it the reason "One user and no server to run: a file is enough.", Change, and The chat in Keep the cart between visits](../images/ready-decided.png)
 
 **The question**, **The command**, **The agent** and **The chat** open the chat it happened in. **The task** opens the task on
 [To-do](../automation/todo.md).

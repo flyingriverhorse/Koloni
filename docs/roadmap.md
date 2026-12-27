@@ -16,15 +16,19 @@ What is out, what comes next, and what is planned after it. Plans change; nothin
   [several tries at one task](use/candidates.md#in-words). `/grill` asks you about a job before it starts, and `/explain`
   tells you about it [afterwards](use/plan-first.md#grill-and-explain).
 - **[Put in uncommitted](use/workspace.md#put-in-uncommitted)**: take in an agent's work while you have changes of your own.
-- **New [Chats](use/chats.md) and [Usage](money/usage.md) pages**: what matters now, and what is left of your plans.
+- **New pages**: [Chats](use/chats.md), [Usage](money/usage.md), Models, Agents, Tools, Settings and
+  [Source control](use/source-control.md), under a top bar that says what is at work and what is left of your plans.
 
 See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#023).
 
 ## Next: 0.2.4
 
+- **The Workspace beside the Canvas**, in tabs, and the plan you approved drawn as a map of its steps.
 - **See the result**: a picture before and after the work, and a button to open it.
 - **Agents that run your app on their own branch**, on a free port. They get your `.env` file only if you allow it.
 - **Ask another model**: a button for a second opinion.
+- **A role for one chat**: where none of yours fits, the Orchestrator makes one with the tools the job needs.
+- **A switch for every tool of KOLONİ**: off there, no role has it.
 
 ## Planned
 

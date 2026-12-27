@@ -170,10 +170,10 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
     <figcaption>A real run with Claude Code (haiku), sped up.</figcaption>
   </figure>
   <div class="diff">
-    <img src="assets/source-control.webp" width="900" height="660" loading="lazy" alt="Source Control in KOLONİ: a file’s staged change with the removed and the added line, the commit button, and .env marked as a secret">
+    <img src="assets/source-control.webp" width="1120" height="772" loading="lazy" alt="Source control in KOLONİ: five changed files, two ticked for the next commit, one file’s removed and added lines, and .env marked as a secret">
     <div>
       <h3>Every change as a diff</h3>
-      <p>Stage, commit and sync, and read the graph of the branches. A file named like a secret, such as .env, is marked, and its diff is not shown.</p>
+      <p>Tick the files, commit, pull and push, and look into every commit of the history. A file named like a secret, such as .env, is marked, and its diff is not shown.</p>
       <p><a href="manual/use/source-control/">Source Control</a></p>
     </div>
   </div>
@@ -184,7 +184,7 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
   <div class="words pair">
     <div id="memory">
       <h2>It remembers, with the source.</h2>
-      <p>Agents put facts forward; you approve them. When the lines a fact came from change, no agent is given it until you have looked.</p>
+      <p>Agents write down what they learned, for the next chat, and you can undo or correct it. When the lines it came from change, no chat starts with it until you have looked.</p>
       <p><a href="manual/memory/">Memory</a></p>
     </div>
     <div id="permissions">
@@ -227,7 +227,7 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
     <tr><th scope="row">Permissions</th><td>Agents run commands with your own account; KOLONİ has no sandbox of its own. A new chat starts at Full auto: agents change files and run commands without asking you. KOLONİ’s judge, or the CLI’s own check, looks at some of them first, and can be wrong. At Full access nobody looks. What is deleted stays deleted. <a href="manual/use/permissions/">Permission levels</a></td></tr>
     <tr><th scope="row">Your code</th><td>What an agent reads goes to the provider of its model; a command to check may go to another. KOLONİ sends no telemetry. <a href="manual/security/privacy/">Privacy</a></td></tr>
     <tr><th scope="row">Your data</th><td>Most of it is in <code>runtime/</code> inside KOLONİ’s folder, API keys in plain text: keep it private. To remove KOLONİ, stop it, look in each project’s <code>.koloni/</code> for work you want, then delete those folders and KOLONİ’s own. <a href="manual/security/privacy/#deleting">What else to delete</a></td></tr>
-    <tr><th scope="row">Release</th><td>0.2.2, for one user on one machine, installed from source. New releases come often and can change how things work. <a href="manual/reference/known-limits/">Known limits</a> · <a href="manual/roadmap/">Roadmap</a></td></tr>
+    <tr><th scope="row">Release</th><td>0.2.3, for one user on one machine, installed from source. New releases come often and can change how things work. <a href="manual/reference/known-limits/">Known limits</a> · <a href="manual/roadmap/">Roadmap</a></td></tr>
   </table>
 </section>
 

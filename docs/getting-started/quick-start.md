@@ -117,7 +117,7 @@ Your first piece of work is done. Changed your mind? Say "take that back", and t
 ??? note "If no such card comes"
 
     - The Orchestrator did the job itself. Then the change is in your folder already, and **Revert** on its row in
-      **Changes** puts it back.
+      the Workspace's **Changes** puts it back.
     - Git can hold no branch here (no commit yet, or a very large project). Then agents write in your folder too.
     - Something was refused. Its row says why; to have it done, [ask again in your own
       words](../use/permissions.md#not-done-this-turn).

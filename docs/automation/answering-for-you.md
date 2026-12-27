@@ -48,7 +48,8 @@ decided for you" beside its tabs; click it to go there.
 - Work the Orchestrator took into the project is a row too, with its commit. To take it out again, ask the Orchestrator
   ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
 
-A chat with no folder has no such list. More: [Decisions](../use/decisions.md).
+What was decided in the chats with no folder is listed on **Work** while one of them is open; such a chat does not say how
+many. More: [Decisions](../use/decisions.md).
 
 ## Your agents' questions
 

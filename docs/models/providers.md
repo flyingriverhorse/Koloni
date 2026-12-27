@@ -175,7 +175,7 @@ sign in again, or change the plan or the command.
       may use less. For `gpt-6-luna` the catalogue says 1,050,000 and Codex 272,000. "?" on a cell means
       neither is known. Where a figure came from stands under it, in the model's **More**.
     - Codex's figure shows on this page only. A role's **How much it reads** card, and what KOLONİ summarises against,
-      use the catalogue's.
+      use the catalogue's, or [the number you set](../agents/roles.md#how-much-it-reads).
     - Measured on 10 Dec 2026 with Codex 0.172.0 and Claude Code 2.1.341.
 
 ## Which model a chat uses

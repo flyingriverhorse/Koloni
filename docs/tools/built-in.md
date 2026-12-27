@@ -28,6 +28,9 @@ These are the groups and names of a role's **Tools** tab.
 
 **Read attached files** (code, PDF, Word) has no tile: only its [switch](#the-kolonis-tools-tab).
 
+An agent does not write a whole file over one it has not read to its end in the same answer: it reads it first, or
+changes only a part. A CLI's own write tools are not held to this.
+
 Big files: **Write files** and **Edit files** leave a file over 1 MiB alone and make none larger. The agent is then told
 to use a command, which **Revert** cannot take back, or another file. **Search** skips files over 256 KB and names up to
 five of them. Big binary files are left out without a word.

@@ -964,6 +964,10 @@ button.shared-row:hover,
   font-size: var(--text-note);
 }
 
+.chat .turn .tool-row-note {
+  background: none;
+}
+
 .chat .turn .tool-row-summary {
   font-family: var(--sans);
   font-size: inherit;
