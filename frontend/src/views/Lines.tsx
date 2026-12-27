@@ -141,9 +141,9 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
     if (focus !== null) box.current?.querySelector<HTMLElement>('[data-focus]')?.focus()
   }, [focus])
   // Where a drag over the numbers began; null: none is on.
-  const from = useRef<number | null>(null)
+  const [from, setFrom] = useState<number | null>(null)
   useEffect(() => {
-    const end = () => void (from.current = null)
+    const end = () => setFrom(null)
     window.addEventListener('mouseup', end)
     return () => window.removeEventListener('mouseup', end)
   }, [])
@@ -154,12 +154,13 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
     if (at === null) return
     // (nor is text selected as the pointer goes on)
     event.preventDefault()
-    from.current = event.shiftKey && picked ? picked[0] : at
-    onPick(from.current, at)
+    const first = event.shiftKey && picked ? picked[0] : at
+    setFrom(first)
+    onPick(first, at)
   }
   function onMouseOver(event: MouseEvent) {
-    const at = from.current === null ? null : lineAt(event, '[data-line]')
-    if (at !== null) onPick(from.current!, at)
+    const at = from === null ? null : lineAt(event, '[data-line]')
+    if (at !== null) onPick(from!, at)
   }
 
   const line = (i: number, as: 'line' | 'half' = 'line', old = false) => {
@@ -219,7 +220,8 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
       </button>
     )
   }
-  const last = picked?.[1]
+  // (once let go: under a line dragged over it would move those below, each time)
+  const last = from === null ? picked?.[1] : undefined
   /** A piece, and what is said under the last line picked. */
   const drawn = (key: number, of: number | null, piece: ReactNode) => (
     <Fragment key={key}>
