@@ -715,6 +715,19 @@ describe('a press', () => {
     expect(post).not.toHaveBeenCalled()
   })
 
+  it('that asks is not answered by the second half of its double click', async () => {
+    shown(state({ staged: [] }), 'changes')
+    const asked = { branch: 'x', remote: 'origin', to: 'main', there: null, ask: 'protected' }
+    const post = vi.spyOn(api, 'post').mockResolvedValue(asked)
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Push 2 commits' }))[0])
+    const yes = within(await screen.findByRole('alertdialog')).getAllByRole('button')[0]
+    fireEvent.click(yes, { detail: 2 })
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(1)
+    fireEvent.click(yes, { detail: 1 })
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  })
+
   it('without a pointer is taken at once, and on a button that sends nothing after its words changed too', async () => {
     shown(state(), 'changes')
     const post = vi.spyOn(api, 'post').mockResolvedValue({ commit: null, busy: null, said: '', ask: null })

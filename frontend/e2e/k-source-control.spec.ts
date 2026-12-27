@@ -512,8 +512,18 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   await file('calc.py').getByRole('button', { name: 'One column' }).click()
   await expect(file('calc.py').getByRole('button', { name: 'Side by side' })).toBeVisible()
   await page.screenshot({ path: path.join(SHOTS, 'page-changes-one-column.png') })
-  // (a view's button is free: pressed again at once, it is back)
-  await file('calc.py').getByRole('button', { name: 'Side by side' }).click()
+  // (a view's button is free: pressed again and again, with no pointer, each counts at once)
+  const view = file('calc.py').getByRole('button', { name: /^(One column|Side by side)$/ })
+  const said = await view.evaluate(async (button: HTMLElement) => {
+    const words: (string | null)[] = []
+    for (let n = 0; n < 3; n++) {
+      button.click()
+      await new Promise(requestAnimationFrame)
+      words.push(button.textContent)
+    }
+    return words
+  })
+  expect(said).toEqual(['One column', 'Side by side', 'One column'])
   // A secret's lines are never shown, nor asked for.
   const reads: string[] = []
   page.on('request', request => reads.push(request.url()))
