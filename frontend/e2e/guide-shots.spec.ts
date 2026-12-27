@@ -1044,7 +1044,7 @@ test('a first piece of work: the README’s card, its diff open', async ({ page 
     const card = mergeCards(page)
     await card.locator('summary', { hasText: 'README.md' }).click()
     await expect(card.getByText('python shop.py')).toBeVisible()
-    await page.getByRole('region', { name: 'Workspace' }).getByRole('button', { name: 'Close workspace' }).click()
+    await page.getByRole('tab', { name: 'Canvas', exact: true }).click()
     await card.evaluate(el => el.scrollIntoView({ block: 'end' }))
     await settled(page)
     await picture(page, 'first-merge')

@@ -1,0 +1,70 @@
+import type { ConvState } from '../state/applyEvent'
+import { keep, stored } from './TwoPane'
+import { FOLDER, PREVIEW_OF, keyOf, servedOf } from './views'
+
+/** The two tabs that are always there; any other is a file's path, `copy:` and an agent's id, or `preview:` and a server's. */
+export const CANVAS = ''
+export const SPACE = '~workspace'
+
+/** What stands beside the chat, for one project: the files on tabs, the tab shown, and whether the list of files stands beside a file. */
+export interface Middle {
+  tabs: string[]
+  at: string
+  beside: boolean
+}
+export const NO_TABS: Middle = { tabs: [], at: CANVAS, beside: false }
+
+const KEY = 'koloni-tabs'
+/** A tab of one chat - an agent's copy, a running server -: not kept over a reload, nor shown in another chat. */
+const ofChat = (tab: string) => /^(copy|preview):/.test(tab)
+
+const isMiddle = (read: unknown): read is Middle => {
+  const one = read as Partial<Middle> | null
+  return Array.isArray(one?.tabs) && one.tabs.every(tab => typeof tab === 'string') && typeof one.at === 'string'
+}
+/** Each project's tabs as this browser kept them. */
+export function keptTabs(): Record<string, Middle> {
+  const read = stored<Record<string, unknown>>(KEY, {}, all => typeof all === 'object' && all !== null)
+  return Object.fromEntries(Object.entries(read).filter((one): one is [string, Middle] => isMiddle(one[1])))
+}
+export const keepTabs = (all: Record<string, Middle>) =>
+  keep(
+    KEY,
+    Object.fromEntries(
+      Object.entries(all).map(([project, one]) => [
+        project,
+        { ...one, tabs: one.tabs.filter(tab => !ofChat(tab)), at: ofChat(one.at) ? CANVAS : one.at },
+      ]),
+    ),
+  )
+
+/** The tabs to draw in this chat: an agent's copy and a server only in the chat they are of. */
+export const tabsIn = (tabs: string[], conv: ConvState | null) =>
+  tabs.filter(
+    tab =>
+      !ofChat(tab) ||
+      (conv !== null &&
+        (conv.agents.some(a => tab === `copy:${a.id}`) || servedOf(conv).some(s => tab === `preview:${s.id}`))),
+  )
+
+/** The tab shown in this chat: the Canvas where the one chosen is another chat's. */
+export const shownIn = ({ at }: Middle, conv: ConvState | null) =>
+  at === SPACE ? at : (tabsIn([at], conv)[0] ?? CANVAS)
+
+/** On `at`: a file not on a tab yet comes at the end, one that is on one keeps its place. `beside`: from the list, which stays beside it. */
+export function onTab(middle: Middle, at: string, beside = middle.beside): Middle {
+  if (at === CANVAS || at === SPACE) return { ...middle, at }
+  const was = middle.tabs.find(tab => keyOf(tab) === keyOf(at))
+  return { tabs: was ? middle.tabs : [...middle.tabs, at], at: was ?? at, beside }
+}
+
+/** What was asked for from outside (`openFiles`): a file on its tab; the Workspace for nothing named, or a folder. */
+export const askedFor = (middle: Middle, key: string | null) =>
+  onTab(middle, key === null || key.startsWith(FOLDER) ? SPACE : key.replace(PREVIEW_OF, '').replaceAll('\\', '/'))
+
+/** A tab closed. The one shown gives its place to the tab before it (of those `drawn`); the first, to the list it stood beside, else the Canvas. */
+export function offTab(middle: Middle, tab: string, drawn: string[]): Middle {
+  const tabs = middle.tabs.filter(other => other !== tab)
+  if (middle.at !== tab) return { ...middle, tabs }
+  return { ...middle, tabs, at: drawn[drawn.indexOf(tab) - 1] ?? (middle.beside ? SPACE : CANVAS) }
+}

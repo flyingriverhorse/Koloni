@@ -477,7 +477,7 @@ test('the open chat and the canvas’s row stand side by side: neither hides the
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible({ timeout: 20_000 })
-  const recent = page.locator('.canvas-row-left button')
+  const recent = page.locator('.work-row-canvas button')
   const changes = page.getByRole('button', { name: /^Changes: Source Control/ })
   for (const beside of [false, true])
     for (const kept of ['340', '760']) {

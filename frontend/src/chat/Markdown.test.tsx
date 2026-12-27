@@ -10,7 +10,6 @@ import { AgentWindow } from '../agents/AgentWindow'
 import { Inspector } from '../inspector/Inspector'
 import { agent, assistantMessage, convState, openAgentFold, run, toolCall, userMessage } from '../test-fixtures'
 import { useApp } from '../state/store'
-import { keyOf } from '../views/views'
 import { Markdown } from './Markdown'
 import { MessageList } from './MessageList'
 
@@ -131,7 +130,8 @@ test('there is no sixth place: Markdown is rendered by the shared component alon
     '../canvas/CanvasView.tsx',
     '../changes/DiffView.tsx',
     '../shell/Rail.tsx',
-    '../views/FilesWindow.tsx',
+    '../views/Code.tsx',
+    '../views/Opened.tsx',
     './Attach.tsx',
     './Markdown.tsx',
     './ToolRow.tsx',
@@ -210,7 +210,8 @@ test('B-182: a link into an agent’s working copy is the file’s path in the p
 describe('0.1.12: a link to a file of the project opens the Workspace on it', () => {
   const root = 'C:\\work\\shop'
   const inShop = () =>
-    useApp.setState({ projectId: 'p1', projects: [{ id: 'p1', root_path: root } as Project], filesOpen: false })
+    useApp.setState({ projectId: 'p1', projects: [{ id: 'p1', root_path: root } as Project], middles: {} })
+  const shown = () => useApp.getState().middles.p1?.at
   const reads = (ok: boolean) =>
     vi.spyOn(api, 'get').mockImplementation(() => (ok ? Promise.resolve({}) : Promise.reject(new Error('404'))))
 
@@ -232,8 +233,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     const button = within(container).getByRole('button', { name: 'the file' })
     await userEvent.click(button)
     expect(read).toHaveBeenCalledWith(`/projects/p1/file?path=${encodeURIComponent(path)}`)
-    await waitFor(() => expect(useApp.getState().filesOpen).toBe(true))
-    expect(useApp.getState().filesAt.key).toBe(keyOf(path))
+    await waitFor(() => expect(shown()).toBe(path))
   })
 
   test('Enter on it opens it too', async () => {
@@ -242,7 +242,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     render(<Markdown>{'[deck](reports/deck.pptx)'}</Markdown>)
     screen.getByRole('button', { name: 'deck' }).focus()
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(useApp.getState().filesAt.key).toBe(keyOf('reports/deck.pptx')))
+    await waitFor(() => expect(shown()).toBe('reports/deck.pptx'))
   })
 
   test('one the server does not read becomes its text, the Workspace left shut', async () => {
@@ -252,7 +252,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     await userEvent.click(screen.getByRole('button', { name: 'gone' }))
     await waitFor(() => expect(container.querySelector('code.md-path')).toHaveTextContent('gone'))
     expect(screen.queryByRole('button', { name: 'gone' })).toBeNull()
-    expect(useApp.getState().filesOpen).toBe(false)
+    expect(shown()).toBeUndefined()
   })
 
   test.each([

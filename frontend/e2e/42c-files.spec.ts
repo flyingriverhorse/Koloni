@@ -1,13 +1,13 @@
-// Slice 42c in the browser: one Workspace window, as VS Code has it. The project's tree under its
+// Slice 42c in the browser: one Workspace, as VS Code has it. The project's tree under its
 // folder's name, read a folder at a time and worked from the keyboard; a changed file once, marked
 // M / A / D, with only its latest change as a coloured diff (side by side or in one column,
 // remembered; one column when narrow); a page previewed by slice 39's rules or read as code; any
-// other file read as code. One Workspace button - its number what waits for you, as the Board counts it.
+// other file read as code. One Workspace tab - its number what waits for you, as the Board counts it.
 // "View changes" opens it at the file. Every text at 4.5 in both themes.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { OWN, contrasts, openFreshConversation, shot, viewChanges } from './helpers'
+import { OWN, contrasts, middleTabs, openFreshConversation, shot, viewChanges } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -19,7 +19,7 @@ const ROOT = path.basename(PROJECT_DIR)
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const filesOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
 const treeOf = (page: Page) => filesOf(page).getByRole('tree', { name: 'Files' })
-const workspaceButton = (page: Page) => page.getByRole('button', { name: /^Workspace/ })
+const workspaceButton = (page: Page) => page.getByRole('tab', { name: /^Workspace/ })
 
 async function check(root: Locator, least: number) {
   // (Read again till the least is drawn: the window draws its pieces in steps, and once too few were read.)
@@ -73,10 +73,7 @@ async function aPageChanged(page: Page) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chatOf(page).getByText('The page is written.')).toBeVisible({ timeout: 20_000 })
   await viewChanges(page)
-  await expect(treeOf(page).getByRole('treeitem', { name: /^view42c\.html modified/ })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(middleTabs(page).getByRole('tab', { name: 'view42c.html' })).toHaveAttribute('aria-selected', 'true')
   await expect(filesOf(page).locator('.changes-body')).toBeVisible()
 }
 
@@ -106,7 +103,7 @@ test('a change that waits opens Workspace on its file: under the project folderâ
     await expect(files.locator('.diff-add .visually-hidden').first()).toHaveText(/^added\s*$/)
     await expect(files.locator('.diff-add .diff-sign').first()).toHaveText('+')
     // expanded, a diff side by side at first; in one column once chosen, and still after a reload
-    await files.getByRole('button', { name: 'Expand workspace' }).click()
+    await page.getByRole('button', { name: 'Full width' }).click()
     const button = files.getByRole('button', { name: 'Side by side' })
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(files.locator('.diff-split')).toBeVisible()
@@ -115,7 +112,7 @@ test('a change that waits opens Workspace on its file: under the project folderâ
     await page.reload()
     // (its button opens it on what waits)
     await workspaceButton(page).click({ timeout: 15_000 })
-    await filesOf(page).getByRole('button', { name: 'Expand workspace' }).click()
+    await page.getByRole('button', { name: 'Full width' }).click()
     await expect(filesOf(page).getByRole('button', { name: 'Side by side' })).toHaveAttribute('aria-pressed', 'false', {
       timeout: 15_000,
     })
@@ -131,9 +128,7 @@ test('a change that waits opens Workspace on its file: under the project folderâ
   }
 })
 
-test('on a 1280-1366 px screen a diff goes side by side in the window as it opens, once the files are hidden (K-42a)', async ({
-  page,
-}) => {
+test('on a 1280-1366 px screen a diff goes side by side at Full width (K-42a)', async ({ page }) => {
   test.setTimeout(60_000)
   await openFreshConversation(page)
   {
@@ -141,10 +136,18 @@ test('on a 1280-1366 px screen a diff goes side by side in the window as it open
     await aPageChanged(page)
     const files = filesOf(page)
     const button = files.getByRole('button', { name: 'Side by side' })
-    // beside the files it is one column, and the button says how to have two
+    // (picked in the list, the list stays beside it)
+    await workspaceButton(page).click()
+    await page.getByRole('button', { name: 'Full width' }).click()
+    await treeOf(page)
+      .getByRole('treeitem', { name: /^view42c\.html modified/ })
+      .click()
+    await page.getByRole('button', { name: 'Show the chat' }).click()
+    // with the list and the chat beside it one column, and the button says how to have two
+    await page.setViewportSize({ width: 1000, height: 720 })
     await expect(button).toBeDisabled()
-    await expect(button).toHaveAttribute('title', 'Too narrow for two columns: hide the files, or expand the window')
-    await files.getByRole('button', { name: 'Hide files' }).click()
+    await expect(button).toHaveAttribute('title', 'Too narrow for two columns: hide the files, or press Full width')
+    await page.getByRole('button', { name: 'Full width' }).click()
     for (const size of [
       { width: 1280, height: 720 },
       { width: 1366, height: 768 },
@@ -167,22 +170,13 @@ test('the Workspace buttonâ€™s number is what waits for you as the Board counts 
   try {
     await aPageWaits(page)
     await expect(workspaceButton(page)).toHaveAccessibleName('Workspace 1 waiting', { timeout: 15_000 })
-    // (the first under the open chat's message box, 0.1.5; none in its header nor the top bar - slice 42d)
-    await expect(chatOf(page).locator('.composer-below > :first-child')).toHaveAccessibleName(/^Workspace/)
-    await expect(
-      chatOf(page)
-        .locator('.chat-top')
-        .getByRole('button', { name: /^Workspace/ }),
-    ).toHaveCount(0)
-    await expect(page.getByRole('banner').getByRole('button', { name: /^Workspace/ })).toHaveCount(0)
     await chatOf(page).getByRole('button', { name: 'Approve' }).click()
     await expect(chatOf(page).getByText('The page is written.')).toBeVisible({ timeout: 20_000 })
     await expect(workspaceButton(page)).toHaveAccessibleName('Workspace 0 waiting', { timeout: 15_000 })
-    if (await filesOf(page).isVisible()) await filesOf(page).getByRole('button', { name: 'Close workspace' }).click()
     // (under the answer's work line, in its details: slice 107)
     await chatOf(page).getByRole('button', { name: 'details â–¸' }).last().click()
     await chatOf(page).getByRole('button', { name: 'View changes' }).last().click()
-    await expect(filesOf(page).getByRole('tab', { name: 'view39.html' })).toHaveAttribute('aria-selected', 'true')
+    await expect(middleTabs(page).getByRole('tab', { name: 'view39.html' })).toHaveAttribute('aria-selected', 'true')
     await expect(treeOf(page).getByRole('treeitem', { name: 'view39.html modified, Applied' })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -231,13 +225,10 @@ test.describe('a file of the project that did not change', () => {
     await expect(files.locator('.changes-body .diff-no').first()).toHaveText('1')
     await tree.getByRole('treeitem', { name: 'hello.py' }).click()
     await expect(files.locator('.changes-body .diff-text').first()).toContainText('print')
-    await expect(files.getByRole('tablist', { name: 'Open files' }).getByRole('tab')).toHaveText([
-      'page42c.html',
-      'hello.py',
-    ])
+    await expect(middleTabs(page).locator('.view-tab-file')).toHaveText(['page42c.html', 'hello.py'])
     if (process.env.KOLONI_SHOTS) await shot(page, '42c-code')
 
-    // the keyboard: Home to the root, left closes it, right opens it, End and Enter open the last file; Esc closes, back on its button
+    // the keyboard: Home to the root, left closes it, right opens it, End and Enter open the last file; Esc goes to the Canvas, on its tab
     await tree.getByRole('treeitem', { name: 'hello.py' }).focus()
     await page.keyboard.press('Home')
     const root = tree.getByRole('treeitem', { name: ROOT, exact: true })
@@ -251,22 +242,21 @@ test.describe('a file of the project that did not change', () => {
     await expect(tree.getByRole('treeitem').nth(1)).toBeFocused()
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
-    await expect(files.getByRole('tablist', { name: 'Open files' }).getByRole('tab')).toHaveCount(3)
+    await expect(middleTabs(page).locator('.view-tab-file')).toHaveCount(3)
     await page.keyboard.press('Escape')
     await expect(files).toBeHidden()
-    // (back on the button that opened it: the chat's own, at its foot)
-    await expect(workspaceButton(page)).toBeFocused()
-    // a narrow window: the files hidden at first, shown by a button
+    await expect(middleTabs(page).getByRole('tab', { name: 'Canvas' })).toBeFocused()
+    // a narrow window: the files alone, and the one picked alone
     await page.setViewportSize({ width: 700, height: 900 })
     await workspaceButton(page).click()
+    await tree.getByRole('treeitem', { name: 'hello.py' }).click()
+    await expect(files.locator('.changes-body .diff-text').first()).toContainText('print')
     await expect(files.getByRole('tree')).toHaveCount(0)
-    await files.getByRole('button', { name: 'Show files' }).click()
-    await expect(files.getByRole('tree', { name: 'Files' })).toBeVisible()
   })
 })
 
 for (const theme of ['light', 'dark'] as const)
-  test(`in the ${theme} theme every text of the Workspace window, its tree, the coloured diff and its button stands out from what it is on (contrast 4.5 or more)`, async ({
+  test(`in the ${theme} theme every text of the Workspace, its tree, the coloured diff and its tab stands out from what it is on (contrast 4.5 or more)`, async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -277,10 +267,9 @@ for (const theme of ['light', 'dark'] as const)
       const files = filesOf(page)
       await expect(files.locator('.hljs-tag').first()).toBeVisible()
       await check(workspaceButton(page).first(), 1)
-      await check(treeOf(page), 3)
       await check(files.locator('.changes-body'), 10)
       if (process.env.KOLONI_SHOTS) await shot(page, `42c-files-${theme}`)
-      await files.getByRole('button', { name: 'Expand workspace' }).click()
+      await page.getByRole('button', { name: 'Full width' }).click()
       await check(files.locator('.changes-body'), 10)
       if (process.env.KOLONI_SHOTS) await shot(files, `42c-diff-side-by-side-${theme}`)
       await files.getByRole('button', { name: 'Preview' }).click()
@@ -288,5 +277,7 @@ for (const theme of ['light', 'dark'] as const)
       await check(files.locator('.view-where').first(), 3)
       await check(files.getByRole('group', { name: 'Run its script?' }), 4)
       if (process.env.KOLONI_SHOTS) await shot(files, `42c-preview-${theme}`)
+      await workspaceButton(page).click()
+      await check(treeOf(page), 3)
     }
   })

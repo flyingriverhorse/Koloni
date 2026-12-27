@@ -90,8 +90,6 @@ interface Props {
   unseen?: string | null
   /** A message's Candidates (`/candidates`, `/evolve`): why not here (null: they may be asked for), Settings' bounds. */
   candidates?: { off: string | null; most: number | null; rounds: number | null }
-  /** The Workspace window's button, at the end of the model's line (slice 42d). */
-  workspace?: ReactNode
   /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens the Work page. */
   waits?: { count: number; onOpen: () => void }
   /**
@@ -152,7 +150,6 @@ export function Composer({
   model,
   unseen = null,
   candidates = { off: null, most: 3, rounds: 4 },
-  workspace,
   waits,
   topic = null,
   other = null,
@@ -472,7 +469,6 @@ export function Composer({
         <ComposerBelow
           hidden={compact}
           opening={opening}
-          workspace={workspace}
           topic={topic}
           fresh={fresh}
           onFresh={() => setFreshIn(fresh ? null : scope)}
@@ -885,14 +881,13 @@ function ComposerBar(p: {
 }
 
 /**
- * Under the box, quiet words (0.1.5): Workspace first, New topic, New chat, the other place a message could go,
+ * Under the box, quiet words (0.1.5): New topic, New chat, the other place a message could go,
  * and at the right what waits for you elsewhere. (No settings: since 0.1.11 a chat's own are
  * where they are used, and the project's tab opens the Project page.)
  */
 function ComposerBelow(p: {
   hidden: boolean
   opening: boolean
-  workspace?: ReactNode
   topic: ComposerTopic | 'new' | null
   fresh: boolean
   onFresh: () => void
@@ -904,7 +899,6 @@ function ComposerBelow(p: {
   const row = useTight()
   return (
     <div ref={row} className="composer-below" hidden={p.hidden} inert={p.opening}>
-      {p.workspace}
       {/* The next message goes on with the topic it is in; pressed, it starts a new one (pressed again: it goes on). */}
       {named && (
         <button

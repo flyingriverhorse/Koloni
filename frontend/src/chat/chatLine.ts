@@ -18,8 +18,6 @@ export const WIDTH_KEY = 'koloni-chat-width'
 export const WIDTH = 420
 export const NARROWEST = 340
 export const WIDEST = 760
-/** How tall the Workspace window is while the chat is closed, as a share of the canvas (open, it stands full height beside it). */
-export const HEIGHT = 0.45
 
 /** The width this browser kept for the open chat; the default where there is none it can have. */
 export function storedWidth(): number {

@@ -1,6 +1,6 @@
 /**
  * The conversation's views (slice 39): the files agents wrote, or put before the user with
- * `show`, previewed in the Workspace window (42c) and new there till opened. The list is read from
+ * `show`, previewed in the Workspace (42c) and new there till opened. The list is read from
  * the server, and read again when a change is made or decided or a file is shown (a screenshot of the
  * agent's browser too, slice 51). While the window is open it also checks every 2 s for changes on disk.
  */
@@ -36,11 +36,11 @@ export const onBranch = (branch: string | null) => (branch ? `&ref=${encodeURICo
 export const fileName = (path: string) => path.split('/').at(-1) ?? path
 
 /**
- * A file's key in the Workspace window (42c): its path, by '/' - and on Windows in one case, as the
+ * A file's key in the Workspace (42c): its path, by '/' - and on Windows in one case, as the
  * system opens it (`Hello.py` is `hello.py`). shortcut: the browser's system is taken for the
  * server's (KOLONİ answers on loopback only); a folder written in two cases is still two folders.
  */
-/** A folder asked for in the Workspace window - opened there, with the folders over it - not a file's key. */
+/** A folder asked for in the Workspace - opened there, with the folders over it - not a file's key. */
 export const FOLDER = 'folder:'
 /** K-belge-ciktilari: a file asked for on its preview (an output on the canvas), not on its diff. */
 export const PREVIEW_OF = 'preview-of:'
@@ -79,7 +79,7 @@ export interface Served {
   kind: 'server'
   command: Command
 }
-/** What the Workspace window previews: a file an agent wrote or showed, or a server it keeps running. */
+/** What the Workspace previews: a file an agent wrote or showed, or a server it keeps running. */
 export type Item = View | Served
 
 /** The conversation's servers, once started, newest first. */

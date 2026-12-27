@@ -1,11 +1,12 @@
 // Slice 38e in the browser: the chat as the reference has it - a small box to type in while
-// closed, Workspace beside it - and the Workspace window dragged anywhere on the canvas beside
-// the open chat's column (0.1.4), the nodes at work kept clear of both wherever it is. And (from
+// closed - and a file on its tab over the canvas beside the open chat's column (0.1.4), the nodes at work
+// clear of the chat once the Canvas is back. And (from
 // the user's report, 16 October) the message box and Send always inside the open chat, whatever the tab.
 import { expect, test, type Locator, type Page } from './fixtures'
 import {
   appSettings,
   level,
+  middleTabs,
   openFreshConversation,
   OWN,
   putAppBack,
@@ -18,9 +19,9 @@ import {
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const viewOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
-/** The Workspace window, opened by itself on the chart an agent showed. */
+/** The chart an agent showed, on its tab: opened by itself. */
 async function openChart(page: Page) {
-  await expect(viewOf(page).getByRole('tab', { name: 'chart39.png' })).toHaveAttribute('aria-selected', 'true', {
+  await expect(middleTabs(page).getByRole('tab', { name: 'chart39.png' })).toHaveAttribute('aria-selected', 'true', {
     timeout: 10_000,
   })
 }
@@ -42,16 +43,6 @@ async function reject(chat: Locator) {
   await answerAsk(chat)
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 15_000 })
-}
-
-/** Drags a window by its grip, at the left of its header, by (dx, dy). */
-async function drag(page: Page, header: Locator, dx: number, dy: number) {
-  const at = await box(header.locator('.move-grip'))
-  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2]
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + dx, y + dy, { steps: 8 })
-  await page.mouse.up()
 }
 
 test.describe('at the size of the user’s window', () => {
@@ -139,7 +130,7 @@ test.describe('on a large window', () => {
     expect(await hits(chat.getByRole('button', { name: 'Send', exact: true }), '.composer-actions')).toBe(true)
   })
 
-  test('the Workspace window dragged over the canvas beside the chat’s column: the nodes at work stay on it, clear of both where they are; the one used last is in front', async ({
+  test('a file on its tab lies over the canvas, beside the chat’s column, and leaves the turn as it is; the Canvas back, the nodes at work are clear of the chat and the zoom buttons can be pressed', async ({
     page,
   }) => {
     test.setTimeout(90_000)
@@ -150,7 +141,6 @@ test.describe('on a large window', () => {
     await expect(chat.getByText('There is the chart.')).toBeVisible({ timeout: 20_000 })
     await openChart(page)
     const view = viewOf(page)
-    await expect(view.getByRole('tab', { name: 'chart39.png' })).toBeVisible()
     // A command that runs half a minute, without asking: the lead and its command are at work.
     await level(page, 'full_auto')
     await page.getByLabel('Message', { exact: true }).fill('run slow.py')
@@ -160,32 +150,19 @@ test.describe('on a large window', () => {
       await expect(page.locator('.react-flow__node-agent .node-running', { hasText: 'slow.py' })).toHaveCount(1, {
         timeout: 15_000,
       })
-      // The view window up to the top right of the canvas - over the nodes at work.
-      await drag(page, view.locator('.view-top'), 170, -440)
+      // The file has the canvas's whole room, and none of the chat's.
+      const [stage, over, beside] = [await box(page.locator('.canvas-flow')), await box(view), await box(chat)]
+      expect(apart(over, beside)).toBe(true)
+      expect(Math.round(over.x + over.width)).toBe(Math.round(stage.x + stage.width))
+      await middleTabs(page)
+        .getByRole('tab', { name: /^(Canvas|Chat)$/ })
+        .click()
+      await expect(view).toBeHidden()
       const clear = async () => {
-        const [stage, over, beside] = [await box(page.locator('.canvas-flow')), await box(view), await box(chat)]
         const nodes = await Promise.all((await running.all()).map(node => node.boundingBox()))
-        return (
-          nodes.length > 0 &&
-          nodes.every(node => node !== null && inside(node, stage) && apart(node, over) && apart(node, beside))
-        )
+        return nodes.length > 0 && nodes.every(node => node !== null && inside(node, stage) && apart(node, beside))
       }
       await expect.poll(clear).toBe(true)
-      // Whichever was pressed last lies over the other.
-      await view.getByRole('tab', { name: 'chart39.png' }).click()
-      await expect(view).toHaveAttribute('data-front', '')
-      await chat.getByRole('tab', { name: 'Chat' }).click()
-      await expect(chat).toHaveAttribute('data-front', '')
-      await expect(view).not.toHaveAttribute('data-front', '')
-      // Expanded over the canvas, the view covers no part the turn is kept clear of: it is over all of it.
-      await view.getByRole('button', { name: 'Expand workspace' }).click()
-      await expect(view.getByRole('button', { name: 'Move workspace' })).toHaveCount(0)
-      await view.getByRole('button', { name: 'Shrink workspace' }).click()
-      await expect.poll(clear).toBe(true)
-      // The view in the bottom right corner, the chat's column at the left: the nodes at work are between them.
-      await drag(page, view.locator('.view-top'), 2000, 2000)
-      await expect.poll(clear).toBe(true)
-      // Moved as far into the bottom right as it goes, the view leaves the canvas's zoom buttons (slice 66) to be pressed.
       const zoomIn = page.getByRole('button', { name: 'Zoom In' })
       const at = await box(zoomIn)
       expect(
@@ -202,7 +179,7 @@ test.describe('on a large window', () => {
     }
   })
 
-  test('the Workspace window: a tab each, × closes a tab, its button closes and opens it; dragged, it stays where it was put', async ({
+  test('a tab each, × closes a file’s: the Canvas is back; the file stays in the Workspace’s list, and on its tab over a reload', async ({
     page,
   }) => {
     test.setTimeout(60_000)
@@ -213,25 +190,22 @@ test.describe('on a large window', () => {
     await expect(chat.getByText('There is the chart.')).toBeVisible({ timeout: 20_000 })
     await openChart(page)
     const view = viewOf(page)
-    const files = page.getByRole('button', { name: /^Workspace/ })
-    await expect(view.getByRole('tab', { name: 'chart39.png' })).toHaveAttribute('aria-selected', 'true')
-    await expect(files).toHaveAttribute('aria-expanded', 'true')
-    const before = await box(view)
-    await drag(page, view.locator('.view-top'), -200, -150)
-    const after = await box(view)
-    expect(Math.round(before.x - after.x)).toBe(200)
-    // (its ×: for the mouse; Delete closes it from the keyboard) - the file stays in the tree
-    await view.getByRole('tab', { name: 'chart39.png' }).locator('.view-tab-close').click()
-    await expect(view.getByRole('tablist', { name: 'Open files' }).getByRole('tab')).toHaveCount(0)
-    await expect(view.getByText('Pick a file in the tree.')).toBeVisible()
-    await files.click()
+    const chart = middleTabs(page).getByRole('tab', { name: 'chart39.png' })
+    // (its ×: for the mouse; Delete closes it from the keyboard) - the file stays in the list
+    await chart.locator('.view-tab-close').click()
+    await expect(chart).toHaveCount(0)
     await expect(view).toBeHidden()
-    await expect(files).toBeFocused()
-    await files.click()
-    await expect(view.getByRole('treeitem', { name: /^chart39\.png/ })).toBeVisible()
-    expect(await box(view)).toEqual(after)
-    await view.locator('.view-top').dblclick({ position: { x: 4, y: 4 } })
-    expect(await box(view)).toEqual(before)
+    const first = middleTabs(page).getByRole('tab').first()
+    await expect(first).toHaveAttribute('aria-selected', 'true')
+    await expect(first).toBeFocused()
+    await middleTabs(page)
+      .getByRole('tab', { name: /^Workspace/ })
+      .click()
+    await view.getByRole('treeitem', { name: /^chart39\.png/ }).click()
+    await expect(chart).toHaveAttribute('aria-selected', 'true')
+    await page.reload()
+    await expect(chart).toHaveAttribute('aria-selected', 'true')
+    await expect(view.getByRole('img', { name: 'chart39.png' })).toBeVisible()
   })
 })
 
@@ -249,30 +223,28 @@ for (const theme of ['light', 'dark'] as const)
     await page.getByLabel('Message', { exact: true }).fill('show the chart')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chat.getByText('There is the chart.')).toBeVisible({ timeout: 20_000 })
+    await openChart(page)
+    await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
     await chat.getByRole('button', { name: 'Hide chat' }).click()
-    await expect(page.locator('.chat-dock').getByRole('button', { name: /^Workspace/ })).toBeVisible()
     await page.getByLabel('Message', { exact: true }).fill('a message typed in the small box')
     await settled(page)
     await snap('closed')
     await chat.getByRole('button', { name: /^Chat/ }).click()
     await settled(page)
     await snap('open')
-    await openChart(page)
+    await middleTabs(page).getByRole('tab', { name: 'chart39.png' }).click()
     await expect(viewOf(page).getByRole('img', { name: 'chart39.png' })).toBeVisible()
     await settled(page)
     await snap('images')
-    // The view window to the bottom right, the chat's column at the left; Fit View draws the turn between them.
-    await drag(page, viewOf(page).locator('.view-top'), 2000, 2000)
+    await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
     await page.getByRole('button', { name: 'Fit View' }).click()
     await settled(page)
     const [stage, nodes] = [await box(page.locator('.canvas-flow')), await page.locator('.react-flow__node').all()]
     for (const node of nodes) {
       const at = await box(node)
-      expect(inside(at, stage) && apart(at, await box(chat)) && apart(at, await box(viewOf(page)))).toBe(true)
+      expect(inside(at, stage) && apart(at, await box(chat))).toBe(true)
     }
-    await snap('moved')
     await page.setViewportSize({ width: 1017, height: 672 })
-    await viewOf(page).getByRole('button', { name: 'Close workspace' }).click()
     await chat.getByRole('tab', { name: 'Notes' }).click()
     await settled(page)
     await snap('notes-small')

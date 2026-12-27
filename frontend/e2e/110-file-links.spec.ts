@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { openFreshConversation } from './helpers'
+import { middleTabs, openFreshConversation } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -40,7 +40,7 @@ test('a link to a file of the project opens the Workspace on it; Show in folder 
   const pages = page.context().pages().length
   await link.click()
   const workspace = page.getByRole('region', { name: 'Workspace' })
-  await expect(workspace.getByRole('tab', { name: 'sales-k.pptx', selected: true })).toBeVisible()
+  await expect(middleTabs(page).getByRole('tab', { name: 'sales-k.pptx', selected: true })).toBeVisible()
   await expect(workspace.getByText('Not text: there is no code to show.')).toBeVisible()
   expect(page.context().pages()).toHaveLength(pages)
   const empty = workspace.locator('.view-empty')

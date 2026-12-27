@@ -64,11 +64,17 @@ test('the timeline says who waits for you while it waits and how long afterwards
   await expect(coder.getByText(/^waits/).first()).toBeVisible()
   await expect(coder).toContainText(/\d+s/)
   await expect(strip.getByText('Agents', { exact: true })).toBeVisible()
-  // The window of what changed stands clear of the strip too.
+  // A file has the canvas's whole room, the canvas's strip under it; back on the Canvas it is there.
   // (under the answer's work line, in its details: slice 107)
   await chat.getByRole('button', { name: 'details ▸' }).click()
   await chat.getByRole('button', { name: 'View changes' }).click()
-  await above(page.getByRole('region', { name: 'Workspace' }), strip)
+  await expect(page.getByRole('region', { name: 'Workspace' })).toBeVisible()
+  await expect(strip).toBeHidden()
+  await page
+    .getByRole('tablist', { name: 'Canvas, Workspace and open files' })
+    .getByRole('tab', { name: 'Canvas' })
+    .click()
+  await above(chat, strip)
   await shot(strip, '44-timeline')
   await shot(page, '44-timeline-page')
 

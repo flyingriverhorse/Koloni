@@ -1,5 +1,5 @@
 /**
- * Windows over the canvas that the user moves (slice 38e): the view window, and what was said (the chat, a
+ * Windows over the canvas that the user moves (slice 38e): what was said (the chat, a
  * column at the stage's left edge since 0.1.4, is not moved).
  * Each is dragged by its header, or moved with the arrow keys from its "Move …" handle, inside
  * the stage; where it was put is kept in this browser, and a double click (or Enter on the
@@ -103,7 +103,7 @@ export interface Area {
 
 /** The least a window opening in the top right is made, to stay off the chat: its header and a few lines. */
 const LEAST = { width: 240, height: 140 }
-/** How tall a window's header is (`.changes-bar`, `.view-top`): one opening over another starts below it. */
+/** How tall a window's header is (`.changes-bar`): one opening over another starts below it. */
 const HEADER = 36
 const GAP = 14
 

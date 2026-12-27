@@ -242,7 +242,7 @@ export function Opened({
           title={
             wide
               ? 'Before and after side by side, or in one column'
-              : 'Too narrow for two columns: hide the files, or expand the window'
+              : 'Too narrow for two columns: hide the files, or press Full width'
           }
           onClick={chooseSplit}
         >

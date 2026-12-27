@@ -1,14 +1,19 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { Board, Command, FileHistory, GitChange, Project, ProjectEntry, View } from '../api/types'
 import { ChatPanel } from '../chat/ChatPanel'
 import { applyEvent, type ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
+import { useScm } from '../git/scm'
 import { agent, command, convState, fileChange, run, toolCall } from '../test-fixtures'
 import { FilesWindow } from './FilesWindow'
+import { CANVAS, NO_TABS, shownIn } from './tabs'
 import { type Item, servedOf, useViews, viewsStamp } from './views'
+import { WorkArea } from './WorkArea'
+import { WorkTabs } from './WorkTabs'
 
 const view = (id: string, path: string, over: Partial<View> = {}): View => ({
   id,
@@ -27,26 +32,56 @@ const view = (id: string, path: string, over: Partial<View> = {}): View => ({
 const lead = agent('r1', 'running', { id: 'r1', name: 'Lead' })
 const none = () => {}
 const project = { id: 'p', root_path: 'C:/work/koloni' }
-type Props = Parameters<typeof FilesWindow>[0]
+type Props = Omit<Parameters<typeof FilesWindow>[0], 'at'>
 const props = (more: Partial<Props> = {}): Props => ({
   project,
   changes: [],
   views: [],
   fresh: [],
   agents: [lead],
-  open: true,
-  at: { key: null, n: 0 },
-  height: 0.45,
-  expanded: false,
-  onExpand: none,
-  onClose: none,
+  asked: { key: null, n: 0 },
+  files: 'beside',
   onSeen: none,
   onDecide: async () => {},
   ...more,
 })
+/** As the page has it (WorkArea): the tabs, and what the one shown holds; `asked` as a button or "View diff" asks. */
+function Shown({ asked, ...rest }: Props) {
+  const middle = useApp(s => s.middles.p ?? NO_TABS)
+  const filesAt = useApp(s => s.filesAt)
+  useLayoutEffect(() => {
+    useApp.setState({ projectId: 'p' })
+    useApp.getState().openFiles(asked.key ?? undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked.n])
+  const conv = convState({
+    agents: rest.agents,
+    commands: rest.views.flatMap(v => (v.kind === 'server' ? [v.command] : [])),
+  })
+  return (
+    <>
+      <WorkTabs
+        {...{ conv, roomy: true }}
+        {...middle}
+        fresh={rest.fresh}
+        files="beside"
+        onFiles={none}
+        onTouch={none}
+      />
+      <FilesWindow {...rest} at={shownIn(middle, conv)} asked={filesAt} />
+    </>
+  )
+}
+/** The chat, and what stands beside it. */
+const Page = () => (
+  <>
+    <ChatPanel />
+    <WorkArea />
+  </>
+)
 /** Opened on `key` (as a button or "View diff" asks), or on nothing. */
 const panel = (more: Partial<Props> = {}, key: string | null = null) =>
-  render(<FilesWindow {...props({ at: { key, n: 1 }, ...more })} />)
+  render(<Shown {...props({ asked: { key, n: 1 }, ...more })} />)
 
 const entry = (name: string, kind: ProjectEntry['kind'] = 'file'): ProjectEntry => ({
   name,
@@ -118,10 +153,14 @@ const treeItems = () =>
   within(treeOf())
     .getAllByRole('treeitem')
     .map(i => i.getAttribute('aria-label') ?? i.textContent)
+/** The tabs over the middle: Canvas, Workspace, and the files'. */
+const row = () => screen.getByRole('tablist', { name: 'Canvas, Workspace and open files' })
+const workspace = () => within(row()).getByRole('tab', { name: /^Workspace/ })
 const tabs = () =>
-  within(screen.getByRole('tablist', { name: 'Open files' }))
+  within(row())
     .getAllByRole('tab')
     .map(t => t.textContent)
+    .slice(2) // (Canvas and Workspace)
 /** The × on a tab: drawn on it for the mouse, out of what a screen reader reads (Delete closes it from the keyboard). */
 const closeOf = (name: string) =>
   userEvent.click(
@@ -155,7 +194,7 @@ test('asked for the shared folder, it opens the project and the folders down to 
     '.koloni': [entry('shared', 'dir')],
     '.koloni/shared': [entry('notes.md')],
   }
-  const scrolled = vi.fn()
+  const scrolled = vi.fn(async () => {}) // (a promise, as newer browsers give)
   Element.prototype.scrollIntoView = scrolled // (jsdom has none)
   try {
     const { rerender } = panel({}, 'folder:.koloni/shared')
@@ -165,10 +204,10 @@ test('asked for the shared folder, it opens the project and the folders down to 
     expect(shared).toHaveAttribute('aria-selected', 'true')
     expect(shared).toHaveAttribute('tabindex', '0')
     await waitFor(() => expect(scrolled.mock.contexts).toContain(shared))
-    // A file chosen, then the folder asked for again: one row is chosen, the file's.
-    rerender(<FilesWindow {...props({ at: { key: 'hello.py', n: 2 } })} />)
-    rerender(<FilesWindow {...props({ at: { key: 'folder:.koloni/shared', n: 3 } })} />)
-    expect(within(treeOf()).getByRole('treeitem', { name: 'shared' })).not.toHaveAttribute('aria-selected')
+    // A file chosen, then the folder asked for again: one row is chosen, the folder's.
+    rerender(<Shown {...props({ asked: { key: 'hello.py', n: 2 } })} />)
+    rerender(<Shown {...props({ asked: { key: 'folder:.koloni/shared', n: 3 } })} />)
+    expect(within(treeOf()).getByRole('treeitem', { name: 'shared' })).toHaveAttribute('aria-selected', 'true')
     expect(
       within(treeOf())
         .getAllByRole('treeitem')
@@ -189,9 +228,9 @@ test('a change that comes reads the open folders again, and keeps their rows - a
     vi.fn(() => new Promise<Response>(done => (answer = done))),
   )
   rerender(
-    <FilesWindow
+    <Shown
       {...props({
-        at: { key: null, n: 1 },
+        asked: { key: null, n: 1 },
         changes: [fileChange('f1', 'r1', { path: 'new.txt', kind: 'create', status: 'proposed' })],
       })}
     />,
@@ -349,7 +388,7 @@ test('a page of the project: Preview, framed by slice 39’s rules from the proj
 
 test('a page an agent wrote is previewed from its view (the text not on disk yet), its script on a click, and goes on running when written again; a changed one opens on its diff', async () => {
   const written = view('v2', 'site/page.html', { note: 'the new page' })
-  const { rerender } = render(<FilesWindow {...props({ views: [written], at: { key: 'site/page.html', n: 1 } })} />)
+  const { rerender } = render(<Shown {...props({ views: [written], asked: { key: 'site/page.html', n: 1 } })} />)
   const frame = () => document.querySelector('iframe')!
   expect(frame()).toHaveAttribute('title', 'site/page.html')
   expect(frame().getAttribute('src')).toBe('/api/conversations/c1/views/v2/page.html?v=sha-v2-proposed')
@@ -357,19 +396,19 @@ test('a page an agent wrote is previewed from its view (the text not on disk yet
   await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
   expect(frame().getAttribute('sandbox')).toBe('allow-scripts')
   rerender(
-    <FilesWindow {...props({ views: [{ ...written, sha: 'sha-v2-again' }], at: { key: 'site/page.html', n: 1 } })} />,
+    <Shown {...props({ views: [{ ...written, sha: 'sha-v2-again' }], asked: { key: 'site/page.html', n: 1 } })} />,
   )
   expect(frame().getAttribute('src')).toBe('/api/conversations/c1/views/v2/page.html?v=sha-v2-again-proposed')
   expect(frame().getAttribute('sandbox')).toBe('allow-scripts')
   // with a change to it, it opens on the diff; Preview a click away
   rerender(
-    <FilesWindow
+    <Shown
       {...props({
         views: [written],
         changes: [
           fileChange('f1', 'r1', { path: 'site/page.html', status: 'proposed', diff: '@@ -0,0 +1 @@\n+<p>hi</p>\n' }),
         ],
-        at: { key: 'site/page.html', n: 2 },
+        asked: { key: 'site/page.html', n: 2 },
       })}
     />,
   )
@@ -506,24 +545,26 @@ test('a note is read as Markdown, not framed', async () => {
 
 // --- the window ---------------------------------------------------------------------------------------
 
-test('Esc closes it; its button expands it over the canvas and shrinks it back', async () => {
-  const onClose = vi.fn()
-  const onExpand = vi.fn()
-  const { rerender } = panel({ onClose, onExpand }, 'hello.py')
-  screen.getByRole('tab', { name: 'hello.py' }).focus()
+test('Esc goes to the Canvas, the focus on its tab; the files stay on their tabs', async () => {
+  opened()
+  render(<Page />)
+  act(() => useApp.getState().openFiles('hello.py'))
+  const hello = within(row()).getByRole('tab', { name: 'hello.py' })
+  within(screen.getByRole('region', { name: 'Workspace' }))
+    .getByRole('button', { name: /^Show hello/ })
+    .focus()
   await userEvent.keyboard('{Escape}')
-  expect(onClose).toHaveBeenCalledOnce()
-  await userEvent.click(screen.getByRole('button', { name: 'Expand workspace' }))
-  expect(onExpand).toHaveBeenCalledOnce()
-  rerender(<FilesWindow {...props({ expanded: true, at: { key: 'hello.py', n: 1 } })} />)
-  expect(screen.getByRole('region', { name: 'Workspace' })).toHaveClass('view-panel-wide')
-  expect(screen.getByRole('button', { name: 'Shrink workspace' })).toBeInTheDocument()
+  const canvas = within(row()).getByRole('tab', { name: 'Canvas' })
+  expect(canvas).toHaveAttribute('aria-selected', 'true')
+  await waitFor(() => expect(canvas).toHaveFocus())
+  expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
+  await userEvent.click(hello)
+  expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
 })
 
-test('closed, it is an empty box on the page: nothing in it runs or is read', () => {
-  const { container } = panel({ open: false, views: [view('v1', 'p.html')] }, 'p.html')
-  expect(container.querySelector('.view-panel')).toHaveAttribute('hidden')
-  expect(container.querySelector('iframe')).toBeNull()
+test('on the Canvas nothing of it runs or is read', () => {
+  const { container } = render(<FilesWindow {...props({ views: [view('v1', 'p.html')] })} at={CANVAS} />)
+  expect(container).toBeEmptyDOMElement()
   expect(asked).toEqual([])
 })
 
@@ -576,37 +617,14 @@ test('tabs: a file picked in the tree comes on a tab; a dot marks one new till i
   expect(tabs()).toEqual(['b.svg'])
   screen.getByRole('tab', { name: 'b.svg' }).focus()
   await userEvent.keyboard('{Delete}')
-  expect(within(screen.getByRole('tablist', { name: 'Open files' })).queryByRole('tab')).not.toBeInTheDocument()
+  expect(tabs()).toEqual([])
+  expect(workspace()).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByText('Pick a file in the tree.')).toBeInTheDocument()
   expect(within(treeOf()).getByRole('treeitem', { name: /^b\.svg/ })).toBeInTheDocument()
-  expect(within(screen.getByRole('tablist', { name: 'Open files' })).queryAllByRole('button')).toEqual([])
+  expect(within(row()).queryAllByRole('button')).toEqual([])
 })
 
-test('dragged by its header it goes where it is put and is there again; a double click puts it back; expanded, it is not moved', () => {
-  // (what jsdom does not lay out: a stage 1000 by 800, the window 480 by 300 at its left 100, bottom 100)
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const [x, y, width, height] = this.matches('.view-panel') ? [100, 400, 480, 300] : [0, 0, 1000, 800]
-    return { x, y, width, height, left: x, top: y, right: x + width, bottom: y + height, toJSON: () => ({}) } as DOMRect
-  })
-  const { unmount } = panel()
-  const region = () => screen.getByRole('region', { name: 'Workspace' })
-  const top = () => region().querySelector('.view-top')!
-  fireEvent.pointerDown(top(), { pointerId: 1, button: 0, clientX: 300, clientY: 300 })
-  fireEvent.pointerMove(top(), { pointerId: 1, clientX: 340, clientY: 280 })
-  fireEvent.pointerUp(top(), { pointerId: 1, clientX: 340, clientY: 280 })
-  expect(region()).toHaveClass('moved')
-  expect(JSON.parse(localStorage.getItem('koloni-view-spot')!)).toEqual({ x: 140, y: 120 })
-  unmount()
-  const { rerender } = panel()
-  expect(region().style.getPropertyValue('--x')).toBe('140px')
-  fireEvent.doubleClick(top())
-  expect(region()).not.toHaveClass('moved')
-  expect(screen.getByRole('button', { name: 'Move workspace' })).toBeInTheDocument()
-  rerender(<FilesWindow {...props({ expanded: true })} />)
-  expect(screen.queryByRole('button', { name: 'Move workspace' })).not.toBeInTheDocument()
-})
-
-// --- the Workspace button (42c §1, 42d) -----------------------------------------------------------------
+// --- the tabs beside the chat -----------------------------------------------------------------
 
 const board = (waiting: number): Board => ({
   backlog_waiting: 0,
@@ -623,45 +641,84 @@ function opened(more: Parameters<typeof convState>[0] = {}) {
   return conv
 }
 
-test('one Workspace button: open, the first under the message box (0.1.5) - not in its header nor the top bar - with its number, glowing while something waits; closed, beside the small box: its number is what waits for you as the Board counts it', async () => {
+test('Workspace is a tab beside the Canvas - in the chat no button for it -: with the number that waits for you as the Board counts it, glowing while something waits and the Canvas is shown; a plain chat has none', async () => {
   opened()
-  render(<ChatPanel />)
-  const chat = screen.getByRole('region', { name: 'Chat' })
+  render(<Page />)
   // (the Board not read yet: no number, nothing to glow for)
-  const foot = within(chat).getByRole('button', { name: 'Workspace' })
-  expect(foot).toHaveAttribute('title', expect.stringMatching(/^Workspace/))
-  expect(foot.closest('.composer-below')!.firstElementChild).toBe(foot)
-  expect(foot).toHaveTextContent(/^Workspace$/)
-  expect(chat.querySelector('.chat-top')).not.toContainElement(foot)
-  expect(foot).not.toHaveClass('glow')
+  expect(workspace()).toHaveTextContent(/^Workspace$/)
+  expect(workspace()).not.toHaveClass('glow')
   act(() => useApp.setState({ everywhere: board(2) }))
-  expect(within(chat).getByRole('button', { name: 'Workspace 2 waiting' })).toHaveClass('glow')
-  expect(foot).toHaveTextContent(/^Workspace2$/)
-  expect(screen.getAllByRole('button', { name: /^Workspace/ })).toHaveLength(1)
-  // opened, it stops
-  await userEvent.click(foot)
-  expect(foot).not.toHaveClass('glow')
-  await userEvent.click(foot)
-  expect(screen.queryByRole('button', { name: /^(Artifacts|Images|Preview|Files)/ })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Hide chat' }))
-  expect(screen.getAllByRole('button', { name: 'Workspace 2 waiting' })).toHaveLength(1)
-  expect(chat).not.toContainElement(document.querySelector('.chat-dock'))
+  expect(workspace()).toHaveAccessibleName('Workspace 2 waiting')
+  expect(workspace()).toHaveClass('glow')
+  expect(screen.queryByRole('button', { name: /^(Workspace|Files|Preview)/ })).toBeNull()
+  await userEvent.click(workspace())
+  expect(workspace()).not.toHaveClass('glow')
+  expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
+  act(() => useApp.setState({ projectId: null }))
+  expect(screen.queryByRole('tablist', { name: 'Canvas, Workspace and open files' })).toBeNull()
 })
 
-test('the button opens the window and closes it; Esc closes it back on the button; something new is a dot on it till opened', async () => {
-  const conv = opened()
-  render(<ChatPanel />)
-  await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
-  const button = screen.getByRole('button', { name: /^Workspace/ })
-  await userEvent.click(button)
-  const window = screen.getByRole('region', { name: 'Workspace' })
-  expect(window).toBeVisible()
-  expect(button).toHaveAttribute('aria-expanded', 'true')
-  within(window).getByRole('button', { name: 'Close workspace' }).focus()
-  await userEvent.keyboard('{Escape}')
-  expect(window).not.toBeVisible()
-  await waitFor(() => expect(button).toHaveFocus())
-  expect(conv).toBeTruthy()
+test('the tabs from the keyboard: one tab stop; arrows, Home and End go from one to the next, Delete closes a file’s and the focus goes to the one before it', async () => {
+  opened()
+  render(<Page />)
+  for (const file of ['a.py', 'b.py', 'c.py']) act(() => useApp.getState().openFiles(file))
+  const tab = (name: string) => within(row()).getByRole('tab', { name })
+  tab('c.py').focus()
+  await userEvent.keyboard('{ArrowLeft}')
+  await waitFor(() => expect(tab('b.py')).toHaveFocus())
+  expect(tab('b.py')).toHaveAttribute('aria-selected', 'true')
+  expect(
+    within(row())
+      .getAllByRole('tab')
+      .filter(one => one.tabIndex === 0),
+  ).toEqual([tab('b.py')])
+  await userEvent.keyboard('{Delete}')
+  await waitFor(() => expect(tab('a.py')).toHaveFocus())
+  expect(tabs()).toEqual(['a.py', 'c.py'])
+  await userEvent.keyboard('{Home}')
+  await waitFor(() => expect(tab('Canvas')).toHaveFocus())
+  // (Canvas and Workspace stay)
+  await userEvent.keyboard('{Delete}')
+  await userEvent.keyboard('{ArrowLeft}')
+  await waitFor(() => expect(tab('c.py')).toHaveFocus())
+})
+
+test('Close all from three files on; Hide files, Full width and Show the chat for the one shown - Full width closes Source control’s window too, and Show the chat brings it back', async () => {
+  opened()
+  render(<Page />)
+  const button = (name: string) => screen.queryByRole('button', { name })
+  expect([button('Full width'), button('Hide files'), button('Close all')]).toEqual([null, null, null])
+  for (const file of ['a.py', 'b.py']) act(() => useApp.getState().openFiles(file))
+  expect(button('Close all')).toBeNull()
+  act(() => useApp.getState().openFiles('c.py'))
+  expect(button('Close all')).not.toBeNull()
+  act(() => useScm.setState({ open: true }))
+  await userEvent.click(button('Full width')!)
+  expect(document.querySelector('.chat')).toHaveClass('chat-closed')
+  expect(useScm.getState().open).toBe(false)
+  await userEvent.click(button('Show the chat')!)
+  expect(document.querySelector('.chat')).not.toHaveClass('chat-closed')
+  expect(useScm.getState().open).toBe(true)
+  useScm.setState({ open: false })
+  await userEvent.click(button('Close all')!)
+  expect(tabs()).toEqual([])
+  await userEvent.click(workspace())
+  await userEvent.click(button('Hide files')!)
+  expect(screen.queryByRole('tree')).toBeNull()
+  await userEvent.click(button('Show files')!)
+  expect(treeOf()).toBeInTheDocument()
+})
+
+test('a file asked for from outside has the middle to itself; one picked in the list keeps the list beside it', async () => {
+  opened()
+  render(<Page />)
+  act(() => useApp.getState().openFiles('hello.py'))
+  expect(screen.queryByRole('tree')).toBeNull()
+  await userEvent.click(workspace())
+  await userEvent.click(await within(treeOf()).findByRole('treeitem', { name: 'README.md' }))
+  expect(within(row()).getByRole('tab', { name: 'README.md' })).toHaveAttribute('aria-selected', 'true')
+  expect(treeOf()).toBeInTheDocument()
+  expect(tabs()).toEqual(['hello.py', 'README.md'])
 })
 
 /** An agent shows a file: the views listed again with it on top. */
@@ -673,7 +730,7 @@ function shows(conv: ReturnType<typeof opened>, path: string, n: number) {
 
 test('what comes new opens Workspace at it by itself, the focus left in the message box; opened by itself and untouched it goes to the next, in use it only marks it new', async () => {
   const conv = opened()
-  render(<ChatPanel />)
+  render(<Page />)
   await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
   const box = screen.getByLabelText('Message')
   box.focus()
@@ -687,20 +744,20 @@ test('what comes new opens Workspace at it by itself, the focus left in the mess
     timeout: 3000,
   })
   // in use: the next is only marked new there
-  fireEvent.pointerDown(screen.getByRole('tab', { name: 'two.html' }))
+  fireEvent.pointerDown(screen.getByRole('region', { name: 'Workspace' }))
   shows(conv, 'three.html', 3)
-  expect(
-    await within(treeOf()).findByRole('treeitem', { name: 'three.html new Shown' }, { timeout: 3000 }),
-  ).toBeInTheDocument()
+  await waitFor(() => expect(workspace()).toHaveAccessibleName('Workspace new'), { timeout: 3000 })
   expect(screen.getByRole('tab', { name: 'two.html' })).toHaveAttribute('aria-selected', 'true')
-  // closed unseen, it is new on the button
-  await userEvent.click(screen.getByRole('button', { name: 'Close workspace' }))
-  expect(screen.getByRole('button', { name: 'Workspace new' })).toBeInTheDocument()
+  // the Canvas again, it is new on the tab still, and dotted in the list
+  await userEvent.click(within(row()).getByRole('tab', { name: 'Canvas' }))
+  expect(workspace()).toHaveAccessibleName('Workspace new')
+  await userEvent.click(workspace())
+  expect(await within(treeOf()).findByRole('treeitem', { name: 'three.html new Shown' })).toBeInTheDocument()
 })
 
 test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {
   const conv = opened()
-  render(<ChatPanel />)
+  render(<Page />)
   await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
   viewsListed = [view('v1', 'AGENTS.md', { status: 'proposed' }), ...viewsListed]
   const show = toolCall('t1', 'r1', 'show', 'succeeded')
@@ -711,43 +768,17 @@ test('a change that waits for you, new on the list, does not open Workspace a se
   expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
 })
 
-test('closed, the focus goes back to the button that opened it - the chat’s or the small box’s; that one gone or hidden, to the one shown', async () => {
-  opened()
-  render(<ChatPanel />)
-  const foot = screen.getByRole('button', { name: /^Workspace/ })
-  await userEvent.click(foot)
-  await userEvent.click(screen.getByRole('button', { name: 'Close workspace' }))
-  await waitFor(() => expect(foot).toHaveFocus())
-  // opened from the chat's foot, then the chat closed: that one is hidden, the small box's button takes it
-  await userEvent.click(foot)
-  await userEvent.click(screen.getByRole('button', { name: 'Hide chat' }))
-  const beside = within(document.querySelector<HTMLElement>('.chat-dock')!).getByRole('button', { name: /^Workspace/ })
-  await userEvent.click(screen.getByRole('button', { name: 'Close workspace' }))
-  await waitFor(() => expect(beside).toHaveFocus())
-  await userEvent.click(beside)
-  await userEvent.click(screen.getByRole('button', { name: 'Close workspace' }))
-  await waitFor(() => expect(beside).toHaveFocus())
-  // opened beside the small box, then the chat opened: that button is gone
-  await userEvent.click(beside)
-  await userEvent.click(screen.getByRole('button', { name: /^Chat/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Close workspace' }))
-  await waitFor(() => expect(foot).toHaveFocus())
-})
-
 test('"View diff" and a change that waits open Workspace at that file', async () => {
   opened({
     fileChanges: [fileChange('f1', 'r1', { path: 'src\\a.py', status: 'applied', diff: '@@ -1 +1 @@\n-x\n+y\n' })],
   })
-  render(<ChatPanel />)
+  render(<Page />)
   act(() => useApp.getState().openChange('f1'))
   expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
   expect(screen.getByRole('tab', { name: 'a.py' })).toHaveAttribute('aria-selected', 'true')
-  expect(await within(treeOf()).findByRole('treeitem', { name: 'a.py modified, Applied' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
   // closed and asked again, it opens on it again
-  await userEvent.click(screen.getByRole('button', { name: 'Close workspace' }))
+  await closeOf('a.py')
+  expect(screen.queryByRole('region', { name: 'Workspace' })).toBeNull()
   act(() => useApp.getState().openChange('f1'))
   expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible()
 })
@@ -835,18 +866,18 @@ test('a server starting, stopped, or left when KOLONİ closed says so, and frame
 
 test('no Preview button: a server opens Workspace by itself once its address is known, under Previews', async () => {
   const conv = opened()
-  render(<ChatPanel />)
+  render(<Page />)
   expect(screen.queryByRole('button', { name: /^Preview/ })).not.toBeInTheDocument()
   // (what is there when the list is first read is not new)
   await waitFor(() => expect(asked).toContain('GET /api/conversations/c/views'), { timeout: 3000 })
-  // starting, with no address yet: nothing to show - it is new on the button
+  // starting, with no address yet: nothing to show - it is new on the tab
   act(() => useApp.setState({ conv: { ...conv, commands: [server('k1', { preview_url: null })] } }))
-  expect(await screen.findByRole('button', { name: 'Workspace new' })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: 'Workspace new' })).toBeInTheDocument()
   expect(document.getElementById('files-window')).not.toBeVisible()
   act(() => useApp.setState({ conv: { ...conv, commands: [server('k1')] } }))
   await waitFor(() => expect(screen.getByRole('region', { name: 'Workspace' })).toBeVisible())
   expect(tabs()).toEqual(['localhost:5173'])
-  expect(within(treeOf()).getByRole('treeitem', { name: /^localhost:5173/ })).toHaveAttribute('aria-selected', 'true')
+  await userEvent.click(workspace())
   expect(treeItems()[0]).toBe('Previews')
 })
 
@@ -859,23 +890,11 @@ test('a server on the app’s own port is never framed - it would be the app’s
   expect(document.querySelector('.view-where p')!.firstElementChild).toHaveAttribute('role', 'status')
 })
 
-test('B-165: opened with nothing new or waiting - after a reload - it opens what the chat last showed; two tabs of one name say the folder', async () => {
-  const shown = (id: string, path: string) =>
-    toolCall(id, 'r1', 'show', 'succeeded', JSON.stringify({ path }), {
-      result: `shown: ${path} is in the view beside the chat`,
-    })
-  useApp.setState({ conv: convState({ toolCalls: [shown('t1', 'notes.md'), shown('t2', 'game/index.html')] }) })
-  const views = [
-    view('v1', 'index.html', { status: 'applied' }),
-    view('v2', 'game/index.html', { status: 'shown' }),
-    view('v3', 'notes.md', { kind: 'md', status: 'shown' }),
-  ]
-  const { unmount } = panel({ views })
+test('B-165: two tabs of one name say the folder', async () => {
+  const views = [view('v1', 'index.html', { status: 'applied' }), view('v2', 'game/index.html', { status: 'shown' })]
+  panel({ views }, 'game/index.html')
   expect(tabs()).toEqual(['index.html'])
-  expect(screen.getByRole('tab', { name: 'index.html' })).toHaveAttribute(
-    'title',
-    expect.stringMatching(/^game\/index\.html/),
-  )
+  expect(within(row()).getByRole('tab', { name: 'index.html' })).toHaveAttribute('title', 'game/index.html')
   // The root's index.html beside it: the one in game/ says so.
   await userEvent.click(
     within(treeOf())
@@ -883,10 +902,6 @@ test('B-165: opened with nothing new or waiting - after a reload - it opens what
       .find(item => item.getAttribute('title') === 'index.html')!,
   )
   expect(tabs()).toEqual(['game/index.html', 'index.html'])
-  unmount()
-  // The file shown is not there any more: nothing is opened for it.
-  panel({ views: [view('v2', 'game/index.html', { status: 'shown', sha: null })] })
-  expect(screen.getByText('Pick a file in the tree.')).toBeInTheDocument()
 })
 
 test('B-187: the page the chat last showed opens on its preview, though changed - on its diff while that change waits', () => {
@@ -895,10 +910,13 @@ test('B-187: the page the chat last showed opens on its preview, though changed 
   })
   useApp.setState({ conv: convState({ toolCalls: [shown] }) })
   const at = (status: 'applied' | 'proposed') =>
-    panel({
-      views: [view('v2', 'game/index.html', { status })],
-      changes: [fileChange('f1', 'r1', { path: 'game/index.html', status })],
-    })
+    panel(
+      {
+        views: [view('v2', 'game/index.html', { status })],
+        changes: [fileChange('f1', 'r1', { path: 'game/index.html', status })],
+      },
+      'game/index.html',
+    )
   const { unmount } = at('applied')
   expect(screen.getByRole('button', { name: 'Preview' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: 'Diff' })).toHaveAttribute('aria-pressed', 'false')
@@ -1065,7 +1083,7 @@ test('K-degisenler, sample A: with no git, Changes is this chat’s own record a
   // (what waits for you opens on its diff, with its decision there)
   await userEvent.click(within(screen.getByRole('tree', { name: 'Changes' })).getByRole('treeitem', { name: /^a\.py/ }))
   expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
-  rerender(<FilesWindow {...props({ changes: [] })} />)
+  rerender(<Shown {...props({ changes: [] })} />)
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Nothing changed.'))
   expect(listTabs()[1]).toHaveTextContent('Changes · 0')
 })
@@ -1194,7 +1212,7 @@ test('K-dallar: on a branch it reads that branch from git, read only - its tree,
 
 test('K-dallar: the project switched to another branch, the Workspace reads its folders again - not what it read on the one before', async () => {
   opened()
-  render(<ChatPanel />)
+  render(<Page />)
   act(() => useApp.setState({ gitBranch: 'main' }))
   act(() => useApp.getState().openFiles())
   await waitFor(() => expect(asked.filter(one => one === 'GET /api/projects/p/files?path=')).toHaveLength(1))
@@ -1206,7 +1224,7 @@ test('K-dallar: the project switched to another branch, the Workspace reads its 
 test('the project’s branch first read as the page loads keeps the file picked before it in the Workspace', async () => {
   // (Seen 20 Nov: a file picked right after the page loaded fell back to "Pick a file in the tree.")
   opened()
-  render(<ChatPanel />)
+  render(<Page />)
   act(() => useApp.getState().openFiles())
   await userEvent.click(await within(treeOf()).findByRole('treeitem', { name: 'hello.py' }))
   expect(screen.queryByText('Pick a file in the tree.')).toBeNull()
@@ -1218,13 +1236,13 @@ test('the project’s branch first read as the page loads keeps the file picked 
 test('B-342: a change done with that changes nothing is no diff to open on: the page opens as it is', () => {
   const written = view('v2', 'site/page.html')
   render(
-    <FilesWindow
+    <Shown
       {...props({
         views: [written],
         changes: [
           fileChange('f1', 'r1', { path: 'site/page.html', status: 'rejected', diff: '', additions: 0, deletions: 0 }),
         ],
-        at: { key: 'site/page.html', n: 1 },
+        asked: { key: 'site/page.html', n: 1 },
       })}
     />,
   )
@@ -1437,15 +1455,12 @@ test('a branch looked at has no Show in folder: its files are git’s, not on di
   expect(screen.queryByRole('button', { name: /in its folder$/ })).toBeNull()
 })
 
-test('Esc on a button of a row still closes the Workspace; Enter on it is the button’s, not the row’s', async () => {
-  const onClose = vi.fn()
-  panel({ onClose })
+test('Enter on a button of a row is the button’s, not the row’s', async () => {
+  panel()
   const row = await within(treeOf()).findByRole('treeitem', { name: 'hello.py' })
   const show = within(row).getByRole('button', { name: 'Show hello.py in its folder' })
   show.focus()
   await userEvent.keyboard('{Enter}')
   expect(posted('/api/projects/p/reveal')).toEqual([{ path: 'hello.py' }])
   expect(screen.queryByRole('tab', { name: 'hello.py' })).toBeNull()
-  await userEvent.keyboard('{Escape}')
-  expect(onClose).toHaveBeenCalledTimes(1)
 })

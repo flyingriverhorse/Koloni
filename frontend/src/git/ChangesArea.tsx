@@ -5,7 +5,6 @@ import { when } from '../canvas/turns'
 import { useSplit } from '../changes/split'
 import { fold } from '../shell/fold'
 import { useApp } from '../state/store'
-import { keyOf } from '../views/views'
 import { Act } from './Act'
 import { CommitBox, WriteForMe } from './CommitBox'
 import { FileDiff } from './Diff'
@@ -261,7 +260,7 @@ function OpenFile({ one }: { one: ChangedFile }) {
   return (
     <Act
       title="The whole file, in the Workspace on the canvas"
-      onClick={() => makeWay(() => useApp.getState().openFiles(keyOf(one.path)))}
+      onClick={() => makeWay(() => useApp.getState().openFiles(one.path))}
     >
       Open file
     </Act>

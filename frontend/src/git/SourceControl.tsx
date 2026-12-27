@@ -46,7 +46,7 @@ export function ScmButton({ projectId }: { projectId: string }) {
         onClick={() => useScm.getState().setOpen(!open)}
       >
         <GitBranch size={13} aria-hidden />
-        Changes
+        <span className="scm-word">Changes</span>
         {changed > 0 && (
           <span className="scm-count" aria-hidden>
             {changed}

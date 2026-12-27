@@ -499,7 +499,7 @@
 
 /* --- the canvas's own row ------------------------------------------------------------------- */
 
-/* Its last messages at its left, Source Control at its right; the open chat stands beside it, up to the tabs. */
+/* The tabs over the middle at its left (.work-row), Source Control at its right; the open chat stands beside it, up to the tabs. */
 .canvas-row {
   flex: none;
   display: flex;
@@ -511,14 +511,84 @@
   background: var(--panel);
 }
 
-.canvas-row-left {
+.canvas-row-right {
+  display: flex;
+  align-items: center;
+}
+
+/* What stands beside the chat, as tabs, and what the one shown can do; it ends before Changes (WorkTabs `useRowEnd`). */
+.work-row {
   position: absolute;
   top: -40px;
   left: 10px;
-  z-index: 10;
+  right: calc(var(--row-end, 120px) + 8px);
+  z-index: 8;
   display: flex;
   align-items: center;
-  height: 39px;
+  gap: 8px;
+  height: 40px;
+}
+
+.work-row-canvas {
+  flex: none;
+}
+
+.work-tools {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.work-tools .btn {
+  height: 30px;
+  border-radius: 8px;
+}
+
+/* In a tight row (WorkArea TIGHT) they stand under the tabs, over the file; on the Canvas they are not there. */
+.work-row-tight > .work-tools {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.stage:not(:has(> .view-panel:not([hidden]))) > .work-row-tight > .work-tools {
+  display: none;
+}
+
+.stage:has(> .work-row-tight > .work-tools) > .view-panel {
+  top: 42px;
+}
+
+/* ...and the first tab, the way back, stays in reach as the others go by. */
+.work-row-tight > .view-tabs {
+  scroll-padding-left: 96px;
+}
+
+.work-row-tight .view-tab:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.work-row-tight .view-tab:first-child:not([aria-selected='true']) {
+  background: var(--panel);
+}
+
+/* On a phone there is no chat beside the file to put away; and Changes is its mark and its number. */
+@media (max-width: 800px) {
+  .work-wide,
+  .work-tools:not(:has(> :not(.work-wide))),
+  .scm-word {
+    display: none;
+  }
+
+  .stage:has(> .work-row-tight > .work-tools):not(:has(> .work-row-tight > .work-tools > :not(.work-wide)))
+    > .view-panel {
+    top: 0;
+  }
 }
 
 .canvas-branch {
@@ -567,7 +637,7 @@
     top: -40px;
   }
 
-  .stage:has(> .chat:not(.chat-closed)) > .canvas-row-left {
+  .stage:has(> .chat:not(.chat-closed)) > .work-row {
     left: calc(var(--chat-w) + 10px);
   }
 }

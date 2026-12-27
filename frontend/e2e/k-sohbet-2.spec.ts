@@ -344,10 +344,7 @@ test('at 1024 px no window opens over the open chat: the Reviewer’s window and
   const window = page.getByRole('region', { name: 'Agent window' })
   await expect(window).toBeVisible()
   expect((await window.boundingBox())!.x).toBeGreaterThanOrEqual((await edge()) - 1)
-  await chat
-    .locator('.composer-below')
-    .getByRole('button', { name: /^Workspace/ })
-    .click()
+  await page.getByRole('tab', { name: /^Workspace/ }).click()
   const workspace = page.getByRole('region', { name: 'Workspace' })
   await expect(workspace).toBeVisible()
   expect((await workspace.boundingBox())!.x).toBeGreaterThanOrEqual((await edge()) - 1)

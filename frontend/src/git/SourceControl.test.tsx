@@ -813,7 +813,6 @@ describe('Branches', () => {
             ],
           }),
           selectedNodeId: null,
-          filesOpen: false,
           filesRef: null,
         })
         vi.spyOn(api, 'get').mockResolvedValue(state() as never)

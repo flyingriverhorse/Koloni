@@ -81,7 +81,8 @@ import { startsNewTurn } from '../canvas/turns'
 import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
 import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
-import { keyOf } from '../views/views'
+import { FOLDER } from '../views/views'
+import { CANVAS, askedFor, keepTabs, keptTabs, type Middle, NO_TABS, offTab, onTab, tabsIn } from '../views/tabs'
 import { inScope } from '../ready/ready'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { forgetBroughtUp, toBringUp } from './bringUp'
@@ -158,6 +159,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   showChatTab(tab: ChatTab, open?: boolean, at?: string): void
   /** How many times the chat was asked to open (`showChatTab` with `open`): it opens on each. */
   chatOpenAsked: number
+  /** Whether the chat is open (chat/chatOpen.ts); null: as this browser kept it. */
+  chatOpen: boolean | null
   /** What `showChatTab` was last asked to bring into view; null: nothing. */
   chatAt: string | null
   /** Whether a page that draws the other chats' waiting cards is shown (Work, Chats): only then are they read. */
@@ -428,11 +431,15 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** Draw one turn of a conversation, opening that conversation first when it is another. */
   openTurn(conversationId: string, runId: string): Promise<void>
 
-  /** The Workspace window (slices 42c, 42d) is open. */
-  filesOpen: boolean
+  /** What stands beside the chat, by its project: the files on tabs and the tab shown (views/tabs.ts), remembered in this browser. */
+  middles: Record<string, Middle>
+  /** The open project's tab `at` (CANVAS, SPACE, or a file), put there if it has none; `beside`: the list of files stays beside it. */
+  showTab(at: string, beside?: boolean): void
+  /** A tab closed; none named: all of them. */
+  closeFile(tab?: string): void
   /** The file it was last asked to open (its path, or 'preview:' and a server's id), and how many times it was asked: asked again, it opens it again. */
   filesAt: { key: string | null; n: number }
-  /** Open the Workspace window, optionally on one file - on the project's own files. */
+  /** Open a file on its tab - or the Workspace, none named - from the project's own files. */
   openFiles(key?: string): void
   /** K-dallar: the branch the Workspace shows read only, by its full name (Look in the git map); null: the project. */
   filesRef: string | null
@@ -444,9 +451,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** How many times the git map was asked for from outside the top bar ("Show git" in the chat, slice 70). */
   gitAsked: number
   showGit(): void
-  /** Open the Workspace window on a change's file: its latest change is what it shows. */
+  /** Open a change's file on its tab: its latest change is what it shows. */
   openChange(changeId: string): void
-  closeFiles(): void
   /** Approve, reject or revert a file change. Throws ApiError with the server's reason. */
   decide(changeId: string, action: 'approve' | 'reject' | 'revert'): Promise<void>
 }
@@ -481,6 +487,17 @@ export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): st
 }
 
 /** Put the store and its connection back to the initial state (tests only). */
+/** The open project's tabs changed (none where no project is open). */
+const middled = (s: AppStore, change: (one: Middle) => Middle) =>
+  s.projectId ? { middles: { ...s.middles, [s.projectId]: change(s.middles[s.projectId] ?? NO_TABS) } } : {}
+
+/** What `openFiles` sets: a file - or the Workspace - asked for, of the project itself. */
+const asking = (s: AppStore, key: string | null) => ({
+  ...middled(s, one => askedFor(one, key)),
+  filesRef: null,
+  filesAt: { key, n: s.filesAt.n + 1 },
+})
+
 export function resetStoreForTests(): void {
   closeEvents?.()
   closeEvents = null
@@ -697,9 +714,16 @@ export const useApp = create<AppStore>()((set, get) => {
 
     chatTab: 'Chat',
     chatOpenAsked: 0,
+    chatOpen: null,
     chatAt: null,
     showChatTab(tab, open = false, at) {
-      set({ chatTab: tab, chatAt: at ?? null, ...(open && { chatOpenAsked: get().chatOpenAsked + 1 }) })
+      set({
+        chatTab: tab,
+        chatAt: at ?? null,
+        ...(open && { chatOpen: true, chatOpenAsked: get().chatOpenAsked + 1 }),
+      })
+      // (On a phone a file lies over the chat: the chat asked for, it makes way.)
+      if (open && window.matchMedia?.('(max-width: 800px)').matches) get().showTab(CANVAS)
     },
     cardsShown: false,
     readyTab: 'ready',
@@ -1378,9 +1402,7 @@ export const useApp = create<AppStore>()((set, get) => {
               agentWindowId: null,
               agentWindowRaw: false,
               discussionWindowId: null,
-              filesOpen: false,
               filesRef: null,
-              filesAt: { key: null, n: get().filesAt.n },
             },
       )
       // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
@@ -1422,9 +1444,7 @@ export const useApp = create<AppStore>()((set, get) => {
               if (waiting)
                 return {
                   conv,
-                  filesOpen: true,
-                  filesRef: null,
-                  filesAt: { key: keyOf(waiting.path), n: s.filesAt.n + 1 },
+                  ...asking(s, waiting.path),
                 }
             }
             return { conv }
@@ -1689,15 +1709,16 @@ export const useApp = create<AppStore>()((set, get) => {
 
     showTurn(runId) {
       set({ turnId: runId })
+      get().showTab(CANVAS)
     },
 
     async openTurn(conversationId, runId) {
       // Opening another conversation forgets the turn picked in the one before: so first that.
       if (get().conv?.conversation.id !== conversationId) await get().openConversation(conversationId)
-      if (await reachTurn(get, conversationId, runId)) set({ turnId: runId })
+      if (await reachTurn(get, conversationId, runId)) get().showTurn(runId)
     },
 
-    filesOpen: false,
+    middles: keptTabs(),
     filesAt: { key: null, n: 0 },
     filesRef: null,
     gitBranch: null,
@@ -1708,23 +1729,43 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => ({ gitAsked: s.gitAsked + 1 }))
     },
 
+    showTab(at, beside) {
+      // (The Canvas shown, a branch looked at is left: the files opened next are the project's.)
+      // (A folder asked for is brought into view once, not each time the Workspace is back.)
+      set(s => ({
+        ...middled(s, one => onTab(one, at, beside)),
+        ...(at === CANVAS && { filesRef: null }),
+        ...(s.filesAt.key?.startsWith(FOLDER) && { filesAt: { ...s.filesAt, key: null } }),
+      }))
+    },
+
+    closeFile(tab) {
+      set(s =>
+        middled(s, one =>
+          tab === undefined
+            ? {
+                ...one,
+                tabs: [],
+                at: one.at === CANVAS || !one.tabs.includes(one.at) ? one.at : offTab(one, one.at, []).at,
+              }
+            : offTab(one, tab, tabsIn(one.tabs, s.conv)),
+        ),
+      )
+    },
+
     openFiles(key) {
-      set(s => ({ filesOpen: true, filesRef: null, filesAt: { key: key ?? null, n: s.filesAt.n + 1 } }))
+      set(s => asking(s, key ?? null))
     },
 
     lookAt(ref) {
-      set(s => ({ filesOpen: true, filesRef: ref, filesAt: { key: null, n: s.filesAt.n + 1 } }))
+      set(s => ({ ...asking(s, null), filesRef: ref }))
     },
 
     openChange(changeId) {
       const change = get().conv?.fileChanges.find(f => f.id === changeId)
       // B-127: one still in a copy is in no file of the project - the window said "It could not be read"; its diff is in the inspector.
       if (change?.status === 'in_copy') return set({ selectedNodeId: `file:${change.id}` })
-      get().openFiles(change && keyOf(change.path))
-    },
-
-    closeFiles() {
-      set({ filesOpen: false })
+      get().openFiles(change?.path)
     },
 
     async decide(changeId, action) {
@@ -1737,4 +1778,8 @@ export const useApp = create<AppStore>()((set, get) => {
       )
     },
   }
+})
+
+useApp.subscribe((now, was) => {
+  if (now.middles !== was.middles) keepTabs(now.middles)
 })

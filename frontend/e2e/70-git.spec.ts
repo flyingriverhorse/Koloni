@@ -4,7 +4,17 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { contrasts, discard, leadWritesTiles, LINK, OWN, putAppBack, projectPanel, projectTab } from './helpers'
+import {
+  contrasts,
+  discard,
+  leadWritesTiles,
+  LINK,
+  middleTabs,
+  OWN,
+  projectPanel,
+  projectTab,
+  putAppBack,
+} from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -234,9 +244,10 @@ test('the project’s git in the top bar, its branch picker, where the work is o
   await both(page, own, 'agent-window')
   await copy.getByRole('button', { name: 'See changes' }).click()
   const files = page.getByRole('region', { name: 'Workspace' })
-  await expect(files.getByRole('tab', { name: /Coder's copy/ })).toBeVisible()
+  await expect(middleTabs(page).getByRole('tab', { name: /Coder's copy/ })).toBeVisible()
   await expect(files.getByRole('region', { name: 'alpha.txt' })).toContainText('alpha')
-  await files.getByRole('button', { name: 'Close workspace' }).click()
+  // (Pressed, not only there: Source control's page closed, the row of tabs once ended where Changes no longer was.)
+  await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
 
   // A branch switched while the turn works is said in the chat at its end, with the way to the map.
   git('switch', '-q', '-c', 'fix-login')

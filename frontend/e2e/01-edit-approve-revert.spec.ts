@@ -71,7 +71,7 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   expect(after[1]).not.toBe(before[1])
   expect(after[0]).toBe(before[0])
 
-  await page.getByRole('button', { name: /^Workspace/ }).click()
+  await page.getByRole('tab', { name: /^Workspace/ }).click()
   await changes.getByRole('treeitem', { name: /^hello\.py modified/ }).click()
   await changes.getByRole('button', { name: 'Revert' }).click()
   await expect(changes.locator('.change-actions').getByText('Reverted', { exact: true })).toBeVisible()

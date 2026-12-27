@@ -16,7 +16,6 @@ import remarkGfm from 'remark-gfm'
 import { api } from '../api/client'
 import { LONGEST_COLOURED, MOST_COLOURED, canColour, colour } from '../changes/highlight'
 import { useApp } from '../state/store'
-import { keyOf } from '../views/views'
 import { codeKind } from './codeKind'
 import { decoded, linkTo } from './projectLink'
 
@@ -78,7 +77,7 @@ function Link({ node: _node, href, children, ...props }: ComponentProps<'a'> & E
   const path = to.project
   const open = () =>
     api.get(`/projects/${projectId}/file?path=${encodeURIComponent(path)}`).then(
-      () => useApp.getState().openFiles(keyOf(path)),
+      () => useApp.getState().openFiles(path),
       () => setNotThere(true),
     )
   return (

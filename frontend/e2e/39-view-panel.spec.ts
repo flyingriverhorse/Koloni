@@ -1,4 +1,4 @@
-// Slice 39 in the browser, in the Workspace window of 42c: what an agent writes to be seen - a page,
+// Slice 39 in the browser, on a tab beside the Canvas: what an agent writes to be seen - a page,
 // opened from Workspace's list - comes up beside the chat, its script running in a frame that
 // reaches neither the app nor the window it is in, and is drawn anew when the agent writes it
 // again; a picture the agent shows comes up there too. Esc closes the window, back on its button;
@@ -6,7 +6,7 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, level, openFreshConversation, settled, shot, viewChanges } from './helpers'
+import { contrasts, middleTabs, openFreshConversation, settled, shot, viewChanges } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -17,8 +17,8 @@ test.afterEach(() => {
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const panelOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
-/** The Workspace button: at the open chat's foot, or beside the small box (slice 42d). */
-const filesOf = (page: Page) => page.getByRole('button', { name: /^Workspace/ })
+/** The Workspace's tab. */
+const filesOf = (page: Page) => page.getByRole('tab', { name: /^Workspace/ })
 const frameOf = (page: Page) => page.frameLocator('.view-panel iframe')
 
 /** Every piece of text in it against what it stands on: 4.5 or more. */
@@ -32,7 +32,7 @@ async function check(root: Locator, least: number) {
  * own write waits on no card - it runs at once, on the change record). */
 async function openWritten(page: Page, name: string) {
   await viewChanges(page)
-  await expect(panelOf(page).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  await expect(middleTabs(page).getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
 }
 
 test('a page an agent writes is drawn beside the chat, runs its script once asked to, reaches nothing, and is drawn anew when written again', async ({
@@ -74,9 +74,9 @@ test('a page an agent writes is drawn beside the chat, runs its script once aske
   expect(await frame.locator('body').evaluate(() => window.origin)).toBe('null')
 
   // Expanded over the canvas, and back.
-  await panel.getByRole('button', { name: 'Expand workspace' }).click()
-  await panel.getByRole('button', { name: 'Shrink workspace' }).click()
-  await expect(panel.getByRole('button', { name: 'Expand workspace' })).toBeVisible()
+  await page.getByRole('button', { name: 'Full width' }).click()
+  await page.getByRole('button', { name: 'Show the chat' }).click()
+  await expect(page.getByRole('button', { name: 'Full width' })).toBeVisible()
 
   // Written again: the panel, still open, draws the new one.
   await page.getByLabel('Message', { exact: true }).fill('change the view page')
@@ -86,7 +86,7 @@ test('a page an agent writes is drawn beside the chat, runs its script once aske
   expect(page.url()).toBe(app)
 })
 
-test('a picture an agent shows opens Workspace by itself, the focus left in the message box; Esc closes the window back on its button; it expands over the canvas and shrinks again', async ({
+test('a picture an agent shows opens on its tab by itself, the focus left in the message box; Full width puts the chat away and Show the chat brings it back; Esc goes back to the Canvas; on a phone it has the whole width', async ({
   page,
 }) => {
   test.setTimeout(60_000)
@@ -106,97 +106,37 @@ test('a picture an agent shows opens Workspace by itself, the focus left in the 
   // (opened, it is seen)
   await expect(button).not.toHaveAccessibleName(/ new$/)
 
-  // Beside the open chat's column, down to 14px above the chat's foot (0.1.4), half the canvas wide; over the canvas,
-  // not the chat.
+  // Over all of the canvas, beside the open chat's column.
   const [stage, box, chatBox] = await Promise.all(
     ['.stage', '.view-panel', '.chat'].map(async one => (await page.locator(one).boundingBox())!),
   )
-  expect(box.x).toBeGreaterThanOrEqual(chatBox.x + chatBox.width)
-  expect(box.y).toBeGreaterThanOrEqual(stage.y)
-  expect(Math.round(box.y + box.height)).toBe(Math.round(chatBox.y + chatBox.height - 14))
-  expect(Math.round(box.width)).toBe(Math.round(stage.width / 2))
+  const right = (one: typeof box) => Math.round(one.x + one.width)
+  expect(Math.round(box.x)).toBe(right(chatBox))
+  expect(right(box)).toBe(right(stage))
+  expect(Math.round(box.height)).toBe(Math.round(stage.height))
 
-  // Expanded, it lies over all of the canvas; shrunk, beside the chat again.
-  await panel.getByRole('button', { name: 'Expand workspace' }).click()
-  const wide = (await panel.boundingBox())!
-  expect(Math.round(wide.width)).toBe(Math.round(stage.width - 28))
-  expect(Math.round(wide.height)).toBe(Math.round(stage.height - 28))
-  await panel.getByRole('button', { name: 'Shrink workspace' }).click()
-  expect(Math.round((await panel.boundingBox())!.width)).toBe(Math.round(stage.width / 2))
+  await page.getByRole('button', { name: 'Full width' }).click()
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(Math.round(stage.width))
+  await page.getByRole('button', { name: 'Show the chat' }).click()
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.x)).toBe(right(chatBox))
 
-  // Esc closes it, and the focus is on what opened it.
-  await panel.getByRole('tab', { name: 'chart39.png' }).focus()
+  // Esc in it: the Canvas, the focus on its tab.
+  const first = middleTabs(page).getByRole('tab').first()
+  await panel.getByRole('button', { name: 'Show chart39.png in its folder' }).focus()
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
-  await expect(button).toBeFocused()
-  await expect(button).toHaveAttribute('aria-expanded', 'false')
-  // (the chat stays open)
+  await expect(first).toBeFocused()
+  await expect(first).toHaveAttribute('aria-selected', 'true')
   await expect(chat.getByLabel('Message', { exact: true })).toBeVisible()
 
-  // On a canvas too narrow for both side by side, it is still a panel to read (CL-264, 0.1.5): beside the open chat, never
-  // over it, at least 240px wide, inside the canvas.
-  await page.setViewportSize({ width: 700, height: 900 })
-  await button.click()
-  const [narrow, inStage, column] = [
-    (await panel.boundingBox())!,
-    (await page.locator('.stage').boundingBox())!,
-    (await chat.boundingBox())!,
-  ]
-  expect(narrow.width).toBeGreaterThanOrEqual(239)
-  expect(narrow.x).toBeGreaterThanOrEqual(column.x + column.width - 1)
-  // (Its 240px may take the stage's right margin: never past the stage.)
-  expect(narrow.x + narrow.width).toBeLessThanOrEqual(inStage.x + inStage.width + 1)
-})
-
-/** Whether `a` and `b` do not overlap; and whether `inner` lies wholly inside `outer`. */
-type Box = { x: number; y: number; width: number; height: number }
-const apart = (a: Box, b: Box) =>
-  a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
-const inside = (inner: Box, outer: Box) =>
-  inner.x >= outer.x - 1 &&
-  inner.y >= outer.y - 1 &&
-  inner.x + inner.width <= outer.x + outer.width + 1 &&
-  inner.y + inner.height <= outer.y + outer.height + 1
-
-test('with the panel open, the nodes at work stay on the canvas, clear of it and of the chat', async ({ page }) => {
-  test.setTimeout(60_000)
-  await openFreshConversation(page)
-  const chat = chatOf(page)
-  await page.getByLabel('Message', { exact: true }).fill('show the chart')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('There is the chart.')).toBeVisible({ timeout: 20_000 })
-  // (opened by itself on the chart)
-  const panel = panelOf(page)
-  await expect(panel).toBeVisible({ timeout: 10_000 })
-  // A command that runs half a minute, without asking: the lead and its command are at work.
-  await level(page, 'full_auto')
-  await page.getByLabel('Message', { exact: true }).fill('run slow.py')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  try {
-    const running = page.locator('.react-flow__node').filter({ has: page.locator('.node-running') })
-    await expect(page.locator('.react-flow__node-agent .node-running', { hasText: 'slow.py' })).toHaveCount(1, {
-      timeout: 15_000,
-    })
-    await expect
-      .poll(async () => {
-        const [stage, over, beside] = [
-          (await page.locator('.canvas-flow').boundingBox())!,
-          (await panel.boundingBox())!,
-          (await chat.boundingBox())!,
-        ]
-        const nodes = await Promise.all((await running.all()).map(node => node.boundingBox()))
-        return (
-          nodes.length > 0 &&
-          nodes.every(node => node !== null && inside(node, stage) && apart(node, over) && apart(node, beside))
-        )
-      })
-      .toBe(true)
-  } finally {
-    // (Stopped, so that nothing runs on into the next test.)
-    if (await chat.getByRole('button', { name: 'Stop', exact: true }).isVisible())
-      await chat.getByRole('button', { name: 'Stop', exact: true }).click()
-    await expect(page.locator('[data-run="cancelled"]')).toBeVisible({ timeout: 15_000 })
-  }
+  // On a phone the file has the whole width, the chat a tab away.
+  await page.setViewportSize({ width: 390, height: 800 })
+  await middleTabs(page).getByRole('tab', { name: 'chart39.png' }).click()
+  const [phone, whole] = [(await panel.boundingBox())!, (await page.locator('.stage').boundingBox())!]
+  expect([Math.round(phone.x), Math.round(phone.width)]).toEqual([Math.round(whole.x), Math.round(whole.width)])
+  await expect(chat).toBeHidden()
+  await middleTabs(page).getByRole('tab', { name: 'Chat' }).click()
+  await expect(chat.getByLabel('Message', { exact: true })).toBeVisible()
 })
 
 test('a page that goes elsewhere by itself once its script runs is taken off the panel, and the user told', async ({
@@ -235,12 +175,12 @@ for (const theme of ['light', 'dark'] as const)
     await expect(panelOf(page).getByRole('img', { name: 'chart39.png' })).toBeVisible({ timeout: 10_000 })
     // (the chat's: a file, with a number only when something is new)
     await check(filesOf(page), 0)
-    await chat.getByRole('button', { name: 'Hide chat' }).click()
-    await check(page.locator('.chat-dock').getByRole('button', { name: /^Workspace/ }), 2)
+    await page.getByRole('button', { name: 'Full width' }).click()
+    await middleTabs(page).getByRole('tab', { name: 'Canvas' }).click()
     await check(chat.getByRole('button', { name: /^Chat/ }), 3)
     await chat.getByRole('button', { name: /^Chat/ }).click()
-    // (its tab among them)
-    await check(panelOf(page), 3)
+    await middleTabs(page).getByRole('tab', { name: 'chart39.png' }).click()
+    await check(panelOf(page), 2)
     // and with a page to be run: its ask to run it too
     rmSync(path.join(PROJECT_DIR, 'view39.html'), { force: true })
     await page.getByLabel('Message', { exact: true }).fill('make a view page')
@@ -251,7 +191,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(panelOf(page).getByRole('button', { name: 'Run once' })).toBeVisible({ timeout: 20_000 })
     await check(panelOf(page).locator('.view-where').first(), 2)
     await check(panelOf(page).getByRole('group', { name: 'Run its script?' }), 4)
-    await check(panelOf(page).getByRole('tablist', { name: 'Open files' }), 1)
+    await check(middleTabs(page), 4)
   })
 
 // Taken on request (KOLONI_SHOTS=1), like slice 38's: runtime/shots/39-*.png.
@@ -278,12 +218,13 @@ for (const theme of ['light', 'dark'] as const)
       await panelOf(page).getByRole('button', { name: 'Run once' }).click()
       await expect(frameOf(page).locator('#api')).toHaveText('fetch: blocked')
       await snap('page')
-      await panelOf(page).getByRole('button', { name: 'Expand workspace' }).click()
+      await page.getByRole('button', { name: 'Full width' }).click()
       await snap('page-wide')
-      await panelOf(page).getByRole('button', { name: 'Shrink workspace' }).click()
+      await page.getByRole('button', { name: 'Show the chat' }).click()
       await page.getByLabel('Message', { exact: true }).fill('show the chart')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByText('There is the chart.')).toBeVisible({ timeout: 20_000 })
+      await filesOf(page).click()
       await panelOf(page)
         .getByRole('treeitem', { name: /^chart39\.png/ })
         .click()

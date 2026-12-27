@@ -15,6 +15,7 @@ function Tree(more: Partial<Parameters<typeof TwoPane>[0]>) {
   return (
     <TwoPane
       name="t"
+      at="beside"
       files={files}
       selected="1"
       onOpen={() => {}}
@@ -122,12 +123,15 @@ test('a folder is one though nothing in it is read yet; below the top folders co
   expect(item('a.py modified, Waits for you')).toHaveAttribute('aria-level', '3')
 })
 
-test('the files can be hidden and shown by a button, and made wider or narrower by their edge - and the width is kept', async () => {
-  const { unmount } = pane()
-  await userEvent.click(screen.getByRole('button', { name: 'Hide files' }))
+test('the files stand beside what is opened, alone, or not at all; made wider or narrower by their edge, and the width is kept', async () => {
+  const { rerender, unmount } = pane({ at: 'none' })
   expect(screen.queryByRole('tree')).not.toBeInTheDocument()
   expect(screen.getByText('the content')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Show files' }))
+  rerender(<Tree at="alone" />)
+  expect(screen.getByRole('tree', { name: 'Files' })).toBeInTheDocument()
+  expect(screen.queryByText('the content')).not.toBeInTheDocument()
+  expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+  rerender(<Tree at="beside" />)
   const edge = screen.getByRole('separator', { name: 'Resize files' })
   const was = Number(edge.getAttribute('aria-valuenow'))
   edge.focus()
@@ -136,24 +140,15 @@ test('the files can be hidden and shown by a button, and made wider or narrower 
   unmount()
   pane()
   expect(Number(screen.getByRole('separator', { name: 'Resize files' }).getAttribute('aria-valuenow'))).toBe(was + 16)
-  // dragged to almost nothing, they are hidden
+  // dragged to almost nothing, they keep their least
   const drag = screen.getByRole('separator', { name: 'Resize files' })
   fireEvent.pointerDown(drag, { pointerId: 1, button: 0, clientX: 200 })
   fireEvent.pointerMove(drag, { pointerId: 1, clientX: 20 })
   fireEvent.pointerUp(drag, { pointerId: 1, clientX: 20 })
-  expect(screen.queryByRole('tree')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Show files' })).toBeInTheDocument()
+  expect(drag).toHaveAttribute('aria-valuenow', '120')
 })
 
-test('in a narrow window the files are hidden at first, a button away', async () => {
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
-  pane()
-  expect(screen.queryByRole('tree')).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Show files' }))
-  expect(screen.getByRole('tree', { name: 'Files' })).toBeInTheDocument()
-})
-
-test('the files are never wider than the window leaves them, whatever width was kept; a hidden pane hands the focus to the button that shows it, and back', async () => {
+test('the files are never wider than the window leaves them, whatever width was kept', () => {
   localStorage.setItem('koloni-t-files-width', '900')
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
   pane()
@@ -161,16 +156,13 @@ test('the files are never wider than the window leaves them, whatever width was 
   expect(edge).toHaveAttribute('aria-valuenow', '440')
   expect(edge).toHaveAttribute('aria-valuemax', '440')
   expect(screen.getByRole('tree').parentElement).toHaveStyle({ width: '440px' })
-  await userEvent.click(screen.getByRole('button', { name: 'Hide files' }))
-  expect(screen.getByRole('button', { name: 'Show files' })).toHaveFocus()
-  await userEvent.click(screen.getByRole('button', { name: 'Show files' }))
-  expect(screen.getByRole('button', { name: 'Hide files' })).toHaveFocus()
 })
 
 test('what is shown beside a name can be a mark of its own; the words are still its name and on hover', () => {
   render(
     <TwoPane
       name="t"
+      at="beside"
       files={[
         {
           id: '1',

@@ -1,6 +1,5 @@
 import { titleOf } from '../agents/agentStatus'
-import { ArrowsIn, ArrowsOut, DotsSixVertical, X } from '@phosphor-icons/react'
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Agent, FileChange, GitChange, ProjectEntry, View } from '../api/types'
 import type { ChangeAction } from '../changes/ChangeActions'
@@ -8,15 +7,16 @@ import { CHANGE_LABEL } from '../changes/changeLabel'
 import { isBeside, madeBy } from '../changes/copies'
 import { AT_WORK } from '../agents/agentStatus'
 import { commandStatus } from '../commands/commandStatus'
-import { useMove } from '../shell/move'
 import { useApp } from '../state/store'
 import { CopyChanges } from './CopyChanges'
 import { FileButtons } from './FileButtons'
 import { Opened } from './Opened'
 import { Preview } from './Preview'
+import type { FilesAt } from './WorkArea'
 import { CLOSED, LIVE, changeRows, changeTree, changesCount, changesSaid, standsOn } from './changeGroups'
 import { TwoPane, type TreeFile, keep, stored } from './TwoPane'
-import { FOLDER, type Item, LETTER, PREVIEW_OF, STATUS_WORDS, clock, fileName, keyOf, onBranch, outside } from './views'
+import { CANVAS, SPACE } from './tabs'
+import { FOLDER, type Item, LETTER, PREVIEW_OF, STATUS_WORDS, clock, keyOf, onBranch, outside } from './views'
 
 interface Props {
   project: { id: string; root_path: string }
@@ -29,19 +29,15 @@ interface Props {
   /** The views not opened yet: a dot each. */
   fresh: string[]
   agents: Agent[]
-  open: boolean
-  /** The file it was asked to open, and how many times it was asked. */
-  at: { key: string | null; n: number }
-  /** As tall as the open chat, as a share of the canvas. */
-  height: number
-  expanded: boolean
-  onExpand(): void
-  onClose(): void
+  /** The tab shown (tabs.ts): the Workspace, or a file's. */
+  at: string
+  /** What was last asked for from outside, and how many times: a folder to bring into view, a file on its preview. */
+  asked: { key: string | null; n: number }
+  /** Where its list of files stands. */
+  files: FilesAt
   /** These views were opened: no longer new. */
   onSeen(ids: string[]): void
   onDecide(changeId: string, action: ChangeAction): Promise<void>
-  /** A press or a key in it: it is in use. */
-  onTouch?(): void
 }
 
 /** Which list the Workspace's left pane shows: the project's files, or only what changed (K-degisenler). */
@@ -88,22 +84,36 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
   }
 }
 
-/** The window's class and its place: wide when expanded, else as tall as `height` of the canvas and where it was moved to. */
-const frameOf = (expanded: boolean, moved: boolean, height: number, spot: CSSProperties) => ({
-  className: `view-panel${expanded ? ' view-panel-wide' : ''}${moved ? ' moved' : ''}`,
-  // (As tall as this share of the canvas less the row it stands on, beside the closed chat: base.css.)
-  style: expanded ? undefined : { ['--h' as string]: `${height * 100}%`, ...(moved ? spot : {}) },
-})
+const rootOf = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? 'project'
+/** The key of the file on the tab shown; null on the Workspace and the Canvas. */
+const fileOn = (at: string) => (at === SPACE || at === CANVAS ? null : keyOf(at))
+/** A folder asked for, one name after the other; and whether it is `chosen` that was asked for on its preview. */
+const foldersTo = (asked: string | null) => (asked?.startsWith(FOLDER) ? asked.slice(FOLDER.length).split('/') : null)
+const onPreview = (asked: string | null, chosen: string | null) =>
+  Boolean(asked?.startsWith(PREVIEW_OF)) && keyOf(asked!.slice(PREVIEW_OF.length)) === chosen
+
+/** On a branch looked at (K-dallar): which one, and the way back. */
+const BranchNote = ({ branch, changes }: { branch: string | null; changes: boolean }) =>
+  branch && (
+    <p className="files-waiting" role="status">
+      <span>
+        <b className="mono">{branch.replace(/^refs\/(heads|remotes)\//, '')}</b> · read only
+        {changes && ', against your branch'}
+      </span>
+      <button type="button" className="link-btn" onClick={() => useApp.getState().openFiles()}>
+        Back to the project
+      </button>
+    </p>
+  )
 
 /**
- * The Workspace window (slice 42c; named so in 42d), beside the chat as the view window was (slice 39): the project's
- * own tree as VS Code has it, its folders read as they open, what this conversation changed marked
- * on it (M / A / D, a dot while it waits for you) and the servers agents keep running above it.
- * A file opened shows its latest change, or its preview - a page or a drawing in a sandboxed frame
- * of an origin of its own whose script runs only once asked for - or its code, read only. Dragged
- * by its header anywhere on the canvas (slice 38e); kept on the page while closed, as an empty box.
- * On a `branch` (K-dallar) it shows that branch from git, read only: its tree, a file's code, and as Changes what
- * it changed since it left the project's branch - nothing of this conversation's, nothing checked out.
+ * The Workspace, or the file on the tab shown (WorkArea), beside the chat: the project's own tree as VS Code has it,
+ * its folders read as they open, what this conversation changed marked on it (M / A / D, a dot while it waits for you)
+ * and the servers agents keep running above it. A file opened shows its latest change, or its preview - a page or a
+ * drawing in a sandboxed frame of an origin of its own whose script runs only once asked for - or its code, read only.
+ * On the Canvas it draws and reads nothing: the pages set running go on when it is back. On a `branch` (K-dallar) it
+ * shows that branch from git, read only: its tree, a file's code, and as Changes what it changed since it left the
+ * project's branch - nothing of this conversation's, nothing checked out.
  */
 export function FilesWindow({
   project,
@@ -112,22 +122,18 @@ export function FilesWindow({
   views: shown,
   fresh,
   agents,
-  open,
-  at: asked,
-  height,
-  expanded,
-  onExpand,
-  onClose,
+  at,
+  asked,
+  files: listAt,
   onSeen,
   onDecide,
-  onTouch,
 }: Props) {
   const changes = branch ? NONE : ours
   const views = branch ? NONE : shown
-  const rootName = project.root_path.split(/[\\/]/).filter(Boolean).at(-1) ?? 'project'
+  const rootName = rootOf(project.root_path)
   const rootKey = `/${rootName}`
-  const [tabs, setTabs] = useState<string[]>([])
-  const [chosen, setChosen] = useState<string | null>(null)
+  const open = at !== CANVAS
+  const chosen = fileOn(at)
   // The pages whose script the user chose to run: they run, written again or not, until the app is left.
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set())
   // K-39-betik: "Always run in this chat" - its pages run their scripts without asking.
@@ -160,23 +166,13 @@ export function FilesWindow({
   const [changesOpen, setChangesOpen] = useState<Record<string, boolean>>(() =>
     stored(OPEN_KEY, {}, read => typeof read === 'object' && read !== null && !Array.isArray(read)),
   )
-  const box = useRef<HTMLElement>(null)
-  const tabList = useRef<HTMLDivElement>(null)
-  const move = useMove('koloni-view-spot', box)
-  const moved = move.moved && !expanded
   const who = (id: string | null) => {
     const agent = agents.find(a => a.id === id)
     return agent ? titleOf(agent.name || agent.role_name) : 'an agent'
   }
 
-  function show(key: string) {
-    setTabs(was => (was.includes(key) ? was : [...was, key]))
-    setChosen(key)
-  }
-  const [took, setTook] = useState(0)
-  // The file asked for on its preview, and by which ask: asked again, it opens on it again.
-  const [previewAsk, setPreviewAsk] = useState<{ key: string; n: number } | null>(null)
-  const [reveal, setReveal] = useState<{ key: string; n: number } | undefined>()
+  /** From its list: the file on its tab, the list still beside it. */
+  const show = (key: string) => useApp.getState().showTab(named.get(key) ?? key, true)
 
   // Each file once: the change it stands on (no versions, slice 42c §3) - in Files one in a copy too; in Changes not.
   const latest = standsOn(changes, true)
@@ -276,6 +272,8 @@ export function FilesWindow({
     return entries
   }
   const entries = treeOf()
+  // (the file shown, in a folder not read yet: by the path it was asked for)
+  if (chosen) nameIn(chosen, at)
   /** The Changes tab (K-degisenler; sample A, 7 Nov): this chat's record and what git says changed, by what you have to do. */
   const changesTab = () => {
     const changeList = changeRows({ changes, git: gitList?.list, agents, merges, messages, name: who, branch })
@@ -341,13 +339,11 @@ export function FilesWindow({
       : { files: [...entries.values()], label: 'Files', isOpen, onFolder, on: latest }
   // Each open folder of the project is read, one level, once a stamp.
   const foldersToRead = () =>
-    (open
-      ? [rootKey, ...[...entries.values()].filter(e => e.folder).map(e => e.id)]
-          .filter(key => isOpen(key) && (key === rootKey || key.startsWith(`${rootKey}/`)))
-          .map(key => key.slice(rootKey.length + 1))
-          .filter(folder => read[folder]?.at !== stamp)
-      : []
-    ).join('\n')
+    (!open || listAt === 'none' ? [] : [rootKey, ...[...entries.values()].filter(e => e.folder).map(e => e.id)])
+      .filter(key => isOpen(key) && (key === rootKey || key.startsWith(`${rootKey}/`)))
+      .map(key => key.slice(rootKey.length + 1))
+      .filter(folder => read[folder]?.at !== stamp)
+      .join('\n')
   const want = foldersToRead()
   useEffect(() => {
     for (const folder of want ? want.split('\n') : []) {
@@ -374,81 +370,31 @@ export function FilesWindow({
     .map(([key]) => key)
     .sort((a, b) => a.localeCompare(b))
   const next = () => show(waiting[(waiting.indexOf(chosen ?? '') + 1) % waiting.length])
-  /**
-   * A folder asked for (K-shared-bagli: the shared folder, from the canvas's column): it and the folders over it, open -
-   * the project's own too - and it chosen in the tree, in view (B-163). Its parts, none where a file was asked for.
-   */
-  const revealAsked = () => {
-    setTook(asked.n)
-    const parts = asked.key?.startsWith(FOLDER) ? asked.key.slice(FOLDER.length).split('/') : []
-    if (parts.length) {
-      onFolder(rootKey, true)
-      setReveal({ key: `${rootKey}/${parts.join('/')}`, n: asked.n })
-    }
+  // A folder asked for (K-shared-bagli: the shared folder, from the canvas's column): it and the folders over it, open - the
+  // project's own too - and it in view (B-163).
+  const parts = foldersTo(asked.key)
+  const reveal = parts ? { key: `${rootKey}/${parts.join('/')}`, n: asked.n } : undefined
+  useEffect(() => {
+    if (!parts) return
+    onFolder(rootKey, true)
     for (const n of parts.keys()) onFolder(`${rootKey}/${parts.slice(0, n + 1).join('/')}`, true)
-    return parts
-  }
-  /** Its button, with nothing open: what waits, else what is new. */
-  const firstOf = () => {
-    const fresher = views.find(v => fresh.includes(v.id))
-    // (Else, as it first opens - after a reload too - what was last shown, while it is there: B-165. Its tab closed
-    // later, it is not opened again.)
-    const shownLast =
-      took === 0 && lastShown !== null && files.find(v => keyOf(v.path) === keyOf(lastShown) && (v.sha || v.too_large))
-    return (
-      waiting[0] ??
-      (fresher && (fresher.kind === 'server' ? `preview:${fresher.id}` : keyOf(fresher.path))) ??
-      (shownLast ? keyOf(shownLast.path) : null)
-    )
-  }
-  const takeAsk = () => {
-    const parts = revealAsked()
-    const previewing = asked.key?.startsWith(PREVIEW_OF) ? keyOf(asked.key.slice(PREVIEW_OF.length)) : null
-    setPreviewAsk(previewing ? { key: previewing, n: asked.n } : null)
-    const key = previewing ?? asked.key ?? (chosen ? null : firstOf())
-    if (key && !parts.length) show(key)
-  }
-  // Asked from outside - "View diff", a change that waits: that file, on a tab; its button, with nothing
-  // open: what waits, else what is new.
-  if (asked.n !== took) takeAsk()
+    // (once as it is asked for: a folder the user closes after stays closed)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked.n])
+  // A file asked for on its preview: asked again, it opens on it again.
+  const previewing = onPreview(asked.key, chosen)
 
   // What is shown is seen.
   const server = servers.find(v => `preview:${v.id}` === chosen)
   const seenNow = () => {
     const shownView = chosen ? (server ?? viewOf(chosen)) : undefined
-    return open && shownView && fresh.includes(shownView.id) ? shownView.id : null
+    return shownView && fresh.includes(shownView.id) ? shownView.id : null
   }
   const seen = seenNow()
   useEffect(() => {
     if (seen) onSeen([seen])
   }, [seen, onSeen])
 
-  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== 'Escape') return
-    event.stopPropagation()
-    onClose()
-  }
-  function closeTab(key: string) {
-    const left = tabs.filter(other => other !== key)
-    setTabs(left)
-    if (chosen === key) setChosen(left.at(-1) ?? null)
-    // (the focus stays among the tabs: on the one shown now)
-    requestAnimationFrame(() => tabList.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus())
-  }
-  const nameOf = (key: string) =>
-    key.startsWith('copy:')
-      ? `${who(key.slice(5))}'s copy`
-      : key.startsWith('preview:')
-        ? (servers.find(v => `preview:${v.id}` === key)?.path ?? key)
-        : fileName(named.get(key) ?? key)
-  // B-165: two tabs of one name ("index.html" at the root and in game/) - the one in a folder says its folder.
-  // shortcut: only its own folder is said, so files in folders of one name (a/game, b/game) still read alike; say more of the path if met.
-  const tabName = (key: string) => {
-    const [name, path] = [nameOf(key), named.get(key) ?? key]
-    return path.includes('/') && tabs.some(other => other !== key && nameOf(other) === name)
-      ? path.split('/').slice(-2).join('/')
-      : name
-  }
   // Show in folder and Open (0.1.12): on a row of a file of the project's own - not a branch's, a copy's or a server's.
   const rowTools = (file: TreeFile, current: boolean) => {
     const path = named.get(file.id)
@@ -463,70 +409,6 @@ export function FilesWindow({
   }
   const change = chosen ? pane.on.get(chosen) : undefined
   const view = chosen ? viewOf(chosen) : undefined
-  const frame = frameOf(expanded, moved, height, move.style)
-
-  /** Its header: the grip it is moved by, the open files' tabs, Expand or Shrink, and Close. */
-  const top = () => (
-    <div className="view-top" {...(expanded ? {} : move.header)}>
-      {!expanded && (
-        <span
-          className="move-grip"
-          aria-label="Move workspace"
-          title="Move workspace: drag, or the arrow keys; a double click or Enter puts it back"
-          {...move.handle}
-        >
-          <DotsSixVertical size={14} />
-        </span>
-      )}
-      <div ref={tabList} className="view-tabs" role="tablist" aria-label="Open files">
-        {/* A tab's × is for the mouse; from the keyboard Delete closes it (a tablist holds tabs only). */}
-        {tabs.map(key => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={key === chosen}
-            aria-keyshortcuts="Delete"
-            className="view-tab"
-            title={`${named.get(key) ?? key} - Delete closes the tab (the file stays in the tree)`}
-            onClick={() => setChosen(key)}
-            onKeyDown={event => event.key === 'Delete' && closeTab(key)}
-          >
-            {tabName(key)}
-            <span
-              className="view-tab-close"
-              aria-hidden
-              onClick={event => {
-                event.stopPropagation()
-                closeTab(key)
-              }}
-            >
-              <X size={10} />
-            </span>
-          </button>
-        ))}
-      </div>
-      {/* At the right end, as a window's are (the user's, 6 Nov): Expand or Shrink, then Close last. */}
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={expanded ? 'Shrink workspace' : 'Expand workspace'}
-        title={expanded ? 'Shrink workspace' : 'Expand workspace'}
-        onClick={onExpand}
-      >
-        {expanded ? <ArrowsIn size={14} /> : <ArrowsOut size={14} />}
-      </button>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label="Close workspace"
-        title="Close workspace (Esc)"
-        onClick={onClose}
-      >
-        <X size={14} />
-      </button>
-    </div>
-  )
 
   /** Over the left pane: Files or Changes. */
   const listTabs = () => (
@@ -552,17 +434,6 @@ export function FilesWindow({
   /** At the left pane's head: the branch read, what Changes lists and how, and the files that wait. */
   const paneHead = () => (
     <>
-      {branch && (
-        <p className="files-waiting" role="status">
-          <span>
-            <b className="mono">{branch.replace(/^refs\/(heads|remotes)\//, '')}</b> · read only
-            {list === 'changes' && ', against your branch'}
-          </span>
-          <button type="button" className="link-btn" onClick={() => useApp.getState().openFiles()}>
-            Back to the project
-          </button>
-        </p>
-      )}
       {list === 'changes' && (
         <>
           <p className="files-waiting muted" role="status">
@@ -595,13 +466,13 @@ export function FilesWindow({
    * of it that waits for you opens on its diff. So does an output asked for from the canvas (K-belge-ciktilari).
    */
   const asShown = (key: string) =>
-    ((lastShown !== null && keyOf(lastShown) === key) || previewAsk?.key === key) && change?.status !== 'proposed'
+    ((lastShown !== null && keyOf(lastShown) === key) || previewing) && change?.status !== 'proposed'
 
   /** The file chosen, opened. */
   const opened = (chosen: string) => (
     <Opened
       // (anew when a change comes to it: a changed file opens on its diff)
-      key={`${chosen} ${Boolean(change)} ${inGit.get(chosen) ?? ''} ${list} ${previewAsk?.key === chosen ? previewAsk.n : ''}`}
+      key={`${chosen} ${Boolean(change)} ${inGit.get(chosen) ?? ''} ${list} ${previewing ? asked.n : ''}`}
       path={named.get(chosen) ?? chosen}
       change={change}
       inGit={inGit.get(chosen)}
@@ -637,12 +508,14 @@ export function FilesWindow({
     </>
   )
 
-  /** Open: its header, and its two panes. */
-  const body = () => (
+  if (!open) return null
+  return (
     <>
-      {top()}
+      {/* (over a file too, its list hidden: it is the branch's, not the project's) */}
+      <BranchNote branch={branch} changes={list === 'changes'} />
       <TwoPane
         name="files"
+        at={listAt}
         title={listTabs()}
         label={pane.label}
         files={pane.files}
@@ -657,21 +530,5 @@ export function FilesWindow({
         {right()}
       </TwoPane>
     </>
-  )
-
-  return (
-    <section
-      ref={box}
-      id="files-window"
-      className={frame.className}
-      aria-label="Workspace"
-      hidden={!open}
-      style={frame.style}
-      onKeyDown={onKeyDown}
-      onPointerDownCapture={onTouch}
-      onKeyDownCapture={onTouch}
-    >
-      {open && body()}
-    </section>
   )
 }
