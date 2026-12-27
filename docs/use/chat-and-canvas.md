@@ -147,8 +147,16 @@ the work goes on they are one line right above the message box, in view however 
 work, and who is at work and since when. Click the line for the whole list. Click again, or press Escape, to close it.
 
 - **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
-- **Who is at work** comes from KOLONİ's record. The record does not say which step an agent is at, so no name stands beside
-  a step in the list. While nobody is at work, as when a question waits for you, the ring stands still.
+- **After you approve a plan** its steps are the list. KOLONİ writes them there itself, numbered, before the Orchestrator
+  begins; from then on the Orchestrator marks them. A plan that is not one list of 2 to 30 steps is listed by the Orchestrator,
+  as any job is.
+- **Left out** stands under a step that is not done any more, struck through, with the reason: "Left out: the file says it
+  already". A step of your approved plan that the Orchestrator drops without a word reads "Left out: no reason given". The count goes
+  without them: "4 of 4 steps done".
+- **Added on the way** stands under a step your approved plan did not have, with the reason if one was given.
+- **A fault found in a finished step** puts that step back to work; the Orchestrator is told to open no new one for it.
+- **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
+  question waits for you, the ring stands still.
 - **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. A new list
   takes the older one's place; a list of one step is not shown.
 - **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
