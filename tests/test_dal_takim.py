@@ -1276,11 +1276,8 @@ def test_gits_own_files_are_found_in_any_case_and_lfs_too(repo, runtime):
     (copy.root / ".GITATTRIBUTES").write_text("* -text\n")
     (copy.root / ".lfsconfig").write_text("[lfs]\n")
     committed(copy, "sub/.GitIgnore", ".GITATTRIBUTES", ".lfsconfig")
-    assert git.branch_look(repo, copy.branch)["special"] == [
-        ".GITATTRIBUTES",
-        ".lfsconfig",
-        "sub/.GitIgnore",
-    ]
+    # (a .gitignore is a file like any other)
+    assert git.branch_look(repo, copy.branch)["special"] == [".GITATTRIBUTES", ".lfsconfig"]
 
 
 def test_a_half_done_squash_in_the_tree_is_said_and_undone_by_the_user(repo, runtime):
