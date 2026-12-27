@@ -210,6 +210,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: an answer after work was taken into the project no longer begins with KOLONİ's own word for it, such as "MERGED c14f1ed3af48". Codex's small model did that in three of six.
 - **Chat**: a word the Orchestrator cannot place is looked for in the project before it asks you what you mean. Codex's small model asked "tests for what?" of a function you had named.
 - **Chat**: a plan has as many steps as the job, no longer five at most.
+- **Chat**: the project is looked at before a plan is written. Claude's small model wrote five of six plans without looking, and called a git project one without git.
 - **Top bar**: the state's panel says how much of an answer's tokens was only the chat read again from the cache.
 - **Usage**: just after a window resets, a plan is read again each minute until it gives the new number. Claude Code still gives the old one for up to a minute.
 - **Source control**: a commit with a long line stays inside its card in **History**; the line scrolls in its own box.
