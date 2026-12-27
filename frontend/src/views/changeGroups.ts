@@ -42,6 +42,9 @@ export const GIT_SAYS: Record<GitChange['status'], string> = {
   R: 'renamed',
   '?': 'new, not in git',
 }
+/** What a change did to its file: one git does not hold yet stays new, however often it was written since. */
+export const didOf = (change: FileChange, inGit?: GitChange['status']) =>
+  change.kind === 'modify' && (inGit === '?' || inGit === 'A') ? 'new' : DID[change.kind]
 const COPY_GROUP = { waits: 'Waits for you', kept: 'Kept', 'at work': 'At work' } as const
 
 /** A change that changed its file, or will: the others left it as it was. */
@@ -113,8 +116,8 @@ export function heading(change: FileChange, name: string, messages: Message[]): 
 }
 
 /** What a change did and how it stands, in words: "changed, you said no", "new, outside the project". */
-const saidOf = (change: FileChange, words: string) =>
-  [DID[change.kind], words, outside(change.path) && 'outside the project'].filter(Boolean).join(', ')
+const saidOf = (change: FileChange, words: string, inGit?: GitChange['status']) =>
+  [didOf(change, inGit), words, outside(change.path) && 'outside the project'].filter(Boolean).join(', ')
 
 /** The rows of Changed, group by group in `GROUPS`' order. */
 export function changeRows({ changes, git, agents, merges, messages, name, branch }: Sources): ChangeRow[] {
@@ -131,7 +134,7 @@ export function changeRows({ changes, git, agents, merges, messages, name, branc
       group,
       who: heading(change, madeBy(change, name(change.agent_id)), messages),
       at,
-      words: saidOf(change, words),
+      words: saidOf(change, words, seen.get(key)?.status),
     })
   }
   const others = branch ? `Changed on ${branch.replace(/^refs\/(heads|remotes)\//, '')}` : 'Not by an agent'

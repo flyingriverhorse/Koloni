@@ -85,6 +85,7 @@ import { FOLDER, keyOf } from '../views/views'
 import { onPhone } from '../shell/phone'
 import {
   CANVAS,
+  MAP,
   askedFor,
   cameTo,
   keepTabs,
@@ -504,9 +505,10 @@ export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): st
   return state.everyProject || !state.projectId ? null : state.projectId
 }
 
-/** The open project's tabs changed (none where no project is open). */
-const middled = (s: AppStore, change: (one: Middle) => Middle) =>
-  s.projectId ? { middles: { ...s.middles, [s.projectId]: change(s.middles[s.projectId] ?? NO_TABS) } } : {}
+/** The open project's tabs changed; a plain chat, of no project, has its own under ''. */
+const middled = (s: AppStore, change: (one: Middle) => Middle) => ({
+  middles: { ...s.middles, [s.projectId ?? '']: change(s.middles[s.projectId ?? ''] ?? NO_TABS) },
+})
 
 /** What `openFiles` sets: a file - or the Workspace - asked for, of the project itself. */
 const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
@@ -518,6 +520,7 @@ const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
 /** Whether the tab `at` leaves a branch looked at: what is of the chat or of the project alone - a change that waits - is on no branch. */
 const leaves = (s: AppStore, at: string) =>
   at === CANVAS ||
+  at === MAP ||
   ofChat(at) ||
   Boolean(s.conv?.fileChanges.some(change => change.status === 'proposed' && keyOf(change.path) === keyOf(at)))
 
@@ -1736,7 +1739,8 @@ export const useApp = create<AppStore>()((set, get) => {
 
     showTurn(runId) {
       set({ turnId: runId })
-      get().showTab(CANVAS)
+      // (on a phone's Canvas, picked in its own list: it stays there)
+      if (get().middles[get().projectId ?? '']?.at !== MAP) get().showTab(CANVAS)
     },
 
     async openTurn(conversationId, runId) {
@@ -1777,7 +1781,7 @@ export const useApp = create<AppStore>()((set, get) => {
               }
             : offTab(one, tab, tabsIn(one.tabs, s.conv)),
         )
-        const at = (s.projectId && closed.middles?.[s.projectId].at) || CANVAS
+        const at = closed.middles[s.projectId ?? ''].at
         return { ...closed, ...(leaves(s, at) && { filesRef: null }) }
       })
     },

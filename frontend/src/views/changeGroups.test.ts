@@ -113,6 +113,13 @@ test('a copy is one row, by how it stands; git’s files no agent made, the gone
   expect(got.find(r => r.key === 'copy:t')?.path).toBe("Tester's copy")
 })
 
+test('a new file written again stays new till git holds it, as Source control says; one git holds is changed', () => {
+  const changes = [fileChange('a', 'r', { path: 'a.py', status: 'applied', kind: 'modify' })]
+  const words = (status?: 'A' | 'M' | '?') =>
+    rows({ changes, git: status ? [{ path: 'a.py', status }] : null }).map(r => r.words)
+  expect([words('?'), words('A'), words('M'), words()]).toEqual([['new'], ['new'], ['changed'], ['changed']])
+})
+
 test('on a branch looked at, what git says is what that branch changed', () => {
   expect(
     rows({ git: [{ path: 'pay.py', status: 'A' }], branch: 'refs/heads/feature/pay' }).map(r => [r.group, r.words]),

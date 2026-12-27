@@ -27,7 +27,7 @@ How to write an entry (every release looks the same):
 - **Workspace**: go through a file's changes with two arrows, and see in the whole file where lines were removed. A press on the mark shows them.
 - **Workspace**: click a line's number, or drag over several, and press **Ask about these lines** to put them into your message. A box goes to a line by its number.
 - **Workspace**: **Find a file** by its name in the whole project.
-- **Chat**: a link to a line of a file, such as `src/shop.py:12`, opens the file at that line.
+- **Chat**: a file an answer names, as a link or in backticks (`src/shop.py:12`), opens at that line with a click.
 - **Chat**: "in this chat, try several ways without asking when it helps" is your yes to candidates and Evolve for that chat: the Orchestrator starts them itself where the way is not clear. A small job is still just done ([docs](docs/use/candidates.md)).
 - **Chat**: approve a plan, and its steps are the list over the message box from the first moment: KOLONİ writes them there itself, without those you left out and with the lines you added. Before, the Orchestrator listed them, and could merge or miss some ([docs](docs/use/plan-first.md#after-you-approve)).
 - **Chat**: no step of an approved plan gets lost while its work goes on, in its answer and in those its agents' reports start. One that is not done any more stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did not have says "Added on the way" ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
@@ -48,6 +48,10 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
+- **Agents**: a review comes to an end. The Orchestrator has mended what keeps the work from what you asked or lets someone do harm, looks once more where the mending was big, tells you the rest and goes on. In a trial Codex's luna had one job reviewed and mended seven times and never reached the next.
+- **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](docs/automation/todo.md#working-through-to-do)).
+- **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
 - **Chat**: Claude's haiku answers in your language more often. In trials it ended a small job asked for in Turkish in English 11 times of 42, before 17 of 36. To be sure of your language, pick your language at **Answer in** ([docs](docs/settings.md)).

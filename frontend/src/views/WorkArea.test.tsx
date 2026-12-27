@@ -272,6 +272,27 @@ test('what an agent shows opens on its tab in front of the Canvas, the focus lef
   expect(await within(treeOf()).findByRole('treeitem', { name: /^four\.html new/ })).toBeInTheDocument()
 }, 15_000) // (the list is read a second after each file shown)
 
+test('a file that was there before comes on its tab as an agent shows it, and again each time it is shown', async () => {
+  viewsListed = [view('v1', 'docs/notes.md', { status: 'applied' })]
+  const conv = opened()
+  render(<Page />)
+  await waitFor(() => expect(asked).toContain('/api/conversations/c/views'), { timeout: 3000 })
+  expect(tabs()).toEqual([])
+  const said = {
+    ...toolCall('t1', 'r1', 'show', 'succeeded'),
+    result: 'shown: docs/notes.md is in the view beside the chat',
+  }
+  const calls = (...ids: string[]) =>
+    act(() => useApp.setState({ conv: { ...conv, toolCalls: ids.map(id => ({ ...said, id })) } }))
+  calls('t1')
+  const tab = await screen.findByRole('tab', { name: 'notes.md' })
+  await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+  await userEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
+  expect(tab).toHaveAttribute('aria-selected', 'false')
+  calls('t1', 't2')
+  await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
+}, 15_000)
+
 test('on a phone the first tab is the chat, always open; what an agent shows comes on a tab beside it, marked, not over what you write', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 800px)' }))
   const conv = opened()
@@ -282,6 +303,48 @@ test('on a phone the first tab is the chat, always open; what an agent shows com
   shows(conv, 'one.html', 1)
   expect(await screen.findByRole('tab', { name: 'one.html new' }, { timeout: 3000 })).toBeInTheDocument()
   expect(within(row()).getByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('on a phone the Canvas is a tab of its own between the chat and the Workspace, in a plain chat too; wide again it is the one Canvas', async () => {
+  let narrow = true
+  const told = new Set<() => void>()
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return narrow && query === '(max-width: 800px)'
+    },
+    addEventListener: (_: string, one: () => void) => told.add(one),
+    removeEventListener: (_: string, one: () => void) => told.delete(one),
+  }))
+  const names = () =>
+    within(row())
+      .getAllByRole('tab')
+      .map(one => one.textContent)
+  const last = () => document.querySelector('.work-row-canvas')
+  opened()
+  render(<Page />)
+  expect(names()).toEqual(['Chat', 'Canvas', 'Workspace'])
+  expect(last()).not.toBeVisible()
+  await userEvent.click(within(row()).getByRole('tab', { name: 'Canvas' }))
+  expect(document.querySelector('.work-row')).toHaveAttribute('data-map')
+  expect(last()).toBeVisible()
+  // (a turn picked in the Canvas's own list does not take you to the chat)
+  act(() => useApp.getState().showTurn('r1'))
+  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+  act(() => {
+    narrow = false
+    for (const one of told) one()
+  })
+  expect(names()).toEqual(['Canvas', 'Workspace'])
+  expect(document.querySelector('.work-row')).not.toHaveAttribute('data-map')
+  expect(within(row()).getByRole('tab', { name: 'Canvas' })).toHaveAttribute('aria-selected', 'true')
+  act(() => {
+    narrow = true
+    useApp.setState({ projectId: null, projects: [] })
+    for (const one of told) one()
+  })
+  expect(names()).toEqual(['Chat', 'Canvas'])
+  await userEvent.click(within(row()).getByRole('tab', { name: 'Canvas' }))
+  expect(last()).toBeVisible()
 })
 
 test('a change that waits for you, new on the list, does not open Workspace a second time: its run’s stop brings it up once', async () => {

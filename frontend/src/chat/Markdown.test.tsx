@@ -289,6 +289,51 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     expect(within(container).queryByRole('button')).toBeNull()
   })
 
+  test.each([
+    ['lib/shop.js:190-193', 'lib/shop.js', { from: 190, to: 193 }],
+    ['shop.py:12', 'shop.py', { from: 12, to: 12 }],
+    ['README.md', 'README.md', undefined],
+    ['C:\\work\\shop\\src\\a.py', 'src/a.py', undefined],
+  ])('%s in backticks, as models write a path, opens it as a link to it does', async (text, key, lines) => {
+    inShop()
+    const read = reads(true)
+    const { container } = render(<Markdown>{`See \`${text}\`.`}</Markdown>)
+    expect(container.querySelector('button code.md-path')).toHaveTextContent(text)
+    await userEvent.click(screen.getByRole('button', { name: text }))
+    expect(read).toHaveBeenCalledWith(`/projects/p1/file?path=${encodeURIComponent(key)}`)
+    await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key, lines }))
+  })
+
+  test.each([
+    'src/',
+    'src/**/*.ts',
+    'and/or',
+    '/plan',
+    'npm test',
+    'os.path',
+    '../out.py',
+    '/etc/x.conf',
+    '.koloni/worktrees/r/a/tree/x.py',
+  ])('%s in backticks names no file of the project to open: no button', text => {
+    inShop()
+    const { container } = render(<Markdown>{`See \`${text}\`.`}</Markdown>)
+    expect(container.querySelector('p code')).toHaveTextContent(text)
+    expect(within(container).queryByRole('button')).toBeNull()
+  })
+
+  test('a path in backticks inside a link is the link’s own text, no button in it; one not there becomes its text', async () => {
+    inShop()
+    reads(false)
+    const { container } = render(
+      <Markdown>{'[`a.py`](src/a.py), [`b.py`](https://example.com/b.py) and `gone.py`'}</Markdown>,
+    )
+    expect(within(container).getAllByRole('button')).toHaveLength(2)
+    expect(container.querySelector('a button, button button')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'gone.py' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'gone.py' })).toBeNull())
+    expect(container.querySelector('code[title="Not a file of the project"]')).toHaveTextContent('gone.py')
+  })
+
   test('one the server does not read becomes its text, the Workspace left shut', async () => {
     inShop()
     reads(false)

@@ -448,11 +448,11 @@ agents changed: your own edits are not listed. The same is shown when git does n
 read a file it waits in its tab, with a mark. A change that waits for you only gets a marked tab: its card in the chat asks
 you already.
 
-**Files also open** from a link in an answer (`src/shop.py:12` opens at line 12), from the small window of
+**Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
 [Source control](source-control.md), and with **Open file** on its full page.
 
 **The tabs**: **×**, or Delete on the keyboard, closes one. From three files on there is **Close all**. Esc goes back to the
-Canvas. **Full width** closes the chat, and **Hide files** closes the list. On a phone the first tab is the **Chat**, and the list
+Canvas. **Full width** closes the chat, and **Hide files** closes the list. In a narrow window, or on a phone, **Chat** and **Canvas** are a tab each, and the list
 and what changed are shown one at a time. Another chat you open there shows its chat, not the file.
 
 While you **Look** at a branch, its files are read only, with **Back to the project**.

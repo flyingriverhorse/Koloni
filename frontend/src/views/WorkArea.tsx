@@ -1,28 +1,29 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { inProject } from '../changes/copies'
 import { toFront } from '../shell/move'
-import { onPhone } from '../shell/phone'
+import { useOnPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { useWidth } from './TwoPane'
 import { WorkTabs } from './WorkTabs'
 import { Workspace } from './Workspace'
-import { CANVAS, NO_TABS, SPACE, tabShown, tabsIn } from './tabs'
-import { type Item, keyOf, shownIn, useViews } from './views'
+import { CANVAS, MAP, NO_TABS, SPACE, tabShown, tabsIn } from './tabs'
+import { type Item, asShown, keyOf, shownIn, useViews } from './views'
 
 /** Narrower than this, the Workspace shows its files or what changed, one at a time; and a file has them beside it only from this on. */
 const SLIM = 700
 const ROOMY = 880
 /** A row of tabs narrower than this has what the one shown can do under it, not beside them. */
 const TIGHT = 620
-/** What Canvas and Workspace need for their names, and a file's tab: with less room for up to three files, the two are icons. */
+/** What Canvas and Workspace need for their names - on a phone Chat too -, and a file's tab: with less room for up to three files, they are icons. */
 const NAMED = 210
+const CHAT_NAMED = 75
 const A_FILE = 86
-const rowClass = (width: number, files: number) =>
+const rowClass = (width: number, files: number, phone: boolean) =>
   [
     'work-row',
     width < TIGHT && 'work-row-tight',
-    width < Math.min(TIGHT, NAMED + A_FILE * Math.min(files, 3)) && 'work-row-icons',
+    width < Math.min(TIGHT, NAMED + (phone ? CHAT_NAMED : 0) + A_FILE * Math.min(files, 3)) && 'work-row-icons',
   ]
     .filter(Boolean)
     .join(' ')
@@ -42,44 +43,59 @@ function isShown(view: Item, conv: ConvState | null): boolean {
  * What an agent shows comes on its tab, the focus left where it is - in front of the Canvas or the Workspace; where the
  * user reads a file, or on a phone the chat, only marked on its tab.
  */
-function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at: string) {
+function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at: string, phone: boolean) {
   const brought = useRef(new Set<string>())
-  const arrived = views.find(v => fresh.includes(v.id) && !brought.current.has(v.id) && isShown(v, conv))
+  // (each time it is shown: shown again, it comes again)
+  const arrived = views.find(v => fresh.includes(v.id) && !brought.current.has(asShown(conv, v)) && isShown(v, conv))
+  const once = arrived && asShown(conv, arrived)
   const arrivedAt = arrived && tabOf(arrived)
   useEffect(() => {
-    if (!arrived || !arrivedAt) return
-    brought.current.add(arrived.id)
-    useApp.getState().bringFile(arrivedAt, at === SPACE || (at === CANVAS && !onPhone()))
+    if (!once || !arrivedAt) return
+    brought.current.add(once)
+    useApp.getState().bringFile(arrivedAt, at === SPACE || at === MAP || (at === CANVAS && !phone))
     // (as it arrives: not again as the user goes to another tab)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [arrived, arrivedAt])
+  }, [once, arrivedAt])
+}
+
+/** The tab shown, and what lies over the chat and the Canvas on it: `CANVAS`, nothing, on the Canvas's own tab too. */
+function useShown(conv: ConvState | null, inProject: boolean) {
+  const middle = useApp(s => s.middles[s.projectId ?? ''] ?? NO_TABS)
+  const phone = useOnPhone()
+  const chosen = tabShown(middle, conv, phone)
+  const tab = inProject || chosen === MAP ? chosen : CANVAS
+  return { phone, tab, at: tab === MAP ? CANVAS : tab, tabs: inProject ? middle.tabs : [], beside: middle.beside }
 }
 
 /**
  * What stands beside the chat: its tabs, in the canvas's row, and over the canvas - which stays as it is under it - the
- * Workspace or the file on the tab shown. A plain chat has no folder: the Canvas alone. `children`: the Canvas's own, in
+ * Workspace or the file on the tab shown. A plain chat has no folder: the Canvas alone, on a phone a tab beside the chat's. `children`: the Canvas's own, in
  * the row while it is shown (its last messages).
  */
 export function WorkArea({ children }: { children?: ReactNode }) {
   const conv = useApp(s => s.conv)
   const project = useApp(s => s.projects.find(p => p.id === s.projectId))
-  const middle = useApp(s => (s.projectId && s.middles[s.projectId]) || NO_TABS)
-  const at = project ? tabShown(middle, conv) : CANVAS
+  const { phone, tab, at, tabs, beside } = useShown(conv, project !== undefined)
   const { views, fresh, see } = useViews(conv, at !== CANVAS)
-  useArrivals(views, fresh, conv, at)
+  useArrivals(views, fresh, conv, tab, phone)
   const box = useWidth()
   const row = useWidth()
   // The Workspace's own files, shown or hidden by the user.
   const [listed, setListed] = useState(true)
   const width = box.width ?? Infinity
-  const files = filesOf(at, width, listed, middle.beside)
+  const files = filesOf(at, width, listed, beside)
   return (
     <>
-      <div ref={row.measure} className={rowClass(row.width ?? Infinity, tabsIn(middle.tabs, conv).length)}>
-        {project && (
+      <div
+        ref={row.measure}
+        className={rowClass(row.width ?? Infinity, tabsIn(tabs, conv).length, phone)}
+        data-map={tab === MAP || undefined}
+      >
+        {(project || phone) && (
           <WorkTabs
-            at={at}
-            tabs={middle.tabs}
+            at={tab}
+            tabs={tabs}
+            space={Boolean(project)}
             conv={conv}
             fresh={views.filter(v => fresh.includes(v.id)).map(v => keyOf(tabOf(v)))}
             files={files}
@@ -87,7 +103,7 @@ export function WorkArea({ children }: { children?: ReactNode }) {
             onFiles={on => (at === SPACE ? setListed(on) : useApp.getState().showTab(at, on))}
           />
         )}
-        <span className="work-row-canvas" hidden={at !== CANVAS}>
+        <span className="work-row-canvas" hidden={tab !== (phone ? MAP : CANVAS)}>
           {children}
         </span>
       </div>
