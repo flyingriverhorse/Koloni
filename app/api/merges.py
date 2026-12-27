@@ -179,7 +179,7 @@ async def discard_all(
                 await _decide(merge_id, "reject", request, session, unseen=True)
                 discarded += 1
         except HTTPException as exc:
-            why = str(exc.detail)
+            why = str(exc.detail)  # pyrefly: ignore[unnecessary-type-conversion]
         except Exception:
             log.exception("kept copy %s was not discarded", merge_id)
             why = "it could not be discarded: KOLONİ's log says why"
