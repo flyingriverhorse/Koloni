@@ -661,8 +661,9 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # (0.2.3: a fact the user asks to have kept in mind is, by remember: 90 to 150 pass)
         + 117
         # (0.2.3: what holds only today is said with two examples, and when an agent pays in words,
-        # no longer in a count: the filler grew two phrases, the budget with it: 1150 to 1350 pass)
-        + 1250
+        # no longer in a count; a word that cannot be placed is looked for in the project: the filler
+        # grew two phrases, the budget with it: 1300 to 1450 pass and more)
+        + 1370
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     filler = " lorem ipsum dolor sit amet" * 19

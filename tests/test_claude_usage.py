@@ -197,7 +197,7 @@ async def test_its_answer_is_whole_what_it_does_not_give_is_gone(asked):
     # A window only runs name stays, with when it was said.
     assert used(told) == {"five_hour": 1, "seven_day": 10, "seven_day_opus": 20}
     opus = next(w for w in told["windows"] if w["name"] == "seven_day_opus")
-    assert opus["read_at"] < told["read_at"]
+    assert opus["read_at"] <= told["read_at"]  # (one tick of the clock may be both)
     assert used(await limits.read(CLAUDE)) == {"seven_day": 11, "seven_day_opus": 20}
     # One that names no window says nothing: what was read stays, with why.
     told = await limits.read(CLAUDE)
@@ -305,21 +305,26 @@ async def test_a_window_that_is_over_is_not_put_back_over_one_not_begun(asked):
     assert used(limits.last(CLAUDE)) == {"five_hour": 0}
 
 
-async def test_a_window_that_reset_since_is_asked_for_once(asked, monkeypatch):
+async def test_a_window_that_has_just_reset_is_asked_for_each_minute_until_it_is_new(asked):
     said, seen = asked
     resets = datetime.now(UTC) + timedelta(seconds=30)
-    late = ModelUnavailable("not now")
-    said["usage"] = [usage(window(60, resets), window(73, WEEK)), late]
+    late, new = ModelUnavailable("not now"), usage(window(0, SOON), window(73, WEEK))
+    said["usage"] = [usage(window(60, resets), window(73, WEEK)), late, new]
     limits = Limits()
     await limits.read(CLAUDE)
     assert limits.refresh(CLAUDE) is None
     of = account(CLAUDE)
     for w in limits._kept[of]["windows"]:  # (30 seconds later)
         w["resets_at"] -= timedelta(seconds=31)
-    limits._tried[of] -= 31
+    limits._tried[of] -= app.llm.limits.AFTER_RESET
     await limits.refresh(CLAUDE)
-    # Asked, and not answered: not again at every look.
+    # Asked, and not answered: not again at every look, but a minute on.
     assert limits.refresh(CLAUDE) is None and seen == ["usage", "usage"]
+    limits._tried[of] -= app.llm.limits.AFTER_RESET
+    await limits.refresh(CLAUDE)
+    assert used(limits.last(CLAUDE)) == {"five_hour": 0, "seven_day": 73}
+    limits._tried[of] -= app.llm.limits.AFTER_RESET
+    assert limits.refresh(CLAUDE) is None and len(seen) == 3
 
 
 async def test_what_is_read_of_an_account_nobody_is_on_any_more_is_not_kept(asked, client):

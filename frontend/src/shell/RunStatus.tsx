@@ -7,7 +7,7 @@ import type { ConvState } from '../state/applyEvent'
 import { Cell, type CellFill, type CellTone } from './Cell'
 import { HELD_NOW, HoldPanel, useHold } from './HoldStatus'
 import { goesOn, type Look, type Now, nowIn, nowOf, shownRun } from './now'
-import { contextFull, contextOf, partTokens, percentFull, turnTokens } from './tokens'
+import { contextFull, contextOf, partTokens, percentFull, readAgain, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
 
 const CELL: Record<Look, [tone: CellTone, fill: CellFill]> = {
@@ -131,6 +131,7 @@ function NowPanel({
   onGo?: () => void
 }) {
   const run = conv && shownRun(conv)
+  const again = run && readAgain(conv, run)
   return (
     <>
       {place && <p className="muted">The open chat: {place}</p>}
@@ -156,6 +157,7 @@ function NowPanel({
             {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}:{' '}
             {tokensOf(conv, run)}
           </p>
+          {again && <p className="muted">{again}</p>}
           <Contexts conv={conv} run={run} />
         </>
       )}

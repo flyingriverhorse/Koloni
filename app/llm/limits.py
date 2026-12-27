@@ -106,6 +106,7 @@ FAILURES = (
 # at (`Limits.refresh`): no more often than this, in seconds, read well or not.
 QUIET = ("codex_cli", "claude_cli", "agy_cli", "copilot_cli")
 AUTO_EVERY = 600
+AFTER_RESET = 60  # and this often in the first AUTO_EVERY after a window reset (`_just_reset`)
 # How long Copilot's `models.list` is waited for after its getQuota, at most (`_copilot_asked`).
 ALSO_SECONDS = 5.0
 NAMES = {
@@ -1175,8 +1176,8 @@ class Limits:
         """A plan of `QUIET` read in the background as it is looked at (the plan meter, every few
         seconds): when it was last asked - read well or not, or else last read
         before a restart - more than AUTO_EVERY ago, or (`now`) at once: after Copilot refused
-        a model or a routing; or once, where a window has reset since. A Copilot whose account's
-        list was never kept is due too. Not waited for here: what was read before is shown
+        a model or a routing; or a minute on, just after a window has reset. A Copilot whose
+        account's list was never kept is due too. Not waited for here: what was read before is shown
         meanwhile; the reading in flight, if any, is returned to whoever would wait
         (`api.providers.read_offers`). Not one switched off: nobody uses it."""
         if provider.kind not in QUIET or _on_server(provider) or provider.enabled is False:
@@ -1192,17 +1193,18 @@ class Limits:
             if read_at is not None and read_at.tzinfo is None:
                 read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
             ago = (datetime.now(UTC) - read_at).total_seconds() if read_at else math.inf
-        if ago < AUTO_EVERY and self._reset_within(of, ago):
+        if AFTER_RESET <= ago < AUTO_EVERY and self._just_reset(of):
             ago = math.inf
         if provider.kind == "copilot_cli":  # (and its account's list, never asked: for ever ago)
             listed = self._listed.get(of, None if provider.offers is None else self._born)
             ago = max(ago, math.inf if listed is None else time.monotonic() - listed)
         return self._asking(provider) if ago >= AUTO_EVERY else self._reading.get(of)
 
-    def _reset_within(self, of: tuple, seconds: float) -> bool:
-        """Whether a window of the last reading has reset in these last `seconds`."""
+    def _just_reset(self, of: tuple) -> bool:
+        """Whether a window, as last read, reset in the last AUTO_EVERY: Claude Code still gives the
+        old one for half a minute or more (measured, 27 Dec 2026), so one reading may not do."""
         now = datetime.now(UTC)
-        since = now - timedelta(seconds=seconds)
+        since = now - timedelta(seconds=AUTO_EVERY)
         windows = self._known(of).get("windows") or []
         return any(w["resets_at"] and since < w["resets_at"] <= now for w in windows)
 
