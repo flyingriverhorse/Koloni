@@ -127,6 +127,9 @@ async function readable(page: Page, query: string, name: string) {
   }
 }
 
+/** A line wider than any card: it scrolls in its own box. */
+const LONG = 'half of what it is given, and never more than that; '.repeat(5)
+
 /** Nothing scrolls sideways once it is laid out: the page, nor this part of it. What does is named with what reaches out. */
 async function fits(page: Page, query: string, at: string) {
   const wide = () =>
@@ -518,7 +521,9 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   })
   git('tag', 'v0.1')
   git('switch', '-q', '-c', 'feat/halve')
-  put(LOOK, { 'calc.py': 'def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):\n    pass\n' })
+  put(LOOK, {
+    'calc.py': `def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):  # ${LONG}\n    pass\n`,
+  })
   git('commit', '-q', '-am', 'Add halve(x)')
   git('switch', '-q', 'main')
   put(LOOK, { 'README.md': '# calc\n\nA small library.\n' })
@@ -534,7 +539,7 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   put(LOOK, { 'draft.md': 'for later\n' })
   git('stash', 'push', '-q', '--include-untracked', '-m', 'for later')
   put(LOOK, {
-    'calc.py': 'def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):\n    return x / 2\n',
+    'calc.py': `def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):  # ${LONG}\n    return x / 2\n`,
     'tests/test_more.py': 'def test_more():\n    assert True\n',
     'README.md': '# calc\n\nA small library: mean, halve.\n',
     'notes.md': 'a note\n',
@@ -680,6 +685,7 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
     for (const name of ['Changes', 'History', 'Branches', 'Take back']) {
       await tab(name).click()
       await expect(full.getByRole('tabpanel', { name })).not.toContainText('Reading')
+      if (name === 'History') await expect(commit).toContainText('def halve(x):', READ) // (its lines come after)
       await fits(page, '.scm-page, .scm-card, .scm-way, .scm-next', `${name} at ${width}`)
       if (width === 390 || width === 2540) await readable(page, '.scm-page', `page-${name.split(' ')[0]}-${width}`)
     }
