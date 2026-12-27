@@ -250,7 +250,7 @@ test('a role dropped on a category’s frame is put in it, and that is said; a k
   expect(onPatch).not.toHaveBeenCalled()
   fireEvent.drop(frame('Check'), { dataTransfer: { getData: () => 'library c' } })
   expect(onPatch).toHaveBeenCalledWith('c', { kind: 'check' })
-  expect(await screen.findByText('Coder is in Check now.')).toHaveAttribute('role', 'status')
+  expect((await screen.findByText('Coder is in Check now, saved.')).closest('[role=status]')).not.toBeNull()
 })
 
 test('a role opened takes the focus; Esc or Back gives it back to its cell', async () => {

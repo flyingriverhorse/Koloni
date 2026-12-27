@@ -37,6 +37,8 @@ export function NewRole({
   categories,
   providers,
   here,
+  draft,
+  onDraft,
   onModels,
   onFacts,
   onCreate,
@@ -48,12 +50,15 @@ export function NewRole({
   categories: Category[]
   providers: Provider[]
   here: Here
+  /** The form as it was left, not made yet; and what keeps it. */
+  draft?: RoleValues
+  onDraft: (next: (was: RoleValues | undefined) => RoleValues) => void
   onModels?: LoadModels
   onFacts?: LoadFacts
   onCreate: (values: RoleValues) => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<RoleValues>(() =>
+  const [start] = useState<RoleValues>(() =>
     copyOf
       ? { ...valuesOf(copyOf), name: `${copyOf.name} copy` }
       : // (Its category, where the user has not deleted it; else the first.)
@@ -62,8 +67,11 @@ export function NewRole({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const form = useRef<HTMLFormElement>(null)
-  const set = (change: Partial<RoleValues>) => setValues(was => ({ ...was, ...change }))
-  const onTools: MoveTools = (moved, on) => setValues(was => ({ ...was, tools: withTools(was.tools, moved, on) }))
+  const values = draft ?? start
+  const set = (change: Partial<RoleValues>) => onDraft((was = start) => ({ ...was, ...change }))
+  const onTools: MoveTools = (moved, on) =>
+    onDraft((was = start) => ({ ...was, tools: withTools(was.tools, moved, on) }))
+  const missing = [!values.name.trim() && 'a name', !values.tools.length && 'at least one tool'].filter(Boolean)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // (A number typed that is none is not left behind unsaid.)
@@ -148,13 +156,19 @@ export function NewRole({
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={busy || !values.name.trim() || !values.tools.length}
+          disabled={busy || missing.length > 0}
+          aria-describedby={missing.length ? 'role-create-why' : undefined}
         >
           Create role
         </button>
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>
           Cancel
         </button>
+        {missing.length > 0 && (
+          <span id="role-create-why" className="muted">
+            Give it {missing.join(' and ')} first.
+          </span>
+        )}
       </div>
     </form>
   )

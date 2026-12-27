@@ -14,6 +14,7 @@ from app.api.roles import _levels
 from app.db.models import Provider, Role
 from app.llm import catalog, models_dev
 from app.llm.model_client import OwnStop
+from app.llm.own_models import MAX_WINDOW
 from app.llm.providers import dashed, list_providers, window_said
 
 router = APIRouter(prefix="/api/model-windows", tags=["roles"])
@@ -37,7 +38,11 @@ class ModelWindowIn(BaseModel):
     provider_id: str
     model_id: str = Field(max_length=200)
     # A whole number as such; null takes the user's number away.
-    context_window: int | None = Field(gt=0, le=2**53, strict=True)
+    context_window: int | None = Field(strict=True)
+
+
+# shortcut: no model anyone runs reads less; lower it if one does.
+MIN_WINDOW = 1_000
 
 
 def _names(provider: Provider, roles) -> list[str]:
@@ -113,11 +118,16 @@ def say_window(body: ModelWindowIn, session: Session = Depends(get_session)):
     name = body.model_id.strip()
     if not name.isprintable() or dashed(name):
         raise HTTPException(422, "a model name is one line of printable text")
+    tokens = body.context_window
+    if tokens is not None and not MIN_WINDOW <= tokens <= MAX_WINDOW:
+        raise HTTPException(
+            422, f"No model reads that: type a number from {MIN_WINDOW:,} to {MAX_WINDOW:,}."
+        )
     # (Kept where it is read: `window_said`.)
     name = name or provider.default_model or ""
     kept = {k: v for k, v in (provider.windows or {}).items() if k != name}
-    if body.context_window is not None:
-        kept[name] = body.context_window
+    if tokens is not None:
+        kept[name] = tokens
     provider.windows = kept or None
     session.commit()
     return Response(status_code=204)

@@ -24,7 +24,6 @@ from app.db.models import (
     Run,
     Skill,
     ToolCall,
-    now,
 )
 from app.extensions import skills
 from app.judge import as_json, injection, masking, risk_judge
@@ -449,7 +448,6 @@ class SkillsMixin:
                 role = find_role(session, name)
                 if role is not None and skill.name not in role.skills:
                     role.skills = [*role.skills, skill.name]
-                    role.updated_at = now()
             session.commit()
             payload = {"id": skill.id, "name": skill.name, "roles": roles}
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)

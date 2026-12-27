@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import type { ModelWindow, Provider, RoleModel } from '../api/types'
 import { modelName } from '../shell/modelName'
 import { Answer, NumberField } from './Answer'
-import { type MayRun, mayRunOn, num, readsSaid, windowOf } from './reads'
+import { LEAST, type MayRun, MOST, mayRunOn, num, readsSaid, windowOf } from './reads'
 import type { RoleValues } from './roleValues'
 
 export interface WindowsProps {
@@ -67,7 +67,9 @@ function SetWindow({
         label={`At most this many tokens ${name} reads`}
         value={found?.yours ? found.tokens : null}
         placeholder={found?.automatic ? num(found.automatic) : 'Not known'}
-        wrong="A whole number above zero, or empty for the automatic one."
+        wrong={`No model reads that: type a number from ${num(LEAST)} to ${num(MOST)}, or leave it empty for the automatic one.`}
+        least={LEAST}
+        most={MOST}
         onKeep={tokens => {
           onClose()
           onSay(tokens)

@@ -1,4 +1,5 @@
-import { type CSSProperties, type Dispatch, type ReactNode, type Ref, type SetStateAction, useState } from 'react'
+import { type CSSProperties, type ReactNode, type Ref, useState } from 'react'
+import { errorText } from '../api/client'
 import type {
   Category,
   Colour,
@@ -30,7 +31,7 @@ import { type Here, toolsBack } from './sides'
 import { SixSides } from './SixSides'
 import { cannotRun } from './SkillWindow'
 import { ToolTiles } from './ToolTiles'
-import { useRoleSaves } from './useRoleSaves'
+import { type PatchRole, type ReadRole, useRoleSaves } from './useRoleSaves'
 
 export type { RoleChange } from './roleValues'
 
@@ -47,8 +48,9 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
   tab: PanelTab
   onTab: (tab: PanelTab) => void
   /** Each answers the role as it is after, and throws ApiError. */
-  onPatch: (roleId: string, change: RoleChange) => Promise<Role>
-  onReset: (roleId: string) => Promise<Role>
+  onPatch: PatchRole
+  onReset: (roleId: string, seen?: string) => Promise<Role>
+  onRead?: ReadRole
   onDelete: (roleId: string) => Promise<void>
   /** A new role that starts as this one. */
   onCopy: (roleId: string) => void
@@ -78,9 +80,9 @@ interface Props extends Omit<WindowsProps, 'atWork'> {
   onOpenConversation?: (conversationId: string) => void
   /** Its Knowledge tab (K-bilgi): the folder open now, its knowledge, what gives a role one, and the Knowledge page. */
   knowledge?: { projectId: string | null; actions?: KnowledgeActions; items?: KnowledgeItem[]; onOpen?: () => void }
-  /** Its words typed and not saved: kept while the page is open, whichever role is read meanwhile. */
+  /** Its words typed and not saved (`useRoleDrafts`). */
   typed: Partial<Words>
-  onType: Dispatch<SetStateAction<Partial<Words>>>
+  onType: (next: (was: Partial<Words>) => Partial<Words>) => void
   /** Back to its cell. */
   onBack: () => void
   /** Its box, which takes the focus as it opens. */
@@ -117,8 +119,7 @@ function CategoryRow({
   saves,
   categories,
   onNewCategory,
-  onPatch,
-}: { saves: Saves } & Pick<Props, 'categories' | 'onNewCategory' | 'onPatch'>) {
+}: { saves: Saves } & Pick<Props, 'categories' | 'onNewCategory'>) {
   const [making, setMaking] = useState(false)
   const { role } = saves
   const put = (kind: string) => saves.change({ kind }, `In ${kindName(categories, kind)} now`)
@@ -128,12 +129,9 @@ function CategoryRow({
         button="Add"
         onSave={(name, colour) => {
           setMaking(false)
-          const was = role.kind
-          saves.save(
-            () => ({}),
-            `In ${name} now, saved.`,
-            async () => onPatch(role.id, { kind: (await onNewCategory?.(name, colour)) ?? was }),
-            () => onPatch(role.id, { kind: was }),
+          onNewCategory?.(name, colour).then(
+            kind => saves.change({ kind }, `In ${name} now`),
+            err => saves.setError(errorText(err)),
           )
         }}
         onCancel={() => setMaking(false)}
@@ -175,8 +173,8 @@ function RoleButtons({
     saves.save(
       () => ({}),
       (after, before) => `Back to its default, saved.${toolsMoved(after, before)}`,
-      () => onReset(role.id),
-      (before, after, now) => onPatch(role.id, backFrom(before, after, now)),
+      now => onReset(role.id, now.updated_at),
+      (before, after, now) => onPatch(role.id, backFrom(before, after, now), now.updated_at),
     )
   const remove = () => void onDelete(role.id).catch((err: Error) => saves.setError(err.message))
   return (
@@ -251,7 +249,7 @@ function WordsTab({ saves, typed, onType }: { saves: Saves } & Pick<Props, 'type
         <button type="submit" className="btn btn-primary" disabled={!changed.length || !words.name.trim()}>
           Save
         </button>
-        <button type="button" className="btn" disabled={!changed.length} onClick={() => onType({})}>
+        <button type="button" className="btn" disabled={!changed.length} onClick={() => onType(() => ({}))}>
           Cancel
         </button>
       </div>
@@ -368,18 +366,18 @@ function knowledgeSaver(saves: Saves, actions: KnowledgeActions | undefined, onP
         return { knows: mode ? [...others, { ...own, mode }] : others }
       },
       (after, before) => `${item.knowledge.topic}: ${word}, saved.${toolsMoved(after, before)}`,
-      () => useIt(item.id, role.id, mode),
+      now => useIt(item.id, role.id, mode, now.updated_at),
       async (before, after, latest) => {
         const ids = new Set([...(before.knows ?? []), ...(after.knows ?? [])].map(one => one.knowledge_id))
         const moved = [...ids].filter(id => modeIn(before, id) !== modeIn(after, id))
         // (One in full puts another out of full: that one goes back last.)
         moved.sort((a, b) => Number(modeIn(before, a) === 'full') - Number(modeIn(before, b) === 'full'))
         let now = latest
-        for (const id of moved) now = await useIt(id, role.id, modeIn(before, id))
+        for (const id of moved) now = await useIt(id, role.id, modeIn(before, id), now.updated_at)
         // (By the tools it had as the Undo came: those the server ticks with a knowledge given back are not kept.)
         const tools = toolsBack(before.tools, after.tools, latest.tools)
         const same = JSON.stringify([...now.tools].sort()) === JSON.stringify([...tools].sort())
-        return same ? now : onPatch(role.id, { tools })
+        return same ? now : onPatch(role.id, { tools }, now.updated_at)
       },
     )
   }
@@ -452,7 +450,7 @@ function Tabs({ tabs, tab, name, onTab }: { tabs: PanelTab[]; tab: PanelTab; nam
  *  once and can be taken back; only its words have a Save. */
 export function RolePanel(props: Props) {
   const { role: saved, categories, tab: asked, onTab, onPatch, knowledge, working = 0, here, providers, runs } = props
-  const saves = useRoleSaves(saved, onPatch)
+  const saves = useRoleSaves(saved, onPatch, props.onRead)
   const { role } = saves
   const isLead = !canSwitch(role)
   const jobs = useJobs(saved, isLead ? undefined : props.onJobs, working)
@@ -482,9 +480,7 @@ export function RolePanel(props: Props) {
           onSayWindow={props.onSayWindow}
           atWork={atWork}
         />
-        {!isLead && (
-          <CategoryRow saves={saves} categories={categories} onNewCategory={props.onNewCategory} onPatch={onPatch} />
-        )}
+        {!isLead && <CategoryRow saves={saves} categories={categories} onNewCategory={props.onNewCategory} />}
         <RoleButtons
           saves={saves}
           onCopy={props.onCopy}

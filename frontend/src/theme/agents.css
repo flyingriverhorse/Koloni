@@ -632,6 +632,32 @@
   flex: 1;
 }
 
+.ag-moved {
+  position: fixed;
+  bottom: 26px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 9px;
+  background: var(--text);
+  color: var(--bg);
+  transform: translateX(-50%);
+}
+
+.ag-moved button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-title);
+  cursor: pointer;
+}
+
 .ag-tab {
   padding-top: 12px;
 }

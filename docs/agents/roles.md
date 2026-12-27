@@ -107,7 +107,8 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 
 - **Find a role** searches names and what they do. **Off** shows only the roles switched off, and **Who can** those that
   can change files, run commands, use the web, use a screen or open agents.
-- Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools.
+- Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools. A line
+  at the foot of the page says where it is now, with **Undo**.
   A role in **Check** ends its report with findings for the other roles; the others report in their own words.
 - A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 
@@ -116,6 +117,10 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 Click a cell to read the role beside the others. On a narrow window it stands under them, with **Back to the roles**.
 Every change is saved at once, and the line over the tab says what was saved, with **Undo**. Undo takes back that
 change and no other. Only the role's words have a **Save**.
+
+A role can be open in two windows. A change goes over the role as it is by then, so a permission you took away in one
+window does not come back with something you change in the other. Where both change the same thing, the first stays and
+the page says so. An Undo does nothing once the role was changed somewhere else.
 
 | Tab | What it shows |
 |---|---|
@@ -131,7 +136,8 @@ Say what the role must do that a good model would not do by itself: what to hand
 knows it is done. Two or three sentences are enough. For example: "Before a release, compare CHANGELOG.md with the
 commits since the last tag. List what is missing. Change no file."
 
-What you typed and did not save stays with its role while the Agents page is open, also when you look at another role.
+What you typed and did not save stays while KOLONİ's page is open, also when you look at another role or another page:
+back on **Agents**, that role is open on what you typed. **Save** keeps it, **Cancel** throws it away.
 
 ### What a role may do
 
@@ -202,7 +208,8 @@ may run on, with its number and where that is from. You need to set nothing: the
 
 Press **Change**, or **not known, set it** where none was found, to type your own. Do that for a model server that does
 not say its size, or where a CLI takes less than its model's catalogue says. Your number is kept on the model, for every
-role and chat that runs on it, and is used before the one found. **Back to automatic** takes it away. **Esc** and
+role and chat that runs on it, and is used before the one found. It may be from 1,000 to 100,000,000 tokens, typed as
+`200000`, `200,000` or `200.000`. **Back to automatic** takes it away. **Esc** and
 **Close** save nothing.
 
 Past **Summarise a long context at** (Settings › How agents work, under Rarely needed) KOLONİ summarizes the older part,
@@ -232,7 +239,11 @@ The most tokens one agent of the role may use ([What stops an agent](step-limits
    copy** of a role, with its tools, model, servers, skills and knowledge.
 3. Give it a name, and under **It may** press the sides it needs, or **Pick tools one by one**. A new role has only the
    tools you give it here.
-4. **This role will** sums it up. Press **Create role**: nothing is kept before that.
+4. **This role will** sums it up. Press **Create role**: there is no role before that. Until it has a name and a tool,
+   the button is off, and what is missing stands beside it.
+
+**Close** leaves what you filled in for later: **New role** shows it again, also after another page. **Cancel** throws it
+away.
 
 An agent can make a role too, at once and without asking you. The role gets no tool its maker lacks; an expert gets **Ask
 questions**, **Look up** and **Learn** all the same. A name that reads like another role's is refused.

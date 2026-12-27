@@ -51,6 +51,10 @@ export function mayRunOn(values: RoleValues, providers: Provider[], runs: RoleMo
   )
 }
 
+/** What a model's number may be, as the server takes it (app/api/model_windows.py). */
+export const LEAST = 1_000
+export const MOST = 100_000_000
+
 export const num = (n: number) => n.toLocaleString('en-US')
 
 /** Where a number is from, in the Models page's words. */

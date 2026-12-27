@@ -123,7 +123,7 @@ test('a role’s Knowledge tab switches each knowledge of the project on, as a m
   expect(pay).not.toBeChecked()
   expect(screen.queryByRole('group', { name: 'Pay: how' })).not.toBeInTheDocument()
   await userEvent.click(pay)
-  expect(useKnowledge).toHaveBeenCalledWith('k1', 'r1', 'map')
+  expect(useKnowledge).toHaveBeenCalledWith('k1', 'r1', 'map', expect.anything())
   expect((await screen.findByText('Pay: Map, saved.')).parentElement).toHaveAttribute('role', 'status')
   await userEvent.click(screen.getByRole('button', { name: 'on Knowledge →' }))
   expect(onOpenKnowledge).toHaveBeenCalled()
@@ -135,9 +135,9 @@ test('a knowledge on: Full or Map, and off; an expert says what it knows', async
   const how = screen.getByRole('group', { name: 'Pay: how' })
   expect(within(how).getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
   await userEvent.click(within(how).getByRole('button', { name: 'Map' }))
-  expect(useKnowledge).toHaveBeenLastCalledWith('k1', 'r1', 'map')
+  expect(useKnowledge).toHaveBeenLastCalledWith('k1', 'r1', 'map', expect.anything())
   await userEvent.click(screen.getByRole('switch', { name: 'Knowledge Pay' }))
-  expect(useKnowledge).toHaveBeenLastCalledWith('k1', 'r1', null)
+  expect(useKnowledge).toHaveBeenLastCalledWith('k1', 'r1', null, expect.anything())
 })
 
 test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one; the server’s refusal is shown as it is', async () => {

@@ -1448,3 +1448,18 @@ test("K3b: a card's approve sends what it showed (and a branch's word) - never `
     ['/api/merges/g3/reject', {}],
   ])
 })
+
+test('the Tools page’s change of a role goes with the time of the role it was drawn from; changed since, the role is read again', async () => {
+  const drawn = { id: 'r1', name: 'Coder', mcp: [], updated_at: '2026-12-27T10:00:00.000001Z' }
+  const now = { ...drawn, mcp: ['github'], updated_at: '2026-12-27T10:00:09.000001Z' }
+  const asked: string[] = []
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    asked.push(`${init?.method ?? 'GET'} ${String(url)}`)
+    if (init?.method === 'PATCH') return new Response(JSON.stringify({ detail: 'It was changed' }), { status: 409 })
+    return new Response(JSON.stringify(String(url) === '/api/roles' ? [now] : []), { status: 200 })
+  })
+  useApp.setState({ roles: [drawn] as never })
+  await expect(useApp.getState().patchDrawnRole('r1', { mcp: ['files'] })).rejects.toThrow('It was changed')
+  expect(asked[0]).toBe('PATCH /api/roles/r1?updated_at=2026-12-27T10%3A00%3A00.000001Z')
+  expect(useApp.getState().roles).toEqual([now])
+})

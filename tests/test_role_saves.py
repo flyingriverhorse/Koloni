@@ -2,9 +2,11 @@
 and a role's latest jobs say what its opener chose."""
 
 import pytest
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.config import load_settings
-from app.db.models import Agent, Run
+from app.db import clock
+from app.db.models import Agent, Role, Run
 from app.main import create_app
 from app.teams.roles import BUILTIN_ROLES
 from tests.fakes import ScriptedModel
@@ -55,6 +57,81 @@ def test_a_change_answers_the_role_as_the_list_has_it(client):
     assert listed(client, "Coder") == changed
     undone = patch_role(client, "Coder", kind="build").json()
     assert undone["updated_at"] != changed["updated_at"]
+
+
+def write_off_elsewhere(client):
+    """A page's view of the Coder, read before another window took its writing tools away."""
+    seen = patch_role(client, "Coder", tools=["read_file", "write_file"]).json()
+    patch_role(client, "Coder", tools=["read_file"])
+    return seen
+
+
+def test_a_change_over_an_old_view_of_a_role_is_refused_whole(client):
+    seen = write_off_elsewhere(client)
+    now = listed(client, "Coder")
+    assert now["tools"] == ["read_file"]
+    at, stamp = f"/api/roles/{seen['id']}", {"updated_at": seen["updated_at"]}
+    whole = {"tools": ["read_file", "write_file", "web_search"], "description": "Mine"}
+    for refused in (
+        client.patch(at, json=whole, params=stamp),
+        client.post(f"{at}/reset", params=stamp),
+    ):
+        assert refused.status_code == 409 and "changed somewhere else" in refused.json()["detail"]
+    assert listed(client, "Coder") == now
+    # over the role as it is now, and by a caller that says no time, it goes through
+    stamp = {"updated_at": now["updated_at"]}
+    assert client.patch(at, json={"tools": ["read_file", "search"]}, params=stamp).is_success
+    assert patch_role(client, "Coder", description="Any").is_success
+    assert listed(client, "Coder")["tools"] == ["read_file", "search"]
+
+
+def test_a_refused_change_leaves_the_role_and_its_time(client):
+    now = listed(client, "Coder")
+    at, stamp = f"/api/roles/{now['id']}", {"updated_at": now["updated_at"]}
+    wrong = {"description": "Mine", "tools": ["no_such_tool"]}
+    assert client.patch(at, json=wrong, params=stamp).status_code == 422
+    assert listed(client, "Coder") == now
+
+
+def test_a_knowledge_is_not_given_over_an_old_view_of_a_role(client, tmp_path):
+    folder = tmp_path / "shop"
+    folder.mkdir()
+    (folder / "a.md").write_text("a", encoding="utf-8")
+    pid = client.post("/api/projects", json={"root_path": str(folder)}).json()["id"]
+    known = {"topic": "Shop", "sources": ["a.md"]}
+    made = client.post(f"/api/projects/{pid}/knowledge", json=known)
+    assert made.is_success, made.text
+    seen = write_off_elsewhere(client)
+    now = listed(client, "Coder")
+    at, stamp = (
+        f"/api/knowledge/{made.json()['id']}/roles/{seen['id']}",
+        {"updated_at": seen["updated_at"]},
+    )
+    assert client.put(at, json={"mode": "map"}, params=stamp).status_code == 409
+    assert client.delete(at, params=stamp).status_code == 409
+    assert listed(client, "Coder") == now
+    stamp = {"updated_at": now["updated_at"]}
+    assert client.put(at, json={"mode": "map"}, params=stamp).is_success
+
+
+def test_two_windows_that_write_at_once_are_told_apart(client):
+    """Both read the role before either wrote: the second write changes nothing."""
+    with client.app.state.session_factory() as one, client.app.state.session_factory() as other:
+        first, second = (s.get(Role, role_id(client, "Coder")) for s in (one, other))
+        was = first.updated_at
+        first.tools = ["read_file"]
+        one.commit()
+        assert first.updated_at > was  # (also within one tick of the clock)
+        second.tools = [*second.tools, "web_search"]
+        with pytest.raises(StaleDataError):
+            other.commit()
+    assert listed(client, "Coder")["tools"] == ["read_file"]
+
+
+def test_the_time_of_a_change_is_later_within_one_tick(monkeypatch):
+    tick = clock.now()
+    monkeypatch.setattr(clock, "now", lambda: tick)
+    assert tick < clock.later(tick) < clock.later(clock.later(tick))
 
 
 def test_the_last_tool_is_not_taken_away(client):

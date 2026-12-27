@@ -32,7 +32,6 @@ from app.db.models import (
     Role,
     Run,
     ToolCall,
-    now,
 )
 from app.memory import knowledge, knows, one_line
 from app.shapes.schemas import (
@@ -279,7 +278,6 @@ async def delete_project(
     for role in session.scalars(select(Role)):
         if any(one["knowledge_id"] in learned for one in role.knows or []):
             role.knows = [one for one in role.knows if one["knowledge_id"] not in learned]
-            role.updated_at = now()
     for other in session.scalars(select(Project).where(Project.id != project_id)):
         if project_id in (other.memory_links or []):
             # (Else the other's next save of its links is refused: one is not a project.)

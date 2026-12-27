@@ -1681,13 +1681,14 @@ export interface paths {
         get?: never;
         /**
          * Use Knowledge
-         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot.
+         * @description Make a role use a knowledge in the mode `mode`; 422 where the role cannot, 409 where it was
+         *     changed since `updated_at`.
          */
         put: operations["use_knowledge_api_knowledge__knowledge_id__roles__role_id__put"];
         post?: never;
         /**
          * Stop Using
-         * @description Make a role stop using a knowledge.
+         * @description Make a role stop using a knowledge; 409 where it was changed since `updated_at`.
          */
         delete: operations["stop_using_api_knowledge__knowledge_id__roles__role_id__delete"];
         options?: never;
@@ -4645,7 +4646,7 @@ export interface paths {
          * Patch Role
          * @description Change a role: its name, words, tools, model, limits, kind, tier rule, MCP servers
          *     and skills. Every field is the user's to change, from the app's own page. 422 for anything
-         *     refused; 409 for a name already taken.
+         *     refused; 409 for a name already taken, or a role changed since `updated_at`.
          */
         patch: operations["patch_role_api_roles__role_id__patch"];
         trace?: never;
@@ -4722,7 +4723,8 @@ export interface paths {
         /**
          * Reset Role
          * @description Put a built-in role back as it came: its words, tools and kind, with no model, tier rule,
-         *     limits, MCP server or skill of the user's; 409 for any other role.
+         *     limits, MCP server or skill of the user's; 409 for any other role, or one changed since
+         *     `updated_at`.
          */
         post: operations["reset_role_api_roles__role_id__reset_post"];
         delete?: never;
@@ -14900,7 +14902,9 @@ export interface operations {
     };
     use_knowledge_api_knowledge__knowledge_id__roles__role_id__put: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 knowledge_id: string;
@@ -14936,7 +14940,9 @@ export interface operations {
     };
     stop_using_api_knowledge__knowledge_id__roles__role_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 knowledge_id: string;
@@ -19783,7 +19789,9 @@ export interface operations {
     };
     patch_role_api_roles__role_id__patch: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 role_id: string;
@@ -19917,7 +19925,9 @@ export interface operations {
     };
     reset_role_api_roles__role_id__reset_post: {
         parameters: {
-            query?: never;
+            query?: {
+                updated_at?: string | null;
+            };
             header?: never;
             path: {
                 role_id: string;

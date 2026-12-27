@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { vi } from 'vitest'
+import { ApiError } from '../api/client'
 import type { Provider, Role } from '../api/types'
 import { AgentsPage, type Props } from './AgentsPage'
 import type { RoleChange, RoleValues } from './roleValues'
@@ -64,7 +65,7 @@ export const provider = (id: string, name: string, over: Partial<Provider> = {})
   }) as Provider
 
 /** Shows the page over these roles. `kept` is the roles as saved now; `asBuilt`, what a reset puts back. */
-export function show(roles: Role[], props: Partial<Props> = {}, asBuilt: Partial<Role> = {}) {
+export function show(roles: Role[], { onPatch, ...props }: Partial<Props> = {}, asBuilt: Partial<Role> = {}) {
   const kept = { now: roles }
   let changes = 0
   let shown: (roles: Role[]) => void = () => {}
@@ -87,12 +88,42 @@ export function show(roles: Role[], props: Partial<Props> = {}, asBuilt: Partial
     }),
     onDelete: vi.fn(async (id: string) => put(kept.now.filter(one => one.id !== id))),
   }
+  // Changed since the page read it, a role is not changed (`updated_at`): as the server has it.
+  const stamps: (string | undefined)[] = []
+  const check = (id: string, seen?: string) => {
+    stamps.push(seen)
+    if (seen !== undefined && seen !== kept.now.find(one => one.id === id)?.updated_at)
+      throw new ApiError(409, 'It was changed somewhere else meanwhile')
+  }
+  const patch = onPatch ?? h.onPatch
   function Page() {
     const [now, setNow] = useState(roles)
     shown = setNow
-    return <AgentsPage {...h} {...props} roles={now} />
+    return (
+      <AgentsPage
+        {...h}
+        onPatch={async (id, change, seen) => {
+          check(id, seen)
+          return patch(id, change)
+        }}
+        onReset={async (id, seen) => {
+          check(id, seen)
+          return h.onReset(id)
+        }}
+        onRead={async id => {
+          shown(kept.now)
+          return kept.now.find(one => one.id === id)
+        }}
+        {...props}
+        roles={now}
+      />
+    )
   }
-  return { ...render(<Page />), ...h, kept, write }
+  /** Another window's change: on the server, and not on this page. */
+  const elsewhere = (id: string, change: Partial<Role>) => {
+    kept.now = kept.now.map(one => (one.id === id ? { ...one, ...change, updated_at: `t${++changes}` } : one))
+  }
+  return { ...render(<Page />), ...h, kept, write, elsewhere, stamps }
 }
 
 export const hive = () => screen.getByRole('region', { name: 'Roles' })

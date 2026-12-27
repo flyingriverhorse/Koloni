@@ -20,6 +20,7 @@ import type { LoadModels } from '../models/ModelNameInput'
 import { modelName } from '../shell/modelName'
 import { ORCHESTRATOR, titleOf } from './agentStatus'
 import { canSwitch, drawn, kindName, openerId } from './chart'
+import { draftRole, hasDraft, type Making, madeFrom, type Start, typeWords, useRoleDrafts } from './drafts'
 import { HistoryTab } from './HistoryTab'
 import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
 import { NewRole } from './NewRole'
@@ -28,10 +29,11 @@ import { Hex, LitDefs, RoleFace } from './RoleFace'
 import { type CategoryActions, RoleHive } from './RoleHive'
 import { type PanelTab, RolePanel } from './RolePanel'
 import { EXPERT_TOOLS, ROLE_TOOLS } from './roleTools'
-import { EMPTY, type RoleChange, type RoleValues } from './roleValues'
+import { EMPTY, type RoleValues } from './roleValues'
 import type { Words } from './RoleWords'
 import { type Here, SIDES, sideOf } from './sides'
 import { useRead } from './useRead'
+import type { PatchRole, ReadRole } from './useRoleSaves'
 
 export interface Props {
   roles: Role[]
@@ -43,8 +45,9 @@ export interface Props {
   onFacts?: LoadFacts
   /** Each answers the role as it is after, and throws ApiError. */
   onCreate: (values: RoleValues) => Promise<Role>
-  onPatch: (roleId: string, change: RoleChange) => Promise<Role>
-  onReset: (roleId: string) => Promise<Role>
+  onPatch: PatchRole
+  onReset: (roleId: string, seen?: string) => Promise<Role>
+  onRead?: ReadRole
   onDelete: (roleId: string) => Promise<void>
   /** What was measured of the agents that ended in the last 30 days, by role and model. Throws ApiError. */
   onRecord?: () => Promise<RecordRow[]>
@@ -187,12 +190,11 @@ function LeadRow({
   )
 }
 
-const STARTS = [
+const STARTS: [Start, string][] = [
   ['blank', 'Blank'],
   ['expert', 'An expert'],
   ['copy', 'A copy'],
-] as const
-type Start = (typeof STARTS)[number][0]
+]
 
 /** What a new role starts from: nothing, a knowledge, or a role that is there. */
 function StartFrom({
@@ -299,11 +301,51 @@ function useReadings({ roles, providers = NO_PROVIDERS, onRecord, onRoleModels, 
   }
 }
 
-/** A new role being made: the kind of work it is added in, and what it starts from. */
-interface Making {
-  kind: string
-  start: Start
-  copyId: string
+/** Roles put in another category from the cells: the last one said, with its Undo - it need not be the role that is read. */
+function useMoves(
+  { roles, categories = NO_CATEGORIES, onPatch, onRead }: Props,
+  act: (work: Promise<unknown>) => void,
+) {
+  const [moved, setMoved] = useState<{ role: Role; text: string; was?: string } | null>(null)
+  const put = (role: Role, kind: string) => {
+    setMoved(null)
+    act(
+      onPatch(role.id, { kind }).then(now =>
+        setMoved({ role: now, text: `${now.name} is in ${kindName(categories, kind)} now, saved.`, was: role.kind }),
+      ),
+    )
+  }
+  const undo = ({ role, was }: { role: Role; was: string }) =>
+    act(
+      onPatch(role.id, { kind: was }, role.updated_at).then(
+        now => setMoved({ role: now, text: 'Taken back.' }),
+        async err => {
+          setMoved(null)
+          await onRead?.(role.id)
+          throw err
+        },
+      ),
+    )
+  // (Changed since, it is not taken back.)
+  const same = moved && roles.find(role => role.id === moved.role.id)?.updated_at === moved.role.updated_at
+  const said = (
+    <div role="status" className={moved ? 'ag-moved' : undefined}>
+      {moved && (
+        <>
+          <span>{moved.text}</span>
+          {same && moved.was && (
+            <button type="button" onClick={() => undo({ role: moved.role, was: moved.was! })}>
+              Undo
+            </button>
+          )}
+          <button type="button" aria-label="Close" onClick={() => setMoved(null)}>
+            ×
+          </button>
+        </>
+      )}
+    </div>
+  )
+  return { put, said }
 }
 
 /** The panel of a new role. */
@@ -315,16 +357,22 @@ function MakeRole({
   onSayWindow,
   onMade,
   onClose,
+  onCancel,
   panel,
 }: {
   making: Making
   onMaking: (change: Partial<Making>) => void
   page: Props & { here: Here }
   onMade: (role: Role, left: string[]) => void
+  /** Leaves it as typed. */
   onClose: () => void
+  /** Throws away what was typed. */
+  onCancel: () => void
   panel: Ref<HTMLElement>
 } & WindowsProps) {
   const { roles, providers = NO_PROVIDERS, categories = NO_CATEGORIES, projectId, knowledgeActions } = page
+  const from = madeFrom(making)
+  const draft = useRoleDrafts(s => s.made[from])
   const copy = making.start === 'copy' ? roles.find(role => role.id === making.copyId) : undefined
   // K-bilgi: an expert's knowledge is the project's (its Knowledge page); the role uses it in full.
   async function createExpert(name: string, knowledge: Knowledge) {
@@ -366,7 +414,7 @@ function MakeRole({
       />
       {making.start === 'expert' ? (
         <>
-          <ExpertForm providers={providers} onCreate={createExpert} onCancel={onClose} />
+          <ExpertForm providers={providers} onCreate={createExpert} onCancel={onCancel} />
           <p className="muted">
             <b>It may:</b> {EXPERT_MAY}. Change that afterwards on its Tools tab.
           </p>
@@ -378,6 +426,8 @@ function MakeRole({
             key={copy?.id}
             copyOf={copy}
             kind={making.kind}
+            draft={draft}
+            onDraft={next => draftRole(from, next)}
             categories={categories}
             providers={providers}
             here={page.here}
@@ -389,12 +439,29 @@ function MakeRole({
               const { made, left } = await makeRole(values, copy, page)
               onMade(made, left)
             }}
-            onCancel={onClose}
+            onCancel={onCancel}
           />
         )
       )}
     </aside>
   )
+}
+
+/** What is open beside the cells: a role on one of its tabs, or a new one being made. */
+function useBeside(picked?: string) {
+  // What was typed and not saved before the page was left: opened on that, unless a role was asked for.
+  const [left] = useState(() => (picked ? undefined : Object.keys(useRoleDrafts.getState().typed).at(-1)))
+  const [selected, setSelected] = useState<string | null>(picked ?? left ?? null)
+  const [tab, setTab] = useState<PanelTab>(left ? 'Instructions' : 'Overview')
+  const [making, setMakingHere] = useState<Making | null>(() => {
+    const drafts = useRoleDrafts.getState()
+    return !picked && drafts.making && hasDraft(drafts, drafts.making) ? drafts.making : null
+  })
+  const setMaking = (next: Making | null) => {
+    setMakingHere(next)
+    useRoleDrafts.setState({ making: next })
+  }
+  return { selected, setSelected, tab, setTab, making, setMaking }
 }
 
 /**
@@ -409,13 +476,9 @@ export function AgentsPage(props: Props) {
   const [view, setView] = useState<View>('roles')
   const [days, setDays] = useState(30)
   const [historyOf, setHistoryOf] = useState('')
-  const [selected, setSelected] = useState<string | null>(picked ?? null)
-  const [tab, setTab] = useState<PanelTab>('Overview')
-  const [making, setMaking] = useState<Making | null>(null)
-  // By role: its words typed and not saved.
-  const [typed, setTyped] = useState<Record<string, Partial<Words>>>({})
+  const { selected, setSelected, tab, setTab, making, setMaking } = useBeside(picked)
+  const typed = useRoleDrafts(s => s.typed)
   const [error, setError] = useState<string | null>(null)
-  const [said, setSaid] = useState<string | null>(null)
   // What is open beside the cells. Opened, it takes the focus - in the page it comes after every cell -; closed, the
   // focus goes back to what opened it.
   const beside = useRef<HTMLElement>(null)
@@ -426,6 +489,7 @@ export function AgentsPage(props: Props) {
     setError(null)
     work?.catch(err => setError(errorText(err)))
   }
+  const moves = useMoves(props, act)
   const sayWindow: WindowsProps['onSayWindow'] =
     props.onSayWindow && ((...one) => props.onSayWindow!(...one).then(windowSaid))
   const show = () => {
@@ -442,14 +506,21 @@ export function AgentsPage(props: Props) {
     })
     show()
   }
-  const make = (kind: string, copyId = '') => {
+  /** `kind`: the category it was asked for in; none: as its form was left, else Build. */
+  const make = (kind?: string, copyId = '') => {
     flushSync(() => {
-      setMaking({ kind, start: copyId ? 'copy' : 'blank', copyId })
+      if (kind && !copyId && useRoleDrafts.getState().made.blank)
+        draftRole('blank', was => ({ ...(was ?? EMPTY), kind }))
+      setMaking({ kind: kind ?? 'build', start: copyId ? 'copy' : 'blank', copyId })
       setError(null)
     })
     show()
   }
   const back = (to: string) => (document.getElementById(to) ?? document.getElementById(NEW_ROLE))?.focus()
+  const closeNew = () => {
+    flushSync(() => setMaking(null))
+    back(NEW_ROLE)
+  }
   const side = () =>
     making ? (
       <MakeRole
@@ -460,12 +531,14 @@ export function AgentsPage(props: Props) {
         onSayWindow={sayWindow}
         panel={beside}
         onMade={(made, left) => {
+          draftRole(madeFrom(making), null)
           open(made.id)
           setError(left.length ? `Made ${made.name}; not given: ${left.join('; ')}` : null)
         }}
-        onClose={() => {
-          flushSync(() => setMaking(null))
-          back(NEW_ROLE)
+        onClose={closeNew}
+        onCancel={() => {
+          draftRole(madeFrom(making), null)
+          closeNew()
         }}
       />
     ) : (
@@ -483,6 +556,7 @@ export function AgentsPage(props: Props) {
           onCopy={id => make(current.kind, id)}
           onDelete={async id => {
             await props.onDelete(id)
+            typeWords(id, () => ({}))
             back(openerId(lead?.id ?? ''))
           }}
           runs={models?.[current.name]}
@@ -502,12 +576,7 @@ export function AgentsPage(props: Props) {
             onOpen: props.onOpenKnowledge,
           }}
           typed={typed[current.id] ?? NOTHING}
-          onType={next =>
-            setTyped(all => {
-              const was = all[current.id] ?? NOTHING
-              return { ...all, [current.id]: typeof next === 'function' ? next(was) : next }
-            })
-          }
+          onType={next => typeWords(current.id, next)}
           onBack={() => back(openerId(current.id))}
         />
       )
@@ -519,7 +588,7 @@ export function AgentsPage(props: Props) {
         <h2>Agents</h2>
         <Views view={view} onView={setView} />
         {view === 'roles' ? (
-          <button id={NEW_ROLE} type="button" className="btn btn-primary" onClick={() => make('build')}>
+          <button id={NEW_ROLE} type="button" className="btn btn-primary" onClick={() => make()}>
             New role
           </button>
         ) : (
@@ -537,10 +606,8 @@ export function AgentsPage(props: Props) {
           {error}
         </div>
       )}
-      {/* B-170: read out, not drawn - drawn, it pushed the page down and back as it came and went. */}
-      <span role="status" className="visually-hidden">
-        {said}
-      </span>
+      {/* B-170: over the page, not in it - there it pushed the cells down and back as it came and went. */}
+      {moves.said}
       <div role="tabpanel" aria-labelledby={viewId(view)} className="ag-two">
         {view === 'history' ? (
           <HistoryTab
@@ -576,14 +643,7 @@ export function AgentsPage(props: Props) {
                 selected={making ? null : (current?.id ?? null)}
                 onOpen={open}
                 onSwitch={(role, enabled) => act(props.onPatch(role.id, { enabled }))}
-                onKind={(role, kind) => {
-                  setSaid(null)
-                  act(
-                    props
-                      .onPatch(role.id, { kind })
-                      .then(() => setSaid(`${role.name} is in ${kindName(categories, kind)} now.`)),
-                  )
-                }}
+                onKind={moves.put}
                 onNew={make}
                 actions={categoryActions}
                 act={act}

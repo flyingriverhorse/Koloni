@@ -267,8 +267,11 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   createRole(values: RoleValues): Promise<Role>
   deleteRole(roleId: string): Promise<void>
   /** Each answers the role as it is after. */
-  resetRole(roleId: string): Promise<Role>
-  patchRole(roleId: string, change: RoleChange): Promise<Role>
+  resetRole(roleId: string, seen?: string): Promise<Role>
+  /** `seen`: the `updated_at` of the role this change was built on - changed since, it is refused (409) and nothing is written. */
+  patchRole(roleId: string, change: RoleChange, seen?: string): Promise<Role>
+  /** The role as the server has it now; undefined: gone. */
+  readRole(roleId: string): Promise<Role | undefined>
   /** What the Agents page draws from the record, and a role's latest jobs. Each throws ApiError. */
   roleActivity(): Promise<RolesActivity>
   roleHistory(days: number): Promise<RolesHistory>
@@ -293,7 +296,7 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   /** A new expert at once: the role, its knowledge in the open project, the role using it in full. */
   createExpert(role: RoleValues, knowledge: Knowledge): Promise<Role>
   /** A role uses it in full, as a map, or (null) no more; the roles are read again. */
-  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<Role>
+  useKnowledge(knowledgeId: string, roleId: string, mode: KnowsMode | null, seen?: string): Promise<Role>
   /** The MCP servers the user connected: read when the Tools page opens. */
   mcpServers: McpServer[]
   loadMcpServers(): Promise<void>
@@ -305,7 +308,8 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
    * reading before told them, which the user said to start anyway); answers what that reading found. Throws ApiError. */
   readMcpServer(serverId: string, osv: boolean, inProject?: Record<string, string | null>): Promise<McpRead>
   /** Say which MCP servers (their names) a role's agents may use. Throws ApiError. */
-  setRoleServers(roleId: string, mcp: string[]): Promise<void>
+  /** The Tools page's change of a role: whole lists, built on the role as it is drawn - refused where it was changed since. */
+  patchDrawnRole(roleId: string, change: RoleChange): Promise<void>
   /** KOLONİ's own tools the Tools page switches on or off for every agent (slice 61). */
   builtinTools: BuiltinTool[]
   loadBuiltinTools(): Promise<void>
@@ -492,6 +496,9 @@ const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
 /** ...as a query: "?conversation_id=…", or "" with no chat open. */
 const inChat = (state: AppStore) =>
   openChatId(state) ? `?conversation_id=${encodeURIComponent(openChatId(state) ?? '')}` : ''
+
+/** The time of the role a change was built on, as its routes take it. */
+const sinceSeen = (seen?: string) => (seen ? `?updated_at=${encodeURIComponent(seen)}` : '')
 
 export const useApp = create<AppStore>()((set, get) => {
   async function refreshConversations(): Promise<ListedConversation[]> {
@@ -1100,16 +1107,21 @@ export const useApp = create<AppStore>()((set, get) => {
       await get().loadRoles()
     },
 
-    async resetRole(roleId) {
-      const after = await api.post<Role>(`/roles/${roleId}/reset`)
+    async resetRole(roleId, seen) {
+      const after = await api.post<Role>(`/roles/${roleId}/reset${sinceSeen(seen)}`)
       await get().loadRoles()
       return after
     },
 
-    async patchRole(roleId, change) {
-      const after = await api.patch<Role>(`/roles/${roleId}`, change)
+    async patchRole(roleId, change, seen) {
+      const after = await api.patch<Role>(`/roles/${roleId}${sinceSeen(seen)}`, change)
       await get().loadRoles()
       return after
+    },
+
+    async readRole(roleId) {
+      await get().loadRoles()
+      return get().roles.find(role => role.id === roleId)
     },
 
     roleActivity: () => api.get<RolesActivity>('/roles/activity'),
@@ -1166,8 +1178,8 @@ export const useApp = create<AppStore>()((set, get) => {
       await Promise.all([get().loadKnowledge(), get().loadRoles()])
       return made
     },
-    async useKnowledge(knowledgeId, roleId, mode) {
-      const at = `/knowledge/${knowledgeId}/roles/${roleId}`
+    async useKnowledge(knowledgeId, roleId, mode, seen) {
+      const at = `/knowledge/${knowledgeId}/roles/${roleId}${sinceSeen(seen)}`
       const after = await (mode ? api.put<Role>(at, { mode }) : api.delete<Role>(at))
       await Promise.all([get().loadKnowledge(), get().loadRoles()])
       return after
@@ -1258,9 +1270,15 @@ export const useApp = create<AppStore>()((set, get) => {
       return read
     },
 
-    async setRoleServers(roleId, mcp) {
-      await api.patch(`/roles/${roleId}`, { mcp })
-      await get().loadRoles()
+    async patchDrawnRole(roleId, change) {
+      const drawn = get().roles.find(role => role.id === roleId)
+      // (Refused as changed since, the page shows the role as it is now: the user does it again over that.)
+      await get()
+        .patchRole(roleId, change, drawn?.updated_at)
+        .catch(async (err: unknown) => {
+          await get().loadRoles()
+          throw err
+        })
     },
 
     builtinTools: [],

@@ -667,6 +667,7 @@ export function App() {
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
       onPatch={useApp.getState().patchRole}
+      onRead={useApp.getState().readRole}
       categories={categories}
       // (The store's own category methods, by their names.)
       categoryActions={useApp.getState()}
@@ -743,7 +744,7 @@ export function App() {
       onSave={useApp.getState().saveMcpServer}
       onDelete={useApp.getState().deleteMcpServer}
       onRead={useApp.getState().readMcpServer}
-      onRoleServers={useApp.getState().setRoleServers}
+      onRoleServers={(id, mcp) => useApp.getState().patchDrawnRole(id, { mcp })}
       builtin={builtinTools}
       onSwitchTool={useApp.getState().switchBuiltinTool}
       onAgents={() => show('agents')}
@@ -755,7 +756,7 @@ export function App() {
         onSkillOn: useApp.getState().setSkillOn,
         onDeleteSkill: useApp.getState().deleteSkill,
         onSkillRecord: useApp.getState().skillRecord,
-        onPatchRole: async (id, change) => void (await useApp.getState().patchRole(id, change)),
+        onPatchRole: useApp.getState().patchDrawnRole,
       }}
     />
   )

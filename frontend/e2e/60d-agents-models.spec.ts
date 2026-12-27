@@ -48,11 +48,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     await page.getByRole('button', { name: 'Models', exact: true }).click()
+    // (The spare order's lists are folded.)
+    await page.getByText('If a model cannot run: who is next').click()
     const none = page.getByText('No model has a tier yet. Fill the tiers from the catalogue')
     await expect(none).toBeVisible()
 
     // The preview: every provider, its models and tiers, the tick; nothing changes before Save.
-    await page.getByRole('button', { name: 'Fill tiers' }).click()
+    await page.getByRole('button', { name: 'Fill tiers from the catalogue' }).click()
     const preview = page.getByRole('region', { name: 'Tiers from the catalogue' })
     await expect(page.getByRole('heading', { name: 'Tiers from the catalogue' })).toBeFocused()
     // Its command is not on this machine, so it comes unticked: ticked here, by hand.

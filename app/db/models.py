@@ -23,17 +23,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, object_session
 
+from app.db.clock import later, now
 from app.db.note_marks import NoteMarks
 
 
 def new_id() -> str:
     """A new random id: 32 hex characters."""
     return uuid.uuid4().hex
-
-
-def now() -> datetime:
-    """The current time, in UTC."""
-    return datetime.now(UTC)
 
 
 class UtcDateTime(TypeDecorator):
@@ -1199,7 +1195,11 @@ class Role(Base):
     # but no agent of KOLONİ's - it stops only with its Lead. Off unless the user turns it on.
     inside_cli: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
+    # Set by itself with each change, and checked by the same UPDATE: a change made over a role that
+    # was changed since it was read is refused whole (StaleDataError, a 409), so none puts back what
+    # another took away.
     updated_at: Mapped[datetime] = mapped_column(default=now)
+    __mapper_args__ = {"version_id_col": updated_at, "version_id_generator": later}
 
     @property
     def knows_shown(self) -> list[dict]:

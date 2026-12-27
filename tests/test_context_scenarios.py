@@ -11,7 +11,7 @@ and the last exchange go as they are; the rest becomes one "earlier conversation
 message. The record is not changed. Unknown window: nothing is compacted.
 
 Contract:
-- `PUT /api/model-windows` `context_window`: a whole number > 0 or null (none said); own page.
+- `PUT /api/model-windows` `context_window`: a whole number, 1,000 to 100,000,000, or null (none said); own page.
 - `AgentOut.context_window` (the window used, or null) and `AgentOut.summarised` (how many
   messages its history has had summarised so far; 0).
 - A client with `compacts_itself = True` is never compacted by KOLONİ.
@@ -148,6 +148,9 @@ def test_the_window_is_set_only_from_the_apps_own_page_and_must_make_sense(windo
     client.headers["Origin"] = ORIGIN
     for wrong in (0, -5, True, "50", 1.5):
         assert client.put(url, json={**asked, "context_window": wrong}).status_code == 422
+    for wrong in (0, 1, 999, 100_000_001, 9_999_999_999):  # (no model reads that: said why)
+        refused = client.put(url, json={**asked, "context_window": wrong})
+        assert refused.json()["detail"].endswith("type a number from 1,000 to 100,000,000.")
     assert client.put(url, json={**asked, "model_id": "two\nlines"}).status_code == 422
     assert client.put(url, json={**asked, "provider_id": "none"}).status_code == 404
     assert said() == []

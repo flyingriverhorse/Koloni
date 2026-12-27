@@ -2,13 +2,14 @@ import { type CSSProperties, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Knowledge, KnowledgeItem, KnowsMode, Provider, Role } from '../api/types'
 import { type Sent, Sources } from '../knowledge/KnowledgeParts'
+import { useRoleDrafts } from './drafts'
 import type { RoleValues } from './roleValues'
 
 export interface KnowledgeActions {
   /** K-bilgi: an expert made at once in the open project (its knowledge kept on its Knowledge page), and that knowledge saved. */
   createExpert?(role: RoleValues, knowledge: Knowledge): Promise<Role>
   /** A role uses a knowledge in full, as a map, or (null) no more. Throws ApiError with the server's reason. */
-  useKnowledge?(knowledgeId: string, roleId: string, mode: KnowsMode | null): Promise<Role>
+  useKnowledge?(knowledgeId: string, roleId: string, mode: KnowsMode | null, seen?: string): Promise<Role>
 }
 
 /** Agents → New role → Expert: only what it knows and where it reads it. */
@@ -21,7 +22,9 @@ export function ExpertForm({
   onCreate: (name: string, knowledge: Knowledge) => Promise<void>
   onCancel: () => void
 }) {
-  const [topic, setTopic] = useState('')
+  const { topic, sources } = useRoleDrafts(s => s.expert)
+  const type = (change: { topic?: string; sources?: string }) =>
+    useRoleDrafts.setState(({ expert }) => ({ expert: { ...expert, ...change } }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const save = (sent: Sent) => {
@@ -42,7 +45,7 @@ export function ExpertForm({
           maxLength={40}
           placeholder="Stripe"
           aria-describedby="expert-topic-note"
-          onChange={e => setTopic(e.target.value)}
+          onChange={e => type({ topic: e.target.value })}
         />
         <span id="expert-topic-note" className="muted">
           It reads its sources once, writes a short guide in the project, and answers from it when asked.
@@ -58,6 +61,8 @@ export function ExpertForm({
         providers={providers}
         busy={busy || !topic.trim()}
         button="Create expert"
+        typed={sources}
+        onTyped={text => type({ sources: text })}
         onSave={save}
       />
       <button type="button" className="btn btn-small" onClick={onCancel}>

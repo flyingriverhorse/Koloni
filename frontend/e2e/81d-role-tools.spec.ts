@@ -81,7 +81,7 @@ for (const theme of ['light', 'dark'] as const) {
     // (All in view: a page scrolled between the press and the first move drags the cell that came under the pointer.)
     await page.setViewportSize({ width: 1440, height: 3000 })
     await library.getByRole('button', { name: /^Translator/ }).dragTo(check.getByRole('heading'))
-    await expect(page.getByText('Translator is in Check now.')).toBeVisible()
+    await expect(page.getByText('Translator is in Check now, saved.')).toBeVisible()
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(check.getByRole('button', { name: /^Translator/ })).toBeVisible()
     await expect.poll(async () => (await one(request, 'Translator')).kind).toBe('check')
@@ -107,3 +107,37 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(check.getByRole('heading')).toContainText('Check')
   })
 }
+
+test('a role open in two windows: what is taken away in one does not come back with a change made in the other', async ({
+  page,
+  context,
+  request,
+}) => {
+  await openFreshConversation(page)
+  const other = await context.newPage()
+  await other.goto('/')
+  const panels = []
+  for (const tab of [page, other]) {
+    await tab.getByRole('button', { name: 'Agents', exact: true }).click()
+    await tab
+      .getByRole('region', { name: 'Roles', exact: true })
+      .getByRole('button', { name: /^Coder/ })
+      .click()
+    const panel = tab.getByRole('complementary', { name: 'Role Coder' })
+    await panel.getByRole('tab', { name: 'Tools' }).click()
+    panels.push(panel)
+  }
+  const [mine, theirs] = panels
+  const { tools } = await one(request, 'Coder')
+  await theirs.getByRole('button', { name: 'Write files' }).click()
+  await expect(theirs.getByRole('status')).toContainText('Write files: off, saved.')
+  await expect(mine.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'true')
+  await mine.getByRole('button', { name: 'Search the web' }).click()
+  await expect(mine.getByRole('status')).toContainText('Search the web: on, saved.')
+  const left = tools.filter(name => name !== 'write_file')
+  expect((await one(request, 'Coder')).tools.toSorted()).toEqual([...left, 'web_search'].toSorted())
+  await expect(mine.getByRole('button', { name: 'Write files' })).toHaveAttribute('aria-pressed', 'false')
+  await mine.getByRole('button', { name: 'Undo' }).click()
+  await expect(mine.getByRole('status')).toHaveText('Taken back.')
+  expect((await one(request, 'Coder')).tools.toSorted()).toEqual(left.toSorted())
+})
