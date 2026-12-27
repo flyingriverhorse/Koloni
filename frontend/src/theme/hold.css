@@ -1,4 +1,4 @@
-/* Stop everything in the top bar; beside it, the Knowledge page's shape (the one the Triggers page had) and the
+/* What Stop everything's panel lists; beside it, the Knowledge page's shape (the one the Triggers page had) and the
    badge of a turn a trigger started before 0.1.10. Every colour is the theme's: nothing here is right in one theme
    only. */
 
@@ -22,27 +22,6 @@
   flex: 1;
   margin: 0 14px;
   font-size: var(--text-note);
-}
-
-/* --- the top bar -------------------------------------------------------------------------- */
-
-.hold-held {
-  box-shadow: 0 0 0 1px var(--warn);
-  color: var(--warn);
-}
-
-/* Stop everything (shell/HoldStatus.tsx). Held, it always says so in words.
-   shortcut: under 1400 px, not held, it shows its icon alone (its name and title stay), so that the bar keeps to one
-   line while a turn runs (slice 65, B-174); give it a place in a menu if the icon alone is missed there. Held, it
-   says "Held" alone there - Resume is in its panel - and the lead's context gives way to it, as under 1100 px
-   (theme/base.css; B-180). B-195: 1400, not 1280 - with a turn that waits for you, the bar took two lines from
-   1280 to 1389 px. */
-@media (max-width: 1399px) {
-  .btn:not(.hold-held) > .hold-words,
-  .hold-resume,
-  .topbar:has(.hold-held) .topbar-context {
-    display: none;
-  }
 }
 
 .hold-list {

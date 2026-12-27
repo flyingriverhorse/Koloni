@@ -21,7 +21,7 @@ test('a window made as narrow as a phone cuts nothing of the chat or the top bar
   await openFreshConversation(page, { root: repoProject('dar') })
   await page.getByLabel('Message', { exact: true }).fill(`look at src/some/deep/folder/${'long_name_'.repeat(6)}.py`)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-run="completed"]')).toBeVisible({ timeout: 30_000 })
   for (const width of [420, 390, 360]) {
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.setViewportSize({ width, height: 800 })

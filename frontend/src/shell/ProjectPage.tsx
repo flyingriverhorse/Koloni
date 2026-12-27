@@ -59,7 +59,7 @@ interface Props {
 
 /**
  * The Project page (0.1.11, "Settings in one place" slice 1): what truly belongs to one project, in one column, in a
- * window over the chat (⚙ beside the folder button, the Chats page, Ctrl+K) - where its commands run and the secrets they see, its map, tests and git, what a new chat
+ * window over the chat (the project's panel on its tab, the Chats page, Ctrl+K) - where its commands run and the secrets they see, its map, tests and git, what a new chat
  * of it starts with, whose memory recall also looks in, the steps Continue gives, what runs without asking, its
  * folder's rules, and Delete project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings' This project.
  */

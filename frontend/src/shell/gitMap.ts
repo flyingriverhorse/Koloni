@@ -33,14 +33,15 @@ const line = (...parts: (string | number | null | false | undefined)[]) => parts
 /** K-dallar: a branch's last commit, "a1b2c3d fix the login · 2 h ago" - the subject is the repository's words. */
 export const lastCommit = (b: { sha: string | null; subject: string | null; last_at: string | null }) =>
   line([b.sha, b.subject].filter(Boolean).join(' '), b.last_at && `${since(b.last_at)} ago`)
-/** The top bar's words: "⑂ main · 4 changed · 1 worktree". */
-export function gitLabel(git: GitStatus): string {
+/** "2 worktrees": the others than the project's own; '' with none. */
+export function worktreesOf(git: GitStatus): string {
   const others = git.worktrees.filter(w => !w.here).length
-  return line(
-    '⑂ ' + (git.branch || 'no branch'),
-    git.changed > 0 && `${git.changed} changed`,
-    others > 0 && many(others, 'worktree'),
-  )
+  return others > 0 ? many(others, 'worktree') : ''
+}
+
+/** The branch button's title: "⑂ main · 4 changed · 1 worktree". */
+export function gitLabel(git: GitStatus): string {
+  return line('⑂ ' + (git.branch || 'no branch'), git.changed > 0 && `${git.changed} changed`, worktreesOf(git))
 }
 
 /**

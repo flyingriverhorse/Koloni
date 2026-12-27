@@ -68,8 +68,8 @@ Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it u
 
 ## 3. Choose a folder { #3-choose-a-folder }
 
-Press the folder button at the top left, then **Open a folder…**, and pick a project your agents may work in. For a first
-try, take a small one. (**No folder · a plain chat** only talks: no files, no commands.)
+Press **+** over the canvas, then **Choose a folder on this computer**, and pick a project your agents may work in. For a first
+try, take a small one. (**Chat without a folder** only talks: no files, no commands.)
 
 ??? note "If the folder is not a git repository yet"
 

@@ -171,10 +171,10 @@ read risky where your words do not call for it.
 A **fine** covers the same read by the same agent for the rest of the answer, while your words stay as they were.
 
 **A path you type opens its folder.** When your message holds a file's full path, or a folder's, that folder is open to
-read for the rest of the chat (**Also in this chat**), with no judge and no row in Decided for you. Everything in it is
+read for the rest of the chat (**Other folders this chat may use**), with no judge and no row in Decided for you. Everything in it is
 then read and searched, whatever it holds, but for a file with a secret's name. A folder too wide for that is never
 opened so: your home folder, a drive's root, APPDATA, `~/.config`, your key folders, or one that holds any of them. To add
-a folder yourself, use the folder button.
+a folder yourself, use [the project's panel](chat-and-canvas.md#the-folder-button).
 
 ### Never opened by a file tool { #never-opened }
 
@@ -435,8 +435,8 @@ agy is [experimental](../models/setup-cli.md#experimental-clis).
 
     Another program outside the project may be refused ("Access is denied"), such as a virtual environment you keep
     elsewhere. agy may ask its own check to run it outside; else run agy as a session, or use Full access. For the
-    Orchestrator you can also add its folder as **read & write** with
-    [the folder button](chat-and-canvas.md#the-folder-button) (not measured). A sub-agent is not given such folders.
+    Orchestrator you can also add its folder as **read and write** in
+    [the project's panel](chat-and-canvas.md#the-folder-button) (not measured). A sub-agent is not given such folders.
 
 ## How a command is read { #how-a-command-is-read }
 

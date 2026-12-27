@@ -47,7 +47,7 @@ test('two agents work on branches of their own: nothing is in the project until 
   await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toHaveCount(1)
   // The turn does not wait for the card (0.2.0): the top bar names the agent still at work, and so does the
   // chat's line - the card does not wait for you yet: the Orchestrator may take it in itself (0.2.3).
-  await expect(page.locator('[data-run="running"]')).toHaveText(/^WORKING · Coder$/)
+  await expect(page.locator('[data-run="running"]')).toHaveAccessibleName(/^Coder at work/)
   await expect(chat.getByRole('button', { name: '1 agent at work', exact: true })).toBeVisible()
   // Neither file is in the project, and Workspace marks what is.
   expect(existsSync(ALPHA)).toBe(false)
@@ -92,7 +92,7 @@ test('two agents work on branches of their own: nothing is in the project until 
   await expect(chat.getByText(heading(first))).toBeVisible({ timeout: 15_000 })
   await discard(kept(first))
   await expect(chat.getByText('Both coders are done; not all of it was applied.')).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByText('DONE', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-run="completed"]')).toBeVisible()
   expect(existsSync(ALPHA)).toBe(false)
   expect(readFileSync(BETA, 'utf8')).toBe('beta\n')
 })

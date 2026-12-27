@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import type { GitState, GitStatus } from '../api/types'
-import { SourceControl } from './SourceControl'
+import { ScmButton, SourceControl } from './SourceControl'
 import { forget, take, useScm } from './scm'
 
 /** The project's git as the top bar reads it: another branch too, which the bar's Branches would offer to switch to. */
@@ -70,24 +70,33 @@ const live = (bar: HTMLElement) =>
     .filter(one => !(one as HTMLButtonElement).disabled)
     .map(one => one.getAttribute('aria-label') ?? one.textContent)
 
+/** The bar, and the button of the canvas's row which opens it. */
+const Scm = ({ projectId }: { projectId: string }) => (
+  <>
+    <ScmButton projectId={projectId} />
+    <SourceControl projectId={projectId} />
+  </>
+)
+const button = () => screen.queryByRole('button', { name: /^Changes: Source Control/ })
+
 afterEach(() => {
   vi.restoreAllMocks()
   forget()
 })
 
 describe('Source Control at the page’s first paint', () => {
-  it('a project last read as a git repository: the strip and the bar left open are drawn before git answers - nothing in the bar acts until its own read is in', async () => {
+  it('a project last read as a git repository: the button and the bar left open are drawn before git answers - nothing in the bar acts until its own read is in', async () => {
     // (read once as a repository, then the page opened again: nothing read yet)
     take('p1', top)
     forget()
     expect(JSON.parse(localStorage.getItem('koloni-scm-repos') ?? '[]')).toEqual(['p1'])
     useScm.getState().setOpen(true)
     const { get, post, answer } = held()
-    render(<SourceControl projectId="p1" />)
-    // The strip, with no count (none read yet), and the bar's frame, reading.
-    const strip = screen.getByRole('navigation', { name: 'Side bars' })
-    expect(within(strip).getByRole('button', { name: 'Source Control' })).toHaveAttribute('aria-pressed', 'true')
-    expect(strip.querySelector('.scm-count')).toBeNull()
+    render(<Scm projectId="p1" />)
+    // The button, with no count (none read yet), and the bar's frame, reading.
+    expect(button()).toHaveAccessibleName('Changes: Source Control')
+    expect(button()).toHaveAttribute('aria-pressed', 'true')
+    expect(button()).toHaveTextContent(/^Changes$/)
     const bar = screen.getByRole('complementary', { name: 'Source control' })
     expect(within(bar).getByText('Reading git…')).toHaveClass('muted')
     // Its own read asked at once - not after the top bar's.
@@ -96,7 +105,7 @@ describe('Source Control at the page’s first paint', () => {
 
     // The top bar answers first: the count is in; the bar still has nothing to press - not where the work is either.
     act(() => take('p1', top))
-    expect(within(strip).getByRole('button', { name: 'Source Control, 2 changed' })).toBeInTheDocument()
+    expect(button()).toHaveAccessibleName('Changes: Source Control, 2 changed')
     expect(within(bar).getByText('Reading git…')).toBeInTheDocument()
     expect(live(bar)).toEqual(['Close Source Control'])
     // A press before the read does nothing: every button, the keyboard's commit - nothing sent, nothing read again.
@@ -117,27 +126,27 @@ describe('Source Control at the page’s first paint', () => {
     expect(within(bar).getByRole('group', { name: 'Branches' })).toBeInTheDocument()
   })
 
-  it('the read says it is no repository: the strip goes, and is not drawn again before git answers', async () => {
+  it('the read says it is no repository: the button goes, and is not drawn again before git answers', async () => {
     take('p1', top)
     forget()
     useScm.getState().setOpen(true)
     held()
-    const { unmount } = render(<SourceControl projectId="p1" />)
-    expect(screen.getByRole('navigation', { name: 'Side bars' })).toBeInTheDocument()
+    const { unmount } = render(<Scm projectId="p1" />)
+    expect(button()).toBeInTheDocument()
     act(() => take('p1', null))
-    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    expect(button()).toBeNull()
     expect(screen.queryByRole('complementary', { name: 'Source control' })).toBeNull()
     expect(JSON.parse(localStorage.getItem('koloni-scm-repos') ?? '[]')).toEqual([])
     unmount()
-    render(<SourceControl projectId="p1" />)
-    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    render(<Scm projectId="p1" />)
+    expect(button()).toBeNull()
   })
 
-  it('another project, never read as one, has no strip before git answers', () => {
+  it('another project, never read as one, has no button before git answers', () => {
     take('p1', top)
     forget()
     held()
-    render(<SourceControl projectId="p2" />)
-    expect(screen.queryByRole('navigation', { name: 'Side bars' })).toBeNull()
+    render(<Scm projectId="p2" />)
+    expect(button()).toBeNull()
   })
 })
