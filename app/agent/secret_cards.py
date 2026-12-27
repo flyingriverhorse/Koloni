@@ -5,7 +5,8 @@ The first call puts the card up and returns (`ASKED`). It stays open on record -
 the page draws - until the user's word, which `give` writes there and leaves for the agent as a note
 of KOLONİ's, read at its next step. A second call of the agent's for the name waits for that word.
 Each agent's card is its own, with its own why; a value given for a name closes them all, a no only
-the card it was said on. The agent's work over, its card is closed unanswered (`ends`).
+the card it was said on. An agent told that it was given may ask again (a mistyped key): a new card,
+whose value takes the old one's place. The agent's work over, its card closes unanswered (`ends`).
 
 The value is kept in memory, for the environment of the answer's commands only
 (`CommandRunner.secrets`): no record, note, event or model is given it.
@@ -99,10 +100,12 @@ def _checked(runner: "AgentRunner", ctx: Ctx, args: dict) -> str:
 
 async def ask(runner: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
     """An ask_secret call, and what its agent is told: the card put up - nothing is awaited then -,
-    a name given in this answer already, or, its card open, the user's word waited for
-    (`_NobodyToAsk` for a no)."""
+    a name given in this answer that it was not told of yet, or, its card open, the user's word
+    waited for (`_NobodyToAsk` for a no)."""
     name = _checked(runner, ctx, args)
-    if name in runner._secrets_given.get(ctx.run_id, {}):
+    at = (ctx.run_id, name, ctx.agent_id)
+    if name in runner._secrets_given.get(ctx.run_id, {}) and not _told(runner, at):
+        runner._secret_told[at] = ""
         return GIVEN.format(name=name)
     card = next(
         (
@@ -127,7 +130,16 @@ async def ask(runner: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         runner._update_run(ctx.run_id, ctx.cid, status="running")
     if not given:
         raise _NobodyToAsk(DENIED.format(name=name))
+    runner._secret_told[at] = ""
     return GIVEN.format(name=name)
+
+
+def _told(runner: "AgentRunner", at: tuple[str, str, str]) -> bool:
+    """Whether an agent was told that a secret was given: by its own call, or a note it has read."""
+    if not (note := runner._secret_told.get(at)):
+        return note is not None
+    with runner._factory() as session:
+        return session.get_one(Message, note).delivered_at is not None
 
 
 def give(runner: "AgentRunner", call_id: str, value: str | None) -> bool:
@@ -140,9 +152,17 @@ def give(runner: "AgentRunner", call_id: str, value: str | None) -> bool:
     if value is not None:
         if not (runner.is_active(run_id) or runner._living.get(run_id)):
             return False
-        # (Known to what hides it before anything is said of it.)
-        runner._secrets_given.setdefault(run_id, {})[card.name] = value
+        # (Known to what hides it before anything is said of it. One it takes the place of stays
+        # hidden, under no variable's name: no command gets it - `CommandRunner.secrets`.)
+        given = runner._secrets_given.setdefault(run_id, {})
+        if (was := given.get(card.name, value)) != value:
+            given[f"{card.name} until {call_id}"] = was
+        given[card.name] = value
+        for at in [at for at in runner._secret_told if at[:2] == (run_id, card.name)]:
+            if _told(runner, at):  # (of the old one)
+                del runner._secret_told[at]
         raw.read_again()
+        runner.commands.hide_again()
     for one_id, one in list(runner._secret_asks.items()):
         same = value is not None and (one.ctx.run_id, one.name) == (run_id, card.name)
         if one is card or same:
@@ -154,25 +174,23 @@ def _answered(runner: "AgentRunner", call_id: str, card: SecretCard, given: bool
     """The user's word on record on a card, and told its agent - by its own call where one waits."""
     del runner._secret_asks[call_id]
     ctx = card.ctx
+    card.word.set_result(given)  # (first: a record that fails leaves no call waiting)
     runner._set_call(
         ctx.cid, call_id, status="succeeded" if given else "denied", ended_at=now()
     )  # (its result stays what the agent was told then)
-    card.word.set_result(given)
     if card.waited:
         return
     told = "KOLONİ, of your ask_secret: " + (GIVEN if given else DENIED).format(name=card.name)
     note = runner._send(ctx, ctx, told, delivered=False, koloni=True)
     if given:
-        runner._secret_told[ctx.agent_id] = note
+        runner._secret_told[ctx.run_id, card.name, ctx.agent_id] = note
 
 
 def came_late(runner: "AgentRunner", ctx: Ctx) -> bool:
     """Whether a value given for this agent came as it ended, its note unread: it takes a step more
     to use it."""
-    if (note := runner._secret_told.get(ctx.agent_id)) is None:
-        return False
-    with runner._factory() as session:
-        return session.get_one(Message, note).delivered_at is None
+    mine = [at for at in runner._secret_told if at[2] == ctx.agent_id]
+    return not all(_told(runner, at) for at in mine)
 
 
 def dropped(runner: "AgentRunner", call_ids: Collection[str]) -> None:
@@ -184,7 +202,8 @@ def dropped(runner: "AgentRunner", call_ids: Collection[str]) -> None:
 
 def ends(runner: "AgentRunner", ctx: Ctx) -> None:
     """The agent's work is over: its cards close unanswered."""
-    runner._secret_told.pop(ctx.agent_id, None)
+    for at in [at for at in runner._secret_told if at[2] == ctx.agent_id]:
+        del runner._secret_told[at]
     mine = {one for one, card in runner._secret_asks.items() if card.ctx.agent_id == ctx.agent_id}
     if mine:
         runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only=mine)

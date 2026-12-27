@@ -1218,12 +1218,21 @@ class CommandRunner:
             session.get_one(Command, command_id).output = output
             session.commit()
 
+    def hide_again(self) -> None:
+        """A secret was just given: it is hidden too in what the commands at work printed before -
+        as kept, on record and on the pages that are open."""
+        for command_id, (cid, output) in list(self._live.items()):
+            if (clean := raw.hidden(output)) != output:
+                self._live[command_id] = (cid, clean)
+                self._save_output(command_id, clean)
+                sync = {"command_id": command_id, "output": clean}
+                self.bus.emit_transient(cid, "command.sync", sync)
+
     def _finish(
         self, cid: str, command_id: str, status: str, code: int | None, truncated: bool
     ) -> str:
         """Record how a command ended, with its output (no longer live); returns that output."""
-        # (Hidden once more: a secret may have been given after this was printed.)
-        output = raw.hidden(self._live.pop(command_id, (cid, ""))[1])
+        output = self._live.pop(command_id, (cid, ""))[1]
         self._heard.pop(command_id, None)
         self._set(
             cid,

@@ -783,9 +783,10 @@ class AgentRunner(
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
-        # tool call id -> its open ask_secret card; agent -> the note that said one was given
+        # tool call id -> its open ask_secret card; (run, name, agent) -> the note that says it was
+        # given, "" where a call of the agent's did
         self._secret_asks: dict[str, secret_cards.SecretCard] = {}
-        self._secret_told: dict[str, str] = {}
+        self._secret_told: dict[tuple[str, str, str], str] = {}
         # run id -> {name: value} given on those cards: in memory only, until the turn ends.
         self._secrets_given: dict[str, dict[str, str]] = {}
         # run id -> its planted test key, where the app plants one: as a given secret is.
@@ -1098,7 +1099,11 @@ class AgentRunner(
         )
         self.commands.closed_ports = self._closed_ports
         self.commands.secrets = lambda run_id: {
-            **self._secrets_given.get(run_id, {}),
+            **{  # (not one another took the place of: `secret_cards.give`)
+                name: value
+                for name, value in self._secrets_given.get(run_id, {}).items()
+                if secret_cards.SECRET_NAME.fullmatch(name)
+            },
             **self._planted(run_id),
         }
 

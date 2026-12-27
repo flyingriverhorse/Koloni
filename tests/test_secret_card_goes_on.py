@@ -10,14 +10,18 @@ import pytest
 
 from app.agent import asks_open, secret_cards
 from app.agent.context_mixin import ANSWER_AGAIN
+from app.db.models import Command
 from tests.conftest import Gate, scaled
+from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claim_scenarios import setup
+from tests.test_command_output import on_its_id
 from tests.test_hidden_secret_scenarios import NAME, PRINTS, SECRET, ask, asked, give, results
 from tests.test_host_executor import py
+from tests.test_keep_running import serve
 from tests.test_parallel import until
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
@@ -196,13 +200,47 @@ def test_a_command_at_work_that_prints_it_only_after_leaves_it_nowhere(
     assert SECRET.encode() not in everything_kept(client)
 
 
+def test_a_server_that_printed_it_before_it_was_given_shows_it_no_more(
+    make_client, wait_run, project_dir, gate
+):
+    """It keeps running past the answer: its output is hidden from the user's word on - in the chat,
+    on record, on a page that is open, and where the next answer reads it. (What the agent was told
+    of it before, its start's result, stays as it was told.)"""
+    hold = Gate()
+    executor = ScriptedExecutor([Script([f"using key {SECRET}\n"], hold=hold)])
+    client, model = make_client([serve(), ask(), gate.step(text("one"))], executor=executor)
+    bus, synced = client.app.state.bus, []
+    transient = bus.emit_transient
+    bus.emit_transient = lambda cid, kind, payload: (
+        synced.append(payload) if kind == "command.sync" else None,
+        transient(cid, kind, payload),
+    )[1]
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    gate.wait_partial()
+    snap = until(client, cid, lambda s: SECRET in (s["commands"][0]["output"] or "") and s)
+    assert give(client, cards(snap)[0]["id"]).status_code == 200
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert snap["commands"][0]["output"] == "using key ***\n"
+    assert [one["output"] for one in synced] == [snap["commands"][0]["output"]]
+    with client.app.state.runner._factory() as session:
+        assert session.get_one(Command, snap["commands"][0]["id"]).output == synced[0]["output"]
+    gate.release()
+    wait_run(client, cid, run_id)
+    model.steps.extend([on_its_id(model, "command_output", call_id="o1"), text("two")])
+    more = client.post(f"/api/conversations/{cid}/messages", json={"content": "what did it print"})
+    next_run = more.json()["run"]["id"]
+    snap = wait_run(client, cid, next_run)
+    ((_, _, read),) = results(snap, next_run)
+    assert "using key ***" in read and SECRET not in read
+    assert snap["commands"][0]["output"] == "using key ***\n"
+    hold.release()
+
+
 # --- its second call waits on that card -------------------------------------------------------------
 
 
-def test_a_second_call_for_the_name_waits_on_the_one_card_and_a_third_needs_none(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client([ask(), ask(id="b"), ask(id="c"), text("charged")])
+def test_a_second_call_for_the_name_waits_on_the_one_card(make_client, wait_run, project_dir):
+    client, model = make_client([ask(), ask(id="b"), text("charged")])
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     (card,) = cards(snap)
@@ -213,7 +251,6 @@ def test_a_second_call_for_the_name_waits_on_the_one_card_and_a_third_needs_none
     snap = wait_run(client, cid, run_id)
     assert results(snap) == [
         ("ask_secret", "succeeded", ASKED),
-        ("ask_secret", "succeeded", GIVEN),
         ("ask_secret", "succeeded", GIVEN),
     ]
     assert notes(snap) == []  # (its own call said it)
@@ -240,6 +277,66 @@ def test_a_clis_second_call_waits_on_the_card_and_brings_the_word(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [one["content"][0]["text"] for one in session_app.record()["results"]] == [ASKED, GIVEN]
+
+
+def test_a_mistyped_key_is_asked_for_again_and_the_new_one_takes_its_place(
+    make_client, wait_run, project_dir, gate
+):
+    """Given while a step was under way, it is answered as given first; once told, asking again puts
+    up a new card. The old value stays hidden, and no command gets it any more."""
+    right = "the-right-words-ninety-two"
+    shows = f"{PRINTS}; print('old {SECRET}')"
+    names = "import os; print('names', [n for n in os.environ if n.startswith('STRIPE')])"
+    client, model = make_client(
+        [
+            ask(),
+            gate.step(ask(id="b")),
+            ask(id="c"),
+            ask(id="d"),
+            cmd(py(shows, project_dir)),
+            cmd(py(names, project_dir), id="k2"),
+            text("charged"),
+        ]
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    gate.wait_partial()
+    (card,) = cards(client.get(f"/api/conversations/{cid}").json())
+    assert give(client, card["id"], SECRET).status_code == 200
+    gate.release()
+    again = asked(client, cid)
+    assert again["id"] != card["id"]
+    runner = client.app.state.runner
+    assert runner.commands.secrets(run_id)[NAME] == SECRET
+    assert give(client, again["id"], right).status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=20)
+    (*said, (_, _, output), (_, _, held)) = results(snap)
+    assert [one[2] for one in said] == [ASKED, GIVEN, ASKED, GIVEN]
+    assert "key=***" in output and "old ***" in output and f"names ['{NAME}']" in held
+    for value in (SECRET, right):
+        assert value not in json.dumps(model.calls) and value not in json.dumps(results(snap))
+
+
+def test_a_record_that_fails_leaves_no_call_waiting(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    client, _model = make_client([ask(), ask(id="b"), text("charged")])
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    card = asked(client, cid)
+    until(client, cid, lambda s: s["agents"][0]["status"] == "waiting")
+    runner = client.app.state.runner
+    record = runner._set_call
+
+    def fails(cid, call_id, **fields):
+        if call_id == card["id"]:
+            raise RuntimeError("no record")
+        return record(cid, call_id, **fields)
+
+    monkeypatch.setattr(runner, "_set_call", fails)
+    with pytest.raises(RuntimeError):
+        give(client, card["id"])
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert results(snap)[1] == ("ask_secret", "succeeded", GIVEN)
 
 
 # --- two agents, one name ---------------------------------------------------------------------------

@@ -111,9 +111,10 @@ agent works: it is told at its next step. With nothing else left to do, it waits
 
 - A command that was already running when you gave the key does not have it. One started after does.
 - If the agent ends first, the card closes and the chat says so. Its report should say what was not done without the key.
-- When two agents need the same key, each has a card with its own reason. Giving it once answers both; a **Reject** answers
-  one.
-- A key is asked for once for each message of yours. If you mistyped it, say so in a new message.
+- When two agents need the same key, each has a card with its own reason. Giving it once answers both, a **Reject**
+  only its own.
+- If you mistyped a key, the agent can ask for it again on a new card, for instance after a command failed with it. The new
+  value takes the old one's place.
 
 What you type goes only into the environment of the commands KOLONİ runs for that message. The model, the chat and the record never
 get it from KOLONİ. A command that gets it can still print it in another form, send it or write it to a file.
