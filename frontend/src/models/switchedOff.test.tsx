@@ -54,15 +54,14 @@ test('a model is switched off and on beside "Agents may use"; one off is greyed 
   await userEvent.click(within(dialog).getByRole('switch', { name: 'big on' }))
   expect(h.onSave).toHaveBeenLastCalledWith('p1', {
     models: [
-      { name: 'big', note: null, tier: 'strongest', agents: true, enabled: false },
-      { name: 'dear', note: null, tier: 'strongest', agents: true, enabled: false },
+      { name: 'big', tier: 'strongest', agents: true, enabled: false },
+      { name: 'dear', tier: 'strongest', agents: true, enabled: false },
     ],
   })
   expect(await within(dialog).findByText('big is switched off.')).toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('switch', { name: 'dear on' }))
   expect(h.onSave.mock.lastCall![1].models[1]).toEqual({
     name: 'dear',
-    note: null,
     tier: 'strongest',
     agents: true,
     enabled: true,
@@ -91,7 +90,6 @@ test('B-396: a model KOLONİ switched off as its CLI refused it says why; On sen
   await userEvent.click(dear)
   expect(h.onSave.mock.lastCall![1].models[0]).toEqual({
     name: 'dear',
-    note: null,
     tier: 'balanced',
     agents: true,
     enabled: true,
@@ -216,4 +214,20 @@ test('a CLI switched off offers no “Read now”: Claude Code’s would be a mo
   )
   expect(await screen.findByRole('button', { name: 'Read On’s plan now' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Read Off’s plan now' })).toBeNull()
+})
+
+test('a note the chat wrote since the page was read is not sent back as it was; one changed here is', async () => {
+  const h = handlers()
+  const models = [{ name: 'big', note: 'for typos', tier: 'strongest' as const, agents: true }]
+  render(<ModelsPage providers={[provider({ models })]} {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: /^Local/ }))
+  const dialog = screen.getByRole('dialog', { name: 'Local' })
+  await userEvent.click(within(dialog).getByRole('switch', { name: 'big on' }))
+  expect(h.onSave.mock.lastCall![1].models[0]).not.toHaveProperty('note')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'What is known of big' }))
+  const note = within(dialog).getByLabelText('Note of big')
+  await userEvent.clear(note)
+  await userEvent.type(note, 'for big jobs')
+  await userEvent.tab()
+  expect(h.onSave.mock.lastCall![1].models[0]).toHaveProperty('note', 'for big jobs')
 })

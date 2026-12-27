@@ -67,7 +67,8 @@ nothing is stopped. Press **Stop** to stop the work itself.
     - A message that could not go (over the month's budget, say) is put into the box with the reason, and the talk ends.
       What you had written in the box stays.
     - **End** closes the microphone at once. What you said before it is still written down and sent; its answer is not
-      read to you. Press **End** again not to wait: words not sent yet are then put into the box.
+      read to you. The line stays until the last of it is sent. Press **End** again not to wait: words not sent yet
+      are then put into the box.
     - Opening another chat ends the talk, and puts words that had not gone into the box. One page listens at a time: Talk or
       Dictate in another page takes it over.
     - The Orchestrator is told that a message was spoken, so that it can ask back about a name or a number.

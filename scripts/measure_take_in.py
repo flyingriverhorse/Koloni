@@ -298,7 +298,7 @@ def tools() -> list[dict]:
     """The tools the Orchestrator is offered (see the module's text), take_in last."""
     lead = BUILTIN_ROLES[LEAD]
     roles = [
-        SimpleNamespace(name=name, description=spec.description)
+        SimpleNamespace(name=name, description=spec.description, tools=spec.tools)
         for name, spec in BUILTIN_ROLES.items()
         if name != LEAD
     ]

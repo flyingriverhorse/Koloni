@@ -19,7 +19,7 @@ interface Props {
   agent: Agent
   onOpenChange: (changeId: string) => void
   onSelectAgent: (agentId: string) => void
-  /** Words of its last message that are shown elsewhere (its report): not said twice. */
+  /** Its words that are shown elsewhere (its report): not said twice. */
   without?: string | null
   /** What stands there while it has said and done nothing. */
   empty?: string
@@ -30,8 +30,8 @@ interface Props {
 /**
  * An agent's steps as they are shown: each message of its own conversation (not what it said in
  * a discussion) with words or calls, and its calls in order - what a sub-agent of the CLI's own
- * did is inside that sub-agent's block, not in the agent's own flow. Words of its last message
- * that are shown elsewhere (`without`, its report) are not said twice.
+ * did is inside that sub-agent's block, not in the agent's own flow. Its words that are shown
+ * elsewhere (`without`, its report) are not said twice.
  */
 export function stepsOf(state: ConvState, agentId: string, without: string | null = null) {
   const messages = state.messages.filter(m => m.agent_id === agentId && !m.discussion_id)
@@ -40,11 +40,10 @@ export function stepsOf(state: ConvState, agentId: string, without: string | nul
     state.toolCalls
       .filter(t => t.message_id === messageId && homeOf(t, subAgents) === null)
       .sort((a, b) => a.seq - b.seq)
-  const last = messages[messages.length - 1]
+  // (A report may be put together of several of its messages: each is a whole block of it.)
+  const elsewhere = `\n\n${without?.trim() ?? ''}\n\n`
   const said = (message: (typeof messages)[number]) =>
-    without !== null && message === last && message.role === 'assistant' && message.content.trim() === without.trim()
-      ? ''
-      : message.content
+    message.role === 'assistant' && elsewhere.includes(`\n\n${message.content.trim()}\n\n`) ? '' : message.content
   const shown = messages.filter(m => said(m) || callsOf(m.id).length > 0)
   // What KOLONİ told it the same, several times in a row, is one step (×N); never its own or anybody's words.
   return { steps: foldRepeats(shown, m => (m.role === 'memory' ? m.content : null)), said, callsOf, subAgents }

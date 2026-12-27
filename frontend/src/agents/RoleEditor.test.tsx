@@ -417,7 +417,9 @@ test('which model a role uses is one choice: the Lead picks in a range, always a
       .getAllByRole('radio')
       .map(o => o.closest('label')?.textContent),
   ).toEqual(['Orchestrator', 'As the chat', 'One tier', 'One model'])
-  expect(uses).toHaveAccessibleDescription('It picks a tier for each job, inside this range, and says why.')
+  expect(uses).toHaveAccessibleDescription(
+    'It picks the model for each job, and says why. Where it names none: the first of a tier in this range.',
+  )
   expect(screen.queryByRole('radiogroup', { name: 'Tier' })).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Provider')).not.toBeInTheDocument()
   expect(screen.getByLabelText('From')).toHaveValue('fast')

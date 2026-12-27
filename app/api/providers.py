@@ -287,8 +287,7 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
     was = {m["name"]: m for m in provider.models or []}
     unsaid = {str(row.get("name", "")).strip() for row in told if "agents" not in row}
     unmarked = {str(row.get("name", "")).strip() for row in told if row.get("inputs") is None}
-    untiered = {str(row.get("name", "")).strip() for row in told if "context" not in row}
-    unrouted = {str(row.get("name", "")).strip() for row in told if "routing" not in row}
+    sent = {str(row.get("name", "")).strip(): row for row in told}
     unswitched = {str(row.get("name", "")).strip() for row in told if "enabled" not in row}
     # Off as the page last saw KOLONİ switch it (its why sent back with it): one KOLONİ has
     # switched on since stays on - a page from before does not make KOLONİ's off the user's.
@@ -306,14 +305,11 @@ def _guide(provider: Provider, note: str | None, models: list | None, old: bool 
         # (A row that says nothing of its inputs keeps those it had; [] takes them off.)
         if m["name"] in unmarked and prev.get("inputs") is not None:
             m["inputs"] = prev["inputs"]
-        # (Nor of its context tier: a catalogue's fill does not know it.)
-        if m["name"] in untiered and "context" in prev:
-            m["context"] = prev["context"]
-        if m["name"] in unrouted and "routing" in prev:  # (nor of its routing)
-            m["routing"] = prev["routing"]
-        # (Nor of being switched off: a fill, or a page from before, does not turn it on.)
-        if m["name"] in unswitched and "enabled" in prev:
-            m["enabled"] = prev["enabled"]
+        # (Nor of these: a catalogue's fill does not know them, and a page from before neither
+        # turns it on nor takes back a note written since in the chat, `model_notes`.)
+        for key in ("note", "context", "routing", "enabled"):
+            if key in prev and key not in sent[m["name"]]:
+                m[key] = prev[key]
         if m["name"] in seen_off and prev and prev.get("enabled") is not False:
             m.pop("enabled", None)
         # (Why KOLONİ switched it off stands while it is off and the page sent it back as KOLONİ

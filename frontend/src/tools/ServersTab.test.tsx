@@ -1,8 +1,8 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { McpServer, McpTool, Role } from '../api/types'
+import type { McpRead, McpServer, McpTool, Role } from '../api/types'
 import { READY, readyOf } from './ready'
 import { ToolsPage } from './ToolsPage'
 
@@ -518,6 +518,15 @@ test('a refused "set all" says why, and a server none of whose tools can be offe
   expect(screen.getByRole('button', { name: 'Set all to Off' })).toBeDisabled()
 })
 
+test('a server whose tools fill what KOLONİ keeps of one says on its card that it may have more', async () => {
+  const many = Array.from({ length: 200 }, (_, n) => tool(`tool_${n + 1}`))
+  const said = 'KOLONİ offers the first 200 tools of a server: this one may have more.'
+  const { rerender } = render(<ToolsPage servers={[server({ tools: many })]} roles={[]} picked="s1" {...handlers()} />)
+  expect(await screen.findByText(said)).toBeInTheDocument()
+  rerender(<ToolsPage servers={[server({ tools: many.slice(1) })]} roles={[]} picked="s1" {...handlers()} />)
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+})
+
 test('a server with 170 tools: the first 8 and "+ 162 more", none of their inputs open; a search lists every one it finds', async () => {
   const many = Array.from({ length: 170 }, (_, n) =>
     tool(`tool_${n + 1}`, { description: n % 10 === 0 ? 'Reads a listing.' : 'Writes a contract.' }),
@@ -913,6 +922,27 @@ test('what osv.dev said of the package is said beside what the reading found', a
       /osv\.dev could not be asked \(api\.osv\.dev could not be reached\): it was started without that check\./,
     ),
   ).toBeInTheDocument()
+})
+
+test('while a server that may download is started the page says that it can take minutes; of another it does not', async () => {
+  const h = handlers()
+  let done = (_read: McpRead) => {}
+  h.onRead.mockImplementation(() => new Promise<McpRead>(resolve => (done = resolve)))
+  const saying = 'It may be downloading mcp-server-fetch. The first start can take a few minutes.'
+  const fetch = server({ name: 'fetch', command: ['uvx', 'mcp-server-fetch'], env_names: [], read_error: 'It ended.' })
+  const { unmount } = render(<ToolsPage servers={[fetch]} roles={[]} picked="s1" {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(screen.queryByText(saying)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Download and read' }))
+  expect(screen.getByRole('status')).toHaveTextContent(saying)
+  expect(screen.queryByText(/It ended\./)).toBeNull()
+  await act(async () => done({ server: { ...fetch, read_error: null }, new: [], changed: [], gone: [] } as McpRead))
+  expect(screen.queryByText(saying)).toBeNull()
+  unmount()
+  render(<ToolsPage servers={[server({ tools: [], read_at: null })]} roles={[]} picked="s1" {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Read its tools' }))
+  expect(screen.getByRole('button', { name: 'Starting it…' })).toBeInTheDocument()
+  expect(screen.queryByText(/downloading/)).toBeNull()
 })
 
 test('osv.dev is offered only for a package it would be asked about', async () => {

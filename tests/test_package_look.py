@@ -143,6 +143,8 @@ def looked(client, monkeypatch, registry: Registry, command=COMMAND):
 )
 def test_the_package_npx_or_uvx_is_given(command, package):
     assert package_look.package_of(command) == package
+    # (where the package cannot be told, one is fetched all the same)
+    assert package_look.may_download(command) == (command != ["node", "server.js"])
 
 
 # --- looking inside -----------------------------------------------------------------------

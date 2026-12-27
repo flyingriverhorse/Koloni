@@ -354,7 +354,11 @@ export function App() {
 
   useEffect(() => {
     // The conversations: what the list says of each (changes kept) may be decided since.
-    if (view === 'conversations') void useApp.getState().loadConversations()
+    // So may the board: a chat looked at a moment ago stood in the comb as "not seen" till the next reading (5 s).
+    if (view === 'conversations') {
+      void useApp.getState().loadConversations()
+      void useApp.getState().loadBoard()
+    }
     // The prices are read when the Usage page opens.
     if (view === 'usage')
       void useApp
@@ -964,7 +968,7 @@ export function App() {
         onPointerDownCapture={event => frontOf(event.target)}
         onFocusCapture={event => frontOf(event.target)}
       >
-        <ChatPanel onSetup={id => go('models', `setup:${id}`)} />
+        <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
         {stepsCard()}
         <CanvasView
           key={conv?.conversation.id ?? 'none'}

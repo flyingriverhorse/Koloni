@@ -12,13 +12,13 @@ import contextlib
 import json
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
 from app.db.models import Conversation, Message
-from app.llm.model_client import EFFORTS, ModelClient, ModelInfo, OwnStop
+from app.llm.model_client import EFFORTS, Commentary, ModelClient, ModelInfo, OwnStop
 from app.llm.model_session import SessionStop
 from app.shapes.serialize import message_out
 from app.stops import _through_all_stops as _through_all_stops  # (where its users take them)
@@ -130,6 +130,8 @@ class Ctx:
     # The part of the project it works in, as the map has it ("core/"): its
     # commands run there unless they say, and it is told the part's AGENTS.md. None: the whole.
     part: str | None = None
+    # The arguments of the tools it was last offered, by the tool's name (`arguments_of`).
+    arguments: dict[str, list[str]] = field(default_factory=dict, compare=False)
 
     @property
     def own_check(self) -> bool:
@@ -200,6 +202,7 @@ class _Transcript:
         self._theirs: object = None
         self._calls: str | None = None
         self._last_flush = time.monotonic()
+        self._between = False  # whether what it said last was between its steps (`Commentary`)
 
     def of(self, theirs: object) -> None:
         """What follows in a session's stream belongs to this message of the model."""
@@ -270,9 +273,16 @@ class _Transcript:
 
     async def on_text(self, text: str) -> None:
         """Add a streamed piece of text to the open message (one is opened if none is), tell the
-        page at once, and save it at most every `FLUSH_SECONDS`."""
+        page at once, and save it at most every `FLUSH_SECONDS`. What it says between its steps
+        (`Commentary`) and its answer are never one message, whichever comes first."""
         runner, ctx = self._runner, self._ctx
+        if (between := isinstance(text, Commentary)) != self._between:
+            self.end()
+            text = text.lstrip()  # (the blank line between them: it begins here)
+        self._between = between
         message_id = self._open or self._begin()
+        if self._between:
+            runner._commentary.setdefault(ctx.agent_id, set()).add(message_id)
         content = joined(runner._live[message_id][1], text)
         runner._live[message_id] = (ctx.cid, content)
         runner.bus.emit_transient(
@@ -353,6 +363,7 @@ class _Watch:
         # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
+        self.web_agent = False  # (whether it was given KOLONİ's `web-fetch`: `agents_line`)
 
     def under(self, use_id: str) -> str | None:
         """The call of the sub-agent this tool use was made in, if it was made in one."""

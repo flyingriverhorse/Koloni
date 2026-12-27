@@ -11,9 +11,11 @@ from statistics import median
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Agent, Compare, FileChange, Merge, Message, ToolCall
+from app.db.models import Agent, Compare, FileChange, Merge, Message, Role, ToolCall
+from app.llm.providers import is_on, list_providers
 from app.llm.told_changes import on_record
 from app.teams.roles import title_of
+from app.teams.team import guide, on_list
 
 DAYS = 30
 # The lead is given only the rows of at least this many agents: a smaller one misleads.
@@ -100,12 +102,34 @@ def _skills_read(session: Session, ids) -> set[tuple[str, str]]:
     return found
 
 
+def _to_choose(session: Session):
+    """A function that gives the name an agent's model is chosen by (`listed_as`: "haiku", where
+    its CLI said "claude-haiku-5-5") - the name on its row where the list holds none that is it."""
+    from app.agent.model_gate import listed_as  # (the agents': imported where it is used)
+
+    providers = list_providers(session)
+    names = {one.id: one.name for one in providers}
+    listed = {names[entry.provider_id]: entry for entry in guide(providers)}
+
+    def name(agent: Agent) -> str | None:
+        entry = listed.get(agent.provider_name or "")
+        chosen = listed_as(entry, agent.model_id, agent.model_from) if entry else None
+        return chosen or agent.model_id
+
+    return name
+
+
 def rows(
-    session: Session, since: datetime, until: datetime | None = None, by_skill: bool = False
+    session: Session,
+    since: datetime,
+    until: datetime | None = None,
+    by_skill: bool = False,
+    to_choose: bool = False,
 ) -> list[dict]:
     """The rows for the agents that started and ended from `since` (to `until`), in all projects.
     There is a row for each role, provider and model. With `by_skill`, a row is also kept for each
-    skill given to its agents, with how many of them read it (`used`)."""
+    skill given to its agents, with how many of them read it (`used`). `to_choose`: each model by
+    the name an agent picks it by (`_to_choose`), not the one that answered."""
     ended = [
         Agent.started_at.is_not(None),
         Agent.ended_at >= _utc(since),
@@ -153,10 +177,11 @@ def rows(
     }
     read = _skills_read(session, ids) if by_skill else set()
     grouped: dict[tuple, list[Agent]] = {}
+    name = _to_choose(session) if to_choose else lambda agent: agent.model_id
     for agent in agents:
         for skill in (agent.skills or {}).get("given", []) if by_skill else [None]:
             grouped.setdefault(
-                (skill, agent.role_name, agent.provider_name, agent.model_id), []
+                (skill, agent.role_name, agent.provider_name, name(agent)), []
             ).append(agent)
     found = []
     for (skill, role, provider, model), them in grouped.items():
@@ -318,9 +343,43 @@ def _compared(compared: dict) -> str:
     return f"; chosen in {compared['chosen']} of {asked} comparisons" if asked else ""
 
 
+def _can_run(session: Session):
+    """A function that says whether an agent of a row's role may be opened on its model now: one of
+    those the lead is offered (`guide`, its "Models for sub-agents"), or the role's own, which the
+    user chose - also at a provider closed to agents, as the gate lets it (`on_list`)."""
+    from app.agent.model_gate import _dated  # (the agents': imported where it is used)
+
+    providers = {one.name: one for one in list_providers(session)}
+    offered = {entry.provider_id: entry.selectable() for entry in guide(providers.values())}
+    roles = {role.name: role for role in session.scalars(select(Role))}
+
+    def can(row: dict) -> bool:
+        provider, role = providers.get(row["provider_name"]), roles.get(row["role_name"])
+        if provider is None:
+            return False
+        names = offered.get(provider.id)
+        # (No names: a CLI with no list and no Default runs on what it likes.)
+        if names is not None and (not names or row["model_id"] in names):
+            return True
+        if role is None or role.provider_id != provider.id:
+            return False
+        own = role.model_id or provider.default_model
+        its = own is None or _dated(row["model_id"] or "", own)
+        return its and is_on(provider, own) and on_list(provider, own)
+
+    return can
+
+
 def as_it_began(session: Session, began: datetime) -> str:
-    """What the lead of a turn that began at `began` is given: the same at every step."""
-    since = began - timedelta(days=DAYS)
+    """What the lead of a turn that began at `began` is given, made once and the same at every step:
+    of the models an agent may be opened on (`_can_run`). A row of another only led it to pick one
+    that is refused; the user's page has them all."""
+    since, can = began - timedelta(days=DAYS), _can_run(session)
     return for_lead(
-        rows(session, since, until=began), rows(session, since, until=began, by_skill=True)
+        [row for row in rows(session, since, until=began, to_choose=True) if can(row)],
+        [
+            row
+            for row in rows(session, since, until=began, by_skill=True, to_choose=True)
+            if can(row)
+        ],
     )
