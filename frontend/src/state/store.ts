@@ -4,23 +4,13 @@ import { openEvents } from '../api/sse'
 import type {
   Agent,
   Attachment,
-  Availability,
   BacklogDrafter,
   BacklogTask,
   BacklogTaskChange,
   Board,
   Day,
   DayWords,
-  CatalogueDraft,
   Compare,
-  CatalogueFill,
-  CatalogueUpdate,
-  LocalServer,
-  LocalServerConfig,
-  FilledProvider,
-  FillAll,
-  TierOrder,
-  Tiers,
   CataloguePrice,
   Command,
   Conversation,
@@ -31,8 +21,6 @@ import type {
   KnowledgeItem,
   KnowsMode,
   Limits,
-  ModelFacts,
-  Suggestion,
   PermissionMode,
   FileChange,
   BranchSaid,
@@ -60,7 +48,6 @@ import type {
   NewBacklogTask,
   ProjectMemory,
   Provider,
-  ProviderTest,
   RawLines,
   RecordRow,
   SkillRecordRow,
@@ -86,8 +73,6 @@ import type { RoleChange } from '../agents/RolePanel'
 import type { MemoryActions } from '../memory/memoryActions'
 import type { CategoryActions } from '../agents/RoleLibrary'
 import type { ModelChoice } from '../models/ModelPicker'
-import type { OfferedModels } from '../models/ModelNameInput'
-import type { ModelChange, NewProvider, ProviderChange } from '../models/ModelsPage'
 import type { ProjectSettingsValues } from '../shell/ProjectSettings'
 import type { SettingsPlace } from '../shell/Settings'
 import { startsNewTurn } from '../canvas/turns'
@@ -100,6 +85,7 @@ import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEven
 import { forgetBroughtUp, toBringUp } from './bringUp'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
+import { forgetProviderSaves, providerActions, type ProviderActions } from './providerActions'
 import { settingsTold } from './settings'
 import { boardReadBegan, clearBoardBatch, initialChat, refreshBoardOnEvent } from './chatRefresh'
 import { forgetLine, inLine, waitingRows } from './readyReads'
@@ -110,7 +96,7 @@ export type { BranchSaid }
 /** The tabs of the chat panel. */
 export type ChatTab = 'Chat' | 'Talk' | 'Notes'
 
-export interface AppStore extends CategoryActions, MemoryActions {
+export interface AppStore extends CategoryActions, MemoryActions, ProviderActions {
   ready: boolean
   /** Why the first load failed, if it did. */
   loadError: string | null
@@ -232,45 +218,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** `fresh` false (another chat opened): a provider read already is not asked again - the poll reads it. */
   loadHealth(fresh?: boolean): Promise<void>
   loadRoles(): Promise<void>
-  loadProviders(): Promise<void>
-  /** Provider edits; each throws ApiError with the server's reason. */
-  createProvider(values: NewProvider): Promise<string>
-  saveProvider(providerId: string, values: ProviderChange): Promise<void>
-  /** One model of a provider's list changed, by what is given alone: every other row stays as it is kept now. */
-  saveModel(providerId: string, model: ModelChange): Promise<void>
-  deleteProvider(providerId: string): Promise<void>
-  makeDefaultProvider(providerId: string): Promise<void>
-  testProvider(providerId: string, run?: boolean): Promise<ProviderTest>
-  /** Model names a provider can offer; never throws for a provider that lists none. */
-  providerModels(providerId: string): Promise<OfferedModels>
-  /** A team guide proposed from the catalogue; nothing is saved. Throws ApiError. */
-  fillFromCatalogue(providerId: string): Promise<CatalogueFill>
-  /** The same for a provider not added yet: the catalogue only. Throws ApiError. */
-  fillNewFromCatalogue(draft: CatalogueDraft): Promise<CatalogueFill>
-  /** Whether each model can be used now; runs no model. `free`: only whether a CLI's command is here; `again`: a CLI's own list read again. Throws ApiError. */
-  availability(providerId: string, free?: boolean, again?: boolean): Promise<Availability>
-  /** What is known of a model on a provider: the one being picked. Throws ApiError. */
-  modelFacts(providerId: string, model: string): Promise<ModelFacts>
-  /** For a provider not added yet: the catalogue's names, a service's address and key name. Throws ApiError. */
-  suggest(kind: string, baseUrl: string | null): Promise<Suggestion>
-  /** Downloads models.dev's list and keeps it as the catalogue: only ever the user's button. Throws ApiError. */
-  updateCatalogue(): Promise<CatalogueUpdate>
-  /** Which catalogue is read: its date and counts. Throws ApiError. */
-  catalogue(): Promise<CatalogueUpdate>
-  /** "Keep the catalogue fresh": downloaded again at the start once a week old. Throws ApiError. */
-  keepCatalogueFresh(on: boolean): Promise<CatalogueUpdate>
-  /** The model server on this machine: how it is and what it printed. Throws ApiError. */
-  localServer(): Promise<LocalServer>
-  /** Only ever the user's buttons: its program and arguments kept (when given), then it is started, stopped or started anew. Throws ApiError. */
-  runLocalServer(action: 'start' | 'stop' | 'restart', config?: LocalServerConfig): Promise<LocalServer>
-  /** Every provider's tiers proposed from the catalogue; nothing is saved. Throws ApiError. */
-  fillAll(): Promise<FillAll>
-  /** The proposal as the user left it, saved in one go. Throws ApiError. */
-  saveFillAll(providers: FilledProvider[]): Promise<void>
-  /** Each tier's models in the order they are tried. Throws ApiError. */
-  tiers(): Promise<Tiers>
-  /** That order as the user set it; the same models as now, each once. Throws ApiError. */
-  saveTiers(order: TierOrder): Promise<Tiers>
   /** What the user says models cost: read when the Usage page opens. */
   prices: Price[]
   /** models.dev's price of the models in use, where the user wrote none: read with them. */
@@ -508,10 +455,6 @@ let backlogReads = 0
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
-// Each provider's saves, one after another, its list read back before the next is sent: a save sends the whole model
-// list, so two at once could put the older list over the newer on the server or on the page.
-const providerSaves = new Map<string, Promise<unknown>>()
-
 /** The project a page shows: the open one's, or every project (null) - picked, or with a plain chat or none open. */
 export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): string | null {
   return state.everyProject || !state.projectId ? null : state.projectId
@@ -529,7 +472,7 @@ export function resetStoreForTests(): void {
   forgetBroughtUp()
   readyRows.clear()
   forgetLine()
-  providerSaves.clear()
+  forgetProviderSaves()
   healthOf = undefined
   forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
@@ -552,21 +495,6 @@ export const useApp = create<AppStore>()((set, get) => {
     const conversations = await api.get<ListedConversation[]>('/conversations')
     if (asked === conversationsAsked) set({ conversations })
     return conversations
-  }
-
-  /** A provider's change, sent once those before it have landed and its list was read back. */
-  function inProviderQueue(providerId: string, path: string, values: object): Promise<void> {
-    // shortcut: no request times out (api/client.ts), so a save never answered holds the later ones; add one if seen.
-    const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
-      await api.patch(path, values)
-      await get().loadProviders()
-      void get().loadHealth()
-    })
-    providerSaves.set(
-      providerId,
-      saved.catch(() => {}),
-    )
-    return saved
   }
 
   /** /health of the provider `asked`, on show while the open chat is still on it (`kept`); null where it failed. */
@@ -1056,94 +984,7 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => ({ categories: s.categories.filter(one => one.key !== key) }))
     },
 
-    async loadProviders() {
-      set({ providers: await api.get<Provider[]>('/providers') })
-    },
-
-    async createProvider(values) {
-      const { id } = await api.post<Provider>('/providers', values)
-      await get().loadProviders()
-      return id
-    },
-
-    saveProvider: (providerId, values) => inProviderQueue(providerId, `/providers/${providerId}`, values),
-
-    saveModel: (providerId, model) => inProviderQueue(providerId, `/providers/${providerId}/model`, model),
-
-    async deleteProvider(providerId) {
-      await api.delete(`/providers/${providerId}`)
-      // Roles and the open conversation may have pointed at it.
-      await Promise.all([get().loadProviders(), get().loadRoles()])
-      const id = get().conv?.conversation.id
-      if (id) await get().openConversation(id)
-      void get().loadHealth()
-    },
-
-    async makeDefaultProvider(providerId) {
-      await api.post(`/providers/${providerId}/default`)
-      await get().loadProviders()
-      void get().loadHealth()
-    },
-
-    async testProvider(providerId, run = false) {
-      return api.post<ProviderTest>(`/providers/${providerId}/test${run ? '?run=true' : ''}`)
-    },
-
-    async providerModels(providerId) {
-      return api.get<OfferedModels>(`/providers/${providerId}/models`)
-    },
-
-    async fillFromCatalogue(providerId) {
-      return api.post<CatalogueFill>(`/providers/${providerId}/fill-from-catalogue`)
-    },
-
-    async fillNewFromCatalogue(draft) {
-      return api.post<CatalogueFill>('/providers/fill-from-catalogue', draft)
-    },
-
-    async availability(providerId, free = false, again = false) {
-      const asked = free ? '?free=true' : again ? '?again=true' : ''
-      return api.get<Availability>(`/providers/${providerId}/availability${asked}`)
-    },
-
-    async modelFacts(providerId, model) {
-      return api.get<ModelFacts>(`/providers/${providerId}/model-facts?model=${encodeURIComponent(model)}`)
-    },
-
-    async suggest(kind, baseUrl) {
-      return api.post<Suggestion>('/providers/suggest', { kind, base_url: baseUrl })
-    },
-
-    async updateCatalogue() {
-      return api.post<CatalogueUpdate>('/catalog/update')
-    },
-
-    async catalogue() {
-      return api.get<CatalogueUpdate>('/catalog')
-    },
-
-    async keepCatalogueFresh(on) {
-      return api.put<CatalogueUpdate>('/catalog/fresh', { keep_fresh: on })
-    },
-
-    async localServer() {
-      return api.get<LocalServer>('/local-server')
-    },
-
-    async runLocalServer(action, config) {
-      if (config) await api.put<LocalServer>('/local-server', config)
-      return api.post<LocalServer>(`/local-server/${action}`)
-    },
-
-    async fillAll() {
-      return api.post<FillAll>('/providers/fill-all')
-    },
-
-    async saveFillAll(providers) {
-      set({ providers: await api.post<Provider[]>('/providers/fill-all/save', { providers }) })
-    },
-    tiers: () => api.get<Tiers>('/tiers'),
-    saveTiers: order => api.put<Tiers>('/tiers', order),
+    ...providerActions(set, get),
 
     prices: [],
     cataloguePrices: [],
