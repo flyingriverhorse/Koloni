@@ -76,6 +76,14 @@ for (const [name, theme, layer] of [
     expect(ratio(theme['--jar-ink'], theme['--jar-paper']), 'a jar').toBeGreaterThanOrEqual(4.5)
   })
 
+  test(`the words on a provider's bar, its shelf and its cells read in the ${name} theme`, () => {
+    for (const plank of ['--plank', '--plank-lit'])
+      expect(ratio(theme['--hive-ink'], theme[plank]), plank).toBeGreaterThanOrEqual(4.5)
+    for (const ground of ['--shelf', '--shelf-far', '--comb-cell'])
+      for (const fg of ['--text', '--muted', '--ok', '--warn', '--accent'])
+        expect(ratio(theme[fg], theme[ground]), `${fg} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+  })
+
   test(`the words on the open scene of KOLONİ's tools and its list read in the ${name} theme`, () => {
     // Its ground is its own colour over the surface, as tools.css mixes it.
     const pct = tools.match(

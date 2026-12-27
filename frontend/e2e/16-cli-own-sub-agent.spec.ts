@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from './fixtures'
-import { OWN, openFreshConversation, openAgentFold, windowFromPanel } from './helpers'
+import { addProvider, OWN, openFreshConversation, openAgentFold, windowFromPanel } from './helpers'
 import { FAKE_CLAUDE } from './paths.mjs'
 
 /** The stand-in provider is taken off the list, however many of it there are. */
@@ -26,15 +26,12 @@ test.describe('with Claude Code working natively as a provider', () => {
     })
     expect(patched.ok()).toBe(true)
     await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    await page.getByLabel('Name').fill('Claude Code')
-    await page.getByLabel('Kind').selectOption({ label: 'Claude Code (CLI)' })
+    await addProvider(page, 'Claude Code')
     await page.getByLabel('Path to the command').fill(FAKE_CLAUDE)
     await page.getByLabel('How it runs').selectOption('native')
     await page.getByRole('button', { name: 'Add provider' }).click()
-    // (Added, its window goes on at its Setup.)
-    await expect(page.getByRole('dialog', { name: 'Claude Code' })).toBeVisible()
-    await page.keyboard.press('Escape')
+    // (Added, its settings go on beside, at its Setup.)
+    await expect(page.getByRole('complementary', { name: 'Claude Code' })).toBeVisible()
   })
 
   test.afterEach(async ({ request }) => {

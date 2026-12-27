@@ -1314,98 +1314,6 @@ fieldset.choice > label .choice-note {
   font-weight: var(--weight-title);
 }
 
-/* Models (slice 81a): a card for each provider, the tiers' order under them, a provider in a window. */
-.models-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 24px;
-}
-
-.provider-cards {
-  display: grid;
-  /* A card grows rather than cut its words. */
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  padding: 16px 32px 0;
-}
-
-.provider-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.provider-card:hover {
-  border-color: var(--border-strong);
-}
-
-.provider-card[aria-current='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* Switched off: nobody uses it; greyed, still opened to switch it on. */
-.provider-card.provider-off {
-  opacity: 0.55;
-}
-
-/* Its name, with room on the right for its switch. */
-.provider-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 36px;
-}
-
-.provider-card-name {
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-  overflow-wrap: anywhere;
-}
-
-.provider-card-kind,
-.provider-card-status {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-/* What is left: the value and its words in a line, a bar under them. */
-.gauge {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 6px 0 2px;
-}
-
-.gauge-value {
-  font-weight: var(--weight-title);
-}
-
-.gauge-label {
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-.gauge .plan-use-bar {
-  width: 100%;
-  height: 6px;
-}
-
-.tier-read-failed {
-  margin: 0;
-  padding: 18px 32px 0;
-}
-
 /* A limit's box between its words: "At most $ [ ] a day". */
 .limit-line {
   display: flex;
@@ -1416,20 +1324,6 @@ fieldset.choice > label .choice-note {
 
 .limit-line .input {
   width: 8em;
-}
-
-.provider-card-state {
-  color: var(--del);
-  font-size: var(--text-note);
-}
-
-.tier-counts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: var(--text-meta);
 }
 
 .tier-strongest {
@@ -1444,132 +1338,11 @@ fieldset.choice > label .choice-note {
   --tier: var(--tier-fast);
 }
 
-.tier-count {
-  min-width: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--tier);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--tier) 18%, var(--surface));
-  text-align: center;
-}
-
-.provider-add {
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  border: 1.5px dashed var(--border-strong);
-  background: transparent;
-  text-align: center;
-}
-
-.provider-add-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-}
-
-.tier-slots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  padding: 18px 32px 0;
-}
-
-.tier-slot {
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-}
-
-/* "+N more" under a tier's first few. */
-.tier-more {
-  margin-top: 8px;
-}
-
-.tier-slot h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
 .tier-mark {
   width: 10px;
   height: 10px;
   border-radius: 3px;
   background: var(--tier);
-}
-
-.tier-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tier-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 6px 5px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  cursor: grab;
-}
-
-.tier-item-dragged {
-  border-style: dashed;
-}
-
-/* Its provider does not run now: passed over, and said so beside it. (Faded in colour, not by opacity: it
-   still reads at 4.5.) */
-.tier-item-down {
-  border-style: dashed;
-  color: var(--muted);
-}
-
-.tier-item-down .tier-model {
-  font-weight: var(--weight-body);
-}
-
-.tier-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-title);
-}
-
-.tier-model {
-  min-width: 0;
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.tier-from {
-  margin-left: auto;
-  font-size: var(--text-meta);
-  text-align: right;
-}
-
-.tier-none,
-.tier-error {
-  grid-column: 1 / -1;
-  margin: 0;
 }
 
 .dialog-back {
@@ -1607,10 +1380,6 @@ fieldset.choice > label .choice-note {
   margin: 0;
   font-size: 18px;
   font-weight: var(--weight-title);
-}
-
-.provider-dialog-close {
-  margin-left: auto;
 }
 
 .provider-tabs {
@@ -1658,38 +1427,6 @@ fieldset.choice > label .choice-note {
   overflow-wrap: anywhere;
 }
 
-.fill-tiers-window {
-  margin: 0;
-  max-height: none;
-  box-shadow: none;
-}
-
-.model-untiered :is(td, input, select) {
-  color: var(--muted);
-}
-
-.model-facts > td {
-  padding: 12px 16px 14px 36px;
-  background: var(--panel);
-}
-
-.model-facts-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px 22px;
-  margin: 0;
-  text-align: left;
-}
-
-.model-facts-grid dt {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.model-facts-grid dd {
-  margin: 0;
-}
-
 /* A model is named once, when it is added: one line under the table. */
 .model-add {
   display: flex;
@@ -1699,31 +1436,6 @@ fieldset.choice > label .choice-note {
 
 .model-add .input {
   max-width: 40ch;
-}
-
-/* A model's name keeps its own width - at most 40 characters, a longer one cut in the middle (`shortName`), the
-   whole name in its title: beside a long reason it was squeezed to a letter a line. The reason it is off stands on a
-   line of its own under it. */
-.model-name-text {
-  max-width: 40ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.model-off-why {
-  display: block;
-  max-width: 40ch;
-  margin: 2px 0 0 32px;
-}
-
-/* What a model takes besides text (slice 85b): small icons by its name. */
-.model-inputs {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 6px;
-  color: var(--muted);
-  vertical-align: middle;
 }
 
 .model-mark-inputs {
@@ -1736,10 +1448,6 @@ fieldset.choice > label .choice-note {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.usage-table.model-table td {
-  vertical-align: middle;
 }
 
 /* A switch (whether agents may use a model; Plan first), still a checkbox to the keyboard and a screen reader. */
@@ -1785,27 +1493,6 @@ fieldset.choice > label .choice-note {
   outline-offset: 2px;
 }
 
-/* A provider's state: a dot beside its name; the words are in the row's second line. */
-.state-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.state-dot + .conv-row-title {
-  margin-right: auto;
-}
-
-.state-ok {
-  background: var(--ok);
-}
-
-.state-bad {
-  background: var(--del);
-}
-
 /* Where a value came from, beside it. */
 .src {
   margin-left: 6px;
@@ -1817,28 +1504,6 @@ fieldset.choice > label .choice-note {
   white-space: nowrap;
 }
 
-.model-table {
-  width: 100%;
-}
-
-/* What you type reads left to right; the facts beside it line up on the right. */
-.model-table :is(th, td):nth-child(-n + 3) {
-  text-align: left;
-}
-
-.model-table td {
-  vertical-align: middle;
-}
-
-.model-table td:first-child input {
-  min-width: 18ch;
-}
-
-.model-table td:nth-child(2) input {
-  min-width: 16ch;
-}
-
-.model-table select,
 .fill-tiers-table select {
   width: auto;
 }
@@ -3685,20 +3350,6 @@ fieldset.choice > label .choice-note {
   margin-bottom: 6px;
 }
 
-/* A model's name with its mark (slice 40): the mark has a slot of its own, so the names of
-   rows with and without one line up. */
-.model-name {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.model-mark {
-  display: flex;
-  flex: 0 0 26px;
-  justify-content: center;
-}
-
 /* Over this month's budget: the message waits for the user's word (slice 55). */
 .composer-budget {
   display: flex;
@@ -3710,39 +3361,6 @@ fieldset.choice > label .choice-note {
 .composer-budget > span {
   flex: 1;
   min-width: 12em;
-}
-
-/* A card's own controls (its switch, Read now or Check, its ⓘ): beside the card's button, drawn inside its frame. */
-.provider-card-box {
-  position: relative;
-  display: grid;
-  min-width: 0;
-}
-
-.provider-card-box .provider-card {
-  padding-bottom: 48px;
-}
-
-.provider-card-switch {
-  position: absolute;
-  top: 17px;
-  right: 16px;
-}
-
-.provider-card-foot {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: var(--text-meta);
-}
-
-.provider-card-foot .hint {
-  margin-left: auto;
 }
 
 /* K-uzman: an expert's chip - what it knows. */

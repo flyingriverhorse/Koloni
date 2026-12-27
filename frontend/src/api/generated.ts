@@ -2302,6 +2302,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models/known": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models Known
+         * @description What every cell of the page shows of its model with nobody asked, and what tells the
+         *     user's own words from the catalogue's.
+         */
+        get: operations["models_known_api_models_known_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Web
+         * @description What the web says of each model as kept, and how a research stands.
+         */
+        get: operations["read_web_api_models_web_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read File
+         * @description The whole of `models.md`.
+         */
+        get: operations["read_file_api_models_web_file_get"];
+        /**
+         * Write File
+         * @description The user's own edit of `models.md`; 409 where it changed since the page opened it, or
+         *     is in an encoding that would lose letters.
+         */
+        put: operations["write_file_api_models_web_file_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Look the models up, in the background: the page reads how it goes. What it asks a model is on
+         *     Usage as "KOLONİ itself". With `rest`, only those the last one left.
+         */
+        post: operations["start_api_models_web_research_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop
+         * @description End the research at work: what it looked up until now is kept.
+         */
+        post: operations["stop_api_models_web_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/web/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description The file as it was before the last research.
+         */
+        post: operations["undo_api_models_web_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open": {
         parameters: {
             query?: never;
@@ -4039,7 +4166,7 @@ export interface paths {
          *     now. No model is run: a CLI is looked for and asked only its own sign-in status, the
          *     provider only its list (Codex and Claude Code theirs as kept, `own_models`; read again with
          *     `again`, the page's Check). With `free`, only what costs nothing: whether a CLI's command is
-         *     on this machine - nothing is started and nobody is asked.
+         *     on this machine, and what the last full reading said - nothing is started, nobody is asked.
          */
         get: operations["availability_api_providers__provider_id__availability_get"];
         put?: never;
@@ -4115,6 +4242,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/providers/{provider_id}/lately": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lately
+         * @description The last jobs agents were given on this model, and how many in `DAYS` days: as recorded, no
+         *     score made of them.
+         */
+        get: operations["lately_api_providers__provider_id__lately_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers/{provider_id}/limits": {
         parameters: {
             query?: never;
@@ -4158,6 +4306,27 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/providers/{provider_id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Model
+         * @description Change one model of the provider's list: only what is sent, every other row as it is kept
+         *     now - a page open for a while writes nothing old over them. 404 for one not on the list.
+         */
+        patch: operations["patch_model_api_providers__provider_id__model_patch"];
         trace?: never;
     };
     "/api/providers/{provider_id}/model-facts": {
@@ -9163,6 +9332,63 @@ export interface components {
             /** Takes */
             takes: boolean;
         };
+        /** ModelJob */
+        ModelJob: {
+            /** Agent Id */
+            agent_id: string;
+            /** By */
+            by: ("role" | "goes_on" | "order") | null;
+            /** Chosen */
+            chosen: boolean;
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Effort */
+            effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /** Job */
+            job: string | null;
+            /** Role Name */
+            role_name: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
+            /** Stopped By Koloni */
+            stopped_by_koloni: boolean;
+            /** Taken */
+            taken: string | null;
+            /** Task */
+            task: string | null;
+            /** Why */
+            why: string | null;
+        };
+        /** ModelKnown */
+        ModelKnown: {
+            /** Name */
+            name: string;
+            /** Provider Id */
+            provider_id: string;
+            /** Retired */
+            retired: boolean;
+            /** Window */
+            window: number | null;
+        };
+        /** ModelLately */
+        ModelLately: {
+            /** Count */
+            count: number;
+            /** Days */
+            days: number;
+            /** Jobs */
+            jobs: components["schemas"]["ModelJob"][];
+        };
         /**
          * ModelPriceOut
          * @description For a million tokens sent, written, read again from the cache and written to it.
@@ -9246,6 +9472,45 @@ export interface components {
             runs: number;
             /** Unknown Agents */
             unknown_agents: number;
+        };
+        /** ModelsFile */
+        ModelsFile: {
+            /** Text */
+            text: string;
+        };
+        /** ModelsFileIn */
+        ModelsFileIn: {
+            /** Text */
+            text: string;
+            /** Was */
+            was: string;
+        };
+        /** ModelsKnown */
+        ModelsKnown: {
+            /** Models */
+            models: components["schemas"]["ModelKnown"][];
+            /** Stock Notes */
+            stock_notes: string[];
+        };
+        /** ModelsWeb */
+        ModelsWeb: {
+            /** Error */
+            error: string | null;
+            /** Missed */
+            missed: number;
+            /** Models */
+            models: number;
+            /** Payer */
+            payer: string | null;
+            /** Rest */
+            rest: number;
+            running: components["schemas"]["Researching"] | null;
+            /** Says */
+            says: components["schemas"]["WebSays"][];
+            /** Undo */
+            undo: boolean;
+            /** Why Not */
+            why_not: string | null;
         };
         /**
          * MoveIn
@@ -9832,6 +10097,55 @@ export interface components {
             /** Path */
             path: string;
         };
+        /** ProviderChange */
+        ProviderChange: {
+            /** Api Key */
+            api_key?: string | null;
+            /** Base Url */
+            base_url?: string | null;
+            /**
+             * Changed
+             * @default []
+             */
+            changed: components["schemas"]["ProviderModel"][];
+            /** Day Limit */
+            day_limit?: number | null;
+            /** Default Model */
+            default_model?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Executable */
+            executable?: string | null;
+            /** For Agents */
+            for_agents?: boolean | null;
+            /** Max Running */
+            max_running?: number | null;
+            /** Mode */
+            mode?: string | null;
+            /** Models */
+            models?: components["schemas"]["ProviderModel"][] | null;
+            /** Month Limit */
+            month_limit?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Only Listed */
+            only_listed?: boolean | null;
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            /** Plan */
+            plan?: boolean | null;
+            /**
+             * Removed
+             * @default []
+             */
+            removed: string[];
+            /** Step Down At */
+            step_down_at?: number | null;
+        };
         /**
          * ProviderIn
          * @description A provider to add. `api_key` is kept only for an HTTP or Copilot one, and never sent back.
@@ -9982,45 +10296,6 @@ export interface components {
             updated_at: string;
             /** Version Note */
             version_note?: string | null;
-        };
-        /** ProviderPatch */
-        ProviderPatch: {
-            /** Api Key */
-            api_key?: string | null;
-            /** Base Url */
-            base_url?: string | null;
-            /** Day Limit */
-            day_limit?: number | null;
-            /** Default Model */
-            default_model?: string | null;
-            /** Enabled */
-            enabled?: boolean | null;
-            /** Executable */
-            executable?: string | null;
-            /** For Agents */
-            for_agents?: boolean | null;
-            /** Max Running */
-            max_running?: number | null;
-            /** Mode */
-            mode?: string | null;
-            /** Models */
-            models?: components["schemas"]["ProviderModel"][] | null;
-            /** Month Limit */
-            month_limit?: number | null;
-            /** Name */
-            name?: string | null;
-            /** Note */
-            note?: string | null;
-            /** Only Listed */
-            only_listed?: boolean | null;
-            /** Options */
-            options?: {
-                [key: string]: unknown;
-            } | null;
-            /** Plan */
-            plan?: boolean | null;
-            /** Step Down At */
-            step_down_at?: number | null;
         };
         /** ProviderTestOut */
         ProviderTestOut: {
@@ -10224,6 +10499,17 @@ export interface components {
             taken_in: number;
             /** Turned Down */
             turned_down: number;
+        };
+        /** Researching */
+        Researching: {
+            /** At */
+            at: number;
+            /** Name */
+            name: string;
+            /** Of */
+            of: number;
+            /** Payer */
+            payer: string;
         };
         /**
          * RestoreOut
@@ -11652,6 +11938,21 @@ export interface components {
             target: string;
             /** Tool Call Id */
             tool_call_id: string;
+        };
+        /** WebSays */
+        WebSays: {
+            /** Day */
+            day: string;
+            /** Name */
+            name: string;
+            /** Sources */
+            sources: string[];
+            /** Text */
+            text: string | null;
+            /** Version */
+            version: string | null;
+            /** Yours */
+            yours: boolean;
         };
         /**
          * WorkAgent
@@ -15514,6 +15815,170 @@ export interface operations {
             };
         };
     };
+    models_known_api_models_known_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsKnown"];
+                };
+            };
+        };
+    };
+    read_web_api_models_web_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    read_file_api_models_web_file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsFile"];
+                };
+            };
+        };
+    };
+    write_file_api_models_web_file_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelsFileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_models_web_research_post: {
+        parameters: {
+            query?: {
+                rest?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_models_web_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
+    undo_api_models_web_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsWeb"];
+                };
+            };
+        };
+    };
     open_page_api_open_post: {
         parameters: {
             query?: never;
@@ -18511,7 +18976,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProviderPatch"];
+                "application/json": components["schemas"]["ProviderChange"];
             };
         };
         responses: {
@@ -18660,6 +19125,39 @@ export interface operations {
             };
         };
     };
+    lately_api_providers__provider_id__lately_get: {
+        parameters: {
+            query: {
+                model: string;
+            };
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelLately"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_limits_api_providers__provider_id__limits_get: {
         parameters: {
             query?: never;
@@ -18709,6 +19207,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LimitsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_model_api_providers__provider_id__model_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderModel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderOut"];
                 };
             };
             /** @description Validation Error */

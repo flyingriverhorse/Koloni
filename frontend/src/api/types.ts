@@ -196,6 +196,12 @@ export type CatalogueFill = Schemas['CatalogueFillOut']
 export type CatalogueDraft = Schemas['CatalogueFillIn']
 /** What is known of a model, each fact with where it came from; null where it is not. */
 export type ModelFacts = Schemas['ModelFactsOut']
+/** A model's last jobs, each with why it was picked, and how many there were. */
+export type ModelLately = Schemas['ModelLately']
+/** What the Models page tells the user's own words from: the notes a catalogue fill writes. */
+export type ModelsKnown = Schemas['ModelsKnown']
+/** What the web says of each model (`models.md`), and how a research of them goes. */
+export type ModelsWeb = Schemas['ModelsWeb']
 /** What a model may take besides text (slice 85b). */
 export type ModelInput = Schemas['ModelInputOut']['kind']
 export const INPUTS: ModelInput[] = ['image', 'video', 'audio', 'pdf']

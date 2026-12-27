@@ -182,8 +182,10 @@ test('the Limits tab: a plan switch and a day’s and month’s most for an API 
 test('Copilot’s own model server is folded away; the key stays outside the fold', async () => {
   const { unmount } = render(<ModelsPage providers={[provider({})]} {...handlers()} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.click(screen.getByRole('button', { name: /^Another service/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'copilot_cli')
+  await userEvent.click(screen.getByText('More settings (optional)'))
   const fold = screen.getByText('Use a model server of your own instead (optional)').closest('details')!
   expect(fold).not.toHaveAttribute('open')
   expect(within(fold).queryByLabelText('API key')).toBeNull()

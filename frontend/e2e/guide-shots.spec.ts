@@ -14,6 +14,7 @@ import {
   gitOf,
   level,
   openFreshConversation,
+  openProvider,
   projectPage,
   putAppBack,
   rail,
@@ -252,11 +253,20 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   await withProviders(page, async () => {
     await page.reload()
     await rail(page, 'Models').click()
-    await expect(page.getByRole('button', { name: /^Claude Code/ })).toContainText('42% left this week')
-    await expect(page.getByRole('button', { name: /^Codex/ })).toContainText('93% left this week')
-    await expect(page.getByRole('region', { name: 'Fast' }).getByRole('listitem')).toHaveCount(3)
+    await expect(page.getByRole('button', { name: /^Limits of Claude Code: 42% left this week/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Limits of Codex: 93% left this week/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Left on your plans: / })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 700 })
+    // (Your word on two of them, as a user writes it.)
+    for (const [name, word] of [
+      ['haiku', 'Only small things.'],
+      ['gpt-6.2-astra', 'Give it the big coding jobs.'],
+    ]) {
+      await page.getByRole('button', { name, exact: true }).click()
+      await page.getByLabel(`Your word on ${name}`).fill(word)
+      await page.getByLabel(`Your word on ${name}`).blur()
+      await expect(page.getByRole('listitem').filter({ hasText: `You: ${word}` })).toBeVisible()
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await picture(page, 'models')
     // (At When you’re asked - every project's since 0.1.11: Full auto's judge, its model, when you do not answer, and
     // the picture of what they do.)
@@ -284,21 +294,15 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
   await withProviders(page, async () => {
     await page.reload()
     await rail(page, 'Models').click()
-    const open = async (name: string, tab: string) => {
-      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
-      const dialog = page.getByRole('dialog', { name })
-      await dialog.getByRole('tab', { name: tab }).click()
-      return dialog
-    }
-    const codex = await open('Codex', 'Limits')
+    const codex = await openProvider(page, 'Codex', 'Limits')
     await codex.getByLabel('Step down a tier at … % of the plan').fill('80')
     await codex.getByRole('button', { name: 'Save limits' }).click()
     await expect(codex.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
     await cropped(page, 'cli-limits', [codex], -12) // (inside its round corners)
-    await page.keyboard.press('Escape')
 
-    const claude = await open('Claude Code', 'Connection')
+    const claude = await openProvider(page, 'Claude Code', 'Connection')
     await expect(claude.getByRole('group', { name: 'What each way does' })).toBeVisible()
+    await claude.locator('#provider-ways').scrollIntoViewIfNeeded()
     await cropped(
       page,
       'cli-how-it-runs',
@@ -309,12 +313,11 @@ test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its
       ],
       6,
     )
-    await page.keyboard.press('Escape')
 
     const plan = readFileSync(CLAUDE_PLAN, 'utf8')
     writeFileSync(CLAUDE_PLAN, JSON.stringify({ ...JSON.parse(plan), signed_out: true }))
     try {
-      const setup = (await open('Claude Code', 'Connection')).getByRole('region', { name: 'Setup' })
+      const setup = (await openProvider(page, 'Claude Code', 'Connection')).getByRole('region', { name: 'Setup' })
       await setup
         .getByRole('button', { name: 'Check again' })
         .or(setup.getByRole('button', { name: /Ready/ }))

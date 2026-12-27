@@ -58,7 +58,7 @@ const told: Availability = {
   ],
 }
 
-function open() {
+function open(picked = 'c1') {
   const h = {
     onCreate: vi.fn().mockResolvedValue(undefined),
     onSave: vi.fn().mockResolvedValue(undefined),
@@ -66,25 +66,24 @@ function open() {
     onTest: vi.fn(),
     onAvailability: vi.fn().mockResolvedValue(told),
   }
-  render(<ModelsPage providers={[claude]} picked="c1" {...h} />)
+  render(<ModelsPage providers={[claude]} picked={picked} {...h} />)
   return h
 }
 
 test('an alias shows the model it runs today, and its CLI’s description is its note where you wrote none', async () => {
-  open()
-  // (a screen reader hears what the arrow means)
+  open('model:c1:opus')
   const runs = await screen.findByTitle("What opus runs today, as Claude Code's own list says: claude-opus-5-5")
-  expect(runs).toHaveTextContent('→ runs today claude-opus-5-5')
-  expect(within(runs).getByText('runs today')).toHaveClass('visually-hidden')
-  await userEvent.click(screen.getByRole('button', { name: 'What is known of opus' }))
-  const note = screen.getByLabelText('Note of opus')
-  expect(note).toHaveValue('')
-  expect(note).toHaveAttribute('placeholder', 'For complex work and everyday tasks')
-  expect(screen.getByText("Claude Code's own list, read 10 Dec")).toBeInTheDocument()
-  // your own note: no description beside it
-  await userEvent.click(screen.getByRole('button', { name: 'What is known of claude-opus-4-6' }))
-  expect(screen.getByLabelText('Note of claude-opus-4-6')).toHaveValue('mine')
-  expect(screen.getAllByText(/own list, read/)).toHaveLength(1)
+  expect(runs).toHaveTextContent('Today it is claude-opus-5-5.')
+  const cells = within(screen.getByRole('region', { name: 'Claude Code' }))
+  expect(cells.getByText("Claude Code's own list: For complex work and everyday tasks")).toBeInTheDocument()
+  expect(screen.getByLabelText('Your word on opus')).toHaveValue('')
+  expect(screen.getByRole('heading', { name: "Claude Code's own list says" })).toBeInTheDocument()
+  expect(screen.getByText('Read 10 Dec.')).toBeInTheDocument()
+  // your own word stands on the cell in the description's place, which is still there to read beside
+  expect(cells.getByText('You: mine')).toBeInTheDocument()
+  await userEvent.click(cells.getByRole('button', { name: 'claude-opus-4-6' }))
+  expect(screen.getByLabelText('Your word on claude-opus-4-6')).toHaveValue('mine')
+  expect(screen.getByText('Best for everyday, complex tasks')).toBeInTheDocument()
 })
 
 test('what its CLI keeps out of its own picker is folded, and added by its name', async () => {
@@ -92,7 +91,7 @@ test('what its CLI keeps out of its own picker is folded, and added by its name'
   const fold = await screen.findByText("More in Claude Code's own list (1): older, or not in its own picker")
   expect(fold.closest('details')).not.toHaveAttribute('open')
   // (one already in your list is not in the fold)
-  expect(screen.queryByRole('button', { name: 'claude-opus-4-6' })).not.toBeInTheDocument()
+  expect(within(fold.closest('details')!).queryByRole('button', { name: 'claude-opus-4-6' })).not.toBeInTheDocument()
   await userEvent.click(fold)
   await userEvent.click(screen.getByRole('button', { name: 'claude-sonnet-4-6' }))
   expect(screen.getByLabelText('New model’s name')).toHaveValue('claude-sonnet-4-6')
@@ -100,7 +99,7 @@ test('what its CLI keeps out of its own picker is folded, and added by its name'
 
 test('Check reads the CLI’s own list again', async () => {
   const h = open()
-  await screen.findByTitle(/What opus runs today/)
+  await screen.findByText('signed in', { exact: false })
   expect(h.onAvailability).toHaveBeenCalledWith('c1')
   await userEvent.click(screen.getByRole('button', { name: 'Check' }))
   expect(h.onAvailability).toHaveBeenLastCalledWith('c1', false, true)

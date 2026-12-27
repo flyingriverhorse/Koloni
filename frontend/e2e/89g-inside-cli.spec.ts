@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
-import { OWN, editRole, openAgentFold, openFreshConversation, windowFromPanel } from './helpers'
+import { addProvider, OWN, editRole, openAgentFold, openFreshConversation, windowFromPanel } from './helpers'
 import { FAKE_CLAUDE } from './paths.mjs'
 
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'ga-shots')
@@ -48,15 +48,12 @@ test.describe('a role run inside Claude Code', () => {
       ).ok(),
     ).toBe(true)
     await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    await page.getByLabel('Name').fill('Claude Code')
-    await page.getByLabel('Kind').selectOption({ label: 'Claude Code (CLI)' })
+    await addProvider(page, 'Claude Code')
     await page.getByLabel('Path to the command').fill(FAKE_CLAUDE)
     await page.getByLabel('How it runs').selectOption('native')
     await page.getByRole('button', { name: 'Add provider' }).click()
-    // (Added, its window goes on at its Setup.)
-    await expect(page.getByRole('dialog', { name: 'Claude Code' })).toBeVisible()
-    await page.keyboard.press('Escape')
+    // (Added, its settings go on beside, at its Setup.)
+    await expect(page.getByRole('complementary', { name: 'Claude Code' })).toBeVisible()
     // B-385: a sub-agent runs only on a provider the user opened to agents.
     const added: { id: string; name: string }[] = await (await request.get('/api/providers')).json()
     const claude = added.find(p => p.name === 'Claude Code')!

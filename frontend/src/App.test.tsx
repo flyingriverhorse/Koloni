@@ -71,6 +71,17 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
     '/api/decisions': { rows: [], judge_fine: 0, more: false },
     '/api/projects/p/work': { at_work: [], watches: [], finished: [], more: false, landed: null },
     '/api/board': { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] },
+    '/api/models/known': { models: [], stock_notes: [] },
+    '/api/models/web': {
+      says: [],
+      models: 0,
+      rest: 0,
+      payer: null,
+      why_not: null,
+      running: null,
+      missed: 0,
+      undo: false,
+    },
     '/api/hold': {
       held: false,
       since: null,
@@ -746,7 +757,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   }
   await visit([
     ['Agents', 'paged', 'Agents'],
-    ['Models', 'paged', 'Models'],
+    ['Models', 'paged mp-page', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
     ['Usage', 'memory-page usage-page', 'Usage'],
@@ -763,7 +774,7 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   const noFolder = (page: string) => `This chat has no folder - give it one to use the ${page}.`
   await visit([
     ['Agents', 'paged', 'Agents'],
-    ['Models', 'paged', 'Models'],
+    ['Models', 'paged mp-page', 'Models'],
     ['Tools', 'memory-page tools-page', 'Tools'],
     ['Work', 'ready-page', 'Work'],
     ['Usage', 'memory-page usage-page', 'Usage'],

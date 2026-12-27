@@ -96,7 +96,7 @@ test('on an empty install the first steps are one path - a provider, a folder, a
   // the current step alone has a button: the Models page, on its form for a new provider
   await expect(steps(page).getByRole('button')).toHaveText(['Add a provider', 'Hide the first steps'])
   await steps(page).getByRole('button', { name: 'Add a provider' }).click()
-  await expect(page.getByRole('dialog', { name: 'Add a provider' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Add a provider' })).toBeVisible()
 })
 
 test('the first steps go once a message is written, and come back from Help, all three done, until hidden', async ({
