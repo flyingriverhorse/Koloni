@@ -12,7 +12,9 @@ from app.llm.model_cli import ClaudeCliClient, _dict
 from app.llm.model_client import ModelUnavailable
 
 # (The page tells it by these words: `limitsText.ts` NO_LIMITS.)
-NO_LIMITS = "this account has no plan limits, as with an API key"
+# (Signed out and on an API key it answers the same, word for word: `rate_limits_available` false,
+# no subscription. Measured on 2.1.358, 27 Dec 2026.)
+NO_LIMITS = "Claude Code gives no plan limits here: it is signed out, or it runs on an API key"
 # Said by one that answered, and gave neither window.
 SAYS_NOTHING = "Claude Code's answer says nothing of its plan"
 ASKED = "usage"  # the request's own id
@@ -84,7 +86,7 @@ async def claude_usage(
 
 def of_claude_usage(told: dict, read_at: datetime) -> dict:
     """`claude_usage`'s answer as `of_claude` shows a run's own word: its 5 hours and its week, one
-    it does not give left out. An account with no plan limits is a reading that says so.
+    it does not give left out. One that gives no plan limits here is a reading that says so.
     shortcut: one model's own week (its `limits` list) and the usage beyond the plan are not shown;
     show the first once its shape is measured on more than one account."""
     from app.llm.limits import (  # (here: `limits` takes this module's names at its import)

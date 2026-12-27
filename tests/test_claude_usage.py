@@ -163,20 +163,45 @@ def test_its_percents_are_shown_as_a_runs_are():
     assert of_claude_usage(usage(), NOW) == {"unknown": SAYS_NOTHING}
 
 
-async def test_an_account_with_no_plan_limits_says_so_and_is_no_error(asked, client):
+async def test_one_signed_out_or_on_an_api_key_says_so_and_no_turn_is_run_for_it(asked, client):
     said, seen = asked
     session_factory = client.app.state.session_factory
-    said["usage"] = [READ, usage(available=False), READ]
+    none = usage(available=False)
+    said["usage"] = [none, READ, none, none, READ]
     limits = Limits(session_factory)
-    assert used(await limits.read(CLAUDE)) == {"five_hour": 5, "seven_day": 73}
     told = await limits.read(CLAUDE, short_run=True)
     assert (told["unknown"], told["windows"], told.get("failed")) == (NO_LIMITS, [], None)
-    # What it had is over after a restart too, and no turn was run to find out.
-    assert Limits(session_factory).last(CLAUDE)["unknown"] == NO_LIMITS
-    assert seen == ["usage", "usage"]
-    # On a plan again, the plan is all that is said.
+    # On a plan, the plan is all that is said.
+    good = await limits.read(CLAUDE)
+    assert "unknown" not in good and used(good) == {"five_hour": 5, "seven_day": 73}
+    # Signed out for a moment: what was read stays, with its time, after a restart too.
+    told = await limits.read(CLAUDE, short_run=True)
+    assert told == {**good, "failed": NO_LIMITS}
+    limits._tried[account(CLAUDE)] -= app.llm.limits.AUTO_EVERY + 1
+    await limits.refresh(CLAUDE)
+    assert limits.last(CLAUDE) == {**good, "failed": NO_LIMITS}
+    assert used(Limits(session_factory).last(CLAUDE)) == used(good)
+    assert "failed" not in await limits.read(CLAUDE)
+    assert seen == ["usage"] * 5
+
+
+async def test_its_answer_is_whole_what_it_does_not_give_is_gone(asked):
+    """Another account signed in, whose windows reset earlier: its numbers, not the last one's."""
+    said, _seen = asked
+    earlier = window(1, SOON - timedelta(hours=1)), window(10, WEEK - timedelta(days=1))
+    said["usage"] = [READ, usage(*earlier), usage(None, window(11, WEEK)), usage()]
+    limits = Limits()
+    limits.said(account(CLAUDE), {**TURN, "rateLimitType": "seven_day_opus", "utilization": 0.2})
+    await limits.read(CLAUDE)
     told = await limits.read(CLAUDE)
-    assert "unknown" not in told and used(told) == {"five_hour": 5, "seven_day": 73}
+    # A window only runs name stays, with when it was said.
+    assert used(told) == {"five_hour": 1, "seven_day": 10, "seven_day_opus": 20}
+    opus = next(w for w in told["windows"] if w["name"] == "seven_day_opus")
+    assert opus["read_at"] < told["read_at"]
+    assert used(await limits.read(CLAUDE)) == {"seven_day": 11, "seven_day_opus": 20}
+    # One that names no window says nothing: what was read stays, with why.
+    told = await limits.read(CLAUDE)
+    assert (told["failed"], used(told)["seven_day"]) == (SAYS_NOTHING, 11)
 
 
 # --- when it is asked, and what is kept ------------------------------------------------------
@@ -258,8 +283,9 @@ async def test_what_was_said_while_it_was_asked_is_newer(asked, way):
         keep(share)
         held.set()
         told = await reading
-        # Nor is its failure said beside it, nor a turn run after it.
-        assert used(told) == {"seven_day": share} and "failed" not in told
+        # Nor is its failure said beside it, nor a turn run after it. The 5 hours, which nobody
+        # else named, are the answer's.
+        assert used(told) == {"seven_day": share, "five_hour": 5} and "failed" not in told
         held.clear()
     # Asked after it, the answer is the newest word.
     said["usage"] = [READ]
@@ -277,6 +303,45 @@ async def test_a_window_that_is_over_is_not_put_back_over_one_not_begun(asked):
     assert used(await limits.read(CLAUDE)) == {"five_hour": 0}
     limits.from_session(of_session(over, datetime.now(UTC)))  # an idle session's old word
     assert used(limits.last(CLAUDE)) == {"five_hour": 0}
+
+
+async def test_a_window_that_reset_since_is_asked_for_once(asked, monkeypatch):
+    said, seen = asked
+    resets = datetime.now(UTC) + timedelta(seconds=30)
+    late = ModelUnavailable("not now")
+    said["usage"] = [usage(window(60, resets), window(73, WEEK)), late]
+    limits = Limits()
+    await limits.read(CLAUDE)
+    assert limits.refresh(CLAUDE) is None
+    of = account(CLAUDE)
+    for w in limits._kept[of]["windows"]:  # (30 seconds later)
+        w["resets_at"] -= timedelta(seconds=31)
+    limits._tried[of] -= 31
+    await limits.refresh(CLAUDE)
+    # Asked, and not answered: not again at every look.
+    assert limits.refresh(CLAUDE) is None and seen == ["usage", "usage"]
+
+
+async def test_what_is_read_of_an_account_nobody_is_on_any_more_is_not_kept(asked, client):
+    said, _seen = asked
+    factory, held = client.app.state.session_factory, asyncio.Event()
+    said["usage"] = [(held, READ), READ]
+    limits = Limits(factory)
+    reading = limits.refresh(CLAUDE)
+    await asyncio.sleep(0)
+    with factory() as session:
+        limits.forget(session, account(CLAUDE))
+        session.commit()
+    # (A provider added on it meanwhile is read anew.)
+    assert used(await limits.read(CLAUDE)) == {"five_hour": 5, "seven_day": 73}
+    with factory() as session:
+        limits.forget(session, account(CLAUDE))
+        session.commit()
+    held.set()
+    await reading
+    assert limits.last(CLAUDE) == {"unknown": app.llm.limits.NOT_READ}
+    with factory() as session:
+        assert session.query(LimitReading).count() == 0
 
 
 async def test_the_same_numbers_read_again_are_read_now(asked):

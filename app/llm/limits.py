@@ -1013,8 +1013,9 @@ class Limits:
             )
 
     def _take(self, of: tuple, told: dict) -> None:
-        """What Claude Code said of its windows - in a run here, asked, in a short run to read it
-        or in the user's own session - taken into the account's last reading window by window.
+        """What Claude Code said of its windows - in a run here, in a short run to read it or in the
+        user's own session (asked: `_answered`) - taken into the account's last reading window by
+        window.
         The newest word on a window wins, less used too (Anthropic reset a week's use early on 23
         Oct 2026 and kept its reset time: 93% became 5%), a later window always, an earlier one
         never. The reading's time and source are those of what was taken; where nothing changed,
@@ -1030,8 +1031,6 @@ class Limits:
             self._keep(of, told)
             return
         if "unknown" in told:
-            if "read_at" in told:  # (it has no plan limits now: what it had is over)
-                self._keep(of, told)
             return  # what names no limit does not unsay the last
         windows = {w["name"]: w for w in kept["windows"]}
         taken, said = False, set()
@@ -1054,7 +1053,7 @@ class Limits:
         # What was asked for it is read now, though it says nothing new (the card kept
         # "read 6 min ago, in its last run here" after Read now). A window it did not name keeps
         # when it was read (its own `read_at`): it is not read now.
-        if taken or told["source"] in (None, SHORT_RUN):
+        if taken or told["source"] == SHORT_RUN:
             self._keep(
                 of,
                 {
@@ -1131,8 +1130,10 @@ class Limits:
         self._take(("claude_cli", None), reading)
 
     def forget(self, session: Session, of: tuple) -> None:
-        """An account no provider is on any more: what was read of it goes, in `session`."""
+        """An account no provider is on any more: what was read of it goes, in `session`, and what
+        is being read of it is not kept (`_ask`)."""
         with self._taking:
+            self._reading.pop(of, None)
             self._kept.pop(of, None)
             row = session.get(LimitReading, json.dumps(of))
             if row is not None:
@@ -1174,10 +1175,10 @@ class Limits:
         """A plan of `QUIET` read in the background as it is looked at (the plan meter, every few
         seconds): when it was last asked - read well or not, or else last read
         before a restart - more than AUTO_EVERY ago, or (`now`) at once: after Copilot refused
-        a model or a routing. A Copilot whose account's list was never kept is due too. Not
-        waited for here: what was read before is shown meanwhile; the reading in flight, if any,
-        is returned to whoever would wait (`api.providers.read_offers`). Not one switched off:
-        nobody uses it."""
+        a model or a routing; or once, where a window has reset since. A Copilot whose account's
+        list was never kept is due too. Not waited for here: what was read before is shown
+        meanwhile; the reading in flight, if any, is returned to whoever would wait
+        (`api.providers.read_offers`). Not one switched off: nobody uses it."""
         if provider.kind not in QUIET or _on_server(provider) or provider.enabled is False:
             return None
         of = account(provider)
@@ -1191,10 +1192,19 @@ class Limits:
             if read_at is not None and read_at.tzinfo is None:
                 read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
             ago = (datetime.now(UTC) - read_at).total_seconds() if read_at else math.inf
+        if ago < AUTO_EVERY and self._reset_within(of, ago):
+            ago = math.inf
         if provider.kind == "copilot_cli":  # (and its account's list, never asked: for ever ago)
             listed = self._listed.get(of, None if provider.offers is None else self._born)
             ago = max(ago, math.inf if listed is None else time.monotonic() - listed)
         return self._asking(provider) if ago >= AUTO_EVERY else self._reading.get(of)
+
+    def _reset_within(self, of: tuple, seconds: float) -> bool:
+        """Whether a window of the last reading has reset in these last `seconds`."""
+        now = datetime.now(UTC)
+        since = now - timedelta(seconds=seconds)
+        windows = self._known(of).get("windows") or []
+        return any(w["resets_at"] and since < w["resets_at"] <= now for w in windows)
 
     def _asking(self, provider: Provider, turn: bool = False) -> asyncio.Future:
         """The account's CLI being asked: the one asked already, or one asked now (`_ask`)."""
@@ -1227,20 +1237,18 @@ class Limits:
         Code's in a short turn. Returns why a Claude Code asked without one did not say: `read` says
         it beside what was last read, a look in the background does not."""
         self._tried[of] = time.monotonic()
-        had = self._known(of).get("read_at")  # (what was read before it is asked)
-        asked = kind == "claude_cli" and not turn
+        had, before = self._known(of).get("read_at"), self._said_at(of)  # (as it is asked)
         try:
             told = await self._told(of, kind, executable, token, home, turn)
             with self._taking:
+                if self._reading.get(of) is not asyncio.current_task():
+                    return None  # (`forget`: nobody is on that account any more)
+                if kind == "claude_cli" and not turn:
+                    return self._answered(of, told, before)
                 kept = self._known(of)
                 # What was kept after this one was asked (a run's own word, the user's session)
                 # is fresher than it.
                 fresher = kept.get("read_at") != had
-                if asked:
-                    why = None if fresher or "read_at" in told else told["unknown"]
-                    if not fresher and (why is None or "read_at" not in kept):
-                        self._take_now(of, told)
-                    return why
                 if "unknown" in told and "read_at" in kept:
                     # The last good reading stays, with its time; why this one failed is
                     # said beside it - unless it is the fresher one.
@@ -1264,7 +1272,35 @@ class Limits:
                     self._keep(of, told)
             return None
         finally:
-            del self._reading[of]
+            if self._reading.get(of) is asyncio.current_task():
+                del self._reading[of]
+
+    def _said_at(self, of: tuple) -> dict:
+        """When each window of an account's last reading was said."""
+        kept = self._known(of)
+        return {w["name"]: w.get("read_at") or kept["read_at"] for w in kept.get("windows") or []}
+
+    def _answered(self, of: tuple, told: dict, before: dict) -> str | None:
+        """For `_ask`: Claude Code's own answer about its plan, whole: its 5 hours and its week are
+        as it says them, one it does not give is gone (another account may be signed in now). What
+        only runs name stays, and a window a run or the user's session named since it was asked
+        (`before`: when each was said) is newer. Returns why it did not say, if so."""
+        kept, at = self._known(of), self._said_at(of)
+        newer = {name for name, said in at.items() if said != before.get(name)}
+        if "unknown" in told:
+            if "read_at" not in kept:
+                self._keep(of, told)
+            elif "read_at" in told and not newer:
+                # (Signed out, maybe for a moment: the numbers last read stay, with their time.)
+                self._keep(of, {**kept, "failed": told["unknown"]} if at else told)
+            return None if newer or "read_at" in told else told["unknown"]
+        windows = {w["name"]: w for w in told["windows"]}
+        for window in kept.get("windows") or []:
+            name = window["name"]
+            if name in newer or name not in CLAUDE_MINUTES:
+                windows[name] = {**window, "read_at": at[name]}
+        self._keep(of, {**told, "windows": list(windows.values())})
+        return None
 
     async def _told(
         self,
