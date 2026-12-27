@@ -109,7 +109,8 @@ const inOrder = ({ from, to }: Picked): [number, number] => [Math.min(from, to),
 
 /** The lines picked, looked for in `lines`: let go (null) where what one says is another now. One that is folded away stays. */
 function lookedFor(picked: Picked, lines: DiffLine[], whole: boolean): Picked | null {
-  const now = new Map(within(lines, inOrder(picked)).map(line => [line.newNo!, line.text]))
+  // (git's lines keep the \r of a CRLF file, the file's own do not)
+  const now = new Map(within(lines, inOrder(picked)).map(line => [line.newNo!, line.text.replace(/\r$/, '')]))
   for (const [no, text] of picked.said) if (now.has(no) ? now.get(no) !== text : whole) return null
   return { ...picked, of: lines, said: new Map([...picked.said, ...now]) }
 }

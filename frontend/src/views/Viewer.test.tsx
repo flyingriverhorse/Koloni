@@ -135,9 +135,9 @@ test('lines are picked by their numbers - one, more with Shift or by dragging - 
   expect(all('.line-picked').map(one => one.getAttribute('data-line'))).toEqual(['12', '13', '14'])
   // Dragged upwards, over the text too; once let go the pointer picks nothing.
   fireEvent.mouseDown(number(8))
-  fireEvent.mouseOver(line(6).querySelector('.diff-text')!)
+  fireEvent.mouseOver(line(6).querySelector('.diff-text')!, { clientY: 60 })
   fireEvent.mouseUp(window)
-  fireEvent.mouseOver(line(2))
+  fireEvent.mouseOver(line(2), { clientY: 20 })
   const bar = screen.getByRole('group', { name: 'Lines 6 to 8' })
   expect(line(8).nextElementSibling).toBe(bar.parentElement)
   userEvent.setup()

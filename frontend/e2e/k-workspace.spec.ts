@@ -228,6 +228,44 @@ test('lines picked with Shift, then one alone by a plain click: the click picks 
   expect(await picked()).toEqual(['19'])
 })
 
+test('at the end of a file a click picks its line alone; a CRLF file opened at a line keeps it picked', async ({
+  page,
+}) => {
+  const lines = Array.from({ length: 80 }, (_, i) => `line ${i + 1}`)
+  const root = repoProject('ends', { 'long.txt': `${lines.join('\n')}\n`, 'crlf.txt': `${lines.join('\r\n')}\r\n` })
+  writeFileSync(path.join(root, 'long.txt'), `${lines.join('\n').replace('line 78', 'line seventy')}\n`)
+  writeFileSync(path.join(root, 'crlf.txt'), `${lines.join('\r\n').replace('line 5\r', 'line five\r')}\r\n`)
+  await openFreshConversation(page, { root })
+  await tab(page, /^Workspace/).click()
+  const space = spaceOf(page)
+  const picked = () =>
+    space.locator('.line-picked').evaluateAll(all => all.map(one => (one as HTMLElement).dataset.line))
+  await space
+    .getByRole('region', { name: 'crlf.txt' })
+    .getByRole('button', { name: 'Open at line 6', exact: true })
+    .click()
+  await expect(space.getByText(/1 added, 1 removed/)).toBeVisible()
+  await expect(space.getByRole('group', { name: 'Line 6' })).toBeVisible()
+  expect(await picked()).toEqual(['6'])
+  await tab(page, /^Workspace/).click()
+  await space
+    .getByRole('region', { name: 'long.txt' })
+    .getByRole('button', { name: /^long\.txt/ })
+    .click()
+  await space.getByRole('button', { name: 'File', exact: true }).click()
+  const toEnd = () =>
+    space.locator('.changes-body').evaluate(box => {
+      box.scrollTop = box.scrollHeight
+    })
+  await toEnd()
+  await space.locator('[data-line="80"] .diff-no').click()
+  await expect(space.getByRole('group', { name: 'Line 80' })).toBeVisible()
+  await toEnd()
+  // (its bar goes, the end moves up, and other lines come under the pointer that stands still)
+  await space.locator('[data-line="76"] .diff-no').click({ delay: 100 })
+  expect(await picked()).toEqual(['76'])
+})
+
 test('on a phone another chat opened from Chats is what is shown, not the file left open', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   const root = await aChangedShop(page)

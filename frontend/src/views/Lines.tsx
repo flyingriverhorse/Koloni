@@ -142,6 +142,7 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
   }, [focus])
   // Where a drag over the numbers began; null: none is on.
   const [from, setFrom] = useState<number | null>(null)
+  const pressed = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const end = () => setFrom(null)
     window.addEventListener('mouseup', end)
@@ -154,12 +155,15 @@ export function Lines({ path, lines, whole, split = false, picked, onPick, child
     if (at === null) return
     // (nor is text selected as the pointer goes on)
     event.preventDefault()
+    pressed.current = { x: event.clientX, y: event.clientY }
     const first = event.shiftKey && picked ? picked[0] : at
     setFrom(first)
     onPick(first, at)
   }
   function onMouseOver(event: MouseEvent) {
-    const at = from === null ? null : lineAt(event, '[data-line]')
+    // (a pointer that stood still while the lines moved under it, at the file's end, drags nothing)
+    const still = event.clientX === pressed.current.x && event.clientY === pressed.current.y
+    const at = from === null || still ? null : lineAt(event, '[data-line]')
     if (at !== null) onPick(from!, at)
   }
 
