@@ -114,11 +114,13 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
 ):
     from app.agent import (
         BRIEF_PROMPT,
+        DATA_PROMPT,
         HAND_ON_PROMPT,
         LANGUAGE_PROMPT,
         MESSAGE_PROMPT,
         PROVIDERS_PROMPT,
         REPORT_ONCE,
+        SETTLED_PROMPT,
         TEAM_PROMPT,
     )
     from app.agent.context_mixin import AGAIN_PROMPT, ASKED_IN_WORDS, USER_AWAY
@@ -170,13 +172,15 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 REMEMBER_PROMPT,
                 BRIEF_PROMPT,
                 REPORT_ONCE,
+                SETTLED_PROMPT,
+                DATA_PROMPT,
                 TESTS_YOURS + " " + REVIEW_YOURS,
             )
         )
         # (The list of models stands under TEAM_PROMPT since 0.2.3, not in spawn_agent.)
         + len("\n\n" + listed)
         + len(" read big.txt (1 lines) (full: recall_output id=)")
-        + 32
+        + 160  # (and what ASK_PROMPT grew by in 0.2.3)
     )
     (project_dir / "big.txt").write_text("x" * 600 + "\n", encoding="utf-8")
     client, model = make_client(
