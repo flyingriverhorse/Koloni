@@ -80,7 +80,7 @@ test('waiting: who is meant for it and those not done that it waits for; nothing
     'Not begun',
     'For a Coder, after 2',
     'For the Orchestrator, after 2',
-    'For UI designer, after 3 and 4. Added on the way',
+    'For a UI designer, after 3 and 4. Added on the way',
     'For an Auditor',
   ])
   expect(lines).toContain('1>3')
@@ -213,6 +213,13 @@ test('sent back: the step is in its second round, the line of its findings goes 
   })
   expect(mended.said(4)).toEqual(['done', 'Done, second round'])
   expect(back(mended.edges)).toEqual([])
+  // Looked at again by the same agent: its new report, not the findings its record keeps of the first look.
+  const looked = mapOf({
+    ...state,
+    agents: state.agents.map(a => (a.id === 'Reviewer' ? { ...a, report: 'Nothing left to change.' } : a)),
+    toolCalls: [...lists, shows(steps('completed', 'completed'))],
+  })
+  expect(looked.said(6)).toEqual(['done', 'Nothing left to change, second round'])
 })
 
 test('an agent that names no step, or one the list has not, stands beside the Orchestrator; one a step’s agent opened is of that step', () => {

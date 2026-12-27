@@ -223,8 +223,14 @@ function cameTo({ state }: Reading, agents: Agent[]): string | null {
   const found = foundBy(agents)
   if (found) return plural(found, 'finding')
   if (agents.some(agent => agent.findings)) return 'No findings'
-  return firstLine(agents.at(-1)?.report ?? '').replace(/^[#*\-\s]+/, '') || null
+  return reported(agents)
 }
+
+const reported = (agents: Agent[]) => firstLine(agents.at(-1)?.report ?? '').replace(/^[#*\-\s]+|\.$/g, '') || null
+
+/** Whether what they found was handed on to be mended: a second look changes the report, never the findings on record. */
+const handedOn = ({ state }: Reading, agents: Agent[]) =>
+  state.channelMessages.some(m => m.kind === 'findings' && agents.some(agent => agent.id === m.from_agent_id))
 
 const foundBy = (agents: Agent[]) =>
   agents.flatMap(agent => agent.findings ?? []).filter(one => one.blocking !== false).length
@@ -236,7 +242,7 @@ function waitLine(step: Step, waits: number[]): string {
   const who = step.who?.trim() ?? ''
   const role = byLead(who)
     ? `For the ${ORCHESTRATOR}`
-    : who && `For ${/^\p{L}+$/u.test(who) ? `${/^[aeiou]/i.test(who) ? 'an' : 'a'} ` : ''}${who}`
+    : who && `For ${/^(?!(the|an?) )[\p{L} ]+$/iu.test(who) ? `${/^[aeio]/i.test(who) ? 'an' : 'a'} ` : ''}${who}`
   const after = waits.length ? `${role ? 'after' : 'After'} ${and(waits)}` : ''
   return [role, after].filter(Boolean).join(', ') || 'Not begun'
 }
@@ -300,7 +306,8 @@ function standsAs(of: Reading, step: Step, undone: number[], found: number): { l
 function notAtWork(of: Reading, step: Step, undone: number[], back: number): { look: StepLook; line: string } {
   const last = roundsOf(of.on.get(step.n) ?? []).at(-1) ?? []
   const result = cameTo(of, last)
-  if (step.status === 'completed') return { look: 'done', line: doneLine(last, result, back) }
+  if (step.status === 'completed')
+    return { look: 'done', line: doneLine(last, handedOn(of, last) ? reported(last) : result, back) }
   if (last.length && !byLead(step.who)) return cameBack(of, step, last, result, undone)
   if (leadOn(of, step)) {
     const line = `The ${ORCHESTRATOR} works on it`
