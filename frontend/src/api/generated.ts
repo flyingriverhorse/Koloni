@@ -4529,7 +4529,8 @@ export interface paths {
         /**
          * Quoted
          * @description "Ask about these lines": the lines as they go into the message box. Of a file named like a
-         *     secret, now or before it was renamed, only the names go; any other's are as they are.
+         *     secret, now or before it was renamed, no value goes, of a `.env` the
+         *     names; any other's are as they are.
          */
         post: operations["quoted_api_quote_post"];
         delete?: never;
