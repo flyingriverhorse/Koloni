@@ -713,7 +713,7 @@ function candidatesHere(conv: ConvState | null, roles: Role[], opensNone: boolea
     off: !conv?.conversation.project_id
       ? 'Candidates need a project folder: each works in a copy of it'
       : opensNone || (lead && !lead.tools.includes('spawn_agent'))
-        ? 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'
+        ? 'Candidates need an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
         : null,
     most: settings?.candidates_most ?? null,
     rounds: settings?.evolve_rounds ?? null,

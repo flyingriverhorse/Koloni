@@ -51,7 +51,10 @@ TARGET = 80  # (the wish's own target where its message names none)
 NEEDS_A_FOLDER = "Candidates need a project folder: each works in a copy of it"
 NOT_NOW = "Candidates start an answer of their own: send it without Send now"
 ABOVE_SETTINGS = "You asked for {n}: Settings › Limits and money allows {most} - change it there"
-NO_SPAWN = "Candidates need an Orchestrator that opens agents: this chat's has no spawn_agent"
+NO_SPAWN = (
+    "Candidates need an Orchestrator that opens agents: switch Open sub-agents on, on the Tools "
+    "page and in its role"
+)
 NO_WORK = (
     "Candidates could change nothing: Write files, Edit files and Run commands are switched off on "
     "the Tools page"

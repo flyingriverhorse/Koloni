@@ -550,7 +550,8 @@ test('under the message box: the model, the level and Send; no More (Voice is Th
 test('/candidates and /evolve are off with why in a plain chat or for an Orchestrator with no spawn_agent', async () => {
   const lead = (tools: string[]) => ({ id: 'Lead', name: 'Lead', tools }) as unknown as Role
   const plainChat = { ...state, conversation: { ...state.conversation, project_id: null } }
-  const none = 'Candidates need an Orchestrator that opens agents: this chat’s has no spawn_agent'
+  const none =
+    'Candidates need an Orchestrator that opens agents: switch Open sub-agents on, on the Tools page and in its role'
   for (const [conv, tools, on, why] of [
     [plainChat, ['spawn_agent'], true, 'Candidates need a project folder: each works in a copy of it'],
     [state, ['read_file'], true, none],
