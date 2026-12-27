@@ -480,8 +480,9 @@ def spawn_schema(roles, team=()) -> dict:
             "description": "What the sub-agent should do, with "
             "everything it needs to know: the goal; what done looks like (a check it can "
             "run, or a question its report must answer); the files or part of the "
-            "project; what it must not touch; the shape of the report you want. First line: the "
-            "job in a few words.",
+            "project; what it must not touch; the shape of the report you want. Say what must come "
+            "out, never which tool to use: its tools may have other names than yours. First line: "
+            "the job in a few words.",
         },
     }
     if team:
@@ -1519,7 +1520,7 @@ def _form(ws: Workspace, path: str, bom: bool) -> str:
         + kind
         + (", ends with a newline" if ends else ", no final newline")
     )
-    return f"[the file: {said}; edit_file and write_file keep these]"
+    return f"[the file: {said}; your file tools here keep these]"
 
 
 def _search(ws: Workspace, args: dict, seconds: float, stop: threading.Event | None) -> str:

@@ -1,4 +1,4 @@
-import type { BacklogTask, Story } from '../api/types'
+import type { BacklogTask, BacklogTaskChange, Story } from '../api/types'
 
 /** A task the Scout proposed and the Orchestrator said no to at Full auto: under "Decided for you" in its chat, not waiting. */
 export const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.lead === 'no'
@@ -66,6 +66,20 @@ export function cardsOf(tasks: BacklogTask[], stories: Story[], filter: Filter, 
   ].filter(
     one => one.shown.length > 0 || filter === 'all' || (filter === 'open' && one.story !== null && !closed(one.story)),
   )
+}
+
+/** The tasks with one of them moved, as the server does it (app/todo/backlog.py `renumber`): before the first other whose
+ *  place was `position` or later, and all numbered anew. */
+export function withMove(tasks: BacklogTask[], id: string, change: BacklogTaskChange): BacklogTask[] {
+  const task = tasks.find(one => one.id === id)
+  if (!task) return tasks
+  const { position, ...rest } = change
+  const moved = { ...task, ...rest } as BacklogTask
+  if (position == null) return tasks.map(one => (one === task ? moved : one))
+  const others = tasks.filter(one => one !== task).sort((a, b) => a.position - b.position)
+  const at = others.findIndex(one => one.position >= position)
+  others.splice(at < 0 ? others.length : at, 0, moved)
+  return others.map((one, place) => ({ ...one, position: place }))
 }
 
 /** The task beside this one in its card that a move goes past: of its priority, as the list is by priority first. */

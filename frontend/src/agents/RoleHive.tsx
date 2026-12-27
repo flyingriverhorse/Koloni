@@ -10,6 +10,7 @@ import {
   draggedRole,
   FROM_LIBRARY,
   groupsOf,
+  NEW_ROLE,
   openerId,
 } from './chart'
 import { modelLine } from './modelLine'
@@ -87,6 +88,9 @@ export function CategoryForm({
     </form>
   )
 }
+
+/** A category's name, which folds it. */
+const foldId = (key: string) => `category-${key}`
 
 /** A category's Delete, as its menu says it: one that still has roles says to move them first. */
 const deleteTitle = (roles: number) =>
@@ -219,7 +223,7 @@ function FrameBar({
   return (
     <>
       <h3>
-        <button type="button" className="ag-fold" aria-expanded={!folded} onClick={onFold}>
+        <button id={foldId(group.key)} type="button" className="ag-fold" aria-expanded={!folded} onClick={onFold}>
           <CaretDown size={14} aria-hidden="true" />
           <span className="cell ag-dot" aria-hidden="true" />
           {group.name}
@@ -273,6 +277,8 @@ function FrameBar({
               className="cat-menu-item"
               disabled={disabled}
               onClick={() => {
+                // (The item pressed goes with the menu.)
+                more.current?.focus()
                 onMenu(false)
                 run()
               }}
@@ -377,6 +383,21 @@ export function RoleHive({ roles, categories, onNew, onSwitch, onKind, actions, 
     // (Not from where the user went meanwhile.)
     if (document.activeElement === document.body) (next || search.current)?.focus()
   }, [roles])
+  // A category deleted here, and the one before it: the focus goes there once it is gone with what had it.
+  const deleted = useRef<{ key: string; before?: string } | null>(null)
+  useEffect(() => {
+    const gone = deleted.current
+    if (!gone || categories.some(one => one.key === gone.key)) return
+    deleted.current = null
+    if (document.activeElement !== document.body) return
+    const before = gone.before && document.getElementById(foldId(gone.before))
+    ;(before || document.getElementById(NEW_ROLE))?.focus()
+  }, [categories])
+  const remove = (at: number) => {
+    const { key } = categories[at]
+    deleted.current = { key, before: categories[at - 1]?.key }
+    act(actions?.deleteCategory(key))
+  }
   const [looking, setLooking] = useState(ALL)
   const [shut, setShut] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<string | null>(null)
@@ -424,7 +445,7 @@ export function RoleHive({ roles, categories, onNew, onSwitch, onKind, actions, 
       // Only an empty one of the user's goes: no role is ever left without a category, and KOLONİ's four stay.
       BUILT_IN_CATEGORIES.includes(key)
         ? ['Delete: one of KOLONİ’s four, rename it instead', true, () => undefined]
-        : [deleteTitle(every.length), every.length > 0, () => act(actions?.deleteCategory(key))],
+        : [deleteTitle(every.length), every.length > 0, () => remove(at)],
     ]
   }
   const frame = (group: CategoryGroup) => {

@@ -866,6 +866,12 @@
   line-height: 19px;
 }
 
+.wk-mark-quiet {
+  background: none;
+  color: var(--wk-soft);
+  font-weight: var(--weight-strong);
+}
+
 .wk-line-facts,
 .wk-line-why {
   grid-column: 2 / -1;

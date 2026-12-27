@@ -4,7 +4,8 @@ import { APP_PORT, APP_URL } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// Slice 87: Claude Code's reading kept fresh. No claude is ever run here: the status line's reading is posted as
+// Slice 87: Claude Code's reading kept fresh. No real claude is ever run here (`claude` on PATH is the stand-in, which
+// does not say its limits when asked): the status line's reading is posted as
 // KOLONİ's script posts it (from Node, with no Origin); Read now is answered in the page, on a provider whose
 // command does not exist; and the default command's own checks (--help, auth status) are answered in the page too.
 const CLI = 'Claude Code 87'
@@ -85,7 +86,7 @@ for (const theme of ['light', 'dark'] as const) {
     // Read now, on the one whose command does not exist: answered in the page.
     const elsewhere = page.getByRole('region', { name: ELSEWHERE, exact: true })
     const readNow = page.getByRole('button', { name: `Read ${ELSEWHERE}’s plan now` })
-    await expect(readNow).toHaveAccessibleDescription('one short request')
+    await expect(readNow).toHaveAccessibleDescription(/takes one short request on your plan$/)
     await readNow.click()
     await expect(elsewhere.getByRole('button', { name: /^Limits of/ })).toHaveAccessibleName(/60% left this week/)
     await expect(elsewhere.locator('.hint')).toContainText('in a short run to read it')

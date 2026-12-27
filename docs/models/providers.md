@@ -20,7 +20,7 @@ add and change them on the **Models** page, from the left rail.
 What a model is good for is the first of these that is known: your word (**You:**), what [the web says](#research)
 (**Web:**), the CLI's own list, KOLONİ's catalogue. With none, the cell says **Say what it is good for**.
 
-**not checked yet** means nobody asked since KOLONİ started: the page asks no account by itself when it opens. Open the
+**not checked yet** means nobody asked since KOLONİ started: by itself the page asks only what is left of a plan. Open the
 provider or one of its models, or press **Read now** or **Check**.
 
 Press a model's name to read it beside:
@@ -207,7 +207,7 @@ on the [Agents page](../agents/roles.md).
 ## Plan meters
 
 For Claude Code, Codex, agy and Copilot, the jar and the top bar show how much of the plan is left. **Read now** on the
-frame reads it again; for Claude Code that is one short request. See [Plan meters](../money/usage.md#plan-meters).
+frame reads it again, without calling a model; only a Claude Code that does not answer takes one short request on your plan. See [Plan meters](../money/usage.md#plan-meters).
 
 !!! warning "A used-up plan with credits goes on spending"
 

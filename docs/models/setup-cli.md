@@ -326,8 +326,8 @@ How full the context is shows in the top bar and in the agent's details
 
 ## Plan meters
 
-The provider's jar shows what is left of your plan. **Read now** reads it again; for Claude Code
-that is one short request on your plan. See [Plan meters](../money/usage.md#plan-meters).
+The provider's jar shows what is left of your plan. **Read now** reads it again, without
+calling a model; only a Claude Code that does not answer takes one short request on your plan. See [Plan meters](../money/usage.md#plan-meters).
 
 For Claude Code, the **Limits** tab also offers **Keep it fresh from your Claude Code sessions**: a status line you add
 to your own Claude Code settings, so that your sessions report what is left. Its command carries a key of its own, and

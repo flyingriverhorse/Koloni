@@ -7,7 +7,7 @@ import type { ConvState } from '../state/applyEvent'
 import { Cell, type CellFill, type CellTone } from './Cell'
 import { HELD_NOW, HoldPanel, useHold } from './HoldStatus'
 import { goesOn, type Look, type Now, nowIn, nowOf, shownRun } from './now'
-import { contextFull, contextOf, partTokens, percentFull, turnTokens } from './tokens'
+import { contextFull, contextOf, partTokens, percentFull, readAgain, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
 
 const CELL: Record<Look, [tone: CellTone, fill: CellFill]> = {
@@ -111,6 +111,20 @@ interface Props {
   onWork: () => void
 }
 
+/** The open chat's last answer in tokens, how many of them were only the chat read again, and its agents' contexts. */
+function Spent({ now, conv, run }: { now: Now; conv: ConvState; run: Run }) {
+  const again = readAgain(conv, run)
+  return (
+    <>
+      <p className="muted">
+        {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}: {tokensOf(conv, run)}
+      </p>
+      {again && <p className="muted">{again}</p>}
+      <Contexts conv={conv} run={run} />
+    </>
+  )
+}
+
 /** The state's panel: what goes on, where to answer it, the open chat's tokens and contexts - and Stop everything while the
  *  bar has no Stop of its own. */
 function NowPanel({
@@ -150,15 +164,7 @@ function NowPanel({
           </button>
         </div>
       )}
-      {run?.started_at && (
-        <>
-          <p className="muted">
-            {now.elsewhere ? `The open chat: ${nowIn(conv)!.words}. Its last answer` : 'This answer'}:{' '}
-            {tokensOf(conv, run)}
-          </p>
-          <Contexts conv={conv} run={run} />
-        </>
-      )}
+      {run?.started_at && <Spent now={now} conv={conv} run={run} />}
       {stop && (
         // (At the right: the question that takes its place has the one that stops at the left, not under this press.)
         <div className="change-actions now-stop">

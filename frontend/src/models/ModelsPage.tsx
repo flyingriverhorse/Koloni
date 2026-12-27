@@ -26,7 +26,6 @@ import type {
 } from '../api/types'
 import { useConfirm } from '../shell/Confirm'
 import { limitUnkept } from '../usage/cost'
-import { JarColours } from '../usage/Jar'
 import { AddProvider, type Way } from './AddProvider'
 import { paidOf, readingOf } from './cards'
 import { FillTiers } from './FillTiers'
@@ -184,8 +183,10 @@ export interface Props {
   /** Each tier's models in the order they are tried, and that order saved. */
   onTiers?: () => Promise<Tiers>
   onSaveTiers?: (order: TierOrder) => Promise<Tiers>
-  /** What a CLI last said of its plan; with `afresh` only on the user's Read now, which starts Codex or one short Claude Code turn. */
-  onLimits?: (providerId: string, afresh: boolean) => Promise<Limits>
+  /** What a CLI last said of its plan; with `afresh` only on the user's Read now, which asks the CLI; `shortRun`: a Claude Code that does not answer that may take one short request. */
+  onLimits?: (providerId: string, afresh: boolean, shortRun?: boolean) => Promise<Limits>
+  /** How often those readings are looked up again. */
+  every?: number
   /** The status line command that keeps Claude Code's reading fresh from the user's own sessions; nothing is written. */
   onClaudeSetup?: () => Promise<ClaudeSessionSetup>
   /** What the agents' models used from a moment on, in every project. */
@@ -294,7 +295,7 @@ export function ModelsPage(props: Props) {
   // (Read in full only once the user opened it: the page opening asks nobody.)
   const reads = useAvailability(providers, chosen ? (current?.id ?? null) : null, props)
   const { availOf } = reads
-  const { limits, readNow } = useLimits(providers, onLimits)
+  const { limits, readNow } = useLimits(providers, onLimits, props.every)
   const { busy, busyWith } = useBusy()
   const { today, month } = useUse(onUsage)
   const cat = useCatalogue(props)
@@ -601,7 +602,6 @@ export function ModelsPage(props: Props) {
   const some = providers.some(p => p.models.length > 0)
   return (
     <div className="paged mp-page">
-      <JarColours />
       <div className="mp-body">
         <div className="mp-top">
           <h2>Models</h2>

@@ -721,6 +721,17 @@
   border-radius: var(--radius-lg);
 }
 
+/* (On the board's edge --accent does not show in the light theme: a second ring, in the edge's own colour of words.) */
+.jar:focus-visible::after,
+.usage-jar:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--shelf-text);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 /* (The glass ends 10 above the drawing's foot, and stands on the board.) */
 .jar-drawn {
   position: absolute;
@@ -732,6 +743,7 @@
   pointer-events: none;
 }
 
+/* The jar itself (shell/GlassJar.tsx): Usage's and Models' too. */
 .jar-glass {
   fill: var(--jar-glass);
 }
@@ -771,15 +783,15 @@
   transition: transform 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
 }
 
-.jar:hover .jar-top {
+button:hover .jar-top {
   transform: translateY(-4px);
 }
 
-.jar[aria-expanded='true'] .jar-top {
+:is(.jar[aria-expanded='true'], .usage-jar[aria-pressed='true']) .jar-top {
   transform: translate(6px, -15px) rotate(16deg);
 }
 
-.jar[aria-expanded='true'] .jar-rim {
+:is(.jar[aria-expanded='true'], .usage-jar[aria-pressed='true']) .jar-rim {
   stroke: var(--accent);
   stroke-width: 3;
 }

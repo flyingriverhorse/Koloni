@@ -3472,7 +3472,8 @@ class LimitsOut(BaseModel):
     # Why it could not be read afresh just now: the rest is the last good reading.
     failed: str | None = None
     # Where Claude Code said it: "its last run" (a run of its own here), "a short run to
-    # read it" (Read now) or "your Claude Code session" (the user's own, its status line).
+    # read it" (Read now, of one that does not answer without a run) or "your Claude Code
+    # session" (the user's own, its status line). None: asked, with no model called.
     source: str | None = None
     plan: str | None = None
     windows: list[LimitWindow] = []

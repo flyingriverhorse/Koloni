@@ -11,6 +11,8 @@ interface Props extends Omit<HTMLAttributes<HTMLLIElement>, 'className'> {
   what: ReactNode
   /** Small words after its name: High, Bug, new. */
   marks?: string[]
+  /** The same, plainer: Low. */
+  quietMarks?: string[]
   /** Who and when. */
   facts?: string[]
   /** A second line: why it is stuck, that an agent says it is done. */
@@ -27,11 +29,11 @@ interface Props extends Omit<HTMLAttributes<HTMLLIElement>, 'className'> {
 }
 
 /** Small words after a name - a space before each: the line's button is named by its parts. */
-const Marks = ({ of }: { of: string[] }) =>
+const Marks = ({ of, quiet = false }: { of: string[]; quiet?: boolean }) =>
   of.map(mark => (
     <span key={mark}>
       {' '}
-      <span className="wk-mark">{mark}</span>
+      <span className={quiet ? 'wk-mark wk-mark-quiet' : 'wk-mark'}>{mark}</span>
     </span>
   ))
 
@@ -58,6 +60,7 @@ export function Line(props: Props) {
     quiet,
     what,
     marks = [],
+    quietMarks = [],
     facts = [],
     why,
     open,
@@ -83,6 +86,7 @@ export function Line(props: Props) {
         <span className="wk-line-what">
           {what}
           <Marks of={marks} />
+          <Marks of={quietMarks} quiet />
         </span>{' '}
         <Facts of={facts} /> <span className={quiet ? 'visually-hidden' : `wk-line-word wk-is-${stands}`}>{word}</span>
         {why && <span className="wk-line-why"> {why}</span>}

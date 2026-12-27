@@ -19,7 +19,7 @@ export const ADD_W = 40
 
 // shortcut: widths as measured of the words in the bundled fonts, measure them in the page once those words are translated.
 /** The least a tab needs for its words whole beside a few letters of its name, where a chat of it runs at Full access. */
-export const fullWidth = (waits: boolean) => (waits ? 250 : 200)
+export const fullWidth = (waits: boolean) => (waits ? 310 : 260)
 
 /** A chat's tab: its folder's, or 'none'. */
 export const tabOf = (projectId: string | null) => projectId ?? 'none'

@@ -131,6 +131,8 @@ export function useAvailability(
         onAvailability?.(p.id, true)
           .catch(() => null)
           .then(told => {
+            // (Opened or checked meanwhile: that reading is the fuller one.)
+            if (read.current[p.id] !== wanted) return
             setFree(was => ({ ...was, [p.id]: told }))
             setFull(({ [p.id]: _old, ...rest }) => rest)
           })
@@ -153,9 +155,9 @@ export function useAvailability(
   }
 }
 
-/** What each CLI last said of its plan, and when a plan key's quota was last seen used up: read as it is, nothing is
- *  started. `readNow`: read afresh, only on the user's own click. */
-export function useLimits(providers: Provider[], onLimits: Props['onLimits']) {
+/** What each CLI last said of its plan, and when a plan key's quota was last seen used up: read as it is, and
+ *  again `every` so often: one read in the background lands by itself. `readNow`: read afresh, only on the user's own click. */
+export function useLimits(providers: Provider[], onLimits: Props['onLimits'], every: Props['every']) {
   const [limits, setLimits] = useState<Record<string, Limits | null>>({})
   const clis = providers
     .filter(p => paidOf(p) === 'subscription' || (paidOf(p) === 'API key' && p.plan))
@@ -163,18 +165,23 @@ export function useLimits(providers: Provider[], onLimits: Props['onLimits']) {
     .join(' ')
   useEffect(() => {
     let live = true
-    for (const id of clis.split(' ').filter(Boolean))
-      onLimits?.(id, false).then(
-        told => live && setLimits(was => ({ ...was, [id]: told })),
-        () => live && setLimits(was => ({ ...was, [id]: null })),
-      )
+    const ask = () => {
+      for (const id of clis.split(' ').filter(Boolean))
+        onLimits?.(id, false).then(
+          told => live && setLimits(was => ({ ...was, [id]: told })),
+          () => live && setLimits(was => ({ ...was, [id]: null })),
+        )
+    }
+    ask()
+    const timer = every && setInterval(() => document.hidden || ask(), every)
     return () => {
       live = false
+      clearInterval(timer)
     }
-  }, [clis, onLimits])
+  }, [clis, onLimits, every])
   const readNow = async (id: string) => {
     try {
-      const told = await onLimits!(id, true)
+      const told = await onLimits!(id, true, true)
       setLimits(was => ({ ...was, [id]: told }))
     } catch (err) {
       // The last reading stays, with why this one failed beside it.

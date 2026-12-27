@@ -29,7 +29,7 @@ def test_schemas_name_the_seven_tools_and_the_browsers():
 def test_read_file_numbers_lines_and_honours_offset_limit(ws):
     assert run_read_tool(ws, "read_file", {"path": "a.py", "offset": 2, "limit": 2}) == (
         "     2\tline 2\n     3\tline 3\n[showing lines 2-3 of 5]\n"
-        "[the file: LF line endings, ends with a newline; edit_file and write_file keep these]"
+        "[the file: LF line endings, ends with a newline; your file tools here keep these]"
     )
 
 
@@ -74,7 +74,7 @@ def test_read_file_ends_with_the_files_form_on_a_line_of_its_own(ws, monkeypatch
     (ws.root / "f.txt").write_bytes(data)
     *_, shown, form = run_read_tool(ws, "read_file", {"path": "f.txt"}).split("\n")
     assert shown.startswith("[showing lines 1-")
-    assert form == f"[the file: {said}; edit_file and write_file keep these]"
+    assert form == f"[the file: {said}; your file tools here keep these]"
 
 
 def test_list_and_search_format(ws):

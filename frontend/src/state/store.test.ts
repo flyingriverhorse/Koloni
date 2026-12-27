@@ -1417,6 +1417,29 @@ test('0.1.8: the stories are read with the backlog, and each change of one reads
   ])
 })
 
+test('a reading of To-do overtaken by a later one is over with that one: a change waited for is in the list then', async () => {
+  const lists: ((titles: string[]) => void)[] = []
+  vi.mocked(fetch).mockImplementation(async url => {
+    if (!String(url).endsWith('/backlog')) return new Response('{}', { status: 200 })
+    return new Promise(done =>
+      lists.push(titles => done(new Response(JSON.stringify(titles.map(title => ({ title }))), { status: 200 }))),
+    )
+  })
+  useApp.setState({ projectId: 'p', conv: null })
+  let over = false
+  const first = useApp
+    .getState()
+    .loadBacklog()
+    .then(() => (over = true))
+  const second = useApp.getState().loadBacklog()
+  lists[0](['old'])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(over).toBe(false)
+  lists[1](['new'])
+  await Promise.all([first, second])
+  expect(useApp.getState().backlog).toEqual([{ title: 'new' }])
+})
+
 test('k-tarif-model: the Hive keeper’s draft names the chat the page is open on, whose model is asked too', async () => {
   const asked: string[] = []
   vi.mocked(fetch).mockImplementation(async (url, init) => {

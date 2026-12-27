@@ -19,7 +19,7 @@ import type { LoadFacts } from '../models/levels'
 import type { LoadModels } from '../models/ModelNameInput'
 import { modelName } from '../shell/modelName'
 import { ORCHESTRATOR, titleOf } from './agentStatus'
-import { canSwitch, drawn, kindName, openerId } from './chart'
+import { canSwitch, drawn, kindName, NEW_ROLE, openerId } from './chart'
 import { draftRole, hasDraft, type Making, madeFrom, type Start, typeWords, useRoleDrafts } from './drafts'
 import { HistoryTab } from './HistoryTab'
 import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
@@ -95,9 +95,6 @@ const NOTHING: Partial<Words> = {}
 /** The model of a role's last agent, by its name; its provider's where the record has no model. */
 const lastOn = (last: RolesActivity['last'][string] | undefined) =>
   last?.model_id ? modelName(last.model_id) : last?.provider_name
-
-/** The New role button. */
-const NEW_ROLE = 'agents-new-role'
 
 type View = 'roles' | 'history'
 const VIEWS: [View, string][] = [

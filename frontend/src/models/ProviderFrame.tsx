@@ -10,6 +10,9 @@ import type { JarText } from './modelText'
 
 const PAID = { subscription: 'Subscription', 'API key': 'API key', 'this machine': 'This computer' }
 
+/** What Read now may cost on Claude Code (llm/limits.py `Limits.read`). */
+const READ_NOW_MAY = 'A Claude Code that does not answer takes one short request on your plan'
+
 interface Props {
   provider: Provider
   isDefault: boolean
@@ -21,8 +24,8 @@ interface Props {
   open: boolean
   signedOut: boolean
   busy: boolean
-  /** Reads its plan afresh; without one, `onCheck` looks again whether it can be used. No model is run, but for Claude
-   *  Code's plan: one short request. */
+  /** Reads its plan afresh; without one, `onCheck` looks again whether it can be used. No model is run, but for a
+   *  Claude Code that does not answer without: one short request. */
   onRead?: () => void
   onCheck: () => void
   onOpen: (at?: 'limits' | 'setup') => void
@@ -65,27 +68,20 @@ function BarAction({ provider, signedOut, busy, onRead, onCheck, onOpen }: Omit<
         Sign in
       </button>
     )
-  // What reading Claude Code's costs is said beside it: one turn of its plan.
-  const cost = onRead && provider.kind === 'claude_cli' ? `mp-cost-${provider.id}` : undefined
+  const does = onRead
+    ? provider.kind === 'claude_cli' && READ_NOW_MAY
+    : 'Looks again whether it can be used now; no model is run'
   return (
-    <>
-      <button
-        type="button"
-        className="btn btn-small"
-        aria-label={onRead ? `Read ${provider.name}’s plan now` : `Check ${provider.name}`}
-        aria-describedby={cost}
-        title={onRead ? undefined : 'Looks again whether it can be used now; no model is run'}
-        disabled={busy}
-        onClick={onRead ?? onCheck}
-      >
-        {onRead ? (busy ? 'Reading…' : 'Read now') : busy ? 'Checking…' : 'Check'}
-      </button>
-      {cost && (
-        <span id={cost} className="mp-cost">
-          one short request
-        </span>
-      )}
-    </>
+    <button
+      type="button"
+      className="btn btn-small"
+      aria-label={onRead ? `Read ${provider.name}’s plan now` : `Check ${provider.name}`}
+      title={does || undefined}
+      disabled={busy}
+      onClick={onRead ?? onCheck}
+    >
+      {onRead ? (busy ? 'Reading…' : 'Read now') : busy ? 'Checking…' : 'Check'}
+    </button>
   )
 }
 

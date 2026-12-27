@@ -127,16 +127,27 @@ async function readable(page: Page, query: string, name: string) {
   }
 }
 
-/** Nothing scrolls sideways: the page, nor this part of it. */
+/** A line wider than any card: it scrolls in its own box. */
+const LONG = 'half of what it is given, and never more than that; '.repeat(5)
+
+/** Nothing scrolls sideways once it is laid out: the page, nor this part of it. What does is named with what reaches out. */
 async function fits(page: Page, query: string, at: string) {
-  const wide = await page.evaluate(
-    q =>
-      [document.documentElement, ...document.querySelectorAll(q)]
-        .filter(one => one.scrollWidth > one.clientWidth)
-        .map(one => `${one.className || one.tagName}: ${one.scrollWidth} in ${one.clientWidth}`),
-    query,
-  )
-  expect(wide, at).toEqual([])
+  const wide = () =>
+    page.evaluate(
+      q =>
+        [document.documentElement, ...document.querySelectorAll(q)]
+          .filter(one => one.scrollWidth > one.clientWidth)
+          .map(one => {
+            const right = one.getBoundingClientRect().left + one.clientWidth
+            const out = [...one.querySelectorAll('*')].filter(part => part.getBoundingClientRect().right > right + 1)
+            const named = out.map(
+              part => `${part.getAttribute('class') ?? part.tagName} "${part.textContent?.slice(0, 40)}"`,
+            )
+            return `${one.className || one.tagName}: ${one.scrollWidth} in ${one.clientWidth} - ${named.slice(-3).join(', ')}`
+          }),
+      query,
+    )
+  await expect.poll(wide, { message: at, timeout: 3000 }).toEqual([])
 }
 
 /** A button that sends takes a press only a moment after its words changed (`SendAct`). */
@@ -155,7 +166,7 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   expect(unasked.status()).toBe(403)
 
   // Changes, at the right end of the canvas's row, with how many files changed; by the keyboard, it opens the window.
-  const { opener, small, composer } = places(page)
+  const { opener, small, full, composer } = places(page)
   await expect(opener).toHaveAccessibleName('Changes: Source Control, 3 changed', READ)
   await expect(opener).toHaveAttribute('aria-pressed', 'false')
   await opener.focus()
@@ -225,8 +236,18 @@ test('the usual, in the small window: tick, a secret asked about, say, commit, p
   await expect(push).toBeVisible(READ)
   await turned(page)
   await push.click()
-  await small.getByRole('alertdialog').getByRole('button', { name: 'Push to main' }).click()
+  // A double click on it, where a file of the list may come to stand under the pointer: not opened, and one push is sent.
+  const sent: string[] = []
+  page.on('request', one => {
+    if (one.url().endsWith('/git/push')) sent.push(one.postData() ?? '')
+  })
+  const yes = (await small.getByRole('alertdialog').getByRole('button', { name: 'Push to main' }).boundingBox())!
+  const [x, y] = [yes.x + yes.width / 2, yes.y + yes.height / 2]
+  await page.mouse.dblclick(x, y, { delay: 40 })
   await expect(push).toHaveCount(0, READ)
+  await expect(full).toHaveCount(0)
+  await expect(small).toBeVisible()
+  expect(sent).toHaveLength(1)
   expect(gitIn(origin)('rev-parse', 'main')).toBe(git('rev-parse', 'HEAD'))
 
   // Somebody else sends one: looked at again, right there, it is Pull - a plain step forward.
@@ -500,7 +521,9 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   })
   git('tag', 'v0.1')
   git('switch', '-q', '-c', 'feat/halve')
-  put(LOOK, { 'calc.py': 'def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):\n    pass\n' })
+  put(LOOK, {
+    'calc.py': `def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):  # ${LONG}\n    pass\n`,
+  })
   git('commit', '-q', '-am', 'Add halve(x)')
   git('switch', '-q', 'main')
   put(LOOK, { 'README.md': '# calc\n\nA small library.\n' })
@@ -516,7 +539,7 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
   put(LOOK, { 'draft.md': 'for later\n' })
   git('stash', 'push', '-q', '--include-untracked', '-m', 'for later')
   put(LOOK, {
-    'calc.py': 'def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):\n    return x / 2\n',
+    'calc.py': `def mean(values):\n    return sum(values) / len(values)\n\n\ndef halve(x):  # ${LONG}\n    return x / 2\n`,
     'tests/test_more.py': 'def test_more():\n    assert True\n',
     'README.md': '# calc\n\nA small library: mean, halve.\n',
     'notes.md': 'a note\n',
@@ -662,6 +685,7 @@ test('the full page: the way of a change, its lines, the history in lanes, branc
     for (const name of ['Changes', 'History', 'Branches', 'Take back']) {
       await tab(name).click()
       await expect(full.getByRole('tabpanel', { name })).not.toContainText('Reading')
+      if (name === 'History') await expect(commit).toContainText('def halve(x):', READ) // (its lines come after)
       await fits(page, '.scm-page, .scm-card, .scm-way, .scm-next', `${name} at ${width}`)
       if (width === 390 || width === 2540) await readable(page, '.scm-page', `page-${name.split(' ')[0]}-${width}`)
     }

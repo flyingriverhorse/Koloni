@@ -55,7 +55,7 @@ test('each plan with a reading shows what is left of the window with the least l
 
 test('a plan with no reading, a stale window, one read longer ago than it lasts or a failed read shows nothing - never a made-up 0%', async () => {
   const told: Record<string, Limits> = {
-    k: { ...reading([]), unknown: 'not run yet' },
+    k: { ...reading([]), unknown: 'not read yet' },
     c: reading([{ name: null, minutes: 300, used_percent: null, resets_at: null, stale: true }]),
     o: reading(
       [{ name: null, minutes: 300, used_percent: 40, resets_at: null, stale: false }],

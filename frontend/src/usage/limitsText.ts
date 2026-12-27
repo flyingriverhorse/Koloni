@@ -120,6 +120,11 @@ export function onCredits({ windows, credits }: Limits): string | null {
 /** What an OpenAI-compatible server says of itself where it says nothing of its limits (llm/limits.py NO_PLAN): no row. */
 export const NO_PLAN = 'a model server does not say what is left of a plan'
 
+/** What Claude Code's answer means signed out or on an API key: it is the same for both (llm/claude_usage.py NO_LIMITS). */
+export const NO_LIMITS = 'Claude Code gives no plan limits here: it is signed out, or it runs on an API key'
+/** What it says of one that answered and named no window (SAYS_NOTHING there): a request would not say more. */
+export const SAYS_NOTHING = "Claude Code's answer says nothing of its plan"
+
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
 /** How many of a window, with thousands set apart: "1,398". */

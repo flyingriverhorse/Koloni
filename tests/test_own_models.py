@@ -18,7 +18,8 @@ import pytest
 
 from app.api import providers as api
 from app.db.models import Provider
-from app.llm import cli_surface, limits, own_models
+from app.llm import cli_surface, own_models
+from app.llm.limits import app_server
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
 from app.teams.team import describe, guide
@@ -434,7 +435,7 @@ async def test_a_reader_cancelled_ends_its_cli_however_many_cancels_come(
         if which == "claude"
         else own_models.codex(None, home, launcher=FAKE_CODEX)
         if which == "codex"
-        else limits.app_server(None, launcher=FAKE_CODEX, home=home)  # (its plan's reader)
+        else app_server(None, launcher=FAKE_CODEX, home=home)  # (its plan's reader)
     )
     before = asyncio.all_tasks()
     task = asyncio.ensure_future(reading)

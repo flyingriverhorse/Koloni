@@ -21,6 +21,14 @@ export function turnTokens(
   }
 }
 
+/** How much of what the turn's agents sent was read again from a cache, in words; null where none of them said so. */
+export function readAgain(conv: ConvState, run: Run): string | null {
+  const read = ranIn(conv, [run]).reduce((sum, a) => sum + (a.cache_read_tokens ?? 0), 0)
+  return read > 0
+    ? `Every step sends the whole chat again: ${read.toLocaleString('en-US')} of it came from the cache.`
+    : null
+}
+
 /**
  * K-r152: a turn where some agents said their tokens and some did not - "≥ 277k tokens · 3 unknown", what was said and
  * how many did not say. Null where all said, or none did: `tokens(turnTokens(…))` says those.

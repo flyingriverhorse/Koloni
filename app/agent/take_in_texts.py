@@ -36,8 +36,9 @@ TAKE_IN_SCHEMA = _fn(
     "fail take it out again with the git tool's revert of the MERGED commit, and say so. Left "
     "alone, it "
     "waits for the user on its card. KOLONİ does the work and records that you decided, which "
-    "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
-    "made), PUT IN (with no commit), PULL REQUEST (with its address), PUSHED (sent, no pull "
+    "way, and on which words. This tool's result, for you and not for the user, begins with "
+    "MERGED (with its commit, where one was made), PUT IN (with no commit), PULL REQUEST (with "
+    "its address), PUSHED (sent, no pull "
     "request opened yet), DISCARDED (with where the work is now), ALREADY IN, ALREADY DONE or "
     "DECIDED (on its card meanwhile), or WAITS: <why> - then "
     "nothing was done with it: tell the user so.",

@@ -9,7 +9,7 @@ import { focusOn, refocus } from './focus'
 import { StoryCards, StoryPanel } from './StoryCards'
 import { type Edit, TaskPanel } from './TaskPanel'
 import { PanelHead, Picks, TitleForm } from './TodoParts'
-import { type Card, type Filter, PANEL, asksDone, cardId, cardsOf, inFilter, rowId } from './tree'
+import { type Card, type Filter, PANEL, asksDone, cardId, cardsOf, inFilter, rowId, withMove } from './tree'
 import { Declined, Waiting, waitsOf } from './Waiting'
 
 export { HIVE_KEEPER_DOES, PLAN_ASK } from './AddPanel'
@@ -142,6 +142,17 @@ function movedSaid(what: BacklogTaskChange, stories: Story[]): string {
   return story ? `Moved to “${story.title}”.` : 'Moved out of its story.'
 }
 
+/** The list with the moves on their way: a task stands in its new place at once, and in its old one again if that fails. */
+function useMoves(read: BacklogTask[] | null) {
+  const [moves, setMoves] = useState<{ id: string; what: BacklogTaskChange }[]>([])
+  const moving = (id: string, what: BacklogTaskChange, done: Promise<boolean>) => {
+    const move = { id, what }
+    setMoves(all => [...all, move])
+    void done.then(() => setMoves(all => all.filter(one => one !== move)))
+  }
+  return { backlog: read && moves.reduce((tasks, { id, what }) => withMove(tasks, id, what), read), moving }
+}
+
 const NO_PUSH: ReadonlySet<string> = new Set()
 const NONE_KEPT: ReadonlySet<string> = new Set()
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -171,12 +182,13 @@ function sentence(listed: BacklogTask[], words: number): string {
  * Orchestrator which tasks to work on. What waits for your word on the list is over it.
  */
 export function BacklogPage(props: Props) {
-  const { backlog, error, stories, tree = NO_TREE, pushes = NO_PUSH, onAdd, onChange, onDecide, onWork } = props
+  const { error, stories, tree = NO_TREE, pushes = NO_PUSH, onAdd, onChange, onDecide, onWork } = props
   const [filter, setFilter] = useState<Filter>('open')
   const [kept, setKept] = useState(NONE_KEPT)
   const [side, open] = useSide()
   const [to, setTo] = useState({ story: null as string | null, n: 0 })
   const { act, errors, told } = useActs()
+  const { backlog, moving } = useMoves(props.backlog)
   const listed = backlog?.filter(task => task.status !== 'proposed') ?? []
   const fresh = useFresh(listed)
   const known = stories ?? []
@@ -189,7 +201,10 @@ export function BacklogPage(props: Props) {
   /** A task's change. Its row stays where it is till another filter is picked, whatever its state is now. */
   const change = (id: string, back: string, what: BacklogTaskChange) => {
     if (what.status) setKept(new Set([...kept, id]))
-    return act(id, back, JSON.stringify(what), () => onChange(id, what), movedSaid(what, known))
+    const said = movedSaid(what, known)
+    const done = act(id, back, JSON.stringify(what), () => onChange(id, what), said)
+    if (said) moving(id, what, done)
+    return done
   }
   const onStory = (story: Story, what: { title?: string; closed?: boolean }, back: string) =>
     act(

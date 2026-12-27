@@ -1,13 +1,14 @@
 """What is left of a CLI's plan, why an agent's model failed, and who else has room.
 Codex says what is left without a model call (`codex app-server`, measured 11 Oct 2026):
 `app_server` is the one place it is asked, and a native run of it says it too (`Limits.codex_said`).
-Claude Code says it in every run of its own (a `rate_limit_event`): the last one is kept. It is read
-afresh in one short turn of its own (`claude_turn`) only when the user asks, and the status line of
-the user's own Claude Code sessions sends it as it changes (`of_session`). agy (`agy -p /quota`) and
-Copilot (`account.getQuota`) say it without a model turn too (measured 24 Oct 2026): they are read
-in the background as they are looked at, at most once in `AUTO_EVERY` (`Limits.refresh`). Copilot's
-same start lists what the account offers (`models.list`, `app.llm.copilot_offers`): kept on its
-providers, their rows switched by it (`Limits._offered`). No other CLI says it: theirs is unknown,
+Claude Code says it in every run of its own (a `rate_limit_event`): the last one is kept, and the
+status line of the user's own Claude Code sessions sends it as it changes (`of_session`). Claude
+Code asked (`claude_usage`), agy (`agy -p /quota`) and Copilot (`account.getQuota`) say it without a
+model turn too (measured 27 Dec and 24 Oct 2026): they are read in the background as they are looked
+at, at most once in `AUTO_EVERY` (`Limits.refresh`). A Claude Code that does not answer that is read
+in one short turn of its own (`claude_turn`), only on the user's Read now. Copilot's same start
+lists what the account offers (`models.list`, `app.llm.copilot_offers`): kept on its providers,
+their rows switched by it (`Limits._offered`). No other CLI says it: theirs is unknown,
 never a made-up number. These are the limits of the account the provider's CLI is signed in to - the
 user's own, or the provider's own sign-in folder for KOLONİ (`cli_home`); that account's id is
 dropped where it is read. An API says its rate limits in the headers of every answer (Anthropic's
@@ -39,6 +40,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Agent, LimitReading, Provider, now
 from app.llm import cli_surface
+from app.llm.claude_usage import SAYS_NOTHING
+from app.llm.claude_usage import claude_usage as claude_usage
+from app.llm.claude_usage import of_claude_usage as of_claude_usage
 from app.llm.copilot_offers import offers_of, premium_none, switched
 from app.llm.model_agy import AgyClient
 from app.llm.model_cli import (
@@ -84,7 +88,6 @@ LATEST_RESET = 4_102_444_800
 SAME_WINDOW = 600
 DOES_NOT_SAY = "this CLI does not say what is left of its plan"
 NO_PLAN = "a model server does not say what is left of a plan"
-NOT_RUN = "not run yet: Claude Code says its limits in its runs, and none has said them yet"
 NOT_ANSWERED = "not run yet: the API says its rate limits in each answer"
 FROM_ANSWER = "its last answer"
 # DeepSeek's API, the one service whose key is asked its balance (`deepseek_balance`): only a
@@ -101,8 +104,9 @@ FAILURES = (
 )
 # The CLIs that say what is left of their plan without a model turn, read as they are looked
 # at (`Limits.refresh`): no more often than this, in seconds, read well or not.
-QUIET = ("agy_cli", "copilot_cli")
+QUIET = ("codex_cli", "claude_cli", "agy_cli", "copilot_cli")
 AUTO_EVERY = 600
+AFTER_RESET = 60  # and this often in the first AUTO_EVERY after a window reset (`_just_reset`)
 # How long Copilot's `models.list` is waited for after its getQuota, at most (`_copilot_asked`).
 ALSO_SECONDS = 5.0
 NAMES = {
@@ -185,43 +189,10 @@ async def app_server(
     home: Path | None = None,
 ) -> dict:
     """What `codex app-server` answers to `account/rateLimits/read`: no model is called.
-    Started and ended the way a Codex model step is. TimeoutError when all of it - its
-    line being built and its start included - takes longer than `timeout`; then, as on
-    every other path, it is ended before this returns (`_end`: a few seconds at most).
-    ModelUnavailable when it cannot be started or says no."""
+    Started and ended the way a Codex model step is (`cli_surface.asked`). TimeoutError past
+    `timeout`; ModelUnavailable when it cannot be started or says no."""
     client = _AppServer(executable, launcher=launcher, home=home)
-    workdir = Path(tempfile.mkdtemp(prefix="koloni-limits-"))
-    starting: asyncio.Future | None = None
-    complaints: asyncio.Future | None = None
-    try:
-        async with asyncio.timeout(timeout):
-            command, shim = client._command()
-            arguments = await asyncio.to_thread(client._arguments, workdir)
-
-            # Not given up half-way: a Codex that was started is one that is ended below.
-            async def start() -> tuple:
-                return await client._start([*command, *arguments], shim, workdir)
-
-            starting = asyncio.ensure_future(start())
-            try:
-                process, _job = await asyncio.shield(starting)
-            except OSError as exc:
-                raise OwnStop(f"Codex could not be started: {exc.strerror or exc}") from None
-            stdin, stdout, errors = process.stdin, process.stdout, process.stderr
-            assert stdin is not None and stdout is not None and errors is not None  # piped
-
-            async def unheard() -> None:
-                # Read, so that it cannot fill up; none of it is kept.
-                while await errors.read(2**16):
-                    pass
-
-            complaints = asyncio.ensure_future(unheard())
-            told = await _rate_limits(stdin, stdout)
-    except (BrokenPipeError, ConnectionResetError, ValueError):
-        raise ModelUnavailable("Codex ended without saying what is left of its plan") from None
-    finally:
-        # On every path, however many cancels come: Codex and anything it started end here.
-        await to_its_end(cli_surface.ended(client, starting, complaints, workdir))
+    told = await cli_surface.asked(client, _rate_limits, timeout)
     # Whose account it is is nobody's business here: gone before anything is kept.
     return {k: v for k, v in told.items() if k != "accountId"} if isinstance(told, dict) else {}
 
@@ -982,8 +953,8 @@ def _on_server(provider: Provider) -> bool:
 class Limits:
     """What each account last said of its plan (`account`).
     A reading is kept in memory and in the database (`LimitReading`) with when it was read: after a
-    restart the last one is shown, as of then, until it is read again ("Read now"), Claude Code runs
-    again or the user's own Claude Code session says it. Why a reading failed is kept in memory
+    restart the last one is shown, as of then, until it is read again (`read`, `refresh`), Claude
+    Code runs again or the user's own Claude Code session says it. Why a reading failed is in memory
     only; an account never read says why it is not known. Without a `session_factory` (a test's): in
     memory only. `homes`: where agy is given its homes (`agy_quota`); `runtime_root`: where the
     providers' own sign-in folders are (`cli_home`)."""
@@ -1043,12 +1014,13 @@ class Limits:
             )
 
     def _take(self, of: tuple, told: dict) -> None:
-        """What Claude Code said of its windows - in a run here, a short run to read it or the
-        user's own session - taken into the account's last reading window by window. The newest
-        word on a window wins, less used too (Anthropic reset a week's use early on 23 Oct 2026
-        and kept its reset time: 93% became 5%), a later window always, an earlier one never. The
-        reading's time and source are those of what was taken; where nothing changed, nothing is
-        written - but for a short run to read it.
+        """What Claude Code said of its windows - in a run here, in a short run to read it or in the
+        user's own session (asked: `_answered`) - taken into the account's last reading window by
+        window.
+        The newest word on a window wins, less used too (Anthropic reset a week's use early on 23
+        Oct 2026 and kept its reset time: 93% became 5%), a later window always, an earlier one
+        never. The reading's time and source are those of what was taken; where nothing changed,
+        nothing is written - but where it was read for this.
         shortcut: a session idle since its last answer may say that answer's use again and take a
         higher one back for a while; tell its refreshes apart if that is seen."""
         with self._taking:
@@ -1074,17 +1046,19 @@ class Limits:
                 used, had = window["used_percent"], was["used_percent"]
                 if abs(apart) < SAME_WINDOW and (used is None or used == had):
                     continue  # the same window, nothing new said of it
+            elif was is not None and window["resets_at"] and window["resets_at"] <= told["read_at"]:
+                continue  # one that is over already, after one that has not begun
             said.add(window["name"])
             windows[window["name"]] = window
             taken = True
-        # The user's Read now is read now, though it says nothing new (the card kept
-        # "read 6 min ago, in its last run here" after it). A window it did not name keeps
+        # What was asked for it is read now, though it says nothing new (the card kept
+        # "read 6 min ago, in its last run here" after Read now). A window it did not name keeps
         # when it was read (its own `read_at`): it is not read now.
-        if taken or told.get("source") == SHORT_RUN:
+        if taken or told["source"] == SHORT_RUN:
             self._keep(
                 of,
                 {
-                    **{k: v for k, v in kept.items() if k != "failed"},
+                    **{k: v for k, v in kept.items() if k not in ("failed", "unknown")},
                     "read_at": told["read_at"],
                     "source": told["source"],
                     "windows": [
@@ -1105,7 +1079,8 @@ class Limits:
 
     def codex_said(self, of: tuple, told: dict) -> None:
         """Codex said its limits in a native run (`account/rateLimits/updated`, which holds
-        what `app_server` reads): kept as a reading of it is. Only its plan's own limit."""
+        what `app_server` reads): kept as a reading of it is, its background read not due again
+        until AUTO_EVERY from now. Only its plan's own limit."""
         # shortcut: a limit of another id (one model's, say) is passed over, not shown;
         # show it beside the plan's once such a notification is seen.
         limits = told.get("rateLimits")
@@ -1115,6 +1090,7 @@ class Limits:
         if "unknown" not in reading:
             with self._taking:
                 self._keep(of, reading)
+            self._tried[of] = time.monotonic()
 
     def copilot_said(self, of: tuple, told: dict) -> None:
         """Copilot said what is left of its plan in a native run (`account.getQuota` asked of its
@@ -1155,8 +1131,10 @@ class Limits:
         self._take(("claude_cli", None), reading)
 
     def forget(self, session: Session, of: tuple) -> None:
-        """An account no provider is on any more: what was read of it goes, in `session`."""
+        """An account no provider is on any more: what was read of it goes, in `session`, and what
+        is being read of it is not kept (`_ask`)."""
         with self._taking:
+            self._reading.pop(of, None)
             self._kept.pop(of, None)
             row = session.get(LimitReading, json.dumps(of))
             if row is not None:
@@ -1170,33 +1148,38 @@ class Limits:
         kept = self._known(account(provider))
         if kept:
             return _as_of(kept, datetime.now(UTC))
-        if provider.kind == "claude_cli":
-            return {"unknown": NOT_RUN}
-        if provider.kind in ("codex_cli", *QUIET) or is_deepseek(provider):
+        if provider.kind in QUIET or is_deepseek(provider):
             return {"unknown": NOT_READ}
         if provider.kind == "anthropic":
             return {"unknown": NOT_ANSWERED}
         return {"unknown": DOES_NOT_SAY if provider.kind.endswith("_cli") else NO_PLAN}
 
-    async def read(self, provider: Provider) -> dict:
-        """The same, read afresh: where the user asks ("Read now") - Codex over its
-        app-server, Claude Code in one short turn (`claude_turn`), agy and Copilot with no
-        turn (`agy_quota`, `copilot_quota`); DeepSeek's balance (`deepseek_balance`). One at a
-        time for an account: whoever asks meanwhile waits for that one."""
+    async def read(self, provider: Provider, short_run: bool = False) -> dict:
+        """The same, read afresh, where the user asks (Check now, Read now): each CLI with no model
+        turn (`app_server`, `claude_usage`, `agy_quota`, `copilot_quota`); DeepSeek's balance
+        (`deepseek_balance`). `short_run`, Read now's alone: a Claude Code that does not answer that
+        is read in one short turn (`claude_turn`). One at a time for an account: whoever asks
+        meanwhile waits for that one."""
         if (provider.kind not in NAMES or _on_server(provider)) and not is_deepseek(provider):
             return self.last(provider)
         # (Shielded: one asker going away does not take the reading from the others.)
-        await asyncio.shield(self._asking(provider))
+        why = await asyncio.shield(self._asking(provider))
+        if why and why != SAYS_NOTHING and short_run:
+            why = await asyncio.shield(self._asking(provider, turn=True))
+        of = account(provider)
+        with self._taking:
+            if why and "read_at" in (kept := self._known(of)):
+                self._keep(of, {**kept, "failed": why})
         return self.last(provider)
 
     def refresh(self, provider: Provider, now: bool = False) -> asyncio.Future | None:
-        """agy's or Copilot's plan read in the background as it is looked at (the plan meter,
-        every few seconds): when it was last asked - read well or not, or else last read
+        """A plan of `QUIET` read in the background as it is looked at (the plan meter, every few
+        seconds): when it was last asked - read well or not, or else last read
         before a restart - more than AUTO_EVERY ago, or (`now`) at once: after Copilot refused
-        a model or a routing. A Copilot whose account's list was never kept is due too. Not
-        waited for here: what was read before is shown meanwhile; the reading in flight, if any,
-        is returned to whoever would wait (`api.providers.read_offers`). Not one switched off:
-        nobody uses it."""
+        a model or a routing; or a minute on, just after a window has reset. A Copilot whose
+        account's list was never kept is due too. Not waited for here: what was read before is shown
+        meanwhile; the reading in flight, if any, is returned to whoever would wait
+        (`api.providers.read_offers`). Not one switched off: nobody uses it."""
         if provider.kind not in QUIET or _on_server(provider) or provider.enabled is False:
             return None
         of = account(provider)
@@ -1210,13 +1193,23 @@ class Limits:
             if read_at is not None and read_at.tzinfo is None:
                 read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
             ago = (datetime.now(UTC) - read_at).total_seconds() if read_at else math.inf
+        if AFTER_RESET <= ago < AUTO_EVERY and self._just_reset(of):
+            ago = math.inf
         if provider.kind == "copilot_cli":  # (and its account's list, never asked: for ever ago)
             listed = self._listed.get(of, None if provider.offers is None else self._born)
             ago = max(ago, math.inf if listed is None else time.monotonic() - listed)
         return self._asking(provider) if ago >= AUTO_EVERY else self._reading.get(of)
 
-    def _asking(self, provider: Provider) -> asyncio.Future:
-        """The account's CLI being asked: the one asked already, or one asked now."""
+    def _just_reset(self, of: tuple) -> bool:
+        """Whether a window, as last read, reset in the last AUTO_EVERY: Claude Code still gives the
+        old one for half a minute or more (measured, 27 Dec 2026), so one reading may not do."""
+        now = datetime.now(UTC)
+        since = now - timedelta(seconds=AUTO_EVERY)
+        windows = self._known(of).get("windows") or []
+        return any(w["resets_at"] and since < w["resets_at"] <= now for w in windows)
+
+    def _asking(self, provider: Provider, turn: bool = False) -> asyncio.Future:
+        """The account's CLI being asked: the one asked already, or one asked now (`_ask`)."""
         of = account(provider)
         reading = self._reading.get(of)
         if reading is None:
@@ -1228,6 +1221,7 @@ class Limits:
                     provider.executable,
                     provider.api_key,
                     cli_home(self._root, provider),
+                    turn,
                 )
             )
         return reading
@@ -1239,46 +1233,28 @@ class Limits:
         executable: str | None,
         token: str | None = None,
         home: Path | None = None,
-    ) -> None:
-        """Read an account's plan once and keep the reading, or why there is none."""
+        turn: bool = False,
+    ) -> str | None:
+        """Read an account's plan once and keep the reading, or why there is none. `turn`: Claude
+        Code's in a short turn. Returns why a Claude Code asked without one did not say: `read` says
+        it beside what was last read, a look in the background does not."""
         self._tried[of] = time.monotonic()
-        had = self._known(of).get("read_at")  # (what was read before it is asked)
-        claude = kind == "claude_cli"
+        had, before = self._known(of).get("read_at"), self._said_at(of)  # (as it is asked)
         try:
-            try:
-                if kind == "codex_cli":
-                    told = of_codex(
-                        await app_server(executable, SECONDS, home=home), datetime.now(UTC)
-                    )
-                elif kind == "agy_cli":
-                    told = of_agy(
-                        await agy_quota(executable, self._homes, SECONDS), datetime.now(UTC)
-                    )
-                elif kind == "copilot_cli":
-                    told = await self._copilot(of, executable, token)
-                elif kind == "openai_compat":  # (DeepSeek's only: `read`)
-                    told = of_deepseek(await deepseek_balance(token, SECONDS), datetime.now(UTC))
-                else:
-                    told = of_claude(
-                        await claude_turn(executable, CLAUDE_SECONDS, home=home), datetime.now(UTC)
-                    )
-                    if "unknown" not in told:
-                        told["source"] = SHORT_RUN
-            except TimeoutError:
-                seconds = CLAUDE_SECONDS if claude else SECONDS
-                told = {
-                    "unknown": f"{NAMES.get(kind, 'DeepSeek')} did not answer within "
-                    f"{seconds:g} seconds"
-                }
-            except ModelUnavailable as exc:
-                told = {"unknown": str(exc)}
+            told = await self._told(of, kind, executable, token, home, turn)
             with self._taking:
+                if self._reading.get(of) is not asyncio.current_task():
+                    return None  # (`forget`: nobody is on that account any more)
+                if kind == "claude_cli" and not turn:
+                    return self._answered(of, told, before)
                 kept = self._known(of)
+                # What was kept after this one was asked (a run's own word, the user's session)
+                # is fresher than it.
+                fresher = kept.get("read_at") != had
                 if "unknown" in told and "read_at" in kept:
                     # The last good reading stays, with its time; why this one failed is
-                    # said beside it - unless it was kept after this one was asked (a
-                    # native run's): that one is fresher than the failure.
-                    if kept["read_at"] == had:
+                    # said beside it - unless it is the fresher one.
+                    if not fresher:
                         self._keep(of, {**kept, "failed": told["unknown"]})
                 elif kind == "openai_compat" and "unknown" not in told:
                     # The balance, read now and kept as such: the windows its last answer said
@@ -1292,12 +1268,72 @@ class Limits:
                             "windows": [],
                         },
                     )
-                elif not claude:
-                    self._keep(of, told)
-                else:
+                elif turn:
                     self._take_now(of, told)
+                elif not fresher:
+                    self._keep(of, told)
+            return None
         finally:
-            del self._reading[of]
+            if self._reading.get(of) is asyncio.current_task():
+                del self._reading[of]
+
+    def _said_at(self, of: tuple) -> dict:
+        """When each window of an account's last reading was said."""
+        kept = self._known(of)
+        return {w["name"]: w.get("read_at") or kept["read_at"] for w in kept.get("windows") or []}
+
+    def _answered(self, of: tuple, told: dict, before: dict) -> str | None:
+        """For `_ask`: Claude Code's own answer about its plan, whole: its 5 hours and its week are
+        as it says them, one it does not give is gone (another account may be signed in now). What
+        only runs name stays, and a window a run or the user's session named since it was asked
+        (`before`: when each was said) is newer. Returns why it did not say, if so."""
+        kept, at = self._known(of), self._said_at(of)
+        newer = {name for name, said in at.items() if said != before.get(name)}
+        if "unknown" in told:
+            if "read_at" not in kept:
+                self._keep(of, told)
+            elif "read_at" in told and not newer:
+                # (Signed out, maybe for a moment: the numbers last read stay, with their time.)
+                self._keep(of, {**kept, "failed": told["unknown"]} if at else told)
+            return None if newer or "read_at" in told else told["unknown"]
+        windows = {w["name"]: w for w in told["windows"]}
+        for window in kept.get("windows") or []:
+            name = window["name"]
+            if name in newer or name not in CLAUDE_MINUTES:
+                windows[name] = {**window, "read_at": at[name]}
+        self._keep(of, {**told, "windows": list(windows.values())})
+        return None
+
+    async def _told(
+        self,
+        of: tuple,
+        kind: str,
+        executable: str | None,
+        token: str | None,
+        home: Path | None,
+        turn: bool,
+    ) -> dict:
+        """For `_ask`: the CLI asked, or DeepSeek; its reading, or why there is none."""
+        claude = kind == "claude_cli"
+        seconds = CLAUDE_SECONDS if turn else cli_surface.SECONDS if claude else SECONDS
+        try:
+            if turn:
+                told = of_claude(await claude_turn(executable, seconds, home=home), now())
+                return told if "unknown" in told else {**told, "source": SHORT_RUN}
+            if claude:
+                return of_claude_usage(await claude_usage(executable, seconds, home=home), now())
+            if kind == "codex_cli":
+                return of_codex(await app_server(executable, seconds, home=home), now())
+            if kind == "agy_cli":
+                return of_agy(await agy_quota(executable, self._homes, seconds), now())
+            if kind == "copilot_cli":
+                return await self._copilot(of, executable, token)
+            return of_deepseek(await deepseek_balance(token, seconds), now())  # (`read`)
+        except TimeoutError:
+            name = NAMES.get(kind, "DeepSeek")
+            return {"unknown": f"{name} did not answer within {seconds:g} seconds"}
+        except ModelUnavailable as exc:
+            return {"unknown": str(exc)}
 
     async def _copilot(self, of: tuple, executable: str | None, token: str | None) -> dict:
         """Copilot's plan as it is shown, and what its account offers - kept on its providers

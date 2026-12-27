@@ -22,7 +22,7 @@ if not hasattr(models, "LimitReading"):
     pytest.skip("slice 60a is not built yet", allow_module_level=True)  # written before the code
 
 from app.config import load_settings  # noqa: E402
-from app.llm.limits import NOT_RUN, account  # noqa: E402
+from app.llm.limits import NOT_READ, account  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -61,7 +61,7 @@ def test_claude_codes_last_reading_is_there_after_a_restart(settings_env):
     again = started(settings_env)  # the app restarted
     try:
         kept = again.get(f"/api/providers/{made.json()['id']}/limits").json()
-        assert kept.get("unknown") != NOT_RUN
+        assert kept.get("unknown") != NOT_READ
         assert kept["windows"][0]["used_percent"] == 42 and kept["read_at"]
     finally:
         again.__exit__(None, None, None)

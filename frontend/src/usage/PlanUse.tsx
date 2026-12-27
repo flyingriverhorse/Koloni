@@ -9,7 +9,7 @@ type Window = Limits['windows'][number]
 
 interface Props {
   providers: Provider[]
-  /** What a CLI last said of its plan; never read afresh from here (Claude Code's Read now runs a turn). */
+  /** What a CLI last said of its plan; never read afresh from here. */
   onLimits: (providerId: string) => Promise<Limits>
   /** How often it is asked again. */
   every: number
@@ -96,8 +96,8 @@ export function PlanUse({ providers, onLimits, every, budget, onOpen, onBudget, 
         )
     }
     ask()
-    // Asked as often as the Board: the last reading is looked up. Only agy and Copilot, which need no turn for it,
-    // are read afresh by the server meanwhile, at most once in 10 minutes.
+    // Asked as often as the Board: the last reading is looked up. Each CLI is asked
+    // afresh by the server meanwhile, with no model called, at most once in 10 minutes.
     const timer = setInterval(() => document.hidden || ask(), every)
     return () => {
       live = false

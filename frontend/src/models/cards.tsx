@@ -177,11 +177,10 @@ function creditsAside(limits: Limits | null): string | null {
   return limits?.credits?.balance ? `${balance(limits.credits.balance)} credits` : null
 }
 
-/** Why a CLI's plan use is not known, in short: Claude Code says it in its own runs, Codex when it is read. */
+/** Why a CLI's plan use is not known, in short. */
 function unknownOf(limits: Limits | null): string {
   const why = limits?.unknown
   if (!why) return 'plan use not known'
-  if (why.startsWith('not run yet')) return 'Known after its first run here'
   const short = why.split(':')[0]
   return short[0].toUpperCase() + short.slice(1)
 }

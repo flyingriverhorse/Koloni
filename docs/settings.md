@@ -252,7 +252,8 @@ What each part does, and how to talk with KOLONİ, is in [Voice](use/voice.md).
 
 For every browser on this computer:
 
-- **Reads aloud** and **Writes down what you say**: the speech models, each with **Download**, **Cancel** or **Remove**.
+- **What it needs**, at the top, has the speech models: **Reads aloud** and **Writes down what you say**, each with
+  **Download**, **Cancel** or **Remove**.
 - **Written down by**: **Automatic**, **Graphics card** or **Processor**
   ([On the graphics card](use/voice.md#on-the-graphics-card)).
 
@@ -266,6 +267,8 @@ For this browser only:
 - **How the Orchestrator speaks**: your words on its tone. Under **Rarely needed**, as **Written down by** is.
 
 ## Your data
+
+**A backup** holds the next two, **Export everything** and **Restore from a file**.
 
 ### Export
 

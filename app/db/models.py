@@ -1352,8 +1352,8 @@ class Price(Base):
 
 
 class LimitReading(Base):
-    """What an account last said of its plan (`app.llm.limits`): Claude Code's from its runs,
-    Codex's from "Check now". Kept so that a restart does not forget it."""
+    """What an account last said of its plan (`app.llm.limits`): Claude Code's from its runs
+    and as it is asked, Codex's from "Check now". Kept so that a restart does not forget it."""
 
     __tablename__ = "limit_readings"
     # `app.llm.limits.account`, as JSON: the CLI's kind and its command, or a provider's id.

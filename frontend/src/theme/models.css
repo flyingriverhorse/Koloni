@@ -176,10 +176,6 @@
   box-shadow: 0 0 0 1px var(--hive-ink);
 }
 
-.mp-cost {
-  font-size: var(--text-meta);
-}
-
 .mp-note {
   padding: 8px 14px 0;
   color: var(--warn);
@@ -224,13 +220,13 @@
 
 .mp-jar svg {
   display: block;
-  width: 104px;
+  width: 88px;
   height: auto;
   margin: 0 auto 4px;
 }
 
 .mp-lone .mp-jar svg {
-  width: 84px;
+  width: 72px;
 }
 
 .mp-jar b {
@@ -1022,7 +1018,7 @@
   .mp-jar svg,
   .mp-lone .mp-jar svg {
     flex: none;
-    width: 70px;
+    width: 60px;
     margin: 0;
   }
 

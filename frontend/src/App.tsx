@@ -360,6 +360,28 @@ export function App() {
     if (projectId && ['memory', 'knowledge', 'agents'].includes(view)) void useApp.getState().loadKnowledge()
   }, [projectId, view])
 
+  // The roles and their categories as Agents opens, and as the user comes back to it (another window may have changed
+  // them), at most every 2 s.
+  useEffect(() => {
+    if (view !== 'agents') return
+    let last = 0
+    const read = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 2000) return
+      last = Date.now()
+      void useApp
+        .getState()
+        .rereadRoles()
+        .catch(() => {})
+    }
+    read()
+    window.addEventListener('focus', read)
+    document.addEventListener('visibilitychange', read)
+    return () => {
+      window.removeEventListener('focus', read)
+      document.removeEventListener('visibilitychange', read)
+    }
+  }, [view])
+
   useEffect(() => {
     // The conversations: what the list says of each (changes kept) may be decided since.
     // So may the board: a chat looked at a moment ago stood in the comb as "not seen" till the next reading (5 s).
@@ -738,6 +760,7 @@ export function App() {
       onTiers={useApp.getState().tiers}
       onSaveTiers={useApp.getState().saveTiers}
       onLimits={useApp.getState().limits}
+      every={BOARD_POLL_MS}
       onClaudeSetup={useApp.getState().claudeSetup}
       onUsage={usageEverywhere}
       prices={prices}
@@ -846,6 +869,7 @@ export function App() {
       budget={budget}
       providers={providers}
       onLimits={useApp.getState().limits}
+      every={BOARD_POLL_MS}
       prices={prices}
       cataloguePrices={cataloguePrices}
       onPrice={useApp.getState().savePrice}

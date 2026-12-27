@@ -418,9 +418,9 @@ def get_providers(session: Session = Depends(get_session)):
 @router.get("/{provider_id}/limits", response_model=LimitsOut)
 async def get_limits(provider_id: str, request: Request, session: Session = Depends(get_session)):
     """What is known of what is left of the provider's plan: what was last read, by Codex,
-    Claude Code, the user's own Claude Code session, agy or Copilot. Only agy and Copilot,
-    which say it without a model turn, are asked for it - in the background, at most once
-    in ten minutes (`Limits.refresh`); this answers at once."""
+    Claude Code, the user's own Claude Code session, agy or Copilot. The CLI is asked
+    for it, with no model turn - in the background, at most once in ten minutes
+    (`Limits.refresh`); this answers at once."""
     provider = _provider(session, provider_id)
     limits = request.app.state.providers.limits
     limits.refresh(provider)
@@ -432,14 +432,20 @@ async def get_limits(provider_id: str, request: Request, session: Session = Depe
     response_model=LimitsOut,
     dependencies=[Depends(require_own_origin)],
 )
-async def check_limits(provider_id: str, request: Request, session: Session = Depends(get_session)):
-    """The same, read afresh: Codex is asked (no model is called), Claude Code runs one
-    short turn. The user's, from the app's own page: a command an agent runs cannot have
-    it started. Not one switched off: Claude Code's would be a model turn."""
+async def check_limits(
+    provider_id: str,
+    request: Request,
+    short_run: bool = False,
+    session: Session = Depends(get_session),
+):
+    """The same, read afresh: the CLI is asked, no model is called. With `short_run` (the Models
+    page's Read now) a Claude Code that does not answer that runs one short turn on the plan. The
+    user's, from the app's own page: a command an agent runs cannot have it started. Not one
+    switched off."""
     provider = _provider(session, provider_id)
     if provider.enabled is False:
         raise HTTPException(409, f"{provider.name} is switched off")
-    return await request.app.state.providers.limits.read(provider)
+    return await request.app.state.providers.limits.read(provider, short_run)
 
 
 SESSION_BYTES = 4096

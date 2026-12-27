@@ -311,7 +311,7 @@ function Acts({ task, card, onChange, onDelete, onOpen, onEdit }: Props) {
 
 /** The task being changed: its fields, what it waits for, Save and Cancel. Esc leaves it as it was, as Cancel does. */
 function TaskEdit({ task, listed, choice, edit, onEdit, onChange, onClose }: Props & { edit: Edit }) {
-  const others = listed.filter(one => one.id !== task.id && (one.status !== 'done' || edit.after.includes(one.id)))
+  const others = listed.filter(one => one.id !== task.id && (!isDone(one) || edit.after.includes(one.id)))
   const save = async () => {
     if (await onChange({ ...cleaned(edit.task), after: edit.after })) onEdit(null)
   }

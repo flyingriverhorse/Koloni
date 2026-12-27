@@ -36,6 +36,8 @@ interface Props {
   /** The providers, and how the plan of one is read: with both, the plans are on the shelf. */
   providers?: Provider[]
   onLimits?: (providerId: string, afresh: boolean) => Promise<Limits>
+  /** How often those readings are looked up again. */
+  every?: number
   /** What the user says models cost, and how one is written or taken away: with both, the page has its prices. Each throws ApiError. */
   prices?: Price[]
   /** models.dev's price of the models in use, where the user wrote none. */
@@ -456,6 +458,7 @@ export function UsagePage({
   onOpen,
   providers = [],
   onLimits,
+  every,
   prices = [],
   cataloguePrices = [],
   onPrice,
@@ -473,7 +476,7 @@ export function UsagePage({
   const [period, setPeriod] = useState<Period>('today')
   // Counted up when a price changes: the usage is then read again, with its cost.
   const [priced, setPriced] = useState(0)
-  const limits = useLimits(providers, onLimits)
+  const limits = useLimits(providers, onLimits, every)
   const { view, place, open, home } = useView()
   const scope = everywhere ? null : project.id
   // (Read first: the period's own reading is the last asked.)
