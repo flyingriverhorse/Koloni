@@ -1,20 +1,15 @@
 // 0.2.4: an approved plan is drawn on the Canvas as a map of its steps - what waits for what, who is at work, what
 // changed on the way, what a review sent back, and how it is known that all of it is done. At each stage, at 1440 and at
 // 960 px, no box lies on another, no line runs through one, and the page has no sideways scroll; every word reads at 4.5.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
-import { contrasts, messageBox, middleTabs, openFreshConversation, putAppBack, shot } from './helpers'
-import { MAP_GATE } from './plan-map.mjs'
+import { answerAsk, contrasts, messageBox, middleTabs, openFreshConversation, putAppBack, shot } from './helpers'
+import { letMapOn } from './plan-map.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 test.afterAll(async ({ request }) => putAppBack(request))
-
-const letOnTo = (stage: number) => {
-  mkdirSync(path.dirname(MAP_GATE), { recursive: true })
-  writeFileSync(MAP_GATE, String(stage))
-}
 
 /** What lies on what: two boxes, or a line and a box that is at neither of its ends. */
 const tangles = (page: Page) =>
@@ -47,7 +42,7 @@ const tangles = (page: Page) =>
 for (const theme of ['light', 'dark'] as const)
   test(`in the ${theme} theme: an approved plan at work, changed, sent back and done`, async ({ page }) => {
     test.setTimeout(150_000)
-    letOnTo(0)
+    letMapOn(0)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page, { root: mkdtempSync(path.join(os.tmpdir(), 'koloni-map-')) })
     const chat = page.getByRole('region', { name: 'Chat' })
@@ -95,7 +90,7 @@ for (const theme of ['light', 'dark'] as const)
     await stands('approved')
 
     // At work: one done, three agents on the three that waited for it.
-    letOnTo(1)
+    letMapOn(1)
     await expect(lead).toContainText('1 of 6 done, 3 at work', { timeout: 30_000 })
     await expect(step(1)).toContainText('1 file, +142 −0')
     await expect(step(3)).toContainText('Coder 2')
@@ -112,7 +107,7 @@ for (const theme of ['light', 'dark'] as const)
       .click()
 
     // Changed: a step left out, one added, one that asks.
-    letOnTo(3)
+    letMapOn(3)
     await expect(step(3)).toContainText('Asks: May a guest keep one?', { timeout: 30_000 })
     await expect(step(2)).toContainText('Left out: My account has such a page')
     await expect(step(7)).toContainText('For a Coder, after 3. Added on the way')
@@ -120,10 +115,8 @@ for (const theme of ['light', 'dark'] as const)
     await stands('changed')
 
     // Sent back: the review found two things on a step that was done.
-    letOnTo(4)
-    const ask = chat.getByRole('form', { name: 'Orchestrator asks' })
-    await ask.getByRole('radio', { name: 'Yes' }).check()
-    await ask.getByRole('button', { name: 'Submit' }).click()
+    letMapOn(4)
+    await answerAsk(chat, 'Yes')
     await expect(step(4)).toContainText('Second round: mends 2 findings', { timeout: 30_000 })
     await expect(step(6)).toContainText('2 findings. Looks again after 4')
     await expect(canvas.locator('.edge-arc')).toHaveText('2 findings')
@@ -140,7 +133,7 @@ for (const theme of ['light', 'dark'] as const)
     await page.getByRole('button', { name: 'Close timeline' }).click()
 
     // Done: what showed each point, and the one nobody tried.
-    letOnTo(6)
+    letMapOn(6)
     await expect(lead).toContainText(/All 6 done, in /, { timeout: 30_000 })
     await expect(step(4)).toContainText('second round')
     await expect(step(6)).toContainText('Nothing left to change')

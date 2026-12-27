@@ -1,11 +1,18 @@
 // What the scripted model says in plan-map.spec.ts: a plan of six steps, approved, and its work - agents that answer to
 // steps, a step left out, one added, one sent back by a review, all done. Each stage waits for the spec's word: a number
-// in `MAP_GATE`.
-import { readFileSync } from 'node:fs'
+// in `MAP_GATE` (`letMapOn`).
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { OUTSIDE_DIR } from './paths.mjs'
 
-export const MAP_GATE = path.join(OUTSIDE_DIR, 'plan-map-gate')
+const MAP_GATE = path.join(OUTSIDE_DIR, 'plan-map-gate')
+
+/** The walk goes on to this stage. */
+export const letMapOn = stage => {
+  mkdirSync(OUTSIDE_DIR, { recursive: true })
+  writeFileSync(MAP_GATE, String(stage))
+}
+
 const ASKED = 'Let customers keep a delivery address, but show me a plan first'
 const STEPS = [
   'Keep addresses with the customer',
