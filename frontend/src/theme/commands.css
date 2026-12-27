@@ -2393,6 +2393,11 @@ fieldset.choice > label .choice-note {
   font-weight: 600;
 }
 
+.agent-plan-left_out {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
 .agent-plan-pending {
   color: var(--faint);
 }

@@ -1,16 +1,17 @@
-import { CaretDown, CaretRight, CaretUp, CheckCircle, Circle, CircleNotch } from '@phosphor-icons/react'
+import { CaretDown, CaretRight, CaretUp, CheckCircle, Circle, CircleNotch, MinusCircle } from '@phosphor-icons/react'
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { useNow } from '../agents/useNow'
 import type { Agent } from '../api/types'
 import { took } from '../canvas/timeline'
-import type { ConvState } from '../state/applyEvent'
-import { type Step, type StepList, doneOf, pinnedSteps, workersOf } from './stepList'
+import type { ConvState, PlanRow as Step } from '../state/applyEvent'
+import { type StepList, doneOf, pinnedSteps, standing, workersOf } from './stepList'
 
 /** `turns`: somebody is at work on it right now; else its step stands still, not done yet. */
 function Mark({ status, turns = false }: { status: Step['status']; turns?: boolean }) {
   if (status === 'completed')
     return <CheckCircle size={16} weight="fill" className="step-mark step-mark-done" aria-hidden />
+  if (status === 'left_out') return <MinusCircle size={16} className="step-mark" aria-hidden />
   return turns && status === 'inProgress' ? (
     <CircleNotch size={16} weight="bold" className="step-mark spin" aria-hidden />
   ) : (
@@ -21,9 +22,17 @@ function Mark({ status, turns = false }: { status: Step['status']; turns?: boole
 /** What a step says beside its mark: to who cannot see it - and, left open once the work is over, to everybody: the
  *  Orchestrator did not tick it, whether it was done nobody can say. */
 function Said({ status, turns, over }: { status: Step['status']; turns: boolean; over: boolean }) {
+  if (status === 'left_out') return null // (its note says so)
   if (over && status !== 'completed') return <em>not ticked</em>
   const said = status === 'completed' ? 'done' : status === 'inProgress' && turns ? 'at work on it' : 'not done yet'
   return <span className="visually-hidden">{said}</span>
+}
+
+/** How a step parts from the plan as it was approved, with the Orchestrator's reason; null: it does not. */
+function noteOf({ status, why, added }: Step): string | null {
+  if (status === 'left_out') return `Left out: ${why ?? 'no reason given'}`
+  if (added) return `Added on the way${why ? `: ${why}` : ''}`
+  return null
 }
 
 function Steps({ list: { steps, turns, look } }: { list: StepList }) {
@@ -32,7 +41,10 @@ function Steps({ list: { steps, turns, look } }: { list: StepList }) {
       {steps.map((step, index) => (
         <li key={index} className={`step-${step.status}`}>
           <Mark status={step.status} turns={turns} />
-          <span>{step.step}</span>
+          <span>
+            <span>{step.step}</span>
+            {noteOf(step) && <small>{noteOf(step)}</small>}
+          </span>
           <Said status={step.status} turns={turns} over={look !== 'working'} />
         </li>
       ))}
@@ -40,7 +52,7 @@ function Steps({ list: { steps, turns, look } }: { list: StepList }) {
   )
 }
 
-/** Who is at work and for how long, from KOLONİ's record: which step an agent is at is on no record, so none is named beside a step. */
+/** Who is at work and for how long, from KOLONİ's record. */
 function Workers({ agents }: { agents: Agent[] }) {
   const now = useNow(1000)
   return agents.map((one, index) => (
@@ -56,14 +68,15 @@ function Workers({ agents }: { agents: Agent[] }) {
 /** A request's steps at their place in its answer: one quiet line that opens (0.2.3). Over, it names those not ticked. */
 export function StepsCard({ list }: { list: StepList }) {
   const { steps, look } = list
-  const count = `${doneOf(steps)} of ${steps.length}`
-  const over = `${count} steps ${doneOf(steps) === steps.length ? 'done' : 'ticked'}`
+  const most = standing(steps)
+  const count = `${doneOf(steps)} of ${most.length}`
+  const over = `${count} steps ${doneOf(steps) === most.length ? 'done' : 'ticked'}`
   const line = { working: `Steps · ${count} done`, stopped: `Stopped · ${over}`, over }
-  const left = look === 'working' ? [] : steps.filter(step => step.status !== 'completed')
+  const left = look === 'working' ? [] : most.filter(step => step.status !== 'completed')
   return (
     <details className="step-list">
       <summary>
-        <Mark status={doneOf(steps) === steps.length ? 'completed' : 'pending'} />
+        <Mark status={doneOf(steps) === most.length ? 'completed' : 'pending'} />
         <span>
           {line[look]}
           {left.length > 0 && <small>Not ticked: {left.map(step => step.step).join(' · ')}</small>}
@@ -107,6 +120,7 @@ function Line({ list, workers, open, onOpen }: LineProps) {
   const line = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const { steps, turns } = list
+  const most = standing(steps).length
   const at = steps.find(step => step.status === 'inProgress')
   // Gone with the focus in it, the focus goes on into the message box.
   useLayoutEffect(() => {
@@ -125,10 +139,10 @@ function Line({ list, workers, open, onOpen }: LineProps) {
   return (
     <div ref={line} className="steps-line" onKeyDown={onKeyDown}>
       <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => onOpen(!open)}>
-        <Mark status={doneOf(steps) === steps.length ? 'completed' : (at?.status ?? 'pending')} turns={turns} />
+        <Mark status={doneOf(steps) === most ? 'completed' : (at?.status ?? 'pending')} turns={turns} />
         <span className="steps-line-count">
           <span className="visually-hidden">Steps: </span>
-          {doneOf(steps)} of {steps.length} done
+          {doneOf(steps)} of {most} done
         </span>
         <span className="steps-line-step">{at?.step}</span>
         <span className="steps-line-who">

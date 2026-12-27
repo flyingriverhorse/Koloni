@@ -1,9 +1,7 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Agent, Run, ToolCall } from '../api/types'
 import { answersOf, atWorkIn, headsOf } from '../canvas/turns'
-import { TERMINAL, type AgentLive, type ConvState } from '../state/applyEvent'
-
-export type Step = NonNullable<AgentLive['plan']>[number]
+import { TERMINAL, type ConvState, type PlanRow as Step } from '../state/applyEvent'
 
 /**
  * A request's list of steps, as the Orchestrator showed it last in any of its answers. `working` while an answer or an
@@ -13,12 +11,14 @@ export type Step = NonNullable<AgentLive['plan']>[number]
 export type StepList = { steps: Step[]; look: 'working' | 'stopped' | 'over'; turns: boolean; runIds: string[] }
 
 export const doneOf = (steps: Step[]) => steps.filter(step => step.status === 'completed').length
+/** The steps still part of the job: those left out are shown, and counted nowhere. */
+export const standing = (steps: Step[]) => steps.filter(step => step.status !== 'left_out')
 
 /** A call that shows the Orchestrator's steps (update_plan; a Codex plan of its own is kept as one): never a row, unless it went wrong. */
 const showsSteps = (call: ToolCall) =>
   call.name === 'update_plan' && ['pending', 'running', 'succeeded'].includes(call.status)
 
-/** The steps a call holds, as KOLONİ kept them (`shown_plan`: masked, cut). A list of one step is none. */
+/** The steps a call holds, as KOLONİ kept them (`plan_list.py`: masked, cut). A list of one step is none. */
 function stepsOf(call: ToolCall | undefined): Step[] | null {
   if (!call) return null
   try {
@@ -77,7 +77,7 @@ function lookOf(state: ConvState, steps: Step[], runs: Run[]): Pick<StepList, 'l
   )
   const turns = below > 0 || runs.some(run => run.status === 'running')
   if (turns || runs.some(run => !TERMINAL.has(run.status))) return { look: 'working', turns }
-  const left = doneOf(steps) < steps.length && runs.at(-1)?.status !== 'completed'
+  const left = doneOf(steps) < standing(steps).length && runs.at(-1)?.status !== 'completed'
   return { look: left ? 'stopped' : 'over', turns }
 }
 

@@ -82,10 +82,19 @@ export interface ConvState {
   olderFrom: string | null
 }
 
-/** What an agent's CLI says while it works (89j): its context's fill, and Codex's plan - its words are data. */
+/** A step of an agent's plan as KOLONİ keeps it (`plan_list.py`): its words are data. `added`: an approved plan did not have
+ *  it. What the Orchestrator said of its number, what it waits for and who does it is on record beside it. */
+export interface PlanRow {
+  step: string
+  status: 'pending' | 'inProgress' | 'completed' | 'left_out'
+  why?: string
+  added?: boolean
+}
+
+/** What an agent's CLI says while it works (89j): its context's fill, and Codex's plan. */
 export interface AgentLive {
   context: { used: number; window: number } | null
-  plan: { step: string; status: 'pending' | 'inProgress' | 'completed' }[] | null
+  plan: PlanRow[] | null
 }
 
 export const TERMINAL: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])

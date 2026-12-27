@@ -143,6 +143,12 @@ for (const theme of ['light', 'dark'] as const)
     await expect(
       chat.getByText('Done, without "4. Check it in the browser — 420 px and wide", and with "look at the phone too".'),
     ).toBeVisible({ timeout: 20_000 })
+    // KOLONİ listed its steps itself: the stand-in never calls update_plan, so none is ticked.
+    const steps = chat.locator('.step-list')
+    await steps.getByText('0 of 4 steps ticked').click()
+    await expect(steps.getByRole('listitem')).toHaveCount(4)
+    await expect(steps.getByRole('listitem').last()).toContainText('look at the phone too')
+    if (process.env.KOLONI_SHOTS) await shot(chat, `plan-listed-${theme}`)
   })
 
 for (const theme of ['light', 'dark'] as const)

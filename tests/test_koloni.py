@@ -273,11 +273,11 @@ def test_a_file_this_server_is_reading_is_written_only_once_the_read_is_over(
         return file
 
     monkeypatch.setattr(project_files, "open", held_open, raising=False)
-    replace = koloni._replace
+    written = koloni._written
     monkeypatch.setattr(
         koloni,
-        "_replace",
-        lambda t, to: (replaced_open.append(not opened[0].closed), replace(t, to)),
+        "_written",
+        lambda *args: (replaced_open.append(not opened[0].closed), written(*args)),
     )
 
     def writes():

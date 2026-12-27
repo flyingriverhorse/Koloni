@@ -17,6 +17,8 @@ from tests.keyed import NO_ORIGIN, OWN
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
+from tests.test_plan_document import approve
+from tests.test_plan_first_scenarios import planned
 from tests.test_spawn import call, step
 from tests.test_team import SECRET as PROVIDER_KEY
 
@@ -234,6 +236,25 @@ def test_ask_advisor_is_the_orchestrators_alone(judging, wait_run, project_dir):
     assert all("ask_advisor" in names for orchestrator, names in offered if orchestrator)
     assert not any("ask_advisor" in names for orchestrator, names in offered if not orchestrator)
     assert len(offered) == 3
+
+
+def test_kolonis_list_of_an_approved_plans_steps_is_no_step_of_the_askers(
+    judging, wait_run, project_dir
+):
+    client, _lead, quick, _ = judging(
+        [
+            text("1. Read it\n2. Mend it"),
+            step(call("list_dir", {"path": "."}, "l1")),
+            step(ask("a1")),
+            text("thanks"),
+        ],
+        [text("Take SQLite.")],
+        [],
+    )
+    cid, run_id, _snap = planned(client, project_dir, wait_run, "mend it")
+    wait_run(client, cid, approve(client, run_id))
+    (asked,) = [one[1]["content"] for one in quick.calls if one[0]["content"] == advisor.ADVICE]
+    assert "list_dir(" in asked and "update_plan(" not in asked
 
 
 def test_a_secret_in_a_steps_json_never_reaches_the_advisor(judging, wait_run, project_dir):

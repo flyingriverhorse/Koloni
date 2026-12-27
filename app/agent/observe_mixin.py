@@ -17,13 +17,14 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select
 
 from app.agent.cards import _cannot_write, _changes_nothing, _no_own_writes, _unasked_note
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _Transcript, _Watch
-from app.agent.lead_tools_mixin import shown_plan
 from app.agent.merge import (
     TooLarge,
     _as_dict,
     _file_now,
 )
+from app.agent.plan_list import marked, shown_steps
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
@@ -376,14 +377,13 @@ class ObserveMixin:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
             # What KOLONİ itself wrote in the project and is still as it wrote it
-            # (`koloni.WROTE`: `.koloni/.gitignore`, the page's rules) is not
+            # (`koloni.its_own`: `.koloni/.gitignore`, the page's rules) is not
             # the CLI's doing either.
             here = str(Path(ctx.folder).resolve())
             found = [
                 one
                 for one in found
-                if (wrote := koloni.WROTE.get((here, one[0]))) is None
-                or wrote[0] != (None if one[2] is None else one[2].encode())
+                if not koloni.its_own(here, one[0], None if one[2] is None else one[2].encode())
             ]
             # Nor what KOLONİ wrote there for another agent, taken in from its copy say, and
             # still as it wrote it - however this look and that write met in time (a look waits
@@ -525,6 +525,20 @@ class ObserveMixin:
             self._send(ctx, held_by, said, delivered=False, koloni=True)
         return "; " + CHANGED_WHILE_HELD.format(name=self._name_of(holder))
 
+    async def _own_plan_kept(
+        self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", steps: list[dict]
+    ) -> None:
+        """The Orchestrator's plan as its CLI's own tool showed it (Codex's), kept as its steps. In
+        an approved plan's work that plan's steps are the request's: it only marks those it has in
+        their words (`marked`), and shows as it is in its window alone."""
+        with self._factory() as session:
+            last, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
+        if approved:
+            steps = marked(steps, last)
+        if steps != last or not approved:
+            self._note(ctx, transcript, "update_plan", {"steps": steps}, "succeeded", None)
+            await self._document_marked(ctx, steps, approved)
+
     async def _observe(
         self: "AgentRunner",
         ctx: Ctx,
@@ -537,9 +551,8 @@ class ObserveMixin:
         kind = item.get("type")
         if kind == "live":  # (`run_native`: shown, on no record - but the Orchestrator's plan)
             if item.get("plan") and ctx.depth == 0:  # (as its update_plan call: the Steps card)
-                item = shown_plan(item["plan"])
-                kept = {"steps": item["plan"]}
-                self._note(ctx, transcript, "update_plan", kept, "succeeded", None)
+                item = {**item, "plan": shown_steps(item["plan"])}
+                await self._own_plan_kept(ctx, transcript, item["plan"])
             self._show_live(ctx, item)
             return
         self._touch(ctx)
