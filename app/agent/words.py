@@ -337,6 +337,22 @@ OWN_TESTS = (
     "which you did not run; the Orchestrator may run the project's whole test command once the "
     "work is together. If you changed code, add or update a test for it, or say why none fits."
 )
+# How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
+# "You are not that agent": haiku took "Bir ajan ... okuyup liste çıkarsın" for a word to itself
+# (0 of 3 opened one in a Session, 27 Dec 2026).
+BRIEF_PROMPT = (
+    'Where the user says an agent is to do it ("have an agent write a test", "let an agent read '
+    'the notes", "bir ajan baksın"), they mean one you open, not you: call spawn_agent, however '
+    "small it is, also where it only reads, and never do it yourself then, whatever your role "
+    "says of small jobs. Only "
+    "if that agent could not do it, see why in its report: send it on with what it lacked or, "
+    "where you have the tools and nobody refused the thing itself, finish the job and say so. That "
+    "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
+    "is done sooner than explained, a small change among it, and open an agent where it pays: "
+    "parts that do not need each other and can go on side by side, much to read of which you need "
+    "only the outcome, a look by one who did not write it, a comparison or a review with angles "
+    "that each need a look of their own."
+)
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
 REVIEW_TESTS_WHERE = (
@@ -347,10 +363,15 @@ REVIEW_TESTS_WHERE = (
 # ...and that a review is an agent it opens itself where it judges one is worth it - as the
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
-    "Have a big change, or one that touches security, read by a Reviewer of its own before you "
-    "call it done. It is told not to change files, and its commands are judged as any "
-    "agent's: name the branch the work is on in its task, and what was asked for, not what you "
-    "think of the work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+    "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses that"
+    " others send, or outside input that reaches a command, a query, a path or a page is not done "
+    "when its tests pass. The next step is always spawn_agent with the role Security reviewer, "
+    "small work and your own too. Then mend what it finds: a few lines yourself, and see that the "
+    "mended work is in the project. One look is enough unless the mending was a big change itself;"
+    " tell the user what you leave as it is. Have any other big change read by a Reviewer. Either "
+    "is told not to change files, and its commands are judged as any agent's: name the branch the "
+    "work is on in its task, and what was asked for, not what you think of the work: its look is "
+    "worth most when it is its own. " + REVIEW_TESTS_WHERE
 )
 # To every agent, whatever its tools (`_history_head`). A file the user sends it to is theirs.
 SETTLED_PROMPT = (
