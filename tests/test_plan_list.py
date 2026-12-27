@@ -234,6 +234,13 @@ def test_the_approved_steps_are_listed_before_the_orchestrator_says_a_word(
         ids="2, 3, 4, 5, 6"
     )
     assert PLAN_STEPS not in str(sent)
+    # No empty word of the assistant's stands for it, in this answer or in a later one: a real
+    # provider refuses such a message.
+    wait_run(client, cid, say(client, cid, "thanks"))
+    sent = model.calls_of["Lead"]
+    assert [one["role"] for one in sent[1]][-1] == "user"
+    empty = [m for one in sent for m in one if m["role"] == "assistant" and not m.get("content")]
+    assert all(m.get("tool_calls") for m in empty), empty
 
 
 @pytest.mark.parametrize("plan", ["I would add it, then test it.", "1. Add it"])
@@ -335,6 +342,8 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
     told = STEPS_SO_FAR.format(steps=plan_list.told(said["steps"], points))
     assert "2. Part 2 (pending; after 1; who: Tester)" in told
     of_woken = model.calls_of["Lead"][3:]
+    bare = [m for m in of_woken[0] if m["role"] == "assistant" and not m.get("content")]
+    assert all(m.get("tool_calls") for m in bare), bare
     assert len(of_woken) == 2 and all(told in one[0]["content"] for one in of_woken)
     assert not any("The user sees its steps as your list" in one[0]["content"] for one in of_woken)
     snap = settled(client, cid, 30)
