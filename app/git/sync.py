@@ -66,7 +66,8 @@ def _ways(
     keys = r"^(branch\..*\.(merge|remote|pushremote)|remote\.pushdefault)$"
     code, out, _said = core._in(project, git, "config", "-z", "--get-regexp", keys, seconds=seconds)
     listed = out.decode("utf-8", "replace").split("\0") if code == 0 else []
-    of = dict(one.partition("\n")[::2] for one in listed)  # (set twice: git's own last word)
+    # (set twice: git's own last word)
+    of = {key: value for key, _, value in (one.partition("\n") for one in listed)}
     merged, remote = of.get(f"branch.{branch}.merge", ""), of.get(f"branch.{branch}.remote", "")
     follows = None
     if merged.startswith("refs/heads/") and remote not in ("", "."):
