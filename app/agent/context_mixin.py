@@ -227,8 +227,8 @@ BRIEF_PROMPT = (
     "is yours to decide, no question to the user. Where the user names no agent, do yourself what "
     "is done sooner than explained, a small change among it, and open an agent where it pays: "
     "parts that do not need each other and can go on side by side, much to read of which you need "
-    "only the outcome, a look by one who did not write it. A comparison, or a review from "
-    "different angles, takes two to four sub-agents."
+    "only the outcome, a look by one who did not write it, a comparison or a review with angles "
+    "that each need a look of their own."
 )
 # G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
 # Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
