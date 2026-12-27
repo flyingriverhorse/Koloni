@@ -81,6 +81,12 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.context_mixin import _Said
 
+# Under read_backlog's answer, for an agent that has change_task: a native Claude Code finds that
+# tool only by a search, and did a whole list without ticking a task (live, 27 Dec 2026: 3 of 3).
+TICK = (
+    "\n\nIf you work on these: with change_task, mark a task doing as you begin it and done, with "
+    "its evidence, as you finish it, before you go on to the next."
+)
 # add_task's, change_task's and assess_task's words scanned for orders (`injection.scan`): the task
 # is added or changed all the same, marked (`backlog`), and the warning says where they were.
 PROPOSAL_WORDS = ("title", "detail", "criteria", "story", "evidence")
@@ -1165,6 +1171,8 @@ class TalkMixin:
             )
         if name != "read_backlog":
             announce(self._factory, self.bus, project_id, "backlog.changed")
+        elif "change_task" in self._now(ctx):
+            said += TICK
         return said
 
     def _post_note(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
