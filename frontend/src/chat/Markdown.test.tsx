@@ -249,6 +249,7 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     ['src/a.py#L12', { from: 12, to: 12 }],
     ['src/a.py#L12-L18', { from: 12, to: 18 }],
     ['C:/work/shop/src/a.py:12-18', { from: 12, to: 18 }],
+    ['src/a.py:12:5', { from: 12, to: 12 }],
     ['src/a.py#notes', undefined],
   ])('%s opens at the lines it names', async (href, lines) => {
     inShop()
@@ -256,6 +257,36 @@ describe('0.1.12: a link to a file of the project opens the Workspace on it', ()
     render(<Markdown>{`[there](${href})`}</Markdown>)
     await userEvent.click(screen.getByRole('button', { name: 'there' }))
     await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key: 'src/a.py', lines }))
+  })
+
+  test.each([
+    ['shop.py:12', 'shop.py', { from: 12, to: 12 }],
+    ['README.md:3', 'README.md', { from: 3, to: 3 }],
+    ['shop.py:12:5', 'shop.py', { from: 12, to: 12 }],
+    ['shop.py:12-18', 'shop.py', { from: 12, to: 18 }],
+  ])('%s, a file at the project’s top level, is no web scheme: it opens at its line', async (href, key, lines) => {
+    inShop()
+    reads(true)
+    render(<Markdown>{`[there](${href})`}</Markdown>)
+    await userEvent.click(screen.getByRole('button', { name: 'there' }))
+    await waitFor(() => expect(useApp.getState().filesAt).toMatchObject({ key, lines }))
+  })
+
+  test.each([
+    'javascript:12',
+    'javascript:alert(1)',
+    'JAVASCRIPT:12:5',
+    'data:12',
+    'data:text/html,x.py:12',
+    'vbscript:12',
+    'java.script:alert(1)',
+    'x.py:12+alert(1)',
+    'blob:12',
+  ])('%s stays refused: an empty address, never a button', href => {
+    inShop()
+    const { container } = render(<Markdown>{`[bad](${href})`}</Markdown>)
+    expect(container.querySelector('a')).toHaveAttribute('href', '')
+    expect(within(container).queryByRole('button')).toBeNull()
   })
 
   test('one the server does not read becomes its text, the Workspace left shut', async () => {
