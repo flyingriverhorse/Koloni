@@ -87,6 +87,20 @@ test('steps that wait for nothing between them stand side by side, those that wa
   expect(p['agent:Scout'].x).toBeGreaterThan(p['agent:w'].x)
 })
 
+test('agents that name no step, as many as there are, stand clear of the map on a narrow canvas too', () => {
+  const rows = [row(1, 'inProgress'), row(2, 'pending', { after: [1] }), row(3, 'pending', { after: [1] })]
+  const { nodes, edges } = mapOf(
+    planWork(
+      [shows(rows)],
+      ['A', 'B', 'C', 'D'].map(name => worker(name, null, 1)),
+    ),
+  )
+  expect(nodes.filter(node => node.kind === 'agent')).toHaveLength(5)
+  for (const direction of ['down', 'right'] as const)
+    for (const columns of [1, 2, 5])
+      expect(clean(nodes, edges, layoutGraph(nodes, edges, direction, columns))).toEqual([])
+})
+
 test('a box as high as it was measured moves those under it down', () => {
   const { nodes, edges } = mapOf(six())
   const high = nodes.map(node => (node.id === 'step:w:3' ? { ...node, size: { width: 230, height: 300 } } : node))

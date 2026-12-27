@@ -277,7 +277,7 @@ starts does not move the canvas away from what you look at.
 
 ### The steps as a map { #the-map-of-the-steps }
 
-When you approve a plan, or the Orchestrator lists three steps or more, the canvas draws the steps in place of the agents.
+When you approve a plan, or the Orchestrator lists and numbers three steps or more, the canvas draws the steps in place of the agents.
 Your message is on top, the Orchestrator beside it says how far it is ("1 of 6 done, 3 at work"), and each step is one box.
 
 ![An approved plan on the canvas: the first step is done, three agents work side by side on the three that waited for it, two steps wait, and under them stands when all of it is done](../images/canvas-steps.png)
@@ -297,8 +297,8 @@ Your message is on top, the Orchestrator beside it says how far it is ("1 of 6 d
   Orchestrator's own words; KOLONİ did not measure them. One it calls met without saying what showed it gets no tick.
 
 Click a step to open its agent's window; one with no agent has nothing to open. The map only shows: it holds no agent back. The
-arrow button, dragging and the **Timeline** work as for any request. A shorter list, a request with none, and a chat from before 0.2.4 are drawn as
-agents.
+arrow button, dragging and the **Timeline** work as for any request. A shorter list, one whose steps have no
+numbers (a CLI's own plan, a chat from before 0.2.4), and a request with none are drawn as agents.
 
 **No file changed** on an agent's report means that its role writes, but KOLONİ's record has no file from it. The
 Orchestrator is told the same, so that a claimed change is not passed on to you.

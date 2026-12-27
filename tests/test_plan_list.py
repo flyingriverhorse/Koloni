@@ -338,12 +338,15 @@ def test_when_it_is_done_is_masked_cut_and_met_only_by_what_shows_it():
             {"point": f"It {SECRET}" + " runs" * 60, "met": True, "shown_by": "14 of 14 pass"},
             {"point": "It fits a phone", "met": True, "shown_by": " "},
             {"point": "It is fast", "met": "true", "shown_by": "not tried"},
+            {"point": "It logs in", "met": True, "shown_by": f"by hand with {SECRET}"},
             {"point": " ", "met": True, "shown_by": "x"},
             None,
         ]
     )
     assert len(points[0]["point"]) == 200 and SECRET not in points[0]["point"]
     assert (points[0]["met"], points[0]["shown_by"]) == (True, "14 of 14 pass")
+    logs_in = points.pop()
+    assert logs_in["met"] and SECRET not in logs_in["shown_by"] and "***" in logs_in["shown_by"]
     assert points[1:] == [
         {"point": "It fits a phone", "met": False},
         {"point": "It is fast", "met": False, "shown_by": "not tried"},
@@ -564,6 +567,29 @@ def test_codexs_own_plan_leaves_when_it_is_done(chat, kind):  # noqa: F811
         {"steps": steps, "done_when": points},
         {"steps": ticked, "done_when": points},
     ]
+
+
+@pytest.mark.parametrize("kind", ["codex"])
+@pytest.mark.parametrize("native", [True])
+def test_codexs_own_plan_keeps_the_numbers_of_the_list_it_goes_on_with(chat, kind):  # noqa: F811
+    own = [
+        {"step": "Look", "status": "completed"},
+        {"step": "Do it", "status": "inProgress"},
+        {"step": "Tell", "status": "pending"},
+    ]
+    listed = [
+        {"id": 2, "step": "Look", "status": "inProgress"},
+        {"id": 4, "step": "Do it", "status": "pending", "after": [2]},
+    ]
+    said = calling(kind, "update_plan", steps=listed)
+    chat.stand.plan([said, {"plan": own}, {"say": "Done."}])
+    assert lists(chat("look, do it and tell"))[-1] == {
+        "steps": [
+            {"id": 2, "step": "Look", "status": "completed"},
+            {"after": [2], "id": 4, "step": "Do it", "status": "inProgress"},
+            {"id": 5, "step": "Tell", "status": "pending"},
+        ]
+    }
 
 
 def test_a_second_approved_plan_has_a_list_of_its_own(make_client, wait_run, project_dir):

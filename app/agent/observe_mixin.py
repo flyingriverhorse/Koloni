@@ -24,7 +24,7 @@ from app.agent.merge import (
     _as_dict,
     _file_now,
 )
-from app.agent.plan_list import marked, shown_steps
+from app.agent.plan_list import brought_up, marked, shown_steps
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, STOPPED_BY, UNFINISHED
 from app.db.models import Agent, Command, FileChange, ToolCall, now
 from app.judge import risk_judge
@@ -533,8 +533,8 @@ class ObserveMixin:
         their words (`marked`), and shows as it is in its window alone."""
         with self._factory() as session:
             last, points, approved = self._list_so_far(session, chain_of(session, ctx.run_id))
-        if approved:
-            steps = marked(steps, last)
+        # (Codex numbers none: one that goes on with a numbered list keeps its numbers.)
+        steps = marked(steps, last) if approved else brought_up(steps, last, {})[0]
         if steps != last or not approved:
             kept = {"steps": steps} | ({"done_when": points} if points else {})
             self._note(ctx, transcript, "update_plan", kept, "succeeded", None)
