@@ -365,12 +365,29 @@ def test_a_password_in_an_address_is_not_repeated(repo, tmp_path):
     gone = (tmp_path / "not-there.git").as_posix()
     run(repo, "remote", "add", "origin", f"file://user:made-up-token@{gone}")
     # (whether git repeats the address's sign-in part at all is the system's: only that the
-    # token is not there is asked of the run - the mask itself, of a line as git writes one)
+    # token is not there is asked of the run - the mask itself: the test below)
     assert "made-up-token" not in refused(git.fetch, repo)
-    line = "fatal: unable to access 'https://user:made-up-token@example.com/o/r.git/'"
-    assert git._IN_AN_ADDRESS.sub("//***@", line) == (
-        "fatal: unable to access 'https://***@example.com/o/r.git/'"
-    )
+
+
+@pytest.mark.parametrize(
+    "text, shown",
+    [
+        (
+            "unable to access 'https://u:t@host/o/r.git/'",
+            "unable to access 'https://***@host/o/r.git/'",
+        ),
+        ("https://u:t@host/r", "https://***@host/r"),
+        ("https://u:p@ss@host/r", "https://***@host/r"),
+        # (git goes to bad.example here: the host after the @ is none)
+        ("https://bad.example?x@github.com/r", "https://***/r"),
+        ("https://bad.example#x@github.com/r", "https://***/r"),
+        ("https://u:p#s@host/r", "https://***/r"),
+        ("nothing to push", "nothing to push"),
+        ("git@host:r", "git@host:r"),
+    ],
+)
+def test_an_address_is_shown_without_its_password_and_with_no_host_it_may_not_have(text, shown):
+    assert git.without_login(text) == shown
 
 
 def test_a_pull_leaves_a_rebase_it_did_not_start_as_it_is(repo, other):

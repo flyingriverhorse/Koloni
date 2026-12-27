@@ -36,7 +36,7 @@ PROTECTED = ("main", "master")
 _QUIET = {"GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file:https:ssh"}
 # A name and a password in an address git repeats (`https://user:token@host/...`).
 # (To the last @ before the path: a password may hold one.)
-_IN_AN_ADDRESS = re.compile(r"//[^/\s]+@")
+_IN_AN_ADDRESS = re.compile(r"//([^/\s]+)@([^/\s]*)")
 ABORTED = "The rebase met a conflict and was aborted: the branch is as it was."
 # A pull of another branch git could not end by itself (`pull`'s `of`), before git's words.
 MERGE_OPEN = (
@@ -80,8 +80,11 @@ def _ways(
 
 
 def without_login(text: str) -> str:
-    """The text with the name and the password in each address of it taken out."""
-    return core._IN_AN_ADDRESS.sub("//***@", text)
+    """The text with the name and the password in each address of it taken out - and the host too,
+    where a `?` or `#` stands before the @: the host may end there, or it is the password's own."""
+    return core._IN_AN_ADDRESS.sub(
+        lambda at: "//***" if re.search("[?#]", at[1]) else f"//***@{at[2]}", text
+    )
 
 
 def _ran(project: Path, git: str, what: str, *args: str) -> str:
