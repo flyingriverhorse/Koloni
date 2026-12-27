@@ -1752,6 +1752,11 @@ button.shared-row:hover,
 /* --- a request's steps as a map (0.2.4) -------------------------------------
    Its boxes are as high as their words (canvas/planLayout.ts STEP_W, GOAL_W). */
 
+/* (Its lines come in where they have room, not at the dots.) */
+.canvas-flow[data-map] .react-flow__handle {
+  opacity: 0;
+}
+
 .plan-step,
 .plan-goal {
   display: block;

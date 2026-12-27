@@ -1220,6 +1220,7 @@ export function CanvasView({
       <div
         className="canvas-flow"
         data-direction={direction}
+        data-map={map || undefined}
         ref={container}
         onPointerMove={event => gate.moved(event.clientX, event.clientY)}
         onKeyDownCapture={event => {

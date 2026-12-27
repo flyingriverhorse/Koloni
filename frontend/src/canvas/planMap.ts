@@ -245,16 +245,27 @@ function waitLine(step: Step, waits: number[]): string {
 const againLine = (back: number, found: number, step: Step, now: string) =>
   `${roundName(back)}: ${found ? `mends ${plural(found, 'finding')}` : (step.why ?? now)}`
 
-/** Who of a step's agents is at work, and who waits for the user. */
-function atIt({ state, runs }: Reading, agents: Agent[]) {
-  const standsAt = (agent: Agent) =>
-    statusOf(
-      agent,
-      runs.find(run => run.id === agent.run_id)!,
-      state,
-    )
+const runOf = ({ runs }: Reading, agent: Agent) => runs.find(run => run.id === agent.run_id)!
+
+/** What an agent asked the Orchestrator and waits to be told (`lead_questions.py`); null: nothing. */
+function askedLead({ state }: Reading, agent: Agent): string | null {
+  const call = state.toolCalls.findLast(
+    one => one.agent_id === agent.id && one.name === 'ask_user' && one.status === 'running',
+  )
+  try {
+    return call ? firstLine((JSON.parse(call.arguments) as { question: string }).question) : null
+  } catch {
+    return null
+  }
+}
+
+/** Who of a step's agents is at work, and who waits for the user: for their word itself, or for the Orchestrator's while
+ *  that waits for theirs. */
+function atIt(of: Reading, agents: Agent[]) {
+  const passedOn = of.leads.some(lead => askedLine(lead, of.state) !== undefined)
+  const waits = (agent: Agent) => statusOf(agent, runOf(of, agent), of.state) === 'waiting_approval'
   return {
-    asking: agents.find(agent => standsAt(agent) === 'waiting_approval'),
+    asking: agents.find(agent => waits(agent) || (passedOn && askedLead(of, agent) !== null)),
     working: agents.filter(agent => AT_WORK.has(agent.status)),
   }
 }
@@ -270,14 +281,12 @@ function standsAs(of: Reading, step: Step, undone: number[], found: number): { l
   if (step.status === 'left_out') return { look: 'out', line: `Left out: ${step.why ?? 'no reason given'}` }
   const agents = of.on.get(step.n) ?? []
   const { asking, working } = atIt(of, agents)
-  const now = (agent: Agent) =>
-    activityOf(
-      agent,
-      of.runs.find(run => run.id === agent.run_id)!,
-      of.state,
-    )
+  const now = (agent: Agent) => {
+    const asked = askedLead(of, agent)
+    return asked ? `Asks the ${ORCHESTRATOR}: ${asked}` : activityOf(agent, runOf(of, agent), of.state)
+  }
   if (asking) {
-    const asked = askedLine(asking, of.state)
+    const asked = askedLine(asking, of.state) ?? askedLead(of, asking)
     return { look: 'asks', line: asked ? `Asks: ${asked}` : now(asking) }
   }
   const back = timesBack(of, step)
@@ -310,8 +319,7 @@ function doneLine(last: Agent[], result: string | null, back: number): string {
 /** Its agents are back, and it is not ticked: it waits to be gone over again, or for the Orchestrator's word. */
 function cameBack(of: Reading, step: Step, last: Agent[], result: string | null, undone: number[]) {
   const ended = last.at(-1)!
-  const run = of.runs.find(one => one.id === ended.run_id)!
-  const said = ended.status === 'completed' ? result : activityOf(ended, run, of.state)
+  const said = ended.status === 'completed' ? result : activityOf(ended, runOf(of, ended), of.state)
   const after = undone.length ? ` after ${and(undone)}` : ''
   if (step.status === 'pending' && of.list.look === 'working')
     return { look: 'wait' as const, line: `${said ?? 'Done once'}. ${foundBy(last) ? 'Looks' : 'Runs'} again${after}` }
@@ -461,9 +469,11 @@ function stepNodes(
 ): GraphNode[] {
   const rows = rowsOf(of.steps, waits)
   const done = new Set(of.steps.filter(step => step.status === 'completed').map(step => step.n))
+  // (Under one done, what that waited for may have been begun anew.)
+  const undoneOf = (n: number): number[] => waits.get(n)!.flatMap(one => (done.has(one) ? undoneOf(one) : [one]))
   return of.steps.map(step => {
     const agents = of.on.get(step.n) ?? []
-    const undone = waits.get(step.n)!.filter(n => !done.has(n))
+    const undone = [...new Set(undoneOf(step.n))]
     const { look, line } = standsAs(of, step, undone, back.get(step.n)?.found ?? 0)
     const tried = look === 'out' ? null : triesOf(of, step, roundsOf(agents))
     const agent = namedOn(of, agents)

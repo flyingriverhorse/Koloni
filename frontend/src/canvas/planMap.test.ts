@@ -119,6 +119,14 @@ test('an agent that asks: its question on its step, and one that waits for you o
   expect(jobOf(state)).toBe('1 of 3 done, 1 waits for you')
 })
 
+test('an agent’s question goes to the Orchestrator: it waits for you once that asks you', () => {
+  const call = toolCall('a', 'w', 'ask_user', 'running', '{"question":"May a guest keep one?"}', { agent_id: 'Coder' })
+  const state = planWork([shows([row(1, 'inProgress'), row(2)]), call], [worker('Coder', 1, 1)])
+  expect(mapOf(state).said(1)).toEqual(['run', 'Asks the Orchestrator: May a guest keep one?'])
+  const asked = { ...state, questions: [question('q', 'w', { agent_id: 'w', question: 'Guests too?' })] }
+  expect(mapOf(asked).said(1)).toEqual(['asks', 'Asks: May a guest keep one?'])
+})
+
 test('done: its files, else its findings, else the first words of its report, else that the Orchestrator did it', () => {
   const state = planWork(
     [shows([row(1, 'completed'), row(2, 'completed'), row(3, 'completed'), row(4, 'completed')])],
@@ -173,7 +181,8 @@ test('sent back: the step is in its second round, the line of its findings goes 
   const steps = (four: 'completed' | 'inProgress', six: 'completed' | 'pending') => [
     row(1, 'completed'),
     row(4, four, { after: [1] }),
-    row(6, six, { after: [4] }),
+    row(5, 'completed', { after: [4] }),
+    row(6, six, { after: [5] }),
   ]
   const finding = { what: 'x', kind: 'code' as const, role: 'Coder', blocking: true }
   const found = {

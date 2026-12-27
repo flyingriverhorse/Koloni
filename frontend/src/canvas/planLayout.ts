@@ -76,7 +76,9 @@ export function planLayout(
     nodes.filter(node => kinds.includes(node.kind) && !node.parent).map(boxOf)
   const lead = nodes.find(node => node.kind === 'agent')!
   const top = boxOf(lead)
-  const rows = [[top], ...rowsOf(nodes, edges, down ? columns : nodes.length, boxOf), of('goal')].filter(row => row.length)
+  const rows = [[top], ...rowsOf(nodes, edges, down ? columns : nodes.length, boxOf), of('goal')].filter(
+    row => row.length,
+  )
   rows.forEach(centre)
   const inGap = railsOf(rows, edges)
   // The message, with its files, before the Orchestrator; behind it what no step has.
@@ -104,7 +106,7 @@ export function planLayout(
       edge.findings !== undefined
         ? wayBack(rows, from, to)
         : edge.step
-          ? wayOn(rows, inGap, from, to)
+          ? wayOn(rows, inGap, railOf(edges, edge), from, to)
           : across(from, to)
     trunks[edge.id] = way.map(point)
   }
@@ -157,8 +159,11 @@ function stack(boxes: Box[], cross: number) {
 const middle = (box: Box) => box.cross + box.wide / 2
 const rowWith = (rows: Box[][], box: Box) => rows.findIndex(row => row.includes(box))
 
-/** Of each gap - under the row of that number - the boxes lines in it lead to: each its own rail, so that two lines that
- *  lead to different steps never run on each other. */
+/** What lines share a rail: those that lead to the same step - or, each the only one to its step, come from the same. */
+const railOf = (edges: GraphEdge[], edge: GraphEdge) =>
+  edges.some(one => one.step && one.target === edge.target && one !== edge) ? `to ${edge.target}` : `of ${edge.source}`
+
+/** Of each gap - under the row of that number - its rails: two lines of which nothing is shared never run on each other. */
 function railsOf(rows: Box[][], edges: GraphEdge[]): string[][] {
   const rails: string[][] = rows.map(() => [])
   const boxes = new Map(rows.flat().map(box => [box.id, box]))
@@ -167,7 +172,8 @@ function railsOf(rows: Box[][], edges: GraphEdge[]): string[][] {
     if (!from || !to) continue
     const [a, b] = [rowWith(rows, from), rowWith(rows, to) - 1]
     if (a === b && middle(from) === middle(to)) continue
-    for (const gap of new Set([a, b])) if (!rails[gap].includes(to.id)) rails[gap].push(to.id)
+    const name = railOf(edges, edge)
+    for (const gap of new Set([a, b])) if (!rails[gap].includes(name)) rails[gap].push(name)
   }
   return rails
 }
@@ -176,11 +182,11 @@ const gapOf = (rails: string[]) => ROW + Math.max(0, rails.length - RAILS) * RAI
 
 /** A line from a box to one in a later row: out of its foot, along the gap under it, past the rows between where none of
  *  their boxes stands, along the gap over the other and in at its top. */
-function wayOn(rows: Box[][], inGap: string[][], from: Box, to: Box): Corner[] {
+function wayOn(rows: Box[][], inGap: string[][], name: string, from: Box, to: Box): Corner[] {
   const [a, b] = [rowWith(rows, from), rowWith(rows, to)]
   const [out, into] = [middle(from), middle(to)]
   const rail = (gap: number) => {
-    const at = inGap[gap].indexOf(to.id) + 1
+    const at = inGap[gap].indexOf(name) + 1
     const foot = rows[gap + 1][0].main - gapOf(inGap[gap])
     return foot + (gapOf(inGap[gap]) * (at || 1)) / (inGap[gap].length + 1)
   }
