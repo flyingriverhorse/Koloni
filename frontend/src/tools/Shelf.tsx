@@ -2,10 +2,10 @@ import { Warning } from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
 import type { Role, Skill } from '../api/types'
 import { cannotRun } from '../agents/SkillWindow'
+import { GLASS, GlassJar } from '../shell/GlassJar'
 import { Bee } from './Flower'
 import { honeyOf, namesOf, readable } from './skillList'
 
-const GLASS = 'M27 42Q14 48 14 64V148Q14 162 28 162H102Q116 162 116 148V64Q116 48 103 42Z'
 /** Where the bees sit, in turn; more than these are said in words. */
 const SEATS = [
   [20, 10],
@@ -76,23 +76,21 @@ export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, unta
               onClick={() => onOpen(skill.name)}
               onAnimationEnd={onSettled}
             >
-              <svg className="jar-drawn" viewBox="0 0 130 172" aria-hidden="true">
-                <path className="jar-glass" d={GLASS} />
-                {skill.enabled && (
-                  <g className={fresh === skill.id ? 'jar-poured' : undefined}>
-                    <path
-                      style={{ fill: honeyOf(skill.name) } as CSSProperties}
-                      d="M15 65Q40 58 65 66T115 64V148Q115 161 102 161H28Q15 161 15 148Z"
-                    />
-                    <path className="jar-shine" d="M15 65Q40 58 65 66T115 64V73Q90 78 65 73T15 74Z" />
-                  </g>
-                )}
-                <path className="jar-gleam" d="M24 62V142" />
-                <path className="jar-rim" d={GLASS} />
-                <g className="jar-top">
-                  <rect className="jar-lid" x="23" y="26" width="84" height="17" rx="5" />
-                  <path className="jar-lid-shine" d="M28 31H102" />
-                </g>
+              <GlassJar
+                className="jar-drawn"
+                viewBox="0 0 130 172"
+                honey={
+                  skill.enabled && (
+                    <g className={fresh === skill.id ? 'jar-poured' : undefined}>
+                      <path
+                        style={{ fill: honeyOf(skill.name) } as CSSProperties}
+                        d="M15 65Q40 58 65 66T115 64V148Q115 161 102 161H28Q15 161 15 148Z"
+                      />
+                      <path className="jar-shine" d="M15 65Q40 58 65 66T115 64V73Q90 78 65 73T15 74Z" />
+                    </g>
+                  )
+                }
+              >
                 {bees.slice(0, SEATS.length).map((role, at) => (
                   <g key={role.id} transform={`translate(${SEATS[at].join(' ')})`}>
                     <g className={shown && guest === role.id ? 'jar-guest' : undefined}>
@@ -100,7 +98,7 @@ export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, unta
                     </g>
                   </g>
                 ))}
-              </svg>
+              </GlassJar>
               <span className="jar-label">
                 <span>{readable(skill.name)}</span>
               </span>{' '}
