@@ -23,6 +23,7 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **Chat** can show a page before and after a change side by side. Press either picture to open it in a wide tab. For code changes with nothing to show on screen, the Orchestrator is asked to explain each changed file in one sentence ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Open wide** shows a plan or design beside the chat. The tab follows edits and hides unchecked steps with their explanations. It shows what you can still do on the card. No file is written before you approve ([docs](docs/use/plan-first.md)).
 - **Ask another model** appears under the last answer in the topic you are writing to. It adds a request for a model from another company to check that answer. You can keep dictating and edit the request before you send it ([docs](docs/use/chat-and-canvas.md#the-chat)).
 - **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](docs/agents/roles.md#a-role-for-one-chat)).

@@ -5,7 +5,7 @@ import { commandSeconds } from '../commands/commandStatus'
 import { StatusLabel } from '../shell/StatusLabel'
 import { useApp } from '../state/store'
 import type { End } from './toolRuns'
-import { shotOf, toolName, toolSummary, webNote } from './toolSummary'
+import { shotOf, shotUrl, toolName, toolSummary, webNote } from './toolSummary'
 
 export const TOOL_STATUS: Record<ToolCall['status'], [label: string, color: string]> = {
   pending: ['waiting', 'var(--muted)'],
@@ -76,7 +76,7 @@ const shotButton = (call: ToolCall, shot: string, cid: string) => (
     onClick={() => useApp.getState().openFiles(shot)}
   >
     <img
-      src={`/api/conversations/${cid}/views/${call.id}/${encodeURIComponent(shot.split('/').at(-1) ?? '')}`}
+      src={shotUrl(cid, call, shot)}
       alt={`${call.name === 'browser_screenshot' || call.name.startsWith('computer_') ? 'Screenshot' : 'Image'} ${shot.split('/').at(-1)}`}
     />
   </button>

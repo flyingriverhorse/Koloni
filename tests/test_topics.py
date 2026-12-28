@@ -670,7 +670,8 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + 600
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
-    filler = " lorem ipsum dolor sit amet" * 23
+    # The screenshot instructions in OWN_TESTS raise each shortened link's share by about one phrase.
+    filler = " lorem ipsum dolor sit amet" * 24
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": f"TASK-1 start{filler}"}, "s1")),
         text("ok"),

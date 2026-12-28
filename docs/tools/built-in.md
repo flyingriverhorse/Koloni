@@ -67,6 +67,10 @@ A browser of the agents' own, not yours.
 | **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
 | **Read the page**, **Console** | Its text, and what it logged |
 
+An answer can show a page before and after a change. Press either picture to see it in a wide tab.
+Only screenshots KOLONİ took in this chat can appear in the answer. Other image addresses stay as text or links.
+KOLONİ keeps screenshots named in answers. If the file is gone, you see the caption and “picture no longer kept”.
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on

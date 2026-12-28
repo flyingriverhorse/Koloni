@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.agent.ctx import Ctx
+from app.db.models import Message
 from app.judge import injection
 from app.toolbox import browser
 from app.workspace import Workspace, copies
@@ -374,13 +375,51 @@ def test_a_stale_profile_is_swept_and_a_live_ones_and_the_shots_are_kept(tmp_pat
     assert sorted(p.name for p in tmp_path.iterdir()) == ["profile-live", "shots"]
 
 
+def test_a_browser_keeps_old_screenshots_named_in_answers_across_the_project(
+    fake, make_client, wait_run, project_dir
+):
+    (project_dir / "index.html").write_text(PAGE, encoding="utf-8")
+    client, _ = make_client(
+        [
+            step(call("browser_open", {"url": "index.html"}, "open")),
+            step(call("browser_screenshot", {}, "first")),
+            step(call("browser_screenshot", {}, "second")),
+            text("done"),
+            step(call("browser_read", {}, "read")),
+            text("done"),
+        ]
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id, timeout=15)
+    paths = {v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()}
+    assert len(paths) == 2
+    kept, expired = sorted(paths)
+    week = time.time() - browser.SHOTS_KEPT - 60
+    for path in paths:
+        os.utime(project_dir / path, (week, week))
+    with client.app.state.session_factory() as session:
+        answer = next(m for m in snap["messages"] if m["content"] == "done")
+        session.get_one(Message, answer["id"]).content = f"![After]({kept})"
+        session.commit()
+
+    pid = snap["conversation"]["project_id"]
+    other = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    response = client.post(
+        f"/api/conversations/{other}/messages", json={"content": f"![Old]({expired})"}
+    )
+    wait_run(client, other, response.json()["run"]["id"], timeout=15)
+    assert _calls(client, other)["browser_read"]["status"] == "succeeded"
+    assert (project_dir / kept).is_file()
+    assert not (project_dir / expired).exists()
+
+
 def test_a_browser_that_is_starting_keeps_its_profile_from_another_agents_sweep(
     fake, make_client, wait_run, project_dir, monkeypatch
 ):
     """Two agents' first browser calls at once: the second's sweep must not take the profile
     of the first while it starts (it is in the list from before its start)."""
     swept: list[set[str]] = []
-    monkeypatch.setattr(browser, "sweep", lambda folder, keep: swept.append(set(keep)))
+    monkeypatch.setattr(browser, "sweep", lambda folder, keep, **kw: swept.append(set(keep)))
     started: list[set[str]] = []
     real_start = browser.Browser.start
 

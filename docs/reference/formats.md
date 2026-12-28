@@ -45,7 +45,7 @@ KOLONİ keeps its own files of a project here.
 | Path | What it is |
 |---|---|
 | `worktrees/`, `copies/` | The agents' working copies: git worktrees, or plain copies where the project has no git. [No agent changes them from outside](../use/permissions.md#the-folders-koloni). |
-| `browser/` | The agents' browser. Its profile holds cookies and saved logins; [no agent's tool opens it](../security/model.md#places-agents-never-open). Its screenshots, in `shots/`, go after a week. |
+| `browser/` | The agents' browser. Its profile holds cookies and saved logins. [No agent's tool opens it](../security/model.md#places-agents-never-open). Screenshots in `shots/` go after a week unless an answer in the same chat names them. |
 | `images/` | Copies of the pictures agents looked at, those of your computer's windows too. They go after a week, as new ones come. |
 
 **Left by older versions, yours to delete:** `recipes/`, `shared/`, `settings.json` and `tmp/`. KOLONİ reads them no more.

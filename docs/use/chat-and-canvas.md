@@ -116,6 +116,10 @@ switched on in Settings › When you're asked.
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
   Orchestrator kept a sentence for later as it wrote it.
+- **Before and after.** An answer can show [screenshots](../tools/built-in.md#browser) of the page side by side, or
+  one above the other in a narrow chat. A new page needs only the finished picture. Press a picture to open it in a
+  wide tab. If code changed in several files with nothing to see on screen, the Orchestrator is asked to explain
+  each file in one sentence. Press a file path to open it.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
   table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
 - **Ask another model** appears under the last finished answer in the topic your next message goes to.
