@@ -204,6 +204,106 @@ def test_claude_code_on_a_model_closed_to_agents_opens_a_page_and_no_agent(
     assert "closed to agents" in reasons(claude_app)[0]
 
 
+def closed_with_checker(client, provider, its, **shut):
+    """The Checker runs inside the CLI on a model of its own, `its`; then the user closes the
+    provider, or rows of its list, to agents."""
+    role = {**CHECKER, "provider_id": provider["id"], "model_id": its}
+    made = client.post("/api/roles", json=role, headers=OWN)
+    assert made.status_code == 201, made.text
+    done = client.patch(f"/api/providers/{provider['id']}", json=shut, headers=OWN)
+    assert done.status_code == 200, done.text
+
+
+ROWS = [{"name": "open", "agents": True}, {"name": "shut", "agents": False}]
+
+
+# (The Orchestrator is on the provider's default model.)
+@pytest.mark.parametrize(
+    "its, shut, inside, said",
+    [
+        ("opus", {"for_agents": False}, [], "deny"),
+        ("shut", {"models": ROWS, "default_model": "open"}, [], None),
+        ("open", {"models": ROWS, "default_model": "shut"}, ["koloni-checker"], None),
+    ],
+)
+def test_a_role_whose_model_is_closed_to_agents_is_not_run_inside_claude_code(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    its,
+    shut,
+    inside,
+    said,
+):
+    client, provider, _ = claude_app(
+        [agent("koloni-checker"), NOTIFIED, {"say": "ok"}], version=MEASURED
+    )
+    closed_with_checker(client, provider, its, **shut)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id, WAIT)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert offered(claude_app) == inside
+    # (On an open model any agent of its own may be opened; Claude Code knows none by this name.)
+    assert hooked(claude_app) == [said], reasons(claude_app)
+
+
+@pytest.mark.parametrize(
+    "its, shut, opens_it",
+    [
+        # (A role set to a provider with no list still opens there: "What Agents may use does not
+        # cover" in the guide.)
+        ("opus", {"for_agents": False}, True),
+        ("shut", {"models": ROWS, "default_model": "open"}, False),
+    ],
+)
+@pytest.mark.parametrize("word", [False, True])
+def test_spawn_agent_holds_such_a_role_as_any_other_named_by_the_user_or_not(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    its,
+    shut,
+    opens_it,
+    word,
+):
+    named = {"provider": "Claude", "model": its, "user_named": "model"} if word else {}
+    opens = {"koloni": "spawn_agent", "args": {"role": "Checker", "task": "Look.", **named}}
+    client, provider, _ = claude_app(
+        [opens, {"say": "ok"}], version=MEASURED, at_start={"2": [{"say": "Fine."}]}
+    )
+    closed_with_checker(client, provider, its, **shut)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id, WAIT)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    opened = [(one["role_name"], one["provider_name"]) for one in snap["agents"][1:]]
+    assert opened == ([("Checker", "Claude")] if opens_it else [])
+    if not opens_it:
+        assert "is not open to agents" in snap["tool_calls"][0]["result"]
+
+
+@pytest.mark.parametrize("shut", [True, False])
+def test_a_model_named_for_an_agent_of_its_own_does_not_get_round_a_closed_provider(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shut,
+):
+    used = [
+        agent("web-fetch", model="opus"),
+        agent("koloni-checker", model="opus"),
+        agent("web-fetch"),
+        agent("koloni-checker"),
+    ]
+    client, provider, _ = claude_app([*used, NOTIFIED, {"say": "ok"}], version=MEASURED)
+    # (The Orchestrator on a closed model, the Checker on an open one: it still runs inside.)
+    models = [{"name": "ours", "agents": not shut}, {"name": "its", "agents": True}]
+    closed_with_checker(client, provider, "its", models=models, default_model="ours")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, run_id, WAIT)
+    assert hooked(claude_app) == (["deny"] * 2 if shut else [None] * 2) + [None] * 2
+    assert all("leave model out" in why for why in reasons(claude_app))
+
+
 # --- New skills -----------------------------------------------------------------------------------
 
 

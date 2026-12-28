@@ -15,6 +15,9 @@ from tests.test_migration_0109 import _role
 
 GIVEN = {"Lead", "Planner", "Coder", "Data engineer", "ML engineer"}
 GAIN = {"Architect", "Debugger", "Product owner", "Spec writer", "DevOps", "MLOps engineer"}
+# ...and by 0261 the others that write and run commands, whose CLI run Native opens some of its own.
+WORKS = {"Refactorer", "Data analyst", "Performance engineer", "Database engineer"}
+WORKS |= {"Dependency keeper"}
 
 
 def test_who_may_open_a_helper():
@@ -22,7 +25,7 @@ def test_who_may_open_a_helper():
     now = {HIVE_KEEPER if name == "Product owner" else name for name in GAIN}
     assert {
         name for name, spec in BUILTIN_ROLES.items() if "spawn_agent" in spec.tools
-    } == GIVEN | now
+    } == GIVEN | now | WORKS
     for name in now:  # (each is told what a helper is for)
         assert "spawn_agent" in BUILTIN_ROLES[name].instructions, name
 

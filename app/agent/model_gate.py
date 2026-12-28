@@ -9,8 +9,8 @@ the Default where it is such a row, else the list's first such row; only where t
 none is the agent not started, and its opener is told what to do about it (`for_agent`). A
 provider with no list runs as before. The Orchestrator's own model - the
 chat's, the user's pick - is no agent's and is not held here; nor is a model the user chose for
-KOLONİ's judges or for learning, a role run inside a CLI by the CLI itself (`_inside_roles`), or
-a CLI's web search (`providers.search_clients`)."""
+KOLONİ's judges or for learning, a role run inside a CLI by the CLI itself (`_inside_roles`, held
+to `closed_to_agents` alone), or a CLI's web search (`providers.search_clients`)."""
 
 import json
 import re

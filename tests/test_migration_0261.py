@@ -1,6 +1,6 @@
 """Migration 0261 (0.2.4, k-rol-native): the built-in roles that write and run commands get the web
-tiles, as an empty one now closes a Native CLI's own web too - only where their tools are as KOLONİ
-gave them."""
+tiles and Open sub-agents, as an empty one now closes a Native CLI's own too - only where their
+tools are as KOLONİ gave them."""
 
 import importlib.util
 import json
@@ -31,10 +31,10 @@ def test_every_role_that_writes_and_runs_commands_gets_it():
     both = {*WRITE, "run_command"}
     works = {name for name, spec in BUILTIN_ROLES.items() if both <= {*spec.tools}} - {LEAD}
     assert works == {*M.TOOLS}
-    assert all({*WEB} <= {*BUILTIN_ROLES[name].tools} for name in works)
+    assert all({*WEB, "spawn_agent"} <= {*BUILTIN_ROLES[name].tools} for name in works)
 
 
-def test_they_get_the_web_the_users_own_lists_stay_and_back(tmp_path):
+def test_they_get_the_tiles_the_users_own_lists_stay_and_back(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)
     command.upgrade(cfg, M.down_revision)

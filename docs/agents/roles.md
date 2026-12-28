@@ -23,7 +23,7 @@ You steer it in three ways:
 
 The Orchestrator is always on. Every other role can be switched off.
 
-KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web too.
+KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web and open sub-agents too.
 
 **Plan and find out**
 
@@ -195,7 +195,8 @@ tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one, so 
 
 - **A role with Run commands** can reach the web by a command, on every model. Switch the web off on the [Tools
   page](../tools/built-in.md#the-switches) to have such a command refused.
-- **While the Orchestrator plans** it has no web tools, on a CLI run Native either.
+- **While the Orchestrator plans** it has no web tools, on a CLI run Native either. Only where you asked for [several
+  plans](../use/candidates.md#with-plan-first-on-the-candidates-write-plans) does a CLI run Native keep its own.
 - **Codex** leaves its connected apps off too where the role has not both, the search and a tile that opens pages. That it leaves
   its search and its apps off is not measured for Native.
 - **An agy provider saved to only read** does not ask KOLONİ about its own tools: there the web tiles take nothing from it.
@@ -220,8 +221,8 @@ An agent runs only on a model you allowed for agents ([Agents may use](../models
 is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ??? note "What this limit does not cover"
-    A role run inside a CLI by the CLI itself, a CLI's web search or page read, and a role set to a provider with no
-    model list whose **Agents may use this provider** is off.
+    A role run inside a CLI by the CLI itself on a model your list does not name, a CLI's web search or page read, and a
+    role set to a provider with no model list whose **Agents may use this provider** is off.
 
 ### How hard it thinks
 

@@ -132,7 +132,8 @@ def test_built_in_roles_match_the_design():
     ]
     # slice 28a: who may write, who may run a command, and the tier each asks for
     talk = ["ask_user", "message_agent", *NOTEBOOK, *MEMORY]
-    # K-spawn-roller (R121): six more roles open helpers; the ones that read and judge do not
+    # K-spawn-roller (R121): six more roles open helpers; the ones that read and judge do not (0.2.4:
+    # and each that writes and runs commands)
     assert tools["Debugger"] == READ + [
         "write_file",
         "edit_file",
@@ -149,10 +150,10 @@ def test_built_in_roles_match_the_design():
     # slice 43: the nine new roles, each with only what its work needs (0.2.4: and the web with the
     # commands, as an empty tile closes a Native CLI's own)
     write, run = ["write_file", "edit_file"], ["run_command", *web]
-    assert tools["Refactorer"] == READ + write + run + talk
+    assert tools["Refactorer"] == READ + write + run + ["spawn_agent", *talk]
     assert tools["UI designer"] == READ + write + ["show", *DIAGRAM, *BROWSER, *COMPUTER, *talk]
-    assert tools["Data analyst"] == READ + write + ["show", *run, *talk]
-    assert tools["DevOps"] == READ + write + run + ["spawn_agent", *talk]
+    assert tools["Data analyst"] == READ + write + ["show", *run, "spawn_agent", *talk]
+    assert tools["DevOps"] == tools["Refactorer"]
     assert tools["Dependency keeper"] == tools["Refactorer"]
     # B-190: they write the document asked for (docs/...), as the Docs writer does
     assert tools["Spec writer"] == READ + write + ["spawn_agent", *talk]
