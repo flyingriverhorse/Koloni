@@ -12,6 +12,7 @@ import {
 import type { Command, FileChange, Message, ToolCall } from '../api/types'
 import { isBesideCall } from '../changes/copies'
 import { commandStatus } from '../commands/commandStatus'
+import { ownTool } from '../agents/ownWork'
 import { toolName, toolSummary } from './toolSummary'
 
 /** Each message's calls, in the order they were made. */
@@ -76,8 +77,29 @@ const KINDS: Record<string, [string, string, string]> = {
   browser: ['tried the page in', 'step', 'steps'],
   computer: ['used the computer in', 'step', 'steps'],
 }
+/** A CLI's own reading tools, by the kind they are: Claude Code's, Copilot's, agy's. */
+const OWN_KINDS: Record<string, string> = {
+  Read: 'read_file',
+  NotebookRead: 'read_file',
+  view: 'read_file',
+  view_file: 'read_file',
+  LS: 'list_dir',
+  Glob: 'search',
+  Grep: 'search',
+  glob: 'search',
+  grep: 'search',
+  grep_search: 'search',
+  find_by_name: 'search',
+}
 const ORDER = Object.keys(KINDS)
 const rank = (kind: string) => (ORDER.includes(kind) ? ORDER.indexOf(kind) : ORDER.length)
+
+/** Its kind by the tool's name alone (a CLI's own tool by what it does), else the tool as shown. */
+function byName(call: ToolCall): string {
+  const own = call.origin === 'cli' ? ownTool(call.name) : null
+  if (own && !own.server) return OWN_KINDS[own.tool] ?? own.tool
+  return Object.hasOwn(KINDS, call.name) ? call.name : toolName(call)
+}
 
 /** The kind a call is counted under: a change to a file, a command, the agent's browser, its own (KINDS), else its tool as shown. */
 export function kindOf(call: ToolCall, commands: Command[], fileChanges: FileChange[]): string {
@@ -93,9 +115,7 @@ export function kindOf(call: ToolCall, commands: Command[], fileChanges: FileCha
         ? 'browser'
         : call.name.startsWith('computer_')
           ? 'computer'
-          : Object.hasOwn(KINDS, call.name)
-            ? call.name
-            : toolName(call)
+          : byName(call)
 }
 
 /**

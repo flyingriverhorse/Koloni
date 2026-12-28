@@ -885,7 +885,7 @@ IN_PROJECT_WHAT = {
 ACTION_WHAT = {
     "http_request": "Let {who} send a web request without asking",
     "mcp": "Let {who} call an MCP tool without asking",
-    "browser_open": "Let {who} open a site marked Ask first without asking",
+    "browser_open": "Let {who} open a site without asking",
     "browser_click": "Let {who} act on a site's page without asking",
     "browser_type": "Let {who} type on a site's page without asking",
     "browser_key": "Let {who} act on a site's page without asking",

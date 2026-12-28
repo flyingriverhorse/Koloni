@@ -181,13 +181,17 @@
    "type": "function",
    "function": {
     "name": "browser_open",
-    "description": "Open a page in your own headless browser and wait for it to load. This machine's pages (a preview you started with keep_running, or a file in the project), and sites out on the internet: one the user marked Ask first is looked at by KOLONİ's judge first. On a site, sending a form, typing into a password field and clicking Sign in, Pay, Buy and the like are looked at by KOLONİ's judge first. A preview's page can reach the other ports of this machine; a site's page reaches only https out. Opening a site after a preview, or the other way, starts the browser anew. The browser is yours for the rest of your work; one page at a time.",
+    "description": "Open a page in your own headless browser and wait for it to load. This machine's pages (a preview you started with keep_running, or a file in the project), and sites out on the internet: one the user marked Ask first is looked at by KOLONİ's judge first. On a site, sending a form, typing into a password field, clicking Sign in, Pay, Buy and the like, and any step with ok are looked at by KOLONİ's judge first. A preview's page can reach the other ports of this machine; a site's page reaches only https out. Opening a site after a preview, or the other way, starts the browser anew. The browser is yours for the rest of your work; one page at a time.",
     "parameters": {
      "type": "object",
      "properties": {
       "url": {
        "type": "string",
        "description": "An address on this machine, such as http://localhost:PORT/..., a file of the project by its path (docs/index.html), or a site's address (https://example.com/)."
+      },
+      "ok": {
+       "type": "string",
+       "description": "Presses OK on the question this brings up (confirm, prompt, leaving the page): the text it asks for, else \"yes\". One question a call. Left out: Cancel."
       }
      },
      "required": [
@@ -256,6 +260,10 @@
       "mark": {
        "type": "integer",
        "description": "A number from the last browser_screenshot taken with marks."
+      },
+      "ok": {
+       "type": "string",
+       "description": "Presses OK on the question this brings up (confirm, prompt, leaving the page): the text it asks for, else \"yes\". One question a call. Left out: Cancel."
       }
      },
      "required": []
@@ -288,12 +296,16 @@
    "type": "function",
    "function": {
     "name": "browser_key",
-    "description": "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, or a single character.",
+    "description": "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, Space, or a single character.",
     "parameters": {
      "type": "object",
      "properties": {
       "key": {
        "type": "string"
+      },
+      "ok": {
+       "type": "string",
+       "description": "Presses OK on the question this brings up (confirm, prompt, leaving the page): the text it asks for, else \"yes\". One question a call. Left out: Cancel."
       }
      },
      "required": [

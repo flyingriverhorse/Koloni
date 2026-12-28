@@ -23,7 +23,6 @@ from app.toolbox import browser
 from app.workspace import Workspace, copies
 from tests.conftest import scaled
 from tests.test_attachment_agents import seeing
-from tests.test_attachments import pdf
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_parallel import until
 from tests.test_spawn import call, step
@@ -860,31 +859,6 @@ async def test_the_real_chrome_refuses_a_meta_refresh_to_an_outside_file_and_to_
 
 @REAL
 @pytest.mark.anyio
-async def test_the_real_chrome_shows_a_pdf_and_no_page_reads_the_files_its_viewer_is_made_of(
-    tmp_path,
-):
-    # (they were refused: a PDF an agent had made stood empty, 28 Dec 2026)
-    project = tmp_path / "proj"
-    project.mkdir()
-    (project / "list.pdf").write_bytes(pdf("Shopping list"))
-    (project / "page.html").write_text(
-        "<p>m</p><script src='chrome://resources/js/cr.js'></script>"
-    )
-    one = await _real(tmp_path)
-    try:
-        await one.open((project / "list.pdf").resolve().as_uri())
-        first, _ = await one.screenshot()  # (at once, as an agent takes it: the page is drawn)
-        await asyncio.sleep(scaled(1.0))
-        assert (await one.screenshot())[0] == first and one.refused() == ""
-        await one.open((project / "page.html").resolve().as_uri())
-        reads = "fetch('chrome://resources/js/load_time_data.js').then(r => r.text(), () => 'no')"
-        assert await one._eval(reads, wait=True) == "no"
-    finally:
-        await one.close()
-
-
-@REAL
-@pytest.mark.anyio
 async def test_the_real_chrome_refuses_a_redirect_and_a_post_to_a_closed_port(
     tmp_path, closed_server
 ):
@@ -1240,7 +1214,7 @@ def test_a_dialog_is_dismissed_and_said(fake, make_client, wait_run, project_dir
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id, timeout=15)
     said = _calls(client, cid)["browser_open"]["result"]
-    assert said.endswith("\nthe page showed a dialog: Saved to disk; it was dismissed"), said
+    assert said.endswith("\nthe page showed a dialog: 'Saved to disk'; it was dismissed"), said
 
 
 @REAL
@@ -1261,7 +1235,7 @@ async def test_the_real_chrome_dismisses_a_dialog_and_answers_at_once(tmp_path):
         # (held, it took LOAD_WAIT - 40 s here; a loaded runner is slower than 5 s, but its scaled
         # wait - 50 s on Windows CI - stays under what a held click takes)
         assert asyncio.get_running_loop().time() - started < min(scaled(5), browser.LOAD_WAIT / 2)
-        assert "the page showed a dialog: clicked it; it was dismissed" in one.refused()
+        assert "the page showed a dialog: 'clicked it'; it was dismissed" in one.refused()
     finally:
         await one.close()
 

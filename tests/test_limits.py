@@ -1016,7 +1016,8 @@ def test_the_opener_is_told_who_has_room_and_why(make_client, wait_run, project_
     )
     (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     said = spawned["result"]
-    assert "Why it failed: rate_limited, resets 2026-10-13 14:00 UTC." in said
+    here = datetime(2026, 10, 13, 14, tzinfo=UTC).astimezone()
+    assert f"Why it failed: rate_limited, resets {here:%Y-%m-%d %H:%M}, local time." in said
     # Each with why: one by its last run, one by a limit that was read - and when.
     assert '"Local" (its limit is not known; its last run ended well)' in said
     assert '"Codex" (7% of its 10080-minute window used; read ' in said

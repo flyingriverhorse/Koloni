@@ -52,6 +52,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: when a plan is used up, the Orchestrator is told by this computer's clock when it resets, no longer in UTC.
 - **Chat**: with **Plan first** on, a plan no longer fails with "limit reached" because the plan of your strongest model is used up. The next strongest model writes it, or the chat's own model where none is left, and the Orchestrator's **Details** say why ([docs](models/limits.md#a-plan-that-is-used-up)).
 - **Agents**: KOLONİ no longer picks a model whose plan it knows to be used up, with no credits left. The next model of the tier or of the role's **Try first** list gets the job, else the chat's, and the agent's line says why. A model you chose yourself stays ([docs](models/limits.md#a-plan-that-is-used-up)).
 - **Agents**: where the Orchestrator's role has a **Try first** list and its first model is passed over, its **Details** now say why ([docs](models/providers.md)).
@@ -78,7 +79,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](use/workspace.md#a-file)).
 - **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](use/source-control.md#fetch-pull-and-push)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
-- **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended, and the same agent look again, until nothing it found is wrong any more. It is told not to end with a list of work it could have done ([docs](agents/roles.md)).
+- **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended and looked at again, until nothing is wrong any more. It is told not to end with a list of work it could have done ([docs](agents/roles.md)).
 - **Agents**: an answer is to name what was installed on your computer.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](automation/todo.md#working-through-to-do)).
 - **Agents**, **Canvas**: when a Tester or Reviewer looks again, what it finds then takes the place of what it found before: beside its name, on the map and in what the Coder is handed. Where a new Tester looked instead, the Orchestrator is told so before it hands on what the first one found. Before, the Coder could be handed what was already mended ([docs](agents/roles.md)).
@@ -105,6 +106,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an Orchestrator on Claude Code, Codex, Copilot or agy no longer waits for its agents with a sleep command. It was told that it waits while they work, and slept on for minutes after they had ended. An agent is told as well that the files other agents write do not come into its own copy: one slept as it waited for them there.
 - **Agents**: an agent whose command is refused because it stops programs by name (`taskkill /IM python.exe`), KOLONİ's own too, is told how to stop the one it started. It left what it had made untried before.
 - **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
+- **Tools**: an agent that tries your app can press **OK** where the page asks “Are you sure?”, and write the text a page asks for. Before, it could only cancel, so a delete was never tried to its end. On a site out on the internet KOLONİ's judge looks at it first ([docs](tools/built-in.md#browser)).
+- **Tools**: an agent can press the space bar in its browser, so it can play a game it made to the end. A game that listens for the space bar or a number key got neither, and a space was not written into a field.
+- **Chat**: what a CLI's own tools did is said in words, “Read 2 files, searched 1 time”, not “claude__Read ×2, claude__Glob ×1”. A job's name with letters written as codes (“Men\u00fc”) is shown as “Menü”.
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
 
 ### Security
