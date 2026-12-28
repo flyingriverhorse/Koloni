@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from app.memory.learning import source_of, topic_of
+from app.memory.learning import named, source_of, topic_of
 from tests.keyed import OWN
 from tests.test_knowledge_page import _pid
 
@@ -49,6 +49,33 @@ def root(project_dir):
 def test_what_was_typed_is_told_apart(root, typed, source, topic):
     assert source_of(typed, root) == source
     assert topic_of(source, root) == (topic or typed)
+
+
+@pytest.mark.parametrize(
+    "typed, source",
+    [
+        ("Repo: https://github.com/o/fast", "repo: https://github.com/o/fast"),
+        ("RESEARCH: card fees", "research: card fees"),
+        ("Code:", "code:"),
+        ("Koloni-Guide:", "koloni-guide:"),
+        ("HTTPS://github.com/o/fast.git", "repo: https://github.com/o/fast"),
+        ("HTTP://docs.test/Pay", "http://docs.test/Pay"),
+        ("docs/api.md", "docs/api.md"),
+    ],
+)
+def test_a_source_said_outright_has_its_kind_in_lower_case(root, typed, source):
+    assert named(typed, root) == source_of(typed, root) == source
+
+
+def test_a_folders_kind_is_read_in_any_case(root, tmp_path):
+    assert named(f"FOLDER: {tmp_path / 'lib'}", root) == f"folder: {tmp_path / 'lib'}"
+
+
+@pytest.mark.parametrize(
+    "typed", ["main.py", "build.sh", "README.md", "config.json", "docs.python.org", "webhooks"]
+)
+def test_what_is_only_guessed_at_is_named_by_nobody(root, typed):
+    assert named(typed, root) is None
 
 
 def test_a_path_of_this_computer_is_a_folder_outside_or_the_projects_own(root, tmp_path):

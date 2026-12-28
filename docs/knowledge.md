@@ -10,24 +10,28 @@ remembers is on the first tab ([Memory](memory.md)).
 ## Ask for it in the chat
 
 Write it in your message, as in *"Learn the pricing docs of ornek.com/docs"*. The Orchestrator starts it with **learn_source**
-and the chat goes on. You can name a web address, a public GitHub repository, a file or folder of the project, a folder on this
-machine or a topic to research. Where a source would help and you did not ask, it asks you first.
+and the chat goes on. You can name a web address, a public GitHub repository, a file or folder of the project, the project's own
+code, a folder on this machine or a topic to research. Where a source would help and you did not ask, it asks you first.
 
 | KOLONİ's line in the chat | What you can press |
 |---|---|
 | "Learning Ornek prices · 7 of 24 pages" (the count only where the site lists its pages) | **Stop** |
 | "Learned Ornek prices, 24 pages" | **See** opens its card. **Undo** takes it out again |
-| "Not learned: …" with the reason, or "… stopped by you" | **See** |
+| "Ornek prices: nothing changed since it was learned", for one you have already | **See** |
+| "Not learned: …" with the reason, or "… stopped by you" | **See**, and **Undo** for a new one |
 
 When it ends, the Orchestrator reads the result in the answer at work, or in a new one. So *"learn X, then write Y with it"*
 works. A learning you stop, or KOLONİ closing, starts no answer.
 
 ??? note "More on learning from the chat"
-    - It learns with the model of the Orchestrator you ask. Your monthly budget holds it, and only you can go over the budget: with
-      **Learn** on the card.
-    - A source the project has already is learned again under its name. If that is stopped or fails, the guide from before stays.
-    - **Undo** is there only after a first learning. It is refused once the guide was changed, learned again or given to a
-      role: remove it on its card instead.
+    - A new source learns with the model of the Orchestrator you ask. What it spends counts to your message, so to its token
+      limit too. Your monthly budget holds it, and only you can go over the budget: with **Learn** on the card.
+    - A source the project has already is learned again under its name: only what changed is read and written. With nothing
+      changed, no model is asked. To have its guide written anew, press **Learn again** on its card.
+    - If learning again is stopped or fails, the guide from before stays. Of a repository or a folder, the kept code may
+      already be the new one.
+    - **Undo** is there only for a source this learning added. It is refused once the guide was changed, learned again or
+      given to a role: remove it on its card instead.
     - A folder outside the project that your message does not name is put to Full auto's judge first, as any read there is. A site or a
       topic needs the Orchestrator's own web tools on the [Tools page](tools/built-in.md#the-switches).
     - Only the Orchestrator has the tool, in an answer to your message. **Learn a source from the chat** on the Tools page
@@ -73,8 +77,10 @@ short examples, pitfalls, each marked as official, from a single source, or unsu
 **Try it**, which asks a question as an agent would.
 
 - The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
+- A key in a file, such as `sk-…` or a private key, is shown as `***` to the model and in what is kept.
 - Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
-- **Learn again** reads only what changed. If nothing changed, no model is asked.
+- **Learn again** reads only what changed, then has the guide written again. A repository or a folder with nothing
+  changed asks no model.
 
 ## The sources part {#the-knowledge-page}
 
@@ -161,7 +167,8 @@ If the card says **N of M code files in the guide**, press **Learn more** to go 
 Give its full path, for example `folder: C:\work\mylib`. It is learned as a repository is, with the same limits, and is
 its knowledge's only source. Nothing is written into the folder, and nothing in it is run.
 
-**Only you can add a folder.** No agent can add or change one, and its expert never learns it by itself.
+**Only you can add a folder**, here or by [asking for it in the chat](#ask-for-it-in-the-chat). No other agent can add or
+change one, and its expert never learns it by itself. If its path later leads to another folder, **Learn** refuses it.
 
 These are refused: a drive's root, your home folder or one that holds it, its `AppData` (`Library` on a Mac) and its hidden folders
 (`.ssh`, `.config`), a folder named as secrets are, a link, KOLONİ's own folder, and this project.

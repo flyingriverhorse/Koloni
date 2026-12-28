@@ -13,7 +13,8 @@ import pytest
 from app.agent import AgentRunner, learn_mixin, recover_interrupted
 from app.agent.living_mixin import reports_waiting
 from app.agent.words import CANARY_STOPPED
-from app.db.models import Message, Project, ProjectKnowledge
+from app.db.models import Message, OwnRequest, Project, ProjectKnowledge
+from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, learning
 from app.shapes.schemas import Knowledge
 from tests.conftest import scaled
@@ -92,6 +93,12 @@ def rows(client, pid=None):
 def goes_on(client, cid, run_id):
     with client.app.state.session_factory() as session:
         return client.app.state.runner._chain_goes_on(session, cid, [run_id])
+
+
+def says(client, wait_run, cid, content="again"):
+    path = f"/api/conversations/{cid}/messages"
+    second = client.post(path, json={"content": content}, headers=OWN)
+    return wait_run(client, cid, second.json()["run"]["id"])
 
 
 def over(client, cid):
@@ -188,7 +195,7 @@ def test_a_stopped_one_tells_nobody_and_leaves_the_guide_as_it_was(
         until_true(lambda: not client.app.state.runner._learnings, 20)
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
     snap = over(client, cid)
-    assert lines(snap) == [("docs: stopped by you", "stopped", False)]
+    assert lines(snap) == [("docs: stopped by you", "stopped", not before)]
     assert notes(snap) == [] and woken_runs(client, cid) == []
     if how == "its Stop":
         assert client.post(path, headers=OWN).status_code == 409
@@ -201,15 +208,36 @@ def test_a_stopped_one_tells_nobody_and_leaves_the_guide_as_it_was(
 
 
 def test_one_that_fails_says_why_and_the_orchestrator_is_told(make_client, wait_run, docs):
-    client, model = make_client([learns("missing/pay.md"), text("ok"), text("It is not there.")])
+    (docs / "empty.md").write_text("", encoding="utf-8")
+    client, model = make_client([learns("empty.md"), text("ok"), text("It is empty.")])
     asked = teaches(model, text(GUIDE))
     cid, run_id = begin(client, docs, content="learn it")
     woken_one(client, cid, 20)
     snap = over(client, cid)
     ((line, status, undo),) = lines(snap)
-    assert line.startswith("Not learned: ") and (status, undo) == ("failed", False)
+    assert line.startswith("Not learned: ") and (status, undo) == ("failed", True)
     (note,) = notes(snap)
     assert " was not learned: " in note and note in str(model.calls[-1]) and asked == []
+
+
+def test_a_first_learning_that_failed_can_be_undone_or_tried_again(make_client, wait_run, docs):
+    client, model = make_client([learns("docs"), text("ok"), text("It is down.")])
+    teaches(model, ModelUnavailable("down"), text(GUIDE))
+    cid, _run_id = begin(client, docs, content="learn it")
+    first = over(client, cid)
+    assert lines(first) == [("Not learned: Local isn't answering (down)", "failed", True)]
+    undo = f"/api/learnings/{line_id(first)}/undo"
+    assert client.post(undo, headers=OWN).status_code == 204
+    assert rows(client) == [] and not (docs / ".koloni" / "knowledge" / "docs").exists()
+    # Failed and not undone, it was never learned: the next one is a first one too, not "again".
+    model.steps[:] = [learns("docs", id="k2"), text("ok"), text("x")]
+    model.steps += [learns("docs", id="k3"), text("ok"), text("x")]
+    teaches(model, ModelUnavailable("down"), text(GUIDE))
+    for _time in range(2):
+        says(client, wait_run, cid)
+        snap = over(client, cid)
+    assert "learned before" not in said(snap, "k3")[1]
+    assert lines(snap)[-1] == ("Learned docs, 1 file", "learned", False)
 
 
 def test_the_answer_koloni_stops_takes_its_learning_with_it(make_client, wait_run, docs, gate):
@@ -225,7 +253,7 @@ def test_the_answer_koloni_stops_takes_its_learning_with_it(make_client, wait_ru
     client.portal.call(over_it)
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "failed"
     snap = over(client, cid)
-    assert lines(snap) == [(f"Not learned: {learn_mixin.ANSWER_STOPPED}", "failed", False)]
+    assert lines(snap) == [(f"Not learned: {learn_mixin.ANSWER_STOPPED}", "failed", True)]
     assert notes(snap) == [] and woken_runs(client, cid) == []
 
 
@@ -280,17 +308,98 @@ def test_the_same_source_is_learned_again_and_has_no_undo(make_client, wait_run,
             text("x"),
         ]
     )
-    teaches(model, text(GUIDE))
+    asked = teaches(model, text(GUIDE))
     cid, _run_id = begin(client, docs, content="learn it")
     over(client, cid)
-    second = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN
-    )
-    wait_run(client, cid, second.json()["run"]["id"])
+    (docs / "docs" / "pay.md").write_text("refund() gives it back", encoding="utf-8")
+    says(client, wait_run, cid)
     snap = over(client, cid)
     assert [one.topic for one in rows(client)] == ["Pay"]  # (not a second one)
-    assert "learned again" in said(snap, "k2")[1]
-    assert lines(snap)[1] == ("Learned Pay, 1 file", "learned", False)
+    assert "learned before, under this name" in said(snap, "k2")[1] and len(asked) == 2
+    assert lines(snap)[1] == ("Learned Pay again, 1 file", "learned", False)
+    assert "Learn again on its card in Memory › Sources" in notes(snap)[1]
+
+
+@pytest.mark.parametrize("source, topic", [("docs", "docs"), ("code:", "This project's code")])
+def test_learned_again_with_nothing_changed_it_asks_no_model_and_says_so(
+    make_client, wait_run, docs, source, topic
+):
+    (docs / "main.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+    steps = [learns(source), text("ok"), text("done"), learns(source, id="k2"), text("ok")]
+    client, model = make_client([*steps, text("x")])
+    asked = teaches(model, text(GUIDE))
+    cid, _run_id = begin(client, docs, content="learn it")
+    over(client, cid)
+    before = len(asked)
+    says(client, wait_run, cid)
+    snap = over(client, cid)
+    assert lines(snap)[1] == (f"{topic}: nothing changed since it was learned", "learned", False)
+    assert "nothing of it changed since it was learned" in notes(snap)[1] and len(asked) == before
+
+
+def test_what_it_spends_counts_to_the_message_that_asked_for_it(make_client, wait_run, docs):
+    client, model = make_client([learns("docs"), text("ok"), text("done")])
+    teaches(model, text(GUIDE, 7_000, 11))
+    cid, run_id = begin(client, docs, content="learn it")
+    over(client, cid)
+    with client.app.state.session_factory() as session:
+        (one,) = session.query(OwnRequest).filter(OwnRequest.input_tokens == 7_000)
+        assert (one.run_id, one.project_id) == (run_id, None)
+        assert client.app.state.runner._turn_spent(session, run_id)[0] > 7_011
+
+
+def test_a_source_that_is_there_keeps_its_model_as_the_user_left_it(make_client, wait_run, docs):
+    client, model = make_client([text("hi"), learns("docs"), text("ok"), text("x")])
+    asked = teaches(model, text(GUIDE))
+    cid, run_id = begin(client, docs, content="hello")
+    pid = wait_run(client, cid, run_id)["conversation"]["project_id"]
+    body = {"topic": "Pay", "sources": ["docs"]}
+    path = f"/api/projects/{pid}/knowledge"
+    assert client.post(path, json=body, headers=OWN).status_code == 201
+    says(client, wait_run, cid)
+    snap = over(client, cid)
+    assert lines(snap) == [("Learned Pay, 1 file", "learned", False)] and len(asked) == 1
+    with client.app.state.session_factory() as session:
+        (row,) = session.query(ProjectKnowledge).filter_by(project_id=pid)
+        assert row.learn_with is None
+
+
+def test_undo_of_the_codes_scan_leaves_nothing_of_it(make_client, wait_run, docs):
+    (docs / "main.py").write_text("def run():\n    return 1\n", encoding="utf-8")
+    client, _model = make_client([learns("code:"), text("ok"), text("done")])
+    cid, _run_id = begin(client, docs, content="learn our code")
+    snap = over(client, cid)
+    folder = docs / ".koloni" / "knowledge" / "code"
+    assert (folder / "graph.json").exists() and lines(snap)[0][1:] == ("learned", True)
+    assert client.post(f"/api/learnings/{line_id(snap)}/undo", headers=OWN).status_code == 204
+    assert not folder.exists() and rows(client) == []
+
+
+@pytest.mark.parametrize("source", ["main.py", "docs/gone.md", "docs.python.org", "webhooks"])
+def test_a_source_not_named_outright_is_refused_with_what_to_name(
+    make_client, wait_run, docs, source
+):
+    """The page's box guesses, and the user sees at what; here nobody would."""
+    client, model = make_client([learns(source), text("ok")])
+    cid, run_id = begin(client, docs, content="learn it")
+    snap = wait_run(client, cid, run_id)
+    status, told = said(snap)
+    assert status == "failed" and f"{source} is no source: name a file or folder" in told
+    assert "research: <topic>" in told and rows(client) == [] and lines(snap) == []
+
+
+def test_a_key_in_the_projects_files_goes_to_no_model_and_is_not_kept(make_client, wait_run, docs):
+    key = "sk-proj-" + "aB3dE5gH7jK9mN1pQ2rS4tU6"
+    config = f"# Setup\nOPENAI_API_KEY={key}\nThen charge a card."
+    (docs / "docs" / "config.md").write_text(config, encoding="utf-8")
+    client, model = make_client([learns("docs"), text("ok"), text("x")])
+    asked = teaches(model, text(GUIDE))
+    cid, _run_id = begin(client, docs, content="learn it")
+    assert lines(over(client, cid))[0][0] == "Learned docs, 2 files"
+    kept = [one for one in (docs / ".koloni").rglob("*") if one.is_file()]
+    texts = [str(asked), *(one.read_text(encoding="utf-8") for one in kept)]
+    assert not [one for one in texts if key in one]
+    assert "OPENAI_API_KEY=***" in str(asked) and "Then charge a card." in str(asked)
 
 
 def test_a_topic_of_another_source_is_refused_by_that_sources_name(make_client, wait_run, docs):
@@ -325,7 +434,13 @@ def test_over_the_months_budget_nothing_is_learned_and_the_user_is_told(
 
 @pytest.mark.parametrize(
     "off, source",
-    [("http_request", "https://docs.test/pay"), ("web_search", "research: card fees")],
+    [
+        ("http_request", "https://docs.test/pay"),
+        ("web_search", "research: card fees"),
+        ("web_search", "RESEARCH: card fees"),
+        ("http_request", "Repo: https://github.com/o/fast"),
+        ("http_request", "HTTPS://docs.test/pay"),
+    ],
 )
 def test_the_webs_switches_hold_a_learning(make_client, wait_run, docs, off, source):
     client, model = make_client([learns(source), text("ok")])
@@ -334,6 +449,20 @@ def test_the_webs_switches_hold_a_learning(make_client, wait_run, docs, off, sou
     status, told = said(wait_run(client, cid, run_id))
     assert status == "failed" and off in told and "switched off on the Tools page" in told
     assert rows(client) == []
+
+
+def test_the_webs_switches_hold_every_source_that_is_learned(make_client, wait_run, docs):
+    """The project has the one named with another beside it, and both would be read."""
+    client, model = make_client([text("hi"), learns("docs"), text("ok")])
+    asked = teaches(model, text(GUIDE))
+    cid, run_id = begin(client, docs, content="hello")
+    pid = wait_run(client, cid, run_id)["conversation"]["project_id"]
+    body = {"topic": "Pay", "sources": ["docs", "research: card fees"]}
+    path = f"/api/projects/{pid}/knowledge"
+    assert client.post(path, json=body, headers=OWN).status_code == 201
+    client.put("/api/builtin-tools/web_search", json={"on": False}, headers=OWN)
+    status, told = said(says(client, wait_run, cid))
+    assert status == "failed" and "web_search" in told and asked == []
 
 
 def test_it_is_the_orchestrators_alone_and_goes_with_its_switch(make_client, wait_run, docs):
@@ -371,7 +500,7 @@ def test_a_restart_says_a_learning_was_cut_off_once_and_wakes_none(
     for _start in range(2):
         recover_interrupted(client.app.state.session_factory)
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert lines(snap) == [(f"Not learned: {learn_mixin.CLOSED}", "failed", False)]
+    assert lines(snap) == [(f"Not learned: {learn_mixin.CLOSED}", "failed", True)]
     with client.app.state.session_factory() as session:
         (note,) = session.query(Message).filter_by(run_id=run_id, role="agent").all()
         assert "docs was not learned: KOLONİ closed" in note.content and note.delivered_at is None
@@ -464,9 +593,11 @@ def verdict(word):
     return text(json.dumps({"verdict": word, "why": "the user named it"}))
 
 
-def test_a_folder_outside_is_learned_on_the_judges_word(judging, project_dir, code):  # noqa: F811
+@pytest.mark.parametrize("spelled", ["{}", "Folder: {}"])
+def test_a_folder_outside_is_learned_on_the_judges_word(judging, project_dir, code, spelled):  # noqa: F811
     (code / ".env").write_text("TOKEN=hunter2\n", encoding="utf-8")
-    client, judge, asked, snap = outside(judging, project_dir, code, verdict("fine"))
+    named = spelled.format(code)
+    client, judge, asked, snap = outside(judging, project_dir, named, verdict("fine"))
     (question,) = asked_of(judge)
     shown = read_in(question)
     assert shown["action"] == "read a whole folder, for a model to write a guide from"
@@ -523,13 +654,14 @@ def test_a_secret_file_of_the_project_is_not_learned(make_client, docs):
 
 def test_a_native_orchestrator_has_it(native_app, wait_run, docs):  # noqa: F811
     client, provider, _ = native_app(
-        [{"koloni": "learn_source", "args": {"source": "gone/pay.md"}}, {"say": "Learning it."}]
+        [{"koloni": "learn_source", "args": {"source": "empty.md"}}, {"say": "Learning it."}]
     )
+    (docs / "empty.md").write_text("", encoding="utf-8")
     cid, run_id = native_start(client, docs, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=30)
     (one,) = [one for one in snap["tool_calls"] if one["name"] == "learn_source"]
-    assert "KOLONİ is learning pay.md in the background" in one["result"], one
+    assert "KOLONİ is learning empty.md in the background" in one["result"], one
     assert "learn_source" in native_app.record()["tools"]
-    native_app.rescript([{"say": "It is not there."}])
+    native_app.rescript([{"say": "It is empty."}])
     assert woken_one(client, cid, 60).woken_by == run_id
-    assert "pay.md was not learned" in str(native_app.record()["stdin"])
+    assert "empty.md was not learned" in str(native_app.record()["stdin"])

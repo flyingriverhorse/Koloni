@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.api.usage import over_limit, over_month
-from app.db.models import Project, ProjectKnowledge, Provider, Role
+from app.db.models import Project, ProjectKnowledge, Provider, Role, Run
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import NotListed, allowed, ask_own, mode_of, resolved
@@ -42,34 +42,44 @@ _HOST = re.compile(r"(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?", re.IGNORECAS
 TOPIC_MOST = 40  # characters (`Knowledge.topic`)
 
 
-def source_of(text: str, root: str) -> str:
-    """What was typed, as a source is kept: one written with its kind as it is; an address, with or
-    without its https:// - a repository of GitHub's, or a folder of one, as a repository -; what is
-    there in the project at `root`; a path outside it, as a folder on this computer; and anything
-    else as a topic to research. `knowledge.checked` checks it after. Nothing outside the project is
-    looked at here: that is let through first (`LearnMixin`)."""
+def named(text: str, root: str) -> str | None:
+    """A source said outright, as it is kept: one with its kind written (in lower case, as all that
+    looks at a kind has it); a full http(s) address - a repository of GitHub's, or a folder of one,
+    as a repository -; what is there in the project at `root`; a path outside it, as a folder on
+    this computer. None for anything else. `knowledge.checked` checks it after. Nothing outside the
+    project is looked at here: that is let through first (`LearnMixin`)."""
     text = home_of(text.strip())
-    if text.casefold().startswith(KINDS):
+    for kind in (*KINDS, "http://", "https://"):
+        if text.casefold().startswith(kind):
+            text = kind + text[len(kind) :]
+    if text.startswith(KINDS):
         return text
-    if not knowledge._is_url(text):
-        top = os.path.abspath(root)
-        full = os.path.abspath(os.path.join(top, text))
-        if Path(full).is_relative_to(top):
-            if os.path.lexists(full):
-                return Path(full).relative_to(top).as_posix()
-        elif os.path.isabs(text) or text.startswith(("..", "/", "\\")):
-            return f"{knowledge.LOCAL} {full}"
-        # (notes.md is a file that is not there, not a site in Moldova)
-        if _HOST.fullmatch(text) and not text.casefold().endswith(".md"):
-            text = f"https://{text}"
-        elif re.search(r"\s", text) or not re.search(r"[/\\]|\.md$", text):
-            return f"{knowledge.RESEARCH} {text}"
-        else:
-            return text
-    page = urlsplit(text).path.strip("/").split("/")[2:]
-    if not page or page[0] == "tree":
-        with contextlib.suppress(ValueError):
-            return f"{knowledge.REPO} {knowledge.repo_address(text)}"
+    if knowledge._is_url(text):
+        page = urlsplit(text).path.strip("/").split("/")[2:]
+        if not page or page[0] == "tree":
+            with contextlib.suppress(ValueError):
+                return f"{knowledge.REPO} {knowledge.repo_address(text)}"
+        return text
+    top = os.path.abspath(root)
+    full = os.path.abspath(os.path.join(top, text))
+    if Path(full).is_relative_to(top):
+        return Path(full).relative_to(top).as_posix() if os.path.lexists(full) else None
+    outside = os.path.isabs(text) or text.startswith(("..", "/", "\\"))
+    return f"{knowledge.LOCAL} {full}" if outside else None
+
+
+def source_of(text: str, root: str) -> str:
+    """What was typed on the page, as a source is kept: one said outright (`named`), else what it
+    looks like - the user sees there what became of it: an address without its https://, a path
+    that is not there, a topic to research."""
+    if found := named(text, root):
+        return found
+    text = home_of(text.strip())
+    # (notes.md is a file that is not there, not a site in Moldova)
+    if _HOST.fullmatch(text) and not text.casefold().endswith(".md"):
+        return named(f"https://{text}", root) or text
+    if re.search(r"\s", text) or not re.search(r"[/\\]|\.md$", text):
+        return f"{knowledge.RESEARCH} {text}"
     return text
 
 
@@ -139,12 +149,14 @@ def stamp(root: str, row: ProjectKnowledge) -> str:
 
 def take_out(root: str, known: dict) -> None:
     """What a learning wrote in its folder goes; what else is in there stays. Refused or OSError
-    where a file could not be deleted: its guide goes last, so that it can be tried again."""
+    where a file could not be deleted: its guide goes last, so that it can be tried again.
+    shortcut: a repository's scan at work in its thread as it was stopped may write its graph after
+    this; wait for the thread if one is seen left."""
     where = knowledge.folder_of(known)
     folder = project_files._where(Path(root).resolve(), f"{koloni.FOLDER}/{where}")
     for name in (knowledge.PAGES, knowledge.SECTIONS, knowledge.KEPT):
         knowledge._removed_tree(folder / name)
-    for name in (".gitignore", knowledge.LEARNED, knowledge.GUIDE):
+    for name in (".gitignore", code_map.GRAPH, knowledge.LEARNED, knowledge.GUIDE):
         koloni.write(root, f"{where}/{name}", None)
     with contextlib.suppress(OSError):  # (something of the user's in it)
         folder.rmdir()
@@ -205,17 +217,21 @@ def start(
     row: ProjectKnowledge,
     project: Project,
     over_budget: bool = False,
+    run_id: str | None = None,
+    extend: bool = True,
 ) -> asyncio.Task:
     """Learn (again): its sources read and its guide written in the project, in the background; the
     task that does it (`knowledge.failed` says how it went). What its requests spend is on Usage as
     "KOLONİ itself", in KOLONİ's budget - and so it is held over that budget as a new turn is,
-    unless the user said to go on over it (`over_budget`). LearnError says why it does not start."""
+    unless the user said to go on over it (`over_budget`). `run_id`: the answer that asked for it
+    (learn_source), whose message what it spends counts to; with no model of its own it learns with
+    a new chat's. `extend`: as `knowledge.learn` has it. LearnError says why it does not start."""
     root, known = project.root_path, knows.knowledge_of(row)
     if knowledge.is_code(known):
         return _scan(root, known)
     if knowledge.is_notes(known):
         raise LearnError("Project notes are lines you keep in Memory: nothing to learn")
-    provider, model = learner(session, row)
+    provider, model = learner(session, row, answering=run_id is not None)
     if (over := over_month(session)) and not over_budget:
         raise LearnError(f"KOLONİ is {over}: say to go on over it")
     client = providers.client(provider, model)
@@ -228,9 +244,11 @@ def start(
     knowledge.begin(root, known)
 
     async def ask(messages: list[dict]):
-        return await ask_own(
-            factory, asked, client, model_id, messages, project_id, **knowledge.most_written(client)
-        )
+        with factory() as now:  # (its chat may be deleted since)
+            chat = now.scalar(select(Run.id).where(Run.id == run_id)) if run_id else None
+        whose = {"run_id": chat} if chat else {"project_id": project_id}
+        most = knowledge.most_written(client)
+        return await ask_own(factory, asked, client, model_id, messages, **whose, **most)
 
     async def run() -> None:
         nonlocal model_id
@@ -246,6 +264,7 @@ def start(
                 price,
                 f"{name} · {model_id}",
                 search,
+                extend=extend,
                 write_in=write_in,
                 tree=tree,
             )

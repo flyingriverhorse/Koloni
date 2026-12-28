@@ -37,10 +37,11 @@ class QuestionNoteOut(BaseModel):
 
 
 class LearningOut(BaseModel):
-    """KOLONİ's line of a source learned from the chat (learn_source): which knowledge, how it
-    stands, and whether `undo` still takes out what it made."""
+    """KOLONİ's line of a source learned from the chat (learn_source): which knowledge and its
+    topic, how it stands, and whether `undo` still takes out what it made."""
 
     knowledge_id: str
+    topic: str
     status: Literal["learning", "learned", "failed", "stopped", "undone"]
     undo: bool
 

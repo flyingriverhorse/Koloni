@@ -663,13 +663,14 @@ LEARN_SOURCE_SCHEMA = _fn(
     "help and they did not ask, ask them first - it uses their quota. It answers at once and works "
     "in the background: go on with other work or end your answer. When it ends, the result comes "
     "to you as a note, or starts a new answer of yours. A source the project has already is "
-    "learned again.",
+    "learned again: only what changed is read and written anew.",
     {
         "source": {
             "type": "string",
-            "description": "What they named: a web address, a repository, a file or folder of the "
-            "project, a folder on this computer by its full path, or a topic to research on the "
-            "web.",
+            "description": "What they named: a web address in full (https://…; a GitHub "
+            "repository's too), a file or folder of the project by its path, a folder on this "
+            "computer by its full path, a topic to research on the web as `research: <topic>`, or "
+            "`code:` for the project's own code.",
         },
         "topic": {
             "type": "string",

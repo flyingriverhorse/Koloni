@@ -15,7 +15,7 @@ type Learning = NonNullable<Message['learning']>
 const line = (content: string, status: Learning['status'], undo = false) => ({
   ...assistantMessage('l1', 'a', content),
   role: 'koloni' as const,
-  learning: { knowledge_id: 'k1', status, undo },
+  learning: { knowledge_id: 'k1', topic: 'Pay', status, undo },
 })
 
 /** The line in its chat, its answer over: what else its turn did is folded. */
@@ -46,7 +46,7 @@ test('a learning at work stands in sight after its answer, with how far it is an
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
   shown(line('Learning Örnek fiyatları · 7 of 24 pages', 'learning'))
   expect(screen.getByText(/Learning Örnek fiyatları · 7 of 24 pages/)).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'See' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^See/ })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: /^Stop: Learning Örnek fiyatları/ }))
   expect(post).toHaveBeenCalledWith('/learnings/l1/stop')
 })
@@ -54,9 +54,9 @@ test('a learning at work stands in sight after its answer, with how far it is an
 test('learned: See opens its card, Undo takes it out, and a refusal is said', async () => {
   const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'Pay was changed since'))
   const onSource = shown(line('Learned Pay, 24 pages', 'learned', true))
-  await userEvent.click(screen.getByRole('button', { name: 'See' }))
+  await userEvent.click(screen.getByRole('button', { name: 'See Pay' }))
   expect(onSource).toHaveBeenCalledWith('k1')
-  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Undo learning Pay' }))
   expect(post).toHaveBeenCalledWith('/learnings/l1/undo')
   expect(await screen.findByRole('alert')).toHaveTextContent('Pay was changed since')
 })

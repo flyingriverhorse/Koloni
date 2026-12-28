@@ -13,13 +13,13 @@ from sqlalchemy import select
 from app.agent.ci_watch_mixin import _till_done
 from app.agent.ctx import Ctx
 from app.api.usage import over_month
-from app.db.models import Message, ProjectKnowledge
+from app.db.models import Message, Project, ProjectKnowledge
 from app.llm.model_client import ModelUnavailable
 from app.memory import knowledge, knows, learning
 from app.shapes.schemas import Knowledge
 from app.shapes.serialize import message_out
 from app.toolbox.tools import ToolError
-from app.workspace import Workspace, WorkspaceError, koloni
+from app.workspace import WorkspaceError, koloni
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -29,6 +29,11 @@ NOT_HERE = (
     "it, in a chat with a project folder"
 )
 NOTHING = "nothing was learned: {why}"
+UNNAMED = (
+    "{text} is no source: name a file or folder that is in the project by its path, an address in "
+    "full (https://…; a GitHub repository's too), a folder on this computer by its full path, or a "
+    "topic as research: <topic>"
+)
 OVER = (
     "nothing was learned: KOLONİ is {over}. Tell the user so: they raise it in Settings › Limits "
     "and money, or learn it over the budget themselves on Memory › Sources"
@@ -38,7 +43,11 @@ LEARNING = (
     "your answer: when it ends, the result comes to you as a note or starts a new answer. Until "
     "then, never say that it is learned."
 )
-AGAIN = " The project had it already, under this name: it is learned again."
+AGAIN = " It was learned before, under this name: only what changed is read and written anew."
+ANEW = (
+    ". Learn again on its card in Memory › Sources, the user's click, has the whole guide written "
+    "anew"
+)
 ENDED = "KOLONİ, of your learn_source: {topic}"
 CLOSED = "KOLONİ closed while it was learning"
 ANSWER_STOPPED = "KOLONİ stopped the answer that asked for it"
@@ -47,13 +56,13 @@ SOURCE_MOST = 2000  # characters (`Knowledge.sources`)
 
 
 class AtWork(NamedTuple):
-    """A learning at work: the answer that asked for it, what it learns, and its task."""
+    """A learning at work: the answer that asked for it, what it learns, what its last learning
+    wrote down (`knowledge.learned`; None for a first one), and its task."""
 
     run_id: str
     root: str
     known: dict
-    knowledge_id: str
-    made: bool
+    before: dict | None
     task: asyncio.Task
 
 
@@ -64,7 +73,7 @@ def cut_off_said(session) -> None:
     for line in session.scalars(select(Message).where(Message.role == "koloni", at_work)).all():
         mark = line.blocks["learning"]
         line.content = f"Not learned: {CLOSED}"
-        line.blocks = {"learning": {**mark, "status": "failed"}}
+        line.blocks = {"learning": _ended(session, mark, "failed")}
         session.add(
             Message(
                 conversation_id=line.conversation_id,
@@ -77,6 +86,42 @@ def cut_off_said(session) -> None:
         )
 
 
+def _ended(session, mark: dict, status: str) -> dict:
+    """A learning's mark on its line as it ends, however it did. One that made its source is stamped
+    as that stands now: Undo takes it out while it stands so (`learning.stamp`)."""
+    ended = {**mark, "status": status}
+    row = session.get(ProjectKnowledge, mark["knowledge_id"]) if ended.pop("made", None) else None
+    project = session.get(Project, row.project_id or "") if row else None
+    if row and project:
+        ended["stamp"] = learning.stamp(project.root_path, row)
+    return ended
+
+
+def _unchanged(before: dict | None, record: dict) -> bool:
+    """Whether learning a source again found nothing of it changed (the project's code: no file
+    read again, and as many as before)."""
+    if before is None:
+        return False
+    if "scanned_again" in record:
+        return not record["scanned_again"] and record["guide_from"] == before.get("guide_from")
+    return record.get("changed") == 0
+
+
+def _asked(args: dict, root: str) -> tuple[str, str]:
+    """What a call of learn_source asks to have learned: the source, and its topic - its own name
+    where none is given. ToolError where it names none outright (`learning.named`)."""
+    text, topic = args.get("source"), args.get("topic") or ""
+    if not isinstance(text, str) or not text.strip():
+        raise ToolError("missing required argument: source")
+    if len(text) > SOURCE_MOST or not isinstance(topic, str):
+        raise ToolError(f"source and topic: words, the source at most {SOURCE_MOST} characters")
+    source = learning.named(text, root)
+    if source is None:
+        raise ToolError(NOTHING.format(why=UNNAMED.format(text=" ".join(text.split())[:200])))
+    named = " ".join(topic.split())[: learning.TOPIC_MOST]
+    return source, named or learning.topic_of(source, root)
+
+
 def _local(source: str) -> str:
     """The folder of a "folder: <path>" source; "" for another."""
     return source[len(knowledge.LOCAL) :].strip() if source.startswith(knowledge.LOCAL) else ""
@@ -87,6 +132,21 @@ def _count(known: dict, record: dict) -> str:
     read = sum(1 for one in record["pages"] if one["read"])
     what = "page" if knowledge.reads_web(known) and not knowledge.is_repo(known) else "file"
     return f"{read} {what}{'' if read == 1 else 's'}"
+
+
+def _said(one: AtWork) -> tuple[str, str]:
+    """How a learning that ended well is said: on its line, and to the Orchestrator."""
+    topic, record = one.known["topic"], knowledge.learned(one.root, one.known) or {"pages": []}
+    guide = f"{knowledge.told_at({**one.known, 'read_at': one.root})}/{knowledge.GUIDE}"
+    if _unchanged(one.before, record):
+        text = f"{topic}: nothing changed since it was learned"
+        told = " - nothing of it changed since it was learned, and its guide stands"
+    else:
+        again = "" if one.before is None else " again"
+        text = f"Learned {topic}{again}, {_count(one.known, record)}"
+        told = f" - {knowledge.said_of(record)}"
+    anew = "" if one.before is None or knowledge.is_code(one.known) else ANEW
+    return text, f"{told}{anew}. Its guide: {guide}"
 
 
 class LearnMixin:
@@ -108,25 +168,22 @@ class LearnMixin:
         )
 
     async def _learn_source(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
-        """The learn_source tool: the source read off what was named (`learning.source_of`), let
-        through as reading it by hand would be (`_may_learn`), and learned as Learn on its card
-        does - again, where the project has it already. One with no model of its own to learn with,
-        that no role uses, learns with this Orchestrator's. ToolError says why nothing is."""
+        """The learn_source tool: a source named outright (`learning.named`: the model knows which
+        it means, and nobody sees a guess), let through as reading it by hand would be, a folder
+        outside the project of the whole of it (`_outside`), and learned - again, where the project
+        has it already, only what changed: nobody clicked. A new one learns with this Orchestrator's
+        model. ToolError says why nothing is, and then nothing is kept."""
         if not self._learn_offered(ctx):
             raise ToolError(NOT_HERE)
-        text, topic = args.get("source"), args.get("topic") or ""
-        if not isinstance(text, str) or not text.strip():
-            raise ToolError("missing required argument: source")
-        if len(text) > SOURCE_MOST or not isinstance(topic, str):
-            raise ToolError(f"source and topic: words, the source at most {SOURCE_MOST} characters")
         root = ctx.folder
-        source = learning.source_of(text, root)
-        ws = await self._may_learn(ctx, call_id, source)
+        source, topic = _asked(args, root)
+        ws = self._ws(ctx)
+        if folder := _local(source):
+            ws = await self._outside(ctx, call_id, ws, "learn_source", {"path": folder})
         try:
             model = ctx.model_name or (await self._model_of(ctx).info()).model_id
         except ModelUnavailable as exc:
             raise ToolError(NOTHING.format(why=exc)) from None
-        topic = " ".join(topic.split())[: learning.TOPIC_MOST] or learning.topic_of(source, root)
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
@@ -138,55 +195,60 @@ class LearnMixin:
                 known = knowledge.checked(sent, by_user=True, root=root)
                 if folder := _local(known["sources"][0]):
                     ws.resolve(folder)  # (the folder it leads to is the one let through)
-                row = learning.known_as(session, project.id, known)
-                again = row is not None
-                at = Path(root, koloni.FOLDER, knowledge.folder_of(known))
-                made = not again and not os.path.lexists(at)
+                row, before, made = learning.known_as(session, project.id, known), None, False
+                if row is not None:  # (all its sources are read, not the named one alone)
+                    known = knows.knowledge_of(row)
+                    before = knowledge.learned(root, known)
+                self._web_held(ctx, known)
                 if row is None:
+                    made = not os.path.lexists(
+                        Path(root, koloni.FOLDER, knowledge.folder_of(known))
+                    )
                     row = ProjectKnowledge(project_id=project.id, **knows.columns_of(known))
+                    row.learn_with = {"provider_id": ctx.provider_id, "model_id": model}
                     session.add(row)
                     session.flush()
-                if not row.learn_with and not learning.users(session, row):
-                    row.learn_with = {"provider_id": ctx.provider_id, "model_id": model}
-                known = knows.knowledge_of(row)
+                    known = knows.knowledge_of(row)
                 mark = {"knowledge_id": row.id, "topic": row.topic, "agent_id": ctx.agent_id}
                 line = Message(
                     conversation_id=ctx.cid,
                     run_id=ctx.run_id,
                     role="koloni",
-                    content=f"Learning {row.topic}",
-                    blocks={"learning": {**mark, "status": "learning"}},
+                    content=f"Learning {row.topic}{'' if before is None else ' again'}",
+                    blocks={"learning": {**mark, "status": "learning", "made": made}},
                 )
                 session.add(line)
                 session.flush()
-                task = learning.start(self.providers, self._factory, session, row, project)
+                task = learning.start(
+                    self.providers,
+                    self._factory,
+                    session,
+                    row,
+                    project,
+                    run_id=ctx.run_id,
+                    extend=before is None,
+                )
             except (ValueError, WorkspaceError, knowledge.LearnError) as exc:  # (none of it kept)
                 raise ToolError(NOTHING.format(why=exc)) from None
             session.commit()
             payload = message_out(line)
-            one = AtWork(ctx.run_id, root, known, row.id, made, task)
+            one = AtWork(ctx.run_id, root, known, before, task)
         self._learnings[payload["id"]] = one
         self.bus.emit(ctx.cid, ctx.run_id, "message.completed", payload)
         self._telling.add(watch := asyncio.create_task(self._learning(ctx, payload["id"], one)))
         watch.add_done_callback(self._telling.discard)
-        said = LEARNING.format(topic=known["topic"], source=known["sources"][0])
-        return said + (AGAIN if again else "")
+        said = LEARNING.format(topic=known["topic"], source=", ".join(known["sources"]))
+        return said + (AGAIN if before is not None else "")
 
-    async def _may_learn(self: "AgentRunner", ctx: Ctx, call_id: str, source: str) -> Workspace:
-        """A source held as this Orchestrator's own look at it is: the web's by its web tools (its
-        role's tiles, the Tools page's switches), a folder outside the project as any read there -
-        of the whole folder, sent to a model (`_outside`): what may be read, that folder with it
-        where it was let through. ToolError where it is refused."""
+    def _web_held(self: "AgentRunner", ctx: Ctx, known: dict) -> None:
+        """ToolError where a source of `known` is the web's and this Orchestrator could not look
+        there itself: its role's tiles, the Tools page's switches."""
         has = self._now(ctx)
         if "read_page" in has:  # (a plain GET, as the learning's are)
             has |= {"http_request"}
-        if lacks := knowledge.web_tools({"sources": [source]}) - has:
+        if lacks := knowledge.web_tools(known) - has:
             why = self._not_its_role(ctx, lacks) or "the Orchestrator's role does not have it"
             raise ToolError(NOTHING.format(why=f"{', '.join(sorted(lacks))}: {why}"))
-        ws = self._ws(ctx)
-        if folder := _local(source):
-            return await self._outside(ctx, call_id, ws, "learn_source", {"path": folder})
-        return ws
 
     def stop_learning(self: "AgentRunner", line_id: str) -> bool:
         """The user's Stop of one learning, by its line; whether it was at work."""
@@ -208,13 +270,14 @@ class LearnMixin:
         known, then how it ended. Ended by itself, the Orchestrator is told: a note left and an
         answer woken for it. Stopped, it is told nobody, as a command the user stops."""
         said, topic = None, one.known["topic"]
+        again = "" if one.before is None else " again"
         try:
             while not one.task.done():
                 await asyncio.wait({one.task}, timeout=EVERY)
                 read = learning.pages_read(one.root, one.known)
                 if read and read != said:
                     said, (done, most) = read, read
-                    text = f"Learning {topic} · {done} of {most} pages"
+                    text = f"Learning {topic}{again} · {done} of {most} pages"
                     await _till_done(lambda text=text: self._learning_line(ctx, line_id, text))
             if self._closing:
                 return
@@ -224,14 +287,11 @@ class LearnMixin:
                 await _till_done(lambda: self._learning_line(ctx, line_id, stopped, "stopped"))
                 return
             if why is not None:
-                text, status, told = f"Not learned: {why}", "failed", f" was not learned: {why}."
+                text, status = f"Not learned{again}: {why}", "failed"
+                told = f" was not learned{again}: {why}."
             else:
-                record = knowledge.learned(one.root, one.known) or {"pages": []}
-                text, status = f"Learned {topic}, {_count(one.known, record)}", "learned"
-                guide = f"{knowledge.told_at({**one.known, 'read_at': one.root})}/{knowledge.GUIDE}"
-                told = f" - {knowledge.said_of(record)}. Its guide: {guide}"
-            made = one.made and status == "learned"
-            await _till_done(lambda: self._learning_line(ctx, line_id, text, status, made))
+                status, (text, told) = "learned", _said(one)
+            await _till_done(lambda: self._learning_line(ctx, line_id, text, status))
             if one.task.cancelled():
                 return
             note = ENDED.format(topic=topic) + told
@@ -251,19 +311,15 @@ class LearnMixin:
         line_id: str,
         text: str,
         status: str = "learning",
-        made: bool = False,
     ) -> None:
-        """Its line in the chat, as it stands now; `made`: this learning made all of it, and Undo
-        takes that out while it stands so (`learning.stamp`)."""
+        """Its line in the chat, as it stands now."""
         with self._factory() as session:
             line = session.get(Message, line_id)
             if line is None:  # (its chat is deleted)
                 return
-            mark = {**(line.blocks or {})["learning"], "status": status}
-            row = session.get(ProjectKnowledge, mark["knowledge_id"]) if made else None
-            if row is not None:
-                mark["stamp"] = learning.stamp(ctx.folder, row)
-            line.content, line.blocks = text, {"learning": mark}
+            line.content, mark = text, (line.blocks or {})["learning"]
+            if status != "learning":
+                line.blocks = {"learning": _ended(session, mark, status)}
             session.commit()
             payload = message_out(line)
         self.bus.emit(ctx.cid, line.run_id, "message.completed", payload)

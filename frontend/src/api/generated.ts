@@ -1690,7 +1690,8 @@ export interface paths {
         /**
          * Stop Learning
          * @description KOLONİ learns this source no more: no note comes of it, and no answer wakes. A guide that
-         *     was there before stays as it was. 409 where it is over, or there is none by that id.
+         *     was there before stays as it was (a repository's or a folder's kept code may be the new one).
+         *     409 where it is over, or there is none by that id.
          */
         post: operations["stop_learning_api_learnings__message_id__stop_post"];
         delete?: never;
@@ -1710,8 +1711,8 @@ export interface paths {
         put?: never;
         /**
          * Undo Learning
-         * @description What a learning newly made goes: its source on Memory's page, its guide and the pages it
-         *     kept. 409 where it made none, or somebody changed it or learned it again since.
+         * @description What a learning newly made goes, however it ended: its source on Memory's page, its guide and
+         *     the pages it kept. 409 where it made none, or somebody changed it or learned it again since.
          */
         post: operations["undo_learning_api_learnings__message_id__undo_post"];
         delete?: never;
@@ -8604,8 +8605,8 @@ export interface components {
         };
         /**
          * LearningOut
-         * @description KOLONİ's line of a source learned from the chat (learn_source): which knowledge, how it
-         *     stands, and whether `undo` still takes out what it made.
+         * @description KOLONİ's line of a source learned from the chat (learn_source): which knowledge and its
+         *     topic, how it stands, and whether `undo` still takes out what it made.
          */
         LearningOut: {
             /** Knowledge Id */
@@ -8615,6 +8616,8 @@ export interface components {
              * @enum {string}
              */
             status: "learning" | "learned" | "failed" | "stopped" | "undone";
+            /** Topic */
+            topic: string;
             /** Undo */
             undo: boolean;
         };

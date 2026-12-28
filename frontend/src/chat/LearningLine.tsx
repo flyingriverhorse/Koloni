@@ -14,7 +14,7 @@ interface Props {
  *  where this learning made it and nothing changed it since. */
 export function LearningLine({ message, learning, onSource }: Props) {
   const { busy, error, ask } = useAsk()
-  const { knowledge_id: id, status, undo } = learning
+  const { knowledge_id: id, topic, status, undo } = learning
   return (
     <p className="msg msg-from muted" role="note">
       <span>
@@ -34,7 +34,7 @@ export function LearningLine({ message, learning, onSource }: Props) {
         {onSource && status !== 'learning' && status !== 'undone' && (
           <>
             {' · '}
-            <button type="button" className="usage-open" onClick={() => onSource(id)}>
+            <button type="button" className="usage-open" aria-label={`See ${topic}`} onClick={() => onSource(id)}>
               See
             </button>
           </>
@@ -45,6 +45,7 @@ export function LearningLine({ message, learning, onSource }: Props) {
             <button
               type="button"
               className="usage-open"
+              aria-label={`Undo learning ${topic}`}
               disabled={busy}
               onClick={() => void ask(async () => void (await api.post(`/learnings/${message.id}/undo`)))}
             >
