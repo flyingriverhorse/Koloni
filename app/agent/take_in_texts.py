@@ -280,6 +280,11 @@ DECIDING = "the user is deciding it on its card right now"
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
 # handles the waiting list gives them ("Coder #3f2a91").
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
+# ...or fits one alone, of an earlier agent than the last of that name, which has none (yet).
+NAMES_EARLIER = (
+    'the last agent named "{name}" has no piece that waits; what waits is an earlier one\'s: '
+    "{handles} - call take_in with that name, number included, if you mean it"
+)
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
@@ -444,7 +449,14 @@ DISCARD_HOLDS = (
 THE_USERS_ALONE = "the branch is the user's alone to decide, from its card"
 HELD_THEIRS = (
     "its card held back {n} file(s) - named as a secret, holding one, or the project's own file "
-    "there: " + THE_USERS_ALONE
+    "there{files}: " + THE_USERS_ALONE
+)
+# ...the last kind by name, so that the user can be told which.
+HELD_NAMED = " ({files}, which the project has and git leaves out)"
+# ...and what the card says of such a file (`_commit_line`).
+BRANCH_THEIRS = (
+    "not taken: the project has its own file there, which git leaves out - the "
+    "merge would write over it"
 )
 # ...and where a secret was given while its agent worked, though no file of it was held back.
 SECRET_THEIRS = (

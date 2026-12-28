@@ -205,6 +205,7 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
+from app.agent.take_in_texts import BRANCH_THEIRS
 from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
@@ -546,10 +547,6 @@ KEPT = (
     "{folder} for the user to look at"
 )
 # A line's work on a git branch of its own (`_commit_line`, `_merge_asks`).
-BRANCH_THEIRS = (
-    "not taken: the project has its own file there, which git leaves out - the "
-    "merge would write over it"
-)
 BRANCH_SECRET = (
     "{files} on the branch holds a secret KOLONİ knows: not merged - take it off "
     "the branch first, or Discard, which deletes the branch"
@@ -2268,7 +2265,9 @@ class AgentRunner(
         copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
         `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
         brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
-        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`).
+        holding a secret KOLONİ knows, a new file where the project has its own that git does not
+        track (`BRANCH_THEIRS`) - one it tracks, another agent's taken in since say, is committed:
+        the clash is git's to say, as of any file.
         A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
         names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
         `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
@@ -2291,14 +2290,18 @@ class AgentRunner(
             }
         )
         # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
-        held = {
+        theirs = [path for path, kind, state in found if kind == "new" and state == "conflict"]
+        try:
+            tracked = set(await asyncio.to_thread(git.tracked, copy.project, theirs))
+            # (Tracked there by force, though ignored: `git add` would refuse it on the branch.)
+            tracked -= await asyncio.to_thread(git.ignored, copy.root, theirs)
+        except git.Refused:  # (git does not say: held)
+            tracked = set()
+        # (The secret last, so that it is what a file of both is held for: `_held_before` keeps it.)
+        held = {path: BRANCH_THEIRS for path in theirs if path not in tracked} | {
             path: SECRET_IN_COPY
             for path in changed
-            if _secret_in(copy, path, True) or held_name(path, copy.secret_held)  # (`_held_before`)
-        } | {
-            path: BRANCH_THEIRS
-            for path, kind, state in found
-            if kind == "new" and state == "conflict"
+            if _secret_in(copy, path, True) or held_name(path, copy.secret_held)
         }
         await asyncio.to_thread(
             git.commit_branch,

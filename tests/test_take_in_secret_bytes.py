@@ -4,6 +4,7 @@ diff of it, and Apply neither writes it into the project nor records it. Looked 
 bytes (UTF-8 and UTF-16) and in its path (`merge._secret_in`); a file that cannot be read while
 there are secrets to look for is held too."""
 
+import asyncio
 import contextlib
 import json
 import pathlib
@@ -14,6 +15,7 @@ import pytest
 
 from app.agent import SECRET_IN_COPY, AgentRunner, merge
 from app.workspace import Workspace, copies
+from tests.test_take_in_scenarios import repository
 
 SECRET = "made-up-turn-value-5150"  # (no token's shape: only knowing it finds it)
 NUL_JOINED = "\x00".join(SECRET)  # what UTF-16-LE bytes read as UTF-8 text look like
@@ -196,3 +198,21 @@ def test_apply_records_only_text_it_looked_in(copy, monkeypatch):
     ctx = types.SimpleNamespace(agent_id="agent1", run_id="run1", cid="c1")
     said = AgentRunner._apply_file(Runner(), ctx, copy, Workspace(copy.project), "plain.txt")
     assert not [one for one in went if SECRET in one], (said, went)
+
+
+def test_a_file_of_both_is_held_for_its_secret(tmp_path):
+    """The project has its own there too: that reason is asked anew at each look (`_held_before`),
+    a secret's stays - so the secret's is the one said."""
+    project, runtime = tmp_path / "proj", tmp_path / "rt"
+    project.mkdir()
+    (project / ".gitignore").write_text("local.cfg\n", encoding="utf-8")
+    repository(project)
+    (project / "local.cfg").write_text("the user's\n", encoding="utf-8")
+    made = copies.make_branch(project, runtime, "probe", "x")
+    made.secrets = lambda: (SECRET,)
+    (made.root / "local.cfg").write_text(f"K={SECRET}\n", encoding="utf-8")
+    runner = types.SimpleNamespace(
+        _commit_message=lambda *_said: "m", settings=types.SimpleNamespace(runtime_root=runtime)
+    )
+    held = asyncio.run(AgentRunner._commit_line(runner, None, made, "x"))
+    assert held == {"local.cfg": SECRET_IN_COPY}
