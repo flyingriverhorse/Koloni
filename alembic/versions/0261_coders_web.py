@@ -1,9 +1,9 @@
-"""Coder and Debugger may use the web (0.2.4)
+"""The built-in roles that write and run commands may use the web (0.2.4)
 
-From now a role with no web tile has no web on a CLI run Native either. Theirs were empty, and a
-Coder there looked things up all the same: so that it still does, both get the three web tiles -
-only where their tools are still as KOLONİ gave them; a list the user changed stays. Each is found
-by its own name, also as "Coder (built-in)" (0174). Going back takes them off where nothing else
+From now a role with no web tile has no web on a CLI run Native either. A Coder there looked things
+up all the same, with its tiles empty: so that none loses it, each gets the three web tiles - only
+where its tools are still as KOLONİ gave them; a list the user changed stays. Each is found by its
+own name, also as "Coder (built-in)" (0174). Going back takes off what was given, where nothing else
 was changed since.
 
 Revision ID: 0261
@@ -30,14 +30,26 @@ _AFTER = [
     *("browser_scroll", "browser_read", "browser_console"),
     *("computer_windows", "computer_look", "computer_read", "computer_press", "computer_type"),
     *("computer_keys", "computer_scroll", "computer_window", "computer_open"),
-    *("spawn_agent", "ask_user", "message_agent"),
-    *("post_note", "read_notes", "remember", "recall"),
+    "spawn_agent",
 ]
+_TALK = ["ask_user", "message_agent", "post_note", "read_notes", "remember", "recall"]
+_PLAIN = [*_FILES, "run_command", *_TALK]
+_OPENS = [*_FILES, "run_command", "spawn_agent", *_TALK]
+_OPS = [*_FILES, "run_command", "web_search", "spawn_agent", *_TALK]
 TOOLS = {
-    "Coder": [*_FILES, "diagram_image", "run_command", *_AFTER],
-    "Debugger": [*_FILES, "run_command", *_AFTER],
+    "Coder": [*_FILES, "diagram_image", "run_command", *_AFTER, *_TALK],
+    "Debugger": [*_FILES, "run_command", *_AFTER, *_TALK],
+    "Refactorer": _PLAIN,
+    "Data analyst": [*_FILES, "show", "run_command", *_TALK],
+    "DevOps": _OPS,
+    "Performance engineer": _PLAIN,
+    "Database engineer": _PLAIN,
+    "Dependency keeper": [*_FILES, "run_command", "web_search", "read_page", *_TALK],
+    "Data engineer": _OPENS,
+    "ML engineer": _OPENS,
+    "MLOps engineer": _OPS,
 }
-_NAMED = re.compile(r"(Coder|Debugger)(?: \(built-in(?: \d+)?\))?")
+_NAMED = re.compile(rf"({'|'.join(TOOLS)})(?: \(built-in(?: \d+)?\))?")
 
 
 def _roles(had: list[str], change) -> None:
@@ -49,17 +61,18 @@ def _roles(had: list[str], change) -> None:
         if named and tools and {*tools} == {*TOOLS[named[1]], *had}:
             db.execute(
                 sa.text("UPDATE roles SET tools = :tools WHERE id = :id"),
-                {"tools": json.dumps(change(tools)), "id": id_},
+                {"tools": json.dumps(change(tools, TOOLS[named[1]])), "id": id_},
             )
 
 
 def upgrade() -> None:
-    def given(tools: list) -> list:
-        at = tools.index("run_command") + 1
-        return [*tools[:at], *WEB, *tools[at:]]
+    def given(tools: list, _came: list) -> list:
+        others = [one for one in tools if one not in WEB]
+        at = others.index("run_command") + 1
+        return [*others[:at], *WEB, *others[at:]]
 
     _roles([], given)
 
 
 def downgrade() -> None:
-    _roles(WEB, lambda tools: [one for one in tools if one not in WEB])
+    _roles(WEB, lambda tools, came: [one for one in tools if one in came])

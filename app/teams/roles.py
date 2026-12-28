@@ -395,7 +395,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Run the tests before you change anything and again after: they must pass both "
         "times. Change the shape of the code, never its behaviour, in small steps. Say so "
         "when what you are asked to simplify has no test.",
-        (*READ, *WRITE, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *WRITE, "run_command", *WEB, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "build",
     ),
     "UI designer": RoleSpec(
@@ -422,7 +422,17 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Say where the data came from and how much of it you read. Compute from the data, "
         "not from a guess, and show the chart or table you made; name what the data cannot "
         "tell.",
-        (*READ, *WRITE, "show", "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (
+            *READ,
+            *WRITE,
+            "show",
+            "run_command",
+            *WEB,
+            "ask_user",
+            "message_agent",
+            *NOTEBOOK,
+            *MEMORY,
+        ),
         "data",
     ),
     "DevOps": RoleSpec(
@@ -435,7 +445,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *READ,
             *WRITE,
             "run_command",
-            "web_search",
+            *WEB,
             "spawn_agent",
             "ask_user",
             "message_agent",
@@ -458,14 +468,14 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Measures where time or memory goes and removes the bottleneck.",
         "Measure before you change anything and say how. Find the bottleneck from the "
         "numbers, keep the fix small, and measure again: report both numbers.",
-        (*READ, *WRITE, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *WRITE, "run_command", *WEB, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "build",
     ),
     "Database engineer": RoleSpec(
         "Works on the schema, migrations and queries without harming the data.",
         "Read the schema and the existing migrations first. Say plainly about every step "
         "that deletes or converts data, and write how to undo it.",
-        (*READ, *WRITE, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *WRITE, "run_command", *WEB, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "data",
     ),
     "Dependency keeper": RoleSpec(
@@ -477,8 +487,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *READ,
             *WRITE,
             "run_command",
-            "web_search",
-            "read_page",
+            *WEB,
             "ask_user",
             "message_agent",
             *NOTEBOOK,
@@ -539,6 +548,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *READ,
             *WRITE,
             "run_command",
+            *WEB,
             "spawn_agent",
             "ask_user",
             "message_agent",
@@ -556,6 +566,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *READ,
             *WRITE,
             "run_command",
+            *WEB,
             "spawn_agent",
             "ask_user",
             "message_agent",
@@ -593,7 +604,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *READ,
             *WRITE,
             "run_command",
-            "web_search",
+            *WEB,
             "spawn_agent",
             "ask_user",
             "message_agent",

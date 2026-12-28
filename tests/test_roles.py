@@ -146,13 +146,14 @@ def test_built_in_roles_match_the_design():
     assert tools["Architect"] == READ + ["spawn_agent", *talk]
     assert tools["Security reviewer"] == READ + ["run_command", *talk]
     assert tools["Docs writer"] == READ + ["write_file", "edit_file", *DIAGRAM, *talk]
-    assert tools["Refactorer"] == READ + ["write_file", "edit_file", "run_command", *talk]
-    # slice 43: the nine new roles, each with only what its work needs
-    write, run = ["write_file", "edit_file"], ["run_command"]
+    # slice 43: the nine new roles, each with only what its work needs (0.2.4: and the web with the
+    # commands, as an empty tile closes a Native CLI's own)
+    write, run = ["write_file", "edit_file"], ["run_command", *web]
+    assert tools["Refactorer"] == READ + write + run + talk
     assert tools["UI designer"] == READ + write + ["show", *DIAGRAM, *BROWSER, *COMPUTER, *talk]
     assert tools["Data analyst"] == READ + write + ["show", *run, *talk]
-    assert tools["DevOps"] == READ + write + run + ["web_search", "spawn_agent", *talk]
-    assert tools["Dependency keeper"] == READ + write + run + ["web_search", "read_page", *talk]
+    assert tools["DevOps"] == READ + write + run + ["spawn_agent", *talk]
+    assert tools["Dependency keeper"] == tools["Refactorer"]
     # B-190: they write the document asked for (docs/...), as the Docs writer does
     assert tools["Spec writer"] == READ + write + ["spawn_agent", *talk]
     assert tools["Performance engineer"] == tools["Database engineer"] == tools["Refactorer"]
@@ -181,9 +182,7 @@ def test_built_in_roles_match_the_design():
     def without_browser(name):
         return [tool for tool in tools[name] if tool not in (*BROWSER, *COMPUTER, *DIAGRAM)]
 
-    # (0.2.4: the Coder's web aside too)
-    coder = [tool for tool in without_browser("Coder") if tool not in web]
-    assert tools["Data engineer"] == tools["ML engineer"] == coder
+    assert tools["Data engineer"] == tools["ML engineer"] == without_browser("Coder")
     assert tools["Data scientist"] == without_browser("Researcher")
     assert tools["Model evaluator"] == without_browser("Tester")
     assert tools["MLOps engineer"] == tools["DevOps"]

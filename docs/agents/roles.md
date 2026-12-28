@@ -23,7 +23,7 @@ You steer it in three ways:
 
 The Orchestrator is always on. Every other role can be switched off.
 
-KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands.
+KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands. Those marked with both can use the web too.
 
 **Plan and find out**
 

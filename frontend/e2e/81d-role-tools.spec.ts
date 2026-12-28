@@ -52,7 +52,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(commands).not.toContainText('asks')
     await expect(commands).toHaveAttribute(
       'title',
-      'run_command: run shell commands - Full auto’s judge looks at the risky ones, no card',
+      'run_command: run shell commands, no card - Full auto’s judge looks at the risky ones, on a CLI run Native its own check',
     )
     const skills = panel.getByRole('button', { name: 'New skills' })
     await expect(skills).toHaveAttribute('aria-pressed', 'false')
