@@ -309,6 +309,8 @@ def test_an_agents_own_working_copy_is_its_own_and_another_is_not():
             command_facts.PID_WAY,
         ),
         ("kill $(cat p.pid)", "kill 1234567", command_facts.PID_WAY),
+        ("taskkill /F /IM python.exe", "taskkill /F /PID 1234567", command_facts.PID_WAY),
+        ("Stop-Process -Name node", "Stop-Process -Id 1234567", command_facts.PID_WAY),
         (
             "$p = '.koloni/worktrees/0123456789ab/coder/tree/a.py'; Get-Content $p",
             "Get-Content .koloni/worktrees/0123456789ab/coder/tree/a.py",
@@ -316,13 +318,13 @@ def test_an_agents_own_working_copy_is_its_own_and_another_is_not():
         ),
     ],
 )
-def test_a_limit_a_variable_ran_into_names_the_way_out_and_that_way_is_open(line, plain, way):
+def test_a_limit_names_the_way_out_and_that_way_is_open(line, plain, way):
     # (G141, and a kept worktree's file: refused, with nothing said of how it does go)
     why = limit(line)
     assert why and command_facts.way_out(why, line) == way
     assert limit(plain) == ""
-    for other in ("Stop-Process -Name node", "cat .koloni/copies/a | tee $x"):
-        assert command_facts.way_out(limit(other), other) == "", other
+    other = "cat .koloni/copies/a | tee $x"
+    assert command_facts.way_out(limit(other), other) == ""
 
 
 def test_web_off_is_a_limit_only_for_what_reaches_the_internet():

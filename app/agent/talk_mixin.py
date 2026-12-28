@@ -78,6 +78,7 @@ from app.toolbox.tools import (
     tool_schemas_for,
     who_line,
 )
+from app.toolbox.tools_at_work import returns_at_once
 from app.workspace import Workspace, WorkspaceError, copies, project_map, views
 
 if TYPE_CHECKING:
@@ -381,6 +382,7 @@ class TalkMixin:
             # spawn_agent's on_branch: only where it can be had - not offered elsewhere.
             for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
                 spawn["parameters"]["properties"]["on_branch"] = ON_BRANCH_PROPERTY
+        returns_at_once(ctx.model, schemas)  # (a CLI's spawn_agent)
         self._offer_bring(ctx, schemas)
         self._at_work_offered(ctx, schemas)  # (background, stop_agent)
         if (

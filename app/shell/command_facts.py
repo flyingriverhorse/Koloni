@@ -146,17 +146,16 @@ KOLONI_WRITE = f"it changes {_SHUT} -, which no agent changes; the rest of .kolo
 # ...where KOLONİ cannot tell a line only looks there (fails closed: `own_data.reaches_shut`).
 KOLONI_REACH = f"it reaches {_SHUT} - in a way KOLONİ cannot read as only a look"
 STOPS_KOLONI = "it may stop KOLONİ itself"
-# The way out of those two where the line hides in a variable what KOLONİ would have to read: told
-# to the agent alone (`way_out`), its row keeps the limit's words.
+# The way out of those two, told to the agent alone (`way_out`): its row keeps the limit's words.
+# (haiku, refused `taskkill /IM python.exe` with no way told, left its API untried, 28 Dec 2026)
 PID_WAY = (
-    " To stop a program you started, write its process id in the command as a number, not in a "
-    "variable."
+    " To stop a program you started, write its process id in the command as a number (print it as "
+    "you start it), not its name and no variable."
 )
 TREE_WAY = (
     " An agent's work in .koloni/worktrees may be read: open the file by its full path with your "
     "file tool, or write that path out in the command that reads it."
 )
-_PID_HIDDEN = re.compile(r"(?i)(?:\s-id|/pid|\bkill)\s[^;&|\n]*[$%]")
 _TREES = re.compile(r"(?i)\.koloni[\\/]+worktrees[\\/]")
 # ...and a line that shuts this machine or its session down (A5 of the s3a fix round).
 SHUTS_DOWN = "it shuts this machine or session down, KOLONİ with it"
@@ -784,7 +783,7 @@ def _landed(top: Path, piece: str, where: str) -> str:
 def way_out(why: str, command: str) -> str:
     """What the agent is told beside a limit (`limit`'s `why`) of `command` it can keep to by
     writing the line plainly; "" for none."""
-    if why == STOPS_KOLONI and _PID_HIDDEN.search(command):
+    if why == STOPS_KOLONI:
         return PID_WAY
     return TREE_WAY if why == KOLONI_REACH and _TREES.search(command) else ""
 

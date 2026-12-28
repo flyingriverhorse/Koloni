@@ -27,6 +27,22 @@ SPAWN_GOES_ON = (
     "comes, never say what it found, and do not message it to ask: a message is for new "
     "instructions, and makes an agent that has finished work again."
 )
+# ...and to a CLI, whose call always returns at once (`SPAWN_STARTED`): told that it waits, haiku
+# slept with Start-Sleep, minutes past its agents' end (28 Dec 2026).
+SPAWN_RETURNS = (
+    "This call returns at once and it works on its own: its report comes to you as a message, "
+    "with a later tool's result or, once you have ended your turn, by starting you again. With "
+    "nothing else to do, end your turn; never run a command that waits, such as a sleep."
+)
+
+
+def returns_at_once(model: object, schemas: list[dict]) -> None:
+    """spawn_agent's description made true for a CLI (`SPAWN_RETURNS`)."""
+    if getattr(model, "native", False) or getattr(model, "session", False):
+        for one in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
+            one["description"] = one["description"].replace(WAITS_FOR_IT, SPAWN_RETURNS)
+
+
 SPAWN_WAIT_PROPERTY = {
     "type": "boolean",
     "description": "Optional, false: you wait here and its report is this call's result - "

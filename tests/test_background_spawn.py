@@ -8,7 +8,13 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.spawn_mixin import SPAWN_STARTED
-from app.toolbox.tools_at_work import SPAWN_WAIT_PROPERTY
+from app.toolbox.tools import spawn_schema
+from app.toolbox.tools_at_work import (
+    SPAWN_RETURNS,
+    SPAWN_WAIT_PROPERTY,
+    WAITS_FOR_IT,
+    returns_at_once,
+)
 from tests.conftest import Gate
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
@@ -212,6 +218,17 @@ def test_background_is_offered_to_an_api_lead_only(make_client, wait_run, projec
     assert not runner._background(replace_ns(lead, depth=1), asked)
     loose = SimpleNamespace(name="spawn_agent", arguments=json.dumps({"background": "yes"}))
     assert not runner._background(lead, loose)
+
+
+@pytest.mark.parametrize("kind", ["native", "session", None])
+def test_a_cli_is_told_that_its_call_returns_at_once_and_to_run_no_sleep(kind):
+    # (28 Dec 2026: told "You wait while it works.", haiku slept minutes past its agents' end)
+    model = SimpleNamespace(**{kind: True} if kind else {})
+    schemas = [spawn_schema([])]
+    returns_at_once(model, schemas)
+    told = schemas[0]["function"]["description"]
+    assert (SPAWN_RETURNS in told, WAITS_FOR_IT in told) == (bool(kind), not kind)
+    assert "sleep" in SPAWN_RETURNS and "(a sleep)" in SPAWN_STARTED
 
 
 def replace_ns(ns, **changed):

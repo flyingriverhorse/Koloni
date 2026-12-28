@@ -109,6 +109,9 @@ How to write an entry (every release looks the same):
 - **Tools**: on Windows a Python program an agent opens on your computer starts, whatever Python it needs. KOLONİ handed it the `PYTHONHOME` of its own Python, so one that runs on another version ended at once, and the agent was told that no window had come. The agent is shown the program's own window, not the console that comes before it, and closes what it opened itself without asking.
 - **Chat**: the message box grows with a long message. It counted only the lines you ended yourself, so a long paragraph stood in one or two lines. The last answer stays in sight above it.
 - **Pages**: the window that Read aloud, Talk and Dictate open while their models are not here has a background again; its words lay over the page.
+- **Agents**: an Orchestrator on Claude Code, Codex, Copilot or agy no longer waits for its agents with a sleep command. It was told that it waits while they work, and slept on for minutes after they had ended.
+- **Agents**: an agent whose command is refused because it stops programs by name (`taskkill /IM python.exe`), KOLONİ's own too, is told how to stop the one it started. It left what it had made untried before.
+- **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
 
 ### Security
 
