@@ -66,7 +66,7 @@ there ([Data and privacy](../security/privacy.md#your-own-cli-history)).
 ## In your project
 
 KOLONİ's own files are under `.koloni/` ([what is in it](formats.md#the-folders-koloni)). KOLONİ never changes your
-project's own `.gitignore`. Files you save from a message go to `docs/attachments/`.
+project's own `.gitignore`.
 
 ## What an export holds
 

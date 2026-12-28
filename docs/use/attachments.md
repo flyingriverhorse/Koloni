@@ -24,9 +24,17 @@ KOLONİ looks at each file's content, not only its name:
 
 KOLONİ never fetches a link in your message by itself.
 
-Tick **Save these to the project too** to save a dated copy of each file in `docs/attachments/` before the Orchestrator
-starts. This includes files named `AGENTS.md` or `CLAUDE.md`. KOLONİ records each change without asking again.
-**Revert** on the file's row removes the saved copy. Removing a queued message cancels its save request.
-KOLONİ skips programs, files named like secrets and copies that a link would put in a folder such as `.github/workflows/`.
+## Put one into the project
 
-Agents read attachments with the **Read attached files** tool. You can switch it off on the Tools page.
+An attached file stays out of your project, and nothing asks about it. To have it there, say so: "put this logo on the
+site", "use this picture as the banner". The agent puts the file where it belongs, byte for byte: a picture, a PDF, a
+font, any file. An agent may also do so without a word of yours, where the work you asked for needs the file.
+
+- It is a change like any other: **Revert** takes the file away again, or puts back the one that stood there.
+- The rules for writing a file hold: which places are [judged](permissions.md#a-file-step-outside-the-ordinary), and which
+  roles may write at all.
+- KOLONİ keeps only the name and size of a program, and only the frames of a video over 25 MB. It cannot put those into
+  the project: copy them there yourself.
+
+Agents read attachments with the **Read attached files** tool, and put them into the project with **Write files**. You can
+switch each off on the [Tools page](../tools/built-in.md#the-switches).

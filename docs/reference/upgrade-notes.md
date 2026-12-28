@@ -61,6 +61,8 @@ Take care when sharing your screen.
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
     are gone. **Revert** remains.
 
+    **Attachments**: `save_to_project` on a message does nothing now, and an attachment has no `keep_in_project`.
+
 #### Migrations { #024-migrations }
 
 | Migration | What it does to your data |
@@ -70,6 +72,7 @@ Take care when sharing your screen.
 | 0257 | Tells the built-in Tester to try the app as you would. Keeps any wording you changed and leaves a Tester without its browser alone. |
 | 0258 | Adds roles for one chat. Your existing roles stay available in every chat. |
 | 0259 | Tells the built-in checking roles to look again at what they found, and the Tester to try the app from start to end. Keeps any wording you changed. |
+| 0263 | Forgets which attachments the box **Save these to the project too** was ticked for: the box is gone. What it saved stays in your project, and **Revert** still takes it back. |
 
 ### 0.2.3
 
