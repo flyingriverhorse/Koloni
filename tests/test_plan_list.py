@@ -195,7 +195,8 @@ def test_a_list_numbered_anew_after_a_dropped_step_ticks_no_other_step():
         (4, "Part 4", "pending"),
     ]
     assert [one.get("after") for one in steps] == [None, None, [1], [3]]
-    assert told == plan_list.NO_WHY.format(ids="2")
+    numbers = plan_list.NUMBERS.format(ids="“Part 3” is 3, “Part 4” is 4")
+    assert told == numbers + plan_list.NO_WHY.format(ids="2")
 
 
 def test_a_step_of_its_own_put_first_takes_no_approved_steps_number():
@@ -210,7 +211,8 @@ def test_a_step_of_its_own_put_first_takes_no_approved_steps_number():
         (1, "Part 1", "inProgress"),
         (2, "Part 2", "pending"),
     ]
-    assert [one.get("after") for one in steps] == [None, [3], [1]] and told == ""
+    assert [one.get("after") for one in steps] == [None, [3], [1]]
+    assert told == plan_list.NUMBERS.format(ids="“Look around” is 3, “Part 1” is 1, “Part 2” is 2")
 
 
 def test_two_steps_with_the_same_words_are_told_apart_by_their_number_else_their_order():
@@ -298,6 +300,26 @@ def test_all_done_and_other_words_is_a_new_list():
     assert steps == [{"id": 4, "step": "New", "status": "pending"}]
 
 
+def test_other_work_under_a_done_steps_number_is_a_new_step():
+    """It took the number, and with it the agent of the step that was done."""
+    words = ["Look", "Write", "Run the tests"]
+    before = [row(n, "completed", step=one) for n, one in enumerate(words, 1)]
+    new = [row(1, "inProgress", step="Mend the login"), row(2, step=words[2], after=[1])]
+    steps, told = plan_list.brought_up(new, before, {})
+    assert steps == [
+        *before[:2],
+        row(4, "inProgress", step="Mend the login"),
+        row(3, step=words[2], after=[4]),
+    ]
+    assert told == plan_list.NUMBERS.format(ids="“Mend the login” is 4, “Run the tests” is 3")
+    # Still done, in other words, it is the step it was; so is an approved one, whatever is said.
+    said = [row(1, "completed", step="Looked"), *before[1:]]
+    assert plan_list.brought_up(said, before, {}) == (said, "")
+    again = [row(1, "inProgress", step="Look twice"), *before[1:]]
+    steps, _told = plan_list.brought_up(again, before, {1: "Look"})
+    assert steps[0] == row(1, "inProgress", step="Look")
+
+
 def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
     make_client, wait_run, project_dir
 ):
@@ -322,6 +344,10 @@ def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
     bare = [{"step": "Read it", "status": "inProgress"}, {"step": "Mend it", "status": "pending"}]
     back = plan_list.taken_back([bare[0] | {"status": "pending"}, bare[1]], bare)
     assert back == plan_list.TAKEN_BACK.format(ids="“Read it”")
+    # Of two with the same words, the one that was.
+    twice = [row(1, "inProgress", step="Test"), row(2, step="Test")]
+    back = plan_list.taken_back([row(1, "completed", step="Test"), twice[1]], twice)
+    assert back == ""
     # Another step under the number of one at work was never begun.
     assert plan_list.taken_back([row(1, step="Ship it")], [row(1, "inProgress")]) == ""
 
@@ -330,7 +356,7 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
     new = [row(1, "inProgress", step="Mend the login"), row(2, step="Try it")]
     scout = {"role": "Scout", "task": "b"}
     held = Gate()
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [
                 step(call("update_plan", {"steps": [row(1, "inProgress"), row(2)]}, "p1")),
@@ -360,6 +386,12 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
             == {"Lead": None, "Coder": None, "Scout": None, "Tester": 1}
         ),
         20,
+    )
+    # (The one still at work is named to the Orchestrator; before, nobody was let go.)
+    sent = model.calls_of["Lead"][-1]
+    assert tool_result(sent, "p2") == PLAN_SHOWN.format(k=1, m=2)
+    assert tool_result(sent, "p3") == PLAN_SHOWN.format(k=0, m=2) + plan_list.LET_GO.format(
+        names="Scout"
     )
     at_work.release()
     settled(client, cid, 30)

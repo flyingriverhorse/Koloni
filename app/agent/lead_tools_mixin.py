@@ -25,6 +25,7 @@ from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
+    AGENT_TERMINAL,
     PLAN_KEPT,
     PLAN_LISTED,
     PLAN_STEPS,
@@ -236,26 +237,27 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         kept = {"steps": steps} | ({"done_when": points} if points else {})
         self._set_call(ctx.cid, call_id, arguments=json.dumps(kept, ensure_ascii=False))
         self._show_steps(ctx, steps)
-        if plan_list.begun_anew(steps, before):
-            self._off_the_old_steps(ctx)
+        if plan_list.begun_anew(steps, before) and (names := self._off_the_old_steps(ctx)):
+            told += plan_list.LET_GO.format(names=", ".join(names))
         await self._document_marked(ctx, steps, approved)
         done = sum(one["status"] == "completed" for one in steps)
         most = sum(one["status"] != plan_list.LEFT_OUT for one in steps)
         told += plan_list.taken_back(steps, before)
         return PLAN_SHOWN.format(k=done, m=most) + told + not_met
 
-    def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> None:
-        """The request's agents are of no step, those at work too: their numbers were the steps of a
-        list that is gone. A message to one may name its step in this one."""
+    def _off_the_old_steps(self: "AgentRunner", ctx: Ctx) -> list[str]:
+        """The request's agents are of no step, those at work too, whose names it returns: their
+        numbers were the steps of a list that is gone. A message to one may name its step here."""
         with self._factory() as session:
-            old = session.scalars(
-                select(Agent.id).where(
+            old = session.execute(
+                select(Agent.id, Agent.name, Agent.status).where(
                     Agent.run_id.in_(chain_of(session, ctx.run_id)),
                     Agent.step.is_not(None),
                 )
             ).all()
-        for agent_id in old:
+        for agent_id, _name, _status in old:
             self._set_agent(ctx.cid, agent_id, step=None)
+        return [name for _id, name, status in old if status not in AGENT_TERMINAL]
 
     async def _document_marked(
         self: "AgentRunner", ctx: Ctx, steps: list[dict], approved: dict[int, str]

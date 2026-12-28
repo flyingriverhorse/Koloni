@@ -22,6 +22,11 @@ WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
 )
 TAKEN_BACK = " Back from inProgress to pending: {ids}; one that is done is sent as completed."
+NUMBERS = " Numbers of this list: {ids}."
+LET_GO = (
+    " The old list is gone, so these agents at work are of no step now: {names}; message_agent "
+    "with `step` ties one to a step again."
+)
 NOT_FIT = f" At most {PLAN_STEPS} steps fit. Not shown: the last ones{{which}}."
 NOT_MET = " Not ticked, as nothing was said that shows it (shown_by): {points}."
 READ_MOST = 100  # steps of a call read at all
@@ -81,11 +86,14 @@ def _same(words: str) -> str:
     return " ".join(words.casefold().split()).rstrip(".")
 
 
-def _numbered(steps: list[dict], was: dict[int, dict]) -> dict[int, dict]:
+def _numbered(
+    steps: list[dict], was: dict[int, dict], closed: Iterable[int] = ()
+) -> dict[int, dict]:
     """The steps by their numbers, in their order. One with a known step's words is that step,
     whatever number it was sent under (models number a list anew): of several with the same words
     the one of its number, else the first left. Another keeps the number it gave, where that is
-    free, else takes the next. Its `after` says the numbers of this call, and goes with them."""
+    free, else takes the next - as other work does under the number of a done step (`closed`), which
+    has its agent and its result. Its `after` says the numbers of this call, and goes with them."""
     ids: list[int | None] = [None] * len(steps)
     for by_number in (True, False):
         for at, one in enumerate(steps):
@@ -101,7 +109,8 @@ def _numbered(steps: list[dict], was: dict[int, dict]) -> dict[int, dict]:
                     None,
                 )
     for at, one in enumerate(steps):
-        if ids[at] is None and one.get("id") not in ids:
+        other = one.get("id") in closed and one["step"] and one["status"] != "completed"
+        if ids[at] is None and one.get("id") not in ids and not other:
             ids[at] = one.get("id")
     last = max([0, *was, *(own for own in ids if own)])
     found, now = {}, {}
@@ -142,20 +151,19 @@ def _ordered(steps: list[dict]) -> None:
 
 def begun_anew(steps: list[dict], before: list[dict]) -> bool:
     """Whether these steps are a new list: there was one, and none of them has the words of one of
-    its steps."""
-    return bool(before) and not (
-        {_same(one["step"]) for one in steps} & {_same(one["step"]) for one in before}
-    )
+    its steps, or none at all."""
+    old = {_same(one["step"]) for one in before} | {""}
+    return bool(before) and not any(_same(one["step"]) in old for one in steps)
 
 
 def taken_back(steps: list[dict], before: list[dict]) -> str:
     """What a call's result says of the steps that were inProgress and are pending again (haiku did
     four and sent each so, and the finished work stood with none ticked). It changes none."""
-    begun = {_same(one["step"]) for one in before if one["status"] == "inProgress"}
+    begun = [(one.get("id"), _same(one["step"])) for one in before if one["status"] == "inProgress"]
     back = [
         str(one["id"]) if "id" in one else f"“{one['step']}”"
         for one in steps
-        if one["status"] == "pending" and _same(one["step"]) in begun
+        if one["status"] == "pending" and (one.get("id"), _same(one["step"])) in begun
     ]
     return TAKEN_BACK.format(ids=", ".join(back)) if back else ""
 
@@ -177,8 +185,11 @@ def brought_up(
         return _fitted(given, approved)
     was = {one["id"]: one for one in before if "id" in one}
     unsaid = not any("id" in one for one in given)
+    anew = begun_anew(given, [*was.values()])
+    done = {own for own, one in was.items() if one["status"] == "completed" and not anew}
+    numbered = _numbered(given, was, done - approved.keys())
     steps, reworded = [], []
-    for own, one in _numbered(given, was).items():
+    for own, one in numbered.items():
         if one["status"] == LEFT_OUT and own not in {**was, **approved}:
             continue  # (never on the list: a step the user struck from the plan, as models tell it)
         old = was.get(own, {})
@@ -195,9 +206,9 @@ def brought_up(
             | ({"added": True} if approved and own not in approved else {})
         )
     dropped = []
-    done = {own for own, one in was.items() if one["status"] == "completed" and not unsaid}
-    done = set() if begun_anew(steps, [*was.values()]) else done
-    for own in sorted((approved.keys() | done) - {one["id"] for one in steps}):
+    for own in sorted(
+        (approved.keys() | (set() if unsaid else done)) - {one["id"] for one in steps}
+    ):
         one = was[own]
         if one["status"] not in OVER:
             dropped.append(own)
@@ -210,6 +221,10 @@ def brought_up(
     steps, not_fit = _fitted(steps, approved)
     _ordered(steps)
     told = AS_THEY_WERE.format(ids=_listed(dropped)) if dropped and unsaid else ""
+    if moved := [
+        f"“{one['step']}” is {own}" for own, one in numbered.items() if one.get("id", own) != own
+    ]:
+        told += NUMBERS.format(ids=", ".join(moved))
     if unexplained := [
         one["id"]
         for one in steps
