@@ -22,6 +22,22 @@ empty for never. A role that always runs on one tier, or on one model, is never 
 On the Usage page a line on the plan's jar marks this share. The jar shows what is **left**, so 80% of the plan is the line
 at 20% left. With the honey under it, the jar says "Picks go one tier lower".
 
+### A plan that is used up { #a-plan-that-is-used-up }
+
+This needs no setting. Where a plan is used up and the account has no credits to go on with, KOLONİ picks no model on it:
+
+- **A sub-agent** picked by tier, or by its role's **Try first** list, opens on the next model there. Where none is left it
+  opens on the chat's model, if agents may use that one. Its line says why: "Codex's 5-hour plan is used up: the next strongest model".
+- **A plan** under [Plan first](../use/plan-first.md#plan-first) is written by the next strongest model, and by the chat's
+  own where none is left.
+- **What you chose yourself stays**: the chat's model, a role's **One model**, and a model you named for a job are still
+  asked, and say so if they are refused.
+
+KOLONİ goes by what the plan last said of itself. If that was not known yet and the refusal comes only once the model is
+asked, a plan goes on to the next model all the same, and a sub-agent once. Work never goes to
+[another account of the same CLI](setup-cli.md#several-accounts) for this. Where only that is left, the sub-agent does not
+open and the Orchestrator is told.
+
 ## An API key
 
 - **At most $ … a day** and **At most $ … a month** are spent at your prices, in every project. Empty means no limit.

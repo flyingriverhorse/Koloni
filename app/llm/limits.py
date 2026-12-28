@@ -856,13 +856,16 @@ def at_limit(reading: dict, model: str | None = None) -> bool:
 
 def plan_holds(reading: dict, model: str | None = None) -> bool:
     """Whether a reading holds work back now: its limit reached (`at_limit`) and no credits to run
-    on - Codex's `has_credits` or `unlimited` say so: the work the user types runs on them too
-    (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits: theirs hold.
+    on - Codex's `has_credits` (its balance not 0) or `unlimited` say so: the work the user types
+    runs on them too (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits:
+    theirs hold.
     shortcut: Codex's credits are as old as its last reading (a run's own word, Read now): credits
     gone since start the work once, which fails in sight; age them once a Codex run with its credits
-    gone is measured."""
+    gone is measured. That it may say `has_credits` with a balance of 0 is not measured either."""
     credits = reading.get("credits") or {}
-    on_credits = credits.get("has_credits") is True or credits.get("unlimited") is True
+    none_left = re.fullmatch(r"0*(\.0*)?", credits.get("balance") or "not said")
+    has = credits.get("has_credits") is True and not none_left
+    on_credits = has or credits.get("unlimited") is True
     return at_limit(reading, model) and not on_credits
 
 
@@ -915,7 +918,7 @@ def account(provider: Provider) -> tuple:
     one with a sign-in folder of its own (`cli_home`)."""
     if (
         not provider.kind.endswith("_cli")
-        or _on_server(provider)
+        or on_server(provider)
         or (provider.options or {}).get("sign_in") == "koloni"
     ):
         return (provider.id,)
@@ -941,11 +944,11 @@ def another_account(failed: Provider, other: Provider, failure: str | None) -> b
         failure in ACCOUNT_LIMITS
         and other.kind == failed.kind
         and other.kind.endswith("_cli")
-        and not _on_server(other)
+        and not on_server(other)
     )
 
 
-def _on_server(provider: Provider) -> bool:
+def on_server(provider: Provider) -> bool:
     """A CLI on a model server of the user's own (Copilot, Claude Code, Codex): it is on no plan."""
     return provider.kind.endswith("_cli") and bool(provider.base_url)
 
@@ -1142,7 +1145,7 @@ class Limits:
 
     def last(self, provider: Provider) -> dict:
         """What is known of a provider's plan without asking anyone, as it stands now."""
-        if _on_server(provider):
+        if on_server(provider):
             # (Before what is kept: a Copilot on GitHub's plan can share its account.)
             return {"unknown": NO_PLAN}
         kept = self._known(account(provider))
@@ -1160,7 +1163,7 @@ class Limits:
         (`deepseek_balance`). `short_run`, Read now's alone: a Claude Code that does not answer that
         is read in one short turn (`claude_turn`). One at a time for an account: whoever asks
         meanwhile waits for that one."""
-        if (provider.kind not in NAMES or _on_server(provider)) and not is_deepseek(provider):
+        if (provider.kind not in NAMES or on_server(provider)) and not is_deepseek(provider):
             return self.last(provider)
         # (Shielded: one asker going away does not take the reading from the others.)
         why = await asyncio.shield(self._asking(provider))
@@ -1180,7 +1183,7 @@ class Limits:
         account's list was never kept is due too. Not waited for here: what was read before is shown
         meanwhile; the reading in flight, if any, is returned to whoever would wait
         (`api.providers.read_offers`). Not one switched off: nobody uses it."""
-        if provider.kind not in QUIET or _on_server(provider) or provider.enabled is False:
+        if provider.kind not in QUIET or on_server(provider) or provider.enabled is False:
             return None
         of = account(provider)
         tried = self._tried.get(of)
@@ -1356,7 +1359,7 @@ class Limits:
                 for provider in session.scalars(
                     select(Provider).where(Provider.kind == "copilot_cli")
                 ):
-                    if _on_server(provider) or account(provider) != of:
+                    if on_server(provider) or account(provider) != of:
                         continue
                     rows = switched(provider.models or [], offers, no_premium, provider.offers)
                     provider.offers = offers
@@ -1371,7 +1374,7 @@ class Limits:
         window the provider's last reading has as full. A plan key's quota used up is kept
         as its reading, with when it was seen: no API says what is left of such a plan."""
         failure, resets = classify(exc)
-        if failure == "signed_out" and provider is not None and _on_server(provider):
+        if failure == "signed_out" and provider is not None and on_server(provider):
             return "other", None  # (that server's 401: nothing of the CLI's sign-in is used there)
         if failure == "rate_limited" and resets is None and provider is not None:
             full = [

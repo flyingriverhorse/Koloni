@@ -469,16 +469,17 @@ class TiersMixin:
         """A sub-agent whose provider failed before its first word - the server down, a limit -
         opened once more on the next model in the user's order: along the role's list of models
         (`Would.preferred`), then the ladder of the tier it is given with none named - or, for a
-        role with a model of its own, that model instead; none it `tried`, past its limit,
-        down, or barred now. Its opener is told (`MOVED_ON`, `NOT_HAD`), its record keeps both
-        (`chosen_why`). Returns its context on the new model and those words; None, among them,
-        where it stays as it failed (told which providers have room, `_room`): nobody after it, on
-        the model the user named, as its opener says (`user_named`), and - unless its account does
-        not have the model - on the provider they named, a role with a model of its own and no list,
-        a model outside its list and tier, an agent gone on with on a model once picked for it. One
-        its opener picked itself (`_named_there`) moves as one picked by tier. One refused on the
-        provider the user named goes to that provider's other models of the tier alone. A move onto
-        a provider paid per token is said in those words too (`PAID_SWITCH`): nobody is asked."""
+        role with a model of its own, that model instead; none it `tried`, past its limit or on a
+        used-up plan (`Would.past`), down, or barred now. Its opener is told (`MOVED_ON`,
+        `NOT_HAD`), its record keeps both (`chosen_why`). Returns its context on the new model and
+        those words; None, among them, where it stays as it failed (told which providers have room,
+        `_room`): nobody after it, on the model the user named, as its opener says (`user_named`),
+        and - unless its account does not have the model - on the provider they named, a role with a
+        model of its own and no list, a model outside its list and tier, an agent gone on with on a
+        model once picked for it. One its opener picked itself (`_named_there`) moves as one picked
+        by tier. One refused on the provider the user named goes to that provider's other models of
+        the tier alone. A move onto a provider paid per token is said in those words too
+        (`PAID_SWITCH`): nobody is asked."""
         whose = self._named_there.get(child.agent_id)
         if child.agent_id not in self._failed or whose == "model" or self._began(child):
             return None
@@ -557,27 +558,25 @@ class TiersMixin:
                 -1 if refused or not is_on(provider, child.model_name) else len(ladder),
             )
             at = -1 if whose == "own" else at
-            # (Not one past its limit, nor one that was not answering when last looked at, nor
-            # one a pick could not open now - a list entry needing Full auto, say.)
+            # (Not one past its limit, nor one a pick could not open now - a list entry needing Full
+            # auto, say: `with_room`. Nor one that was not answering when last looked at.)
             # shortcut: a subscription past its step-down share (`plan_used`) is not stepped
             # down here as `Would.pick` does: the tier's next is taken; step it down too if a
             # move is seen landing on one.
             # (Nor, past a limit, another account of its CLI: `another_account`.)
-            found = next(
+            found, _passed = would.with_room(
                 (
                     (entry, name)
                     for entry, name in ladder[at + 1 :]
                     if (entry.provider_id, name) not in tried
                     and (not held or entry.provider_id == provider.id)
-                    and entry.name not in would.past_limit
-                    and entry.name not in would.cannot_pick
                     and entry.name not in would.down
                     and on_list(session.get_one(Provider, entry.provider_id), name)  # (model_gate)
                     and not another_account(
                         provider, session.get_one(Provider, entry.provider_id), failure
                     )
                 ),
-                None,
+                gone=[entry for entry, name in ladder[: at + 1] if would.past(entry, name)],
             )
             if found is None:
                 return None
