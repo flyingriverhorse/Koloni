@@ -316,10 +316,6 @@ function cameTo({ state }: Reading, agents: Agent[]): string | null {
 const reported = (agents: Agent[]) =>
   firstLine((agents.at(-1)?.report ?? '').replace(/^([^\n]*:\s*\n)+/, '')).replace(/^[#*\-\s]+|\.$/g, '') || null
 
-/** Whether what they found was handed on to be mended: a second look changes the report, never the findings on record. */
-const handedOn = ({ state }: Reading, agents: Agent[]) =>
-  state.channelMessages.some(m => m.kind === 'findings' && agents.some(agent => agent.id === m.from_agent_id))
-
 const foundBy = (agents: Agent[]) =>
   agents.flatMap(agent => agent.findings ?? []).filter(one => one.blocking !== false).length
 
@@ -421,7 +417,7 @@ const endedAs = (of: Reading, agent: Agent) => activityOf(agent, runOf(of, agent
 /** What a step the Orchestrator ticked came to: how its agents ended, where none of them got to its end. */
 function ticked(of: Reading, step: Step, last: Agent[], result: string | null, back: number): Stand {
   const lost = last.length > 0 && last.every(agent => agent.status !== 'completed')
-  const came = lost ? endedAs(of, last.at(-1)!) : handedOn(of, last) ? reported(last) : result
+  const came = lost ? endedAs(of, last.at(-1)!) : result
   const said = came ?? (byLead(step.who) && !last.length ? `By the ${ORCHESTRATOR}` : 'Done')
   return { look: 'done', line: back ? `${said}, ${roundName(back).toLowerCase()}` : said, lost }
 }
@@ -436,31 +432,36 @@ function cameBack(of: Reading, step: Step, last: Agent[], result: string | null,
   return { look: 'begun' as const, line: `${said ?? 'Its agent is back'}. Not ticked` }
 }
 
-function asWorker(of: Reading, step: Step, agent: Agent): Worker {
+function asWorker(of: Reading, agent: Agent): Worker {
   const works = AT_WORK.has(agent.status)
   const over = agent.status === 'completed'
   const asks = atIt(of, [agent]).asking !== undefined
-  const came = () => (step.status === 'completed' && handedOn(of, [agent]) && reported([agent])) || cameTo(of, [agent])
   return {
     id: agent.id,
     name: titleOf(agent.name || agent.role_name),
     model: agent.model_id && modelName(agent.model_id),
     since: agent.started_at,
     until: works ? null : agent.ended_at,
-    line: asks ? asksLine(of, agent) : works ? nowOf(of, agent) : over ? (came() ?? 'Done') : endedAs(of, agent),
+    line: asks
+      ? asksLine(of, agent)
+      : works
+        ? nowOf(of, agent)
+        : over
+          ? (cameTo(of, [agent]) ?? 'Done')
+          : endedAs(of, agent),
     look: asks ? 'asks' : works ? 'run' : over ? 'done' : 'lost',
   }
 }
 
 /** A step's agents, round after round; where not all fit, those at work and the newest. */
-function teamOf(of: Reading, step: Step, agents: Agent[]): Pick<StepData, 'team' | 'more'> {
+function teamOf(of: Reading, agents: Agent[]): Pick<StepData, 'team' | 'more'> {
   const all = roundsOf(agents).flat()
   const shown = [...all]
     .reverse()
     .sort((a, b) => Number(AT_WORK.has(b.status)) - Number(AT_WORK.has(a.status)))
     .slice(0, ROWS)
   return {
-    team: all.filter(one => shown.includes(one)).map(agent => asWorker(of, step, agent)),
+    team: all.filter(one => shown.includes(one)).map(agent => asWorker(of, agent)),
     more: all.length - shown.length,
   }
 }
@@ -674,7 +675,7 @@ function stepNodes(
     const agents = of.on.get(step.n) ?? []
     const { look, line: stands, lost = false } = standsAs(of, step, undoneOf(step.n), back.get(step.n)?.found ?? 0)
     const tried = step.status === 'left_out' ? null : triesOf(of, step, roundsOf(agents))
-    const { team, more } = tried ? { team: [], more: tried.more } : teamOf(of, step, agents)
+    const { team, more } = tried ? { team: [], more: tried.more } : teamOf(of, agents)
     const line = look === 'asks' ? stands : (tried?.line ?? stands)
     const data: StepData = {
       n: step.n,

@@ -59,8 +59,8 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
 start to end. What a Tester or Reviewer finds is mended, and the same agent looks again, until it finds nothing more that
-is wrong. That takes longer: say so where you want it quick. What is only a matter of taste may stay, and
-the answer names it.
+is wrong. Its row and the map show what it found last. That takes longer: say so where you want it quick. What is only
+a matter of taste may stay, and the answer names it.
 
 **Write**
 

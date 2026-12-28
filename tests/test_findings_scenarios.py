@@ -31,6 +31,9 @@ from app.db.models import Agent
 if not hasattr(Agent, "findings"):  # written before the code: skipped until it exists
     pytest.skip("slice 84c is not built yet", allow_module_level=True)
 
+from app.agent.memory_mixin import LOOK_AGAIN  # noqa: E402
+from app.llm.model_client import ModelUnavailable  # noqa: E402
+from tests.test_agent_talk import message  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import begin, call, spawn, step  # noqa: E402
 
@@ -124,7 +127,7 @@ def test_the_lead_is_told_which_roles_the_findings_are_for(make_client, wait_run
         Reviewer=[text(REPORT)],
     )
     lead = model.calls_of["Lead"]
-    assert "each blocking finding" in lead[0][0]["content"]  # its instructions
+    assert "may end with findings, each for a role" in lead[0][0]["content"]  # its instructions
     back = lead[1][-1]
     assert back["role"] == "tool" and back["content"].startswith("Reviewer finished.")
     assert "Findings to hand on: Coder (1), UI designer (1), no role named (1)" in back["content"]
@@ -297,3 +300,124 @@ def test_a_key_in_a_failing_test_runs_command_is_hidden_in_its_finding(
     tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
     said = [f["what"] for f in tester["findings"] or [] if "exit 1" in f["what"]]
     assert said and key not in said[0] and "pytest --token" in said[0], tester["findings"]
+
+
+# --- it looks again (28 Dec 2026) -----------------------------------------------------
+# What is found is mended and the same agent looks again (message_agent): its newest look stands.
+
+
+def handed_to_a_coder():
+    """The Orchestrator hands on what the Tester found."""
+    given = {"role": "Coder", "task": "Mend it", "findings_from": "Tester"}
+    return step(call("spawn_agent", given, "fix"))
+
+
+RUNS_TESTS = step(call("run_command", {"command": "pytest -q"}, "c1"))
+
+
+def looks_again(make_client, wait_run, project_dir, *second, asked="Look again"):
+    """A Tester whose own test run failed, sent a message once it reported; then its findings are
+    handed on."""
+    from tests.fakes import Script, ScriptedExecutor
+
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Tester", "Try the app", "t1"),
+                message("Tester", asked),
+                handed_to_a_coder(),
+                text("done"),
+            ],
+            "Tester": [
+                RUNS_TESTS,
+                text("## Findings\n- the total is wrong | kind: code | role: Coder"),
+                *second,
+            ],
+            "Coder": [text("mended")],
+        },
+        executor=ScriptedExecutor([Script(["1 failed\n"], exit_code=1)] * 2),
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    return [f["what"] for f in agent(snap, "Tester")["findings"]], model
+
+
+def test_what_a_second_look_finds_takes_the_place_of_the_first_s(
+    make_client, wait_run, project_dir
+):
+    again = text("Mended, but:\n\n## Findings\n- the date is wrong | kind: code | role: Coder")
+    found, model = looks_again(make_client, wait_run, project_dir, again)
+    assert found == ["the date is wrong"]
+    told = model.calls_of["Tester"][-1][0]["content"]
+    assert "| kind:" in told and LOOK_AGAIN in told
+    assert LOOK_AGAIN not in model.calls_of["Tester"][0][0]["content"]  # (its task: the first)
+    assert "Findings to hand on: Coder (1)" in model.calls_of["Lead"][2][-1]["content"]
+    task = model.calls_of["Coder"][0][1]["content"]
+    assert "the date is wrong" in task and "the total is wrong" not in task
+
+
+def test_after_a_second_look_that_finds_nothing_there_is_nothing_to_hand_on(
+    make_client, wait_run, project_dir
+):
+    # (Its own failed test run was of the first look: mended since, it holds nothing now.)
+    found, model = looks_again(make_client, wait_run, project_dir, text("Good.\n\nFindings: none"))
+    assert found == []
+    assert "Tester has no findings to hand on" in model.calls_of["Lead"][3][-1]["content"]
+    assert "Coder" not in model.calls_of
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        [text("Total: 12, not 10.")],
+        [RUNS_TESTS, text("They still fail.")],
+        [ModelUnavailable("model server unreachable: refused")],
+    ],
+    ids=["only asked", "asked to run the tests", "cut short"],
+)
+def test_a_message_that_is_no_new_look_leaves_what_it_found(
+    make_client, wait_run, project_dir, second
+):
+    found, model = looks_again(make_client, wait_run, project_dir, *second, asked="Which total?")
+    assert found == ["the total is wrong"]
+    assert "the total is wrong" in model.calls_of["Coder"][0][1]["content"]
+
+
+def test_a_test_run_that_fails_in_the_second_look_is_a_finding_of_it(
+    make_client, wait_run, project_dir
+):
+    from tests.fakes import Script, ScriptedExecutor
+
+    client, model = make_client(
+        {
+            "Lead": [spawn("Tester", "Try the app"), message("Tester", "Again"), text("done")],
+            "Tester": [
+                text("Findings: none"),
+                RUNS_TESTS,
+                text("Findings: none"),
+            ],
+        },
+        executor=ScriptedExecutor([Script(["1 failed\n"], exit_code=1)]),
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    (found,) = agent(wait_run(client, cid, run_id), "Tester")["findings"]
+    assert found["what"].startswith("last test run failed") and found["blocking"]
+
+
+def test_a_check_role_that_answers_another_agent_is_asked_for_no_findings(
+    make_client, wait_run, project_dir
+):
+    _, model, snap = run(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            spawn("Reviewer", "Review hello.py"),
+            step(call("spawn_agent", {"role": "Coder", "task": "Tidy hello.py"}, "s2")),
+            text("done"),
+        ],
+        Reviewer=[text(REPORT), text("The first one.\n\nFindings: none")],
+        Coder=[message("Reviewer", "Which comes first?"), text("tidied")],
+    )
+    assert "| kind:" not in model.calls_of["Reviewer"][1][0]["content"]
+    assert len(agent(snap, "Reviewer")["findings"]) == 3

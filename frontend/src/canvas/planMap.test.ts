@@ -372,13 +372,14 @@ test('sent back: the step is in its second round, the line of its findings goes 
   expect(third.said(4)[1]).not.toContain('finding')
   expect(third.said(4)[1]).toContain('Third round')
   expect(back(third.edges)).toEqual([])
-  // Looked at again by the same agent: its new report, not the findings its record keeps of the first look.
-  const looked = mapOf({
-    ...state,
-    agents: state.agents.map(a => (a.id === 'Reviewer' ? { ...a, report: 'Nothing left to change.' } : a)),
-    toolCalls: [...lists, shows(steps('completed', 'completed'))],
-  })
-  expect(looked.said(6)).toEqual(['done', 'Nothing left to change, second round'])
+  // Looked at again by the same agent, which finds nothing: its step says so; the line back stays till the step is ticked.
+  const agents = state.agents.map(a => (a.id === 'Reviewer' ? { ...a, findings: [] } : a))
+  const looked = mapOf({ ...state, agents, toolCalls: [...lists, shows(steps('completed', 'completed'))] })
+  expect(looked.said(6)).toEqual(['done', 'No findings, second round'])
+  expect(back(looked.edges)).toEqual([])
+  const open = mapOf({ ...state, agents })
+  expect(open.said(4)).toEqual(['run', 'Second round: mends 2 findings'])
+  expect(back(open.edges)).toEqual([['step:w:6', 'step:w:4', 2]])
 })
 
 test('an agent that names no step, or one the list has not, stands beside the Orchestrator; one a step’s agent opened is of that step', () => {
