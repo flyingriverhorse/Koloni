@@ -26,6 +26,7 @@ from app.agent.bring_mixin import (
 )
 from app.agent.merge import _as_branch, _kept_branch
 from app.agent.take_in_mixin import waiting_branch
+from app.agent.take_in_texts import OWN_ENV
 from app.db.models import Agent, FileChange
 from app.llm import raw
 from app.toolbox.tools import PlannedChange, ToolError
@@ -36,6 +37,7 @@ from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_copilot_branch import PATCH
 from tests.test_every_agent_on_a_branch import waiting_card
+from tests.test_keep_running import SERVER
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_copies import WRITE, begin, tree_of
 from tests.test_outlive_scenarios import until_true
@@ -43,7 +45,7 @@ from tests.test_outside_folders_scenarios import converse, project
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import CHECK, LINES, git, needs_git, repository, start
-from tests.test_take_in_tool import again, edit, model_of, result_of
+from tests.test_take_in_tool import again, edit, model_of, result_of, take
 
 pytestmark = [needs_git, pytest.mark.usefixtures("this_python_first")]
 
@@ -754,3 +756,88 @@ def test_an_agent_on_a_branch_is_told_its_port(make_client, wait_run, shop):
     waiting_card(client, run_id)
     said = json.dumps(model_of(client).calls_of["Coder"])
     assert "is yours: start the app" in said
+
+
+ASKS = (
+    "import urllib.request as u;print(u.urlopen(open('at.txt').read(),timeout=5).read().decode())"
+)
+
+
+def test_an_agent_serves_the_app_in_its_copy_until_its_work_ends(make_client, wait_run, shop):
+    """Seen live (28 Dec 2026): told to look at its app's page, 4 of 4 agents could not keep the
+    server up - KOLONİ ran none in a copy, and what their shell started ended with its command."""
+    served = SERVER.replace("server.serve_forever()", "") + (
+        "open('at.txt', 'w').write(f'http://127.0.0.1:{server.server_address[1]}/')\n"
+        "server.serve_forever()\n"
+    )
+    up = {"command": "python -u serve.py", "keep_running": True}
+    coder = [
+        does("write_file", {"path": "serve.py", "content": served}, "w"),
+        does("run_command", up, "up"),
+        does("run_command", {"command": f'python -c "{ASKS}"'}, "ask"),
+        text("Done."),
+    ]
+    client, cid, run_id = ran(make_client, wait_run, shop, coder)
+    waiting_card(client, run_id)
+    said = result_of(model_of(client), "up", "Coder")
+    assert "keeps running as command" in said and "stopped when your work ends" in said
+    assert "served" in result_of(model_of(client), "ask", "Coder")
+    server = client.get(f"/api/conversations/{cid}").json()["commands"][0]
+    assert (server["keep_running"], server["status"]) == (True, "killed")
+    assert not client.app.state.runner.commands.with_agent
+
+
+def test_an_agents_server_with_no_copy_to_run_in_ends_with_its_work_too(
+    make_client, wait_run, project_dir
+):
+    """The review: in a repository with no commit an agent works in the project itself, and what
+    it had started there stayed on after it."""
+    git(project_dir, "init", "-q")
+    waits = "import time; print('up', flush=True); time.sleep(60)"
+    up = {"command": f'python -c "{waits}"', "keep_running": True}
+    coder = [does("run_command", up, "up"), text("Done.")]
+    client, cid, _run_id = ran(
+        make_client, wait_run, project_dir, coder, lead=[opens(), text("done")]
+    )
+    assert "stopped when your work ends" in result_of(model_of(client), "up", "Coder")
+    (server,) = client.get(f"/api/conversations/{cid}").json()["commands"]
+    assert server["status"] == "killed"
+
+
+def test_an_env_the_agent_wrote_to_run_the_app_holds_no_take_in(make_client, wait_run, shop):
+    """Seen live (28 Dec 2026): two of two agents wrote a made-up .env to try the app, and their
+    finished work was left to the user, the judge refusing its deletion."""
+    coder = [
+        does("write_file", {"path": ".env", "content": "SHOP_API_KEY=only-a-test-key\n"}, "w"),
+        step(edit("two", "TWO-agent")),
+        text("Done."),
+    ]
+    lead = [opens(), take(id="t"), text("done")]
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=lead)
+    said = result_of(model_of(client), "t")
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied", said
+    # (Said all the same: the user may have asked for a line in their own.)
+    assert OWN_ENV.format(files=".env") in result_of(model_of(client), "s")
+    assert "TWO-agent" in (shop / "lines.txt").read_text(encoding="utf-8")
+    assert (shop / ".env").read_text(encoding="utf-8") == ENV
+    assert "only-a-test-key" not in git(shop, "log", "-p", "--all")
+
+
+@pytest.mark.parametrize("name", [".env", ".npmrc"])
+def test_an_agents_own_env_alone_is_said_and_a_key_file_still_holds(
+    make_client, wait_run, shop, name
+):
+    """The review of the rule above: an agent asked for a line in the user's .env writes just that
+    - its copy went, and nobody heard of it. Another file of keys is held, as before."""
+    (shop / ".gitignore").write_text(".env\n.npmrc\n", encoding="utf-8")
+    git(shop, "commit", "-qam", "ignore")
+    (shop / ".npmrc").write_text("the user's\n", encoding="utf-8")
+    coder = [does("write_file", {"path": name, "content": "A=1\n"}, "w")]
+    coder += [step(edit("two", "TWO-agent"))] if name == ".npmrc" else []
+    coder.append(text("Done."))
+    client, cid, _run_id = ran(make_client, wait_run, shop, coder, lead=[opens(), text("done")])
+    said = result_of(model_of(client), "s")
+    held = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert (OWN_ENV.format(files=name) in said) == (name == ".env"), said
+    assert bool(held) == (name == ".npmrc"), said

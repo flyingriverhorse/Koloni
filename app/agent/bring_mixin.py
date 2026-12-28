@@ -93,8 +93,9 @@ BROUGHT_TOLD = (
 PORT_YOURS = " Port {port} is yours: start the app's server on it, not on its usual one.{look}"
 # (28 Dec 2026: Codex refused its agents' commands this computer's own ports, and they gave up)
 LOOK_THERE = (
-    " Look at its page with browser_open while the server runs in the background, not with a "
-    "command's request: your commands may be refused the network where browser_open is not."
+    " To see its page, start the server with {way}, then open it with browser_open: it runs until "
+    "your work ends. A server your own shell starts ends with its command, and a command's request "
+    "may be refused the network where browser_open is not."
 )
 HELD_BROUGHT = "copied in for its agent to run the app with: never taken into the project"
 MASKED_BACK = (
@@ -491,7 +492,10 @@ class BringMixin:
         names = [one for one in self._may_bring.get(ctx.agent_id, {}) if copy.is_brought(one)]
         if mine and copy.port is None:
             copy.port = _free_port([one.port for one in self._copies.values() if one and one.port])
-        look = LOOK_THERE if "browser_open" in ctx.tools else ""
+        native = getattr(ctx.model, "native", False)
+        way = "start_server" if native else "run_command's keep_running"
+        serves = not native or bool(self._servers_offered(ctx))
+        look = LOOK_THERE.format(way=way) if serves and "browser_open" in ctx.tools else ""
         return (PORT_YOURS.format(port=copy.port, look=look) if mine and copy.port else "") + (
             BROUGHT_TOLD.format(names=_json(names)) if names else ""
         )

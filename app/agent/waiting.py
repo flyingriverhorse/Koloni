@@ -12,7 +12,7 @@ import re
 import time
 import unicodedata
 from collections.abc import Collection
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from sqlalchemy import func, literal_column, or_, select
 
@@ -49,6 +49,7 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
+    OWN_ENV,
     STEERS_FACT,
     STORED_WORD,
     TAKE_BACK,
@@ -837,8 +838,10 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
     under .github, and `NAMED_FACT` where its branch holds files named like secrets: facts, the
     judgement the model's. Before either, `BEGAN_FACT` where its branch began from the user's
-    uncommitted work (the state's "snapshot"). Blocking: a few paths followed in the project."""
+    uncommitted work (the state's "snapshot"), `OWN_ENV` where it wrote a .env. Blocking: a few
+    paths followed in the project."""
     began = [BEGAN_FACT] if state.get("snapshot") else []
+    began += [OWN_ENV.format(files=paths_said(stays))] if (stays := state.get("stays")) else []
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
@@ -848,6 +851,12 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     # (a fact, no hold: take_in names them once, then it is the Orchestrator's - `NAMED_TOLD`)
     said += [NAMED_FACT.format(files=paths_said(named))] if (named := state.get("named")) else []
     return " ".join([*said, MAY])
+
+
+def is_env(path: str) -> bool:
+    """A `.env`, `.env.local` ... by its name: what an app is tried with, never a key's own file."""
+    name = PurePosixPath(path).name.casefold()
+    return name == ".env" or name.startswith(".env.")
 
 
 def merged_facts(paths: list[str], project: str | Path | None) -> str:

@@ -4,6 +4,7 @@ with keep_running - its row, judge, limits and Previews -, with command_output a
 
 import json
 import sys
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -94,15 +95,17 @@ def test_no_other_argument_passes():
     "change, given",
     [
         ({}, True),
-        ({"depth": 1}, False),  # (an agent the Orchestrator opened: it works in a copy)
+        ({"depth": 1, "root": "a"}, True),  # (a sub-agent with no copy: it goes with its work)
+        ({"model": SimpleNamespace(reads=True)}, False),
         ({"answering": True}, False),
         ({"tools": ("spawn_agent",)}, False),  # (a role that runs no command, a plan's turn)
         ({"model": SimpleNamespace(collaborates=False)}, False),
     ],
 )
-def test_only_the_orchestrator_at_its_own_work_is_given_it(client, change, given):
+def test_only_one_at_its_own_work_is_given_it(client, monkeypatch, change, given):
     told = {"run_id": "r", "cid": "c", "root": ".", "agent_id": "a", "role": "Orchestrator"}
     ctx = Ctx(**{**told, "tools": ("run_command", "spawn_agent"), "depth": 0, **change})
+    monkeypatch.setattr(client.app.state.runner, "_works_in", lambda ctx: None)
     offered = client.app.state.runner._servers_offered(ctx)
     assert {one["function"]["name"] for one in offered} == (THREE if given else set())
 
@@ -116,6 +119,9 @@ def test_none_is_given_in_a_copy_or_with_commands_switched_off(client, monkeypat
         monkeypatch.setattr(runner, "_off", lambda: frozenset({"run_command"}))
     ctx = Ctx("r", "c", ".", "a", "Orchestrator", ("run_command",), 0)
     assert runner._servers_offered(ctx) == []
+    # (A sub-agent serves what it made in its copy; a long command would outlive its work.)
+    names = {one["function"]["name"] for one in runner._servers_offered(replace(ctx, depth=1))}
+    assert names == (THREE if why == "in a copy" else set())
 
 
 def test_none_is_given_to_one_started_read_only(claude_app, wait_run, project_dir, monkeypatch):  # noqa: F811

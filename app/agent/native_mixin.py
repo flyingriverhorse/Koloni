@@ -414,7 +414,7 @@ class NativeMixin:
         show = collaborates and not ctx.answering  # (as a session's: `_session_loop`)
         self._wish_read(ctx)
         offered = self._offered(ctx, given, always=True, show=show)
-        offered += [] if ro or reads else self._servers_offered(ctx)
+        offered += self._servers_offered(ctx)
         ctx.arguments.update(arguments_of(offered))
         off = self._off()
         withheld = tuple(
@@ -846,17 +846,20 @@ class NativeMixin:
 
     def _servers_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
         """start_server (Codex, agy: start_command too), with the tools that read and stop what it
-        started (`_serving_call`): the Orchestrator's of a native CLI that may run commands, at its
-        own work in the project itself (`CommandRunner._may_serve`: a copy has none)."""
+        started (`_serving_call`): of a native CLI that may run commands (not started read-only),
+        the Orchestrator's at its own work in the project itself, and a sub-agent's, where a server
+        ends with its work (`CommandRunner.end_with`)."""
         if (
-            ctx.depth
+            (not ctx.depth and self._works_in(ctx) is not None)
+            or getattr(ctx.model, "reads", False)
+            or reads_only(ctx.model, ctx.tools)
             or not getattr(ctx.model, "collaborates", True)
             or self._serving_not(ctx) is not None
-            or self._works_in(ctx) is not None
             or "run_command" in self._off()
         ):
             return []
-        told_after = [START_COMMAND_SCHEMA] if self._long_command_offered(ctx) else []
+        longer = not ctx.depth and self._long_command_offered(ctx)
+        told_after = [START_COMMAND_SCHEMA] if longer else []
         return [START_SERVER_SCHEMA, *told_after, COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
 
     def _native_work_door(
