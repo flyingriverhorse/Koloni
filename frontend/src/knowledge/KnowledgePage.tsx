@@ -20,6 +20,8 @@ import { freshCell } from './fresh'
 import { CopyGuide, Guide, Offer, Pages, RoleTicks, type Sent, Sources } from './KnowledgeParts'
 
 interface Props {
+  /** The knowledge its page opens at, by its id: See, on the chat's line of a source learned there. */
+  openAt?: string
   /** The project's knowledge and every project's; null while it is read. */
   items: KnowledgeItem[] | null
   error: string | null
@@ -143,7 +145,7 @@ function AddOwnGuide({
 /** K-bilgi, 0.1.10 as cells: Memory's sources - a card for each knowledge in a grid, opened to its tabs across the row. */
 export function KnowledgePage(props: Props) {
   const { items, error, projectName, providers, onReload, onAdd, onLearn } = props
-  const [open, setOpen] = useState<string | null>(null)
+  const [open, setOpen] = useState<string | null | undefined>(props.openAt)
   const [adding, setAdding] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
   const learning = items?.some(one => one.state.learning) ?? false
@@ -355,6 +357,10 @@ function Card({
   // What its form has typed and not saved: the top Learn would learn without it.
   const [dirty, setDirty] = useState(false)
   const [trying, setTrying] = useState(false)
+  const card = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (page.openAt === item.id) card.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [page.openAt, item.id])
   // What the form says, saved on the knowledge - its topic names its folder, and stays; `then`, once saved.
   const save = (sent: Sent, done: string, then?: () => Promise<void>) => {
     setBusy(true)
@@ -631,7 +637,11 @@ function Card({
   )
   return (
     // Opened, or asked: across the row, its tabs and its answer read at full width.
-    <article className={`knowledge-card${open || trying ? ' knowledge-card-wide' : ''}`} aria-label={known.topic}>
+    <article
+      ref={card}
+      className={`knowledge-card${open || trying ? ' knowledge-card-wide' : ''}`}
+      aria-label={known.topic}
+    >
       {head()}
       <div className="knowledge-facts">{code ? codeFacts() : learnedFacts()}</div>
       {cover()}

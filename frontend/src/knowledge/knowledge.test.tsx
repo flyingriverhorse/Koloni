@@ -829,3 +829,16 @@ test('a learning held over the month’s budget asks to go on, as a new turn doe
   expect(props.onLearn).toHaveBeenLastCalledWith('k1', true)
   expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).not.toBeInTheDocument()
 })
+
+test('See, on the chat’s line of a learned source, opens the page at its card', () => {
+  const seen = vi.fn()
+  const was = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen(this.getAttribute('aria-label'))
+  }
+  page({ openAt: 'k2' })
+  Element.prototype.scrollIntoView = was
+  expect(seen.mock.calls).toEqual([['tomli']])
+  expect(screen.getByRole('button', { name: /tomli/ })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: /MLflow/ })).toHaveAttribute('aria-expanded', 'false')
+})

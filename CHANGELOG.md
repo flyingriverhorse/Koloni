@@ -41,6 +41,7 @@ How to write an entry (every release looks the same):
 - **Agents** can try a page in a narrow window and in the dark theme. Their browser starts in the light theme on every computer and tells them when the page is wider than its window ([docs](docs/tools/built-in.md#browser)).
 - **Canvas** maps an approved list of steps or three or more numbered steps. See what waits for what, who works on each step, what a reviewer sent back and, where given, what showed the job was done ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
 - **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, what they and the Orchestrator said, files, findings and tries, or draft a change to the plan ([docs](docs/use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Memory**: ask in the chat to have a source learned, as in “learn the pricing docs of ornek.com/docs”. The chat goes on while KOLONİ reads it. Its line says how far it is, with **Stop**, then **See** and **Undo**, and the Orchestrator goes on with the result ([docs](docs/knowledge.md#ask-for-it-in-the-chat)).
 
 ### Changed
 

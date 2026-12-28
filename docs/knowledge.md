@@ -7,6 +7,32 @@ You need not give it to a role.
 Open **Memory** on the left rail and press its last tab, **Sources**. What the project itself
 remembers is on the first tab ([Memory](memory.md)).
 
+## Ask for it in the chat
+
+Write it in your message, as in *"Learn the pricing docs of ornek.com/docs"*. The Orchestrator starts it with **learn_source**
+and the chat goes on. You can name a web address, a public GitHub repository, a file or folder of the project, a folder on this
+machine or a topic to research. Where a source would help and you did not ask, it asks you first.
+
+| KOLONİ's line in the chat | What you can press |
+|---|---|
+| "Learning Ornek prices · 7 of 24 pages" (the count only where the site lists its pages) | **Stop** |
+| "Learned Ornek prices, 24 pages" | **See** opens its card. **Undo** takes it out again |
+| "Not learned: …" with the reason, or "… stopped by you" | **See** |
+
+When it ends, the Orchestrator reads the result in the answer at work, or in a new one. So *"learn X, then write Y with it"*
+works. A learning you stop, or KOLONİ closing, starts no answer.
+
+??? note "More on learning from the chat"
+    - It learns with the model of the Orchestrator you ask. Your monthly budget holds it, and only you can go over the budget: with
+      **Learn** on the card.
+    - A source the project has already is learned again under its name. If that is stopped or fails, the guide from before stays.
+    - **Undo** is there only after a first learning. It is refused once the guide was changed, learned again or given to a
+      role: remove it on its card instead.
+    - A folder outside the project that your message does not name is put to Full auto's judge first, as any read there is. A site or a
+      topic needs the Orchestrator's own web tools on the [Tools page](tools/built-in.md#the-switches).
+    - Only the Orchestrator has the tool, in an answer to your message. **Learn a source from the chat** on the Tools page
+      switches it off.
+
 ## Adding knowledge
 
 1. Press **+ Add knowledge** and pick what it is.

@@ -92,13 +92,13 @@ test('GitHub’s checks that ended woke it: said so, KOLONİ’s note folded to 
   expect(reportsWaiting({ ...state, runs: [run('a', 'completed')], messages: [waiting] })).toBe(1)
 })
 
-test('a command that went on after its answer ended: said so, and it waits where none woke for it', () => {
+test.each([
+  ['a command that went on after its answer', { command_over: 'python slow.py' }, '“python slow.py”'],
+  ['a source it had learned', { learning_over: 'Pay' }, 'Learning Pay'],
+])('%s ended: said so, and it waits where none woke for it', (_what, over, who) => {
   const state = woke()
-  const note = { ...report('n0', 'w', 'x'), from_agent_id: null, command_over: 'python slow.py' }
-  expect(wokeBy({ ...state, messages: [state.messages[0], note] }, state.runs[1])).toMatchObject({
-    who: '“python slow.py”',
-    did: 'ended',
-  })
+  const note = { ...report('n0', 'w', 'x'), from_agent_id: null, ...over }
+  expect(wokeBy({ ...state, messages: [state.messages[0], note] }, state.runs[1])).toMatchObject({ who, did: 'ended' })
   const waiting = { ...note, run_id: 'a', agent_id: 'a', delivered_at: null }
   expect(reportsWaiting({ ...state, runs: [run('a', 'completed')], messages: [waiting] })).toBe(1)
 })

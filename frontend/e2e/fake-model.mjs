@@ -529,6 +529,18 @@ function nextStep(all, tools = [], model = '') {
       })
     return say('The cart keeps its items in SQLite - noted under Decided for you.')
   }
+  // learn-source.spec.ts: the Orchestrator has a folder learned in the background (learn_source), and goes on once
+  // KOLONİ's note says how it ended. (Not a question asked of the side, not a sub-agent.)
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /\bdocs-ogren\b/.test(String(m.content)))
+  ) {
+    if (/of your learn_source: .* - learned: /.test(String(last.content)))
+      return say('I have read the prices: `pay(amount)` takes a payment.')
+    if (last.role === 'user') return toolCall('ls1', 'learn_source', { source: 'docs-ogren', topic: 'Örnek fiyatları' })
+    return say('I am learning it. Ask me anything meanwhile.')
+  }
   // The guide's story strip (story-notebook.png): the Orchestrator reads To-do, marks "Send a code by mail" doing in this
   // chat (change_task) - the strip over the chat is drawn from it - then says so.
   if (
@@ -1436,6 +1448,10 @@ http
         String(messages.at(-1).content).startsWith('applied')
       // (92: the Coder's step is held till it is stopped - its request then goes, and nothing is written to it)
       // (92, S3: the Coder ends after the answer that opened it; a woken answer "held" waits for its Stop)
+      // (learn-source.spec.ts: its guide takes a moment to write, so that its line at work can be seen)
+      const learns =
+        String(messages[0].content).startsWith('You are asked one thing: to write a short guide') &&
+        /docs-ogren/.test(String(messages[1].content))
       const after92 = messages.some(m => String(m.content) === TASK_92B)
       const wait =
         heldSteps23(messages) || held92(messages) || wokeHeld92(messages) || guideHolds(messages)
@@ -1444,11 +1460,13 @@ http
             ? 25000
             : long
               ? 7000
-              : slow || after92
-                ? 1500
-                : speaking
-                  ? 900
-                  : 0
+              : learns
+                ? 4000
+                : slow || after92
+                  ? 1500
+                  : speaking
+                    ? 900
+                    : 0
       const answer = () => {
         if (res.destroyed) return
         // (plan-map.spec.ts lets the walk on, stage by stage)
