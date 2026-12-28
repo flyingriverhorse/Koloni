@@ -80,7 +80,7 @@ function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
           .sort((a, b) => Number(a.active) - Number(b.active))
           .map(({ from, to, active, path, into }) => (
             <g key={`${from}>${to}`}>
-              {active && <path className="step-back-under" d={path} />}
+              <path className="step-back-under" d={path} />
               <path className={active ? 'step-back-run' : undefined} d={path} />
               <path className="step-back-tip" d={`M1 ${into}l8 -4v8z`} />
             </g>

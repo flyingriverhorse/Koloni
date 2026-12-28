@@ -1918,7 +1918,7 @@ button.plan-step:hover {
 
 .step-back-count {
   position: absolute;
-  left: calc(100% + 3px);
+  left: 100%;
   padding: 0 3px;
   background: var(--bg);
   color: var(--warn);
