@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { inProject } from '../changes/copies'
 import { PlanDraft } from '../chat/PlanDraft'
+import { isMeanwhile } from '../chat/planText'
 import { toFront } from '../shell/move'
 import { useOnPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
@@ -44,7 +45,8 @@ function isShown(view: Item, conv: ConvState | null): boolean {
 
 /**
  * What an agent shows comes on its tab, the focus left where it is - in front of the Canvas or the Workspace; where the
- * user reads a file, or on a phone the chat, only marked on its tab.
+ * user reads a file, or on a phone the chat, only marked on its tab; so too on the
+ * Canvas they went to themselves during this answer (`stays`).
  */
 function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at: string, phone: boolean) {
   const brought = useRef(new Set<string>())
@@ -55,7 +57,10 @@ function useArrivals(views: Item[], fresh: string[], conv: ConvState | null, at:
   useEffect(() => {
     if (!once || !arrivedAt) return
     brought.current.add(once)
-    useApp.getState().bringFile(arrivedAt, at === SPACE || at === MAP || (at === CANVAS && !phone))
+    const { middles, projectId, bringFile } = useApp.getState()
+    const stays = middles[projectId ?? '']?.stays
+    const onCanvas = (at === MAP || (at === CANVAS && !phone)) && (!stays || stays !== conv?.runs.at(-1)?.id)
+    bringFile(arrivedAt, at === SPACE || onCanvas)
     // (as it arrives: not again as the user goes to another tab)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [once, arrivedAt])
@@ -181,7 +186,15 @@ function Panel({
         focusShown()
       }}
     >
-      {draft?.plan && <PlanDraft key={at} run={draft} plan={draft.plan} stale={draft.id !== conv?.runs.at(-1)?.id} />}
+      {conv && draft?.plan && (
+        <PlanDraft
+          key={at}
+          run={draft}
+          plan={draft.plan}
+          stale={draft.id !== conv.runs.at(-1)?.id}
+          meanwhile={isMeanwhile(conv.runs, draft)}
+        />
+      )}
       {project && (
         <Workspace
           // (anew in another conversation, and on another branch, looked at or switched to: its folders were read on

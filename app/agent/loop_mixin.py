@@ -849,7 +849,8 @@ class LoopMixin:
         tries in a row, which `_steps` fails at `CODEX_TRIES`; a step with any call of KOLONİ's
         starts the count anew. Told, a sub-agent's end with no call of KOLONİ's at all counts too
         (the Orchestrator may answer from what it knows, and so may an answer or a discussion
-        beside its work). None: a step that is no try."""
+        beside its work). None: a step that is no try, or that wrote a plan turn's plan after it
+        had looked with KOLONİ's tools: there is nothing left to ask it for."""
         refused = result.own_tools_refused or (
             getattr(ctx.model, "command", None) == "codex"
             and not result.tool_calls
@@ -864,6 +865,8 @@ class LoopMixin:
                 self._codex_tries[ctx.agent_id] = 0
             return None
         if not (refused or (told and ctx.depth > 0 and _goes_on(ctx) and not self._calls_of(ctx))):
+            return None
+        if self._calls_of(ctx) and self._plan_written_in(ctx, result.content):
             return None
         tries = self._codex_tries[ctx.agent_id] = self._codex_tries.get(ctx.agent_id, 0) + 1
         if tries < CODEX_TRIES:  # (the third ends it: nothing to tell)

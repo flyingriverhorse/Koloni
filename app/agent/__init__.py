@@ -172,7 +172,7 @@ from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.planning_mixin import SWITCHED_OFF
+from app.agent.planning_mixin import PLAN_TURN, SWITCHED_OFF
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
@@ -332,7 +332,7 @@ from app.toolbox.tools import (
     run_read_tool,
 )
 from app.toolbox.tools import who_line as who_line
-from app.toolbox.tools_at_work import AT_WORK_TOOLS, DETAILS, PLAN_SHAPE
+from app.toolbox.tools_at_work import AT_WORK_TOOLS
 from app.workspace import (
     Workspace,
     WorkspaceError,
@@ -476,16 +476,7 @@ PART_GONE = (
     "gone or is a link now; it works in the whole project from this turn. Tell the "
     "user so in your answer."
 )
-PLAN_TURN = (
-    "This turn is for a plan only. Read and search the project as much as you need, but "
-    "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
-    f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
-    f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
-    "which role does which part, cases, checks, risks. The page folds that part away. The work "
-    "itself starts in a later turn, once the user has approved the plan."
-)
-# A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
-# and no turn of the app's makes one (`_old_trigger_turn`).
+# Triggers are gone since 0.1.10: a run one started (`runs.unattended`) never runs again.
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
 # Nor a side of a comparison (`runs.compare_id`): none is made since 0.1.12 (`_old_side_turn`).
 OLD_SIDE_TURN = (

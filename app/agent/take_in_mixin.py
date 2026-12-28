@@ -648,6 +648,7 @@ class TakeInMixin(TakeInWaysMixin):
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
         if put is not None or sha is not None:
             done = put or {"state": "committed", "message": line, "sha": sha or None}
+            self.others_looked_at(merge_id, project_id, copy.project)
             return await self._branch_in(ctx, merge_id, copy, look, seen, state, said, done)
         self._shown_again(ctx, merge_id, files, state)
         clash = look["conflicts"] and CONFLICTED.format(

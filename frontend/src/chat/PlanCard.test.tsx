@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import { resetStoreForTests, useApp } from '../state/store'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
-import { askedIn, planParts, planSteps, unlisted } from './planText'
+import { askedIn, isMeanwhile, planParts, planSteps, unlisted } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -514,4 +514,14 @@ test('a plan on the card in an ordinary answer says its steps once: as boxes; de
   rerender(<PlanCard run={own} stale onDecide={vi.fn()} />)
   expect(screen.queryByRole('checkbox')).toBeNull()
   expect(screen.getByText('Add the colours')).toBeVisible()
+})
+
+test('a plan says it waits while a later answer is written, and is no card to decide on then', () => {
+  const later = run('later', 'running')
+  expect(isMeanwhile([four, later], four)).toBe(true)
+  expect(isMeanwhile([four, { ...later, status: 'completed' }], four)).toBe(false)
+  expect(isMeanwhile([four], four)).toBe(false)
+  render(<PlanCard run={four} stale meanwhile onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('The plan waits. You can approve it once')
+  expect(screen.queryByRole('button')).toBeNull()
 })

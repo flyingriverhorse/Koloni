@@ -494,7 +494,7 @@ agents changed: your own edits are not listed. The same is shown when git does n
 
 **What an agent shows you** opens in a tab. An agent can show you text files such as `.js` and `.json` up to 256 KB,
 unless their names mark them as secrets. The tab comes to the front while you look at the Canvas or the Workspace. While you
-read a file it waits in its tab, with a mark.
+read a file it waits in its tab, with a mark. So it does when you go to the Canvas yourself while an answer is being written.
 
 **Files also open** from their name in an answer, a link or in backticks (`src/shop.py:12` opens at line 12), from the small window of
 [Source control](source-control.md), and with **Open file** on its full page. Click `shop.js:12` to open line 12 when

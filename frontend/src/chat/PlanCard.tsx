@@ -8,13 +8,15 @@ import { focusShown } from '../views/rowEnd'
 import { cardKey, carry, useCardDraft } from './cardDrafts'
 import { Asked, PlanText } from './PlanWords'
 import { PlanAdd, PlanSteps, usePlanSteps } from './PlanSteps'
-import { askedIn, isShort, planSteps, planParts, plannedBy, stalePlan, unlisted } from './planText'
+import { askedIn, isShort, meanwhilePlan, planSteps, planParts, plannedBy, stalePlan, unlisted } from './planText'
 
 interface Props {
   /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
+  /** An answer after it is being written: the plan may go on waiting under that one. */
+  meanwhile?: boolean
   /** It stands without its answer (Work): the card holds the plan's text itself, in a part that scrolls. */
   alone?: boolean
   /** The chat it is of; none: the open one. */
@@ -79,11 +81,17 @@ const decided = (plan: Plan, children: ReactNode) => (
   </div>
 )
 
+/** Not to be chosen from while an answer writes: its messages come under the card and make it anew. The line there then. */
+function whileWriting(run: Run, plan: NonNullable<Run['plan']>, meanwhile: boolean) {
+  if (!run.plan_turn && !TERMINAL.has(run.status)) return `The ${nameOf(plan)} waits for you once this answer ends.`
+  return meanwhile && meanwhilePlan(nameOf(plan))
+}
+
 /**
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
  * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, alone = false, chat, openChat, onDecide }: Props) {
+export function PlanCard({ run, stale = false, meanwhile = false, alone = false, chat, openChat, onDecide }: Props) {
   const plan = run.plan
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
@@ -97,11 +105,11 @@ export function PlanCard({ run, stale = false, alone = false, chat, openChat, on
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
   const own = !run.plan_turn
   if (plan.status !== 'proposed') return decided(plan, own && whole(plan))
-  // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
-  if (own && !TERMINAL.has(run.status))
+  const waits = whileWriting(run, plan, meanwhile)
+  if (waits)
     return (
       <div role="note" className="msg-status mono">
-        The {nameOf(plan)} waits for you once this answer ends.
+        {waits}
       </div>
     )
   const above = stale ? plan.text : unlisted(plan.text)

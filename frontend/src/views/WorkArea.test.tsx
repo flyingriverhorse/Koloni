@@ -231,7 +231,9 @@ test('a stale card can still be read without a project, and Escape goes back', a
   await userEvent.click(screen.getByRole('button', { name: 'Open wide' }))
   const wide = screen.getByRole('group', { name: 'Plan' })
   expect(wide).toHaveTextContent('Read it')
-  expect(within(wide).getByRole('status')).toHaveTextContent('reject it, or ask again')
+  expect(within(wide).getByRole('status')).toHaveTextContent(
+    'You can approve it once the answer being written now is over',
+  )
   expect(wide).not.toHaveTextContent('Approve or change')
   wide.focus()
   await userEvent.keyboard('{Escape}')
@@ -399,7 +401,12 @@ test('a file that was there before comes on its tab as an agent shows it, and ag
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
   await userEvent.click(screen.getByRole('tab', { name: 'Canvas' }))
   expect(tab).toHaveAttribute('aria-selected', 'false')
+  // F999: the Canvas they went to stays for this answer; in the next what is shown comes in front again
   calls('t1', 't2')
+  await waitFor(() => expect(tab).toHaveAccessibleName('notes.md new'), { timeout: 3000 })
+  expect(tab).toHaveAttribute('aria-selected', 'false')
+  conv.runs = [...conv.runs, run('next')]
+  calls('t1', 't2', 't3')
   await waitFor(() => expect(tab).toHaveAttribute('aria-selected', 'true'))
 }, 15_000)
 

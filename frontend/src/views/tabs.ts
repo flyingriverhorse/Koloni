@@ -16,6 +16,8 @@ export interface Middle {
   tabs: string[]
   at: string
   beside: boolean
+  /** The answer during which the user went to the Canvas themselves (`goTo`): nothing comes in front of it until the next. */
+  stays?: string
 }
 export const NO_TABS: Middle = { tabs: [], at: CANVAS, beside: false }
 

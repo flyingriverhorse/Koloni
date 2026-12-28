@@ -4,7 +4,7 @@
 # list only gets shorter: never add a file to it - split the file.
 
 # app/, frontend/src/, scripts/
-3871 app/agent/__init__.py
+3862 app/agent/__init__.py
 1969 app/agent/context_mixin.py
 5614 app/shell/commands.py
 2827 app/memory/knowledge.py

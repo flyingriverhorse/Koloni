@@ -389,3 +389,33 @@ def test_a_newer_plan_or_work_leaves_the_plan_behind(make_client, wait_run, proj
         model.by_agent["Lead"] = [write, text("Did it.")]
         wait_run(client, cid, say(client, cid, "just do it"))
         assert plans(client, cid)[-1] is None
+
+
+@pytest.mark.parametrize("looked", [True, False])
+def test_a_plan_written_as_codex_tried_its_own_tools_is_the_plan(
+    make_client, wait_run, project_dir, looked
+):
+    """Seen live (gpt-6-luna, 28 Dec 2026): asked on once its plan was written, it answered that it
+    could not change files, and that stood on the card."""
+    look = [step(call("list_dir", {}, "l"))] if looked else []
+    written = StepResult(STEPS, [], 5, 2, own_tools_refused=True)
+    lead = [*look, written, text("Approved, but I cannot change files here.")]
+    client, model = make_client({"Lead": lead})
+    cid, first = begin(client, project_dir, content="add an export", plan_first="plan")
+    wait_run(client, cid, first)
+    (plan,) = plans(client, cid)
+    assert (plan["text"], plan["status"]) == (STEPS, "proposed")
+    assert len(model.calls_of["Lead"]) == 2  # (looked: never asked on; else told once)
+
+
+def test_a_newer_plan_of_one_sentence_takes_the_place_of_one_with_steps(
+    make_client, wait_run, project_dir
+):
+    """Else "make it smaller" would leave the old plan on the card to approve."""
+    small = "The shop will say when it opens.\n\n## Details\n\nREADME.md"
+    client, _model = make_client({"Lead": [text(STEPS), text(small)]})
+    cid, first = begin(client, project_dir, content="add an export", plan_first="plan")
+    wait_run(client, cid, first)
+    wait_run(client, cid, say(client, cid, "no, only the opening hours"))
+    old, new = plans(client, cid)
+    assert (old["text"], new["text"], new["status"]) == (STEPS, small, "proposed")

@@ -21,11 +21,26 @@ from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, tools_off
 from app.teams.team import Would, quoted, would_run
 from app.toolbox.tools import ToolError
-from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, TRY_WAYS_SCHEMA
+from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, PLAN_SHAPE, TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner, _LeadTurn
 
+# What a plan turn's Orchestrator is told. Its last part: measured 28 Dec 2026 with haiku and
+# gpt-6-luna, which took "make it ten" for the word to begin, and could write nothing.
+PLAN_TURN = (
+    "This turn is for a plan only. Read and search the project as much as you need, but "
+    "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
+    f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
+    f"`{DETAILS}` (that line alone is the same in every language): the files that will change, "
+    "which role does which part, cases, checks, risks. The page folds that part away. The work "
+    "itself starts in a later turn, once the user has pressed Approve on the plan's card. No "
+    "message approves it: none is their word to begin now, and you need no tool that writes. Where "
+    "a plan of yours waits already, what they write is about that plan. If it changes what will be "
+    "done, also by one word, answer with the whole plan anew, that change in it, and its "
+    f"`{DETAILS}`. If it changes nothing (a question, a word sent by mistake), answer only that, "
+    f"with no `{DETAILS}` line: the plan that waits stays on its card."
+)
 PLAN_MOST = 20_000  # characters
 ON_ITS_CARD = (
     "Your plan is on its card: the user approves it, changes it or turns it down there. End your "
@@ -79,10 +94,6 @@ NOT_IN_A_PLAN = (
 SWITCHED_OFF = (
     "it is switched off on the Tools page for every project, where only the user can switch it on"
 )
-
-
-def _has_steps(plan: dict) -> bool:
-    return bool(plan_document.approved_steps(plan["text"]))
 
 
 class PlanningMixin:
@@ -263,6 +274,13 @@ class PlanningMixin:
             self.bus.emit(ctx.cid, None, "conversation.updated", conversation_out(conversation))
         return SPEC_ON + SPEC_AND_PLAN.format(today=date.today().isoformat())
 
+    def _plan_written_in(self: "AgentRunner", ctx: Ctx, text: str) -> bool:
+        """Whether this is a plan turn's Orchestrator and `text` its plan (`is_plan`)."""
+        if ctx.depth or not plan_document.is_plan(text):
+            return False
+        with self._factory() as session:
+            return bool(session.scalar(select(Run.plan_turn).where(Run.id == ctx.run_id)))
+
     def _plan_goes_on(self: "AgentRunner", run_id: str) -> None:
         """The plan that waited when the user wrote again goes on waiting, on this answer's card,
         where the answer is neither work nor another plan: seen live (28 Dec 2026), half a sentence
@@ -282,7 +300,11 @@ class PlanningMixin:
             plan = before.plan
             if not plan or plan["status"] != "proposed":
                 return
-            if run.plan and not (run.plan_turn and _has_steps(plan) and not _has_steps(run.plan)):
+            if run.plan and (
+                not run.plan_turn
+                or plan_document.is_plan(run.plan["text"])
+                or not plan_document.is_plan(plan["text"])
+            ):
                 return
             changed = select(FileChange.id).where(FileChange.run_id == run_id)
             opened = select(Agent.id).where(Agent.run_id == run_id, Agent.depth > 0)

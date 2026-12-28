@@ -8,6 +8,7 @@ import { useOnPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import type { FilesAt } from './WorkArea'
+import { goTo } from './goTo'
 import { endsRow, inView } from './rowEnd'
 import { CANVAS, MAP, SPACE, copyOf, draftOf, isDraft, tabsIn } from './tabs'
 import { fileName, keyOf, servedOf } from './views'
@@ -80,7 +81,7 @@ interface Props {
  * closes a file's), and at their right what the one shown can do: Close all, its list of files, Full width.
  */
 export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }: Props) {
-  const { showTab, closeFile } = useApp.getState()
+  const { closeFile } = useApp.getState()
   const chatOpen = useChatIsOpen()
   // (what waits for you in the open chat, as the Board counts it)
   const waiting = useApp(s => waitingIn(s.everywhere, s.conv?.conversation.id)) ?? 0
@@ -115,7 +116,7 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
     if (to === undefined) return
     event.preventDefault()
     event.stopPropagation()
-    showTab(all[(to + all.length) % all.length])
+    goTo(all[(to + all.length) % all.length])
     focusShown()
   }
   const tab = (id: string, label: ReactNode, more: { title?: string; name?: string; className?: string } = {}) => (
@@ -130,7 +131,7 @@ export function WorkTabs({ at, tabs, space, conv, fresh, files, roomy, onFiles }
       tabIndex={at === id ? 0 : -1}
       className={`view-tab${more.className ?? ''}`}
       title={more.title}
-      onClick={() => showTab(id)}
+      onClick={() => goTo(id)}
     >
       {label}
     </button>

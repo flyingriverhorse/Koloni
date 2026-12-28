@@ -483,6 +483,31 @@ def test_take_in_hears_why_not_and_the_choices(make_client, wait_run, mine):
     assert result_of(model_of(client), "t").startswith(f"WAITS: {why}")
 
 
+def test_the_other_waiting_card_learns_what_went_in(make_client, wait_run, project_dir):
+    """F999: with nothing uncommitted two cards wait clear; one put in is in the other's way at
+    once, not only as its Merge is pressed."""
+    spawned = step(
+        call("spawn_agent", {"role": "Coder", "task": "first", "on_branch": "one"}, "s1"),
+        call("spawn_agent", {"role": "Coder", "task": "second", "on_branch": "two"}, "s2"),
+    )
+    client, _pid, cid, run_id = start(
+        *(make_client, project_dir, [step(edit("two", "A")), text("ok")]),
+        lead=[spawned, text("ok")],
+        repo=True,
+    )
+    model_of(client).by_agent["Coder 2"] = [step(edit("two", "B", "e2")), text("ok")]
+    first, second = merges(wait_run(client, cid, run_id, timeout=LONG))
+    assert not first["branch"]["dirty"] and not second["branch"]["dirty"]
+    done = press(client, first, body=UNCOMMITTED)
+    assert done.status_code == 200, done.text
+
+    def other():
+        return next(m for m in merges(snap_of(client, cid)) if m["id"] == second["id"])
+
+    assert until(lambda: other()["branch"]["dirty"] == ["lines.txt"]), other()
+    assert other()["status"] == "kept"
+
+
 def test_a_second_agents_work_on_the_same_file_is_refused_and_told_whose(
     make_client, wait_run, mine
 ):

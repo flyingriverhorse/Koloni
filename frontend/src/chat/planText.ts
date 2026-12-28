@@ -1,4 +1,14 @@
 import type { Run } from '../api/types'
+import { TERMINAL } from '../state/applyEvent'
+
+/** A plan with answers after its own: it goes on waiting under the one being written where that brings no other. */
+export const isMeanwhile = (runs: Run[], plan: Run) => {
+  const after = runs.slice(runs.findIndex(run => run.id === plan.id) + 1)
+  return after.length > 0 && after.every(run => !TERMINAL.has(run.status))
+}
+
+export const meanwhilePlan = (what: string) =>
+  `The ${what} waits. You can approve it once the answer being written now is over, unless that brings a new one.`
 
 export const stalePlan = (what: string) => `A later message has started since this ${what}: reject it, or ask again.`
 
