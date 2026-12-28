@@ -1,4 +1,4 @@
-import { Check, Copy } from '@phosphor-icons/react'
+import { Check, Copy, Eyeglasses } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 import { WAITS, titleOf } from '../agents/agentStatus'
 import type { Agent, Message, Run } from '../api/types'
@@ -8,6 +8,7 @@ import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { ReadAloud } from '../voice/VoiceControls'
 import { useVoice } from '../voice/voice'
+import { appendDraft } from './askAbout'
 import type { wokeBy } from './woken'
 
 interface Props {
@@ -153,7 +154,11 @@ export function TurnCard({
       {(over || said) && (
         // Its parts in fixed places: at the turn's end the ■ the keyboard is on stays the same button.
         <footer className="turn-foot">
-          {answer && <AnswerActions message={answer} said={said} over={over} />}
+          {answer && (
+            <AnswerActions message={answer} said={said} over={over}>
+              {run.status === 'completed' && <AskAnother state={state} lead={lead} answer={answer} latest={latest} />}
+            </AnswerActions>
+          )}
           {summary}
         </footer>
       )}
@@ -165,11 +170,22 @@ export function TurnCard({
  * Under a turn's answer: Copy its words as written (markdown), once the turn is over and it is whole, and Read aloud -
  * of it, or of the turn's message read now (`said`), with its ■. Icons only: no words of theirs join the answer's.
  */
-export function AnswerActions({ message, said = message, over }: { message: Message; said?: Message; over: boolean }) {
+export function AnswerActions({
+  message,
+  said = message,
+  over,
+  children,
+}: {
+  message: Message
+  said?: Message
+  over: boolean
+  children?: ReactNode
+}) {
   const [copied, setCopied] = useState(false)
+  const finished = over && message.status === 'complete'
   return (
     <span className="turn-actions">
-      {over && message.status === 'complete' && (
+      {finished && (
         <>
           {/* (As a message's ⋯ copies: no clipboard here, or the browser refused, and it stays "Copy".) */}
           <button
@@ -194,6 +210,38 @@ export function AnswerActions({ message, said = message, over }: { message: Mess
         </>
       )}
       <ReadAloud id={said.id} content={said.content} written={said.status === 'complete'} />
+      {finished && children}
     </span>
+  )
+}
+
+const CHECK =
+  'Have an agent on a model from another company check your last answer: what is wrong in it, and what is missing? It should look at the files and the facts itself, not take your word. Tell me what it found, in the language we speak here.'
+
+function checkWords(answer: string, latest: boolean) {
+  if (latest) return CHECK
+  const first = Array.from(answer.trim().replace(/\s+/g, ' ')).slice(0, 80).join('').trimEnd()
+  return CHECK.replace('last answer', () => `answer that begins "${first}"`)
+}
+
+function AskAnother({
+  state,
+  lead,
+  answer,
+  latest,
+}: Pick<Props, 'state' | 'lead'> & { answer: Message; latest: boolean }) {
+  const { id, archived_at } = state.conversation
+  const open = useApp(s => s.conv?.conversation.id === id && (!s.chatOpening || s.chatOpening === id))
+  if (!open || archived_at || lead?.role_name !== 'Lead' || lead.depth !== 0 || answer.agent_id !== lead.id) return null
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label="Ask another model"
+      title="Ask another model"
+      onClick={() => appendDraft(checkWords(answer.content, latest), id, true)}
+    >
+      <Eyeglasses size={14} />
+    </button>
   )
 }

@@ -78,7 +78,7 @@ const readAgain = (chat: string) => {
 }
 
 /** A chat's card, with its chat's words. */
-export function ChatCard({ item, told }: { item: ReadyItem; told: Told }) {
+export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: OpenChat; told: Told }) {
   const { state, row, key } = item
   if (row.what === 'secret')
     return (
@@ -92,7 +92,7 @@ export function ChatCard({ item, told }: { item: ReadyItem; told: Told }) {
       />
     )
   const on = handlersOf(item, told)
-  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
+  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} openChat={openChat} />
 }
 
 /** The agent a card is of; a plan's: the Orchestrator of the turn that wrote it. */
@@ -519,7 +519,7 @@ function Card(props: {
         <Report projectId={project_id} agentId={row.item.agent_id} lead={agentOf(item)?.depth === 0} />
       )}
       <div data-guarded>
-        <ChatCard item={item} told={told} />
+        <ChatCard item={item} openChat={openChat} told={told} />
       </div>
       {row.what === 'merge' && <p className="muted">The Orchestrator may take it in too.</p>}
     </li>

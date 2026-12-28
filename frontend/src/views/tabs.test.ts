@@ -1,8 +1,18 @@
 import { beforeEach, expect, test } from 'vitest'
-import { agent, convState } from '../test-fixtures'
+import { agent, convState, run } from '../test-fixtures'
 import { CANVAS, NO_TABS, SPACE, askedFor, cameTo, keepTabs, keptTabs, offTab, onTab, tabShown, tabsIn } from './tabs'
 
 beforeEach(() => localStorage.clear())
+
+test('a draft tab needs its plan and stays out of stored tabs', () => {
+  const middle = onTab(NO_TABS, 'draft:r')
+  const plan = { text: 'Read it', status: 'proposed' as const, model_id: null, strongest: false }
+  expect(tabShown(middle, convState({ runs: [run('r', 'completed', { plan })] }))).toBe('draft:r')
+  expect(tabShown(middle, convState({ runs: [run('r')] }))).toBe(CANVAS)
+  expect(tabShown(middle, null)).toBe(CANVAS)
+  keepTabs({ p: middle })
+  expect(keptTabs()).toEqual({ p: NO_TABS })
+})
 
 test('a file opened comes on a tab at the end; on one already, it keeps its place - however its path is written', () => {
   const two = askedFor(askedFor(NO_TABS, 'src\\a.py'), 'preview-of:out/page.html')

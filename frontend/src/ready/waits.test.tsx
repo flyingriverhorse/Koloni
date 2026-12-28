@@ -23,13 +23,13 @@ const asking = (questions: Question[], over: Partial<ConvState> = {}) =>
 const gone = (id: string) =>
   useApp.setState(s => ({ conv: { ...s.conv!, questions: s.conv!.questions.filter(one => one.id !== id) } }))
 
-function Page() {
+function Page({ openChat = async () => {} }: { openChat?: (id: string) => Promise<void> }) {
   const waits = useReady()
   return (
     <ReadyPage
       projectId={null}
       waits={waits}
-      openChat={async () => {}}
+      openChat={openChat}
       onOpen={() => {}}
       onDecisions={async () => ({ rows: [], judge_fine: 0, more: false })}
       every={60_000}
@@ -215,6 +215,17 @@ const planning = () =>
     agents: [agent('p', 'completed')],
   })
 const inCard = (role: string, name: string | RegExp) => within(card()).getByRole(role, { name })
+
+test('Open wide opens the waiting plan’s chat before selecting its tab', async () => {
+  useApp.setState({ conv: planning(), projectId: 'p' })
+  const openChat = vi.fn(async () => {})
+  render(<Page openChat={openChat} />)
+  await settled()
+  await userEvent.click(inCard('button', 'Open wide'))
+  expect(openChat).toHaveBeenCalledWith('c')
+  await waitFor(() => expect(useApp.getState().middles.p.at).toBe('draft:p'))
+})
+
 const asksLeave = (options: string[]) => () => asking([question('q1', 'r', { options, leave: true })])
 const WAYS: Record<string, Way> = {
   'your own words': {

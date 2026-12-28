@@ -1,3 +1,6 @@
+export const focusShown = () =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.work-row [aria-selected="true"]')?.focus())
+
 /** The tab shown, in view: as it opens at the row's end, and as the row narrows. */
 export function inView() {
   // (no value given back: newer browsers answer with a promise, which an effect would take for its clean-up)

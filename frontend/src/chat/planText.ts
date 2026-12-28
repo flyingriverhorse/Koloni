@@ -177,6 +177,16 @@ export function askedIn(text: string, steps: PlanStep[] = []): string[] {
     .map(said => said.trim())
 }
 
+// Approval names the omitted steps explicitly. A reader only needs the steps still chosen.
+export function readingPlan(text: string, gone: string[], more: string[]) {
+  if (!gone.length) return more.length ? chosenPlan(text, [], more) : text
+  const { plain, details } = planParts(text)
+  const lines = plain.split('\n')
+  const code = inCode(lines)
+  const kept = lines.filter((line, i) => code[i] || !gone.includes(line.trimEnd())).join('\n')
+  return chosenPlan(kept, [], more) + (details ? `\n\n${DETAILS}\n\n${details}` : '')
+}
+
 /** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its
  *  details, which stay as they were written: they are told of too where a step is out. */
 export function chosenPlan(text: string, out: string[], added: string[]): string {
