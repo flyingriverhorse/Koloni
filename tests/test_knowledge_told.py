@@ -298,6 +298,79 @@ def test_a_link_planted_in_the_knowledge_folder_opens_nothing(
         assert knowledge.guide(str(project_dir), body) is None
 
 
+def opening(project_dir):
+    """A step that opens what an agent is told by its full path - a guide, a plan, a spec - and,
+    after them, what stays shut: KOLONİ's own, a secret, a file of the project itself."""
+    lay(project_dir)
+    shut = [".koloni/browser/p/x.md", ".koloni/plans/.env", "mine.txt"]
+    for at in (".koloni/plans/a.md", ".koloni/specs/a.md", *shut):
+        (project_dir / at).parent.mkdir(parents=True, exist_ok=True)
+        (project_dir / at).write_text("A page costs 7 lira.", encoding="utf-8")
+    told = [f"{HOME}/guide.md", ".koloni/plans/a.md", ".koloni/specs/a.md"]
+    full = [f"{project_dir.as_posix()}/{at}" for at in told + shut]
+    home = {"path": f"{project_dir.as_posix()}/{HOME}"}
+    return step(
+        *(call("read_file", {"path": at}, f"r{n}") for n, at in enumerate(full)),
+        call("search", {"pattern": "7 lira", **home}, "s"),
+        call("list_dir", home, "l"),
+        call("write_file", {"path": full[0], "content": "8 lira"}, "w"),
+    )
+
+
+def opened(snap, project_dir, name="Coder"):
+    read = calls(snap, name, "read_file")
+    assert [status for status, _said in read] == ["succeeded"] * 3 + ["failed"] * 3, read
+    assert all("7 lira" in said for _status, said in read[:3])
+    assert "7 lira" not in str(read[3:])
+    ((searched, found),) = calls(snap, name, "search")
+    assert searched == "succeeded" and "0001.md:2" in found, found
+    ((listed, names),) = calls(snap, name, "list_dir")
+    assert listed == "succeeded" and "guide.md" in names, names
+    assert calls(snap, name, "write_file")[-1][0] == "failed"
+    assert "7 lira" in (project_dir / HOME / "guide.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("git", [True, False])
+def test_an_agent_that_only_reads_opens_what_it_is_told(
+    make_client, wait_run, project_dir, monkeypatch, git
+):
+    """It has no copy: it reads in the project itself."""
+    look = opening(project_dir)
+    if git:
+        git_project(project_dir, monkeypatch)
+    lead = [spawn("Architect", "price it"), text("done")]
+    scripts = {"Lead": lead, "Architect": [look, text("7")]}
+    client, _model, cid, run_id = setup(make_client, project_dir, scripts)
+    opened(wait_run(client, cid, run_id), project_dir, "Architect")
+
+
+@pytest.mark.parametrize("asks", ["message_agent", "discuss"])
+def test_a_finished_agent_that_answers_opens_what_it_is_told(
+    make_client, wait_run, project_dir, monkeypatch, asks
+):
+    """It answers from the copy its work was kept in: its card waits."""
+    answer = opening(project_dir)
+    git_project(project_dir, monkeypatch)
+    talk = {
+        "message_agent": {"to": "Coder", "message": "What does a page cost?"},
+        "discuss": {"topic": "What does a page cost?", "with": ["Coder"], "rounds": 1},
+    }[asks]
+    talk = step(call(asks, talk, "t"))
+    lead = [spawn("Coder", "write it", "s1"), spawn("Reviewer", "look at it", "s2")]
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [*lead, *([talk] if asks == "discuss" else []), *[text("done")] * 3],
+            "Coder": [step(write("new.txt", "x")), text("written"), answer, text("7")],
+            "Reviewer": [*([talk] if asks == "message_agent" else []), text("looked")],
+        },
+    )
+    snap = wait_run(client, cid, run_id)
+    assert [one["status"] for one in snap["merges"]] == ["kept"]
+    opened(snap, project_dir)
+
+
 def test_kept_code_read_by_its_full_path_is_framed_as_data(project_dir, tmp_path):
     kept = lay(project_dir) / "code" / "files"
     kept.mkdir(parents=True)

@@ -117,15 +117,15 @@ def _as_named(name: str, real: Path) -> bool:
     return name in copies.LINKED and (real / "pyvenv.cfg").is_file()
 
 
-def _in_open_koloni(copy: copies.Copy, target: Path) -> bool:
-    """Whether a path a CLI names in its working copy leads into the project's own `.koloni/`, but
-    KOLONİ's own in it (`CLOSED`) or a secret: read there, never written - the plan its agent was
-    handed (`Copy.left_out` for KOLONİ's own read tools)."""
+def _in_open_koloni(project: Path, target: Path) -> bool:
+    """Whether a path leads into the project's own `.koloni/`, but KOLONİ's own in it (`CLOSED`) or
+    a secret: read there, never written - the plan an agent was handed - by a CLI in its working
+    copy, and by KOLONİ's read tools where there is no copy (`Copy.left_out` where there is)."""
     if far_or_device(str(target)):
         return False
     with contextlib.suppress(OSError, ValueError):
         real = target.resolve()
-        parts = real.relative_to(copy.project.resolve()).parts
+        parts = real.relative_to(project.resolve()).parts
         own = parts[:1] and parts[0].casefold() == ".koloni" and not standing_names(parts)
         return bool(own) and not is_secret(str(real))
     return False
