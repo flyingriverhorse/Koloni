@@ -123,12 +123,13 @@ answered".
 ### A secret { #a-secret }
 
 An agent that needs a key asks for it and goes on with the work that does not need it. You can give it, or say no, while the
-agent works: it is told at its next step. With nothing else left to do, it waits for you.
+agent works: it is told at its next step (an Orchestrator that waits for its agents, once that wait ends). With nothing else left
+to do, it waits for you.
 
 - A command that was already running when you gave the key does not have it. One started after does.
 - If the agent ends first, the card closes and the chat says so. Its report should say what was not done without the key.
-- When two agents need the same key, each has a card with its own reason. Giving it once answers both, a **Reject**
-  only its own.
+- When two agents need the same key, each has a card with its own reason. Giving it once answers both where they work for
+  the same answer, a **Reject** only its own.
 - If you mistyped a key, the agent can ask for it again on a new card, for instance after a command failed with it. The new
   value takes the old one's place.
 

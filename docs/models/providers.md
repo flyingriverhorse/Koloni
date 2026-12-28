@@ -180,10 +180,11 @@ sign in again, or change the plan or the command.
 
 ## Which model a chat uses
 
-The model button under the message box opens **Model for this conversation**. Pick a **Provider** and a **Model name**,
+The model's name on the line over the message box opens **Model for this conversation**. Pick a **Provider** and a **Model name**,
 then press **Use this model**. It applies from the next answer.
 
-This model runs the **Orchestrator**, which plans the work, hands it out and checks what comes back. Pick a strong one:
+This model runs the **Orchestrator**, which plans the work, hands it out and checks what comes back. Where the Orchestrator's
+role has a model of its own, that one runs it, and the window says so. Pick a strong one:
 a small model skips more of that. It can still give small jobs to cheaper models. The agents it opens run on their roles'
 models, and the window lists them: "Agents run on their roles' models: …". A role set to **As the chat** runs on the chat's
 model.

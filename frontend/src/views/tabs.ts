@@ -75,7 +75,7 @@ export function tabShown({ at }: Middle, conv: ConvState | null, phone = false) 
 export function onTab(middle: Middle, at: string, beside = middle.beside): Middle {
   if (at === CANVAS || at === SPACE || at === MAP) return { ...middle, at }
   const was = middle.tabs.find(tab => keyOf(tab) === keyOf(at))
-  return { tabs: was ? middle.tabs : [...middle.tabs, at], at: was ?? at, beside }
+  return { ...middle, tabs: was ? middle.tabs : [...middle.tabs, at], at: was ?? at, beside }
 }
 
 /** What was asked for from outside (`openFiles`): a file on its tab; the Workspace for nothing named, or a folder. */

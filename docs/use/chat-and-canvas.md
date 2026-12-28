@@ -363,18 +363,19 @@ agy agent that only reads cannot hear messages while it works: its box sends you
 
 ## Preview
 
-An agent can start a dev server that keeps running on this machine, and show its page. At most three run in a chat. They
+An agent can start a dev server that keeps running on this machine, and show its page. At most three of the Orchestrator's
+run in a chat, and three of each other agent's, until its work ends. They
 are listed under **Previews** in the Workspace, each with **Reload**, **Open in browser** and **Stop**.
 
 An agent that may run commands can read what a server printed, and the last output of one that ended. The
 Orchestrator can stop any server of its chat, one from an earlier answer too. Other agents stop only a server they
 started themselves.
 
-An Orchestrator run **Native** can do all three too: start a server, read it, stop it. KOLONİ runs that server, not the CLI.
+An agent run **Native** can do all three too: start a server, read it, stop it. KOLONİ runs that server, not the CLI.
 So its command is looked at as any command of KOLONİ's at your permission level, and it does not run in Codex's sandbox. A
 server the CLI starts with its own shell is no preview. It ends with the answer, or, started apart from the shell, runs on
 where neither KOLONİ nor **Stop** reaches it
-([Commands in the background](talk-while-agents-work.md#commands-in-the-background)). Other agents run Native start none.
+([Commands in the background](talk-while-agents-work.md#commands-in-the-background)).
 
 Secrets in that output are hidden, and text that tries to give orders shows the **Text tried to give orders** card. The
 output of a server whose line names a secret file (`node --env-file=.env server.js`) is not read again later.

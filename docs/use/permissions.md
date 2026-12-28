@@ -176,7 +176,7 @@ answer the command still runs ([which model it asks](permissions-judge.md#which-
 |---|---|
 | the answer being written | **Stop** on the answer. Agents working in the background go on |
 | one agent | its own **Stop**, in **At work in this chat** or its window |
-| everything, in every chat | **Stop everything**. Nothing starts by itself until you press **Resume**; what you send still starts. A stopped answer goes on only when you send a message. Previews left serving keep running; a long command Codex or agy had KOLONİ run is stopped |
+| everything, in every chat | **Stop everything**. Nothing starts by itself until you press **Resume**; what you send still starts. A stopped answer goes on only when you send a message. Previews of the Orchestrator's keep running; a long command Codex or agy had KOLONİ run is stopped |
 | one command | **Stop** on its row while it runs. For a CLI's own command this ends that CLI's answer |
 | an agent using your computer | **Stop** on the bar at the top of the screen, or **Ctrl+Shift+F9** |
 | a chat's Full access | choose **Full auto** in its level's menu. While an agent works with a CLI's own tools the level cannot be changed: stop the answer first |

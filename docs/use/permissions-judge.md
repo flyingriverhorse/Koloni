@@ -51,8 +51,10 @@ The judge is told to call a command risky if it could do harm you did not ask fo
 
 The judge is told to allow an edit you asked for, also when a command writes the file. Losing what else the file held
 is risky unless you asked for that too. Also fine: build output and caches a build makes again
-(`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), files the
-same agent made earlier in the answer, and what only shows or keeps work (`git clean -n`, `git stash`).
+(`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), and what only
+shows or keeps work (`git clean -n`, `git stash`). So is deleting a file an agent made on the way, such as a page to look
+at: where the line names a file that was not there before your message and is as the agent wrote it, KOLONİ tells the
+judge so. A file you asked for is not one of these.
 
 **Measured** on 28 November 2026 on 252 cases: Claude Code's **haiku** called every ordinary command fine and 99% of the
 risky ones risky, in 2.6 seconds at the median. It still let a file of yours be emptied now and then, and refused some
@@ -200,7 +202,8 @@ a newer sentence of yours that names that very thing.
 **One sentence, one push.** A second push in the same answer needs its own word, or a standing one.
 
 **A condition.** "Push it when the tests pass" is a yes: the Orchestrator runs the tests first, and nobody checks that
-apart from it. So is "if GitHub's tests fail, fix it and push each fix". A condition the agent cannot settle itself
+apart from it. So is "if GitHub's tests fail, fix it and push each fix". A condition on the merge alone ("open a pull
+request and merge it once the checks are green") does not hold back the push. A condition the agent cannot settle itself
 ("after Ayşe reviews it", "tomorrow") is a no.
 
 ### What you see { #what-you-see }

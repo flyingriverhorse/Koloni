@@ -169,7 +169,8 @@ model's reading.
   can be left out so (`secrets/README`). A secret under another name (`password.txt`, a token in `.yarnrc.yml`) goes in,
   unless it holds a value KOLONİ knows. A file left out is never deleted.
 - **What an agent itself writes under such a name is committed.** The Orchestrator is told the names before it takes the
-  work in.
+  work in. A new file git ignores stays in the copy, and so does a file KOLONİ copied in for the agent (your `.env`): work whose
+  commits hold that one is not taken in, even on your click.
 - **A file in a folder named like a secret** (`conf/.env/x.txt`) goes into a branch: its own name counts.
 - **`git clean -ffdx` in the project removes the agents' worktrees** with their uncommitted work. `git clean -fdx` removes
   KOLONİ's records of them; a worktree without its record stays until you delete it.
@@ -182,7 +183,8 @@ model's reading.
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
 A branch that holds a file named as a secret is the Orchestrator's to decide: `take_in` first tells it the names, and takes
-the work in when asked again. Your **Merge** and **Open pull request** say it too. No code keeps such work on its card.
+the work in when asked again. Your **Merge** and **Open pull request** say it too. No code keeps such work on its card, but for a
+file KOLONİ itself copied in for the agent.
 
 KOLONİ does not stop a model's own git command on the branch. `git merge koloni/coder-3f2a91` puts the file on your local
 branch, and `git log -p` or `git diff` shows it to the model unasked. You see each command in the chat; nothing reaches a
@@ -280,8 +282,8 @@ Run **Native**:
 - **Tokens you spend yourself** in one of KOLONİ's Codex threads count in KOLONİ's next answer there.
 - **Claude Code says its context window two ways** for the same model (1,000,000 and 400,000), so "context 5%" can become
   2% by that alone.
-- **[The steps of a job](../use/chat-and-canvas.md#the-steps-of-a-job)** are the Orchestrator's own list in KOLONİ, ticked by
-  the Orchestrator. Claude Code's own to-do list is not read.
+- **[The steps of a job](../use/chat-and-canvas.md#the-steps-of-a-job)** are KOLONİ's list, begun from the plan you approved or
+  by the Orchestrator, and ticked by the Orchestrator. Claude Code's own to-do list is not read.
 - **Codex as a session** once gave up after 300 seconds on a call that waited for a card. The card stays, and your answer
   reaches the agent later.
 - An agy model whose name ends in its level takes no other level. Pick the same name without it.
@@ -289,8 +291,12 @@ Run **Native**:
 ## Keeping secrets { #secrets }
 
 - **Nothing hides secret files from commands.** One that names a secret file goes to the judge; on its "fine" the content
-  reaches the model's provider. A script that opens one without naming it is not caught.
+  reaches the model's provider. A plain print of a file the agent was already allowed asks no more, the values KOLONİ knows as `***`. A script that opens one without naming it is not caught.
 - **A secret you gave can still be printed, encoded or sent** by a command.
+- **After a restart** KOLONİ no longer knows an old value that is gone from your project's file and only left in a copy the agent
+  changed: it can appear in output.
+- **Lines you quote from a `.env`** hide each value by its line. In a value of several lines, one that looks like `NAME=…` shows its
+  `NAME`: look at the quote before you send it.
 - **The commits of a deleted branch** stay in git's reflog until git prunes them, with a secret in them too.
 - **A CLI working with its own tools** cannot ask you for a secret on a card.
 - **A model server's address in an error** loses its user name and password, but a password that begins with digits may be
@@ -473,7 +479,8 @@ A program that runs as administrator is not used, nor is a locked screen.
 - The canvas is drawn from the record each time: positions you moved are not saved.
 - Desktop notifications on macOS and Linux were tried with stand-ins only.
 - The agents' browser made narrow is a narrow window on a computer, not a phone: a page that only a phone shows wrong, such as
-  one with no viewport tag, looks right there.
+  one with no viewport tag, looks right there. It takes its picture four tenths of a second after a change of width or theme: a
+  slower fade can still be in it.
 - The agents' browser starts Chrome or Edge from a Mac's Applications folders. It runs in the tests on GitHub's Macs with Chrome; Edge there is not tried.
 - macOS, Linux and the Docker image are tested less than Windows. See
   [Install](../getting-started/install.md#how-well-each-system-is-tested).

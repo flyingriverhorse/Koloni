@@ -255,7 +255,8 @@ away.
 
 When no role fits, an agent can make one just for this chat. Open **Made a role for this chat** to see its tools,
 MCP servers, skills and model. It can only use tools, servers and skills its maker still has and you have switched on.
-Its model must be open to agents. This also applies to experts.
+Its model must be open to agents. An expert may have **Ask questions**, **Learn** and **Look up** beside that, and its maker
+needs the web tools its sources call for.
 
 If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. The same happens if you
 say you want the role again, for example: *I will check price lists like this often, I want a role for it.*

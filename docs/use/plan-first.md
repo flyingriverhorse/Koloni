@@ -29,13 +29,14 @@ keeps the choice, but goes by it only once it is moved into a folder.
 
 To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-and-explain).
 
-**What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. With Spec and plan that is so once the
+**What KOLONİ holds:** with Plan first nothing can change before your click, from your message on. Only files you attach with
+**Save these to the project too** ticked are saved as you send. With Spec and plan that is so once the
 design is on its card. To ask first, and to put it there, is what the Orchestrator is told.
 
 **Open wide** on a plan or design card opens a tab beside the chat. Uncheck a step to hide it and its explanation.
 Clear an edit and both the card and the tab stay empty until you type again. You cannot approve an empty edit.
-On a phone, press **Chat** to return to the card. Approve, edit or reject there. After a later message starts,
-you can only reject the old draft or ask again. Opening the tab writes no file. Once you decide, the tab shows
+On a phone, press **Chat** to return to the card. Approve, edit or reject there. While a later message is being
+answered you cannot approve: [the plan waits](#while-the-card-waits). Opening the tab writes no file. Once you decide, the tab shows
 your decision and the text on record.
 
 ## Plan first { #plan-first }
@@ -63,6 +64,7 @@ your decision and the text on record.
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
+<a id="while-the-card-waits"></a>
 You can still write while the card waits. An answer that brings no new plan and changes nothing leaves it as it is: the card moves
 under that answer, and you approve it there. A new plan, or work done since, takes its place: the old card says "This plan was not
 decided", and what you had typed on it is in the message box. Over the monthly budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
@@ -77,7 +79,7 @@ runs as it does for any message:
 
 - KOLONİ keeps what you approved as [a document in your project](#the-document).
 - **With 2 to 30 steps left in one numbered list**, KOLONİ puts them over the message box as soon as you approve.
-  It includes your added lines. Otherwise the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
+  It includes your added lines. Otherwise, and with agy before 1.4.9, the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
 - **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
   drops stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did
   not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
@@ -109,7 +111,8 @@ where. Nothing is written before that, and nothing if you reject it.
 - A secret KOLONİ knows, or knows by its shape, is written as `***`.
 - No file is written over: a second one of the same name gets a number.
 
-It is a new file of your project: it shows in **Workspace** and in git, and you may edit, commit or delete it. It is not counted as an agent's
+It is a new file of your project: it shows in **Workspace** and in git, and you may edit, commit or delete it. Edit it once the work
+is over: a save at the very moment KOLONİ ticks a box can be lost. It is not counted as an agent's
 change. If it cannot be written, because `.koloni` is a link, say, the chat says why and the work goes on without it.
 
 ### On the canvas { #on-the-canvas }
