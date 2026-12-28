@@ -1770,7 +1770,7 @@ button.turn-name:hover {
 }
 
 .md-shots > * {
-  flex: 1 1 max(235px, calc(50% - 5px));
+  flex: 1 1 max(130px, calc(50% - 5px));
   min-width: 0;
 }
 
@@ -1790,9 +1790,10 @@ button.turn-name:hover {
 .md-shot img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9;
   max-height: 360px;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: top;
   margin-bottom: 4px;
   border: 1px solid var(--border);
   border-radius: 8px;

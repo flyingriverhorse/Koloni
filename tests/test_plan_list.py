@@ -887,3 +887,26 @@ def test_only_who_has_a_list_is_offered_the_step(make_client, wait_run, project_
         names = {t["function"]["name"]: t["function"]["parameters"]["properties"] for t in tools}
         for name in {"spawn_agent", "message_agent"} & names.keys():
             assert ("step" in names[name]) is ("update_plan" in names)
+
+
+@pytest.mark.parametrize(
+    "going, step_of", [(["inProgress", "pending"], 1), (["inProgress"] * 2, None)]
+)
+def test_an_agent_opened_for_no_step_is_on_the_one_under_way(
+    make_client, wait_run, project_dir, going, step_of
+):
+    """Seen live (28 Dec 2026): luna opened three agents in step 1 and named the step of none."""
+    steps = [row(n, status) for n, status in enumerate(going, 1)]
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": steps}, "p")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a"}, "a")),
+                text("ok"),
+            ],
+            "Coder": [text("A done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert {one["name"]: one["step"] for one in snap["agents"]} == {"Lead": None, "Coder": step_of}

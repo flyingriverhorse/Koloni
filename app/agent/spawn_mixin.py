@@ -758,7 +758,7 @@ class SpawnMixin(OpenHereMixin):
             tier=tier,
             job=job_name(args.get("job")),
         )
-        self._on_step(ctx, child, args)
+        self._on_step(ctx, child, args, opened=True)
         if asked and effort:  # (the opener's pick, and its reason, after what its record says)
             self._effort_note(
                 child,
@@ -983,7 +983,7 @@ class SpawnMixin(OpenHereMixin):
             earlier=earlier,
             effort=capped_effort(had, role),
         )
-        self._on_step(ctx, child, args)
+        self._on_step(ctx, child, args, opened=True)
         ran: list[bool] = []
         self._goes_on_branch(child, earlier.agent_id)  # (on its branch, or a new one)
         try:

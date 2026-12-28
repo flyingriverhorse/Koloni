@@ -354,10 +354,24 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         self._set_call(ctx.cid, call_id, status="succeeded", started_at=now(), ended_at=now())
         self._show_steps(ctx, steps)
 
-    def _on_step(self: "AgentRunner", ctx: Ctx, agent: Ctx, args: dict) -> None:
+    def _on_step(
+        self: "AgentRunner", ctx: Ctx, agent: Ctx, args: dict, opened: bool = False
+    ) -> None:
         """spawn_agent's and message_agent's `step`, on the agent's record: which step of its list
-        the Orchestrator says it works on - as it was said, never guessed: none said, none set."""
-        if ctx.depth == 0 and (step := plan_list.number(args.get("step"))):
+        the Orchestrator says it works on. None said for one it opens now: the one step it has in
+        progress, if there is just one - seen live, three of a step's agents stood beside the map,
+        and the step read "By the Orchestrator". It is told which (`_step_said`)."""
+        if ctx.depth:
+            return
+        step = plan_list.number(args.get("step"))
+        if step is None and opened:
+            with self._factory() as session:
+                steps, _points, _approved = self._list_so_far(
+                    session, chain_of(session, ctx.run_id)
+                )
+            going = [one.get("id") for one in steps if one["status"] == "inProgress"]
+            step = going[0] if len(going) == 1 else None
+        if step:
             self._set_agent(agent.cid, agent.agent_id, step=step)
 
     def _step_said(self: "AgentRunner", session, agent: Ctx) -> str:

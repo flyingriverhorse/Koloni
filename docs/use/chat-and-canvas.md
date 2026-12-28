@@ -116,8 +116,8 @@ switched on in Settings › When you're asked.
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight. So does the whole answer, also where the
   Orchestrator kept a sentence for later as it wrote it.
-- **Before and after.** An answer can show [screenshots](../tools/built-in.md#browser) of the page side by side, or
-  one above the other in a narrow chat. A new page needs only the finished picture. Press a picture to open it in a
+- **Before and after.** An answer can show [screenshots](../tools/built-in.md#browser) of the page side by side.
+  A new page needs only the finished picture. Press a picture to open it in a
   wide tab. If code changed in several files with nothing to see on screen, the Orchestrator is asked to explain
   each file in one sentence. Press a file path to open it.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
@@ -294,8 +294,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
 - **A box says at most three things**: the step; its agents, one line each with model and time; and what they do now, or what came of it.
-- **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it. An agent it
-  opened for no step stands beside the Orchestrator.
+- **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
+  one while that was the only step under way. An agent of no step stands beside the Orchestrator.
 - **Several ways tried in one step** ([candidates and Evolve](candidates.md)) are lines in its box: four at most, then
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
