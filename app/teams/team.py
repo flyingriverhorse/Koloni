@@ -5,6 +5,7 @@ entries, and an entry holds nothing an agent must not see (no address, no key)."
 import json
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
+from itertools import takewhile
 from math import inf
 from typing import Any
 
@@ -14,7 +15,8 @@ from app.api.usage import over_limit
 from app.config import is_local
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
-from app.llm.plan_left import plan_used
+from app.llm.limits import account, another_account
+from app.llm.plan_left import plan_known, plan_used, used_up
 from app.llm.providers import (
     CLI_NAMES,
     HTTP_KINDS,
@@ -71,6 +73,9 @@ CLOSED_TO_AGENTS = (
     '{role} can\'t open: {what} open to agents. Tick "Agents may use" on the Models page.'
 )
 PICK_AN_OPEN_ONE = " Or pick a provider open to agents from the team guide."
+# Why a model is passed over after one of the same CLI whose plan is used up (`another_account_of`).
+SAME_CLI = "{name} is another account of the same CLI"
+NOT_ELSEWHERE = f"{{role}} can't open: {{why}}, and {SAME_CLI}. Wait until it resets."
 
 
 @dataclass(frozen=True)
@@ -349,6 +354,9 @@ class Would:
     # (`over_limit`'s why), and the subscriptions past their step-down share (`plan_used`'s).
     past_limit: dict[str, str] = field(default_factory=dict)
     plan_used: dict[str, str] = field(default_factory=dict)
+    # ...and what each subscription last said of its plan (`plan_known`): used up or not is a
+    # model's own matter (Copilot's auto), so `past` is asked of each.
+    plans: dict[str, dict] = field(default_factory=dict)
     # Of the team guide, by name: the providers that looked down when last read (`looked_down`).
     down: dict[str, str] = field(default_factory=dict)
     # The tiers a pick may step down to: the role's rule (`tier_range`).
@@ -380,14 +388,22 @@ class Would:
         # (`sorted` keeps equal places as they were: the order before the user set one.)
         return sorted(found, key=lambda one: dict(one[0].places).get(one[1], inf))
 
-    def _with_room(
-        self, tried: list[tuple[Entry, str]]
-    ) -> tuple[tuple[Entry, str] | None, list[str]]:
+    def past(self, entry: Entry, model: str | None) -> str | None:
+        """Why a model is not picked for a limit: its provider's of spend, or its plan is used up
+        with no credits to go on with (`used_up`). None: it has room, as far as is known."""
+        return self.past_limit.get(entry.name) or used_up(
+            entry.name, self.plans.get(entry.name, {}), model
+        )
+
+    def with_room[Model: str | None](
+        self, tried: Iterable[tuple[Entry, Model]], gone: Iterable[Entry] = ()
+    ) -> tuple[tuple[Entry, Model] | None, list[str]]:
         """The first of the `tried` models that is not passed over, and why the others were.
         Returns (model or None, reasons). A model whose provider is held back (`cannot_pick`),
-        past its limit or looked down is passed over. If every one is passed over, the first that
-        looked down is still returned, since what was read of it may be old."""
-        passed, down, first_down = [], [], None
+        past its limit (`past`) or looked down is passed over, and so is another account of a CLI
+        passed over for its limit, here or before (`gone`). If every one is passed over, the first
+        that looked down is still returned, since what was read of it may be old."""
+        passed, down, first_down, gone = [], [], None, list(gone)
         for entry, name in tried:
             if entry.name in self.cannot_pick:
                 # Said too (else Codex passed over for a role with no commands went unsaid):
@@ -395,9 +411,14 @@ class Would:
                 why = self.cannot_pick[entry.name].split(":")[0]
                 if self.says_blocked and why not in passed:
                     passed.append(why)
-            elif entry.name in self.past_limit:
-                if self.past_limit[entry.name] not in passed:  # (once for a provider's models)
-                    passed.append(self.past_limit[entry.name])
+            elif limit := self.past(entry, name) or (
+                SAME_CLI.format(name=entry.name)
+                if any(another_account_of(entry, one) for one in gone)
+                else None
+            ):
+                gone.append(entry)
+                if limit not in passed:  # (once for a provider's models)
+                    passed.append(limit)
             elif entry.name in self.down:
                 first_down = first_down or (entry, name)
                 if self.down[entry.name] not in down:
@@ -408,36 +429,36 @@ class Would:
         # first is still tried: what was read of them may be old.
         return first_down, passed
 
-    def pick(self, tier: str) -> tuple[tuple[Entry, str] | None, str | None]:
+    def pick(
+        self, tier: str, gone: Iterable[Entry] = ()
+    ) -> tuple[tuple[Entry, str] | None, str | None]:
         """The tier's first model in the user's order whose provider is not past its limit,
         and why it is not the first: a subscription past its step-down share gives the
         model one tier lower instead, where the role's rule allows that tier and one of it
         is had. The rule is the user's and wins: "Always X" allows that tier alone, and a
-        role with a model of its own is never given a tier at all."""
-        found, passed = self._with_room(self.tried(tier, blocked_too=True))
+        role with a model of its own is never given a tier at all. `gone`: as `with_room`'s."""
+        tried = self.tried(tier, blocked_too=True)
+        found, passed = self.with_room(tried, gone)
+        before = takewhile(lambda one: one != found, tried)
+        gone = [*gone, *(one for one, name in before if self.past(one, name))]
+        at = TIERS.index(tier)
+        lower = TIERS[at - 1] if at > 0 and TIERS[at - 1] in self.steps else None
+        # (None of the tier had: one whose plan is used up is past its share too.)
+        of = next((e for e in ([found[0]] if found else gone) if e.name in self.plan_used), None)
+        if lower and of:
+            # Lower on the same plan, or on another kind - never another account
+            # of the same CLI to get past this one's share (`limits.another_account`).
+            # shortcut: one of that CLI on the user's own model server is passed over too.
+            below, others = self.with_room(self.tried(lower, blocked_too=True), [*gone, of])
+            if below:
+                said = [f"{self.plan_used[of.name]}: {lower} instead of {tier}"]
+                said += [f"{'; '.join(others)}: the next {lower} model"] if others else []
+                return below, "; ".join(said)
         if not found:
             # None of the tier had - why, where one was passed over, for `would_run` to
             # say where it runs instead. (None where no model has the tier at all.)
             return None, "; ".join(passed) or None
-        said = [f"{'; '.join(passed)}: the next {tier} model"] if passed else []
-        at = TIERS.index(tier)
-        lower = TIERS[at - 1] if at > 0 and TIERS[at - 1] in self.steps else None
-        if lower and found[0].name in self.plan_used:
-            # Lower on the same plan, or on another kind - never another account
-            # of the same CLI to get past this one's share (`limits.another_account`).
-            # shortcut: one of that CLI on the user's own model server is passed over too.
-            below, passed = self._with_room(
-                [
-                    one
-                    for one in self.tried(lower, blocked_too=True)
-                    if not another_account_of(one[0], found[0])
-                ]
-            )
-            if below:
-                said = [f"{self.plan_used[found[0].name]}: {lower} instead of {tier}"]
-                said += [f"{'; '.join(passed)}: the next {lower} model"] if passed else []
-                found = below
-        return found, "; ".join(said) or None
+        return found, f"{'; '.join(passed)}: the next {tier} model" if passed else None
 
     def first(self, tier: str) -> tuple[Entry, str] | None:
         """The tier's first model that `Would.pick` gives, or None."""
@@ -448,7 +469,8 @@ def another_account_of(one: Entry, of: Entry) -> bool:
     """Whether `one` is another provider of `of`'s CLI, which is another account of it.
     Such an account is never stepped to when `of` is past its plan's share; an API kind's
     providers are other services, so they are not this."""
-    return one.provider_id != of.provider_id and one.kind == of.kind and of.kind.endswith("_cli")
+    clis = CLI_NAMES.values()  # (an entry's kind is the name it is shown by)
+    return one.provider_id != of.provider_id and one.kind == of.kind and of.kind in clis
 
 
 def not_listed(provider: Provider, model: str | None) -> NotListed | None:
@@ -531,6 +553,24 @@ def _role_list(role: Role | None, by_entry: dict, by_id: dict) -> tuple[list, li
     return preferred, dropped
 
 
+def _not_elsewhere(
+    would: Would, role: Role | None, gone: list[Entry], by_id: dict[str, Provider]
+) -> NotListed | None:
+    """Why no agent of the role is opened where it would run with no model of its list or tier: that
+    is another account of a CLI passed over for its limit (`gone`). The Orchestrator's own answer is
+    not held: its chat's model is the user's pick. Part of `would_run`."""
+    if role is None or role.name == LEAD or would.source not in ("conversation", "default"):
+        return None
+    to = would.provider
+    for one in gone:
+        failed = by_id[one.provider_id]
+        if account(failed) != account(to) and another_account(failed, to, "rate_limited"):
+            why, name = would.past(one, None), shown_name(to.name)
+            said = NOT_ELSEWHERE.format(role=shown_name(role.name), why=why, name=name)
+            return ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else ""))
+    return None
+
+
 def would_run(
     session: Session,
     role: Role | None,
@@ -541,11 +581,12 @@ def would_run(
     """The one place that says where a role's agent runs and what may be picked for it.
     A turn's lead, `spawn_agent` and a discussion's new member act on it, and the table of who
     uses what shows it. In this order: the role's list of models (`Role.models`) in the user's
-    order, each passed over as a tier's model is - past its limit, down, not to be picked, gone
-    from the guide - and only where its opener gave the job no tier; the role's own model; the
-    first model of the tier `tier_for` gives (`tier`: the one its opener gave the job, already
-    allowed - it wins over the list, as an opener's chosen model does) among what may be picked
-    for the role; the conversation's model; the default provider. A model from a tier is not an
+    order, each passed over as a tier's model is - past its limit or its plan used up (`past`),
+    down, not to be picked, gone from the guide - and only where its opener gave the job no tier;
+    the role's own model; the first model of the tier `tier_for` gives (`tier`: the one its opener
+    gave the job, already allowed - it wins over the list, as an opener's chosen model does) among
+    what may be picked for the role; the conversation's model; the default provider. The user's own
+    choice of a model is not passed over for a used-up plan. A model from a tier is not an
     agent's pick of a model, and a tier no model could be had from decides nothing. What may be
     picked is the team guide as it is now, less what the role does not let be picked - the guide is
     the most there ever is. It also says what stands in the way now: of the role's own model
@@ -587,13 +628,14 @@ def would_run(
         would,
         past_limit=past,
         plan_used=used,
+        plans={e.name: plan_known(session, by_id[e.provider_id]) for e in whole},
         down=down,
         steps=tuple(tier_range(role)) if role else (),
         says_blocked=role is None or role.name != LEAD,
         preferred=tuple(preferred),
     )
     # The role's list first, where the opener gave no tier (the Lead's tier wins, as today).
-    first, passed = would._with_room(preferred) if preferred and tier is None else (None, [])
+    first, passed = would.with_room(preferred) if preferred and tier is None else (None, [])
     if tier is None:
         passed = [*dict.fromkeys(dropped), *passed]
     if first:
@@ -607,11 +649,14 @@ def would_run(
             moved=f"{'; '.join(passed)}: {why}" if passed else why,
         )
     wanted = tier_for(role, tier) if source != "role" else None
-    found, moved = would.pick(wanted) if wanted else (None, None)
+    gone = [one for one, name in preferred if would.past(one, name)] if tier is None else []
+    found, moved = would.pick(wanted, gone) if wanted else (None, None)
     if not found and moved:
         moved += (
             ": the conversation's model" if source == "conversation" else ": the default provider"
         )
+    if wanted and not found:
+        gone += [one for one, name in would.tried(wanted) if would.past(one, name)]
     if passed:  # (none of the role's list had: why, then where it runs instead)
         moved = f"{'; '.join(passed)}: none of the role's models" + (f"; {moved}" if moved else "")
     would = replace(would, tier=wanted, moved=moved)
@@ -624,7 +669,7 @@ def would_run(
             source="tier",
         )
     cannot = _in_the_way(role, has, would.provider)
-    refused = not_listed(would.provider, would.model_id)
+    refused = not_listed(would.provider, would.model_id) or _not_elsewhere(would, role, gone, by_id)
     if (
         refused is None
         and role is not None

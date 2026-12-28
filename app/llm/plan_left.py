@@ -1,6 +1,7 @@
 """What a subscription last said of its plan, as KOLONİ kept it (`LimitReading`): for a step down
-to a lower tier (`plan_used`), and for the Orchestrator, who gives a job to a model with what is
-left in view (`plans_left`). Read from the database alone: no CLI is asked."""
+to a lower tier (`plan_used`), for a pick to pass over a plan that is used up (`used_up`), and for
+the Orchestrator, who gives a job to a model with what is left in view (`plans_left`). Read from the
+database alone: no CLI is asked."""
 
 import json
 import re
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import LimitReading, Provider
 from app.llm.limits import (
+    CHAT,
     CLAUDE_MINUTES,
     CREDITS,
     PREMIUM,
@@ -73,9 +75,32 @@ def plan_used(session: Session, provider: Provider) -> str | None:
     narrowest = max(known, key=lambda w: w["used_percent"])
     if narrowest["used_percent"] < provider.step_down_at:
         return None
-    words = PLAN_WORDS.get(narrowest["minutes"])
-    plan = f"{provider.name}'s {words} plan" if words else f"{provider.name}'s plan"
-    return f"{plan} {narrowest['used_percent']:g}% used"
+    return f"{_plan_of(provider.name, narrowest)} {narrowest['used_percent']:g}% used"
+
+
+def _plan_of(name: str, window: dict) -> str:
+    """A plan by its window's length: "Codex's 5-hour plan"; "Codex's plan" with no word for it."""
+    return " ".join(filter(None, (f"{name}'s", PLAN_WORDS.get(window["minutes"]), "plan")))
+
+
+def plan_known(session: Session, provider: Provider) -> dict:
+    """What a subscription last said of its whole account's plan, for `used_up`: a reading of the
+    windows whose use is known now alone; {} for none.
+    shortcut: a plan key's quota used up (`Limits.why`) has no window and no reset: nothing here,
+    its refusal says it each time; hold it back too once an API says when such a quota is back."""
+    now = datetime.now(UTC)
+    reading = _reading(session, provider, now)
+    windows = [w for w in _known(reading, now) if _whole(w) or w["name"] == CHAT]
+    return {**reading, "windows": windows} if windows else {}
+
+
+def used_up(name: str, reading: dict, model: str | None) -> str | None:
+    """Why the provider `name` is passed over for `model` ("Codex's 5-hour plan is used up"), by its
+    `plan_known`; None where it has room, or credits to go on with (`plan_holds`)."""
+    if not plan_holds(reading, model):
+        return None
+    fullest = max(reading["windows"], key=lambda w: (w["used_percent"], w["minutes"] or 0))
+    return f"{_plan_of(name, fullest)} is used up"
 
 
 def _ago(past: timedelta) -> str:

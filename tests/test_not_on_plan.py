@@ -378,10 +378,10 @@ def test_the_chats_own_model_is_asked_each_time(codex, wait_run, project_dir):
 
 @pytest.fixture
 def planner(codex, tmp_path):
-    """Codex's models as the strongest, `off` of them refused as `codex exec` says it, which is what
-    writes a plan; `asked` holds the ones asked for it."""
+    """Codex's models as the strongest, `off` of them refused as `codex exec` says it (or as `said`),
+    which is what writes a plan; `asked` holds the ones asked for it."""
 
-    def make(off):
+    def make(off, said="The '{}' model is not supported when using Codex with a ChatGPT account."):
         client, codex_id, _ = codex([text("The chat's own plan.")])
         asked, providers = [], client.app.state.providers
         build = providers.client
@@ -391,7 +391,7 @@ def planner(codex, tmp_path):
             if provider.name not in ("Codex", "Paid") or type(built).__name__ == "Refused":
                 return built
             asked.append(model)
-            why = f"The '{model}' model is not supported when using Codex with a ChatGPT account."
+            why = said.format(model)
             told = (
                 {"mode": "reported_error", "message": why, "warns": "agents.enabled is old.\n"}
                 if model in off

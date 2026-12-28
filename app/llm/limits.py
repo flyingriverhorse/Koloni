@@ -856,13 +856,16 @@ def at_limit(reading: dict, model: str | None = None) -> bool:
 
 def plan_holds(reading: dict, model: str | None = None) -> bool:
     """Whether a reading holds work back now: its limit reached (`at_limit`) and no credits to run
-    on - Codex's `has_credits` or `unlimited` say so: the work the user types runs on them too
-    (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits: theirs hold.
+    on - Codex's `has_credits` (its balance not 0) or `unlimited` say so: the work the user types
+    runs on them too (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits:
+    theirs hold.
     shortcut: Codex's credits are as old as its last reading (a run's own word, Read now): credits
     gone since start the work once, which fails in sight; age them once a Codex run with its credits
     gone is measured."""
     credits = reading.get("credits") or {}
-    on_credits = credits.get("has_credits") is True or credits.get("unlimited") is True
+    none_left = re.fullmatch(r"0*(\.0*)?", credits.get("balance") or "not said")
+    has = credits.get("has_credits") is True and not none_left
+    on_credits = has or credits.get("unlimited") is True
     return at_limit(reading, model) and not on_credits
 
 

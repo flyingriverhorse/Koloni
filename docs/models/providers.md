@@ -199,8 +199,9 @@ An agent's model is the first of these that can be used:
 5. the chat's model;
 6. the default provider.
 
-A model that is switched off, down, past its limit or not open to agents is passed over. You set roles and their models
-on the [Agents page](../agents/roles.md).
+A model that is switched off, down, past its limit or not open to agents is passed over. So is one on a plan that was
+[used up](limits.md#a-plan-that-is-used-up) when KOLONİ last read it. You set roles and their models on the
+[Agents page](../agents/roles.md).
 
 [![Model and tier choice: the order a model is tried in, the tier lists, limits and paid moves](../diagrams/models.svg)](../diagrams/models.svg)
 
@@ -218,7 +219,8 @@ frame reads it again, without calling a model; only a Claude Code that does not 
     [judge of your words before a push](../use/permissions.md#two-keys-for-a-push), the providers it names to an agent
     whose model failed, and an answer that an agent's report wakes
     ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)). The jar says how many
-    credits are left, or "on credits: unlimited". With no credits, the plan's limit holds these back.
+    credits are left, or "on credits: unlimited". With no credits, the plan's limit holds these back, and
+    [KOLONİ's own picks go to another model](limits.md#a-plan-that-is-used-up).
 
 ## A model server on this machine: the Server tab
 
