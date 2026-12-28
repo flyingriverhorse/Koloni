@@ -31,7 +31,7 @@ from app.agent import branch_rows, card_closed, on_top, waiting
 from app.agent.bring_mixin import HELD_BROUGHT, brought_back
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
-from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
+from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, waiting_branch
 from app.agent.take_in_texts import (
     AT_WORK,
     BRANCH_THEIRS,
@@ -850,8 +850,7 @@ class TakeInMixin(TakeInWaysMixin):
                 )
             ).all()
             for merge in kept:
-                where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
-                record = waiting_branch(merge, where)
+                record = waiting_branch(merge)
                 if record is None or merge.id in self._deciding:
                     continue
                 run = session.get_one(Run, merge.run_id)
@@ -871,8 +870,8 @@ class TakeInMixin(TakeInWaysMixin):
                 card = merge.branch or {}
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
                 merge.check, merge.decided_at = None, now()
-                if copy.brought:
-                    where = {**where, "brought": list(copy.brought)}
+                where: dict[str, Any] = session.get_one(Agent, earlier).copy or {}
+                where |= {"brought": [*copy.brought]} if copy.brought else {}
                 # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
                 # its card's, else its agent's record of them)
                 copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
@@ -1297,36 +1296,6 @@ async def _landed[T](result: T) -> T:
     if await _stopped_here():
         raise asyncio.CancelledError
     return result
-
-
-def waiting_branch(merge: Merge, where: dict | None = None) -> dict | None:
-    """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
-    copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose
-    record is not of KOLONİ's own shape: no branch of `git.BRANCH_PREFIX`'s, no start."""
-    state, start = merge.branch or {}, (merge.branch or {}).get("start")
-    name, snapshot = state.get("name"), state.get("snapshot")
-    if (
-        not (merge.taken or {}).get("waits")
-        or not isinstance(name, str)
-        or not name.startswith(git.BRANCH_PREFIX)
-        or not isinstance(start, list)
-        or len(start) != 2
-        or not all(isinstance(one, str) for one in start)
-    ):
-        return None
-    # Older cards kept the paths only on the agent, whose next copy can replace that record.
-    earlier = where if where and where.get("tree") == merge.kept_in else {}
-    return {
-        "branch": name,
-        "start": (start[0], start[1]),
-        "tip": state.get("tip"),
-        "snapshot": snapshot if isinstance(snapshot, str) else None,
-        "card": True,  # (its Discard deletes the branch only at the tip its card shows)
-        "brought": state.get("brought", earlier.get("brought")),
-        "brought_sha": state.get("brought_sha"),
-        # (...or, moved since and its files not read again, at the tip its card said it moved to)
-        "shown": state.get("moved_shown") or state.get("tip"),
-    }
 
 
 def _pr_held(

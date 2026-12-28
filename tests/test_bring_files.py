@@ -250,8 +250,6 @@ def test_a_kept_copy_knows_after_a_restart_what_was_brought(
     assert VALUE in bring_mixin.known()
     waiting = _as_branch(copies.Copy(shop, root, {}, {}, {}), waiting_branch(merge))
     assert waiting.is_brought(".env") and waiting.state(".env") is None
-    merge.branch = {k: v for k, v in merge.branch.items() if not k.startswith("brought")}
-    assert waiting_branch(merge, _record)["brought"] == [".env"]
 
 
 def test_going_on_in_the_waiting_branch_keeps_its_file_out_of_the_record(

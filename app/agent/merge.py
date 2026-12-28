@@ -601,6 +601,34 @@ def _kept_as(session, agent_id: str, held: Path) -> tuple[Path | None, list[str]
     return None, recorded, part
 
 
+def waiting_branch(merge: Merge) -> dict | None:
+    """A waiting branch's record on its card (`_kept_for_lead`), as `_kept_branch` gives a kept
+    copy's - {"branch", "start", "snapshot", "tip"}. None for any other card, and for one whose
+    record is not of KOLONİ's own shape: no branch of `git.BRANCH_PREFIX`'s, no start."""
+    state, start = merge.branch or {}, (merge.branch or {}).get("start")
+    name, snapshot = state.get("name"), state.get("snapshot")
+    if (
+        not (merge.taken or {}).get("waits")
+        or not isinstance(name, str)
+        or not name.startswith(git.BRANCH_PREFIX)
+        or not isinstance(start, list)
+        or len(start) != 2
+        or not all(isinstance(one, str) for one in start)
+    ):
+        return None
+    return {
+        "branch": name,
+        "start": (start[0], start[1]),
+        "tip": state.get("tip"),
+        "snapshot": snapshot if isinstance(snapshot, str) else None,
+        "card": True,  # (its Discard deletes the branch only at the tip its card shows)
+        "brought": state.get("brought"),
+        "brought_sha": state.get("brought_sha"),
+        # (...or, moved since and its files not read again, at the tip its card said it moved to)
+        "shown": state.get("moved_shown") or state.get("tip"),
+    }
+
+
 def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
     """The branch a kept copy in the folder `held` is a worktree of, as its agent's record
     says - {"branch", "start", "snapshot", "tip"} - only where that record names this copy's tree

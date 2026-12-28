@@ -2156,7 +2156,7 @@ class AgentRunner(
             unattended = run.unattended
             files = {one["path"]: dict(one) for one in merge.files}
             tree, recorded, part = _kept_as(session, agent.id, copies.place(runtime, name))
-            waits = waiting_branch(merge, agent.copy)
+            waits = waiting_branch(merge)
             on_branch = waits or _kept_branch(session, agent.id, copies.place(runtime, name))
         # What Take in was asked for: the folder goes only when all of that was taken.
         asked = [path for path, one in files.items() if one["state"] in OPEN]
