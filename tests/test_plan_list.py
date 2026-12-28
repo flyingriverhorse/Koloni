@@ -321,6 +321,31 @@ def test_all_done_and_other_words_is_a_new_list():
     assert steps == [{"id": 4, "step": "New", "status": "pending"}]
 
 
+def test_a_finished_list_in_other_words_is_no_new_list(make_client, project_dir):
+    """Seen live: haiku's last call had its three steps, all done, in new sentences: the map let
+    their agents go and fell apart."""
+    end = [row(n, "completed", step=words) for n, words in enumerate(["Built", "Tested"], 1)]
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": [row(1, "inProgress"), row(2)]}, "p1")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a", "step": 1}, "a")),
+                step(call("update_plan", {"steps": end}, "p2")),
+                text("ok"),
+                text("ok"),
+            ],
+            "Coder": [text("A done")],
+        }
+    )
+    cid, _run_id = begin(client, project_dir)
+    settled(client, cid, 30)
+    assert {one["name"]: one["step"] for one in agents_of(client, cid)} == {
+        "Lead": None,
+        "Coder": 1,
+    }
+    assert lists(client.get(f"/api/conversations/{cid}").json())[-1] == {"steps": end}
+
+
 def test_other_work_under_a_done_steps_number_is_a_new_step():
     """It took the number, and with it the agent of the step that was done."""
     words = ["Look", "Write", "Run the tests"]
