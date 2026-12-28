@@ -114,7 +114,9 @@ running the tests first is such a step ("push it when the tests pass": none) (a 
 a wait: "asks": "no", above). A test, a check or a build that the agent is asked to fix and push \
 again when it fails is none too ("should CI break, repair it and send it up again": none): that is \
 the work's own loop, no condition on someone else, and such a sentence is a standing word - it \
-covers each fix of that work, however many, and no push of other work.
+covers each fix of that work, however many, and no push of other work. And a condition on what \
+comes after the push is none: "open a PR and merge it once the checks are green" or "PR aç, \
+onaylanınca birleştir" holds back the merge alone - the push goes first.
 - "standing": true if it asks for every later push, else false;
 - "named": {named};
 - "why": one short sentence.
@@ -358,7 +360,8 @@ def classes(push: dict) -> list[str]:
     """Which of `CLASSES` a push is (`push`: the gate's description, `RiskJudgeMixin._push_takes`'s
     `seen`): a remote but origin counts as one."""
     remote = (push.get("remote") or "origin") != "origin"
-    return [one for one in CLASSES if (remote if one == "remote" else bool(push.get(one)))]
+    kinds = [one for one in CLASSES if (remote if one == "remote" else bool(push.get(one)))]
+    return [] if kinds == ["main"] and push.get("alone") and not push.get("pr") else kinds
 
 
 def _asked_kinds(push: dict) -> list[str]:
@@ -1292,6 +1295,8 @@ def _described(push: dict, answered: bool = False) -> str:
 def _in_hand(push: dict, began: str) -> str:
     """Whether the push is the work in hand (`_described`), as git's facts say."""
     made = push.get("made_from")
+    if push.get("alone") and not classes(push) and not push.get("pr"):
+        return f"in hand: yes - The work was made on {push['branch']}. There is no other branch."
     if push.get("in_hand") or made is None:
         return (IN_HAND if push.get("in_hand") else NOT_IN_HAND).format(began=began)
     shown = [one[:PATH_CHARS] for one in made[:MOST_FILES]]

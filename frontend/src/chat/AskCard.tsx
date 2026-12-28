@@ -1,17 +1,32 @@
 import { CaretDown, CaretRight, Check, Question as QuestionIcon } from '@phosphor-icons/react'
-import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { GoesOn, QuestionCard } from '../agents/QuestionCard'
 import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
+import { useCurrent } from '../ready/useCurrent'
 import type { ConvState } from '../state/applyEvent'
 import type { ChatTab } from '../state/store'
 import { cardKey, carry, keepOver, useCardDraft } from './cardDrafts'
-import { ASK_CARD_ID, firstLine, isLeadAsk, leadQuestions } from './chatLine'
+import { ASK_CARD_ID, firstLine, heldCards, isLeadAsk } from './chatLine'
+import { argsOf } from './toolSummary'
+import type { Waiting } from './waiting'
 
 interface Props {
+  cards?: Waiting[]
+  children?: (row: Waiting) => ReactNode
   conv: ConvState | null
   /** The chat is open: closed, its line says what the Orchestrator asks (the card is hidden, not gone). */
   open: boolean
@@ -22,107 +37,125 @@ interface Props {
 /** Your own answer's choice: the row after the options. */
 const OWN = '\u0000own'
 
-/**
- * The Orchestrator's question, just over the message box (0.1.5, as VS Code has it): who asks and in which turn, its
- * options numbered, your own answer as the last row, and Submit. Keys 1-9 pick an option, Enter sends; ‹ 1/2 › while it
- * asks two; ⌄ folds it to its head. There is no ✕: it is answered, here or by plain words sent now. Answered, the
- * focus goes back to the message box.
- */
-export function AskCard({ conv, open, tab, onAnswer }: Props) {
-  // The question shown, by its id: another answered or come, it stays on the one shown. (None chosen: the first.)
-  const [shown, setShown] = useState<string | null>(null)
-  // Folded in a chat, by its id: another chat's card is open.
-  const [folds, setFolds] = useState<Record<string, boolean>>({})
-  // Each question's choice, by its id: going between two keeps it. (Your own words are kept as the message box's are.)
-  const [choices, setChoices] = useState<Record<string, string>>({})
-  const asks = conv ? leadQuestions(conv) : []
-  const chat = conv?.conversation.id ?? ''
-  const unfold = useCallback(() => setFolds(was => ({ ...was, [chat]: false })), [chat])
-  const focus = useAskedFor(asks, setShown, unfold)
+const ASKED = 'koloni-ask-question'
+
+function title(row: Waiting) {
+  switch (row.what) {
+    case 'question':
+      return firstLine(row.item.question)
+    case 'plan':
+      return row.item.plan?.design ? 'Approve this design?' : 'Approve this plan?'
+    case 'secret': {
+      const name = argsOf(row.item.arguments)?.name
+      return typeof name === 'string' ? `Give a secret (${name})?` : 'Give a secret to its commands?'
+    }
+    case 'merge':
+      return row.item.branch ? `Merge ${row.item.branch.name}?` : 'Take in this work?'
+  }
+}
+
+/** Keep the same card selected while messages arrive. Only a press in the conversation moves focus. */
+function useHeldCard(cards: Waiting[], chat?: string) {
+  const { key, keys, pick, picks } = useCurrent(cards)
+  const [foldedAt, fold] = useState<{ chat?: string; keys: string[] } | null>(null)
+  const folded = !!foldedAt && foldedAt.chat === chat && keys.length > 0 && keys.every(id => foldedAt.keys.includes(id))
+  if (foldedAt && !folded) fold(null)
+  const box = useRef<HTMLDivElement>(null)
+  const wanted = useRef<string | null>(null)
+  const go = useEffectEvent((event: Event) => {
+    const id = (event as CustomEvent<string>).detail
+    if (!keys.includes(id)) return
+    wanted.current = id
+    pick(id)
+    fold(null)
+  })
+  useEffect(() => {
+    document.addEventListener(ASKED, go)
+    return () => document.removeEventListener(ASKED, go)
+  }, [])
+  useLayoutEffect(() => {
+    if (!wanted.current || key !== wanted.current) return
+    wanted.current = null
+    const here = box.current?.querySelector<HTMLElement>('.ask-page:not([hidden])')
+    const field = here?.querySelector<HTMLElement>('input[type=radio], input[type=password], textarea')
+    const target = field ?? here
+    target?.focus()
+  }, [picks, key])
+  return {
+    current: cards.find(row => row.key === key),
+    keys,
+    pick,
+    box,
+    folded,
+    toggle: () => fold(folded ? null : { chat, keys }),
+  }
+}
+
+export function AskCard({ conv, cards = heldCards(conv), open, tab, children, onAnswer }: Props) {
+  const { current, keys, pick, box, folded, toggle } = useHeldCard(cards, conv?.conversation.id)
   useOverKept(conv)
-  if (!conv || asks.length === 0) return null
-  const question = asks.find(q => q.id === shown) ?? asks[0]
-  const folded = folds[conv.conversation.id] ?? false
-  const head = (
-    <div className="ask-head">
-      <AskedBy conv={conv} question={question} />
-      <Pager asks={asks} question={question} onGo={setShown} />
-      <button
-        type="button"
-        className="icon-btn ask-fold"
-        aria-label="Fold the question"
-        aria-expanded={!folded}
-        onClick={() => setFolds(was => ({ ...was, [conv.conversation.id]: !folded }))}
-      >
-        {folded ? <CaretRight size={13} /> : <CaretDown size={13} />}
-      </button>
-    </div>
-  )
-  // (Closed, or on Talk or Notes, hidden, not gone: an answer half written in it stays. Its form is the question's own:
-  // what one refused is not said on another.)
+  if (!conv || !current) return null
+  const question = current.what === 'question' ? current.item : null
   return (
     <div
       id={ASK_CARD_ID}
-      role="form"
-      aria-label="Orchestrator asks"
+      ref={box}
+      role={question ? 'form' : 'group'}
+      aria-label={question ? 'Orchestrator asks' : 'Waiting for you'}
       className="ask-card"
       hidden={!open || tab !== 'Chat'}
     >
-      {head}
-      {!folded && (
-        <AskForm
-          key={question.id}
-          question={question}
-          focus={focus}
-          box={cardKey(chat, question.id)}
-          chosen={choices[question.id]}
-          onChoose={choice => setChoices(was => ({ ...was, [question.id]: choice }))}
-          onAnswer={answer => onAnswer(question.id, answer)}
-        />
-      )}
+      <div className="ask-head">
+        {question && !folded ? (
+          <AskedBy conv={conv} question={question} />
+        ) : (
+          <span className="ask-who">{folded ? title(current) : 'Waiting for you'}</span>
+        )}
+        <Pager keys={keys} index={keys.indexOf(current.key)} onGo={pick} />
+        <button
+          type="button"
+          className="icon-btn ask-fold"
+          aria-label={folded ? 'Show the card' : 'Fold the card'}
+          aria-expanded={!folded}
+          onClick={toggle}
+        >
+          {folded ? <CaretRight size={13} /> : <CaretDown size={13} />}
+        </button>
+      </div>
+      {/* A secret stays in its own input, never in the store. */}
+      {cards.map(row => (
+        <div key={row.key} className="ask-page" tabIndex={-1} hidden={folded || row !== current}>
+          {row.what === 'question' ? (
+            <AskForm
+              question={row.item}
+              box={cardKey(conv.conversation.id, row.key)}
+              onAnswer={answer => onAnswer(row.key, answer)}
+            />
+          ) : (
+            children?.(row)
+          )}
+        </div>
+      ))}
     </div>
   )
 }
 
-/** ‹ 1/2 › while it asks two or more: round, never off, so a button the focus is on stays where it is. */
-function Pager({ asks, question, onGo }: { asks: Question[]; question: Question; onGo: (id: string) => void }) {
-  if (asks.length < 2) return null
-  const index = asks.indexOf(question)
-  const go = (by: number) => onGo(asks[(index + by + asks.length) % asks.length].id)
+function Pager({ keys, index, onGo }: { keys: string[]; index: number; onGo: (key: string) => void }) {
+  if (keys.length < 2) return null
+  const go = (by: number) => onGo(keys[(index + by + keys.length) % keys.length])
   return (
     <span className="ask-pager">
-      <button type="button" className="icon-btn" aria-label="Previous question" onClick={() => go(-1)}>
+      <button type="button" className="icon-btn" aria-label="Previous card" onClick={() => go(-1)}>
         ‹
       </button>
-      <span className="mono">
-        {index + 1}/{asks.length}
+      <span className="mono" aria-live="polite">
+        {index + 1} of {keys.length}
       </span>
-      <button type="button" className="icon-btn" aria-label="Next question" onClick={() => go(1)}>
+      <button type="button" className="icon-btn" aria-label="Next card" onClick={() => go(1)}>
         ›
       </button>
     </span>
   )
-}
-
-/** A question's line in its turn asks for its question (`ASKED`): the card goes to it, open, and its first option takes the focus. */
-const ASKED = 'koloni-ask-question'
-
-/** Follows a line's ask; true while the shown question's first option is to take the focus once drawn. */
-function useAskedFor(asks: Question[], show: (id: string) => void, unfold: () => void) {
-  const [wanted, setWanted] = useState<string | null>(null)
-  const ids = asks.map(q => q.id).join(' ')
-  useEffect(() => {
-    const onAsk = (event: Event) => {
-      const id = (event as CustomEvent<string>).detail
-      if (!ids.split(' ').includes(id)) return
-      show(id)
-      unfold()
-      setWanted(id)
-    }
-    document.addEventListener(ASKED, onAsk)
-    return () => document.removeEventListener(ASKED, onAsk)
-  }, [ids, show, unfold])
-  return { wanted, done: () => setWanted(null) }
 }
 
 /**
@@ -154,7 +187,6 @@ export function PanelQuestion({
   question: Question
   onAnswer: Props['onAnswer']
 }) {
-  const [chosen, choose] = useState<string>()
   const answer = (words: string) => onAnswer(question.id, words)
   if (!isLeadAsk(conv, question)) return <QuestionCard question={question} onAnswer={answer} />
   return (
@@ -162,13 +194,7 @@ export function PanelQuestion({
       <div className="ask-head">
         <AskedBy conv={conv} question={question} />
       </div>
-      <AskForm
-        question={question}
-        box={cardKey(conv.conversation.id, question.id)}
-        chosen={chosen}
-        onChoose={choose}
-        onAnswer={answer}
-      />
+      <AskForm question={question} box={cardKey(conv.conversation.id, question.id)} onAnswer={answer} />
     </div>
   )
 }
@@ -176,24 +202,14 @@ export function PanelQuestion({
 /** The card's form: the question, its options and your own answer, and Submit. */
 function AskForm(p: {
   question: Question
-  focus?: { wanted: string | null; done: () => void }
   /** Where your own words for it are kept. */
   box: string
-  chosen: string | undefined
-  onChoose: (choice: string) => void
   onAnswer: (answer: string) => Promise<void>
 }) {
   const { question, onAnswer } = p
-  const first = useRef<HTMLInputElement>(null)
-  const { wanted, done } = p.focus ?? {}
-  useEffect(() => {
-    if (wanted !== question.id) return
-    first.current?.focus()
-    done?.()
-  }, [wanted, question.id, done])
+  const [chosen, setChoice] = useState<string>()
   const { value: own, on } = useCardDraft(p.box)
-  const choice = p.chosen ?? (own ? OWN : null)
-  const setChoice = p.onChoose
+  const choice = chosen ?? (own ? OWN : null)
   const name = useId()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -207,8 +223,10 @@ function AskForm(p: {
     setBusy(true)
     setError(null)
     try {
+      const focused = document.activeElement
       await carry(choice === OWN ? [p.box] : [], () => onAnswer(answer))
-      document.querySelector<HTMLElement>('.composer-input')?.focus()
+      if (document.activeElement === focused || document.activeElement === document.body)
+        document.querySelector<HTMLElement>('.composer-input')?.focus()
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -247,7 +265,6 @@ function AskForm(p: {
             <label key={option} className="ask-option">
               <input
                 type="radio"
-                ref={i === 0 ? first : undefined}
                 name={name}
                 checked={choice === option}
                 disabled={busy}
@@ -263,7 +280,6 @@ function AskForm(p: {
           <div className="ask-option ask-own">
             <input
               type="radio"
-              ref={question.options.length === 0 ? first : undefined}
               name={name}
               aria-label="Answer in your own words"
               checked={choice === OWN}
@@ -306,15 +322,23 @@ function AskForm(p: {
 
 /** In its turn, the Orchestrator's open question as one line: a click goes to its question on the card over the message box. */
 export function AskLine({ question, who }: { question: Question; who: string }) {
+  return <CardLine id={question.id} words={`${who} asks: ${firstLine(question.question)}`} />
+}
+
+export function HeldLine({ row }: { row: Waiting }) {
+  return <CardLine id={row.key} words={title(row)} />
+}
+
+function CardLine({ id, words }: { id: string; words: string }) {
   return (
     <button
       type="button"
       className="ask-line"
-      onClick={() => document.dispatchEvent(new CustomEvent(ASKED, { detail: question.id }))}
+      onClick={() => document.dispatchEvent(new CustomEvent(ASKED, { detail: id }))}
     >
       <QuestionIcon size={13} aria-hidden />
       <span className="ask-line-words">
-        {who} asks: {firstLine(question.question)} · <span className="ask-line-waits">waits for you</span>
+        {words} · <span className="ask-line-waits">waits for you</span>
       </span>
     </button>
   )

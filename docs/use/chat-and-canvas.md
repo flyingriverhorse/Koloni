@@ -123,8 +123,9 @@ switched on in Settings › When you're asked.
   another company check the files and facts for mistakes and omissions. You can edit the request before you send it.
 - **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:
   3 answers in 12m 04s". Its **details** have a second column for the whole ([usage](../money/usage.md#a-whole-request)).
-- **The Orchestrator's question** waits just above the message box: numbered options, your own answer and **Submit**. Keys
-  1-9 pick an option. Words you send with **Send now**
+- **[Cards only you can answer](ready.md#cards-above-the-message-box)** stay above the message box until you decide.
+  A question with a countdown stays in the conversation. Pick an option with keys 1–9 or type your answer and press **Submit**.
+  Words you send with **Send now**
   [answer it too](talk-while-agents-work.md#a-question-waits-for-you).
 - **A finished agent's work** waits on its card, with the files it changed and each one's diff. **Merge** brings the
   branch into yours as one commit; **Discard** deletes the branch. If the Orchestrator took the work in itself, the card

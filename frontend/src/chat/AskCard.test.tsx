@@ -42,9 +42,9 @@ test('the Orchestrator’s question waits over the message box: who asks and in 
   expect(onAnswer).toHaveBeenCalledWith('q', 'hello')
 })
 
-test('the chat’s card says too when the Orchestrator goes on by itself', () => {
+test('a timed question does not wait above the message box', () => {
   draw(asking(question('q', 'r', { goes_on_at: new Date(Date.now() + 5 * 60_000).toISOString() })))
-  expect(within(card()).getByText('It goes on by itself in 5 min')).toBeInTheDocument()
+  expect(screen.queryByRole('form')).toBeNull()
 })
 
 test('keys 1-9 pick an option and Enter sends it; in your own answer digits are text', async () => {
@@ -56,22 +56,21 @@ test('keys 1-9 pick an option and Enter sends it; in your own answer digits are 
   expect(onAnswer).toHaveBeenLastCalledWith('q', 'good 2')
 })
 
-test('two questions: ‹ 1/2 › goes between them; no ✕; ⌄ folds it to its head', async () => {
+test('you can page between two questions and fold the card', async () => {
   draw(
     asking(question('q', 'r', { question: 'First?' }), question('q2', 'r', { question: 'Second?', tool_call_id: '2' })),
   )
-  expect(within(card()).getByText('1/2')).toBeInTheDocument()
+  expect(within(card()).getByText('1 of 2')).toBeInTheDocument()
   expect(within(card()).getByText('First?')).toBeInTheDocument()
-  await userEvent.click(within(card()).getByRole('button', { name: 'Next question' }))
-  expect(within(card()).getByText('2/2')).toBeInTheDocument()
+  await userEvent.click(within(card()).getByRole('button', { name: 'Next card' }))
+  expect(within(card()).getByText('2 of 2')).toBeInTheDocument()
   expect(within(card()).getByText('Second?')).toBeInTheDocument()
   expect(within(card()).queryByRole('button', { name: /close|skip|dismiss/i })).toBeNull()
-  const fold = within(card()).getByRole('button', { name: 'Fold the question' })
+  const fold = within(card()).getByRole('button', { name: 'Fold the card' })
   expect(fold).toHaveAttribute('aria-expanded', 'true')
   await userEvent.click(fold)
   expect(fold).toHaveAttribute('aria-expanded', 'false')
   expect(within(card()).queryByRole('radiogroup')).toBeNull()
-  // (One question alone has no pager.)
 })
 
 test('answered, the focus goes back to the message box; an answer refused says why, and the card stays', async () => {
@@ -111,12 +110,12 @@ test('Enter on the card’s own buttons does what they do, not Submit: ›, ⌄'
     ),
   )
   await userEvent.click(radio(/^a$/))
-  const next = within(card()).getByRole('button', { name: 'Next question' })
+  const next = within(card()).getByRole('button', { name: 'Next card' })
   next.focus()
   await userEvent.keyboard('{Enter}')
   expect(onAnswer).not.toHaveBeenCalled()
-  expect(within(card()).getByText('2/2')).toBeInTheDocument()
-  const fold = within(card()).getByRole('button', { name: 'Fold the question' })
+  expect(within(card()).getByText('2 of 2')).toBeInTheDocument()
+  const fold = within(card()).getByRole('button', { name: 'Fold the card' })
   fold.focus()
   await userEvent.keyboard('{Enter}')
   expect(fold).toHaveAttribute('aria-expanded', 'false')
@@ -131,13 +130,13 @@ test('going between two questions keeps the focus on the pager and each question
     ),
   )
   await userEvent.click(radio(/^b$/))
-  const next = within(card()).getByRole('button', { name: 'Next question' })
+  const next = within(card()).getByRole('button', { name: 'Next card' })
   await userEvent.click(next)
   expect(within(card()).getByText('Second?')).toBeInTheDocument()
-  expect(within(card()).getByRole('button', { name: 'Previous question' })).toBeInTheDocument()
-  // (› is off on the last: the focus stays on the pager, not on the page.)
+  expect(within(card()).getByRole('button', { name: 'Previous card' })).toBeInTheDocument()
+  // The pager keeps focus when the question changes.
   expect(card()).toContainElement(document.activeElement as HTMLElement)
-  await userEvent.click(within(card()).getByRole('button', { name: 'Previous question' }))
+  await userEvent.click(within(card()).getByRole('button', { name: 'Previous card' }))
   expect(card()).toContainElement(document.activeElement as HTMLElement)
   expect(radio(/^b$/)).toBeChecked()
 })
@@ -155,7 +154,7 @@ test('a question’s line in its turn pages the card to that question and puts t
       <AskCard conv={asking(first, second)} open tab="Chat" onAnswer={vi.fn(async () => {})} />
     </>,
   )
-  expect(within(card()).getByText('1/2')).toBeInTheDocument()
+  expect(within(card()).getByText('1 of 2')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Orchestrator asks: Second? · waits for you' }))
   expect(within(card()).getByText('Second?')).toBeInTheDocument()
   expect(radio(/^c$/)).toHaveFocus()
@@ -166,7 +165,7 @@ test('the card follows its question by id: another one answered, it stays on the
   const third = question('q3', 'r', { question: 'Third?', tool_call_id: '3', options: ['e'] })
   const onAnswer = vi.fn(async () => {})
   const { rerender } = render(<AskCard conv={asking(first, second, third)} open tab="Chat" onAnswer={onAnswer} />)
-  await userEvent.click(within(card()).getByRole('button', { name: 'Next question' }))
+  await userEvent.click(within(card()).getByRole('button', { name: 'Next card' }))
   expect(within(card()).getByText('Second?')).toBeInTheDocument()
   rerender(
     <AskCard
@@ -181,15 +180,34 @@ test('the card follows its question by id: another one answered, it stays on the
   await userEvent.click(radio(/^c$/))
   await userEvent.click(within(card()).getByRole('button', { name: 'Submit' }))
   expect(await within(card()).findByRole('alert')).toHaveTextContent('the question is over')
-  await userEvent.click(within(card()).getByRole('button', { name: 'Next question' }))
+  await userEvent.click(within(card()).getByRole('button', { name: 'Next card' }))
   expect(within(card()).getByText('Third?')).toBeInTheDocument()
   expect(within(card()).queryByRole('alert')).toBeNull()
+})
+
+test('a new question opens the folded card and keeps your words and focus', async () => {
+  resetStoreForTests()
+  const [first, second] = two()
+  const { rerender, onAnswer } = draw(asking(first))
+  await userEvent.type(within(card()).getByLabelText('Your answer'), 'My draft')
+  await userEvent.click(within(card()).getByRole('button', { name: 'Fold the card' }))
+  const message = screen.getByLabelText('Message')
+  await userEvent.type(message, 'Another thought')
+  rerender(
+    <>
+      <AskCard conv={asking(first, second)} open tab="Chat" onAnswer={onAnswer} />
+      <textarea className="composer-input" aria-label="Message" />
+    </>,
+  )
+  expect(within(card()).getByRole('textbox', { name: 'Your answer' })).toHaveValue('My draft')
+  expect(message).toHaveFocus()
+  resetStoreForTests()
 })
 
 test('folded in one chat, the card is open in another', async () => {
   const conv = asking()
   const { rerender } = render(<AskCard conv={conv} open tab="Chat" onAnswer={vi.fn(async () => {})} />)
-  await userEvent.click(within(card()).getByRole('button', { name: 'Fold the question' }))
+  await userEvent.click(within(card()).getByRole('button', { name: 'Fold the card' }))
   expect(within(card()).queryByRole('radiogroup')).toBeNull()
   rerender(
     <AskCard

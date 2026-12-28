@@ -23,6 +23,7 @@ import { Cell } from '../shell/Cell'
 import { type ConvState, fromSnapshot } from '../state/applyEvent'
 import { scopeOf, useApp } from '../state/store'
 import { asks, stopOf } from './AtWork'
+import { useCurrent } from './useCurrent'
 import { CELL } from './cells'
 import { Report } from './Report'
 import { type ReadyItem, WORK_HEAD, inScope, kindWord, readyId } from './ready'
@@ -136,29 +137,6 @@ function Sign({ of: Of, small }: { of: Icon; small?: boolean }) {
       <Of size={small ? 13 : 26} />
     </span>
   )
-}
-
-/**
- * Which card is shown: the one picked or, answered or gone, the one after it. One that arrives never takes its place.
- * `picks`: how often the user chose.
- */
-function useCurrent(items: ReadyItem[], asked?: string | null) {
-  const keys = items.map(item => item.key)
-  const [at, setAt] = useState<{ key: string | null; order: string[]; picks: number }>({
-    key: null,
-    order: [],
-    picks: 0,
-  })
-  const wanted = keys.find(key => readyId(key) === asked)
-  let next = at
-  if (wanted && wanted !== at.key) next = { key: wanted, order: keys, picks: at.picks + 1 }
-  else if (!at.key || !keys.includes(at.key)) {
-    const later = at.order.slice(at.order.indexOf(at.key ?? '') + 1)
-    next = { ...at, key: later.find(key => keys.includes(key)) ?? keys[0] ?? null, order: keys }
-  } else if (at.order.join() !== keys.join()) next = { ...at, order: keys }
-  if (next !== at && (next.key !== at.key || next.order.join() !== at.order.join())) setAt(next)
-  const pick = (key: string) => setAt(was => ({ ...was, key, picks: was.picks + 1 }))
-  return { key: next.key, picks: next.picks, pick }
 }
 
 /** Bring an element of the page into view, with the focus; false: it is not there. */

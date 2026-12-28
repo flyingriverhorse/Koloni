@@ -414,6 +414,36 @@ def test_main_is_told_to_the_judge_and_goes_on_its_yes(
     assert 'a plain "push it" asks for no push to main - then answer "no"' in asked
 
 
+@pytest.mark.parametrize("other", [False, True])
+def test_push_it_on_the_only_branch_is_checked_again_if_origin_has_another(
+    measured,
+    wait_run,
+    pushed,
+    other,  # noqa: F811
+):
+    git(pushed, "switch", "-q", "main")
+    git(pushed, "branch", "-D", BRANCH)
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "New work")
+    if other:
+        git(pushed.parent / "origin.git", "branch", "topic", "main")
+    client, _, judged, _ = measured(
+        [cmd("git push origin main"), text("done")], [day("yes", "Push it."), day("no")], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    prompts = asked_of(judged)[1]
+    assert "The work was made on main" in prompts[0]
+    assert len(prompts) == (2 if other else 1)
+    if other:
+        assert 'a plain "push it" asks for no push to main' in prompts[1]
+        assert ran["status"] == "refused"
+    else:
+        assert ran["status"] == "exited"
+        with client.app.state.session_factory() as session:
+            assert session.get_one(Command, ran["id"]).judged["push"]["alone"]
+    assert sent_on_word(pushed, "main") is not other
+
+
 @pytest.mark.parametrize(
     ("words", "answer", "goes"),
     [
