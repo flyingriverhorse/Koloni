@@ -302,8 +302,10 @@ function cameTo({ state }: Reading, agents: Agent[]): string | null {
     return `${plural(new Set(changes.map(f => f.path)).size, 'file')}, +${sum('additions')} −${sum('deletions')}`
   }
   if (!agents.some(agent => agent.findings)) return reported(agents)
-  // (By how many, not for whom.)
-  const [found] = findingsLine(agents.flatMap(agent => agent.findings ?? []))!.line.split(' → ')
+  // (By how many, not for whom; nor "left": a later step may have mended them, and nothing on record says so.)
+  const [found] = findingsLine(agents.flatMap(agent => agent.findings ?? []))!
+    .line.replace(' left', '')
+    .split(' → ')
   return found[0].toUpperCase() + found.slice(1)
 }
 

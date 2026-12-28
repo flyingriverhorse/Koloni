@@ -19,6 +19,7 @@ from app import memory as kept
 from app.agent import chat_roles
 from app.agent.ctx import Ctx
 from app.agent.spawn_mixin import role_model
+from app.agent.words import NOT_WORK
 from app.api.usage import over_limit
 from app.db.models import (
     ChannelMessage,
@@ -406,9 +407,16 @@ class RoomsMixin:
                 )
             )
         except ValidationError as exc:
+            if not args.get("sources"):
+                raise ToolError(
+                    "sources: name at least one page or file it reads, or leave knows out"
+                ) from None
             raise ToolError(f"knows and sources: {exc.errors()[0]['msg']}") from None
         except ValueError as exc:
             raise ToolError(str(exc)) from None
+        works = set(tools) - NOT_WORK - {"notify"}  # (none: opening it would be refused)
+        if not (works or known or args.get("servers")):
+            raise ToolError("tools: give it at least one to work with, read_file for one")
         return name, tools, known
 
     def _mapped(self: "AgentRunner", ctx: Ctx) -> list[dict]:

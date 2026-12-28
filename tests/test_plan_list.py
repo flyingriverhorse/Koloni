@@ -397,6 +397,8 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
     )
     # (The one still at work is named to the Orchestrator; before, nobody was let go.)
     sent = model.calls_of["Lead"][-1]
+    # (Said back: haiku gave two agents of step 3 the number 4, and the map showed them there.)
+    assert plan_list.ON_STEP.format(id=2, words=row(2)["step"]) in tool_result(sent, "b")
     assert tool_result(sent, "p2") == PLAN_SHOWN.format(k=1, m=2)
     assert tool_result(sent, "p3") == PLAN_SHOWN.format(k=0, m=2) + plan_list.LET_GO.format(
         names="Scout"

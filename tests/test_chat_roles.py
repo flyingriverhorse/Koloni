@@ -160,6 +160,9 @@ def test_only_enabled_grants_and_models_and_no_inherited_access_after_revocation
             ("model", "gold", "gold"),
             ("model", "off", "off"),
             ("tools", ["edit_file"], "edit_file"),
+            # Seen live: made, then refused as it was opened, its line left in the chat.
+            ("tools", ["notify"], "give it at least one"),
+            ("sources", [], "at least one page or file"),
         ]:
             with pytest.raises(ToolError, match=missing):
                 runner._create_role(lead, {**CHECK, key: value})

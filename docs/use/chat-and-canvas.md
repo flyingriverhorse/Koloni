@@ -308,7 +308,7 @@ Click a box, or the step in **Steps** in the chat. The Canvas comes forward and 
 when space is short. Press the box again or press **Escape** to close the panel and return to the box.
 
 - Answer a waiting question here just as you would in the chat. See who worked on the step, which model each agent used
-  and why, how long it took, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
+  and why, how long it took, what it and the Orchestrator said to each other, what a reviewer sent back and when. Click a file to see its changes in the **Workspace**.
 - For several tries, compare the files, times and any scores, including earlier **Evolve** rounds. The panel marks the work
   taken in and shows the Orchestrator’s words when recorded with the decision.
 - While an agent works, **Open** its inspector, **Tell it something** or **Stop** just that agent. When it finishes,

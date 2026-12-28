@@ -338,12 +338,15 @@
   font-weight: var(--weight-strong);
   letter-spacing: 0.02em;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
 }
 
 /* (Its colour: a mark, never text to read.) */
 .shared-who::before {
   content: '';
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;

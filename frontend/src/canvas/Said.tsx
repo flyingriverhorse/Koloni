@@ -81,7 +81,7 @@ export function SaidBox({ position, style, title, said, nameOf, colourOf, right,
   )
 }
 
-function Bubble({
+export function Bubble({
   message,
   who,
   colour,

@@ -14,6 +14,7 @@ import { StopAndMessage } from './agentStop'
 import { type GraphNode, findingsOf } from './deriveGraph'
 import { type StepDetails, points, stepDetails } from './planMap'
 import { Took } from './PlanNodes'
+import { Bubble, SAID_LINES } from './Said'
 import { SharedRows } from './SharedNode'
 import type { SharedData } from './sharedColumn'
 import { decisionWords, filesOf, nameOf, soFar, sourceName } from './stepRecord'
@@ -188,6 +189,32 @@ function Noted({ shared, onMemory }: { shared: SharedData[]; onMemory?(): void }
   )
 }
 
+/** What its agents and the Orchestrator said to each other, the task and the report too: the map draws no lines for it. */
+function Said({ state, details: { agents } }: Details) {
+  const its = new Set(agents.map(agent => agent.id))
+  const said = state.channelMessages
+    .filter(m => m.kind !== 'findings' && (its.has(m.from_agent_id) || its.has(m.to_agent_id)))
+    .slice(-SAID_LINES)
+  if (!said.length) return null
+  const name = (id: string) => sourceName(state, id) ?? 'An agent'
+  return (
+    <section>
+      <h3>What was said</h3>
+      <ol className="step-said">
+        {said.map(m => (
+          <Bubble
+            key={m.id}
+            message={m}
+            who={`${name(m.from_agent_id)} → ${name(m.to_agent_id)}`}
+            colour="var(--accent)"
+            right={!its.has(m.from_agent_id)}
+          />
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 function Log({ state, details }: Details) {
   const events = soFar(state, details)
   if (!events.length) return null
@@ -299,6 +326,7 @@ export function StepPanel({ state, node, onSelect, onMemory }: Props) {
         ))}
         <Work state={state} details={details} />
         <Noted shared={box.shared} onMemory={onMemory} />
+        <Said state={state} details={details} />
         <Log state={state} details={details} />
         <footer>
           <Actions details={details} onSelect={onSelect} />
