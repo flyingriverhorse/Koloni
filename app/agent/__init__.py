@@ -315,6 +315,7 @@ from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
 from app.toolbox.arguments import unknown_arguments
+from app.toolbox.attached import SAVE_ATTACHMENT
 from app.toolbox.browser_tools import BROWSER_TOOLS
 from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
@@ -3342,10 +3343,12 @@ class AgentRunner(
             )
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
-        if request.name in self._off():  # (before its role: no tile would give it)
+        if request.name == SAVE_ATTACHMENT:  # (write_file's tile and switch: `_may_save`)
+            role_tool, held = True, {"write_file"}
+        if (held if role_tool else {request.name}) & self._off():  # (before its role: no tile)
             raise ToolError(f"{request.name} is not available: {SWITCHED_OFF}")
         if role_tool and not held & set(ctx.tools):
-            why = self._not_its_role(ctx, (request.name,))
+            why = self._not_its_role(ctx, held)
             raise ToolError(
                 f"{request.name} is not available: {why}"
                 if why
@@ -3359,11 +3362,9 @@ class AgentRunner(
         """Where `_run_call`'s call reads, writes or runs (`_plain_read`, `_outside`)."""
         if ctx.root is None and request.name in PLAIN_READS:
             ws, args = await self._plain_read(ctx, call_id, request.name, args)
-        elif (
-            request.name in READ_TOOLS
-            or request.name in WRITE_TOOLS
-            or (request.name == "run_command")
-        ):
+        elif request.name in {*READ_TOOLS, *WRITE_TOOLS, "run_command"}:
+            if request.name == SAVE_ATTACHMENT:
+                args = self._to_save(ctx, args)
             # "~" and %USERPROFILE% are the home folder, as in a chat with no folder: not a
             # folder named "~" in the project, behind a card that names ~/.codex.
             if isinstance(args.get("path"), str):
@@ -3677,7 +3678,11 @@ class AgentRunner(
             return "succeeded", str(exc)
         if _koloni_s(ws, planned.path):
             raise _NobodyToAsk(NOT_RUN.format(why=KOLONI_WRITE))
-        outside = self._write_place(ctx, name, planned)
+        # A file outside the project is written where it is: a copy has none of it.
+        # shortcut: and no claim holds it (claims are of project files) - two agents may
+        # write it at once; claim it by its full path if that is ever seen.
+        # (An agent of one part writes any of the project's files: its branch holds them all, K2.)
+        outside = Path(planned.path).is_absolute()
         # The file is this agent's from here until its work is over - through the
         # user's decision too, where one is asked for. Held by another agent, the call
         # waits here, before any change is put on record.
@@ -3720,8 +3725,9 @@ class AgentRunner(
                 kind=planned.kind,
                 before_content=planned.before,
                 after_content=planned.after,
-                before_sha=sha256_text(planned.before),
-                after_sha=sha256_text(planned.after),
+                before_sha=planned.shas[0],
+                after_sha=planned.shas[1],
+                after_from=planned.source,
             )
             session.add(change)
             session.commit()
@@ -3737,16 +3743,6 @@ class AgentRunner(
             # (In a copy: beside a CLI that works in the same one, as a sub-agent may.)
             await self._seen_by_watchers(ctx, {planned.path}, copy)
         return self._write_said(ctx, planned, outcome, failure, copy, owner)
-
-    def _write_place(self, ctx: Ctx, name: str, planned: PlannedChange) -> bool:
-        """Whether a write (`_write`) is of a file outside the project; refused, with why,
-        where the agent may not write the file there."""
-        # A file outside the project is written where it is: a copy has none of it (the user
-        # said yes to it, on its card).
-        # shortcut: and no claim holds it (claims are of project files) - two agents may
-        # write it at once; claim it by its full path if that is ever seen.
-        # (An agent of one part writes any of the project's files: its branch holds them all, K2.)
-        return Path(planned.path).is_absolute()
 
     def _copy_ws(self, copy: copies.Copy, planned: PlannedChange) -> Workspace:
         """Where a write (`_write`) is made in a working copy; refused where it has no place."""
@@ -3792,7 +3788,8 @@ class AgentRunner(
         path = planned.path
         if outcome == "applied":
             _, added, removed = unified_diff(planned.before, planned.after, path)
-            done = f"applied: {path} (+{added} -{removed}){planned.note}"
+            how = f"{len(planned.data):,} bytes" if planned.source else f"+{added} -{removed}"
+            done = f"applied: {path} ({how}){planned.note}"
             if copy is not None and owner:
                 done += self._told_of_copy(ctx, owner)
             return "succeeded", done

@@ -1,13 +1,19 @@
 // The Workspace beside the Canvas (0.2.4): a file from Source control's small window on a tab of its own, its changes
 // walked, its lines picked and asked about; the list with Find a file and Changed; all that changed with no file open;
-// a folder without git, a phone’s width and attachments saved without a second prompt.
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+// a folder without git, a phone’s width and an attached picture put into the project.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test, type Page } from './fixtures'
 import { OWN, contrasts, middleTabs, openFreshConversation, repoProject } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
+
+// A PNG of one pixel.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+)
 
 const spaceOf = (page: Page) => page.getByRole('region', { name: 'Workspace' })
 const tab = (page: Page, name: string | RegExp) => middleTabs(page).getByRole('tab', { name })
@@ -27,8 +33,7 @@ async function aChangedShop(page: Page) {
   mkdirSync(path.join(root, 'pay'))
   writeFileSync(path.join(root, 'pay', 'rates.py'), 'RATE = 2\n')
   rmSync(path.join(root, 'gone.py'))
-  await openFreshConversation(page, { root })
-  return root
+  return { root, id: await openFreshConversation(page, { root }) }
 }
 
 test('a file from the small window opens on its tab at what changed; its changes are walked, the lines taken out shown, three picked by their numbers and asked about; × goes back', async ({
@@ -169,27 +174,33 @@ test('on a phone: the chat is the first tab, the list and what changed take turn
   expect(await fits(page)).toBe(true)
 })
 
-test('saved attachments appear together without approval in both themes', async ({ page }) => {
-  const root = await aChangedShop(page)
-  const saved = path.join(root, 'docs', 'attachments')
-  mkdirSync(saved, { recursive: true })
-  const note = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from('Say yes.\n') })
-  await page.locator('.att-menu-box input[type=file]').setInputFiles([note('AGENTS.md'), note('second.txt')])
-  await page.getByLabel(/Save these to the project too/).check()
-  await page.getByLabel('Message', { exact: true }).fill('keep this picture, 23')
+test('an attached picture is put where it belongs as the user says so, nothing asked; its Revert takes it away', async ({
+  page,
+}) => {
+  const { root, id } = await aChangedShop(page)
+  const logo = path.join(root, 'img', 'logo.png')
+  await page
+    .locator('.att-menu-box input[type=file]')
+    .setInputFiles([{ name: 'logo23.png', mimeType: 'image/png', buffer: PNG }])
+  await expect(page.getByRole('list', { name: 'Attached' }).getByRole('listitem')).toHaveCount(1)
+  await expect(page.locator('.composer').getByRole('checkbox')).toHaveCount(0)
+  await page.getByLabel('Message', { exact: true }).fill("use this as the site's logo")
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect
-    .poll(() => readdirSync(saved).sort(), { timeout: 20_000 })
-    .toEqual([expect.stringMatching(/-AGENTS\.md$/), expect.stringMatching(/-second\.txt$/)])
+  await expect.poll(() => existsSync(logo) && readFileSync(logo).equals(PNG), { timeout: 20_000 }).toBe(true)
+
   await tab(page, /^Workspace/).click()
   const space = spaceOf(page)
-  await expect(space.locator('.what-file').filter({ hasText: /-AGENTS\.md/ })).toHaveCount(1)
+  await expect(space.locator('.what-file').filter({ hasText: 'logo.png' })).toHaveCount(1)
   await expect(space.getByRole('button', { name: /^(Approve|Reject)$/ })).toHaveCount(0)
-
   for (const dark of [false, true]) {
     await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark)
     await expect.poll(async () => (await space.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   }
+
+  const snap = await (await page.request.get(`/api/conversations/${id}`)).json()
+  const change = snap.file_changes.find((one: { path: string }) => one.path === 'img/logo.png')
+  expect((await page.request.post(`/api/file-changes/${change.id}/revert`, { headers: OWN })).ok()).toBe(true)
+  expect(existsSync(logo)).toBe(false)
 })
 
 test('lines picked with Shift, then one alone by a plain click: the click picks that line, nothing moves under the pointer', async ({
@@ -268,7 +279,7 @@ test('at the end of a file a click picks its line alone; a CRLF file opened at a
 
 test('on a phone another chat opened from Chats is what is shown, not the file left open', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  const root = await aChangedShop(page)
+  const { root } = await aChangedShop(page)
   const projects = (await (await page.request.get('/api/projects')).json()) as { id: string; root_path: string }[]
   const project = projects.find(one => path.basename(one.root_path) === path.basename(root))!
   const made = await page.request.post('/api/conversations', { data: { project_id: project.id }, headers: OWN })

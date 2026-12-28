@@ -1230,7 +1230,7 @@ LET_GO = ("rejected", "discarded")
 # The calls a file change is on record by where no change row is: a CLI's write to a secret file,
 # or to one KOLONİ may not read, is noted only so (`AgentRunner._record_found`); diagram_image
 # writes its picture beside the diagram it names.
-WRITTEN = ("write_file", "edit_file", "delete_file", "diagram_image")
+WRITTEN = ("write_file", "edit_file", "save_attachment", "delete_file", "diagram_image")
 
 
 def changed_nothing(session: Session, agent_id: str) -> bool:

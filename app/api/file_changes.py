@@ -73,7 +73,7 @@ async def revert_one(request: Request, session: Session, change: FileChange) -> 
     except WorkspaceError as exc:
         raise HTTPException(409, f"{NOT_HERE_NOW} ({exc})") from None
     try:
-        revert_change(session, ws, change)
+        revert_change(session, ws, change, request.app.state.settings.runtime_root)
     except (ValueError, ChangeConflict, WorkspaceError) as exc:
         raise HTTPException(409, str(exc)) from None
     # Not the doing of a CLI that is at work in a copy of the project and watched there.

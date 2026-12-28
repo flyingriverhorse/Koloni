@@ -1516,12 +1516,12 @@ class ContextMixin:
         rows: Sequence[Message],
         messages: list[dict],
     ) -> tuple[str, dict[str | None, tuple[str, list[dict]]], dict[str, str]]:
-        """How to read an attached file; what the Orchestrator is told of files, by the message they
-        came with; and those shown - a sub-agent's said in `messages` now."""
+        """What to do with an attached file; what the Orchestrator is told of files, by the
+        message they came with; and those shown - a sub-agent's said in `messages` now."""
         # The files the user attached: the Orchestrator is told of each with the
         # message it came with; a sub-agent of those handed to it, after its task.
         files = self._files_of(session, ctx)
-        read_how = "" if "read_attachment" in off else attachments.READ_HOW
+        read_how = self._file_how(ctx, off)
         told_files: dict[str | None, tuple[str, list[dict]]] = {}
         seen: dict[str, str] = {}  # (put on record below: `_shown`)
         if ctx.depth == 0:

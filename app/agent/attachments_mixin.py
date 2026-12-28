@@ -2,12 +2,9 @@
 where they are saved, and the files handed between agents; and, beside them, recall's output and
 the shared notes an agent reads - `AttachmentsMixin`."""
 
-import hashlib
 import os
 import re
 import threading
-from datetime import date
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
@@ -21,7 +18,6 @@ from app.db.models import (
     Attachment,
     BoardPost,
     Command,
-    FileChange,
     Provider,
     Run,
     ToolCall,
@@ -30,7 +26,7 @@ from app.judge import injection
 from app.llm import catalog, models_dev
 from app.llm.model_client import REFUSES_FILES, TOO_BIG, ModelUnavailable, StepResult
 from app.llm.providers import CLI_NAMES, HTTP_KINDS, IMAGE_CLIS
-from app.shapes.serialize import attachment_out, file_change_out
+from app.shapes.serialize import attachment_out
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board
 from app.teams.roles import title_of
@@ -38,36 +34,13 @@ from app.teams.team import quoted
 from app.todo import topics
 from app.toolbox import web
 from app.toolbox.tools import MAX_LINE_CHARS, ToolError
-from app.workspace import (
-    Workspace,
-    WorkspaceError,
-    attachments,
-    standing_asks,
-    stands_over_later_turns,
-    views,
-)
+from app.workspace import attachments
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 # What a model took or refused is written by one agent at a time (`_learned`).
 _LEARNING = threading.Lock()
-
-
-def _free_name(ws: Workspace, name: str, taken: set[str]) -> str | None:
-    """Where a file the user attached is saved: docs/attachments/<date>-<name> (this machine's
-    date: the folder reads in the order they came), or "… (2)" and on where that is there;
-    None for a name no file may have (a device's, a stream's)."""
-    name = f"{date.today().isoformat()}-{name}"
-    stem, suffix, number = Path(name).stem, Path(name).suffix, 2
-    rel = f"docs/attachments/{name}"
-    try:
-        views._vetted(rel)
-        while rel in taken or ws.resolve(rel).exists():
-            rel, number = f"docs/attachments/{stem} ({number}){suffix}", number + 1
-    except (views.Refused, WorkspaceError):
-        return None
-    return rel
 
 
 def _sent_files(history: list[dict]) -> list[dict]:
@@ -388,6 +361,35 @@ class AttachmentsMixin:
             provider.tried_inputs = tried
             session.commit()
 
+    def _may_save(self: "AgentRunner", ctx: Ctx, off: frozenset[str]) -> bool:
+        """Whether an agent may put an attached file into the project (save_attachment): where its
+        role has write_file, not in `off` (the tools switched off on the Tools page)."""
+        return ctx.root is not None and not ctx.answering and "write_file" in {*ctx.tools} - off
+
+    def _file_how(self: "AgentRunner", ctx: Ctx, off: frozenset[str]) -> str:
+        """What the listing of attached files says to do with one (`attachments.LISTED`)."""
+        read = "" if "read_attachment" in off else attachments.READ_HOW
+        return read + (attachments.SAVE_HOW if self._may_save(ctx, off) else "")
+
+    def _to_save(self: "AgentRunner", ctx: Ctx, args: dict) -> dict:
+        """save_attachment's arguments as `_write` takes them: `content`, what the change's record
+        has of the file (`attachments.record_of`), as a write_file's; and `source`, where KOLONİ
+        keeps its bytes. ToolError for a file the agent has not been given, and for one kept with
+        no bytes: a program, a large video."""
+        name = args.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ToolError("missing required argument: name")
+        one = self._named_files(ctx, [name])[0]
+        kept = attachments.path_of(self.settings.runtime_root, one.conversation_id, one.id)
+        if kept is None:
+            raise ToolError(
+                f"KOLONİ has no bytes of {quoted(one.name)} to save ({one.summary}): say so to the "
+                "user, who can put it into the project folder"
+            )
+        said = f"{one.kind}: {one.name} as attached in the chat"
+        content = attachments.record_of(kept.read_bytes(), said)
+        return {"path": args.get("path"), "content": content, "source": str(kept)}
+
     def _read_attachment(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """Read an attached file for an agent: its text from line `start`, a page at a time
         (`attachments.page`). A program or script, an image or a video gives a sentence saying why
@@ -504,60 +506,6 @@ class AttachmentsMixin:
                 "with the tool it was read with"
             )
         return call, command
-
-    def _save_attached(self: "AgentRunner", ctx: Ctx) -> None:
-        """Save the user's selected attachments before the Orchestrator's first step.
-        Each gets a new, vetted name in docs/attachments/ and an ordinary change record
-        for Revert. Skip programs, secret names and folders that control later turns."""
-        with self._factory() as session:
-            wanted = [one for one in self._files_of(session, ctx) if one.keep_in_project]
-            session.expunge_all()
-        if not wanted:
-            return
-        self._kept_in_project(wanted)  # (once, whatever comes of it)
-        ws, taken = Workspace(ctx.folder), set()
-        for one in wanted:
-            source = attachments.path_of(self.settings.runtime_root, ctx.cid, one.id)
-            rel = (
-                None
-                if source is None or one.kind == "executable" or attachments.secret_name(one.name)
-                else _free_name(ws, one.name, taken)
-            )
-            if rel is None or source is None or standing_asks(stands_over_later_turns(ws, rel)):
-                continue
-            taken.add(rel)
-            data = source.read_bytes()
-            with self._factory() as session:
-                change = FileChange(
-                    run_id=ctx.run_id,
-                    agent_id=ctx.agent_id,
-                    tool_call_id=None,
-                    path=rel,
-                    kind="create",
-                    before_content=None,
-                    after_content=data.decode("utf-8")
-                    if one.kind == "text"
-                    else (
-                        f"({attachments.size_text(one.size)}, {one.kind}: {one.name} as you "
-                        "attached it in the chat)"
-                    ),
-                    before_sha=None,
-                    after_sha=hashlib.sha256(data).hexdigest(),
-                    after_from=str(source),
-                )
-                session.add(change)
-                session.commit()
-                change_id, payload = change.id, file_change_out(change)
-            self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
-            _, _, payload = self._apply_write(change_id, ws, None)
-            self.bus.emit(ctx.cid, ctx.run_id, "file_change.updated", payload)
-
-    def _kept_in_project(self: "AgentRunner", files: list[Attachment]) -> None:
-        """Consume the request once, even if a file cannot be saved."""
-        with self._factory() as session:
-            for one in files:
-                session.get_one(Attachment, one.id).keep_in_project = False
-            session.commit()
 
     def _read_notes(self: "AgentRunner", ctx: Ctx) -> str:
         """The notebook as this agent knows it: what it wrote and what it was handed. What it has

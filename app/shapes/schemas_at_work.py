@@ -48,8 +48,6 @@ class MessageIn(BaseModel):
     over_budget: bool = False
     # The files added to it, by id: this conversation's, not sent before.
     attachments: list[str] = Field(default=[], max_length=10)  # attachments.MAX_FILES
-    # "Save these to the project too": into docs/attachments/, no card.
-    save_to_project: bool = False
     # Send now: into the turn at work, its Orchestrator reads it in it - the
     # user's own word, from the app's own page; where that turn takes none, queued, with why.
     now: bool = False

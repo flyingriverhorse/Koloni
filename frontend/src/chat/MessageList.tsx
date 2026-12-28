@@ -494,7 +494,7 @@ interface UserMessageProps {
   message: Message
   run?: Run
   files?: Attachment[]
-  /** Where "Save these to the project too" put its files (slice 23): the changes in the project. */
+  /** Where "Save these to the project too" put its files, before 0.2.4: the changes in the project. */
   saved?: FileChange[]
   onRemove: () => void
   onShow?: (runId: string) => void
@@ -1054,7 +1054,12 @@ export function MessageList({
           run={run}
           files={state.attachments.filter(one => one.message_id === message.id && !one.frame_of)}
           saved={state.fileChanges.filter(
-            change => change.run_id === message.run_id && change.attachment_id && change.status === 'applied',
+            // (a tick's, before 0.2.4: one an agent put there has that agent's own row)
+            change =>
+              change.run_id === message.run_id &&
+              change.attachment_id &&
+              !change.tool_call_id &&
+              change.status === 'applied',
           )}
           onRemove={() => onRemoveQueued(message.run_id)}
           onShow={onShowTurn}

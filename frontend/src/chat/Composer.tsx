@@ -17,7 +17,6 @@ import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
 import { stopDictating } from '../voice/listen'
 import { useTalk } from '../voice/Talk'
-import { keep, stored } from '../views/TwoPane'
 import { stopReading, useVoice } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
 import { linksIn, MAX_BYTES, sizeText } from './attachments'
@@ -44,7 +43,7 @@ interface Props {
   permissionMode: PermissionMode | null
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
-   * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
+   * start it over the month's budget. `files`: the files added to it (slice 85b).
    * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing). `onSaid`: the user said it (Talk), and hears
    * which turn it went into.
    */
@@ -52,7 +51,7 @@ interface Props {
     content: string,
     fresh: boolean,
     overBudget?: boolean,
-    files?: { attachments: string[]; save_to_project: boolean },
+    files?: { attachments: string[] },
     now?: boolean,
     pasted?: Range[],
     onSaid?: (run: string) => void,
@@ -126,7 +125,7 @@ function sendWith(
   content: string,
   fresh: boolean,
   overBudget: boolean,
-  added: { attachments: string[]; save_to_project: boolean } | undefined,
+  added: { attachments: string[] } | undefined,
   now: boolean,
   pasted: Range[],
 ) {
@@ -192,7 +191,6 @@ export function Composer({
   const { role, head, text, menu } = slash
   const { files, frames, pending, setPending, dropRefused, noFrames, going, dropping, drop, add, addFromProject } =
     useAttach({ conv, scope, draftKey: key, draft })
-  const { save, setSave } = useSave(conv)
   const links = linksIn(text)
   const canSend = sendable(text, files.length, sending.includes(key) || going || opening)
   // D2: where a message sent now waits in the queue instead, why (the server's words).
@@ -255,7 +253,7 @@ export function Composer({
     setOver(null)
     setQueued(null)
     try {
-      const added = files.length ? { attachments: files.map(one => one.id), save_to_project: save } : undefined
+      const added = files.length ? { attachments: files.map(one => one.id) } : undefined
       const why = await sendWith(onSend, content, fresh, overBudget, added, into, pasted)
       if (typeof why === 'string') setQueued({ key: from, said: `Queued: ${why}` })
       clearSent(from, draft) // (The files go with their message.)
@@ -403,7 +401,6 @@ export function Composer({
             dropRefused={dropRefused}
             onError={setError}
             onDismiss={dismissed => setPending(was => was.filter(one => one.key !== dismissed))}
-            save={conv?.conversation.project_id ? { on: save, set: setSave } : null}
           />
           <Field
             list={list}
@@ -501,18 +498,6 @@ function useFresh(topic: ComposerTopic | 'new' | null, scope: string) {
   const freshIn = useApp(s => s.freshIn)
   const setFreshIn = (id: string | null) => useApp.setState({ freshIn: id })
   return { fresh: topic === 'new' || (topic !== null && freshIn === scope), setFreshIn }
-}
-
-/** "Save these to the project too" (slice 23): remembered for each project, ticked or not. */
-function useSave(conv: ConvState | null) {
-  const saveKey = `koloni-save-attachments:${conv?.conversation.project_id}`
-  const [saves, setSaves] = useState<Record<string, boolean>>({})
-  const save = saves[saveKey] ?? stored(saveKey, false, read => typeof read === 'boolean')
-  const setSave = (on: boolean) => {
-    keep(saveKey, on)
-    setSaves(was => ({ ...was, [saveKey]: on }))
-  }
-  return { save, setSave }
 }
 
 /**
@@ -730,17 +715,15 @@ function keptIn(from: string, words: string) {
   return open && drafts[from] !== words && drafts[open] === words ? open : from
 }
 
-/** In the box, over the message: the files added to it, how many and how big, and whether they go into the project too. */
+/** In the box, over the message: the files added to it, how many and how big. */
 function Attached({
   files,
-  save,
   dropRefused,
   onError,
   ...chips
 }: Omit<Parameters<typeof Chips>[0], 'onRemove'> & {
   dropRefused: () => void
   onError: (error: string) => void
-  save: { on: boolean; set: (on: boolean) => void } | null
 }) {
   return (
     <>
@@ -760,15 +743,6 @@ function Attached({
         <span className="muted att-count">
           {files.length} attached · {sizeText(files.reduce((sum, one) => sum + one.size, 0))}
         </span>
-      )}
-      {files.length > 0 && save && (
-        <label className="att-save muted">
-          <input type="checkbox" checked={save.on} onChange={e => save.set(e.target.checked)} />
-          Save these to the project too{' '}
-          <span className="att-save-where">
-            (into <span className="mono">docs/attachments/</span>, without asking; Revert on its row takes one back)
-          </span>
-        </label>
       )}
     </>
   )

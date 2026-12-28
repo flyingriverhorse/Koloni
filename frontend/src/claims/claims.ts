@@ -36,7 +36,8 @@ export function callWaits(
   call: ToolCall,
 ): string | null {
   if (call.status !== 'running') return null
-  if (call.name !== 'write_file' && call.name !== 'edit_file' && !call.name.startsWith('computer_')) return null
+  if (!['write_file', 'edit_file', 'save_attachment'].includes(call.name) && !call.name.startsWith('computer_'))
+    return null
   const agent = state.agents.find(a => a.id === call.agent_id)
   const wait = agent?.status === 'blocked' ? agent.waiting_for : null
   if (!wait) return null

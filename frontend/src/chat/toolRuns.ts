@@ -105,7 +105,8 @@ function byName(call: ToolCall): string {
 export function kindOf(call: ToolCall, commands: Command[], fileChanges: FileChange[]): string {
   if (isBesideCall(fileChanges, call.id)) return 'beside'
   const changes =
-    fileChanges.some(f => f.tool_call_id === call.id) || call.name === 'write_file' || call.name === 'edit_file'
+    fileChanges.some(f => f.tool_call_id === call.id) ||
+    ['write_file', 'edit_file', 'save_attachment'].includes(call.name)
   const ran = commands.some(c => c.tool_call_id === call.id) || call.name === 'run_command'
   return changes
     ? 'edit_file'

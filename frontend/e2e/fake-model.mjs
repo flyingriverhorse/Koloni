@@ -1101,8 +1101,9 @@ function nextStep(all, tools = [], model = '') {
           '| Plan | heavy | product owner | writes the acceptance criteria | a summary of every decision | waiting | none |',
       )
     }
-    // Slice 23: KOLONİ saved the picture before this step; the Lead only answers.
-    if (/keep this picture, 23/i.test(last.content)) return say('Kept the picture.')
+    // An attached picture the user wants in the project: the Orchestrator puts the file there itself.
+    if (/use this as the site's logo/i.test(last.content))
+      return toolCall('c23', 'save_attachment', { name: 'logo23.png', path: 'img/logo.png' })
     if (/write the diagram note/i.test(last.content))
       return toolCall('c681', 'write_file', { path: 'diagram68.md', content: DIAGRAM_NOTE })
     // Asked to note something for later turns, it reads the file it will name as the source.

@@ -2,6 +2,7 @@
 
 import copy
 import difflib
+import hashlib
 import json
 import re
 import threading
@@ -15,6 +16,7 @@ from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.arguments import PICK_PROPERTIES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
+from app.toolbox.attached import SAVE_ATTACHMENT
 from app.toolbox.browser_tools import BROWSER_SCHEMAS
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.computer_tools import fn as _fn
@@ -26,7 +28,9 @@ from app.workspace import (
     SEARCH_SECONDS,
     Workspace,
     WorkspaceError,
+    attachments,
     has_other_names,
+    sha256_text,
 )
 
 MAX_LINE_CHARS = 2000
@@ -973,18 +977,6 @@ REPORT_GIT_SCHEMA = _fn(
     ["why"],
 )
 
-# Offered to an agent that has files the user attached: to the Lead, those of
-# the chat's messages; to a sub-agent, those handed to it. It only reads.
-READ_ATTACHMENT_SCHEMA = _fn(
-    "read_attachment",
-    "Read the text of a file the user attached, by its name: code and text as they are, a "
-    "PDF's or a Word file's text page by page. A big one comes in parts: ask again with start.",
-    {
-        "name": {"type": "string", "description": "The file's name, as listed."},
-        "start": {"type": "integer", "description": "Optional: the line to read from (1 first)."},
-    },
-    ["name"],
-)
 # Offered to every agent that can be handed KOLONİ's tools, whatever its role -
 # it only reads back what this conversation was already shown (`AgentRunner._recall_output`).
 RECALL_OUTPUT_SCHEMA = _fn(
@@ -1010,18 +1002,6 @@ STOP_COMMAND_SCHEMA = _fn(
     ["id"],
 )
 SERVING_TOOLS = ("command_output", "stop_command")
-# The files handed on with spawn_agent or message_agent, when there are any to hand on.
-ATTACHMENTS_PROPERTY = {
-    "type": "array",
-    "items": {"type": "string"},
-    "description": "Optional: names of files the user attached to hand on with it; the "
-    "receiver reads them in its own work.",
-}
-# (The same, while read_attachment is switched off on the Tools page.)
-ATTACHMENTS_UNREAD = {
-    **ATTACHMENTS_PROPERTY,
-    "description": "Optional: names of files the user attached to hand on with it.",
-}
 # spawn_agent's part to work in, where the project has parts.
 FOLDER_PROPERTY = {
     "type": "string",
@@ -1046,7 +1026,7 @@ ON_BRANCH_PROPERTY = {
 
 
 READ_TOOLS = frozenset({"list_dir", "read_file", "search"})
-WRITE_TOOLS = frozenset({"write_file", "edit_file"})
+WRITE_TOOLS = frozenset({"write_file", "edit_file", SAVE_ATTACHMENT})
 
 
 def parse_arguments(raw: str) -> dict:
@@ -1136,6 +1116,19 @@ class PlannedChange:
     after: str
     # Said to the model with the result: how its old_string was found, where not exactly.
     note: str = ""
+    # An attached file no text's change holds (`_planned_save`): where KOLONİ keeps it, its bytes
+    # and those that stood there; `before` and `after` only say what each is.
+    source: str | None = None
+    data: bytes = b""
+    held: bytes | None = None
+
+    @property
+    def shas(self) -> tuple[str | None, str | None]:
+        """The digests of what the file held (None: it was not there) and will hold."""
+        if self.source is None:
+            return sha256_text(self.before), sha256_text(self.after)
+        was = None if self.held is None else hashlib.sha256(self.held).hexdigest()
+        return was, hashlib.sha256(self.data).hexdigest()
 
 
 class AlreadyApplied(ToolError):
@@ -1247,6 +1240,17 @@ def _planned_edit(args: dict, before: str | None, path: str) -> tuple[str, str]:
     return _edited(before, path, old, new)
 
 
+def _planned_whole(args: dict, before: str | None) -> str:
+    """For `plan_write`: the file as a write_file call leaves it: it keeps the line ending most of
+    it had, and its BOM."""
+    after = _text(args, "content")
+    if before is not None and _ending(before) == "\r\n" and "\r" not in after:
+        after = after.replace("\n", "\r\n")
+    if before is not None and before.startswith("﻿") and not after.startswith("﻿"):
+        after = "﻿" + after
+    return after
+
+
 def _check_place(ws: Workspace, target: Path, path: str) -> None:
     """For `plan_write`: ToolError where a folder is at the path, or a file among its folders."""
     if target.is_dir():
@@ -1258,6 +1262,25 @@ def _check_place(ws: Workspace, target: Path, path: str) -> None:
             raise ToolError(f"{ws.rel(parent)!r} is a file, not a folder")
 
 
+def _planned_save(ws: Workspace, args: dict, path: str) -> PlannedChange:
+    """For `plan_write`: an attached file put at `path` (`args`: `AttachmentsMixin._to_save`'s) - a
+    change as write_file's where its text, and what stands there, is text a record holds."""
+    rel, target, after = ws.rel(ws.to_write(path)), ws.resolve(path), args["content"]
+    _check_place(ws, target, path)
+    if target.is_file() and target.stat().st_size > attachments.MAX_BYTES:
+        most = attachments.size_text(attachments.MAX_BYTES)
+        raise ToolError(f"{path!r} is larger than {most}: it is not replaced")
+    held = target.read_bytes() if target.is_file() else None
+    data = Path(args["source"]).read_bytes()
+    if held == data:
+        raise ToolError(f"{path!r} already has this content; nothing to change")
+    kind = "create" if held is None else "modify"
+    before = None if held is None else attachments.record_of(held, "the file that stood here")
+    if after.encode() == data and (before is None or before.encode() == held):
+        return PlannedChange(rel, kind, before, after)
+    return PlannedChange(rel, kind, before, after, "", args["source"], data, held)
+
+
 def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
     """Work out what a write tool call would change, without touching the disk."""
     try:
@@ -1267,6 +1290,8 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         if has_other_names(target):
             # Refused here, before any change is put on record or anybody asked about it.
             raise ToolError(f"{path!r} is not written: {HARD_LINK}")
+        if name == SAVE_ATTACHMENT:
+            return _planned_save(ws, args, path)
         # (Before it is read: undo could not put a file over a write's size back, and its
         # whole old text would go on record and into the diff.)
         if target.is_file() and target.stat().st_size > MAX_WRITE_BYTES:
@@ -1279,12 +1304,7 @@ def plan_write(ws: Workspace, name: str, args: dict) -> PlannedChange:
         before = ws.read_text_or_none(path)
         note = ""
         if name == "write_file":
-            after = _text(args, "content")
-            # A file written whole keeps the line ending most of it had, and its BOM.
-            if before is not None and _ending(before) == "\r\n" and "\r" not in after:
-                after = after.replace("\n", "\r\n")
-            if before is not None and before.startswith("﻿") and not after.startswith("﻿"):
-                after = "﻿" + after
+            after = _planned_whole(args, before)
         elif name == "edit_file":
             after, note = _planned_edit(args, before, path)
         else:

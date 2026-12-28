@@ -706,7 +706,6 @@ test('a line says what it is: a spawn dashed, in the accent at work; findings an
     summary: '1 line',
     given_to: ['c'],
     shown_to: {},
-    keep_in_project: false,
     created_at: '2026-10-05T10:00:00Z',
   }
   const sub = (id: string, role: string, status: 'running' | 'completed' | 'blocked', over = {}) =>
@@ -804,7 +803,6 @@ test('more files than a few are one box, folded with Collapse all and opened wit
     summary: '1 line',
     given_to: [],
     shown_to: {},
-    keep_in_project: false,
     created_at: '2026-10-05T10:00:00Z',
   })
   const conv = convState({
@@ -845,7 +843,6 @@ test('a closed box of files keeps their line: one dashed line from the box to th
     summary: '1 line',
     given_to: ['r'],
     shown_to: {},
-    keep_in_project: false,
     created_at: '2026-10-05T10:00:00Z',
   })
   const conv = convState({

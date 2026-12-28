@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path, PurePath
 
 from app.shell.commands import OutputMask
-from app.workspace import secret_in_project
+from app.workspace import MAX_WRITE_BYTES, secret_in_project
 
 MAX_BYTES = 25 * 2**20  # a file
 # A larger video goes as its frames alone: the page sends its first bytes, to
@@ -319,11 +319,15 @@ READ_LINES = 400  # what read_attachment gives at once
 READ_CHARS = 60_000
 LISTED = (
     "Files the user attached{to} (kept by KOLONİ, not in the project; {read}hand one to a "
-    "sub-agent by its name in spawn_agent's or message_agent's attachments, which the "
-    "receiver reads in its own work):"
+    "sub-agent by its name in spawn_agent's or message_agent's attachments, for its own work):"
 )
 # (Not said while read_attachment is switched off on the Tools page.)
 READ_HOW = "read one with read_attachment by its name; "
+# (Only to an agent that may: `AttachmentsMixin._may_save`.)
+SAVE_HOW = (
+    "only where the user wants one in the project, or the work needs it there, put it in with "
+    "save_attachment; "
+)
 NOT_SEEN = (
     "your model is not known to see {what}: say so to the user, and hand it to a role "
     "whose model sees {what} (the guide of models says which)"
@@ -362,6 +366,14 @@ def size_text(size: int) -> str:
         if size < 2**20
         else f"{size / 2**20:.1f} MB"
     )
+
+
+def record_of(data: bytes, what: str) -> str:
+    """A file's bytes as a change's record has them: its text, or, where a record holds none of it
+    (not text, over `MAX_WRITE_BYTES`), its size and `what` it is."""
+    if len(data) <= MAX_WRITE_BYTES and _is_text(data):
+        return data.decode("utf-8")
+    return f"({size_text(len(data))}, {what})"
 
 
 def line_of(name: str, kind: str, size: int, summary: str, shown: str) -> str:
