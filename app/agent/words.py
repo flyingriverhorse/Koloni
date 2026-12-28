@@ -336,7 +336,9 @@ LOOK_AT_IT = (
     + LOOK_AT_PAGE
     + LOOK_AT_WINDOW
     + "Another program: use it. A picture, deck or PDF: open it. "
-    "An API or command: send a real request. Say what you could not look at. For code with "
+    "An API or command: send a real request. A text or translation: read it through as its reader. "
+    "A guide you wrote: follow it as a newcomer. A number: work it out a second way. Mend what is "
+    "wrong in it and look again until it holds. Say what you could not look at. For code with "
     "nothing to see and several files changed, give one sentence per file in the answer, with its "
     "path in backticks."
 )
@@ -369,7 +371,11 @@ TESTS_YOURS = (
     "every test command passed after your last change; otherwise fix the work or tell the user. "
     "Where you cannot run commands yourself, have an agent run them or say they were not run.\n\n"
     + LOOK_AT_IT
-    + " Before you say the work is done, hold it against each thing asked for."
+    + " Before you say the work is done, hold it against each thing asked for. What you would list "
+    "as left and could do - missing, only looking as if it works, or tripping its user the first "
+    "day - do now. Theirs to give or decide (their prices, an account, the language it speaks): "
+    "leave what stands, put a marked sample where nothing does, and ask. Name what you installed "
+    "on this computer."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -411,14 +417,14 @@ REVIEW_YOURS = (
     "done when its tests pass. The next step is always spawn_agent with the role Security "
     "reviewer, small work and your own too. Have any other big change read by a Reviewer, and one "
     "that shows on the screen, once it is in the project, used by a Tester as a user would: tell "
-    "it what was asked for, not how it was made. Then mend what keeps the work from what was asked "
-    "or lets someone do harm: a few lines yourself, and see that the mended work is in the "
-    "project. One look is enough; where the mending was a big change itself, a second look, at "
-    "that change alone, is the last. A review always finds "
-    "more: tell the user what you leave as it is, and go on. Either reviewer is told not to "
-    "change files, and its commands are judged as any agent's: name the branch the work is on in "
-    "its task, and what was asked for, not what you think of the work: its look is worth most "
-    "when it is its own. " + REVIEW_TESTS_WHERE
+    "it what was asked for and who will use it for what, not how it was made. Then go round until "
+    "it holds: mend what they found, small things too, see that it is in the project, and have "
+    "the one who found it look again (message_agent: it knows what it saw), unless the user wants "
+    "it quick. You are through when nothing it found is wrong any more, not after a number of "
+    "looks. An idea or a matter of taste starts no new look; a fault that comes back twice, tell "
+    "the user of. Either reviewer is told not to change files, and its commands are judged as any "
+    "agent's: name the branch the work is on in its task, and what was asked for, not what you "
+    "think of the work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).

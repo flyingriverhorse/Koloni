@@ -32,6 +32,7 @@ from app.agent.summary import (
     _theirs,
     _trim_to_budget,
     compact_at,
+    look_again,
 )
 from app.agent.words import (
     AGAIN_PROMPT,
@@ -107,7 +108,6 @@ Use run_command to run tests and builds and check your work. {where} A non-zero 
 code is information, not a tool failure: read the output and act on it."""
 # After it or PLAIN_PROMPT, to a sub-agent: how the Orchestrator closes is TALK_PROMPT's.
 DONE_PROMPT = "When you are done, say briefly what you did and what you did not verify."
-# In its place in a plain chat, which has no folder.
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
     "runs commands.{reads} Talk with the user, look things up on the web where you have the "
@@ -216,10 +216,11 @@ NO_CHANGE_TOLD = (
 )
 # Told to an agent that opens sub-agents (the Orchestrator among them).
 HAND_ON_PROMPT = (
-    "A sub-agent's report may end with findings, each for a role: hand each blocking finding "
-    "to the role it names, by opening that role with spawn_agent and findings_from set to the "
-    "agent that found it - one about what the user asked for; tell the user of the others. A "
-    "suggestion is yours to judge: hand it on where it is worth doing, or tell the user of it. "
+    "A sub-agent's report may end with findings, each for a role. Where the work was asked for, "
+    "see them mended before you end, suggestions worth it too: a few lines yourself where you may "
+    "write, more by the one who made it (message_agent) or by the role named there, opened with "
+    "spawn_agent and findings_from set to the agent that found it. Where only a look was asked "
+    "for, change nothing. Say which you leave, and why. "
     # Seen live: "Coder waits for your answer" of a Coder that had finished
     "A sub-agent whose report came back has finished and waits for nobody: never tell the "
     "user one waits for them unless its ask_user question is still open. A question in its "
@@ -1473,10 +1474,9 @@ class ContextMixin:
         ):
             system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer in the project: where tests run)
         if self._tells_findings(session, ctx):
-            schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
-            system += " " + (SCHEMA_FINDINGS_PROMPT if schema else FINDINGS_PROMPT).format(
-                roles=", ".join(self._open_roles(session, ctx))
-            )
+            said = SCHEMA_FINDINGS_PROMPT if _hands_back(ctx) else FINDINGS_PROMPT
+            system += " " + said.format(roles=", ".join(self._open_roles(session, ctx)))
+            system += look_again(ctx)
         if links:
             # Unless it goes on from an earlier agent: then its history begins
             # with that one's task, put there link by link further down.

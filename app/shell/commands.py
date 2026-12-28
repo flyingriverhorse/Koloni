@@ -4767,8 +4767,8 @@ HELD_AT_MOST = 4096
 
 
 def secret_name(name: str) -> bool:
-    """Whether a variable holds a secret by its name."""
-    parts = name.upper().split("_")
+    """Whether a variable holds a secret by its name (git's GIT_CONFIG_KEY_0 is a setting's)."""
+    parts = name.upper().removeprefix("GIT_CONFIG_KEY_").split("_")
     return parts[-1] not in _NOT_SECRET_LAST and any(
         part in _SECRET_PARTS or part.endswith(("KEY", "TOKEN", "SECRET")) for part in parts
     )

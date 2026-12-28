@@ -3537,15 +3537,15 @@ class AgentRunner(
 
     def _tells_findings(self, session, ctx: Ctx) -> bool:
         """Whether a sub-agent is told to end its report with findings (`FINDINGS_PROMPT`; on
-        Claude Code, to hand it back in REPORT_SCHEMA): of a check role, at its task - not in a
-        turn on a message, whose report is not read."""
-        kind_of = find_role(session, ctx.role, ctx.cid)
-        return ctx.depth > 0 and not ctx.in_turn and kind_of is not None and kind_of.kind == "check"
+        Claude Code, to hand it back in REPORT_SCHEMA): of a check role, at its own work - its
+        task, or sent on by a message (`LOOK_AGAIN`) - not in an answer beside it."""
+        role = find_role(session, ctx.role, ctx.cid)
+        return ctx.depth > 0 and not ctx.answering and role is not None and role.kind == "check"
 
     def _found(self, child: Ctx, report: str | None) -> list | None:
-        """The findings in a check role's report; None: none were looked for, or the report gave
-        none to read (empty, or no Findings section) and nothing on record holds it."""
-        given = self._schema_reports.get(child.agent_id)  # (handed back in its schema)
+        """The findings in a check role's report; None: none were looked for, or it gave none to
+        read (no Findings section) and nothing holds it: what is on record of it stands."""
+        given = self._schema_reports.pop(child.agent_id, None)  # (handed back in its schema)
         if not report and given is None:
             return None
         with self._factory() as session:
@@ -3563,13 +3563,13 @@ class AgentRunner(
                 else (_findings(report or "", roles, agents), _failing_before(report or ""))
             )
             held = [] if _blocking(found) else self._failing_held(session, child, before)
-            return [*(found or []), *held] if held else found
+            on = (session.get_one(Agent, child.agent_id).findings if found is None else found) or []
+            return [*on, *(one for one in held if one not in on)] if held else found
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:
-        """A test run of its own that failed (and no later pass of that line or whole run of its
-        tool cleared: `ledger.failed_tests`) is a blocking finding - unless every test it names as
-        failing is one the report says was failing before (`ledger.covered`)."""
-        ran = ledger.failed_tests(session, child.agent_id)
+        """A failed test run of its own in this look (`ledger.failed_tests`) is a blocking finding -
+        unless the report says every test it names was failing before (`ledger.covered`)."""
+        ran = ledger.failed_tests(session, child.agent_id, child.look_from)
         if ran is None or ledger.covered(ran, before):
             return []
         return [{"what": ledger.failed_line(ran), "kind": "test", "role": None, "blocking": True}]

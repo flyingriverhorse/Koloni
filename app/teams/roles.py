@@ -195,10 +195,15 @@ _BUILT_IN = re.compile(r" \(built-in(?: \d+)?\)$")  # (or "(built-in 2)", where 
 # What the two were named before 0.1.7 (case and spaces evened out): an agent reading older turns
 # may ask for one.
 WAS_NAMED = {"product owner": HIVE_KEEPER, "assistant product owner": SCOUT}
-# A checking role's "verified" stands on a run of its own (migration 0131 for installs).
+# A checking role's next look, after what it found was mended (the Orchestrator goes round).
+AGAIN = (
+    "Asked to look again, try first what you found, then what the mending may have broken, and "
+    "say plainly when nothing is left to mend."
+)
+# ...and its "verified" stands on a run of its own (migration 0131 for installs).
 RAN = (
     'Say "verified" or "works" only of what you ran yourself in this turn, and list each '
-    'test or command under "ran:" in your report; say "not run" of anything else.'
+    'test or command under "ran:" in your report; say "not run" of anything else. ' + AGAIN
 )
 
 # What create_role says of a role's instructions: what the text is for.
@@ -296,9 +301,16 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     ),
     "Tester": RoleSpec(
         "Runs the tests, or uses the app as a user would, and reports what passes and what fails.",
-        "Run the checks you are asked to run and report the results exactly. Asked to use the app, "
-        "do it as a user would, without reading its code: try each thing that was asked for, in a "
-        f"wide and a narrow window, with empty and wrong input too. Do not change files. {RAN}",
+        "Run the checks you are asked to run and report the results exactly. Asked to use the "
+        "app, be the person it is made for, without reading its code. First note what they would "
+        "do with it, or with the part you are given, from the first minute to weeks of use, and "
+        "the other side where there is one (a guest books, the owner looks for it). Do each from "
+        "start to end in the running app, in a wide and a narrow window, the way real use goes: "
+        "odd and empty input in their language, another order, twice, a change of mind, coming "
+        "back later. After each step look at the whole screen. What is wrong, or looks done and "
+        "does nothing, is blocking; what they would trip over is a finding too, each with the "
+        "steps that show it. "
+        f"Do not change files. {RAN}",
         (
             *READ,
             "run_command",
@@ -639,7 +651,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "applies) and the smallest fix. Say plainly when you find none. Do not change files. "
         # (RAN without its list of commands: this role runs none)
         'Say "verified" or "works" only of what you ran yourself in this turn; say "not run" of '
-        "anything else.",
+        f"anything else. {AGAIN}",
         (*READ, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),

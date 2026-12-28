@@ -689,6 +689,11 @@ export function MessageList({
   // The turn the focus is in as this draws (the page as it was): a step it was on that folds now gives it to the fold's line.
   const focusedRun = document.activeElement?.closest('article.turn')?.getAttribute('data-run') ?? null
   const pinned = useRef(true)
+  const lastTop = useRef(0)
+  const toEnd = (el: HTMLDivElement) => {
+    el.scrollTop = el.scrollHeight
+    lastTop.current = el.scrollTop
+  }
   // Scrolled up: a button back to the latest, as a terminal has.
   const [away, setAway] = useState(false)
   // Each comparison's pick as its view last read it: the side not used folds into one closed row (slice 54).
@@ -709,7 +714,7 @@ export function MessageList({
   // Follow new content only while the reader is already at the bottom.
   useEffect(() => {
     const el = scroller.current
-    if (el && pinned.current) el.scrollTop = el.scrollHeight
+    if (el && pinned.current) toEnd(el)
   })
   // (Also as the message box under it grows with what is written: the last words stay over it.)
   const none = state.messages.length === 0
@@ -717,7 +722,7 @@ export function MessageList({
     const el = scroller.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(() => {
-      if (pinned.current) el.scrollTop = el.scrollHeight
+      if (pinned.current) toEnd(el)
     })
     watch.observe(el)
     return () => watch.disconnect()
@@ -1327,7 +1332,10 @@ export function MessageList({
       ref={scroller}
       onScroll={e => {
         const el = e.currentTarget
-        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+        // Only a scroll up lets go: as the box grows, one of our own may come late, with the end further off.
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = true
+        else if (el.scrollTop < lastTop.current) pinned.current = false
+        lastTop.current = el.scrollTop
         setAway(!pinned.current)
       }}
     >

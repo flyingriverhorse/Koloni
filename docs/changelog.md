@@ -44,7 +44,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: KOLONİ ticks the steps in an approved plan's document itself, as the Orchestrator marks them done in the list. Before, the Orchestrator had to change the file for each step, and could forget. ([docs](use/plan-first.md#the-document)).
 - **Chat**: when a check finds a fault in a finished step, the Orchestrator is told to put that step back to work, with the reason, instead of adding a new one ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Agents**: whoever changes something you can see or use is told to look at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using it, one with a window on your computer, where [those tools](tools/computer.md) are on; a picture or a deck by opening it; an API by a real request. The answer says what nobody could look at. These are words to a model, not a check ([docs](tools/built-in.md#the-orchestrators-own-tools)).
-- **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it as you would. The Tester's words say so now; a Tester whose words you changed keeps yours ([docs](agents/roles.md)).
+- **Agents**: after big work that shows on the screen, the Orchestrator is told to have a **Tester** use it from start to end as the person it is made for, with odd input, twice and after coming back. A Tester whose words you changed keeps yours ([docs](agents/roles.md)).
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](automation/todo.md#follow-up-tasks)).
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](use/ready.md#a-secret)).
@@ -52,6 +52,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Agents**: when a plan is used up, the Orchestrator is told by this computer's clock when it resets, no longer in UTC.
 - **Chat**: with **Plan first** on, a plan no longer fails with "limit reached" because the plan of your strongest model is used up. The next strongest model writes it, or the chat's own model where none is left, and the Orchestrator's **Details** say why ([docs](models/limits.md#a-plan-that-is-used-up)).
 - **Agents**: KOLONİ no longer picks a model whose plan it knows to be used up, with no credits left. The next model of the tier or of the role's **Try first** list gets the job, else the chat's, and the agent's line says why. A model you chose yourself stays ([docs](models/limits.md#a-plan-that-is-used-up)).
 - **Agents**: where the Orchestrator's role has a **Try first** list and its first model is passed over, its **Details** now say why ([docs](models/providers.md)).
@@ -78,8 +79,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Workspace**: added lines in Windows files no longer show an extra `\r` at the end ([docs](use/workspace.md#a-file)).
 - **Source control**: when Git stops **Pull** over a file marked unchanged or skipped, the message explains how to remove the mark ([docs](use/source-control.md#fetch-pull-and-push)).
 - **Plan first**: a plan for the jobs on your To-do is made from the list. The Orchestrator could not read To-do while it planned, and asked you where the list was.
-- **Agents**: the Orchestrator is told to fix what a review found and go on. Only a big fix gets a second look.
+- **Agents**: the Orchestrator is told to have what a Tester or Reviewer finds in work you asked for mended and looked at again, until nothing is wrong any more. It is told not to end with a list of work it could have done ([docs](agents/roles.md)).
+- **Agents**: an answer is to name what was installed on your computer.
 - **To-do**: "do the tasks on To-do" ticks them more reliably. Claude's haiku run Native did the work of whole lists and left every task as it was: reading the list now says to mark each task doing and done ([docs](automation/todo.md#working-through-to-do)).
+- **Agents**, **Canvas**: when a Tester or Reviewer looks again, what it finds then takes the place of what it found before: beside its name, on the map and in what the Coder is handed. The Orchestrator is told whether the earlier findings still stand, also after a mere question. Where a new Tester looked instead, what the first one found is handed on with word of that later look. Before, the Coder could be handed what was already mended ([docs](agents/roles.md)).
 - **Agents**: work that changes `.gitignore` is taken in by the Orchestrator as any other. It waited for your press on its card, so a list you left running stopped there.
 - **Agents**: "have an agent read the notes" opens an agent, also in Turkish and where the job is only to read. Claude's haiku took "bir ajan okusun" for a word to itself and did the job.
 - **Plan**: a plan written by Claude Code in **Session** mostly no longer says that your project is not under git. Claude Code says so of the empty folder it is started in.
@@ -103,6 +106,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: an Orchestrator on Claude Code, Codex, Copilot or agy no longer waits for its agents with a sleep command. It was told that it waits while they work, and slept on for minutes after they had ended. An agent is told as well that the files other agents write do not come into its own copy: one slept as it waited for them there.
 - **Agents**: an agent whose command is refused because it stops programs by name (`taskkill /IM python.exe`), KOLONİ's own too, is told how to stop the one it started. It left what it had made untried before.
 - **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
+- **Tools**: an agent that tries your app can press **OK** where the page asks “Are you sure?”, and write the text a page asks for. Before, it could only cancel, so a delete was never tried to its end. On a site out on the internet KOLONİ's judge looks at it first ([docs](tools/built-in.md#browser)).
+- **Tools**: an agent can press the space bar in its browser, so it can play a game it made to the end. A game that listens for the space bar or a number key got neither, and a space was not written into a field.
+- **Chat**: what a CLI's own tools did is said in words, “Read 2 files, searched 1 time”, not “claude__Read ×2, claude__Glob ×1”. A job's name with letters written as codes (“Men\u00fc”) is shown as “Menü”.
+- **CLIs**: git works for an agent also where your computer hands git its settings by number (`GIT_CONFIG_COUNT`). KOLONİ took one of them for a secret and left it out, and every git command failed.
 - **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](tools/built-in.md#browser)).
 
 ### Security

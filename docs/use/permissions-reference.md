@@ -206,7 +206,7 @@ These are judged as a file step is, with the same ends:
 | calls a tool of an MCP server you have not trusted, or one marked **Ask** (new and changed tools are marked so) | fine where your words call for it; risky where it sends, deletes or changes something you did not ask for |
 | starts an MCP server whose program lies in a folder agents write in, not as you last started it | the same |
 | opens a site you marked **Ask first** | fine where your words ask for that site |
-| sends a form, types into a password field, clicks Sign in, or acts inside a frame | the same |
+| sends a form, types into a password field, clicks Sign in, says **OK** to a question of the page, or acts inside a frame | the same |
 | clicks Pay, Buy, Checkout, Subscribe, Place order or Delete account, or presses Enter in such a form | fine **only** where your own words ask for that very payment or purchase |
 | adds a skill (`add_skill`) | risky, unless you asked for this skill |
 

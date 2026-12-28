@@ -52,13 +52,15 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 | Role | What it is for |
 |---|---|
-| **Tester** ▶ | Runs tests or tries the app and reports what passes and fails |
+| **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails |
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
 | **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
 
-After a big change you can see, the Orchestrator is told to have a Tester try it as you would. It asks for a second
-review only where the fix itself was a big change.
+After a big change you can see, the Orchestrator is told to have a Tester try it as the person it is made for would, from
+start to end. What a Tester or Reviewer finds is mended and looked at again, by the same agent or a new one, until
+nothing more is wrong. That takes longer: say so where you want it quick. What is only a matter of taste may stay, and
+the answer names it.
 
 **Write**
 
@@ -113,6 +115,7 @@ for it, such as **Always strongest**. Its switch turns the role on and off and o
 - Drag a cell to another frame to move the role, or pick its **Category** in the panel. It keeps its tools. A line
   at the foot of the page says where it is now, with **Undo**.
   A role in **Check** ends its report with findings for the other roles; the others report in their own words.
+  When one looks again, its row shows what it found last.
 - A frame's **⋯** renames, colours, moves or deletes the category (one you made, once it is empty) and folds the others.
 
 ## A role's panel

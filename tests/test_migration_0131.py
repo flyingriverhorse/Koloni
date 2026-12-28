@@ -41,9 +41,9 @@ def test_stock_checking_roles_are_told_an_edited_one_is_not_and_back(tmp_path):
     after = _said(db)
     for name in ("Tester", "Security reviewer", "Model evaluator"):
         assert after[name] == f"{M.ROLES[name]} {M.RAN}"
-        # (a new install's words are the same; the Tester's went on: migration 0257)
-        assert name == "Tester" or after[name] == BUILTIN_ROLES[name].instructions
+        # (a new install's words begin the same: they went on, migrations 0257 and 0259)
+        assert name == "Tester" or BUILTIN_ROLES[name].instructions.startswith(after[name])
     assert after["Reviewer"] == EDITED
-    assert f"{M.ROLES['Reviewer']} {M.RAN}" == BUILTIN_ROLES["Reviewer"].instructions
+    assert BUILTIN_ROLES["Reviewer"].instructions.startswith(f"{M.ROLES['Reviewer']} {M.RAN}")
     command.downgrade(cfg, "0130")
     assert _said(db) == before

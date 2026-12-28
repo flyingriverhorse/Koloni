@@ -155,10 +155,10 @@ def test_a_finding_is_blocking_unless_marked_a_suggestion_and_a_failing_test_alw
     assert "- greet says Helo | kind: code | role: Coder\n" in carried
     assert _hand_on(found) == (
         "\n\nFindings to hand on: Coder (3)"
-        "\n\nSuggestions, yours to hand on or to tell the user of: 1"
+        "\n\nSuggestions, yours to mend, to hand on or to leave with a reason: 1"
     )
     assert _hand_on([f for f in found if not f["blocking"]]) == (
-        "\n\nSuggestions, yours to hand on or to tell the user of: 1"
+        "\n\nSuggestions, yours to mend, to hand on or to leave with a reason: 1"
     )
 
 
@@ -214,7 +214,7 @@ def test_a_report_of_a_role_not_of_the_check_kind_has_no_findings(
     assert agent(snap, "Researcher")["findings"] is None
 
 
-def test_a_check_role_answering_a_message_is_not_told_the_findings_section(
+def test_a_check_role_sent_on_by_a_message_is_told_the_findings_section_again(
     make_client, wait_run, project_dir
 ):
     _, model, _ = run(
@@ -225,7 +225,7 @@ def test_a_check_role_answering_a_message_is_not_told_the_findings_section(
         Reviewer=[text("Findings: none"), text("There are none.")],
     )
     told = model.calls_of["Reviewer"]
-    assert "| kind:" in told[0][0]["content"] and "| kind:" not in told[1][0]["content"]
+    assert "| kind:" in told[0][0]["content"] and "| kind:" in told[1][0]["content"]
 
 
 def test_a_check_role_speaking_in_a_discussion_is_not_told_the_findings_section(

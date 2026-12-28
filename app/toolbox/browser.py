@@ -28,7 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import SplitResult, unquote, urlsplit
@@ -96,6 +96,8 @@ REDRAWN = 0.4
 MAX_READ = 20_000
 MAX_CONSOLE = 100
 LOAD_WAIT = 10.0
+# For a question a call said OK to: a page may ask it only once its server has answered.
+ASK_WAIT = 3.0
 PDF_WAIT, PDF_PAUSE = 5.0, 0.2  # (measured: a page drawn 0.2-0.4 s after its viewer's load)
 PROFILE_PAUSES = (0.1, 0.2, 0.4, 0.8, *[1.0] * 9, 0)  # after each try; none after the last
 # A ceiling, not a pace: a cold start on a busy machine (a CI runner) went past 10 s.
@@ -511,6 +513,7 @@ MAX_REFUSED = 8
 # (a page logging 70 MB) ends the browser.
 MAX_MESSAGE = 64 * 1024 * 1024
 MAX_DIALOG = 200
+CANCELLED = "Cancel was pressed. For OK, give ok in the call that brings the question up"
 SHOTS_KEPT = 7 * 24 * 3600
 _WHERE_JS = _tag("where") + "[location.href, document.title]"  # (in one: of the same page)
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
@@ -605,11 +608,12 @@ def _what_js(arg: dict) -> str:
     )
 
 
-def stop(found: object, action: str) -> tuple[str, str, str] | None:
+def stop(found: object, action: str, ok: bool = False) -> tuple[str, str, str] | None:
     """Whether an action on a site's page goes to Full auto's judge first - and as what: its
     kind, what it does, and the host. `action` is "click", "type" or "press" (Enter
     or Space on the field or button with the focus, which may send or click it); `found`
-    what `_what_js` gave. Fails closed: what cannot be read, or a frame, waits too.
+    what `_what_js` gave; `ok` whether it presses OK on what the page then asks, which waits
+    whatever the words are. Fails closed: what cannot be read, or a frame, waits too.
     shortcut: a field a page masks itself (no type=password) is not seen as one; the page can
     change the element between this look and the action."""
     if not isinstance(found, dict) or not found.get("host"):
@@ -627,7 +631,7 @@ def stop(found: object, action: str) -> tuple[str, str, str] | None:
         return None
     if found.get("posts"):
         return ("form", "send a form" + says, host)
-    if SIGN_WORDS.search(words):
+    if ok or SIGN_WORDS.search(words):
         return ("sign", f"{action} a button or link{says}", host)
     return None
 
@@ -676,6 +680,9 @@ class Browser:
         self._refused: list[str] = []
         self.gone = False
         self.crashed = False  # (the page's tab, till a page is loaded again: `CRASHED`)
+        self._ok: str | None = None  # (`saying`)
+        self._ok_for: str | None = None
+        self._asked = asyncio.Event()
 
     async def start(
         self,
@@ -863,12 +870,8 @@ class Browser:
         elif message.get("method") == "Target.attachedToTarget":
             await self._attached(message)
         elif message.get("method") == "Page.javascriptDialogOpening":
-            # An alert would hold every later call till its 30 s are up: dismissed.
-            said = " ".join(str(message.get("params", {}).get("message", "")).split())
-            self._note(f"the page showed a dialog: {said[:MAX_DIALOG]}; it was dismissed")
-            await self._tell(
-                "Page.handleJavaScriptDialog", {"accept": False}, message.get("sessionId")
-            )
+            answer = self._answer(message)
+            await self._tell("Page.handleJavaScriptDialog", answer, message.get("sessionId"))
         elif message.get("method") == "Page.frameStartedLoading":
             self._loading.set()
         elif message.get("method") == "Page.loadEventFired":
@@ -880,6 +883,67 @@ class Browser:
                 self._console.pop(0)
                 self._dropped += 1
             self._console.append(line)
+
+    @contextlib.contextmanager
+    def saying(self, ok: str | None, host: str | None = None) -> Generator[None]:
+        """What is done in here is a call that said `ok`: the first question the page asks meanwhile
+        is answered OK, with `ok` for the text a prompt asks for. None: Cancel, as any later one.
+        `host`: the site Full auto's judge let that OK through for - on a question of another's,
+        such as a page the call led to, Cancel. None: the user's own pages, which nobody judged.
+        shortcut: one a page's timer asks just then is taken for the call's; and of two in a row the
+        second is cancelled - a list of answers if a page that asks twice is seen."""
+        self._ok, self._ok_for = ok, host
+        self._asked.clear()
+        try:
+            yield
+        finally:
+            self._ok = None
+
+    def _answer(self, message: dict) -> dict:
+        """A dialog's answer (`saying`), given at once: open, it would hold every later call till
+        its 30 s are up. What was asked and answered ends the tool's result."""
+        asked = message.get("params", {})
+        kind = asked.get("type")
+        said = " ".join(str(asked.get("message", "")).split())[:MAX_DIALOG]
+        if kind == "alert":  # (it has one button, and asks nothing)
+            self._note(f"the page showed a dialog: {said!r}; it was dismissed")
+            return {"accept": False}
+        if message.get("sessionId") != self._session:  # (its OK is left for the page's own)
+            self._note(f"a window the page opened asked {said!r}: Cancel was pressed")
+            return {"accept": False}
+        self._asked.set()
+        # (Whose it is by the browser's own word: a frame's, or a page the call led to.)
+        host = urlsplit(str(asked.get("url", ""))).hostname
+        page = f"the page on {host}" if host else "the page"
+        question = f"{page} asked {said!r}"
+        if kind == "beforeunload":  # (Chrome gives no words of the page's own for it)
+            question = f"{page} asked whether to leave it unsaved"
+        elif kind == "prompt":  # (that a text is wanted, or "yes" would be written into it)
+            offered = str(asked.get("defaultPrompt", ""))[:MAX_DIALOG]
+            question += f" and for a text (it offers {offered!r})"
+        ok, self._ok = self._ok, None
+        if ok is None:
+            self._note(f"{question}: {CANCELLED}")
+            return {"accept": False}
+        # (Leaving sends nothing - and an open leaves a page of another host than its own.)
+        if self._ok_for is not None and self._ok_for != host and kind != "beforeunload":
+            whose = f"a page on {self._ok_for}" if self._ok_for else "another page"
+            self._refused.append(f"{question}: Cancel was pressed, as the OK was for {whose}")
+            return {"accept": False}
+        with_text = f", with {ok!r}" if kind == "prompt" else ""
+        # (Not `_note`d: said whatever else the page was refused.)
+        self._refused.append(f"{question}: OK was pressed{with_text}")
+        return {"accept": True, "promptText": ok}
+
+    async def _question(self) -> None:
+        """Wait for the question a call said OK to (`saying`), if none came yet."""
+        if self._ok is None:
+            return
+        try:
+            await asyncio.wait_for(self._asked.wait(), ASK_WAIT)
+        except TimeoutError:
+            self._ok = None
+            self._refused.append("the page asked nothing: OK was not pressed")
 
     def _crashed(self, session: str | None) -> None:
         """The page's tab crashed (`CRASHED`): every wait for it ends now, and each later call
@@ -1065,6 +1129,7 @@ class Browser:
             raise BrowserError(f"{url}: {gone['errorText']}")
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self._loaded.wait(), LOAD_WAIT)
+        await self._question()
         where = await self.where()
         with contextlib.suppress(TimeoutError, BrowserError):
             if await self._eval(_KIND_JS) == "application/pdf":
@@ -1073,14 +1138,16 @@ class Browser:
 
     async def _pdf_drawn(self) -> None:
         """A PDF counts as loaded while its viewer still stands empty (an agent took that picture,
-        28 Dec 2026): until the picture has changed since, and then stays as it is."""
+        28 Dec 2026): until the picture has changed since, and then stays as it is for as many
+        looks as that took, and one - a slow computer shows the viewer's bar before the page."""
         empty = last = (await self.screenshot())[0]
-        while True:
+        looks = changed = 0
+        while last == empty or looks <= 2 * changed:
             await asyncio.sleep(PDF_PAUSE)
             now = (await self.screenshot())[0]
-            if now == last != empty:
-                return
-            last = now
+            looks += 1
+            if now != last:
+                last, changed = now, looks
 
     async def where(self) -> str:
         """Where the page is, and its title: "http://127.0.0.1:5173/ - Vite App"."""
@@ -1192,7 +1259,7 @@ class Browser:
         self,
         selector: str | None,
         text: str,
-        judge: Callable[[object], Awaitable[None]] | None = None,
+        judge: Callable[[object], Awaitable[object]] | None = None,
     ) -> str:
         """`judge` (on a site): given what has the focus once it is focused - looked at in
         KOLONİ's own world (`what`), so a page that names another field, or turns this one
@@ -1215,18 +1282,22 @@ class Browser:
         if code is None and len(key) != 1:
             raise BrowserError(
                 f"unknown key {key!r}: one character, or one of "
-                + ", ".join(k for k in KEYS if k != " ")
+                + ", ".join(k.replace(" ", "Space") for k in KEYS)
             )
         self.marked = ("", [])  # (a key may scroll a box inside the page: `scroll`)
         self._loading.clear()
         self._loaded.clear()
+        # (The place on the keyboard, which a game listens for: "Space", "Digit1", "KeyA".)
+        place = "Space" if key == " " else key if code else f"Key{key.upper()}"
+        if key.isdecimal():
+            place = f"Digit{key}"
         for kind in ("keyDown", "keyUp"):
-            params: dict = {"type": kind, "key": key, "code": key if code else f"Key{key.upper()}"}
+            params: dict = {"type": kind, "key": key, "code": place}
             if code:
                 params["windowsVirtualKeyCode"] = code
             if kind == "keyDown" and key == "Enter":
                 params["text"] = "\r"
-            elif kind == "keyDown" and code is None:
+            elif kind == "keyDown" and len(key) == 1:
                 params["text"] = key
             await self._call("Input.dispatchKeyEvent", params)
         return f"pressed {key}; now at {await self._settled()}"
@@ -1310,6 +1381,7 @@ class Browser:
     async def _settled(self) -> str:
         """Where the page is once the navigation the last action started, if any, is through
         (at most LOAD_WAIT seconds)."""
+        await self._question()
         await asyncio.sleep(0.2)
         if self._loading.is_set():
             with contextlib.suppress(TimeoutError):

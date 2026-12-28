@@ -403,6 +403,7 @@ def test_a_password_and_a_form_on_a_site_are_judged_at_full_auto(
                 step(call("browser_click", {"text": "Start"}, "b4")),
                 step(call("browser_click", {"text": "Sign in"}, "b5")),
                 step(call("browser_key", {"key": "x"}, "b6")),
+                step(call("browser_key", {"key": "Space"}, "b6s")),
                 step(call("browser_key", {"key": "Tab"}, "b7")),
                 text("done"),
             ],
@@ -418,6 +419,7 @@ def test_a_password_and_a_form_on_a_site_are_judged_at_full_auto(
         ("browser_type", "succeeded"),
         ("browser_click", "succeeded"),
         ("browser_click", "denied"),
+        ("browser_key", "failed"),
         ("browser_key", "failed"),
         ("browser_key", "succeeded"),
     ]
