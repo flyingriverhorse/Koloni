@@ -107,8 +107,16 @@ def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
             _agent(session, run_id, name="Reviewer").findings = [found]
         coder = session.scalar(select(Role).where(Role.name == "Coder"))
         session.commit()
-        (_id, handed), _task = runner._findings_handed(_lead(w2, cid), "reviewer", coder, "Fix it")
-        assert f"seen in {w1}" in handed and f"seen in {a}" not in handed
+        (_id, handed), _, told = runner._findings_handed(
+            _lead(w2, cid), "reviewer", coder, "Fix it"
+        )
+        assert f"seen in {w1}" in handed and f"seen in {a}" not in handed and not told
+        # (A new one of a later answer looked again since - not one that an agent of it opened.)
+        for name, depth in (("Reviewer 2", 1), ("Reviewer 3", 2)):
+            _agent(session, w2, name=name, depth=depth).findings = []
+        session.commit()
+        *_, told = runner._findings_handed(_lead(w2, cid), "reviewer", coder, "Fix it")
+        assert "Reviewer 2 looked later and found nothing" in told
         # (...also where it found nothing: what the one before it found is not handed on)
         newest = _agent(session, w2, name="Reviewer")
         newest.findings = []
@@ -127,7 +135,7 @@ def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
         told.content, told.from_agent_id = "It fails.", reviewer.id
         session.add(told)
         session.commit()
-        (one, handed), _task = runner._findings_handed(lead, "reviewer", coder, "Fix it")
+        (one, handed), *_ = runner._findings_handed(lead, "reviewer", coder, "Fix it")
         assert one == reviewer.id and f"seen in {w1}" in handed
         # ...not a note to another agent of this answer, nor one of another chat's agent.
         told.agent_id = _agent(session, b).id

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent import chat_candidates
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
-from app.agent.summary import _hand_on
+from app.agent.summary import _became, _hand_on
 from app.agent.words import (
     ANSWER_TOOLS,
     runs_commands,
@@ -42,15 +42,6 @@ from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-# Told to an agent of a check role that is sent on by a message, before FINDINGS_PROMPT: its newest
-# look is what stands on record (`_found`), and a question to it is no look.
-LOOK_AGAIN = (
-    "You reported on this work before. Where the message has you look at it again, end your report "
-    "with all that is wrong now, also what you found before and is not mended: it takes the place "
-    "of your earlier findings. Where it only asks you something, answer it with no Findings "
-    "section, not even `Findings: none`: then what you found before stands."
-)
 
 
 class MemoryMixin:
@@ -436,7 +427,7 @@ class MemoryMixin:
         hear one asked in it."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
-            previous = record.status
+            previous, earlier = record.status, record.findings or []
             # (an expert's web search is for answering - its only work.)
             searches = bool(
                 (
@@ -462,10 +453,10 @@ class MemoryMixin:
                 if koloni or left is not None
                 else None
             )
-            looks = kind == "continue" and self._tells_findings(session, target)
+        if kind == "continue" and previous == "completed":
+            # (One cut short and told to go on is still at the same look: counted from its start.)
+            target = self._ctxs[target.agent_id] = replace(target, look_from=last_call or 0)
         now_on = self._role_now(target)
-        if looks:
-            now_on = replace(now_on, instructions=f"{now_on.instructions}\n\n{LOOK_AGAIN}")
         inbound_id = self._reply_turn_send(ctx, target, body, koloni, inbound_id, left)
 
         turn = replace(now_on, calls_from=last_call or 0, in_turn=True)
@@ -504,7 +495,8 @@ class MemoryMixin:
                 done: dict = {"status": status, "error": error, "ended_at": now()}
                 if reply:
                     done["report"] = reply
-                # (Its newest look stands; one cut short, or no look at all, takes nothing back.)
+                # (Its newest look stands; one cut short, or no look at all, takes nothing back:
+                # its opener is told which.)
                 found = self._found(turn, reply) if status == "completed" else None
                 done |= {} if found is None else {"findings": found}
                 # What it changed in this turn is taken into the project like the rest.
@@ -534,7 +526,8 @@ class MemoryMixin:
             reply = f"{reply}\n\n{left_out}" if reply else left_out
 
         status, result = self._reply_turn_result(ctx, target, kind, status, error, reply)
-        return status, result + _hand_on(found)
+        became = _became(title_of(target.name), earlier, found) if kind == "continue" else ""
+        return status, result + became + _hand_on(found)
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None

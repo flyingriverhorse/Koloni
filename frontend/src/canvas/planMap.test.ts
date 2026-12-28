@@ -57,6 +57,12 @@ test('a step added on the way that says no wait stands under all before it; thos
   ]
   const { boxes, lines } = mapOf(planWork([shows(list)], [at('A', 1, 1, 5), at('B', 2, 2, 6), at('T', 5, 20)]))
   expect(boxes.map(box => box.row)).toEqual([0, 0, 1, 2, 3, 4])
+  // One sent a message later was over at its report all the same.
+  const report = { id: 'r', run_id: 'w', from_agent_id: 'A', to_agent_id: 'w', kind: 'report' as const, content: '' }
+  const asked = planWork([shows([row(1, 'completed'), row(2)])], [at('A', 1, 1, 25), at('B', 2, 20)], {
+    channelMessages: [{ ...report, created_at: worker('A', 1, 5).created_at }],
+  })
+  expect(mapOf(asked).lines).toContain('1>2')
   expect(lines).toContain('4>5')
   // Nobody said what waits for what: who worked when does.
   const bare = [row(1, 'completed'), row(2, 'completed'), row(3)]
@@ -385,6 +391,20 @@ test('sent back: the step is in its second round, the line of its findings goes 
   expect(anew.said(6)).toEqual(['done', 'No findings, second round'])
   expect(anew.box(6).team.map(one => one.line)).toEqual(['2 findings', 'No findings'])
   expect(back(anew.edges)).toEqual([])
+  // The first is asked something after that: its end moves, its look does not.
+  const asked = mapOf({
+    ...state,
+    agents: [
+      ...mendedBy(25).map(a => (a.id === 'Reviewer' ? { ...a, ended_at: at(32) } : a)),
+      worker('Reviewer 2', 6, 26, 30, { role_name: 'Reviewer', findings: [] }),
+    ],
+    channelMessages: [
+      found,
+      { ...found, id: 'r', from_agent_id: 'Reviewer', to_agent_id: 'w', kind: 'report', created_at: at(15) },
+    ],
+    toolCalls: [...lists, shows(steps('completed', 'completed'))],
+  })
+  expect(asked.said(6)).toEqual(['done', 'No findings, second round'])
   const open = mapOf({ ...state, agents })
   expect(open.said(4)).toEqual(['run', 'Second round: mends 2 findings'])
   expect(back(open.edges)).toEqual([['step:w:6', 'step:w:4', 2]])

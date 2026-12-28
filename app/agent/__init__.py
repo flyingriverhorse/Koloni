@@ -3544,7 +3544,7 @@ class AgentRunner(
 
     def _found(self, child: Ctx, report: str | None) -> list | None:
         """The findings in a check role's report; None: none were looked for, or it gave none to
-        read (no Findings section) and nothing holds it - on a message, no new look."""
+        read (no Findings section) and nothing holds it: what is on record of it stands."""
         given = self._schema_reports.pop(child.agent_id, None)  # (handed back in its schema)
         if not report and given is None:
             return None
@@ -3562,14 +3562,14 @@ class AgentRunner(
                 if given is not None
                 else (_findings(report or "", roles, agents), _failing_before(report or ""))
             )
-            if _blocking(found) or (found is None and child.in_turn):
-                return found
-            return [*(found or []), *self._failing_held(session, child, before)] or found
+            held = [] if _blocking(found) else self._failing_held(session, child, before)
+            on = (session.get_one(Agent, child.agent_id).findings if found is None else found) or []
+            return [*on, *(one for one in held if one not in on)] if held else found
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:
         """A failed test run of its own in this look (`ledger.failed_tests`) is a blocking finding -
         unless the report says every test it names was failing before (`ledger.covered`)."""
-        ran = ledger.failed_tests(session, child.agent_id, child.calls_from)
+        ran = ledger.failed_tests(session, child.agent_id, child.look_from)
         if ran is None or ledger.covered(ran, before):
             return []
         return [{"what": ledger.failed_line(ran), "kind": "test", "role": None, "blocking": True}]

@@ -19,6 +19,7 @@ from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
+    LOOK_AGAIN,
     _ById,
     _compacted,
     _in_words,
@@ -1473,10 +1474,9 @@ class ContextMixin:
         ):
             system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer in the project: where tests run)
         if self._tells_findings(session, ctx):
-            schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
-            system += " " + (SCHEMA_FINDINGS_PROMPT if schema else FINDINGS_PROMPT).format(
-                roles=", ".join(self._open_roles(session, ctx))
-            )
+            said = SCHEMA_FINDINGS_PROMPT if _hands_back(ctx) else FINDINGS_PROMPT
+            system += " " + said.format(roles=", ".join(self._open_roles(session, ctx)))
+            system += f" {LOOK_AGAIN}" if ctx.look_from >= 0 else ""
         if links:
             # Unless it goes on from an earlier agent: then its history begins
             # with that one's task, put there link by link further down.
