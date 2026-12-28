@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
 import { agent, convState, fileChange, question, run, toolCall, userMessage } from '../test-fixtures'
 import type { View } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
 import { type AgentData, activityOf, deriveGraph } from './deriveGraph'
 import { nodeOf } from './foldGraph'
 import { type GoalData, waitsOf, withPlanMaps } from './planMap'
-import { at, mapOf, planWork, row, shows, taken, worker } from './planMap.fixtures'
+import { at, mapOf, planWork, row, sentBack, shows, taken, worker } from './planMap.fixtures'
 
 const jobOf = (state: ReturnType<typeof planWork>) =>
   (mapOf(state).nodes.find(node => node.kind === 'agent')!.data as AgentData).job
@@ -377,9 +378,13 @@ test('sent back: the step is in its second round, the line of its findings goes 
   expect(third.said(4)[1]).not.toContain('finding')
   expect(third.said(4)[1]).toContain('Third round')
   expect(back(third.edges)).toEqual([])
-  // Looked at again by the same agent, which finds nothing: its step says so; the line back stays till the step is ticked.
-  const agents = state.agents.map(a => (a.id === 'Reviewer' ? { ...a, findings: [] } : a))
-  const looked = mapOf({ ...state, agents, toolCalls: [...lists, shows(steps('completed', 'completed'))] })
+  // Looked at again by the same agent, which finds nothing: its step says so.
+  const clean = (all: typeof state.agents) => all.map(a => (a.id === 'Reviewer' ? { ...a, findings: [] } : a))
+  const looked = mapOf({
+    ...state,
+    agents: clean(mendedBy(25)),
+    toolCalls: [...lists, shows(steps('completed', 'completed'))],
+  })
   expect(looked.said(6)).toEqual(['done', 'No findings, second round'])
   expect(back(looked.edges)).toEqual([])
   // By a new Reviewer: the step goes by that look, and each box says what its own agent found.
@@ -405,9 +410,51 @@ test('sent back: the step is in its second round, the line of its findings goes 
     toolCalls: [...lists, shows(steps('completed', 'completed'))],
   })
   expect(asked.said(6)).toEqual(['done', 'No findings, second round'])
-  const open = mapOf({ ...state, agents })
+  const open = mapOf({ ...state, agents: clean(state.agents) })
   expect(open.said(4)).toEqual(['run', 'Second round: mends 2 findings'])
   expect(back(open.edges)).toEqual([['step:w:6', 'step:w:4', 2]])
+})
+
+test('sent back by a message inside one step: its box has the lines, and there is no line to itself', () => {
+  const back = (state: ConvState) =>
+    mapOf(state)
+      .box(1)
+      .back.map(one => [one.from, one.found, one.active])
+  const { edges } = mapOf(sentBack())
+  expect(back(sentBack())).toEqual([
+    ['Security reviewer', 3, false],
+    ['Tester', 1, false],
+    ['Security reviewer 2', 1, true],
+  ])
+  expect(edges.filter(e => e.findings !== undefined)).toEqual([])
+  // Ticked, with nobody at work on it: nothing there says something is wrong.
+  const over = sentBack({ toolCalls: [shows([row(1, 'completed'), row(2)])] })
+  const agents = over.agents.map(one => (one.id === 'Coder' ? { ...one, status: 'completed' as const } : one))
+  expect(back({ ...over, agents })).toEqual([])
+})
+
+test('sent back by a message from other steps, or by one of no step: one line for each two boxes, theirs counted together', () => {
+  const [coder, ...finders] = sentBack().agents.filter(one => one.depth === 1)
+  const state = (...steps: (number | null)[]) =>
+    sentBack({
+      toolCalls: [shows([row(1, 'inProgress'), row(2, 'completed'), row(3)])],
+      agents: [
+        ...sentBack().agents.filter(one => one.depth === 0),
+        ...[coder, ...finders].map((one, i) => ({ ...one, step: steps[i] })),
+      ],
+    })
+  const back = (of: ConvState) =>
+    mapOf(of)
+      .edges.filter(e => e.findings !== undefined)
+      .map(e => [e.source, e.target, e.findings, e.active])
+  expect(back(state(1, 2, 2, 3))).toEqual([
+    ['step:w:2', 'step:w:1', 4, false],
+    ['step:w:3', 'step:w:1', 1, true],
+  ])
+  expect(back(state(null, 2, 2, null))).toEqual([
+    ['step:w:2', 'agent:Coder', 4, false],
+    ['agent:Security reviewer 2', 'agent:Coder', 1, true],
+  ])
 })
 
 test('an agent that names no step, or one the list has not, stands beside the Orchestrator; one a step’s agent opened is of that step', () => {

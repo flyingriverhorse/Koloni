@@ -37,6 +37,8 @@ import {
   NODE_W,
   PUT,
   abreast,
+  ARC_HOOK,
+  crosses,
   bestColumns,
   EDGE,
   farthest,
@@ -300,13 +302,18 @@ const edgeClass = (e: GraphEdge, lit: GraphEdge[] | null): string | undefined =>
     .filter(Boolean)
     .join(' ') || undefined
 
-/** What a line React Flow draws says on it: its messages, or its findings, counted. */
+/** Which sides findings leave and come in at: those that face each other, or, with `others` between, one side of both. */
+function foundEnds(s: Rect, t: Rect, others: Rect[], down: boolean): Pick<Edge, 'sourceHandle' | 'targetHandle'> {
+  const [from, to] = [s, t].map(box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 }))
+  if (crosses({ x1: from.x, y1: from.y, x2: to.x, y2: to.y }, others)) return { targetHandle: 'side-in' }
+  return (down ? to.x < from.x : to.y < from.y)
+    ? { sourceHandle: 'up-out', targetHandle: 'up-in' }
+    : { sourceHandle: 'found-out', targetHandle: 'found-in' }
+}
+
+/** What a line React Flow draws says on it: its messages, counted. */
 const edgeLabel = (e: GraphEdge): string | undefined =>
-  e.messages
-    ? `${e.messages} message${e.messages > 1 ? 's' : ''}`
-    : e.findings !== undefined
-      ? `${e.findings} finding${e.findings === 1 ? '' : 's'}`
-      : undefined
+  e.messages ? `${e.messages} message${e.messages > 1 ? 's' : ''}` : undefined
 
 /** How thick a line is: lit, at work or talk or to a card, waiting, or any other. */
 const edgeWidth = (e: GraphEdge, lit: GraphEdge[] | null, talking: boolean): number =>
@@ -573,13 +580,15 @@ export function CanvasView({
   }, [graph, down, recount])
   // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
-  // How far a map's lines run right of its boxes, and under them.
+  // How far a map's lines run right of its boxes, and under them; and, the work going right, findings round a column.
   const far = useRef({ x: 0, y: 0 })
   useEffect(() => {
     const past = graph.edges.filter(e => laid.ways[e.id])
     const left = past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE))
     lines.current = Math.min(0, ...left, leftmost(laid) - EDGE)
-    far.current = map ? farthest(laid) : { x: 0, y: 0 }
+    const found = graph.edges.filter(e => !down && e.findings !== undefined && laid.positions[e.source])
+    const right = found.map(e => laid.positions[e.source].x + NODE_W + ARC_HOOK * 2)
+    far.current = map ? farthest(graph.nodes, laid) : { x: Math.max(0, ...right), y: 0 }
   })
   /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
@@ -1011,7 +1020,8 @@ export function CanvasView({
    * line. The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion or room,
    * an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that side) - are
    * joined round their right (going down, their foot), on one line along that side, into the far one's side dot. K-shared-bagli: a line to its card, where the layout found it room - else none.
-   * Going down, one that goes past a row goes round it (`ways`).
+   * Going down, one that goes past a row goes round it (`ways`). Findings go straight from side to side of two next to each
+   * other; going right, past others of the column, round its right too.
    * shortcut: going right, a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
    * shortcut: two places stacked in one column share one vertical at its right; give each place its own offset if they
    * are seen to tangle.
@@ -1026,9 +1036,14 @@ export function CanvasView({
     if (laid.trunks[e.id]) return roundLine(e, { ...data, findings: e.findings, map, points: laid.trunks[e.id] })
     if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
+    if (e.findings !== undefined) {
+      const others = graph.nodes.filter(n => laid.positions[n.id] && !n.parent && ![e.source, e.target].includes(n.id))
+      const boxes = others.map(n => rect(n.id))
+      return { type: 'lane', ...foundEnds(s, t, boxes, down), data: { ...data, findings: e.findings } }
+    }
     if (e.messages) return { type: 'lane', data }
     // (Going down, square: a curve to one far beside runs flat along the tops of the others.)
-    return down && e.findings === undefined ? { type: 'round', data } : {}
+    return down ? { type: 'round', data } : {}
   }
   // What is lit: the talk line whose words are shown, or the agent selected and its lines; the rest fades (W).
   // (A line of another turn's is not on this one.)
@@ -1102,8 +1117,6 @@ export function CanvasView({
         source: e.source,
         target: e.target,
         className: edgeClass(e, lit),
-        // Findings handed on: from under the box that found them to the top of the one given them.
-        ...(e.findings !== undefined && { sourceHandle: 'found-out', targetHandle: 'found-in' }),
         ...drawn,
         // (Its label, drawn apart from the line, fades with it.)
         ...(drawn.type && {
@@ -1118,11 +1131,7 @@ export function CanvasView({
         animated: e.active,
         // (Drawn by its own line where it is one of edges.tsx's.)
         label: drawn.type ? undefined : edgeLabel(e),
-        // (a findings label in its line's colour: between two boxes close together, the label is most of the line)
-        labelStyle: {
-          fill: e.findings !== undefined ? 'var(--warn)' : 'var(--muted)',
-          fontSize: 'var(--text-kicker)',
-        },
+        labelStyle: { fill: 'var(--muted)', fontSize: 'var(--text-kicker)' },
         // The canvas's own background (there is no --canvas: that drew the label on black).
         labelBgStyle: { fill: 'var(--bg)' },
         // Which way the work, the findings and the talk go.

@@ -278,6 +278,10 @@ starts does not move the canvas away from what you look at.
   ([more](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 - **Lines** show work handed on, agents that talked, and an agent that waits for a file another holds. **Canvas legend**
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
+- **What one agent found goes back to the one that mends it**: a line in the warning colour with how many findings, also where the
+  Orchestrator sends an agent that worked before back to work. One line for each two agents, however many rounds; only what must change
+  counts, not suggestions. It moves while they are being mended, then stands still, and is gone once the agent that found them has
+  looked again.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
 - **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
@@ -299,7 +303,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   those it waits for. The line is solid once the work waited for is done, and dashed until then. A step the Orchestrator said
   no wait of stands under those before it in the list, or beside one whose agent worked at the same time.
 - **A step's agents hang under it**, each in a small box of its own: its name, model and time, and what it does now or what came of it.
-  Four at most: those at work and the newest. Press one to open its window; press the step for its panel.
+  Four at most: those at work, those that mend what another found, and the newest. Press one to open its window; press the step for its panel.
 - **"At work" comes from KOLONİ's record.** A step has an agent only where the Orchestrator opened one for it, or opened
   one while that was the only step under way, or the only one left for its role. An agent of no step stands
   beside the Orchestrator.
@@ -307,7 +311,7 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
-  done again.
+  done again. Where one step has both agents, the line runs beside their boxes, with the number at the one that found them.
 - **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
   asks you something, the box says that too.
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.

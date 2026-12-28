@@ -583,18 +583,6 @@ button.shared-row:hover,
   white-space: normal;
 }
 
-/* Its label stands beside the line, not over it (slice 84d): moved by its own width, ground and words alike. */
-.edge-findings .react-flow__edge-text,
-.edge-findings .react-flow__edge-textbg {
-  transform-box: fill-box;
-  transform: translateX(calc(50% + 6px));
-}
-/* (The work going down, that line runs across: over it.) */
-[data-direction='down'] .edge-findings .react-flow__edge-text,
-[data-direction='down'] .edge-findings .react-flow__edge-textbg {
-  transform: translateY(calc(-50% - 6px));
-}
-
 /* An agent at work (slice 84d): the dot of what it does now blinks, and the lines of work at work flow. */
 .node-now .status::before {
   animation: pulse 1.2s ease-in-out infinite;
@@ -644,7 +632,8 @@ button.shared-row:hover,
 
 @media (prefers-reduced-motion: reduce) {
   .node-now .status::before,
-  .react-flow .react-flow__edge.animated path {
+  .react-flow .react-flow__edge.animated path,
+  .step-back-run {
     animation: none;
   }
 }
@@ -1888,9 +1877,53 @@ button.plan-step:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  position: relative;
   box-sizing: border-box;
   width: 270px;
   padding: 8px 0 0 28px;
+}
+
+/* What one of them found goes back to another, right of their boxes (PlanNodes.tsx `Back`; canvas/planLayout.ts keeps the
+   room). */
+.step-back {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.step-back-under {
+  stroke: var(--bg);
+  stroke-width: 4;
+}
+
+.step-back-run {
+  stroke-width: 2;
+  stroke-dasharray: 5;
+  animation: dashdraw 0.5s linear infinite;
+}
+
+.step-back-tip {
+  fill: var(--warn);
+  stroke: none;
+}
+
+.step-back-count {
+  position: absolute;
+  left: calc(100% + 3px);
+  padding: 0 3px;
+  background: var(--bg);
+  color: var(--warn);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-strong);
+  line-height: 14px;
+  transform: translateY(-50%);
 }
 
 .step-agent {

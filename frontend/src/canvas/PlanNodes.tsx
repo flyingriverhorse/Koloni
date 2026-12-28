@@ -2,6 +2,7 @@ import { Check, Circle, Robot, X } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type ReactNode, useContext } from 'react'
 import { useNow } from '../agents/useNow'
+import { BACK, BACK_NEXT, CREW } from './planLayout'
 import { type GoalData, type StepData, type StepLook, type Try, type Worker, points as scored } from './planMap'
 import { took } from './timeline'
 import { NodeActions } from './toggleGroup'
@@ -56,6 +57,48 @@ function StepAgent({ agent }: { agent: Worker }) {
   )
 }
 
+/**
+ * What one of a step's agents found, back to the one that mends it: out of its box's side, along beside those between and in
+ * at the other's - all to one on one line, how many of them at the box that found them. Those being mended now move, over
+ * the rest.
+ */
+function Back({ team, back }: Pick<StepData, 'team' | 'back'>) {
+  const to = [...new Set(back.map(one => one.to))]
+  const rowOf = (id: string) => team.findIndex(one => one.id === id)
+  const lines = back.map((one, i) => {
+    const more = back.slice(0, i).filter(other => other.from === one.from).length
+    const [out, into] = [rowOf(one.from) * CREW + 45 - more * 16, rowOf(one.to) * CREW + 21]
+    const x = BACK + to.indexOf(one.to) * BACK_NEXT
+    const turn = out > into ? -6 : 6
+    const path = `M0 ${out}H${x - 6}q6 0 6 ${turn}V${into - turn}q0 ${turn} -6 ${turn}H7`
+    return { ...one, out, into, path }
+  })
+  return (
+    <>
+      <svg className="step-back" aria-hidden>
+        {[...lines]
+          .sort((a, b) => Number(a.active) - Number(b.active))
+          .map(({ from, to, active, path, into }) => (
+            <g key={`${from}>${to}`}>
+              {active && <path className="step-back-under" d={path} />}
+              <path className={active ? 'step-back-run' : undefined} d={path} />
+              <path className="step-back-tip" d={`M1 ${into}l8 -4v8z`} />
+            </g>
+          ))}
+      </svg>
+      {lines.map(({ from, to, found, out }) => {
+        const words = `finding${found === 1 ? '' : 's'} back to ${team[rowOf(to)].name}`
+        return (
+          <span key={`${from}>${to}`} className="step-back-count" style={{ top: out }} title={`${found} ${words}`}>
+            {found}
+            <span className="visually-hidden"> {words}</span>
+          </span>
+        )
+      })}
+    </>
+  )
+}
+
 /** One of the ways a step was tried: its score only where KOLONİ measured one. */
 const TryRow = ({ one, over }: { one: Try; over: boolean }) => (
   <span className={`step-try${over && !one.taken ? ' step-try-left' : ''}`}>
@@ -79,7 +122,7 @@ function Mark({ n, look }: Pick<StepData, 'n' | 'look'>) {
 }
 
 export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData & Record<string, unknown>>>) {
-  const { n, name, look, team, said, line, lost, tries, more } = data
+  const { n, name, look, team, back, said, line, lost, tries, more } = data
   return (
     <>
       <Doors />
@@ -111,6 +154,7 @@ export function StepNode({ id, data, selected: open }: NodeProps<Node<StepData &
           {team.map(one => (
             <StepAgent key={one.id} agent={one} />
           ))}
+          <Back team={team} back={back} />
         </div>
       )}
     </>

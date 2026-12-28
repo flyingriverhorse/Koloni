@@ -14,6 +14,7 @@ import {
   userMessage,
 } from '../test-fixtures'
 import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
+import { sentBack } from './planMap.fixtures'
 
 test('an empty conversation has no nodes', () => {
   expect(deriveGraph(convState())).toEqual({ nodes: [], edges: [] })
@@ -277,7 +278,7 @@ test('findings handed on are a line of their own from the agent that found them,
   )
   // (the Coder they were handed to is at work on them: the line flows - slice 84d)
   expect(g.edges.filter(e => e.findings !== undefined)).toEqual([
-    { id: 'findings:f1', source: 'agent:rev', target: 'agent:fix', active: true, findings: 1 },
+    { id: 'findings:rev>fix', source: 'agent:rev', target: 'agent:fix', active: true, findings: 1 },
   ])
   const line = (id: string) => (g.nodes.find(n => n.id === id)!.data as AgentData).findings
   // the roles on a short line, a count only where a role has more than one; each finding under the pointer
@@ -288,6 +289,15 @@ test('findings handed on are a line of their own from the agent that found them,
   })
   expect(line('agent:fix')?.line).toBe('no findings')
   expect(line('agent:old')).toBeNull()
+})
+
+test('sent back by a message after others found something: a line from each of them, the one it is at work on flowing', () => {
+  const lines = deriveGraph(sentBack({ toolCalls: [] })).edges.filter(e => e.findings !== undefined)
+  expect(lines.map(e => [e.source, e.target, e.findings, e.active])).toEqual([
+    ['agent:Security reviewer', 'agent:Coder', 3, false],
+    ['agent:Tester', 'agent:Coder', 1, false],
+    ['agent:Security reviewer 2', 'agent:Coder', 1, true],
+  ])
 })
 
 test('a findings line flows only while the agent it was handed to is at work (slice 84d)', () => {
@@ -313,7 +323,7 @@ test('a findings line flows only while the agent it was handed to is at work (sl
           },
         ],
       }),
-    ).edges.find(e => e.id === 'findings:f1')!.active
+    ).edges.find(e => e.id === 'findings:rev>fix')!.active
   expect([flows('running'), flows('queued'), flows('completed'), flows('failed')]).toEqual([true, false, false, false])
 })
 
