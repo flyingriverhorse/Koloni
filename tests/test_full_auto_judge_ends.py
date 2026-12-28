@@ -204,7 +204,8 @@ def test_a_code_limit_refuses_in_every_state_of_the_judge(
     said_why = refused["judged"]["why"]
     assert said_why.startswith("web access is off") if why == "web" else said_why == why
     assert refused["status"] == "refused" and refused["judged"]["not_run"] is True
-    assert call_result(client, cid, "k1") == risk_judge.NOT_RUN.format(why=said_why)
+    told = risk_judge.NOT_RUN.format(why=said_why) + command_facts.way_out(said_why, line)
+    assert call_result(client, cid, "k1") == told
     assert judge is None or judge.calls == []
 
 
