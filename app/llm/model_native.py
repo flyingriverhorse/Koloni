@@ -2505,7 +2505,7 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
 
 def claude_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> list[str]:
     """A role's tools as Claude Code's own, less what its parent agent's run is started without."""
-    off = set(claude_without(withheld))
+    off = {*claude_without(withheld), *(CLAUDE_SHELL_OUTPUT if "run" in withheld else ())}
     return list(
         dict.fromkeys(one for tool in tools for one in CLAUDE_OF.get(tool, ()) if one not in off)
     )
