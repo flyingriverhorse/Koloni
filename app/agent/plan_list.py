@@ -18,6 +18,10 @@ AS_THEY_WERE = (
     " Your list has no ids, so these steps of the approved plan stand as they were: {ids}. Send "
     "each step with its id."
 )
+NOT_SENT = (
+    " Your list misses these steps of the approved plan, which stand as they were: {ids}. Send "
+    "each with its status: left_out, with why, only where it is not needed any more."
+)
 WORDS_KEPT = (
     " Approved steps keep their words: {ids}. Work the plan does not have is a step with a new id."
 )
@@ -186,9 +190,9 @@ def brought_up(
     A list nobody numbered stays as it was sent. In a numbered one a step keeps its number
     (`_numbered`), and what a call leaves unsaid of it (`after`, `who`; `why` while its status is
     the same) stands; where its words are others now, only what it waits for. A step of an approved
-    plan is never lost: it keeps its words, and one the call dropped is left out; where the call
-    gave no ids at all, it stands as it was, as nobody can tell which are dropped. One the plan did
-    not have is `added`.
+    plan is never lost: it keeps its words, and one the call dropped stands as it was - only the
+    model says that one is left out (seen live: haiku forgot two of seven and did them, and they
+    read "Left out"). One the plan did not have is `added`.
     Any step that was done stays, done, where a call with ids drops it (models send what is left) -
     but where none of the call's steps has the words of one from before: that is a new list."""
     if not approved and not any("id" in one or "after" in one for one in (*given, *before)):
@@ -222,15 +226,12 @@ def brought_up(
         one = was[own]
         if one["status"] not in OVER:
             dropped.append(own)
-            if not unsaid:
-                one = {key: said for key, said in one.items() if key != "why"}
-                one["status"] = LEFT_OUT
         last = max((each["id"] for each in steps if each["id"] < own), default=0)
         at = next((n for n, each in enumerate(steps, 1) if each["id"] == last), 0)
         steps.insert(at, one)
     steps, not_fit = _fitted(steps, approved)
     _ordered(steps)
-    told = AS_THEY_WERE.format(ids=_listed(dropped)) if dropped and unsaid else ""
+    told = (AS_THEY_WERE if unsaid else NOT_SENT).format(ids=_listed(dropped)) if dropped else ""
     if moved := [
         f"“{one['step']}” is {own}" for own, one in numbered.items() if one.get("id", own) != own
     ]:

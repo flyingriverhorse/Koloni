@@ -454,10 +454,12 @@ _MARK = (
     "Mark each step there (`- [x]`) as soon as it is done. Only you mark it: an agent you open "
     "gets its full path to read, and is told not to change it."
 )
-# ...but a plan's whose steps are on the list: KOLONİ does (`LeadToolsMixin._document_marked`).
+# ...but one KOLONİ wrote, whose steps are on the list: it does (`LeadToolsMixin._document_marked`).
+# Seen live (28 Dec 2026): told to mark a design's itself, haiku did, never sent the list again, and
+# the finished work read "5 steps, none done". `but`: what of it is the Orchestrator's (a design's).
 _MARKED = (
-    "While this work goes on, KOLONİ marks its steps there from update_plan: do not change it. An "
-    "agent you open gets its full path to read, and is told the same."
+    "While this work goes on, KOLONİ marks its steps there from update_plan: do not change "
+    "it{but}. An agent you open gets its full path to read, and is told the same."
 )
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 26 Dec 2026: the design is seen before
 # yes, on the card a plan has): how the Orchestrator agrees on the work, said at every step of an
@@ -522,16 +524,18 @@ def approved_work(plan: str, design: bool, document: str | None) -> str:
     shortcut: an agy too old for KOLONİ's tools (`collaborates`) has no update_plan, and nobody
     marks there; ask its client if that is missed."""
     told = f"KOLONİ wrote it to {document} - the document of this work. "
-    told += _MARKED if not design and approved_steps(plan) else _MARK
+    but = ', but for "Done when"' if design else ""
+    told += _MARKED.format(but=but) if approved_steps(plan) else _MARK
     told += f" {_BY_DESIGN}" if design else ""
     head = APPROVED_DESIGN if design else APPROVED
     return (head.replace("\n\n", f"\n\n{told}\n\n", 1) if document else head) + plan
 
 
-# The name of a plan's document in that message.
+# The folder and the name of its document in that message.
 PLAN_KEPT = re.compile(
     re.escape(PLAN_GO)
-    + r"\n\nKOLONİ wrote it to .*[\\/]\.koloni[\\/]plans[\\/]([^\\/]+\.md) - the document of this"
+    + r"\n\nKOLONİ wrote it to .*[\\/]\.koloni[\\/]"
+    + r"((?:plans|specs)[\\/][^\\/]+\.md) - the document of this"
 )
 
 

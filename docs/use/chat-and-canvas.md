@@ -162,8 +162,8 @@ work, and who is at work and since when. Click the line for the whole list. Clic
   begins; from then on the Orchestrator marks them. A plan that is not one list of 2 to 30 steps is listed by the Orchestrator,
   as any job is.
 - **Left out** stands under a step that is not done any more, struck through, with the reason: "Left out: the file says it
-  already". A step of your approved plan that the Orchestrator drops without a word reads "Left out: no reason given". The count goes
-  without them: "4 of 4 steps done".
+  already". Where the Orchestrator gives no reason it reads "Left out: no reason given". The count goes
+  without them: "4 of 4 steps done". A step of your approved plan that it only forgot to list stays as it was.
 - **Added on the way** stands under a step your approved plan did not have, with the reason if one was given.
 - When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a

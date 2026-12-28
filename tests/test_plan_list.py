@@ -16,7 +16,7 @@ from app.agent.plan_document import ADDED, LEFT_OUT, approved_steps
 from app.agent.words import PLAN_LISTED, PLAN_STEPS
 from app.checked.proof import LISTED_CALL
 from app.teams import record
-from app.toolbox.tools_at_work import PLAN_SHOWN, STEPS_SO_FAR
+from app.toolbox.tools_at_work import PLAN_OPEN, PLAN_SHOWN, STEPS_SO_FAR
 from tests.conftest import Gate
 from tests.test_agree_first import PLAN
 from tests.test_background_spawn import bg, tool_result
@@ -40,6 +40,11 @@ SECRET = "sk-ant-api03-" + "y" * 40
 CASES = json.loads((Path(__file__).parent / "data" / "plan_steps.json").read_text("utf-8"))["cases"]
 SIX = "\n".join(f"{n}. Part {n}" for n in range(1, 7))
 APPROVED = {n: f"Part {n}" for n in range(1, 7)}
+
+
+def counted(k, m):
+    """What update_plan answers first: while one is open, also to tick the last one."""
+    return PLAN_SHOWN.format(k=k, m=m) + (PLAN_OPEN if k < m else "")
 
 
 def row(own, status="pending", **more):
@@ -168,19 +173,24 @@ def test_an_approved_step_is_never_lost():
     steps, told = plan_list.brought_up(given, before, APPROVED)
     assert steps == [
         row(1),
-        row(2, "left_out"),  # (its why was of another state)
+        row(2, why="big"),  # (as it stood: only the model says that one is left out)
         row(3, "inProgress"),
         row(4, "left_out", why="not needed"),
-        row(5, "left_out"),
+        row(5),
         row(6),
         {"id": 7, "step": "Mend the build", "status": "pending", "added": True},
     ]
-    said = plan_list.NO_WHY.format(ids="2, 5") + plan_list.WORDS_KEPT.format(ids="3")
+    said = plan_list.NOT_SENT.format(ids="2, 5") + plan_list.WORDS_KEPT.format(ids="3")
     assert told == said
-    # Dropped again, what was said of them stands, and is not asked for again; done stays done.
+    # Dropped again, those done or left out are not asked for again; done stays done.
     again = [one for one in steps if one["id"] not in (1, 4)]
     again, told = plan_list.brought_up(again, [row(1, "completed"), *steps[1:]], APPROVED)
     assert (again[0], again[3], told) == (row(1, "completed"), steps[3], "")
+    # (left out by the model's word, with no why: it is asked for one)
+    (_, two, *_), told = plan_list.brought_up(
+        [row(1), row(2, "left_out")], before[:2], {1: "Part 1", 2: "Part 2"}
+    )
+    assert (two, told) == (row(2, "left_out"), plan_list.NO_WHY.format(ids="2"))
 
 
 def states(steps):
@@ -198,13 +208,13 @@ def test_a_list_numbered_anew_after_a_dropped_step_ticks_no_other_step():
     steps, told = plan_list.brought_up(given, before, {n: f"Part {n}" for n in range(1, 5)})
     assert states(steps) == [
         (1, "Part 1", "completed"),
-        (2, "Part 2", "left_out"),
+        (2, "Part 2", "pending"),
         (3, "Part 3", "completed"),
         (4, "Part 4", "pending"),
     ]
     assert [one.get("after") for one in steps] == [None, None, [1], [3]]
     numbers = plan_list.NUMBERS.format(ids="“Part 3” is 3, “Part 4” is 4")
-    assert told == numbers + plan_list.NO_WHY.format(ids="2")
+    assert told == plan_list.NOT_SENT.format(ids="2") + numbers
 
 
 def test_a_step_of_its_own_put_first_takes_no_approved_steps_number():
@@ -287,7 +297,7 @@ def test_a_done_step_stays_where_a_model_sends_only_what_is_left(
     kept = lists(wait_run(client, cid, run_id))
     assert kept[-1] == {"steps": [row(n, "completed") for n in range(1, 5)]}
     assert [len(one["steps"]) for one in kept] == [4, 4, 4, 4]
-    assert tool_result(model.calls[-1], "p3") == PLAN_SHOWN.format(k=4, m=4)
+    assert tool_result(model.calls[-1], "p3") == counted(4, 4)
     # One not done and not sent is gone; a call with no ids is a new list.
     before = [row(1, "completed"), row(2), row(3)]
     steps, _told = plan_list.brought_up([row(3)], before, {})
@@ -344,9 +354,9 @@ def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
     kept = lists(wait_run(client, cid, run_id))
     assert [one["steps"] for one in kept] == calls  # (told, and nothing changed)
     assert [tool_result(model.calls[-1], f"p{at}") for at in range(3)] == [
-        PLAN_SHOWN.format(k=1, m=4),
-        PLAN_SHOWN.format(k=1, m=4) + plan_list.TAKEN_BACK.format(ids="1, 2"),
-        PLAN_SHOWN.format(k=3, m=4),
+        counted(1, 4),
+        counted(1, 4) + plan_list.TAKEN_BACK.format(ids="1, 2"),
+        counted(3, 4),
     ]
     assert "1 of 4 completed" in tool_result(model.calls[-1], "p1")
     bare = [{"step": "Read it", "status": "inProgress"}, {"step": "Mend it", "status": "pending"}]
@@ -399,10 +409,8 @@ def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, pro
     sent = model.calls_of["Lead"][-1]
     # (Said back: haiku gave two agents of step 3 the number 4, and the map showed them there.)
     assert plan_list.ON_STEP.format(id=2, words=row(2)["step"]) in tool_result(sent, "b")
-    assert tool_result(sent, "p2") == PLAN_SHOWN.format(k=1, m=2)
-    assert tool_result(sent, "p3") == PLAN_SHOWN.format(k=0, m=2) + plan_list.LET_GO.format(
-        names="Scout"
-    )
+    assert tool_result(sent, "p2") == counted(1, 2)
+    assert tool_result(sent, "p3") == counted(0, 2) + plan_list.LET_GO.format(names="Scout")
     at_work.release()
     settled(client, cid, 30)
 
@@ -510,7 +518,7 @@ def test_the_approved_steps_are_listed_before_the_orchestrator_says_a_word(
     (_listed, now) = lists(snap)
     assert [(one["id"], one["step"], one["status"]) for one in now["steps"]] == [
         (1, "Part 1", "inProgress"),
-        *((n, one, "left_out") for n, one in zip(numbers[1:], words[1:], strict=True)),
+        *((n, one, "pending") for n, one in zip(numbers[1:], words[1:], strict=True)),
     ]
     # The model is told of the list, and never that it made the call.
     sent = model.calls_of["Lead"]
@@ -520,7 +528,7 @@ def test_the_approved_steps_are_listed_before_the_orchestrator_says_a_word(
         *[True] * (len(sent) - 1),
     ]
     assert LISTED_CALL not in str(sent) and not any("tool_calls" in one for one in sent[1])
-    assert tool_result(sent[-1], "p") == PLAN_SHOWN.format(k=0, m=1) + plan_list.NO_WHY.format(
+    assert tool_result(sent[-1], "p") == counted(0, 6) + plan_list.NOT_SENT.format(
         ids="3, 4, 5, 6, 7"
     )
     assert PLAN_STEPS not in str(sent)
@@ -552,7 +560,7 @@ def test_the_steps_keep_the_plans_own_numbers(make_client, wait_run, project_dir
         (1, "Read it", "completed"),
         (3, "Write tests", "completed"),
         (4, "Ship it", "pending"),
-        (5, "a button", "left_out"),
+        (5, "a button", "pending"),
     ]
     assert "1. Read it\n3. Write tests\n4. Ship it\n5. a button\n" in model.calls[1][0]["content"]
 

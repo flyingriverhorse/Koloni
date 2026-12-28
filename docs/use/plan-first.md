@@ -81,7 +81,8 @@ runs as it does for any message:
 - **With 2 to 30 steps left in one numbered list**, KOLONİ puts them over the message box as soon as you approve.
   It includes your added lines. Otherwise, and with agy before 1.4.9, the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
 - **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
-  drops stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did
+  says is not needed stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One
+  it only forgot to list stays as it was. One your plan did
   not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
   its answer.
 - Each agent works on a git branch of its own, and its finished work waits on a card
@@ -102,10 +103,11 @@ When you approve, KOLONİ itself writes the plan to `.koloni/plans/YYYY-MM-DD-<n
 where. Nothing is written before that, and nothing if you reject it.
 
 - It holds the text you approved, word for word, with your edits.
-- Each step is a checkbox. In a plan, KOLONİ ticks it when the Orchestrator marks the step done in
+- Each step is a checkbox. KOLONİ ticks it when the Orchestrator marks the step done in
   [your list](#after-you-approve), and clears it when the step goes back to work. A line you reworded in the file is left alone.
 - While that work goes on the boxes follow the list, so a tick you set by hand is cleared too. After **Stop** and "go on" nobody ticks.
-- In a design, or where there is no such list (a plan with no numbered steps, say), the Orchestrator is told to mark the document itself.
+- Where there is no such list (a plan with no numbered steps, say), the Orchestrator is told to mark the document itself. In a
+  design it always marks **Done when** itself.
 - An agent the Orchestrator opens gets the path to read, not to mark.
 - A step you left out is struck through, and your own lines stand under "The user added, in their own words".
 - A secret KOLONİ knows, or knows by its shape, is written as `***`.

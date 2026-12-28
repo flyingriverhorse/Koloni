@@ -58,6 +58,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: the card for a plan written by a Codex model holds the plan. Before, a last line such as "I cannot change files here" could stand on it instead ([docs](use/plan-first.md)).
 - **Chat**: once one agent's work goes into your project, the other cards that wait show at once what is now in their way. Before, you saw it only after you pressed **Merge** ([docs](use/workspace.md#put-in-uncommitted)).
 - **Canvas**: the Canvas stays in front when you go to it while an answer is being written. What an agent shows then waits in its tab, with a mark ([docs](use/workspace.md)).
+- **Chat**, **Canvas**: a job agreed on with **Spec and plan** shows its finished steps as done. Before, the Orchestrator could tick them in the design's document alone, and the list and the map said "none done". KOLONİ now ticks that document from the list, as it does a plan's ([docs](use/plan-first.md#the-document)).
+- **Chat**, **Canvas**: a step of your approved plan that the Orchestrator forgets to list stays as it was. Before, it read "Left out: no reason given", also where it was done ([docs](use/plan-first.md#after-you-approve)).
+- **Pages**: the logo at the top left is smaller and stands on the top bar's line.
 - **Full auto**: an agent may delete a file it wrote itself on the way, such as a page made only to look at. KOLONİ tells its judge so where only its own file tools wrote the file since your message ([docs](use/permissions-judge.md#what-it-finds-risky)).
 - **Chat**, **Canvas**: one-line texts of questions and results no longer show the `**` of bold words.
 - **Permissions** at **Full auto**: “Open a pull request and merge it once the checks are green” no longer holds back the push of your branch. Only the merge waits for the checks ([docs](use/permissions-judge.md#what-needs-its-name)).
