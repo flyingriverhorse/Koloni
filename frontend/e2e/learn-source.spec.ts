@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
 import { contrasts, dropKnowledge, openFreshConversation, rail, say, shot } from './helpers'
+import { holdLearning, letLearn } from './learn-gate.mjs'
 import { PROJECT_DIR } from './paths.mjs'
 
 // learn_source (0.2.4): a source asked for in the chat is learned while the chat goes on; its line says how it ends, See
@@ -10,10 +11,12 @@ const TOPIC = 'Örnek fiyatları'
 const DOCS = path.join(PROJECT_DIR, 'docs-ogren')
 
 test.beforeEach(() => {
+  holdLearning()
   mkdirSync(DOCS, { recursive: true })
   writeFileSync(path.join(DOCS, 'pay.md'), '# Prices\nTake a payment with `pay(amount)`.\n')
 })
 test.afterEach(async ({ request }) => {
+  letLearn()
   await dropKnowledge(request, TOPIC)
   rmSync(DOCS, { recursive: true, force: true })
   rmSync(path.join(PROJECT_DIR, '.koloni', 'knowledge', 'ornek-fiyatlar'), { recursive: true, force: true })
@@ -32,6 +35,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(line).toContainText(`Learning ${TOPIC}`)
     await expect(line.getByRole('button', { name: /^Stop/ })).toBeVisible()
     await shot(chat, `learn-source-at-work-${theme}`)
+    letLearn()
     // Learned: the line says so, and the Orchestrator goes on with no word of yours.
     await expect(line).toContainText(`Learned ${TOPIC}, 1 file`, { timeout: 20_000 })
     await expect(chat.getByText('I have read the prices:')).toBeVisible({ timeout: 20_000 })

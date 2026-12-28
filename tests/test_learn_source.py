@@ -2,7 +2,9 @@
 learned in the background and goes on. KOLONİ's line says how far it is and how it ended, with
 Stop, See and Undo; its end wakes an answer, as a background command's does."""
 
+import asyncio
 import json
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,8 +12,10 @@ import pytest
 
 from app.agent import AgentRunner, learn_mixin, recover_interrupted
 from app.agent.words import CANARY_STOPPED
-from app.db.models import Message, ProjectKnowledge
-from app.memory import knowledge
+from app.db.models import Message, Project, ProjectKnowledge
+from app.memory import knowledge, learning
+from app.shapes.schemas import Knowledge
+from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_experts_deep_scenarios import pages
@@ -84,6 +88,11 @@ def rows(client, pid=None):
         return [SimpleNamespace(id=one.id, topic=one.topic, sources=one.sources) for one in found]
 
 
+def goes_on(client, cid, run_id):
+    with client.app.state.session_factory() as session:
+        return client.app.state.runner._chain_goes_on(session, cid, [run_id])
+
+
 def over(client, cid):
     """The chat once its answer is over, no learning is at work and what it woke is over."""
     settled(client, cid, 20)
@@ -105,6 +114,7 @@ def test_a_source_named_in_the_chat_is_learned_while_the_chat_goes_on(
     assert status == "succeeded" and "Örnek fiyatları in the background, from docs." in told
     assert lines(snap) == [("Learning Örnek fiyatları", "learning", False)]
     assert notes(snap) == [] and woken_runs(client, cid) == []
+    assert goes_on(client, cid, run_id)  # (a secret given for this message is kept for its end)
     gate.release()
     woken = woken_one(client, cid, 20)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
@@ -115,7 +125,7 @@ def test_a_source_named_in_the_chat_is_learned_while_the_chat_goes_on(
     # The Orchestrator is told, with the guide's path, and it answers with no word of the user's.
     (note,) = notes(snap)
     assert note.startswith("KOLONİ, of your learn_source: Örnek fiyatları - learned: 1 read")
-    assert f"{folder.as_posix()}/guide.md" in note and note in str(model.calls[-1])
+    assert "/.koloni/knowledge/ornek-fiyatlar/guide.md" in note and note in str(model.calls[-1])
     assert len(asked) == 1 and len(rows(client)) == 1
     # (Learn on its card goes on with the model the chat learned it with.)
     pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
@@ -365,6 +375,68 @@ def test_a_restart_says_a_learning_was_cut_off_once_and_wakes_none(
         (note,) = session.query(Message).filter_by(run_id=run_id, role="agent").all()
         assert "docs was not learned: KOLONİ closed" in note.content and note.delivered_at is None
     assert woken_runs(client, cid) == []
+
+
+def test_the_next_answer_reads_that_a_learning_was_cut_off(make_client, wait_run, docs, gate):
+    client, model = make_client([learns("docs"), text("ok"), text("It was cut off."), text("x")])
+    teaches(model, gate.step(text(GUIDE)))
+    cid, run_id = begin(client, docs, content="learn it")
+    wait_run(client, cid, run_id)
+    recover_interrupted(client.app.state.session_factory)
+    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "so?"}, headers=OWN)
+    wait_run(client, cid, second.json()["run"]["id"])
+    assert "docs was not learned: KOLONİ closed" in str(model.calls[-1])
+
+
+def test_one_stopped_before_its_first_step_stands_as_learning_no_more(client, docs):
+    pid = client.post("/api/projects", json={"root_path": str(docs)}).json()["id"]
+    body = {"topic": "This project's code", "sources": [knowledge.CODE]}
+    made = client.post(f"/api/projects/{pid}/knowledge", json=body, headers=OWN).json()
+
+    async def stopped_at_once():
+        with client.app.state.session_factory() as session:
+            row, project = session.get(ProjectKnowledge, made["id"]), session.get(Project, pid)
+            task = learning.start(None, None, session, row, project)
+        task.cancel()
+        await asyncio.wait({task})
+
+    client.portal.call(stopped_at_once)
+    assert not knowledge.learning(str(docs), made["knowledge"])
+
+
+def test_a_repositorys_reading_is_told_that_its_learning_was_stopped(docs, monkeypatch, tmp_path):
+    """It reads in a thread, which a stopped task does not end: it writes nothing more."""
+    began, told = threading.Event(), {}
+
+    def reads(_root, _known, _source, _most, _before, tries):
+        told["tries"] = tries
+        began.set()
+        return [], [], 0, {}
+
+    monkeypatch.setattr(knowledge, "_repo", reads)
+    known = {**Knowledge(topic="Lib", sources=["x"]).model_dump(), "sources": ["folder: /lib"]}
+
+    async def stopped():
+        knowledge.begin(str(docs), known)
+        held = asyncio.Event()
+        real = asyncio.to_thread
+
+        async def to_thread(work, *args):
+            got = await real(work, *args)
+            if work is reads:
+                await held.wait()
+            return got
+
+        monkeypatch.setattr(asyncio, "to_thread", to_thread)
+        task = asyncio.create_task(knowledge.learn(str(docs), known, None, None, "Fake"))
+        await real(began.wait, scaled(10))
+        assert "stopped" not in told["tries"]
+        task.cancel()
+        await asyncio.wait({task})
+        knowledge.end(str(docs), known)
+
+    asyncio.run(stopped())
+    assert told["tries"]["stopped"] is True
 
 
 # --- a folder outside the project ---------------------------------------------------------------

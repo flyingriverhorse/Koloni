@@ -86,6 +86,7 @@ def leaks(client, name, args_of):
             },
         ),
         ("web_search", lambda key: {"query": key}),
+        ("learn_source", lambda key: {"source": f"https://example.com/?k={key}"}),
         ("browser_open", lambda key: {"url": f"https://example.com/?k={key}"}),
         ("theirs__send", lambda key: {"text": key}),  # an MCP tool's, by its name
     ],

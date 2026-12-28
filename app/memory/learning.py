@@ -256,11 +256,9 @@ def start(
             knowledge.fail(root, known, f"{name} isn't answering ({reason})")
         except Exception as exc:  # (its kind only: nothing of what was read is repeated)
             knowledge.fail(root, known, f"it stopped ({type(exc).__name__})")
-        finally:
-            knowledge.end(root, known)
 
     model_id = model or ""
-    return _held(run())
+    return _held(run(), root, known)
 
 
 def _scan(root: str, known: dict) -> asyncio.Task:
@@ -275,15 +273,15 @@ def _scan(root: str, known: dict) -> asyncio.Task:
             knowledge.fail(root, known, str(exc))
         except Exception as exc:  # (its kind only, as a learning's)
             knowledge.fail(root, known, f"it stopped ({type(exc).__name__})")
-        finally:
-            knowledge.end(root, known)
 
-    return _held(run())
+    return _held(run(), root, known)
 
 
-def _held(work) -> asyncio.Task:
-    """A learning set going, held on to until it ends."""
+def _held(work, root: str, known: dict) -> asyncio.Task:
+    """A learning set going, held on to until it ends. (Its end is said here, not in `work`: one
+    stopped before its first step runs nothing of it, and would stand as learning for good.)"""
     task = asyncio.get_running_loop().create_task(work)
     _learnings.add(task)
     task.add_done_callback(_learnings.discard)
+    task.add_done_callback(lambda _over: knowledge.end(root, known))
     return task
