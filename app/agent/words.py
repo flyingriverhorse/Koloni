@@ -313,17 +313,22 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 # Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
 # look, opened no page in 4 chats of 4 (28 Dec 2026).
 LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
+    "Before changing an existing page, take a browser_screenshot. "
     "A page, for a small change too: open it with browser_open (its url: an address, or a file of "
     "the project), press what you changed, read browser_console, and take browser_screenshot with "
     "width 1280 and again with 375, light and, where the page has one, its dark theme. Find what "
     "you changed in each picture: missing or cut off there, it is not done. "
+    "In the final answer put ![Before](.koloni/browser/shots/<name>.png) and "
+    "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
+    "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
 )
 LOOK_AT_IT = (
     "Where what you changed can be seen or used, look at it yourself before you say it is done: "
     "reading the code is not looking. "
     + LOOK_AT_PAGE
     + "A program: use it. A picture, deck or PDF: open it. An API or command: send a real "
-    "request. Say what you could not look at."
+    "request. Say what you could not look at. For code with nothing to see and several files "
+    "changed, give one sentence per file in the answer, with its path in backticks."
 )
 
 

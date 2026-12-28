@@ -47,6 +47,9 @@ export function shotOf(
   return copy && [`.koloni/images/${name}/`, `.koloni/images/${name}.`].some(own => copy.startsWith(own)) ? copy : null
 }
 
+export const shotUrl = (cid: string, call: ToolCall, path: string) =>
+  `/api/conversations/${cid}/views/${call.id}/${encodeURIComponent(path.split('/').at(-1) ?? '')}`
+
 type Named = Pick<ToolCall, 'name'> & { origin?: ToolCall['origin'] }
 
 /**

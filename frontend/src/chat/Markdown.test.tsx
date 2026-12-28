@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
@@ -8,7 +8,16 @@ import { EarlierWork } from '../agents/EarlierWork'
 import { topicOf } from '../canvas/thread.fixtures'
 import { AgentWindow } from '../agents/AgentWindow'
 import { Inspector } from '../inspector/Inspector'
-import { agent, assistantMessage, convState, openAgentFold, run, toolCall, userMessage } from '../test-fixtures'
+import {
+  agent,
+  assistantMessage,
+  conversation,
+  convState,
+  openAgentFold,
+  run,
+  toolCall,
+  userMessage,
+} from '../test-fixtures'
 import { useApp } from '../state/store'
 import { Markdown } from './Markdown'
 import { MessageList } from './MessageList'
@@ -20,7 +29,7 @@ vi.mock('../changes/highlight', async real => {
   return { ...module, colour: (text: string, language: string) => (colour.calls++, module.colour(text, language)) }
 })
 
-// Slice 36: an image in a model's or an agent's words is never drawn - drawing it would fetch it.
+// Drawing an image at an address supplied by the model would fetch it.
 const REMOTE = 'http://127.0.0.1:9/pixel.png?carried=secret'
 const WORDS = `Here it is: ![the chart](${REMOTE}) and ![a dot](data:image/png;base64,iVBORw0KGgo=) <img src="${REMOTE}">`
 
@@ -41,6 +50,90 @@ function shownWithoutImages(root: HTMLElement) {
 test('the shared Markdown draws no image: alt text, and the address of a remote one to open by a click', () => {
   const { container } = render(<Markdown>{WORDS}</Markdown>)
   shownWithoutImages(container)
+})
+
+describe('screenshots in an answer', () => {
+  const before = toolCall('1234abcd'.repeat(4), 'aabbccdd'.repeat(4), 'browser_screenshot', 'succeeded')
+  const after = { ...before, id: 'fe012345'.repeat(4) }
+  const path = '.koloni/browser/shots/aabbccdd-1234abcd.png'
+  const line = `![Before](${path})`
+
+  test('a recorded picture opens its wide tab from the keyboard', async () => {
+    useApp.setState({ projectId: 'p', conv: convState({ toolCalls: [before] }) })
+    render(<Markdown>{line}</Markdown>)
+    const button = screen.getByRole('button', { name: 'Before' })
+    expect(button.querySelector('img')).toHaveAttribute(
+      'src',
+      `/api/conversations/c/views/${before.id}/aabbccdd-1234abcd.png`,
+    )
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(useApp.getState().middles.p.at).toBe(path)
+  })
+
+  test.each(['\n', '  \n', '\n\n'])('adjacent pictures share a row with captions (%j)', separator => {
+    useApp.setState({ conv: convState({ toolCalls: [before, after] }) })
+    const { container } = render(
+      <Markdown>{`${line}${separator}![After](${path.replace('1234abcd', 'fe012345')})`}</Markdown>,
+    )
+    const row = container.querySelector('.md-shots')!
+    expect(row.querySelectorAll('img')).toHaveLength(2)
+    expect(row).toHaveTextContent('Before')
+    expect(row).toHaveTextContent('After')
+  })
+
+  test('only the literal path counts, even when Markdown would decode it', () => {
+    useApp.setState({ conv: convState({ toolCalls: [before] }) })
+    const paths = [
+      REMOTE,
+      'data:image/png;base64,abc',
+      'https://example.org/' + path,
+      path.replace('shots', 'other'),
+      path.replace('shots', 'other/../shots'),
+      path + '?q=1',
+      path + '#here',
+      path.replace('abcd', 'ABCD'),
+      path.replace('/', '\\'),
+      path.replace('/', '\\/'),
+      path.replace('/', '&#47;'),
+      path.replace('/', '//'),
+      path.replace('/', '%2F'),
+      path.replace('1234', '123'),
+    ]
+    const { container } = render(<Markdown>{paths.map(p => `![Test](${p})`).join('\n')}</Markdown>)
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  test('a missing file leaves just the caption and reason', () => {
+    useApp.setState({ conv: convState({ toolCalls: [before] }) })
+    const { container } = render(<Markdown>{line}</Markdown>)
+    fireEvent.error(container.querySelector('img')!)
+    expect(container.querySelector('img, a, button')).toBeNull()
+    expect(container).toHaveTextContent('[Before] picture no longer kept')
+  })
+
+  test('a screenshot belongs to its chat, even if another tool names it in a result', () => {
+    useApp.setState({ conv: convState({ toolCalls: [before] }) })
+    const { container } = render(<Markdown>{line}</Markdown>)
+    expect(container.querySelector('img')).toBeInTheDocument()
+    const other = convState({
+      conversation: { ...conversation, id: 'other' },
+      toolCalls: [{ ...after, result: `screenshot saved: ${path}` }],
+    })
+    act(() => useApp.setState({ conv: other }))
+    expect(container.querySelector('img, a, button')).toBeNull()
+    expect(container).toHaveTextContent('[Before] picture no longer kept')
+  })
+
+  test.each([{ origin: 'cli' as const }, { status: 'failed' as const }, { name: 'show' }])(
+    'ignores a lookalike call %j',
+    change => {
+      useApp.setState({ conv: convState({ toolCalls: [{ ...before, ...change }] }) })
+      const { container } = render(<Markdown>{line}</Markdown>)
+      expect(container.querySelector('img, a, button')).toBeNull()
+      expect(container).toHaveTextContent('[Before] picture no longer kept')
+    },
+  )
 })
 
 test('in the chat', () => {

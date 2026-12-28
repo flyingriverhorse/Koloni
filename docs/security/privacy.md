@@ -47,7 +47,8 @@ Most of what KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME
 **Each project's own `.koloni/` folder holds more:**
 
 - `browser/`: the agents' browser. The cookies and logins of the sites an agent used go when its browser closes. If KOLONİ
-  was ended by force, they stay until an agent next opens a browser in that project. Screenshots are kept a week.
+  was ended by force, they stay until an agent next opens a browser in that project. KOLONİ keeps screenshots for a
+  week, or longer while an answer in the same chat names them.
 - `images/`: copies of the pictures agents looked at, those of your windows too, kept a week. Old screenshots and pictures
   are deleted only as a browser opens or a new picture comes: in a project you no longer use they stay.
 - the agents' worktrees and copies, and the project's rules, plans and Knowledge.
