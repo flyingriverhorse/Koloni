@@ -30,7 +30,8 @@ no model reads it.
 ### What it may cost
 
 Learning asks a model. What it may cost stands beside the button, where the model's price is known. Before the first
-learning that is the most one press can cost; most cost far less.
+learning that is the most one press can cost. The project's own files are counted by their sizes. How much a site, a topic,
+a repository or a folder on this machine holds is not known yet, so most of those cost far less.
 
 One press writes at most 40 sections of 60,000 characters, a repository's documents and code together. **Learn more** goes
 on from there. A learning nobody pressed writes at most 5, or as many as the guide already has.

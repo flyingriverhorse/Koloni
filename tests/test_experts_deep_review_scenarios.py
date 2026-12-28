@@ -129,7 +129,7 @@ def test_a_known_price_is_held_to_the_same_sections_as_an_unknown_one(monkeypatc
     record, asked = deep(project_dir, known(), PRICE)  # (two more, and the map)
     assert len(record["sections"]) == 7 and len(asked) == 3 and record["left"] > 0
     # What stands beside Learn more is what it comes to: one slice left, and the map.
-    left = knowledge.estimate(known(), record, PRICE)
+    left = knowledge.estimate(str(project_dir), known(), record, PRICE)
     again, asked = deep(project_dir, known(), PRICE)
     assert len(asked) == 2 and again["left"] == 0 and again["cost"]["amount"] <= left
 

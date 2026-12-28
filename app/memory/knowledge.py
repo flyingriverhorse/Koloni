@@ -2450,16 +2450,41 @@ def requests(record: dict | None) -> int | None:
     return slices + 1 if slices else 0
 
 
-def estimate(knowledge: dict, record: dict | None, price) -> float | None:
+# What is read of a file at most by its name's kind (`views.KINDS`), where its size does not say it:
+# a PDF's or a Word file's text is packed, the others have none (`attachments.read`).
+UNSIZED = {"pdf": MAX_PAGE, "docx": MAX_PAGE, "image": 0, "xlsx": 0, "pptx": 0}
+
+
+def _to_read(root: str, knowledge: dict) -> int:
+    """The characters its sources hold at most, none read yet: the project's files by their sizes,
+    the longest where they are more than it may read. With a site, a topic, a repository or a
+    folder on this machine among them: as many pages as it may read, each at its longest."""
+    most = knowledge["max_pages"]
+    if reads_web(knowledge) or is_repo(knowledge):
+        return most * MAX_PAGE
+    sizes = []
+    for source in knowledge["sources"]:
+        home, inside, only = _read_from(root, source)
+        for rel in _walk(home, inside, most, only):
+            size = UNSIZED.get(views.KINDS.get(Path(rel).suffix.lower(), ""))
+            if size is None:
+                size = 0
+                with contextlib.suppress(Refused, OSError):  # (not there, or not to be read)
+                    size = project_files._where(Path(home).resolve(), rel).stat().st_size
+            sizes.append(min(size, MAX_PAGE))
+    return sum(sorted(sizes)[-most:])
+
+
+def estimate(root: str, knowledge: dict, record: dict | None, price) -> float | None:
     """What the next learning that adds to the guide costs at most (USD): writing, `CLICKED`
     sections at most (its docs' first, then its code's), what the pages hold beyond it (`left`),
-    and a map for each. What is not read yet - all of it where none is learned, a repository's next
-    code files - counts as many pages and files as it may read, each at its longest. None: the
-    price is not known (a CLI, a plan, a model the catalogue does not price)."""
+    and a map for each. What is not read yet: all its sources hold where none is learned
+    (`_to_read`), and as many of a repository's next code files as it may read, each at its longest.
+    None: the price is not known (a CLI, a plan, a model the catalogue does not price)."""
     if price is None:
         return None
     left, code = (record or {}).get("left"), (record or {}).get("code")
-    guides = [left if isinstance(left, int) else knowledge["max_pages"] * MAX_PAGE]
+    guides = [left if isinstance(left, int) else _to_read(root, knowledge)]
     if is_repo(knowledge) and (
         not isinstance(code, dict) or len(code.get("in_guide") or []) < (code.get("ranked") or 0)
     ):

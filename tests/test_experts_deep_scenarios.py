@@ -114,20 +114,49 @@ def test_learn_again_goes_on_where_the_last_ended_and_says_what_it_costs(monkeyp
     monkeypatch.setattr(knowledge, "CLICKED", 2)
     kept = known()
     # None learned yet: as much as it may read and write - two slices and the map, ~0.03 USD each.
-    most = knowledge.estimate(kept, None, PRICE)
+    most = knowledge.estimate(str(project_dir), kept, None, PRICE)
     record, asked = deep(project_dir, kept, PRICE)
     assert len(read(record)) == 30 and len(record["sections"]) == 2 and len(asked) == 3
     assert record["guide_from"] == 24 and record["left"] == 6 * PAGE
     assert 0.06 < record["cost"]["amount"] <= most < 0.1
     # The tab's "Learn more (≈ N USD)": the third slice and the map.
-    more = knowledge.estimate(kept, record, PRICE)
+    more = knowledge.estimate(str(project_dir), kept, record, PRICE)
     assert 0.05 < more < 0.06
-    assert knowledge.estimate(kept, record, None) is None
+    assert knowledge.estimate(str(project_dir), kept, record, None) is None
     # Learn again: the two written sections are kept as they are, the third and the map written.
     again, asked = deep(project_dir, kept, PRICE)
     assert len(asked) == 2 and len(again["sections"]) == 3 and again["left"] == 0
     assert again["sections"][:2] == record["sections"]
     assert again["cost"]["amount"] < 0.07
+
+
+def test_what_a_file_or_folder_costs_at_first_is_counted_on_the_disk(project_dir):
+    """A file of 6 characters was said to cost as 500 full pages: at most 1.23 USD."""
+
+    def most(*sources, pages=500):
+        kept = knowledge.checked({"topic": "Pay", "sources": sources, "max_pages": pages})
+        return knowledge.estimate(str(project_dir), kept, None, PRICE)
+
+    def of(chars, sections=1):
+        written = chars / knowledge.CHARS_A_TOKEN * PRICE.input
+        written += sections * knowledge.GUIDE_TOKENS * PRICE.output
+        return pytest.approx(written / 1e6 + knowledge._call(knowledge.MAX_GUIDE_INPUT, PRICE))
+
+    docs = project_dir / "docs"
+    (docs / "more").mkdir(parents=True)
+    (docs / "a.md").write_bytes(b"7 lira")
+    (docs / "more" / "b.md").write_bytes(b"x" * 100_000)
+    (docs / "shot.png").write_bytes(b"\x89PNG" + b"x" * 300_000)  # (a picture: nothing is read)
+    assert most("docs/a.md") == of(6)
+    assert most("docs") == most("docs/a.md", "docs/more") == of(100_006, 2)
+    assert most("docs", pages=1) == of(100_000, 2)
+    (docs / "c.log").write_bytes(b"x" * 900_000)  # (a page's most is kept of it)
+    assert most("docs/c.log") == of(knowledge.MAX_PAGE, 4)
+    # A PDF's text is packed: its size does not say it. One that is not there holds nothing.
+    (docs / "d.pdf").write_bytes(b"%PDF-")
+    assert most("docs/d.pdf") == of(knowledge.MAX_PAGE, 4) and most("docs/no.md") == of(0, 0)
+    # A site is not known before it is read: as many pages as it may read, with a file too.
+    assert most(SITE) == most(SITE, "docs/a.md") == of(40 * knowledge.MAX_GUIDE_INPUT, 40)
 
 
 def test_a_learning_nobody_clicked_writes_again_only_what_changed(monkeypatch, project_dir):
@@ -335,8 +364,8 @@ def test_learn_on_the_tab_uses_the_model_it_was_saved_with_and_says_its_cost_fir
         == 200
     )
     state = client.get(f"/api/roles/{role['id']}/knowledge", params={"project_id": pid}).json()
-    # (None learned yet: at most what one Learn may write, 40 sections and the map.)
-    assert state["estimate"] == pytest.approx(41 * (15_000 * 1 + 3_000 * 5) / 1e6)
+    # (None learned yet: its one small file's section, and the map.)
+    assert state["estimate"] == pytest.approx((15_000 * 1 + 2 * 3_000 * 5) / 1e6, abs=0.001)
     assert (
         client.post(
             f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN
