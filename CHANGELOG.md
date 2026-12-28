@@ -67,6 +67,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Agents**: when a plan is used up, the Orchestrator is told by this computer's clock when it resets, no longer in UTC.
 - **Chat**: with **Plan first** on, a plan no longer fails with "limit reached" because the plan of your strongest model is used up. The next strongest model writes it, or the chat's own model where none is left, and the Orchestrator's **Details** say why ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
 - **Agents**: KOLONİ no longer picks a model whose plan it knows to be used up, with no credits left. The next model of the tier or of the role's **Try first** list gets the job, else the chat's, and the agent's line says why. A model you chose yourself stays ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
 - **Agents**: where the Orchestrator's role has a **Try first** list and its first model is passed over, its **Details** now say why ([docs](docs/models/providers.md)).

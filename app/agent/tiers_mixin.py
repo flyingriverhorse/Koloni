@@ -650,8 +650,11 @@ class TiersMixin:
             if not agent.failure:
                 return ""
             resets = agent.failure_resets_at
+            # (By this computer's clock: a model told the user an hour off UTC, 28 Dec 2026.)
             why = f"Why it failed: {agent.failure}" + (
-                f", resets {resets:%Y-%m-%d %H:%M} UTC. " if resets else ". "
+                f", resets {resets.replace(tzinfo=UTC).astimezone():%Y-%m-%d %H:%M}, local time. "
+                if resets
+                else ". "
             )
             if NONE_LEFT.partition("{")[0] in told:
                 return f"\n\n{why.rstrip()}"
