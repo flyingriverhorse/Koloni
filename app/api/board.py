@@ -107,11 +107,13 @@ def unseen(talk: Conversation, turn: dict | None) -> bool:
 def waiting_in(conversation: dict) -> int:
     """What of a board's conversation waits for the user: the twin of the page's
     `waitCount` (frontend/src/board/waiting.ts), for what is said without the page."""
-    # Each change and question of an agent that asks; one for what has no kind here.
+    # Each change, question and secret of an agent; one for what else an agent that waits asks.
     asking = sum(
-        max(agent.get("changes_to_approve", 0) + agent.get("questions", 0), 1)
+        max(
+            sum(agent.get(kind, 0) for kind in ("changes_to_approve", "questions", "secrets")),
+            agent["status"] == "waiting_approval",
+        )
         for agent in conversation["agents"]
-        if agent["status"] == "waiting_approval"
     )
     turn = conversation.get("turn") or {}
     over = not conversation["agents"] and turn.get("status", "completed") in TERMINAL
@@ -168,6 +170,21 @@ def board_of(
             (Question, "pending", ()),
             (Question, "pending", (Question.leave.is_(False),)),
         )
+    )
+    # Their cards for a secret, which hold up nothing (the page's `asksSecret`).
+    secrets: dict[str, int] = dict(
+        session.execute(
+            select(ToolCall.agent_id, func.count(ToolCall.id))
+            .where(
+                ToolCall.name == "ask_secret",
+                ToolCall.status == "pending",
+                ToolCall.started_at.is_not(None),
+                ToolCall.agent_id.in_([agent.id for agent, _cid in at_work]),
+            )
+            .group_by(ToolCall.agent_id)
+        )
+        .tuples()
+        .all()
     )
     # The agents a tool runs for now: their quiet is measured against a longer time.
     in_tool = set(
@@ -295,6 +312,7 @@ def board_of(
                 "changes_to_approve": changes.get(agent.id, 0),
                 "questions": questions.get(agent.id, 0),
                 "own_questions": own.get(agent.id, 0),
+                "secrets": secrets.get(agent.id, 0),
             }
         )
         wanted = agent.waiting_for

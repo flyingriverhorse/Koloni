@@ -178,17 +178,17 @@ def test_only_the_orchestrator_in_a_project_has_it(make_client, wait_run, projec
 
 
 @needs_git
-def test_a_woken_answer_is_sent_the_same_and_refused(make_client, wait_run, project_dir):
+def test_a_woken_answer_is_sent_the_same_and_agree_first_refused(
+    make_client, wait_run, project_dir
+):
     ready(project_dir)  # (a repository: the Coder outlives the answer on a branch of its own)
-    ways = call("try_ways", {"kind": "candidates"}, "w")
-    lead = [*LEAD[:2], step(call("agree_first", CARD, "a"), ways), text("Read.")]
+    lead = [*LEAD[:2], step(call("agree_first", CARD, "a")), text("Read.")]
     client, model, cid, _run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
     gate.release()
     woken = woken_one(client, cid, 30)
     snap = settled(client, cid, 30)
-    for name in ("agree_first", "try_ways"):
-        ((status, result),) = said_by(snap, name)
-        assert status == "failed" and NOT_ASKED.format(tool=name) in result, result
+    ((status, result),) = said_by(snap)
+    assert status == "failed" and NOT_ASKED.format(tool="agree_first") in result, result
     assert woken.plan is None
     leads = [names for names in _names(model) if "ask_advisor" in names]
     assert all({"agree_first", "try_ways"} <= {*names} for names in leads) and len(leads) == 4

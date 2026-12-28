@@ -28,6 +28,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
+from app.llm import raw
 from app.shapes.serialize import command_event, command_out
 from app.shell import planted
 from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS
@@ -1216,6 +1217,16 @@ class CommandRunner:
         with self._factory() as session:
             session.get_one(Command, command_id).output = output
             session.commit()
+
+    def hide_again(self) -> None:
+        """A secret was just given: it is hidden too in what the commands at work printed before -
+        as kept, on record and on the pages that are open."""
+        for command_id, (cid, output) in list(self._live.items()):
+            if (clean := raw.hidden(output)) != output:
+                self._live[command_id] = (cid, clean)
+                self._save_output(command_id, clean)
+                sync = {"command_id": command_id, "output": clean}
+                self.bus.emit_transient(cid, "command.sync", sync)
 
     def _finish(
         self, cid: str, command_id: str, status: str, code: int | None, truncated: bool

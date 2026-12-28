@@ -1200,6 +1200,9 @@ function nextStep(all, tools = [], model = '') {
     return say(port ? `It listens on port ${port}, says settings.txt.` : `I could not read it: ${result}`)
   }
   if (/give the stripe key, 91/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    // (Nothing else to do: it asks again, and that call waits.)
+    if (result.startsWith('The user is asked for STRIPE_API_KEY'))
+      return toolCall('c912', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
     if (result.startsWith('STRIPE_API_KEY was given'))
       return toolCall('c911', 'run_command', { command: 'python key91.py' })
     return say(result.includes('key=***') ? 'The key was there, hidden.' : `No key: ${result}`)

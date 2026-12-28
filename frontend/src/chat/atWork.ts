@@ -65,12 +65,11 @@ const costOf = (spent: Spent | null) =>
   spent.currency &&
   money({ amount: spent.spent, currency: spent.currency, at_least: spent.at_least })
 
-/** "09:41": when an agent started, as this machine's clock says it. */
+/** When an agent started, as this machine writes a time ("09:41", "09:41 AM"), as the rest of the page has it. */
 export const sinceOf = (agent: Agent) =>
   new Date(agent.started_at ?? agent.created_at).toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
   })
 
 /** An agent's words in what is said of its wait: on one line, cut, in quotes. */

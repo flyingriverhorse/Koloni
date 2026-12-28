@@ -5,7 +5,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from app.agent import chat_candidates
-from app.agent.chain import plan_work
+from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx
 from app.agent.planning_mixin import NOT_ASKED
 from app.db.models import Conversation, Run
@@ -85,15 +85,17 @@ class ChatRowsMixin:
     # --- ...or its plain words did: try_ways ----------------------------------------------
 
     def _ways_open(self: "AgentRunner", session, ctx: Ctx) -> bool:
-        """Whether try_ways is this answer's: the Orchestrator's to the user's own message
-        (`_agree_open`), or the work of a plan they approved, which may name it. Not one a report
-        woke, nor a To-do task's: nobody asked there."""
-        if self._agree_open(session, ctx):
-            return True
+        """Whether try_ways is this answer's: the Orchestrator's to the user's own message, or the
+        work of a plan they approved, which may name it - and the answers their agents' reports
+        woke (`chain_of`): a long list of jobs goes on in those. Never a To-do task's, a plan
+        turn's, nor one of a chain nobody asked in."""
         run = session.get_one(Run, ctx.run_id)
-        return bool(
-            ctx.root and self._at_work_open(ctx) and not run.woken and plan_work(session, run.id)
-        )
+        head = session.get_one(Run, chain_of(session, run.id)[0])
+        if not (ctx.root and self._at_work_open(ctx)) or any(
+            one.task_id or one.plan_turn or one.unattended for one in (run, head)
+        ):
+            return False
+        return plan_work(session, run.id) or head.by_user and not head.users_click
 
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
@@ -108,10 +110,13 @@ class ChatRowsMixin:
             raise ToolError("count: a whole number, 2 or more")
 
         def one_open() -> str | None:
-            """That a round is open in this answer, with what it asks now; None: none is."""
-            if chat_candidates.of_run(self, ctx.run_id) is None:
+            """That a round is open in this answer, with what it asks now; None: none is - one
+            alone that is done (`ONLY_ONE`) makes way for the next."""
+            if (wish := chat_candidates.of_run(self, ctx.run_id)) is None:
                 return None
-            now = chat_candidates.told(self, ctx) or "wait for its report"
+            if (now := chat_candidates.told(self, ctx)) is None:
+                chat_candidates._close(self, wish)
+                return None
             return f"The round is open in this answer already: {now}."
 
         if already := one_open():

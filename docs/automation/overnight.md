@@ -42,7 +42,8 @@ More: [Known limits](../reference/known-limits.md#work-while-youre-away).
   leaves the rest for you ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)).
 - **An answer a report wakes** is told to ask you nothing it can decide itself, and not to do in another way what was
   refused.
-- **A secret** an agent asks for waits on a card. Only that agent waits; the others go on.
+- **A secret** an agent asks for waits on a card. The agent goes on with what does not need it, and so do the others
+  ([A secret](../use/ready.md#a-secret)).
 
 ## What stops it
 

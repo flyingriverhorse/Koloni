@@ -494,10 +494,11 @@ def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
     project_dir,
     tmp_path,
 ):
-    value = "sk-live-4711-never-on-record"
+    value, asks = "sk-live-4711-never-on-record", {"name": "STRIPE_API_KEY", "why": "to test"}
     client, provider, _default = session_app(
         [
-            {"send": "ask_secret", "args": {"name": "STRIPE_API_KEY", "why": "to test payments"}},
+            {"call": "ask_secret", "args": asks},
+            {"send": "ask_secret", "args": asks},  # (its second call: that one waits)
             {"say": "Waiting for the key."},
         ],
         later_script=[{"say": "Thanks."}],
@@ -517,7 +518,7 @@ def test_a_secret_asked_and_left_open_reaches_its_agent_by_name_only(
     told = session_app.record()["stdin"]
     assert "STRIPE_API_KEY" in told and value not in told
     assert not [m for m in snap["messages"] if value in (m["content"] or "")]
-    assert calls(snap) == [("ask_secret", "succeeded")]
+    assert calls(snap) == [("ask_secret", "succeeded")] * 2
 
 
 def test_a_fault_after_the_answer_leaves_no_call_running(
