@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, literal_column, or_, select
 
 from app import git
 from app import memory as kept
@@ -429,6 +429,31 @@ CHECK_BESIDE = (
 )
 
 
+def _looked_after(session, runs: list[str], agent: Agent) -> str:
+    """What is said of the last agent of these turns opened after `agent` by the same one, in its
+    role, on the same step (or both on none), whose report said what it found: "Tester 2, opened
+    after Tester, found nothing"; "" where there is none. (Seen live: a new Tester looks again, more
+    often than the first is asked to. Two at once are said too: whoever reads it judges.)"""
+    same = session.scalars(
+        select(Agent)
+        .where(
+            Agent.run_id.in_({*runs, agent.run_id}),
+            Agent.role_name == agent.role_name,
+            Agent.step.is_not_distinct_from(agent.step),
+            # (An Orchestrator is an agent of its own in each answer of a chain.)
+            Agent.depth == 1
+            if agent.depth == 1
+            else Agent.parent_agent_id == agent.parent_agent_id,
+        )
+        .order_by(Agent.created_at, literal_column("agents.rowid"))
+    ).all()
+    later = [one for one in same[same.index(agent) + 1 :] if one.findings is not None]
+    if not later:
+        return ""
+    found = len(later[-1].findings) or "nothing"
+    return f"{later[-1].name}, opened after {agent.name}, found {found}"
+
+
 class SpawnMixin(OpenHereMixin):
     async def _run_child(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
         """A sub-agent's whole life, on its own model. Its failure is a result for its
@@ -733,7 +758,8 @@ class SpawnMixin(OpenHereMixin):
         # install): said with its report - the opener chooses the part, not KOLONİ.
         skipped = project_map.named(self._map_now(ctx), task, part) if folder is None else None
         if source is not None:
-            handed, task = self._findings_handed(ctx, source, role, task)
+            handed, task, later = self._findings_handed(ctx, source, role, task)
+            unmoved += later
         effort = capped_effort(asked, role)
         # Under Auto (no start level) an opener that gives no level gets KOLONİ's own.
         auto = not asked and role.effort is None
@@ -842,9 +868,9 @@ class SpawnMixin(OpenHereMixin):
 
     def _findings_handed(
         self: "AgentRunner", ctx: Ctx, source: str, role: Role, task: str
-    ) -> tuple[tuple[str, str], str]:
-        """`_spawn_one`'s findings_from: the agent's id and the findings it hands on, checked,
-        and the task with them under it."""
+    ) -> tuple[tuple[str, str], str, str]:
+        """`_spawn_one`'s findings_from: the agent's id and the findings it hands on, checked, the
+        task with them under it, and what its opener is told of a later look (`_looked_after`)."""
         with self._factory() as session:
             # (of an answer a report woke, the earlier answers' of its message too: newest first)
             chain = chain_of(session, ctx.run_id)
@@ -856,10 +882,12 @@ class SpawnMixin(OpenHereMixin):
             )  # (a report it was given after your Stop)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
+            later = _looked_after(session, chain, found)
             if not found.findings:
                 # (Once a Tester opened findings_from the Debugger that fixed its tests.)
                 raise ToolError(
-                    f"findings_from: {found.name} has no findings to hand on - open "
+                    f"findings_from: {found.name} has no findings to hand on"
+                    f"{later and f' ({later})'} - open "
                     f"{role.name} again without findings_from, and say in its task what "
                     f"{found.name} did"
                 )
@@ -869,10 +897,11 @@ class SpawnMixin(OpenHereMixin):
                     f"findings_from: {found.name} has no findings for {role.name} or for no "
                     f"role to hand on - open {role.name} again without findings_from"
                 )
-            task += (
-                f"\n\n{FINDINGS_HANDED.format(name=found.name)}\n{handed[1]}\n\n{FINDINGS_ANSWERED}"
-            )
-        return handed, task
+            later = later and f"{later}: check that each of these still stands."
+            above = f"{FINDINGS_HANDED.format(name=found.name)}\n{later and f'{later}\n'}"
+            task += f"\n\n{above}{handed[1]}\n\n{FINDINGS_ANSWERED}"
+            told = later and f"\n\n{found.name}'s findings were handed on. {later}"
+        return handed, task, told
 
     def _said_with_result(
         self: "AgentRunner",

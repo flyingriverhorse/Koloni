@@ -890,16 +890,16 @@ def _verdict(one: Command, call: str | None, test: _Test) -> bool | None:
     return one.exit_code not in (0, None) or (one.exit_code is None and call == "failed")
 
 
-def failed_tests(session: Session, agent_id: str) -> Command | None:
+def failed_tests(session: Session, agent_id: str, since: int = -1) -> Command | None:
     """Of the test runs of an agent and the agents it opened, the latest that failed and that no
     later pass clears (`_clears`): the same line in the same folder, or a run there of the same
     tool however it is spelled that picks none of its tests (`pytest -q` failing, then `python -m
     pytest -q` passing: none). A narrower pass (`pytest tests/test_ok.py`, `-k ok`), another
     tool's (a passing `npm test` hides no failing `pytest`), one in another folder, and a run that
     ran none (`-h`, `--collect-only`) clear none. None where none failed or none gave a verdict
-    (killed: no result)."""
+    (killed: no result). `since`: only those of the turn's tool calls after that number."""
     passes: list[tuple[Command, _Test]] = []
-    for one, test, failed in _test_runs(session, agent_id):
+    for one, test, failed in _test_runs(session, agent_id, since):
         if not failed:
             passes.append((one, test))
         elif not any(_clears(passed, (one, test)) for passed in passes):
@@ -907,9 +907,11 @@ def failed_tests(session: Session, agent_id: str) -> Command | None:
     return None
 
 
-def _test_runs(session: Session, agent_id: str) -> Iterator[tuple[Command, _Test, bool]]:
+def _test_runs(
+    session: Session, agent_id: str, since: int
+) -> Iterator[tuple[Command, _Test, bool]]:
     """The test runs of an agent and the agents it opened that gave a verdict (`_verdict`; True:
-    failed), latest first."""
+    failed), latest first; `since`: `failed_tests`' (one with no call is read all the same)."""
     run_id, ids = _family(session, agent_id)
     for one, call in session.execute(
         select(Command, ToolCall.status)
@@ -919,6 +921,7 @@ def _test_runs(session: Session, agent_id: str) -> Iterator[tuple[Command, _Test
             Command.agent_id.in_(ids),
             Command.status.in_(("exited", "timed_out")),
             on_the_work(),
+            or_(ToolCall.seq.is_(None), ToolCall.seq > since),
         )
         .order_by(Command.created_at.desc(), literal_column("commands.rowid").desc())
     ):

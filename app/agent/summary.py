@@ -470,6 +470,40 @@ def _hand_on(findings: list[dict] | None) -> str:
     )
 
 
+# Told to a check role sent on by a message once it reported, after FINDINGS_PROMPT (before it, that
+# one's `Findings: none` had the last word, also for a question): its newest look stands.
+LOOK_AGAIN = (
+    "You reported on this work before. Where the message has you look at it again, that section "
+    "holds all that is wrong now, also what you found before and is not mended: it takes the place "
+    "of your earlier findings. "
+)
+ONLY_ASKED = (
+    "Where the message only asks you something, leave the section out, `Findings: none` too: what "
+    "you found before then stands."
+)
+
+
+def look_again(ctx: Ctx) -> str:
+    """What one that tells findings is told of them besides, once a message sent it on: also one
+    whose first look was cut short (it is no second one)."""
+    if not ctx.in_turn:
+        return ""
+    return " " + (LOOK_AGAIN if ctx.look_from >= 0 else "") + ONLY_ASKED
+
+
+def _became(name: str, earlier: list[dict], found: list[dict] | None) -> str:
+    """What the opener of an agent that reported findings before is told became of them, once it
+    was sent on by a message (`found`: on record since; None: it said nothing of findings)."""
+    if not earlier:
+        return ""
+    its = f"earlier findings ({len(earlier)})"
+    if found is None or all(one in found for one in earlier):
+        return f"\n\n{name}'s {its} still stand: it said nothing that takes them back."
+    if not found:
+        return f"\n\n{name} found nothing any more: its {its} are off the record."
+    return f"\n\n{name}'s {its} are off the record: this look's stand in their place."
+
+
 def _carried(findings: list[dict], role: str) -> str:
     """The findings an agent of `role` is handed (`findings_from`), one line each, word for
     word: those for its role - or all of them where none is -, a suggestion marked so. What to

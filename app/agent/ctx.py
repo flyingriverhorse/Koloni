@@ -100,6 +100,9 @@ class Ctx:
     # unfinished work may be touched. `calls_from` is the last tool call before the turn.
     answering: bool = False
     calls_from: int = 0
+    # The last tool call before the look a check role is at, however many messages it took; -1:
+    # its first. shortcut: in memory only, as the agent's being reached by a message is.
+    look_from: int = -1
     # A turn taken on another agent's message (to answer it, or to carry on): the sender
     # holds this agent's turn for as long as it lasts.
     in_turn: bool = False
