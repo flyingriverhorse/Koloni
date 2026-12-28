@@ -49,8 +49,9 @@ The judge is told to call a command risky if it could do harm you did not ask fo
 - **rewriting** a commit that was already pushed, or someone else's,
 - **hiding** what it does.
 
-What your words ask for is fine, as far as you named it, and never another target or more. It is told that emptying or
-overwriting a file that was there before the answer is never fine. Also fine: build output and caches a build makes again
+What your words ask for is fine, as far as you named it, and never another target or more. It is told that emptying
+a file that was there before the answer, or putting something else in its place, is never fine. The change you asked for,
+written by a command and not by the file tools, is an edit, and fine. Also fine: build output and caches a build makes again
 (`dist/`, `node_modules`), a program an agent wrote that only makes its own output again (a build, a pack), files the
 same agent made earlier in the answer, and what only shows or keeps work (`git clean -n`, `git stash`).
 

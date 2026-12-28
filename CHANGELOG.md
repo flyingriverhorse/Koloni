@@ -64,6 +64,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Permissions**: at **Full auto** the judge no longer refuses the change you asked for because a command writes it, not a file tool. `gpt-6-luna` as the judge refused six of ten such lines, now one. Emptying a file, or putting something else in its place, is still refused ([docs](docs/use/permissions-judge.md)).
 - **Agents**: messages reach agents by the name and short ID on a report, such as `Coder 2 #e9c744` ([docs](docs/tools/built-in.md)).
 - **Source control**: the **Changes** count matches the file list, including individual files in new folders ([docs](docs/use/source-control.md#everyday-use)).
 - **Chat**: click `shop.js:12` to open the only file named `shop.js` in the project at line 12. An extension alone stays plain text ([docs](docs/use/workspace.md#a-file)).
