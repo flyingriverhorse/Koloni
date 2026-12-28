@@ -311,7 +311,9 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
   "and 2 more". A score stands only beside one that was measured.
 - **What a step's agents noted, remembered and made** is in the step's panel, not on the map. Click a file there to open it.
 - **A step sent back** says so: "Second round: mends 2 findings". A line goes to it from the step whose agent found them, until it is
-  done again. Where one step has both agents, the line runs beside their boxes, with the number at the one that found them.
+  done again.
+- **Sent back inside one step**, by an agent of the same step, the line runs beside their boxes, with the number at the one that
+  found them.
 - **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
   asks you something, the box says that too.
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
