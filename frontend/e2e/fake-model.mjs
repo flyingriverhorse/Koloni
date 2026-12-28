@@ -663,6 +663,18 @@ function nextStep(all, tools = [], model = '') {
       ['cc1e2', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
     ])
   }
+  // k-harita-geri: a Coder, then a Reviewer that finds something for it, then the same Coder again, by a message.
+  if (messages.some(m => m.role === 'user' && /^greet, and send back what is found$/.test(String(m.content)))) {
+    const steps = [
+      ['spawn_agent', { role: 'Coder', task: 'Greet, sent back' }],
+      ['spawn_agent', { role: 'Reviewer', task: 'Review hello.py and hand on what you find' }],
+      ['message_agent', { to: 'Coder', message: 'Mend the greeting.' }],
+    ]
+    const next = steps[messages.filter(m => m.tool_calls?.length).length]
+    return next ? toolCall(`chg-${next[0]}-${next[1].role}`, ...next) : say('The Coder mended the greeting.')
+  }
+  if (/^Greet, sent back/.test(String(messages[1]?.content)))
+    return say(/Mend the greeting/.test(String(last.content)) ? 'Mended.' : 'It greets.')
   // K-rol-cogul: a Coder on its part of the work split in two - done at once.
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, rc$/.test(String(messages[1]?.content)))
     return say('Done.')

@@ -12,6 +12,7 @@ const step = (over: Partial<StepData>) => {
     look: 'wait',
     row: 0,
     team: [],
+    back: [],
     shared: [],
     line: 'Not begun',
     said: over.line ?? 'Not begun',
@@ -75,6 +76,21 @@ test('a step’s agents are boxes of their own under it: pressed, their window o
   fireEvent.click(second)
   expect(openAgent.mock.calls).toEqual([['Coder 2']])
   expect(pressed).not.toHaveBeenCalled()
+})
+
+test('what one of a step’s agents found and to whom it went back is said at its box, moving while it is mended', () => {
+  const mate = (id: string) => ({ ...coder, id, name: id })
+  const back = (from: string, found: number, active: boolean) => ({ from, to: 'Coder', found, active, at: '' })
+  const { container } = shown({
+    team: ['Coder', 'Tester', 'Reviewer'].map(mate),
+    back: [back('Tester', 3, false), back('Reviewer', 1, true)],
+  })
+  expect(Array.from(container.querySelectorAll('.step-back-count'), one => one.textContent)).toEqual([
+    '3 findings back to Coder',
+    '1 finding back to Coder',
+  ])
+  expect(container.querySelectorAll('.step-back-tip')).toHaveLength(2)
+  expect(container.querySelectorAll('.step-back-run')).toHaveLength(1)
 })
 
 test('a score is said in two places at most, and what went wrong under a tick is not green', () => {

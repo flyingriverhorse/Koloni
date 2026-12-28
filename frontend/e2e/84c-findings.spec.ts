@@ -4,21 +4,9 @@ import { contrasts, level, openFreshConversation, say, settled, shot } from './h
 // Slice 84c: findings go to the right role. The fake Reviewer ends its report with two findings, one for the
 // Coder and one for the Tester; the Lead hands the Coder its one (findings_from). The Reviewer's node says
 // what it found by role, a dashed line in the warn colour goes from it to the Coder with how many it carried,
-// and the legend says what that line is. Nothing leaves the machine: the fake model answers.
+// and the legend says what that line is. An agent that worked before and is sent back by a message has the same line.
+// Nothing leaves the machine: the fake model answers.
 test.use({ viewport: { width: 1440, height: 900 } })
-
-/** The WCAG 2 contrast of two opaque "rgb(r, g, b)" colours (an SVG label's fill, which `contrasts` does not read). */
-function ratio(one: string, other: string) {
-  const luminance = (rgb: string) => {
-    const [r, g, b] = rgb
-      .match(/\d+/g)!
-      .map(n => Number(n) / 255)
-      .map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-  }
-  const [light, dark] = [luminance(one), luminance(other)].sort((a, b) => b - a)
-  return (light + 0.05) / (dark + 0.05)
-}
 
 for (const theme of ['light', 'dark'] as const) {
   test(`a review's findings are handed on to the role they name, and the canvas shows it (${theme})`, async ({
@@ -54,20 +42,16 @@ for (const theme of ['light', 'dark'] as const) {
     )
     expect(path!.x).toBeGreaterThanOrEqual(from!.x + from!.width - 2)
     expect(path!.x + path!.width).toBeLessThanOrEqual(to!.x + 2)
-    await expect(page.locator('.react-flow__edge-text', { hasText: /^1 finding$/ })).toBeVisible()
-    // its label stands on the canvas's own background, in the line's colour, and reads at 4.5 or more
+    const label = page.locator('.edge-arc')
+    await expect(label).toHaveText('1 finding')
+    // its label stands on the canvas's own background and reads at 4.5 or more
     const canvas = await page.locator('.react-flow').evaluate(element => getComputedStyle(element).backgroundColor)
-    expect(await line.locator('.react-flow__edge-textbg').evaluate(element => getComputedStyle(element).fill)).toBe(
-      canvas,
-    )
-    const label = await line.locator('.react-flow__edge-text').evaluate(element => getComputedStyle(element).fill)
-    expect(ratio(label, canvas)).toBeGreaterThanOrEqual(4.5)
-    // beside the line, not on it (slice 84d): the words and their ground both stand over it
-    const [words, ground] = await Promise.all(
-      [line.locator('.react-flow__edge-text'), line.locator('.react-flow__edge-textbg')].map(l => l.boundingBox()),
-    )
-    expect(words!.y + words!.height).toBeLessThan(path!.y)
-    expect(ground!.y + ground!.height).toBeLessThanOrEqual(path!.y)
+    expect(await label.evaluate(element => getComputedStyle(element).backgroundColor)).toBe(canvas)
+    expect((await label.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
+    // over the line, not on it (slice 84d)
+    const words = await label.boundingBox()
+    expect(words!.y + words!.height).toBeLessThanOrEqual(path!.y + 1)
+    expect(words!.x + words!.width).toBeLessThan(to!.x - 2)
     // and the line is longer than its label is wide: seen, between boxes stood further apart
     expect(path!.width).toBeGreaterThan(words!.width)
     await settled(page)
@@ -80,3 +64,26 @@ for (const theme of ['light', 'dark'] as const) {
     expect((await row.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   })
 }
+
+test('sent back by a message: what the review found goes back to the Coder that was there before it', async ({
+  page,
+}) => {
+  await openFreshConversation(page)
+  await level(page, 'full_auto')
+  await say(page, 'greet, and send back what is found', 'The Coder mended the greeting.')
+  const box = (name: string) =>
+    page
+      .locator('.react-flow__node-agent')
+      .filter({ has: page.locator('.node-title', { hasText: new RegExp(`^${name}$`) }) })
+  const line = page.locator('.react-flow__edge.edge-findings')
+  await expect(line).toHaveCount(1)
+  await expect(page.locator('.edge-arc')).toHaveText('1 finding')
+  await settled(page)
+  const [from, to, path] = await Promise.all(
+    [box('Reviewer'), box('Coder'), line.locator('.react-flow__edge-path')].map(l => l.boundingBox()),
+  )
+  await shot(page, '84c-sent-back')
+  expect(from!.x).toBeGreaterThan(to!.x + to!.width)
+  expect(path!.x).toBeGreaterThanOrEqual(to!.x + to!.width - 2)
+  expect(path!.x + path!.width).toBeLessThanOrEqual(from!.x + 2)
+})

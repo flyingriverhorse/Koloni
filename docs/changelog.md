@@ -25,6 +25,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: each agent on a branch is told a free port of its own, so two can run your app at once.
 - **Agents** can try a page in a narrow window and in the dark theme. Their browser starts in the light theme on every computer and tells them when the page is wider than its window ([docs](tools/built-in.md#browser)).
 - **Canvas** maps an approved list of steps or three or more numbered steps. See what waits for what, who works on each step, what a reviewer sent back and, where given, what showed the job was done ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
+- **Canvas** draws what an agent found back to the agent that mends it, with how many findings, also when the Orchestrator sends the same agent back to work with a message. It moves while they are being mended and is gone once they are looked at again. Before, only findings handed to a newly opened agent had a line ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: open a step on the map or from Steps in chat to answer questions, see agents, what they and the Orchestrator said, files, findings and tries, or draft a change to the plan ([docs](use/chat-and-canvas.md#the-map-of-the-steps)).
 
 ### Changed
