@@ -682,7 +682,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         """When to make a role to keep, and which open ones are the user's own, for their work."""
         named = self._named(session, ctx.run_id)
         own = [
-            f"- {title_of(role.name)}: {role.description or 'see its name'}"
+            f"- {title_of(role.name)}: {_line(role.description) or 'see its name'}"
             for role in list_roles(session, ctx.cid)
             if not (role.builtin or role.chat_id or role.came_with or closed(role, named))
         ]

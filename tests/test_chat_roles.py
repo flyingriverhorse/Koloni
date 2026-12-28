@@ -9,6 +9,7 @@ from starlette.requests import Request
 
 from app.agent import chat_roles
 from app.agent.ctx import Ctx
+from app.agent.lead_tools_mixin import LINE_MOST
 from app.agent.words import OWN_ROLES, ROLE_TO_KEEP
 from app.api.conversations import _delete_for_good, _remove
 from app.api.roles import keep_role
@@ -313,14 +314,17 @@ def test_the_users_own_roles_are_said_to_be_there_for_their_work(
     client, model = make_client({"Lead": [text("ok")] * 4})
     cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
-    menus = {"name": "Menu checker", "description": "Checks a month's menus.", "tools": ["search"]}
+    long = "Checks a month's\nmenus. " + "x" * LINE_MOST
+    menus = {"name": "Menu checker", "description": long, "tools": ["search"]}
     made = client.post("/api/roles", json=menus)
     assert made.status_code == 201, made.text
     wait_run(client, cid, say(client, cid))
     client.patch(f"/api/roles/{made.json()['id']}", json={"enabled": False})
     wait_run(client, cid, say(client, cid))
     before, with_it, off = (call[0]["content"] for call in model.calls_of["Lead"])
-    told = OWN_ROLES.format(roles="- Menu checker: Checks a month's menus.")
+    told = OWN_ROLES.format(
+        roles="- Menu checker: " + " ".join(long.split())[: LINE_MOST - 1] + "…"
+    )
     assert told in with_it
     assert OWN_ROLES[:40] not in before and OWN_ROLES[:40] not in off
     with client.app.state.session_factory() as session:

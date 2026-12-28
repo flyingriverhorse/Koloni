@@ -165,6 +165,19 @@ def test_a_role_that_runs_commands_but_writes_nothing_ends_the_one_it_started(
     assert hooked(claude_app) == [None], reasons(claude_app)
 
 
+def test_a_role_without_the_run_tool_ends_no_command(claude_app, wait_run, project_dir):  # noqa: F811
+    client, provider, _ = claude_app(
+        [{"tool": "TaskStop", "input": {"task_id": "b1"}, "result": "ended"}, {"say": "Read it."}],
+        default_steps=[spawn("Reader", "Read the page"), text("ok")],
+    )
+    reader = {"name": "Reader", "description": "Reads.", "tools": ["read_file"]}
+    made = client.post("/api/roles", json={**reader, "provider_id": provider["id"]})
+    assert made.status_code == 201, made.text
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert [bool(why) for why in hooked(claude_app)] == [True]
+
+
 # --- 4. KOLONİ's own tools, and one it does not know ----------------------------------------
 
 

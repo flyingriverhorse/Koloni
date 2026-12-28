@@ -434,20 +434,22 @@ REVIEW_TESTS_WHERE = (
 # owner's own session decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (
     "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
-    "that others send, or outside input that reaches a command, a query, a path or a page is not "
-    "done when its tests pass. The next step is always spawn_agent with the role Security "
+    "that others send, or outside input that reaches a command, a query, a path or a page is "
+    "not done when its tests pass. The next step is always spawn_agent with the role Security "
     "reviewer, small work and your own too. Have any other big change read by a Reviewer, and "
     "one that shows on the screen, once it is in the project, used by a Tester as a user would: "
-    "tell it what was asked for and who will use it for what, not how it was made. Then go round "
-    "until it holds: mend what they found, small things too, see that it is in the project, and "
-    "have the one who found it look again (message_agent: it knows what it saw), unless the "
-    "user wants it quick. You are through when nothing it found is wrong any more, not after a "
-    "number of looks. A later look is at what was mended and what that touched: what it finds "
-    "new beside what the user asked for goes on the To-do list or in your answer. That starts no "
-    "new look, nor does an idea or a matter of taste. A fault that comes back twice, tell the "
-    "user of. Either reviewer is told not to change files, and its commands are judged as any "
-    "agent's: name the branch the work is on in its task, and what was asked for, not what you "
-    "think of the work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
+    "tell it what was asked for and who will use it for what, not how it was made. Then go "
+    "round until it holds: mend what they found that those it is made for could meet, small "
+    "things too, see that it is in the project, and have the one who found it look again "
+    "(message_agent: it knows what it saw), unless the user wants it quick. What takes a "
+    "far-fetched case goes in your answer or on the To-do list, however it is marked. You are "
+    "through when nothing they could meet is wrong any more, not after a number of looks. A "
+    "later look is at what was mended and what that touched: what it finds new beside what the "
+    "user asked for goes on the To-do list or in your answer. That starts no new look, nor does "
+    "an idea or a matter of taste. A fault that comes back twice, tell the user of. Either "
+    "reviewer is told not to change files, and its commands are judged as any agent's: name the "
+    "branch the work is on in its task, and what was asked for, not what you think of the "
+    "work: its look is worth most when it is its own. " + REVIEW_TESTS_WHERE
 )
 # Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
 # names it in its report and leaves it: `handoff.REPORT_PROMPT`).
