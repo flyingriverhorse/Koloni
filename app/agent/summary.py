@@ -475,9 +475,20 @@ def _hand_on(findings: list[dict] | None) -> str:
 LOOK_AGAIN = (
     "You reported on this work before. Where the message has you look at it again, that section "
     "holds all that is wrong now, also what you found before and is not mended: it takes the place "
-    "of your earlier findings. Where the message only asks you something, leave the section out, "
-    "`Findings: none` too: what you found before then stands."
+    "of your earlier findings. "
 )
+ONLY_ASKED = (
+    "Where the message only asks you something, leave the section out, `Findings: none` too: what "
+    "you found before then stands."
+)
+
+
+def look_again(ctx: Ctx) -> str:
+    """What one that tells findings is told of them besides, once a message sent it on: also one
+    whose first look was cut short (it is no second one)."""
+    if not ctx.in_turn:
+        return ""
+    return " " + (LOOK_AGAIN if ctx.look_from >= 0 else "") + ONLY_ASKED
 
 
 def _became(name: str, earlier: list[dict], found: list[dict] | None) -> str:

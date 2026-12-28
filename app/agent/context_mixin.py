@@ -19,7 +19,6 @@ from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
-    LOOK_AGAIN,
     _ById,
     _compacted,
     _in_words,
@@ -33,6 +32,7 @@ from app.agent.summary import (
     _theirs,
     _trim_to_budget,
     compact_at,
+    look_again,
 )
 from app.agent.words import (
     AGAIN_PROMPT,
@@ -1476,7 +1476,7 @@ class ContextMixin:
         if self._tells_findings(session, ctx):
             said = SCHEMA_FINDINGS_PROMPT if _hands_back(ctx) else FINDINGS_PROMPT
             system += " " + said.format(roles=", ".join(self._open_roles(session, ctx)))
-            system += f" {LOOK_AGAIN}" if ctx.look_from >= 0 else ""
+            system += look_again(ctx)
         if links:
             # Unless it goes on from an earlier agent: then its history begins
             # with that one's task, put there link by link further down.

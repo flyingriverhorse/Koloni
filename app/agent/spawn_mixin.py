@@ -431,8 +431,8 @@ CHECK_BESIDE = (
 
 def _looked_after(session, runs: list[str], agent: Agent) -> str:
     """What is said of the last agent of these turns opened after `agent` by the same one, in its
-    role, on the same step (or both on none), whose report said what it found: "Tester 2 looked
-    later and found nothing"; "" where there is none. (Seen live: a new Tester looks again, more
+    role, on the same step (or both on none), whose report said what it found: "Tester 2, opened
+    after Tester, found nothing"; "" where there is none. (Seen live: a new Tester looks again, more
     often than the first is asked to. Two at once are said too: whoever reads it judges.)"""
     same = session.scalars(
         select(Agent)
@@ -450,7 +450,8 @@ def _looked_after(session, runs: list[str], agent: Agent) -> str:
     later = [one for one in same[same.index(agent) + 1 :] if one.findings is not None]
     if not later:
         return ""
-    return f"{later[-1].name} looked later and found {len(later[-1].findings) or 'nothing'}"
+    found = len(later[-1].findings) or "nothing"
+    return f"{later[-1].name}, opened after {agent.name}, found {found}"
 
 
 class SpawnMixin(OpenHereMixin):

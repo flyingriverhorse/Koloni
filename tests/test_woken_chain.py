@@ -116,7 +116,7 @@ def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
             _agent(session, w2, name=name, depth=depth).findings = []
         session.commit()
         *_, told = runner._findings_handed(_lead(w2, cid), "reviewer", coder, "Fix it")
-        assert "Reviewer 2 looked later and found nothing" in told
+        assert "Reviewer 2, opened after Reviewer, found nothing" in told
         # (...also where it found nothing: what the one before it found is not handed on)
         newest = _agent(session, w2, name="Reviewer")
         newest.findings = []

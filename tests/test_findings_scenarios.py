@@ -31,7 +31,7 @@ from app.db.models import Agent
 if not hasattr(Agent, "findings"):  # written before the code: skipped until it exists
     pytest.skip("slice 84c is not built yet", allow_module_level=True)
 
-from app.agent.summary import LOOK_AGAIN  # noqa: E402
+from app.agent.summary import LOOK_AGAIN, ONLY_ASKED  # noqa: E402
 from app.llm.model_client import ModelUnavailable  # noqa: E402
 from tests.test_agent_talk import message  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
@@ -419,7 +419,8 @@ def test_a_test_run_that_fails_in_a_look_is_a_finding_of_it(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     (found,) = agent(wait_run(client, cid, run_id), "Tester")["findings"]
     assert found["what"].startswith("last test run failed") and found["blocking"]
-    assert (LOOK_AGAIN in model.calls_of["Tester"][-1][0]["content"]) == told_of_before
+    last = model.calls_of["Tester"][-1][0]["content"]
+    assert (LOOK_AGAIN in last) == told_of_before and ONLY_ASKED in last
 
 
 def test_a_check_role_that_answers_another_agent_is_asked_for_no_findings(
@@ -492,14 +493,14 @@ def test_a_new_tester_s_later_look_is_told_with_the_findings_of_the_first(
     task = model.calls_of["Coder"][0][1]["content"]
     heard = model.calls_of["Lead"][-1][-1]["content"]
     assert "- the total is wrong" in task and "Coder finished" in heard
-    said = f"Tester 2 looked later and found {found}: check that each of these still stands."
+    said = f"Tester 2, opened after Tester, found {found}: check that each of these still stands."
     if found:
         assert said in task and task.index(said) < task.index("- the total is wrong")
         assert said in heard
     else:
-        assert "looked later" not in task + heard
+        assert "opened after" not in task + heard
     (row,) = [m["content"] for m in snap["channel_messages"] if m["kind"] == "findings"]
-    assert "looked later" not in row  # (the page counts its lines)
+    assert "opened after" not in row  # (the page counts its lines)
 
 
 def test_one_that_found_nothing_is_refused_with_the_name_of_the_one_that_found_later(
@@ -514,7 +515,7 @@ def test_one_that_found_nothing_is_refused_with_the_name_of_the_one_that_found_l
         **{"Tester 2": [text(FOUND_ONE)]},
     )
     refused = model.calls_of["Lead"][3][-1]["content"]
-    assert "Tester has no findings to hand on (Tester 2 looked later and found 1)" in refused
+    assert "Tester has no findings to hand on (Tester 2, opened after Tester, found 1)" in refused
 
 
 def test_what_one_of_two_testers_at_once_found_is_handed_on(make_client, wait_run, project_dir):
