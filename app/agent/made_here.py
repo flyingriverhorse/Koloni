@@ -37,7 +37,7 @@ _PLAINLY = re.compile(
     rf"((?>\s+{_FLAG}(?!\S)|\s+{_FILE}(?:\s*,\s*{_FILE})*(?!\S))++)\s*",
     re.I,
 )
-_ENDS = re.compile(r"[;\n]|&&|\|\|")
+_ENDS = re.compile(r"[;\r\n]|&&|\|\|")  # (a bare \r ends a line too, to PowerShell)
 MOST_LINE = 2000  # (characters: a longer line is not read, it would hold the app up)
 
 
@@ -61,8 +61,8 @@ def deleted(line: str, cwd: str) -> list[str]:
         # (a flag's word is no file, a file named like a flag none a delete takes)
         names = re.sub(rf"(?<!\S){_FLAG}(?!\S)", " ", plainly[1])
         for name in (one.strip("'\"") for one in re.findall(_FILE, names)):
-            # (`\\` is a folder's sign to PowerShell alone: another shell takes it out)
-            if "\\" in name and deletes[1].lower() != "remove-item":
+            # (`\\` is a folder's sign to PowerShell and cmd; bash, which has rm, takes it out)
+            if "\\" in name and deletes[1].lower() == "rm":
                 return []
             path = name.replace("\\", "/").removeprefix("./")
             if path.startswith("/") or ".." in path.split("/"):
@@ -113,7 +113,7 @@ def on_record(session: Session, ctx: "Ctx", files: list[str], in_copy: bool) -> 
     ).all()
     last, holds = session.scalar(said), dict[str, str | None]()
     for path, kind, before, after, origin, at, tool in rows:
-        new = path not in holds and kind == "create" and before is None
+        new = kind == "create" and before is None  # (also one deleted since and made again)
         ours = origin == "koloni" and tool in WRITE_TOOLS and last is not None and at >= last
         holds[path] = after if ours and (new or before and holds.get(path) == before) else None
     kept = {path: digest for path, digest in holds.items() if digest}
@@ -132,7 +132,7 @@ def stand(root: Path, made: dict[str, str]) -> bool:
             with file.open("rb") as held:
                 data = held.read(MAX_WRITE_BYTES + 1)
             text = data.decode()
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):  # (the last: a ring of links, before 3.13)
             return False
         # (git may have written its line ends anew as the branch came in)
         if digest not in (sha256_text(text), sha256_text(text.replace("\r\n", "\n"))):

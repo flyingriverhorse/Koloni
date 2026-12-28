@@ -39,6 +39,9 @@ PAGE = "<p>a look</p>\n"
         ),
         ("Remove-Item a.html, b.html; git add -A a.html", ".", ["a.html", "b.html"]),
         ("rm 'my page.html'", ".", ["my page.html"]),
+        ("del public\\look.html", ".", ["public/look.html"]),
+        ("rm look.html\rrm -rf src", ".", ["look.html", "src"]),  # (two lines to PowerShell)
+        ("git status\r\nri .\\look.html\r\n", ".", ["look.html"]),
     ],
 )
 def test_the_files_a_plain_delete_names(line, cwd, files):
@@ -95,6 +98,14 @@ def test_a_file_stands_only_as_the_agent_left_it(tmp_path):
     assert not made_here.stand(tmp_path, made)
 
 
+def test_a_ring_of_links_is_no_file_of_the_agents(tmp_path, monkeypatch):
+    def ring(_path, strict=False):
+        raise RuntimeError("Symlink loop")  # (as Python 3.12 says it)
+
+    monkeypatch.setattr(made_here.Path, "resolve", ring)
+    assert not made_here.stand(tmp_path, {"look.html": sha256_text(PAGE)})
+
+
 def asked_of(judging, wait_run, project_dir, script, *, more=None, answers=None):
     """The judge's last question, after the turn(s) of `script` in one chat; the chat, its client."""
     client, _lead, judge, _executor = judging(
@@ -117,6 +128,17 @@ def test_the_judge_is_told_of_the_page_an_agent_wrote_and_now_deletes(
     prompt, *_ = asked_of(judging, wait_run, project_dir, steps)
     assert RECORD in prompt and '["look.html"]' in prompt
     assert risk_judge.GUIDANCE["made"] in prompt
+
+
+def test_also_of_one_it_made_deleted_and_made_again(judging, wait_run, project_dir):
+    async def again(_on_delta):
+        (project_dir / "look.html").unlink()
+        return write("look.html", PAGE.replace("a look", "another"), "w2")
+
+    steps = [write("look.html", PAGE), again, *GONE]
+    prompt, snap, _ = asked_of(judging, wait_run, project_dir, steps)
+    assert [one["kind"] for one in snap["file_changes"]] == ["create"] * 2
+    assert RECORD in prompt and (project_dir / "look.html").exists()
 
 
 def test_not_where_the_user_wrote_into_it_before_the_agents_next_change(
