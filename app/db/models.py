@@ -1151,6 +1151,8 @@ class Role(Base):
     tools: Mapped[list] = mapped_column(JSON)
     builtin: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by_agent: Mapped[bool] = mapped_column(Boolean, default=False)
+    # KOLONİ came with it before 0.2.4; kept as the user had changed it (0262): not of their making.
+    came_with: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The model agents in this role use; None means the conversation's.
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
@@ -1169,8 +1171,7 @@ class Role(Base):
     kind: Mapped[str] = mapped_column(String(40), default="build", server_default="build")
     # Off: no agent opens it unless the user names it in the turn's message.
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # When the user switched it off: a word of theirs before that opens it no more. None: it is on,
-    # comes switched off, or was off before 0.2.3 (any word of theirs counts).
+    # When the user switched it off: a word of theirs before that opens it no more (None: any does).
     off_at: Mapped[datetime | None] = mapped_column(default=None)
     # The providers (their ids) an agent may pick for a sub-agent of this role, out of the team
     # guide. None: every one in the guide; empty: none - the role runs on its own model.

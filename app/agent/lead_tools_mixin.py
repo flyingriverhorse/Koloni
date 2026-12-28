@@ -55,7 +55,7 @@ from app.llm.model_client import OwnStop, ToolCallRequest
 from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
-from app.teams.roles import CAME_WITH, LEAD, closed, find_role, list_roles, title_of
+from app.teams.roles import LEAD, closed, find_role, list_roles, title_of
 from app.teams.team import quoted, would_run
 from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
@@ -684,7 +684,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         own = [
             f"- {title_of(role.name)}: {role.description or 'see its name'}"
             for role in list_roles(session, ctx.cid)
-            if not (role.builtin or role.chat_id or role.name in CAME_WITH or closed(role, named))
+            if not (role.builtin or role.chat_id or role.came_with or closed(role, named))
         ]
         return "\n\n".join(
             [ROLE_TO_KEEP] * ({"create_role", "suggest_role"} <= has)

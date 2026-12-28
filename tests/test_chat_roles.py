@@ -308,8 +308,9 @@ def test_who_may_make_a_role_is_told_when_one_is_to_be_kept(make_client, wait_ru
 def test_the_users_own_roles_are_said_to_be_there_for_their_work(
     make_client, wait_run, project_dir
 ):
-    """Those of every chat, while they are on; not a built-in one or an expert KOLONİ came with."""
-    client, model = make_client({"Lead": [text("ok"), text("ok"), text("ok")]})
+    """Those of every chat, while they are on; not a built-in one, nor one that came with KOLONİ
+    before 0.2.4 and stayed as the user had changed it - but one they made by such a name."""
+    client, model = make_client({"Lead": [text("ok")] * 4})
     cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
     menus = {"name": "Menu checker", "description": "Checks a month's menus.", "tools": ["search"]}
@@ -322,6 +323,14 @@ def test_the_users_own_roles_are_said_to_be_there_for_their_work(
     told = OWN_ROLES.format(roles="- Menu checker: Checks a month's menus.")
     assert told in with_it
     assert OWN_ROLES[:40] not in before and OWN_ROLES[:40] not in off
+    with client.app.state.session_factory() as session:
+        session.add(Role(name="Debugger", description="Mends.", tools=["search"], came_with=True))
+        session.commit()
+    words = {"name": "Translator", "description": "Knows our words.", "tools": ["search"]}
+    assert client.post("/api/roles", json=words).status_code == 201
+    wait_run(client, cid, say(client, cid))
+    told = OWN_ROLES.format(roles="- Translator: Knows our words.")
+    assert told in model.calls_of["Lead"][-1][0]["content"]
 
 
 def test_offer_after_completion_once_and_only_the_page_keeps_it(make_client, wait_run):

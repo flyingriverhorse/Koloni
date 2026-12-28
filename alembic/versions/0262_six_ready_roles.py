@@ -5,7 +5,8 @@ role, the MLflow expert and the Databricks expert is deleted where it is still a
 in some version, on or off - an expert with its knowledge, unless another role uses that; what it
 learned stays in each project's `.koloni/knowledge`. One the user changed stays as a role of their
 own, on or off as it was, and so does one that a chat's role was made by: that role's tiles are held
-to its maker's (`roles.grants`).
+to its maker's (`roles.grants`). `came_with` tells such a one from a role the user made, whatever
+its name: the Orchestrator is told to open those first for their work (`_roles_told`).
 
 The Coder, Tester and Researcher get a sentence or two after their instructions, the Coder and the
 Researcher a new description, and the Coder the Show files tile - only where KOLONİ's own words, or
@@ -14,7 +15,7 @@ the Coder's own tools, still stand. A role is found by its own name, also as "Co
 
 Going back gives the two experts again, not learned, where their names and topics are free; the
 older KOLONİ adds its built-in roles that are missing itself, as it starts. One the user had changed
-stays their own: it cannot be told from a role they made by that name. The old words and tools come
+is built in again, unless they gave it another name since. The old words and tools come
 back where the new ones still stand - also on a Coder whose user had ticked just that tile.
 
 Revision ID: 0262
@@ -193,17 +194,29 @@ def _known(name: str, row: sa.RowMapping) -> str | None:
     return id_ if held == came else None
 
 
+def _named(row: sa.RowMapping) -> str:
+    """The name KOLONİ gave a built-in role."""
+    return re.sub(r" \(built-in(?: \d+)?\)$", "", row["name"])
+
+
 def _roles() -> list[tuple[str, sa.RowMapping]]:
-    """The built-in roles, each with the name KOLONİ gave it."""
     rows = _run("SELECT * FROM roles WHERE builtin").mappings().all()
-    return [(re.sub(r" \(built-in(?: \d+)?\)$", "", row["name"]), row) for row in rows]
+    return [(_named(row), row) for row in rows]
 
 
 def _set(row: sa.RowMapping, column: str, value) -> None:
     _run(f"UPDATE roles SET {column} = :value WHERE id = :id", value=value, id=row["id"])
 
 
+def _keep(row: sa.RowMapping) -> None:
+    _set(row, "builtin", False)
+    _set(row, "came_with", True)
+
+
 def upgrade() -> None:
+    op.add_column(
+        "roles", sa.Column("came_with", sa.Boolean(), nullable=False, server_default=sa.false())
+    )
     for name, row in _roles():
         if name in GONE:
             parts = ("description", "instructions", "tools", "kind")
@@ -214,7 +227,7 @@ def upgrade() -> None:
             ):
                 _run("DELETE FROM roles WHERE id = :id", id=row["id"])
             else:
-                _set(row, "builtin", False)
+                _keep(row)
             continue
         was, now = SAYS.get(name, ("", ""))
         if was and row["description"] == was:
@@ -228,7 +241,10 @@ def upgrade() -> None:
     for name in EXPERTS:
         found = _run("SELECT * FROM roles WHERE name = :name AND NOT builtin", name=name)
         row = found.mappings().first()
-        if row is None or (known := _known(name, row)) is None:
+        if row is None:
+            continue
+        if (known := _known(name, row)) is None:
+            _keep(row)
             continue
         _run("DELETE FROM roles WHERE id = :id", id=row["id"])
         others = _run("SELECT knows FROM roles").scalars().all()
@@ -237,6 +253,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    for row in _run("SELECT id, name FROM roles WHERE came_with").mappings().all():
+        if _named(row) in GONE:
+            _set(row, "builtin", True)
+    op.drop_column("roles", "came_with")
     for name, row in _roles():
         was, now = SAYS.get(name, ("", ""))
         if was and row["description"] == now:

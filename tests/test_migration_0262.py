@@ -150,13 +150,21 @@ def test_a_role_the_user_changed_stays_as_their_own(tmp_path):
     kept = {name for name in before if name.startswith("Scout (built-in ")} | {"Planner"}
     assert len(kept) == len(changed) + 1
     assert {name: after[name] for name in kept} == {
-        name: {**before[name], "builtin": 0} for name in kept
+        name: {**before[name], "builtin": 0, "came_with": 1} for name in kept
     }
     assert after.keys() - kept == {*BUILTIN_ROLES, "Coder (built-in)", "Mine", "For a chat"}
     for name in ("Mine", "For a chat"):
-        assert after[name] == before[name]
+        assert after[name] == {**before[name], "came_with": 0}
     mine = {**before["Coder (built-in)"], "description": after["Coder"]["description"]}
-    assert after["Coder (built-in)"] == mine
+    assert after["Coder (built-in)"] == {**mine, "came_with": 0}
+    # Back: built in again, with the user's changes - but for one they gave another name since.
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE roles SET name = 'Lookout' WHERE id = 'Planner'")
+    command.downgrade(cfg, M.down_revision)
+    back = _held(db)
+    kept -= {"Planner"}
+    assert {name: back[name] for name in kept} == {name: before[name] for name in kept}
+    assert back["Lookout"] == {**before["Planner"], "name": "Lookout", "builtin": 0}
 
 
 @pytest.mark.parametrize(
@@ -178,7 +186,7 @@ def test_an_expert_the_user_changed_stays_with_what_it_knows(tmp_path, change):
         conn.execute(change)
     before, known = _held(db), _held(db, "knowledge", "topic")
     command.upgrade(cfg, M.revision)
-    assert _held(db) == {"MLflow expert": before["MLflow expert"]}
+    assert _held(db) == {"MLflow expert": {**before["MLflow expert"], "came_with": 1}}
     assert _held(db, "knowledge", "topic") == {"MLflow": known["MLflow"]}
 
 
