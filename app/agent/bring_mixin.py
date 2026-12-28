@@ -417,8 +417,11 @@ class BringMixin:
                         for fact in (SECRET_NAMED, BRINGS)
                     ]
                     shown = self._tool_shown(ctx, "spawn_agent", path, {})
-                    asks = {"args": {"bring": path}, "keep": grant[0]}  # (these bytes alone)
-                    await self._judged(ctx, call_id, "spawn_agent", shown, facts, **asks)
+                    await self._judged(
+                        *(ctx, call_id, "spawn_agent", shown, facts),
+                        args={"bring": path},
+                        keep=grant[0],  # (these bytes alone)
+                    )
                 let[path] = grant
             except _NobodyToAsk:
                 left.append(f"{as_json(one[:200])} ({NOT_LET})")
