@@ -395,10 +395,15 @@ function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: 
   return { name: agent?.name || agent?.role_name || 'Agent', unfinished: agent?.status === 'failed' }
 }
 
-type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan'] }
+type WaitingProps = {
+  state: ConvState
+  on: Handlers
+  onDecidePlan: Required<Props>['onDecidePlan']
+  openChat?: (chat: string) => Promise<void>
+}
 
 /** One thing that waits for you, as its own card: on the Work page (tek-ev §1). */
-export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { row: Waiting }): ReactNode {
+export function WaitingCard({ state, row, on, onDecidePlan, openChat }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {
     case 'question':
@@ -419,27 +424,13 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
       )
     case 'secret':
       return <SecretWanted call={row.item} who={nameOf(row.item.agent_id)} />
-    default:
-      return turnCard(state, row, on, onDecidePlan)
-  }
-}
-
-type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' }>
-
-/** What waits for you that no agent asked leave for: the turn's plan and its work to take in. */
-function turnCard(
-  state: ConvState,
-  row: TurnWaiting,
-  on: Handlers,
-  onDecidePlan: WaitingProps['onDecidePlan'],
-): ReactNode {
-  switch (row.what) {
     case 'plan':
       return (
         <PlanCard
           alone
           run={row.item}
           chat={state.conversation.id}
+          openChat={openChat}
           onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)}
         />
       )

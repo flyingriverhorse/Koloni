@@ -94,10 +94,11 @@ export async function askAbout(picked: Picked) {
   appendDraft(quote, key)
 }
 
-export function appendDraft(quote: string, key: string) {
+export function appendDraft(quote: string, key: string, once = false) {
   const state = useApp.getState()
   const was = state.drafts[key] ?? '' // (read now: more may be typed since the press)
-  state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)
+  if (!once || !was.endsWith(quote))
+    state.setDraft(key, `${was}${was && !was.endsWith('\n\n') ? (was.endsWith('\n') ? '\n' : '\n\n') : ''}${quote}`)
   state.showChatTab('Chat', true)
   requestAnimationFrame(() => {
     const box = document.querySelector<HTMLTextAreaElement>('.composer-input')

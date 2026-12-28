@@ -1,7 +1,6 @@
 import { Plus } from '@phosphor-icons/react'
-import { useState } from 'react'
 import { useCardDraft } from './cardDrafts'
-import { chosenPlan, planCovered, planParts, planSteps } from './planText'
+import { chosenPlan, planCovered, planParts, planSteps, readingPlan } from './planText'
 
 /** The lines the user adds to a plan, kept as one draft: a line each they added, and last the one being typed. */
 function useOwnLines(box: string) {
@@ -14,12 +13,19 @@ function useOwnLines(box: string) {
   return { added, typed, on, add: () => typed.trim() && set([...added, typed.trim(), ''].join('\n')) }
 }
 
+// Share the boxes across Work, chat and the tab, outside the words carried to the composer when a card closes.
+function useOmitted(box: string) {
+  const { value, set } = useCardDraft(`steps:${box}`)
+  const out = value ? value.split(',').map(Number) : []
+  const turn = (at: number) => set((out.includes(at) ? out.filter(one => one !== at) : [...out, at]).join(','))
+  return { out, turn }
+}
+
 /** What the user made of a plan's steps on its card, and the plan's text with it. `box`: where what they add is kept. */
 export function usePlanSteps(text: string, box: string) {
   const found = planSteps(planParts(text).plain)
   const { added, typed, on, add } = useOwnLines(box)
-  // The rows taken out, by their place: the plan's steps first, then the added lines.
-  const [out, setOut] = useState<number[]>([])
+  const { out, turn } = useOmitted(box)
   const all = [...(found ?? []), ...added.map(title => ({ title, detail: 'added by you' }))]
   const planned = found?.length ?? 0
   const left = all.length - out.length
@@ -35,7 +41,8 @@ export function usePlanSteps(text: string, box: string) {
     typed,
     on,
     isOut: (at: number) => out.includes(at),
-    turn: (at: number) => setOut(was => (was.includes(at) ? was.filter(one => one !== at) : [...was, at])),
+    turn,
+    reading: () => readingPlan(text, gone, more),
     add,
     /** The plan's text with what was left out and added; undefined: as it was proposed. */
     text: gone.length || more.length ? chosenPlan(text, gone, more) : undefined,
