@@ -464,7 +464,9 @@ def _hand_on(findings: list[dict] | None) -> str:
     if nobody:
         said.append(f"no role named ({nobody})")
     return ("\n\nFindings to hand on: " + ", ".join(said) if said else "") + (
-        f"\n\nSuggestions, yours to hand on or to tell the user of: {ideas}" if ideas else ""
+        f"\n\nSuggestions, yours to mend, to hand on or to leave with a reason: {ideas}"
+        if ideas
+        else ""
     )
 
 

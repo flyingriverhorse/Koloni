@@ -669,10 +669,13 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         # (0.2.4: who changes something is told to look at it, in OWN_TESTS: the chain then fit
         # whole, so the filler grew two phrases, and the budget with them: 300 to 1000 pass)
         + 600
+        # (0.2.4: OWN_TESTS says to mend what one finds and look again: two more phrases, and the
+        # budget with them: 300 to 700 pass)
+        + 500
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
     # The screenshot instructions in OWN_TESTS raise each shortened link's share by about one phrase.
-    filler = " lorem ipsum dolor sit amet" * 24
+    filler = " lorem ipsum dolor sit amet" * 26
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": f"TASK-1 start{filler}"}, "s1")),
         text("ok"),

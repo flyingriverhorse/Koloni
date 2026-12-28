@@ -155,10 +155,10 @@ def test_a_finding_is_blocking_unless_marked_a_suggestion_and_a_failing_test_alw
     assert "- greet says Helo | kind: code | role: Coder\n" in carried
     assert _hand_on(found) == (
         "\n\nFindings to hand on: Coder (3)"
-        "\n\nSuggestions, yours to hand on or to tell the user of: 1"
+        "\n\nSuggestions, yours to mend, to hand on or to leave with a reason: 1"
     )
     assert _hand_on([f for f in found if not f["blocking"]]) == (
-        "\n\nSuggestions, yours to hand on or to tell the user of: 1"
+        "\n\nSuggestions, yours to mend, to hand on or to leave with a reason: 1"
     )
 
 
