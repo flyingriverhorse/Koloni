@@ -167,9 +167,14 @@ def _ordered(steps: list[dict]) -> None:
 
 def begun_anew(steps: list[dict], before: list[dict]) -> bool:
     """Whether these steps are a new list: there was one, and none of them has the words of one of
-    its steps, or none at all."""
+    its steps, or none at all. One with nothing left to do is no new list: work does not begin done
+    (seen live: haiku's last call had the same steps in other words)."""
     old = {_same(one["step"]) for one in before} | {""}
-    return bool(before) and not any(_same(one["step"]) in old for one in steps)
+    return (
+        bool(before)
+        and any(one["status"] not in OVER for one in steps)
+        and not any(_same(one["step"]) in old for one in steps)
+    )
 
 
 def nobodys(given: list[dict], before: list[dict], approved: dict[int, str]) -> bool:
