@@ -1285,7 +1285,7 @@ class SpawnMixin(OpenHereMixin):
         named, made = self._on_branch.get(child.agent_id, ""), None
         if named:
             made = await self._working_copy(child, child.agent_id)
-        left = self._bring_said(child)
+        left = self._unsaid[child.agent_id] = self._bring_said(child)
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
             with self._factory() as session:

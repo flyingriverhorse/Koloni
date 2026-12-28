@@ -116,7 +116,8 @@ _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|[.-]")
 # A long value of digits and letters of both cases, or a long hex one, is a secret whatever its
 # name says (not `postgres-primary-1`).
 _RANDOM = re.compile(
-    r"(?=\D*\d)(?=[^A-Z]*[A-Z])(?=[^a-z]*[a-z])[\w+/-]{16,}={0,2}|[0-9a-fA-F-]{32,}", re.ASCII
+    r"(?=\D*\d)(?:(?=[^A-Z]*[A-Z])(?=[^a-z]*[a-z])[\w+/-]{16,}={0,2}|(?=[\d-]*[a-fA-F])[\da-fA-F-]{32,})",
+    re.ASCII,
 )
 _NO_VALUE = ("#", ";", "//", "-----")
 
@@ -240,12 +241,11 @@ def _put(copy: copies.Copy, path: str) -> None:
 
 def learn_again(copy: copies.Copy) -> None:
     """The secrets of what a copy loaded from disk was brought (`Copy.brought`) are known again:
-    KOLONİ keeps them in memory alone. Blocking."""
+    KOLONİ keeps them in memory alone. From the project's own file, never from the copy's: what an
+    agent wrote there hides nothing in other chats. Blocking."""
     for path in copy.brought:
-        for place in (copy.here(path), copy.there(path)):
-            with contextlib.suppress(OSError, ToolError):
-                if place and place.is_file() and place.stat().st_size <= MOST_BYTES:
-                    _learn(copy.project, path, place.read_bytes())
+        with contextlib.suppress(ToolError):
+            _learn(copy.project, *look(copy.project, path))
 
 
 def included(project: Path) -> list[str]:
@@ -302,8 +302,15 @@ class BringMixin:
         """Whether this agent may name files to bring: one whose sub-agents work on a branch."""
         if not ctx.depth:
             return self._no_branch_here(ctx) is None
-        copy = self._copy_of(ctx)
-        return bool(copy and copy.branch)
+        return self._gets_a_copy(ctx)
+
+    def _gets_a_copy(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether this agent's line works on a branch, or will at its first write or command (an
+        Architect's: `_line_on_branch`)."""
+        owner = self._copy_owner(ctx) or ""
+        if owner in self._copies:
+            return bool((copy := self._copies[owner]) and copy.branch)
+        return bool(owner) and self._takes_in(ctx.run_id) and self._git_holds(ctx.run_id)
 
     def _offer_bring(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
         """spawn_agent's `bring`, only where it can be had (`_brings`)."""
@@ -323,12 +330,14 @@ class BringMixin:
         if not isinstance(named, list):
             self._not_brought[child.agent_id] = ["bring takes a list of file paths"]
             return
-        owner = self._copy_owner(child) or ""
-        copy = self._copies.get(owner)  # (a helper's: the one it works in is made)
-        if not (owner in self._on_branch or copy and copy.branch):
-            self._not_brought[child.agent_id] = []
+        if not self._gets_a_copy(child):
+            self._not_brought[child.agent_id] = None
             return
-        left, let = self._not_brought.setdefault(child.agent_id, []), []
+        owner = self._copy_owner(child) or ""
+        copy = self._copies.get(owner)  # (a helper's: the one it works in is made, mostly)
+        left: list[str] = []
+        let: list[str] = []
+        self._not_brought[child.agent_id] = left
         project = Path(ctx.folder)
         asked = list(dict.fromkeys(map(str, named)))
         for one in asked[:MOST_FILES]:
@@ -364,26 +373,27 @@ class BringMixin:
             try:
                 _put(copy, path)
             except ToolError as exc:
-                self._not_brought.setdefault(agent_id, []).append(f"{as_json(path)} ({exc})")
+                left = self._not_brought.get(agent_id) or []
+                self._not_brought[agent_id] = [*left, f"{as_json(path)} ({exc})"]
         copy.left = tuple(one for one in copy.left if not copy.is_brought(one))
 
     def _bring_said(self: "AgentRunner", child: Ctx) -> str:
-        """What the opener is told of what was not brought, its agent's copy made: as it is told
-        that the agent began, or with its result (`_left_behind`). "" where all was."""
-        left = self._not_brought.pop(child.agent_id, None)
-        if left is None:
+        """What the opener is told of what was not brought, once: as it is told that the agent
+        began, or with its result (`_left_behind`). "" where all was."""
+        if child.agent_id not in self._not_brought:
             return ""
-        if self._copies.get(self._copy_owner(child) or "") is None:
-            said = NO_COPY.format(name=child.name)
-        else:
-            said = NOT_BROUGHT.format(name=child.name, said="; ".join(left)) if left else ""
-        self._unsaid[child.agent_id] = said
-        return said
+        left = self._not_brought.pop(child.agent_id)
+        if left is None or self._copies.get(self._copy_owner(child) or "", 0) is None:
+            return NO_COPY.format(name=child.name)
+        return NOT_BROUGHT.format(name=child.name, said="; ".join(left)) if left else ""
 
     def _left_behind(self: "AgentRunner", child: Ctx) -> str:
-        """`_bring_said`'s words with the result, where its opener waited for it."""
-        said = self._unsaid.pop(child.agent_id, "")
-        return f"\n\n{said}" if said and child.agent_id not in self._heard_started else ""
+        """`_bring_said`'s words with the result: those its opener did not hear as the agent began,
+        and what a copy made later could not take."""
+        began = self._unsaid.pop(child.agent_id, "")
+        heard = child.agent_id in self._heard_started
+        said = ["" if heard else began, self._bring_said(child)]
+        return "".join(f"\n\n{one}" for one in said if one)
 
     def _brought_told(self: "AgentRunner", ctx: Ctx, copy: copies.Copy | None, mine: bool) -> str:
         """What an agent is told with its copy (`_told_of_copy`): the files it was let have, and -
@@ -437,9 +447,8 @@ class BringMixin:
         if raw.HIDDEN in planned.after and raw.HIDDEN not in (planned.before or ""):
             return "failed", f"error: {MASKED_BACK.format(path=planned.path)}"
         try:
-            _learn(copy.project, planned.path, planned.after.encode("utf-8"))
             copy.workspace().write_text(planned.path, planned.after)
-        except (ToolError, WorkspaceError) as exc:
+        except WorkspaceError as exc:
             return "failed", f"error: {exc}"
         return "succeeded", f"applied: {planned.path}, in your copy alone{planned.note}"
 

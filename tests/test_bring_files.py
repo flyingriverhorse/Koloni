@@ -23,16 +23,19 @@ from app.agent.bring_mixin import (
     secrets_in,
 )
 from app.agent.merge import _as_branch, _kept_branch
-from app.db.models import Agent, FileChange, Message, ToolCall
+from app.db.models import Agent, FileChange
 from app.llm import raw
 from app.toolbox.tools import ToolError
 from app.workspace import copies
 from tests.judged_helpers import LineJudge, judge_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
+from tests.test_copilot_branch import PATCH
 from tests.test_every_agent_on_a_branch import waiting_card
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_copies import WRITE, begin, tree_of
+from tests.test_outlive_scenarios import until_true
 from tests.test_outside_folders_scenarios import converse, project
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
@@ -80,6 +83,15 @@ def ran(make_client, wait_run, shop, coder, *bring, lead=None):
     return client, cid, run_id
 
 
+def nowhere_kept(settings_env, client, cid, of=VALUE):
+    """The value is in no file KOLONİ keeps (its database, the CLIs' streams, a command's output) -
+    the worktree itself is in the project - and in nothing the page is given."""
+    kept = [one for one in Path(settings_env["KOLONI_RUNTIME_ROOT"]).rglob("*") if one.is_file()]
+    assert kept
+    assert [one.name for one in kept if of.encode() in one.read_bytes()] == []
+    assert of not in client.get(f"/api/conversations/{cid}").text
+
+
 def tree(client, name="Coder"):
     with client.app.state.session_factory() as session:
         agent = session.query(Agent).filter(Agent.name == name).one()
@@ -90,7 +102,7 @@ def tree(client, name="Coder"):
 
 
 def test_a_file_the_judge_lets_through_is_in_the_copy_and_read_there_unasked(
-    make_client, wait_run, shop, judge_first
+    make_client, wait_run, shop, judge_first, settings_env
 ):
     judge = judge_first(LineJudge(default="fine"))
     coder = [
@@ -99,7 +111,7 @@ def test_a_file_the_judge_lets_through_is_in_the_copy_and_read_there_unasked(
         step(edit("two", "TWO-agent")),
         text("Done."),
     ]
-    client, _cid, run_id = ran(make_client, wait_run, shop, coder, ".env", "local.json")
+    client, cid, run_id = ran(make_client, wait_run, shop, coder, ".env", "local.json")
     merge = waiting_card(client, run_id)
     root, record = tree(client)
     assert (root / ".env").read_text(encoding="utf-8") == ENV
@@ -119,10 +131,7 @@ def test_a_file_the_judge_lets_through_is_in_the_copy_and_read_there_unasked(
     assert "APP_NAME=shop" in result_of(model, "c", "Coder")
     assert "copied in for you" in json.dumps(model.calls_of["Coder"], ensure_ascii=False)
     assert VALUE not in json.dumps(model.calls)
-    with client.app.state.session_factory() as session:
-        for kept in (*session.query(ToolCall), *session.query(Message), *session.query(FileChange)):
-            told = {one.key: str(getattr(kept, one.key)) for one in kept.__table__.columns}
-            assert VALUE not in json.dumps(told), told
+    nowhere_kept(settings_env, client, cid)
 
 
 def test_a_file_the_judge_refuses_is_said_with_the_reason_and_the_agent_opens(
@@ -165,6 +174,61 @@ def test_a_helper_reads_unasked_only_what_was_named_for_it(
     assert judge.asked == ["spawn_agent .env", "read_file .env"]
     assert "APP_NAME=shop" in result_of(model_of(client), "h", "Coder 2")
     assert tree(client)[1]["brought"] == [".env"]
+
+
+def test_a_helper_named_it_too_is_judged_though_its_opener_has_it(
+    make_client, wait_run, shop, judge_first
+):
+    judge = judge_first(LineJudge(default="fine"))
+    coder = [opens(".env", id="t"), step(edit("two", "TWO-agent")), text("Done.")]
+    client, _model = make_client(
+        {
+            "Lead": [opens(".env"), text("done")],
+            "Coder": coder,
+            "Coder 2": [does("read_file", {"path": ".env"}, "h"), text("It runs.")],
+        }
+    )
+    cid, run_id = converse(client, project(client, shop), mode="full_auto")
+    snap = wait_run(client, cid, run_id, 40)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert judge.asked == ["spawn_agent .env", "spawn_agent .env"]
+    assert "APP_NAME=shop" in result_of(model_of(client), "h", "Coder 2")
+
+
+def test_an_architects_coder_has_it_in_the_branch_its_first_command_makes(
+    make_client, wait_run, shop, judge_first
+):
+    judge_first(LineJudge(default="fine"))
+    client, _model = make_client(
+        {
+            "Lead": [opens(role="Architect"), text("done")],
+            "Architect": [opens(".env", "none.txt", id="c"), text("Designed.")],
+            "Coder": [step(edit("two", "TWO-agent")), text("Done.")],
+        }
+    )
+    cid, run_id = converse(client, project(client, shop), mode="full_auto")
+    snap = wait_run(client, cid, run_id, 40)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    root, record = tree(client, "Architect")
+    assert record["brought"] == [".env"] and (root / ".env").is_file()
+    said = result_of(model_of(client), "c", "Architect")
+    assert "no such file" in said and '".env"' not in said, said
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+def test_it_goes_with_the_worktree(make_client, wait_run, shop, judge_first, decision):
+    judge_first(LineJudge(default="fine"))
+    coder = [step(edit("two", "TWO-agent")), text("Done.")]
+    client, _cid, run_id = ran(make_client, wait_run, shop, coder, ".env", "local.json")
+    merge = waiting_card(client, run_id)
+    root, _record = tree(client)
+    assert (root / ".env").is_file()
+    went = client.post(f"/api/merges/{merge.id}/{decision}")
+    assert went.status_code == 200, went.text
+    until_true(lambda: not root.exists(), 20)
+    assert ("TWO-agent" in (shop / "lines.txt").read_text()) == (decision == "approve")
+    assert (shop / ".env").read_text(encoding="utf-8") == ENV
+    assert git(shop, "status", "--porcelain").strip() == ""
 
 
 def test_a_kept_copy_knows_after_a_restart_what_was_brought(
@@ -234,6 +298,7 @@ CLI_SCRIPTS = {
         {"say": "It runs."},
     ],
     "native_app": [{"write": "hello.py", "content": "print('hello')\n"}, {"say": "It runs."}],
+    "copilot_native": [PATCH, {"say": "It runs."}],
     "session_app": [
         {"call": "read_file", "args": {"path": ".env"}},
         {"call": "write_file", "args": {"path": "made.py", "content": "print('hello')\n"}},
@@ -243,19 +308,21 @@ CLI_SCRIPTS = {
 
 
 @pytest.mark.parametrize("kind", CLI_SCRIPTS)
-def test_each_way_a_cli_works_has_the_file_in_its_copy(request, wait_run, shop, kind):
+def test_each_way_a_cli_works_has_the_file_in_its_copy(request, wait_run, shop, settings_env, kind):
     app = request.getfixturevalue(kind)
-    client, provider, _default = app(CLI_SCRIPTS[kind], default_steps=[opens(".env"), text("done")])
+    client, provider, *_ = app(CLI_SCRIPTS[kind], default_steps=[opens(".env"), text("done")])
     cid, run_id = begin(client, shop, provider)
     snap = wait_run(client, cid, run_id, timeout=40)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     root = tree_of(client, snap)
     assert (root / ".env").read_text(encoding="utf-8") == ENV
-    if kind != "session_app":  # (one with tools of its own is told at once, a session as it works)
+    if kind == "copilot_native":
+        assert Path(app.record()["create"]["workingDirectory"]) == root
+    elif kind != "session_app":  # (a session is told as it works)
         assert Path(app.record()["cwd"]) == root
         told = app.record()["stdin"]
         assert "copied in for you" in told and "is yours for a server you start" in told
-    assert VALUE not in json.dumps(snap)
+    nowhere_kept(settings_env, client, cid)
 
 
 # --- which files ----------------------------------------------------------------------------
@@ -359,6 +426,11 @@ def test_what_is_no_secret_is_left_in_sight():
     assert (
         secrets_in("local.json", b'{"port": 5000, "name": "shop", "url": "http://localhost"}') == []
     )
+
+
+def test_a_line_of_dashes_and_a_word_are_no_secret():
+    plain = f"RULE={'-' * 40}\nHOST=postgres-primary-1\nWORD={'f' * 40}\n"
+    assert secrets_in("local.ini", plain.encode()) == []
 
 
 def test_a_value_the_last_commit_holds_is_no_secret(shop):

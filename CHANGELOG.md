@@ -60,6 +60,10 @@ How to write an entry (every release looks the same):
 - **Chat**: when you write into an answer that an agent's report started, the Orchestrator still has its list of steps before it and goes on with it.
 - **Agents**: your answer to the Orchestrator's question opens a switched-off role you name in it, also while it carries out a plan you approved ([docs](docs/agents/roles.md#the-roles)).
 
+### Security
+
+- **CLIs**: what a CLI run Native reads with its own tools is kept in the chat with the secrets KOLONİ knows shown as `***`. Before, only its commands' output was.
+
 ## [0.2.3] - 2026-12-27
 
 ### Added

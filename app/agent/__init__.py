@@ -940,11 +940,11 @@ class AgentRunner(
         self._git_at: dict[str, dict | None] = {}
         # run id -> the files git ignores that the project's `.worktreeinclude` names
         self._included: dict[str, list[str]] = {}
-        # agent id -> the files let through for its copy (`_bring`); what was not, with why; and
-        # that in words till its opener is told.
+        # agent id -> the files let through for its copy (`_bring`); what was not, with why (None:
+        # it gets no copy); and that in words till its opener is told.
         # shortcut: in memory - after a restart such a file is judged again as it is read.
         self._may_bring: dict[str, tuple[str, ...]] = {}
-        self._not_brought: dict[str, list[str]] = {}
+        self._not_brought: dict[str, list[str] | None] = {}
         self._unsaid: dict[str, str] = {}
         # run id -> the making of the project's map as the turn began (`project_map`), and its
         # brief as the Lead's first step found it (`_map_told`).

@@ -78,7 +78,8 @@ as it opens the agent:
 - **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project
   go: no links, at most 20 files of 1 MB each.
 
-An agent opened by that agent works in the same worktree. It may read a secret file there unasked only if it was named for it too.
+An agent opened by that agent works in the same worktree, so the file is there. KOLONİ's tools read it for that second agent
+unasked only if it was named for it too. A CLI run **Native** reads it with its own tools.
 
 If your project has a `.worktreeinclude` file (Claude Code's: one pattern a line, as in `.gitignore`), the Orchestrator is told
 which of your files it names. Nothing is copied by the list alone.
