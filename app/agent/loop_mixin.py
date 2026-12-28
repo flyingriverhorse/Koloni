@@ -755,8 +755,9 @@ class LoopMixin:
     async def _loop_end(self: "AgentRunner", ctx: Ctx, stopped: bool) -> None:
         """`_loop`, however it ended: its MCP servers and the sub-agents it did not wait for
         ended."""
-        later = []
+        later, lives = [], set()
         if not (ctx.answering or ctx.discussion):
+            lives = self.commands.end_with(ctx.agent_id)  # (first: no Stop below skips it)
             answers_out.drop(self, ctx)
             asks_open.let_go(agent_id=ctx.agent_id)  # (its questions its CLI let go of: unread now)
             secret_cards.ends(self, ctx)
@@ -779,6 +780,8 @@ class LoopMixin:
                         *(self._servers.pop(key).end() for key in mine), return_exceptions=True
                     )
                 )
+            if lives:
+                await self.commands.gone(lives)
             self._slow_ended(ctx)
             if later:  # (last: a second Stop leaves nothing above undone)
                 await self._stopped_later(later)

@@ -57,6 +57,7 @@ FLUSH_SECONDS = 0.5
 DRAIN_GRACE_SECONDS = 2.0
 # How long killing a command may take before we stop waiting for it.
 KILL_SECONDS = 20.0
+ENDED_SECONDS = 5.0  # (`_end`: the longest a stopped server's processes are waited for)
 TRUNCATED_NOTE = "\n[output truncated: more than 1 MiB]"
 # command_output: at most this much of a command that keeps running at a time - as much
 # as of a command's output the model is shown (`for_model`).
@@ -588,6 +589,8 @@ def port_of(url: str | None) -> int | None:
 
 # What a call whose command's end is told (`CommandRunner.tells`) says of it.
 TOLD = "\nYou are told when it ends: do not wait for it."
+# ...and of a sub-agent's.
+WITH_ITS_AGENT = "\nIt is stopped when your work ends."
 
 
 class CommandRunner:
@@ -624,6 +627,8 @@ class CommandRunner:
         self.tells: dict[str, Callable[[str, asyncio.Future, asyncio.Future], None]] = {}
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
+        # ...and the sub-agent it was started by (`end_with`).
+        self.with_agent: dict[str, str] = {}
         self._closing = False
 
     def longest(self, cid: str) -> int | None:
@@ -689,16 +694,10 @@ class CommandRunner:
             judgement = risk_judge.not_run(moved, _told(moved))
         forbidden = _refuses(judgement)
         with self._factory() as session:
+            # (A sub-agent's goes with its work, also one that ended up in the project itself.)
+            lead = planned.keep_running and session.get_one(Agent, agent_id).depth == 0
             if planned.keep_running and not forbidden:
-                self._may_serve(
-                    session,
-                    cid,
-                    project,
-                    ws,
-                    ask,
-                    where,
-                    lead=session.get_one(Agent, agent_id).depth == 0,
-                )
+                self._may_serve(session, cid, project, ws, ask, where, agent_id, lead)
             # (Its id is said beside a cut output only where recall_output would give it.)
             asked = session.get(ToolCall, call_id) if call_id else None  # (a check: none)
             recall = (
@@ -746,6 +745,7 @@ class CommandRunner:
                 cid, command_id, status="failed_to_start", output=f"error: {exc}", ended_at=now()
             )
             return "failed", f"error: {exc}"
+        closed = self.closed_ports() if planned.keep_running else set()  # (asks the database)
         try:
             in_copy = ws.root != Path(project.root_path).resolve()
             # shortcut: a command that keeps running keeps what it was given after the
@@ -772,7 +772,8 @@ class CommandRunner:
             )
             return "failed", f"error: {exc}"
 
-        self._set(cid, command_id, status="running", started_at=now())
+        # (Nothing from here on may fail: started, and not yet held by anything that ends it.)
+        await self._begun(cid, command_id, running, ws.root)
         self._live[command_id] = (cid, "")
         self._heard[command_id] = time.monotonic()
         # (It gets this machine's environment, `KOLONI_*` and the secret variables the user did
@@ -789,13 +790,22 @@ class CommandRunner:
             ended = await self.foreground.through(cid, command_id, watched)
             status, said = self._told(*ended, planned.timeout, time.monotonic() - started, recall)
             return status, said + _bare_name_hint(ended[2], planned.cwd_path) + note
-        heard = {"url": None, "at": None, "scanned": 0, "closed": self.closed_ports()}
-        life = asyncio.ensure_future(self._through(cid, command_id, running, ws.root, None, heard))
+        heard = {"url": None, "at": None, "scanned": 0, "closed": closed}
+        # (Eager, as `Foreground.through`: a Stop before its first step would skip its kill.)
+        life = asyncio.Task(
+            self._through(cid, command_id, running, ws.root, None, heard),
+            loop=asyncio.get_running_loop(),
+            eager_start=True,
+        )
         self._serving[command_id] = (cid, life)
         life.add_done_callback(lambda _: self._serving.pop(command_id, None))
+        if not lead:
+            self.with_agent[command_id] = agent_id
+            life.add_done_callback(lambda _: self.with_agent.pop(command_id, None))
         if (tell := self.tells.get(call_id)) is None:
             status, said = await self._first_words(cid, command_id, life, heard, started)
-            return status, said + note
+            goes = "" if lead or life.done() else WITH_ITS_AGENT
+            return status, said + note + goes
         goes_on, over = asyncio.get_running_loop().create_future(), False
         tell(command_id, life, goes_on)  # (before its first words: a Stop now finds it)
         try:
@@ -803,7 +813,17 @@ class CommandRunner:
             over = life.done()  # (its end is in what was just said)
         finally:
             goes_on.set_result(not over)
-        return status, said + ("" if over else TOLD) + note
+        goes = "" if lead or over else WITH_ITS_AGENT
+        return status, said + ("" if over else TOLD) + note + goes
+
+    async def _begun(self, cid: str, command_id: str, running, root: Path) -> None:
+        """A started command on record as running - ended where that fails: nothing else would."""
+        try:
+            self._set(cid, command_id, status="running", started_at=now())
+        except BaseException:
+            if await self._end(running, True, root):  # (a Stop meanwhile)
+                raise asyncio.CancelledError from None
+            raise
 
     async def _through(
         self,
@@ -840,7 +860,8 @@ class CommandRunner:
             status = "killed"
         # From here to the record below nothing may be skipped, whatever arrives:
         # a second Stop must not leave the command "running".
-        cancelled = await self._end(running, status != "exited" or cancelled, root) or cancelled
+        kill = status != "exited" or cancelled
+        cancelled = await self._end(running, kill, root, heard is not None) or cancelled
         drain.cancel()
         # What was held back - half a line, with no end after it - comes out hidden now.
         mask = self._masks.pop(command_id, None)
@@ -862,26 +883,27 @@ class CommandRunner:
         ws: Workspace,
         ask: bool,
         where,
+        agent_id: str,
         lead: bool = False,
     ) -> None:
         """Why a command may not keep running here, as a ToolError: said before anything of
-        it is on record. `lead`: the agent is the turn's Lead, in a copy only in a side's or a
-        night job's turn - there is nobody above it to start it."""
-        # shortcut: never in a working copy (it goes with its agent's work, and a server in it
-        # would too); upgrade when a sub-agent has to serve what it made.
-        if (where is not None or ws.root != Path(project.root_path).resolve()) and lead:
+        it is on record. A sub-agent's goes with its work (`end_with`).
+        `lead`: the agent is the turn's Lead, in a copy only in a side's or a night job's turn."""
+        if lead and (where is not None or ws.root != Path(project.root_path).resolve()):
             raise ToolError(
                 "keep_running does not run in the copy you work in: start it once the work is "
                 "taken into the project (the user's Take in), or run the server and its test in "
                 "one command without keep_running"
             )
-        if where is not None or ws.root != Path(project.root_path).resolve():
-            raise ToolError(
-                "keep_running runs in the project folder itself, not in a working copy: "
-                "say what to start, and the Orchestrator starts it"
-            )
         if not ask:
             raise ToolError("keep_running is not for a turn nobody watches")
+        if not lead:
+            if list(self.with_agent.values()).count(agent_id) >= MAX_SERVING:
+                raise ToolError(
+                    f"at most {MAX_SERVING} commands of yours keep running: nothing was started. "
+                    "stop_command stops one"
+                )
+            return
         serving = session.scalar(
             select(func.count())
             .select_from(Command)
@@ -890,6 +912,7 @@ class CommandRunner:
                 Run.conversation_id == cid,
                 Command.keep_running,
                 Command.status.in_(("proposed", "approved", "running")),
+                Command.id.not_in(self.with_agent),  # (an agent's own)
             )
         )
         if serving >= MAX_SERVING:
@@ -948,8 +971,9 @@ class CommandRunner:
         serving[1].cancel()
         return True
 
-    def serving_here(self, cid: str) -> list[tuple[str, str]]:
-        """The commands that keep running in a conversation now: (id, command line)."""
+    def serving_here(self, cid: str, whose: str | None = None) -> list[tuple[str, str]]:
+        """The commands that keep running in a conversation now - `whose`: those one agent
+        started -: (id, command line)."""
         ids = [command_id for command_id, (at, _life) in self._serving.items() if at == cid]
         if not ids:
             return []
@@ -957,13 +981,16 @@ class CommandRunner:
             return [
                 (command_id, line)
                 for command_id, line in session.execute(
-                    select(Command.id, Command.command).where(Command.id.in_(ids))
+                    select(Command.id, Command.command)
+                    .where(Command.id.in_(ids))
+                    .where(Command.agent_id == whose if whose else true())
                 )
             ]
 
-    def server(self, cid: str, command_id: str) -> Command:
+    def server(self, cid: str, command_id: str, whose: str | None = None) -> Command:
         """A command that keeps running (or did) in conversation `cid`, by its id - where it is
-        none, a ToolError that names the ones running there now."""
+        none, a ToolError that names the ones running there now (`serving_here`'s `whose`: a line
+        may hold what another agent gave it)."""
         with self._factory() as session:
             command = session.scalar(
                 select(Command)
@@ -977,7 +1004,7 @@ class CommandRunner:
             if command is not None:
                 session.expunge(command)
                 return command
-        running = "; ".join(f"{one} ({line})" for one, line in self.serving_here(cid))
+        running = "; ".join(f"{one} ({line})" for one, line in self.serving_here(cid, whose))
         raise ToolError(
             f"no command that keeps running in this conversation has the id {command_id!r}: "
             + (f"these run now - {running}" if running else "none runs now")
@@ -1030,6 +1057,21 @@ class CommandRunner:
         if status == "running":
             return f"Command {command_id} ({command.command}) is being stopped: not ended yet."
         return f"Command {command_id} ({command.command}) is stopped ({status})."
+
+    def end_with(self, agent_id: str) -> set[asyncio.Task]:
+        """An agent's work is over: what it kept running is stopped, now.
+        Their ends, to wait for (`gone`): the copy's files are free then."""
+        mine = [one for one, whose in self.with_agent.items() if whose == agent_id]
+        lives = {self._serving[one][1] for one in mine if one in self._serving}
+        for life in lives:
+            if not life.cancelling():  # (a second one would cut its wait for the end short)
+                life.cancel()
+        return lives
+
+    @staticmethod
+    async def gone(lives: set[asyncio.Task]) -> None:
+        if lives:
+            await asyncio.wait(lives, timeout=KILL_SECONDS + DRAIN_GRACE_SECONDS)
 
     def stop_all(self, cid: str) -> None:
         """Stop every command of a conversation that keeps running."""
@@ -1108,13 +1150,16 @@ class CommandRunner:
         while there is one, a process may still be at work in that folder."""
         return [kill for kill, at in self._ending.items() if at == root]
 
-    async def _end(self, running, kill: bool, root: Path) -> bool:
+    async def _end(self, running, kill: bool, root: Path, server: bool = False) -> bool:
         """Kill (if asked) and release a command; returns whether Stop arrived meanwhile. Bounded
         and shielded: a kill that hangs, fails or is interrupted never keeps the caller from
-        recording how the command ended. `root`: where it ran."""
+        recording how the command ended. `root`: where it ran. A `server`'s processes are waited
+        for: its working copy may be removed next, and Windows keeps their files shut till then."""
 
         async def end() -> None:
-            if kill:
+            if kill and server and hasattr(running, "ended"):
+                await running.ended(ENDED_SECONDS)
+            elif kill:
                 await running.kill()
             await running.close()
 

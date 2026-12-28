@@ -56,6 +56,7 @@ from app.agent.take_in_texts import (
     NO_FILE,
     NOT_ALONE,
     NOT_ON_GITHUB,
+    OWN_ENV,
     SECRET_CARD,
     SECRET_THEIRS,
     SENT,
@@ -390,9 +391,10 @@ class TakeInMixin(TakeInWaysMixin):
             ended()
             if ready is None:
                 return await _landed(await to_its_end(self._refused_card(owner, copy, NO_START)))
-            if ready == NOTHING_TO_MERGE:  # (looked at: nothing on it, nothing in its worktree)
+            if ready.startswith(NOTHING_TO_MERGE):  # (nothing on it, nor in its worktree)
                 self._drop_copy(owner.agent_id, "merged")
-                return await _landed(waiting.gone_but(copy))
+                left = ready.removeprefix(NOTHING_TO_MERGE).strip()  # (its own .env, said)
+                return await _landed(" ".join(filter(None, [waiting.gone_but(copy), left])))
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
@@ -437,6 +439,8 @@ class TakeInMixin(TakeInWaysMixin):
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))  # (never lowered)
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *carried)))
         held = await self._commit_line(owner, copy, first)
+        stays = sorted(path for path, why in held.items() if why == OWN_ENV)
+        held = {path: why for path, why in held.items() if why != OWN_ENV}
         look = await self._branch_look(copy)
         if gone := await self._secret_branch_gone(owner, copy, look):
             return gone
@@ -455,7 +459,8 @@ class TakeInMixin(TakeInWaysMixin):
             None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
         )
         if not look["files"] and not holds:
-            return NOTHING_TO_MERGE
+            env = OWN_ENV.format(files=waiting.paths_said(stays)) if stays else ""
+            return f"{NOTHING_TO_MERGE} {env}".strip()
         files = await asyncio.to_thread(_branch_files, copy, look, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
@@ -477,6 +482,7 @@ class TakeInMixin(TakeInWaysMixin):
             "theirs": sorted(path for path, why in held.items() if why == BRANCH_THEIRS),
             "secrets": secrets,
             "named": named,
+            "stays": stays,
             **said_too,
         }
         state["on_top"] = None if holds or marks or blocked else await self._top_look(copy, look)

@@ -143,6 +143,13 @@ NAMED_FACT = (
     "It holds files named like secrets: {files} - take_in names them to you once before it takes "
     "the work in."
 )
+# ...where its agent wrote a .env where the project has its own, which git leaves out: seen live
+# (28 Dec 2026), a made-up one to try the app held its whole work. Said, no hold: the user may have
+# asked for a line in theirs.
+OWN_ENV = (
+    "Its own {files} is not taken in: the project has one, which git leaves out and nobody "
+    "changed. If the user asked for a change to theirs, tell them what to put there."
+)
 # ...where its branch began from the user's uncommitted work (`git.SNAPSHOT_MESSAGE`; K74, live: an
 # Orchestrator took the user's draft there for a leak and had it removed - from their folder too).
 BEGAN_FACT = (

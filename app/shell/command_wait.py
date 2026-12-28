@@ -52,11 +52,12 @@ COMMAND_OUTPUT_SCHEMA = _fn(
 # starts ends with its answer, or is on nobody's record.
 START_SERVER_SCHEMA = _fn(
     "start_server",
-    "Start a command that does not end by itself and is to stay on after your answer, such as a "
-    "dev server (npm run dev, vite, flask run). KOLONİ runs it with no time limit and answers once "
-    "it prints the address it serves on (or after a few seconds). The user sees its page beside "
-    "the chat, under Preview, and can stop it there. At most three in a conversation. "
-    "command_output reads what it prints later; stop_command stops it.",
+    "Start a command that does not end by itself, such as a dev server (npm run dev, vite, flask "
+    "run). It stays on after your answer; a sub-agent's is stopped when its work ends. KOLONİ "
+    "runs it with no time limit and answers once it prints the address it serves on (or after a "
+    "few seconds). The user sees its page beside the chat, under Preview, and can stop it there. "
+    "At most three in a conversation, and three for each sub-agent. command_output reads what it "
+    "prints later; stop_command stops it.",
     {
         "command": {"type": "string", "description": "The command line to run."},
         "folder": {

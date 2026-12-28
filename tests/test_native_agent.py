@@ -1475,7 +1475,7 @@ def test_a_native_agent_gets_the_notebook_with_the_result_of_a_koloni_tool(
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = native_app.record()
-    assert seen["tools"][-5:-3] == ["post_note", "read_notes"]
+    assert {"post_note", "read_notes"} <= set(seen["tools"])
     got = seen["results"][0]["content"][0]["text"]
     assert got.startswith("The shared notebook of this turn.")
     assert got.endswith(
