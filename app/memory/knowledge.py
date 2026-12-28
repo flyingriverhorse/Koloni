@@ -1446,6 +1446,7 @@ def _keep(
     new, unkept = kept / f"{FILES}.new", []
     _removed_tree(new)
     try:
+        new.mkdir(parents=True)  # (no code to keep: an empty one takes the last one's place)
         for rel in files:
             _stopped(tries)
             parts = rel.split("/")

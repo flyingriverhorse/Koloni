@@ -95,6 +95,23 @@ def test_a_folder_is_learned_in_place_as_a_repository_and_nothing_is_written_int
     assert listing(mylib) == before and mylib.is_dir()
 
 
+def test_a_folder_of_documents_alone_is_learned(project_dir, tmp_path):
+    """No code to keep: its learning failed ("could not be read or kept (FileNotFoundError)")."""
+    top = tmp_path / "mylib"
+    top.mkdir()
+    (top / "code.py").write_text("def pay():\n    return 7\n", encoding="utf-8")
+    (top / "prices.md").write_text("# Prices\nA page costs 7 lira.", encoding="utf-8")
+    known = kept(top, project_dir)
+    learn(project_dir, known)
+    (top / "code.py").unlink()
+    for _again in range(2):
+        record, _asked = learn(project_dir, known)
+        assert [(one["source"], one["read"]) for one in record["pages"]] == [("prices.md", True)]
+    assert record["code"]["ranked"] == 0 and knowledge.guide(str(project_dir), known)
+    # What the last learning kept of code that is gone now is gone too.
+    assert not [one for one in (project_dir / KEPT / "files").rglob("*") if one.is_file()]
+
+
 def test_its_git_is_never_read_nor_run(project_dir, mylib, monkeypatch, tmp_path):
     marker = tmp_path / "ran"
     (mylib / ".git" / "hooks").mkdir(parents=True)

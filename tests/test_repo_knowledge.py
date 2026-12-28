@@ -368,6 +368,13 @@ def test_learning_keeps_its_code_as_text_and_writes_the_docs_guide_then_the_code
     assert "pages/" in ignored and "code/" in ignored
 
 
+def test_a_repository_of_documents_alone_is_learned(monkeypatch, project_dir):
+    fake_clone(monkeypatch, {"README.md": "# Prices\nA page costs 7 lira."})
+    record, asked = learn(project_dir, kept())
+    assert [one["source"] for one in record["pages"] if one["read"]] == ["README.md"]
+    assert len(asked) == 1 and knowledge.guide(str(project_dir), kept())
+
+
 def test_each_learn_goes_on_with_the_next_code_files_and_then_asks_nothing(
     monkeypatch, project_dir
 ):
