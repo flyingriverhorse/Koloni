@@ -269,6 +269,7 @@ def _put(copy: copies.Copy, path: str, grant: Grant, remember: Callable[[], None
             raise ToolError("the copy has a file of that name already")
         _learn(copy.project, path, data)
         copy.brought = (*copy.brought, path)
+        copy.brought_sha[path] = digest
         remember()  # A crash after write_new must leave the path out of recovery's changes.
         if not exists:
             _unlinked(copy.root, path)
@@ -277,13 +278,13 @@ def _put(copy: copies.Copy, path: str, grant: Grant, remember: Callable[[], None
             except (OSError, WorkspaceError):
                 if not os.path.lexists(target):  # (nothing is there: a file made later is work)
                     copy.brought = tuple(one for one in copy.brought if one != path)
+                    copy.brought_sha.pop(path, None)
                     remember()
                 raise
             if os.name != "nt":  # (a `.env` only its owner may read stays so)
                 target.chmod(stat.S_IMODE((copy.project / path).stat().st_mode))
     except (OSError, WorkspaceError) as exc:
         raise ToolError(f"it could not be copied: {exc}") from None
-    copy.brought_sha[path] = digest
 
 
 def brought_back(copy: copies.Copy, look: dict, way: str, keeps: object) -> str | None:
@@ -302,11 +303,18 @@ def brought_back(copy: copies.Copy, look: dict, way: str, keeps: object) -> str 
 
 def learn_again(copy: copies.Copy) -> None:
     """The secrets of what a copy loaded from disk was brought (`Copy.brought`) are known again:
-    KOLONİ keeps them in memory alone. From the project's own file, never from the copy's: what an
-    agent wrote there hides nothing in other chats. Blocking."""
+    KOLONİ keeps them in memory alone. From the project's own file - and from the copy's as long as
+    it is what KOLONİ put there, for the project's may have changed or gone since: what an agent
+    wrote there hides nothing in other chats. Blocking.
+    shortcut: a copy the agent changed is not read, so an old secret still in it shows if the
+    project's file changed too; keep the values' own record if that is met."""
     for path in copy.brought:
         with contextlib.suppress(ToolError):
             _learn(copy.project, *look(copy.project, path))
+        with contextlib.suppress(OSError, ToolError):
+            held = _unlinked(copy.root, path)
+            if (digest := copy.brought_sha.get(path)) and _matches(held, digest):
+                _learn(copy.project, path, held.read_bytes())
 
 
 def included(project: Path) -> list[str]:
@@ -440,7 +448,11 @@ class BringMixin:
         def remember() -> None:
             with self._factory() as session:
                 agent = session.get_one(Agent, owner)
-                agent.copy = {**(agent.copy or {}), "brought": list(copy.brought)}
+                agent.copy = {
+                    **(agent.copy or {}),
+                    "brought": list(copy.brought),
+                    "brought_sha": dict(copy.brought_sha),
+                }
                 session.commit()
 
         let = self._may_bring.get(agent_id, {})
