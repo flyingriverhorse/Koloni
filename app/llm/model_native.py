@@ -2479,7 +2479,7 @@ CLAUDE_OF = {
     "search": ("Grep", "Glob"),
     "write_file": ("Write",),
     "edit_file": ("Edit", "MultiEdit", "NotebookEdit"),
-    "run_command": CLAUDE_SHELLS,
+    "run_command": (*CLAUDE_SHELLS, *CLAUDE_SHELL_OUTPUT[3:]),
     "web_search": ("WebSearch",),
     "http_request": ("WebFetch",),
     "read_page": ("WebFetch",),
