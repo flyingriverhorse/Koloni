@@ -33,7 +33,7 @@ took back is left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. |
+| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. 25 ready roles are gone; one you changed stays. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
@@ -56,6 +56,24 @@ Take care when sharing your screen.
 **Tools you switched off stay off.** The switches now cover more tools and also limit what a CLI run Native can do
 ([the switches](../tools/built-in.md#the-switches)).
 
+**25 ready roles are gone.** KOLONİ comes with the Orchestrator, Coder, Tester, Reviewer, Security reviewer and
+Researcher ([the roles](../agents/roles.md#the-roles)). The others, and the MLflow and Databricks experts, are deleted where
+you left them as they came, switched on or off.
+
+- One you changed (its words, tools, model, limits or category) stays as a role of your own. Delete it on **Agents** if
+  you do not need it.
+- Old chats keep what those agents did. The Orchestrator cannot go on with such an agent; it opens another.
+- What an expert learned stays in the project's `.koloni/knowledge/` folder.
+- A slash command of your own that opens one of them: give it another role.
+- For any other role, ask for one in a chat or press **New role** on **Agents**.
+
+??? note "The roles that are gone"
+
+    Planner, Debugger, Architect, Docs writer, Refactorer, UI designer, Data analyst, DevOps, Spec writer,
+    Performance engineer, Database engineer, Dependency keeper, Translator, Summarizer, Hive keeper, Scout, Data
+    engineer, ML engineer, Data scientist, Model evaluator, MLOps engineer, Designer, SEO specialist, Copywriter and
+    Accessibility reviewer.
+
 ??? note "For scripts that use the API"
 
     **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
@@ -72,7 +90,7 @@ Take care when sharing your screen.
 | 0259 | Tells the built-in checking roles to look again at what they found, and the Tester to try the app from start to end. Keeps any wording you changed. |
 | 0260 | Gives the built-in Orchestrator, Planner, Coder, Reviewer, Security reviewer and Docs writer new wording: how each tries what it says, and what it hands back. Keeps any wording you changed. |
 | 0261 | Gives the built-in Coder, Debugger and the other roles that write and run commands the web tiles, as an empty web tile now holds on a CLI run Native too. Keeps the tools of a role you changed. |
-| 0262 | Gives the built-in Coder, Tester, Researcher and ML engineer what the narrower roles knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. |
+| 0262 | Deletes 25 ready roles, and the MLflow and Databricks experts with their knowledge, each only where you left it as it came. One you changed becomes a role of your own. Gives the built-in Coder, Tester and Researcher what those knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. |
 
 ### 0.2.3
 
