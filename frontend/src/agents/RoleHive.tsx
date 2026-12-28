@@ -12,6 +12,7 @@ import {
   groupsOf,
   NEW_ROLE,
   openerId,
+  OUR_CATEGORIES,
 } from './chart'
 import { modelLine } from './modelLine'
 import { CELL_HIGH, CELL_SLOPE, places, useWidth } from './places'
@@ -395,7 +396,7 @@ export function RoleHive({ roles, categories, onNew, onSwitch, onKind, actions, 
   }, [categories])
   const remove = (at: number) => {
     const { key } = categories[at]
-    deleted.current = { key, before: categories[at - 1]?.key }
+    deleted.current = { key, before: categories[beside(at, -1)]?.key }
     act(actions?.deleteCategory(key))
   }
   const [looking, setLooking] = useState(ALL)
@@ -411,10 +412,17 @@ export function RoleHive({ roles, categories, onNew, onSwitch, onKind, actions, 
       (looking.can === null || canDo(role, looking.can, cells.here)) &&
       (!wanted || fold(`${role.name} ${role.description}`).includes(wanted)),
   )
-  // Looking for some, a category with none of them is left out; else every one stands, an empty one too.
+  // Looking for some, a category with none of them is left out; else an empty one of yours stands, to be filled.
   const some = !!wanted || looking.off || looking.can !== null
-  const groups = groupsOf(shown, categories).filter(group => !some || group.roles.length > 0)
+  const stands = (key: string) => roles.some(role => role.kind === key) || !OUR_CATEGORIES.includes(key)
+  const groups = groupsOf(shown, categories).filter(group => group.roles.length > 0 || (!some && stands(group.key)))
   const all = groupsOf(roles, categories)
+  /** The place of the category shown before or after this one (past the list's end: none). */
+  const beside = (at: number, by: number) => {
+    let to = at + by
+    while (categories[to] && !stands(categories[to].key)) to += by
+    return to
+  }
   const turn = (role: Role, on: boolean) => {
     const order = groups.flatMap(group => group.roles.map(one => one.id))
     const at = order.indexOf(role.id)
@@ -425,7 +433,8 @@ export function RoleHive({ roles, categories, onNew, onSwitch, onKind, actions, 
     setShut(was => (was.has(key) ? new Set([...was].filter(one => one !== key)) : new Set([...was, key])))
   const move = (at: number, by: number) => {
     const order = categories.map(one => one.key)
-    ;[order[at], order[at + by]] = [order[at + by], order[at]]
+    const to = beside(at, by)
+    ;[order[at], order[to]] = [order[to], order[at]]
     act(actions?.orderCategories(order))
   }
   const drop = (key: string) => (event: DragEvent) => {
@@ -439,8 +448,8 @@ export function RoleHive({ roles, categories, onNew, onSwitch, onKind, actions, 
     const at = categories.findIndex(one => one.key === key)
     return [
       ['Rename or recolour', false, () => setEditing(key)],
-      ['Move up', at === 0, () => move(at, -1)],
-      ['Move down', at === categories.length - 1, () => move(at, 1)],
+      ['Move up', !categories[beside(at, -1)], () => move(at, -1)],
+      ['Move down', !categories[beside(at, 1)], () => move(at, 1)],
       ['Fold all others', false, () => setShut(new Set(all.map(one => one.key).filter(one => one !== key)))],
       // Only an empty one of the user's goes: no role is ever left without a category, and KOLONİ's four stay.
       BUILT_IN_CATEGORIES.includes(key)

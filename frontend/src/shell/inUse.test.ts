@@ -48,9 +48,9 @@ test('a role that is off is not opened: its provider is not in use; any role tha
   expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
 })
 
-test('k-uzman-kutucuk: the Planner off is not opened, as any role; the Lead always counts', () => {
-  const roles = [lead, role('Planner', { builtin: true, enabled: false })]
-  const rows = [row('Lead', 'Copilot'), row('Planner', 'Claude Code')]
+test('k-uzman-kutucuk: a built-in role off is not opened; the Lead always counts', () => {
+  const roles = [lead, role('Tester', { builtin: true, enabled: false })]
+  const rows = [row('Lead', 'Copilot'), row('Tester', 'Claude Code')]
   expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot'])
 })
 

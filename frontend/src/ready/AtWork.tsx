@@ -1,16 +1,4 @@
-import {
-  BookOpen,
-  Bug,
-  Code,
-  Crown,
-  Eye,
-  GithubLogo,
-  type Icon,
-  MagnifyingGlass,
-  PaintBrush,
-  Robot,
-  TestTube,
-} from '@phosphor-icons/react'
+import { Code, Crown, Eye, GithubLogo, type Icon, MagnifyingGlass, Robot, TestTube } from '@phosphor-icons/react'
 import { type CSSProperties, useId, useState } from 'react'
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
 import { api } from '../api/client'
@@ -32,9 +20,6 @@ const ICON: Record<string, Icon> = {
   Tester: TestTube,
   Reviewer: Eye,
   Researcher: MagnifyingGlass,
-  'UI designer': PaintBrush,
-  'Docs writer': BookOpen,
-  Debugger: Bug,
 }
 const iconOf = (who: string): Icon => ICON[who.replace(/ \d+$/, '')] ?? Robot
 

@@ -85,12 +85,12 @@ const takeInWaiting = everything => {
 
 const say = text => [...text.match(/.{1,6}/gs).map(piece => ({ choices: [{ delta: { content: piece } }] })), usage]
 
-// Slice 84c: a review's report that ends with its findings, one for the Coder and one for the UI designer.
+// Slice 84c: a review's report that ends with its findings, one for the Coder and one for the Tester.
 const FINDINGS84 = `Two problems.
 
 ## Findings
 - greet() prints "Helo" | kind: code | role: Coder
-- the button text is too light to read | kind: ui | role: UI designer`
+- nothing tests greet() | kind: test | role: Tester`
 
 // (0.1.8: as a goal, its stories and their tasks.)
 const TASKS_PO = {
@@ -1031,8 +1031,8 @@ function nextStep(all, tools = [], model = '') {
     if (/ask a coder/i.test(last.content))
       return toolCall('c52', 'spawn_agent', { role: 'Coder', task: 'Add farewell.py that says bye' })
     // "Plan it in a chat" (6 Nov): the Lead hears the To-do page's first message.
-    if (/Have the Hive keeper break this into To-do tasks: /.test(last.content))
-      return say('I will ask the Hive keeper for tasks.')
+    if (/Break this into To-do tasks, each with what makes it done: /.test(last.content))
+      return say('I will write the tasks.')
     // K-rol-cogul: the work split in two, a Coder a part, in one reply - both opened at once.
     if (/split it in two, rc/i.test(last.content)) {
       return toolCalls([

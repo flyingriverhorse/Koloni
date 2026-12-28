@@ -20,7 +20,7 @@ const editable = (task: Task): Task => ({ ...task, detail: task.detail ?? '', cr
 const shapedOf = (story: DraftStory): Shaped => ({ ...story, tasks: story.tasks.map(editable) })
 
 /**
- * The Hive keeper's draft (0.1.8): its stories - each with its notes and tasks - and the tasks that stand alone, all
+ * The draft of a rough note (0.1.8): its stories - each with its notes and tasks - and the tasks that stand alone, all
  * to change as you like; a story's Add adds it, Add all the rest, ✕ leaves a task out. Nothing is saved until added.
  * (0.1.10: no goal - To-do's goal level is hidden.)
  */

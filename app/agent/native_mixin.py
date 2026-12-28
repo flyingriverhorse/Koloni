@@ -739,7 +739,7 @@ class NativeMixin:
         if not collaborates:
             # An agy older than the one measured with KOLONİ's tools (`cli_surface`).
             # shortcut: its version is known only once it runs, so it can still be picked - a
-            # reading Spec writer's step among them, whose document then is only its report.
+            # reading agent's step among them, whose document then is only its report.
             self._note(
                 ctx,
                 transcript,

@@ -10,11 +10,11 @@ const roles = async (request: APIRequestContext) => (await (await request.get('/
 const one = async (request: APIRequestContext, name: string) => (await roles(request)).find(r => r.name === name)!
 
 test.beforeEach(async ({ request }) => {
-  kept = (await roles(request)).filter(r => ['Coder', 'Translator'].includes(r.name))
+  kept = (await roles(request)).filter(r => ['Coder', 'Researcher'].includes(r.name))
 })
 
 test.afterEach(async ({ request }) => {
-  // Put back as they were: the Coder's tools, the Translator's kind of work.
+  // Put back as they were: the Coder's tools, the Researcher's kind of work.
   for (const r of kept)
     expect(
       (await request.patch(`/api/roles/${r.id}`, { headers: OWN, data: { tools: r.tools, kind: r.kind } })).ok(),
@@ -75,24 +75,24 @@ for (const theme of ['light', 'dark'] as const) {
     await skills.click()
     await expect.poll(async () => (await one(request, 'Coder')).tools).toEqual(coder.tools)
 
-    // Slice 63b: the Translator dragged onto Check's heading is put in it at once, and said; its panel's Category puts it back.
+    // Slice 63b: the Researcher dragged onto Check's heading is put in it at once, and said; its panel's Category puts it back.
     const library = page.getByRole('region', { name: 'Roles', exact: true })
     const check = library.getByRole('region', { name: 'Check' })
     // (All in view: a page scrolled between the press and the first move drags the cell that came under the pointer.)
     await page.setViewportSize({ width: 1440, height: 3000 })
-    await library.getByRole('button', { name: /^Translator/ }).dragTo(check.getByRole('heading'))
-    await expect(page.getByText('Translator is in Check now, saved.')).toBeVisible()
+    await library.getByRole('button', { name: /^Researcher/ }).dragTo(check.getByRole('heading'))
+    await expect(page.getByText('Researcher is in Check now, saved.')).toBeVisible()
     const said = page.locator('.ag-moved')
     expect((await said.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `81d-moved-${theme}`)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await expect(check.getByRole('button', { name: /^Translator/ })).toBeVisible()
-    await expect.poll(async () => (await one(request, 'Translator')).kind).toBe('check')
-    await check.getByRole('button', { name: /^Translator/ }).click()
-    const translator = page.getByRole('complementary', { name: 'Role Translator' })
-    await translator.getByRole('tab', { name: 'Overview' }).click()
-    await translator.getByLabel("Translator's category").selectOption({ label: 'Write & keep up' })
-    await expect.poll(async () => (await one(request, 'Translator')).kind).toBe('write')
+    await expect(check.getByRole('button', { name: /^Researcher/ })).toBeVisible()
+    await expect.poll(async () => (await one(request, 'Researcher')).kind).toBe('check')
+    await check.getByRole('button', { name: /^Researcher/ }).click()
+    const researcher = page.getByRole('complementary', { name: 'Role Researcher' })
+    await researcher.getByRole('tab', { name: 'Overview' }).click()
+    await researcher.getByLabel("Researcher's category").selectOption({ label: 'Plan' })
+    await expect.poll(async () => (await one(request, 'Researcher')).kind).toBe('plan')
     expect((await library.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
     // A category's menu: one of KOLONİ's four is not deleted, Check's roles report findings; renamed in place with

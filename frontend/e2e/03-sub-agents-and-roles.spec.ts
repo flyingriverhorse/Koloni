@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './fixtures'
-import { openFreshConversation, openAgentFold, windowFromPanel } from './helpers'
+import { addRole, dropRole, openFreshConversation, openAgentFold, windowFromPanel } from './helpers'
 
 async function ask(page: Page, text: string) {
   await page.getByLabel('Message', { exact: true }).fill(text)
@@ -44,11 +44,14 @@ test('the lead hands a review to a Reviewer and its report comes back', async ({
   await expect(page.getByText('Reviewer → Orchestrator · report')).toBeVisible()
 })
 
-test('a role a sub-agent asks for is made at once, for its chat alone', async ({ page }) => {
+test.afterEach(({ request }) => dropRole(request, 'Planner'))
+
+test('a role a sub-agent asks for is made at once, for its chat alone', async ({ page, request }) => {
+  await addRole(request, 'Planner', 'plan', ['read_file', 'create_role'])
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // Defaults: the read-only Planner opens without asking, then makes a role - at once at Full auto (its "Create
+  // Defaults: the user's own Planner opens without asking, then makes a role - at once at Full auto (its "Create
   // this role?" card went with Auto-edit files, 0.2.1).
   await ask(page, 'plan the docs')
   await expect(chat.getByText('The plan is ready.')).toBeVisible()

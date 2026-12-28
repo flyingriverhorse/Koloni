@@ -196,7 +196,7 @@ export interface GraphEdge {
 }
 
 /**
- * What an agent's report found: on a short line the roles it is for ("3 findings → Coder ×2, UI designer"),
+ * What an agent's report found: on a short line the roles it is for ("3 findings → Coder ×2, Tester"),
  * and each finding in `detail`; null where it said nothing of findings.
  */
 export function findingsLine(findings: Agent['findings']): { line: string; detail: string } | null {

@@ -139,7 +139,7 @@ async function walk(page: Page, theme: 'light' | 'dark') {
 
   // 5: the roles list (and 3 again: a role's limits).
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
-  await expect(page.getByRole('button', { name: /^Debugger/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Researcher/ })).toBeVisible()
   await snap('5-roles')
   await editRole(page, 'Lead', 'tiers')
   await page.getByLabel('At most this many tokens').scrollIntoViewIfNeeded()
@@ -376,7 +376,7 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
         whole: name.scrollWidth <= name.clientWidth && name.scrollHeight <= name.clientHeight,
       })),
     )
-    expect(rows.length).toBeGreaterThanOrEqual(11)
+    expect(rows.length).toBeGreaterThanOrEqual(5)
     expect(rows.filter(row => !row.whole)).toEqual([])
 
     // 6. A server of 170 tools: the table scrolls in a box of its own, with none of the tools' inputs open.
@@ -578,7 +578,7 @@ for (const theme of ['light', 'dark'] as const)
         await check(beside, 20)
       }
       await page.getByRole('button', { name: 'Agents', exact: true }).click()
-      await expect(page.getByRole('button', { name: /^Debugger/ })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^Researcher/ })).toBeVisible()
       await check(page.locator('.ag-page'), 56)
       // A role that ran, so its record by model is read too: on the page's History, its jobs listed.
       await page.getByRole('tab', { name: 'History' }).click()

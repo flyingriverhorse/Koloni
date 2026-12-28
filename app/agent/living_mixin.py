@@ -244,7 +244,7 @@ class LivingMixin:
 
     def _line_on_branch(self: "AgentRunner", owner: str) -> None:
         """K3b-1: in a turn that takes work in (`_takes_in`) no line's copy is a plain one but a
-        candidate's. An owner its opener put on no branch - one that only reads (an Architect),
+        candidate's. An owner its opener put on no branch - one that only reads (a Researcher),
         one opened by an agent that works in the project itself, one KOLONİ opened - gets a branch
         of its own here, at its line's first write or command (`_made_copy`: one that only reads
         costs no worktree), or keeps the one it goes on on (`_branch_again`); where git refuses it,
