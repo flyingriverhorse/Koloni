@@ -1,10 +1,18 @@
 """How a knowledge's learning is started - by Learn on Memory's sources (`app.api.knowledge_page`)
-or by the Orchestrator's learn_source (`app.agent.learn_mixin`) -, and the model it learns with.
-How it is learned is `app.memory.knowledge`'s."""
+or by the Orchestrator's learn_source (`app.agent.learn_mixin`) -, the model it learns with, what
+kind of source was named (`source_of`) and how a learning is taken back (`take_out`). How it is
+learned is `app.memory.knowledge`'s."""
 
 import asyncio
+import contextlib
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
@@ -16,10 +24,130 @@ from app.llm.providers import NotListed, allowed, ask_own, mode_of, resolved
 from app.memory import code_map, knowledge, knows
 from app.memory.knowledge import LearnError
 from app.teams.team import would_run
+from app.workspace import home_of, koloni, project_files
 from app.workspace.views import Refused
 
 # The learnings at work, held on to until they end.
 _learnings: set[asyncio.Task] = set()
+KINDS = (
+    knowledge.CODE,
+    knowledge.KOLONI_GUIDE,
+    knowledge.REPO,
+    knowledge.LOCAL,
+    knowledge.RESEARCH,
+    knowledge.NOTES,
+)
+# An address typed without its https:// (docs.python.org, example.com/docs).
+_HOST = re.compile(r"(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?", re.IGNORECASE)
+TOPIC_MOST = 40  # characters (`Knowledge.topic`)
+
+
+def source_of(text: str, root: str) -> str:
+    """What was typed, as a source is kept: one written with its kind as it is; an address, with or
+    without its https:// - a repository of GitHub's, or a folder of one, as a repository -; what is
+    there in the project at `root`; a path outside it, as a folder on this computer; and anything
+    else as a topic to research. `knowledge.checked` checks it after. Nothing outside the project is
+    looked at here: that is let through first (`LearnMixin`)."""
+    text = home_of(text.strip())
+    if text.casefold().startswith(KINDS):
+        return text
+    if not knowledge._is_url(text):
+        top = os.path.abspath(root)
+        full = os.path.abspath(os.path.join(top, text))
+        if Path(full).is_relative_to(top):
+            if os.path.lexists(full):
+                return Path(full).relative_to(top).as_posix()
+        elif os.path.isabs(text) or text.startswith(("..", "/", "\\")):
+            return f"{knowledge.LOCAL} {full}"
+        # (notes.md is a file that is not there, not a site in Moldova)
+        if _HOST.fullmatch(text) and not text.casefold().endswith(".md"):
+            text = f"https://{text}"
+        elif re.search(r"\s", text) or not re.search(r"[/\\]|\.md$", text):
+            return f"{knowledge.RESEARCH} {text}"
+        else:
+            return text
+    page = urlsplit(text).path.strip("/").split("/")[2:]
+    if not page or page[0] == "tree":
+        with contextlib.suppress(ValueError):
+            return f"{knowledge.REPO} {knowledge.repo_address(text)}"
+    return text
+
+
+def topic_of(source: str, root: str) -> str:
+    """A name for a source (`source_of`) nobody gave one: a site's host and the page it starts at, a
+    repository's or a path's own name, a topic to research as it was asked."""
+    if source == knowledge.CODE:
+        return "This project's code"
+    if source == knowledge.KOLONI_GUIDE:
+        return "KOLONİ guide"
+    if knowledge._is_url(source):
+        parts = urlsplit(source)
+        page = unquote(parts.path.rstrip("/").rpartition("/")[2]).removesuffix(".html")
+        name = f"{(parts.hostname or '').removeprefix('www.')} {page}".strip()
+    elif knowledge._is_research(source):
+        name = source[len(knowledge.RESEARCH) :].strip()
+    else:
+        path = re.split(r"[/\\]", source.rstrip("/\\"))[-1].strip()
+        name = Path(root).name if path in ("", ".") else path
+    name = " ".join(name.split())
+    return (
+        name if len(name) <= TOPIC_MOST else name[: TOPIC_MOST + 1].rsplit(" ", 1)[0][:TOPIC_MOST]
+    )
+
+
+def known_as(session: Session, project_id: str, known: dict) -> ProjectKnowledge | None:
+    """The project's knowledge (or every project's) of the one source of `known`: it is learned
+    again, not added a second time. LearnError where another source's keeps its guide in the folder
+    its topic names."""
+    rows = session.scalars(
+        select(ProjectKnowledge)
+        .where(
+            or_(ProjectKnowledge.project_id.is_(None), ProjectKnowledge.project_id == project_id)
+        )
+        .order_by(ProjectKnowledge.created_at)
+    ).all()
+    source, where = knowledge._same(known["sources"][0]), knowledge.folder_of(known)
+    for row in rows:
+        if source in map(knowledge._same, row.sources):
+            return row
+    for row in rows:
+        if knowledge.folder_of(knows.knowledge_of(row)) == where:
+            raise LearnError(
+                f"{row.topic} is what was learned from {', '.join(row.sources)}: give this source "
+                "another topic"
+            )
+    return None
+
+
+def pages_read(root: str, known: dict) -> tuple[int, int] | None:
+    """How many of how many pages the learning at work has read; None where that is not known: only
+    a site with a list of its pages says how many it has."""
+    at_work = knowledge._learning.get(knowledge._key(root, known), {})
+    return at_work.get("pages") if len(known["sources"]) == 1 else None
+
+
+def stamp(root: str, row: ProjectKnowledge) -> str:
+    """How a knowledge stands - its row, its guide and what its learning wrote down of itself -, to
+    tell later whether anybody changed it or learned it again."""
+    known = knows.knowledge_of(row)
+    where = f"{koloni.FOLDER}/{knowledge.folder_of(known)}"
+    texts = [
+        koloni._text(root, f"{where}/{one}")[0] for one in (knowledge.GUIDE, knowledge.LEARNED)
+    ]
+    return hashlib.sha256(json.dumps([known, *texts], sort_keys=True).encode()).hexdigest()
+
+
+def take_out(root: str, known: dict) -> None:
+    """What a learning wrote in its folder goes; what else is in there stays. Refused or OSError
+    where a file could not be deleted: its guide goes last, so that it can be tried again."""
+    where = knowledge.folder_of(known)
+    folder = project_files._where(Path(root).resolve(), f"{koloni.FOLDER}/{where}")
+    for name in (knowledge.PAGES, knowledge.SECTIONS, knowledge.KEPT):
+        knowledge._removed_tree(folder / name)
+    for name in (".gitignore", knowledge.LEARNED, knowledge.GUIDE):
+        koloni.write(root, f"{where}/{name}", None)
+    with contextlib.suppress(OSError):  # (something of the user's in it)
+        folder.rmdir()
 
 
 def users(

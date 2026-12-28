@@ -108,6 +108,7 @@ SWITCHABLE = (
     *(tool for tool in ALL_TOOLS if tool not in (*COMPUTER, "assess_task")),
     "read_attachment",
     "recall_output",
+    "learn_source",
 )
 # All of the computer tools, by one switch, and the light at the screen's edges while they are
 # used - shown on the Tools page where KOLONİ can use the computer (`switches`).

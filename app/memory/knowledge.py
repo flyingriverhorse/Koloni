@@ -98,8 +98,8 @@ UNATTENDED = 5
 # And a click, on an unknown price: Learn more goes on from there.
 CLICKED = 40
 WRITING_SECONDS = 1_800  # writing the sections: what is written by then is kept, the rest left
-# A learning at work, by its folder: none started twice at once; and why the last one failed.
-_learning: dict[str, str] = {}
+# A learning at work (`_learn`'s `tries`), by its folder: none twice at once; why the last failed.
+_learning: dict[str, dict] = {}
 _failed: dict[str, str] = {}
 
 
@@ -128,11 +128,10 @@ def is_code(known: dict) -> bool:
     return known.get("sources") == [CODE]
 
 
-# A public repository - "repo: <its address>", its knowledge's only source. On the
-# user's Learn it is cloned into a folder outside the project, gone once it is read (`_repo`): its
-# code scanned with no model (`code_map.scan`, for lookup) and kept as text in the knowledge's
-# folder (`KEPT`), and its guide written from its docs, then from its most central code files
-# (`code_map.central`), at most `max_code_files` new ones a learning.
+# A public repository - "repo: <its address>", its knowledge's only source. To learn, it is cloned
+# outside the project, gone once read (`_repo`): its code scanned with no model (`code_map.scan`)
+# and kept as text in the knowledge's folder (`KEPT`), its guide written from its docs, then its
+# most central code files (`code_map.central`), at most `max_code_files` new ones a learning.
 REPO = "repo:"
 # Its code as text, in the knowledge's folder: the scan's graph.json, and each file it scanned as
 # `FILES/<path>.md`, line for line - a .md no test runner or build in the project takes for code
@@ -193,11 +192,10 @@ def repo_address(text: str) -> str:
     return f"https://github.com/{owner}/{name}"
 
 
-# A folder on this machine - "folder: <its full path>", its knowledge's only
-# source, learned as a repository is with the folder itself, read in place, for the clone: walked
-# in Python with no link followed and nothing run in it (its own `.git/config` is never read), and
-# counted before anything of it is read or kept (`_counted`). Only the user adds one, from the
-# Knowledge page (`checked`'s `by_user`); its expert does not learn it by itself (`learns_itself`).
+# A folder on this machine - "folder: <its full path>", its knowledge's only source: learned as a
+# repository is, read in place - walked in Python, no link followed, nothing run in it (its own
+# `.git/config` is never read) - and counted before anything is read or kept (`_counted`). Added by
+# the user, or by learn_source once it is let through; no expert learns it itself (`learns_itself`).
 LOCAL = "folder:"
 NOT_BY_AGENT = "a folder on this machine is added by the user alone, on Memory's sources"
 
@@ -254,8 +252,7 @@ def local_folder(text: str, root: str | None = None) -> str:
     return str(real)
 
 
-# The Project notes of 0.1.9 (Memory's since 0.1.10, `project_notes`) - that knowledge's only
-# source; nothing to learn.
+# The Project notes (Memory's `project_notes`): that knowledge's only source; nothing to learn.
 NOTES = "notes:"
 
 
@@ -359,8 +356,8 @@ def _checked_address_or_path(source: str) -> str:
 def checked(knowledge: dict, by_user: bool = False, root: str | None = None) -> dict:
     """An expert's knowledge as it is kept: its topic names a folder, each source a public http(s)
     address, a project path or a `code:`, `koloni-guide:`, `repo:`, `folder:` or `research:` one;
-    ValueError says why not. `by_user`: sent from Memory's sources (an agent never adds a folder on
-    this machine - told so before the path is looked at, whatever it is). `root`: the project."""
+    ValueError says why not. `by_user`: sent from Memory's sources, or let through for learn_source
+    (else no folder on this machine: told so before its path is looked at). `root`: the project."""
     if not by_user and any(
         one.strip().casefold().startswith(LOCAL) for one in knowledge["sources"]
     ):
@@ -903,6 +900,7 @@ class _Site:
                 self.unread += len(urls) - at
                 return
             await self.page(url, follow=False)
+            self.tries["pages"] = (at + 1, len(urls))
 
     async def all(self, one_page: bool = False) -> None:
         """Read it all. `one_page` (a search found it): the page and its links under its path,
@@ -1822,7 +1820,7 @@ def begin(root: str, knowledge: dict) -> None:
     key = _key(root, knowledge)
     if key in _learning:
         raise LearnError("it is learning already")
-    _learning[key] = datetime.now(UTC).isoformat()
+    _learning[key] = {}
     _failed.pop(key, None)
 
 
@@ -1947,10 +1945,11 @@ async def _read_sources(
                     skipped += quiet
                 read, log, unread = read + got, log + said, unread + more
     except TimeoutError:
-        tries["stopped"] = True  # (a repository's reading, in its thread, writes nothing more)
         raise LearnError(
             f"reading its sources took more than {READING_SECONDS // 60} minutes"
         ) from None
+    finally:
+        tries["stopped"] = True  # (a repository's reading, in its thread, writes nothing more)
     return read, log, skipped, unread, coding
 
 
@@ -1994,7 +1993,8 @@ async def _learn(
     when = datetime.now(UTC)
     budget = _budget(knowledge, price)  # (a limit that pays for no guide reads nothing)
     most = knowledge["max_pages"]
-    tries = {"left": 3 * most, "until": time.monotonic() + READING_SECONDS, "tree": tree}
+    tries = _learning.get(_key(root, knowledge), {})
+    tries.update(left=3 * most, until=time.monotonic() + READING_SECONDS, tree=tree)
     removed = set(knowledge.get("removed") or ())
     before = learned(root, knowledge) or {}
     old = await asyncio.to_thread(_kept_texts, root, where, before)

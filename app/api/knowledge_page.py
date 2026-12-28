@@ -24,7 +24,7 @@ from app.llm.providers import (
     mode_of,
 )
 from app.memory import code_map, knowledge, knows
-from app.memory.learning import learner, start, users
+from app.memory.learning import learner, source_of, start, topic_of, users
 from app.shapes.schemas import (
     Knowledge,
     KnowledgeCopyIn,
@@ -177,8 +177,13 @@ def add_knowledge(project_id: str, body: Knowledge, session: Session = Depends(g
 
 
 def added(session: Session, project_id: str, body: Knowledge) -> ProjectKnowledge:
-    """A knowledge of the project, added (not committed); HTTPException 422 says why not."""
-    known = checked(session, body, project_of(session, project_id).root_path)
+    """A knowledge of the project, added (not committed); HTTPException 422 says why not. One sent
+    with no topic is as it was typed: what kind of source it is, and its name, are read off that."""
+    root = project_of(session, project_id).root_path
+    if not body.topic:
+        sources = [source_of(one, root) for one in body.sources]
+        body = body.model_copy(update={"sources": sources, "topic": topic_of(sources[0], root)})
+    known = checked(session, body, root)
     if taken := knows.folder_taken(session, project_id, known):
         raise HTTPException(422, taken)
     row = ProjectKnowledge(project_id=project_id, **knows.columns_of(known))
