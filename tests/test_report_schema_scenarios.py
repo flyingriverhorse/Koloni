@@ -9,6 +9,7 @@ import subprocess
 import pytest
 
 from app.agent import MAX_WHAT, REPORT_SCHEMA, _handed_findings
+from app.agent.summary import LOOK_AGAIN
 from app.llm import model_native
 from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
@@ -170,6 +171,7 @@ def test_a_check_role_sent_on_by_a_message_is_asked_in_words_not_in_the_schema(
     # question's answer has none)
     assert "--json-schema" not in seen["argv"]
     assert "`## Findings`" in seen["stdin"] and "StructuredOutput" not in seen["stdin"]
+    assert seen["stdin"].index(LOOK_AGAIN) > seen["stdin"].index("`Findings: none`")
 
 
 def test_the_lead_is_given_no_schema_and_its_structured_output_goes_as_its_own_tool(
