@@ -63,6 +63,7 @@ def test_numbers_only_hidden_collisions_and_leaves_existing_agents_alone(app, le
         assert named_role(session, "Checker 3", other.cid) == saved
 
 
+@pytest.mark.anyio
 async def test_scoped_lookup_proposal_and_keep(app, lead):
     runner = app.state.runner
     runner._create_role(lead, CHECK)
@@ -197,6 +198,7 @@ def test_only_enabled_grants_and_models_and_no_inherited_access_after_revocation
         assert not find_role(session, "Checker", lead.cid)
 
 
+@pytest.mark.anyio
 async def test_the_page_shows_all_that_is_kept_and_no_web_the_maker_lost(app, lead):
     with app.state.session_factory() as session:
         does = {"description": "Reads the API.", "instructions": "Say what changed."}
