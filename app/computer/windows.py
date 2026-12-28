@@ -152,6 +152,11 @@ def _class(window: int) -> str:
     return text.value
 
 
+def _console(window: int) -> bool:
+    stem = _process(_draws(window))[0].rsplit("\\", 1)[-1].casefold().removesuffix(".exe")
+    return stem in TERMINALS or _class(window) == "ConsoleWindowClass"
+
+
 def _pid(window: int) -> tuple[int, int]:
     """The process and the thread a window is of."""
     pid = w.DWORD()
@@ -564,7 +569,7 @@ class Windows(base.Backend):
         path = _process(pid)[0]
         name = path.rsplit("\\", 1)[-1]
         stem, kind = name.casefold().removesuffix(".exe"), _class(window)
-        terminal = stem in TERMINALS or kind == "ConsoleWindowClass"
+        terminal = _console(window)
         browser = stem in BROWSERS or kind in BROWSER_WINDOWS
         return Target(
             window=window,
@@ -1237,14 +1242,18 @@ class Windows(base.Backend):
             if asked.hProcess and "!" not in app:
                 # (a Store app is started by Windows, which does not say as which process: `_app`)
                 process = _own(asked.hProcess, running)
-            while not came and time.monotonic() - since < (COMES_AGAIN if had else COMES_WITHIN):
+            until = since + COMES_WITHIN
+            while all(map(_console, came)) and time.monotonic() < until:
                 self._nap(0.2)
-                came = [one for one in _listed() if one not in before]
+                alone, came = not came, [one for one in _listed() if one not in before]
+                if came and alone:  # (a script's console comes before the window it draws)
+                    until = time.monotonic() + COMES_AGAIN
                 if not came and not had:
                     had = [one for one in before if _is_its(one, app, asked.hProcess)]
+                    until = since + COMES_AGAIN if had else until
             self._nap(0.4)
             had = [one for one in _listed() if one in had][:1]  # (the one that is in front most)
-            came = came or had
+            came = sorted(came, key=_console) or had
         finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
             untouched = self.hands.idle() > (time.monotonic() - since) * 1000
             led = bool(came) and self.way == "front" and self._leads(came[0], front)

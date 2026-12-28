@@ -4,6 +4,7 @@ import sys
 import pytest
 
 import app.main as main
+from app.computer import worker
 from app.config import load_settings
 from app.executors.host import command_env
 
@@ -79,6 +80,16 @@ def test_no_agents_process_gets_the_pythonhome_uvs_launcher_set(monkeypatch, tmp
     if sys.platform == "win32":  # KOLONİ's own Python starts without it (its launcher sets it)
         code = "import re, sys; sys.exit(sys.prefix != sys.argv[1])"
         subprocess.run([sys.executable, "-c", code, sys.prefix], env=env, check=True, timeout=60)
+
+
+def test_nor_a_program_the_computer_helper_opens(monkeypatch):
+    # (28 Dec 2026: `py -3 notepad.py` showed no window, its Python 3.14 ended with KOLONİ's 3.12)
+    monkeypatch.setenv("PYTHONHOME", "uvs-python")
+    monkeypatch.setenv(UVS, "uvs-python")
+    monkeypatch.setattr(worker, "serve", lambda _make: sys.exit())
+    with pytest.raises(SystemExit):
+        worker.main()
+    assert not {"PYTHONHOME", UVS} & set(command_env())
 
 
 @pytest.mark.parametrize("uvs", [None, "uvs-python"])
