@@ -52,6 +52,7 @@ so, or write it under **Your preferences** on the Memory page: your words go fir
 A chat's own settings stand where they are used ([a chat's own settings](../settings.md#this-chat)).
 
 ??? note "More about the message box"
+    - It grows with what you write, up to about two fifths of the window. Then it scrolls.
     - A message that was queued when KOLONİ restarted stays as "Not sent: KOLONİ restarted", with **Send**.
     - On GitHub Copilot's `auto` or `fusion` the line names the model Copilot picked last ("fusion → gpt-6-luna"), with
       its reason in the tooltip.

@@ -2623,9 +2623,17 @@ button.turn-name:hover {
   font-size: var(--text-note);
 }
 
+/* As tall as what is written, wrapped lines too, up to a part of the window; then it scrolls. A browser without
+   `field-sizing` goes by its rows: the line ends alone. */
 .composer-input {
   resize: none;
   line-height: 1.45;
+  field-sizing: content;
+  max-height: min(40dvh, 20lh);
+}
+
+.composer-compact .composer-input {
+  max-height: 34px;
 }
 
 /* The closed chat's small box: its message box alone, one line (slice 38e). */
@@ -3341,6 +3349,9 @@ button.turn-name:hover {
   gap: 12px;
   width: min(560px, 100%);
   padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
 }
 
 .voice-window :is(h2, p) {

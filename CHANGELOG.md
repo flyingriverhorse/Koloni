@@ -107,6 +107,8 @@ How to write an entry (every release looks the same):
 - **Workspace**: when two agents add the same new file, such as `.gitignore`, the second one's work can go in too. It was held back for good as "the project's own file there". Now it is a clash as in any file: its agent puts the two together, and it goes in. A file of yours that git does not have is still never written over, and the Orchestrator can tell you which one it is ([docs](docs/use/workspace.md#when-merge-waits)).
 - **Workspace**: taking an agent's work in, or merging another branch in, no longer loses your edits in a file you marked with `git update-index --assume-unchanged`. Git could throw them away when it stopped half way. KOLONİ names the file, changes nothing and says how to go on ([docs](docs/use/source-control.md#fetch-pull-and-push)).
 - **Tools**: on Windows a Python program an agent opens on your computer starts, whatever Python it needs. KOLONİ handed it the `PYTHONHOME` of its own Python, so one that runs on another version ended at once, and the agent was told that no window had come. The agent is shown the program's own window, not the console that comes before it, and closes what it opened itself without asking.
+- **Chat**: the message box grows with a long message. It counted only the lines you ended yourself, so a long paragraph stood in one or two lines. The last answer stays in sight above it.
+- **Pages**: the window that Read aloud, Talk and Dictate open while their models are not here has a background again; its words lay over the page.
 
 ### Security
 
