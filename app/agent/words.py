@@ -404,10 +404,10 @@ BRIEF_PROMPT = (
 # "somebody to check our meal plan every month from now on", haiku did it itself, promised to go on
 # and made no role: 3 chats of 3, 28 Dec 2026. "Keep this role" is the button in `KoloniLine.tsx`.
 ROLE_TO_KEEP = (
-    'Where the user wants somebody for work that comes back ("every month"), never for a one-time '
-    "job, make a role for it with create_role if none fits, let an agent in it do the first round, "
-    "then propose it with suggest_role and say that Keep this role keeps it: a promise of your own "
-    "ends with this chat."
+    'Where the user wants somebody for work that comes back ("every month", not a one-time job) '
+    "and no role fits, make one with create_role, let an agent in it do the first round, then "
+    "propose it with suggest_role and say that Keep this role keeps it: a promise of your own ends "
+    "with this chat."
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.

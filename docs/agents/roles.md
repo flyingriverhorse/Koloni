@@ -276,9 +276,9 @@ keeps them with the agent, and the Orchestrator can hand them to the one who men
 failed counts as a finding too. Whether to make it one is the maker's judgement. Once you keep it, it stands in **Check**.
 
 If the role did its job well and would help elsewhere, the Orchestrator asks whether to keep it. Ask for somebody for work
-that comes back, and it is told to make a role for it, have it do the first round, and ask then. For example: *I need
-somebody to check our price list every month.* A new chat does not know what the Orchestrator promised in this one; a role
-you keep is there.
+that comes back, and where no role fits it is told to make one, have it do the first round, and ask then. For example:
+*I need somebody to check our price list every month.* A new chat does not know what the Orchestrator promised in this
+one; a role you keep is there.
 
 The question says why. Open **What it is told, and all it may use** to read the role's instructions, tools and sources first.
 **Keep this role** adds it to **Agents** for every chat, with no more than what is shown there. If its maker has lost a
