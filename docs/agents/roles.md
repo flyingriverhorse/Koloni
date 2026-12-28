@@ -211,8 +211,8 @@ An agent runs only on a model you allowed for agents ([Agents may use](../models
 is left for it, it does not open, and the Orchestrator is told what you can do.
 
 ??? note "What this limit does not cover"
-    A role run inside a CLI by the CLI itself, a CLI's web search or page read, and a role set to a provider with no
-    model list whose **Agents may use this provider** is off.
+    A role run inside a CLI by the CLI itself on a model your list does not name, a CLI's web search or page read, and a
+    role set to a provider with no model list whose **Agents may use this provider** is off.
 
 ### How hard it thinks
 

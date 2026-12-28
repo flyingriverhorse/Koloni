@@ -248,25 +248,37 @@ def test_a_role_whose_model_is_closed_to_agents_is_not_run_inside_claude_code(
 
 
 @pytest.mark.parametrize(
-    "named", [{}, {"provider": "Claude", "model": "opus", "user_named": "model"}]
+    "its, shut, opens_it",
+    [
+        # (A role set to a provider with no list still opens there: "What Agents may use does not
+        # cover" in the guide.)
+        ("opus", {"for_agents": False}, True),
+        ("shut", {"models": ROWS, "default_model": "open"}, False),
+    ],
 )
-def test_such_a_role_is_opened_by_spawn_agent_also_where_the_user_named_its_model(
+@pytest.mark.parametrize("word", [False, True])
+def test_spawn_agent_holds_such_a_role_as_any_other_named_by_the_user_or_not(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
-    named,
+    its,
+    shut,
+    opens_it,
+    word,
 ):
-    # (As a role not run inside a CLI is, on the model the user gave it.)
+    named = {"provider": "Claude", "model": its, "user_named": "model"} if word else {}
     opens = {"koloni": "spawn_agent", "args": {"role": "Checker", "task": "Look.", **named}}
     client, provider, _ = claude_app(
         [opens, {"say": "ok"}], version=MEASURED, at_start={"2": [{"say": "Fine."}]}
     )
-    closed_with_checker(client, provider, "opus", for_agents=False)
+    closed_with_checker(client, provider, its, **shut)
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id, WAIT)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (opened,) = snap["agents"][1:]
-    assert (opened["role_name"], opened["provider_name"]) == ("Checker", "Claude")
+    opened = [(one["role_name"], one["provider_name"]) for one in snap["agents"][1:]]
+    assert opened == ([("Checker", "Claude")] if opens_it else [])
+    if not opens_it:
+        assert "is not open to agents" in snap["tool_calls"][0]["result"]
 
 
 @pytest.mark.parametrize("shut", [True, False])
