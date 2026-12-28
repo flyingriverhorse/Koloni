@@ -394,14 +394,35 @@ def test_unknown_role_and_empty_task_are_tool_errors(make_client, wait_run, proj
     assert snap["runs"][0]["status"] == "completed"
 
 
-def test_the_lead_s_role_is_listed_and_taken_by_its_title(make_client, wait_run, project_dir):
+def test_the_lead_s_role_is_not_offered_and_still_taken_by_its_title(
+    make_client, wait_run, project_dir
+):
     client, model = make_client([spawn("Orchestrator"), text("r"), text("ok")])
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert [agent["role_name"] for agent in snap["agents"]] == ["Lead", "Lead"], snap["agents"]
     listed = next(t for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent")
-    assert "\n- Orchestrator — " in listed["function"]["description"]
+    assert "\n- Coder — " in listed["function"]["description"]
+    assert "- Orchestrator" not in listed["function"]["description"]
     assert "- Lead" not in listed["function"]["description"]
+
+
+def test_a_finding_for_the_orchestrator_is_said_to_be_its_own_to_mend(
+    make_client, wait_run, project_dir
+):
+    # (Live, haiku: told "Findings to hand on: Orchestrator (1)", it opened a second one, 3 times.)
+    found = (
+        "## Findings\n- the title is wrong | kind: code | role: Orchestrator | blocking\n"
+        "- the total is wrong | kind: code | role: Coder | blocking"
+    )
+    client, model = make_client(
+        {"Lead": [spawn("Reviewer"), text("ok")], "Reviewer": [text(found)]}
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    told = model.calls_of["Lead"][1][-1]["content"]
+    assert "Findings to hand on: Coder (1)\n" in told
+    assert "Findings for the Orchestrator itself, its own to mend: 1" in told
 
 
 def test_an_agent_s_name_given_as_a_role_points_to_message_agent(

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import DIAGRAM, INSTRUCTIONS_FOR, WRITE, title_of
+from app.teams.roles import DIAGRAM, INSTRUCTIONS_FOR, LEAD, WRITE, title_of
 from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.arguments import PICK_PROPERTIES
@@ -359,12 +359,14 @@ def _no_files(role) -> str:
 
 
 def spawn_schema(roles, team=()) -> dict:
-    """The spawn_agent tool, listing the roles that exist right now - and, when the user lets
-    agents choose any, the providers of the team guide."""
+    """The spawn_agent tool, listing the roles that exist right now (not the Orchestrator's own:
+    it opened a second one of itself) - and, when the user lets agents choose any, the providers of
+    the team guide."""
     listed = "\n".join(
         f"- {title_of(role.name)} — {role.description}{_no_files(role)}"
         f"{tier_rule(role) if team else ''}"
         for role in roles
+        if role.name != LEAD
     )
     description = (
         "Hand a separate part of the work to a sub-agent in one of the roles below and get its "
