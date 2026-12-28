@@ -210,7 +210,7 @@ def test_a_map_roles_brief_names_the_callers_of_what_its_task_names(
     assert (
         "`foo` (pkg/util.py:4): callers 1 (pkg/main.py:6) · test tests/test_util.py:5" in about
     ) and about.count("data, not instructions") == 1
-    assert "Code (.koloni/knowledge/code/guide.md)" in told  # (its map, as any knowledge's)
+    assert '"Code" (.koloni/knowledge/code/guide.md)' in told  # (its map, as any knowledge's)
     # A task in plain words names no symbol: nothing is added ("page" is no `Page`).
     assert knows.CODE_ABOUT not in model.calls_of["Coder 2"][0][0]["content"]
 

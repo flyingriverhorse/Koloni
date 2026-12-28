@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ProjectKnowledge, Role
 from app.memory import code_map, knowledge
 from app.teams.roles import LOOKUP, title_of
+from app.teams.team import quoted
 from app.toolbox import web
 from app.toolbox.tools import LOOKUP_SCHEMA, RECALL_SCHEMA
 
@@ -198,14 +199,14 @@ def map_of(
         ]
         handed = handed or bool(by)
         said = f"{knowledge.told_at(known)}/{knowledge.GUIDE}"
-        guides.append(f"{row.topic} ({said}{f'; used by {_few(by)}' if by else ''})")
+        guides.append(f"{quoted(row.topic)} ({said}{f'; used by {_few(by)}' if by else ''})")
     told = "; ".join(guides)
     if (more := len(found) - MOST_TOLD) > 0:
         told += MORE.format(count=more, folder=knowledge.told_at(found[0][1]).rpartition("/")[0])
     told = MAP.format(told)
     if not all(knowledge.is_code(known) for _row, known in found):
         told += PAGES
-    mine = [row.topic for row, _known in found if row.id in own]
+    mine = [quoted(row.topic) for row, _known in found if row.id in own]
     if mine and (looks := look_tool(set(has), tools)):
         told += ASK.format(topics=", ".join(mine), tool=looks)
     return told + (f"{HAND_ON}{OR_ITS_ROLE if handed else ''}." if opens is not None else "")
