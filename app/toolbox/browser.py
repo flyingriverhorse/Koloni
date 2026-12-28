@@ -905,9 +905,12 @@ class Browser:
         if kind == "alert":  # (it has one button, and asks nothing)
             self._note(f"the page showed a dialog: {said}; it was dismissed")
             return {"accept": False}
-        # (Chrome gives no words of a page's own for leaving it.)
-        leaving = kind == "beforeunload"
-        question = f"the page asked {'whether to leave it unsaved' if leaving else repr(said)}"
+        question = f"the page asked {said!r}"
+        if kind == "beforeunload":  # (Chrome gives no words of the page's own for it)
+            question = "the page asked whether to leave it unsaved"
+        elif kind == "prompt":  # (that a text is wanted, or "yes" would be written into it)
+            offered = str(asked.get("defaultPrompt", ""))[:MAX_DIALOG]
+            question += f" and for a text (it offers {offered!r})"
         ok, self._ok = self._ok, None
         if ok is None:
             self._note(f"{question}: {CANCELLED}")

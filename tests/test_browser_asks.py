@@ -55,8 +55,9 @@ def test_the_real_chrome_answers_ok_only_where_the_call_says_so(make_client, wai
     assert (
         ends[6] == f"true,false\nthe page asked 'One?': OK was pressed\nthe page asked 'Two?'{HOW}"
     )
-    assert ends[7] == "name: Zoë\nthe page asked 'New name?': OK was pressed, with 'Zoë'"
-    assert ends[8] == f"name: null\nthe page asked 'New name?'{HOW}"
+    name = "the page asked 'New name?' and for a text (it offers 'Ada')"
+    assert ends[7] == f"name: Zoë\n{name}: OK was pressed, with 'Zoë'"
+    assert ends[8] == f"name: null\n{name}{HOW}"
     leave = "the page asked whether to leave it unsaved"
     assert calls[10]["status"] == "failed" and ends[10].endswith(f"\n{leave}{HOW}")
     assert ends[11] == f"Other\n{leave}: OK was pressed"
