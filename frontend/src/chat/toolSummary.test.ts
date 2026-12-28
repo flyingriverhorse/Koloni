@@ -74,6 +74,10 @@ test('what the agent did in its browser reads in words (slice 51)', () => {
   expect(toolSummary(tc('browser_scroll', '{"dy":-80}'))).toBe('scrolled up 80')
   expect(toolSummary(tc('browser_read', '{}'))).toBe('read the page')
   expect(toolSummary(tc('browser_screenshot', '{}'))).toBe('took a screenshot')
+  expect(toolSummary(tc('browser_screenshot', '{"width":375}'))).toBe('took a screenshot, 375 px wide')
+  expect(toolSummary(tc('browser_screenshot', '{"width":375,"theme":"dark"}'))).toBe(
+    'took a screenshot, 375 px wide, dark theme',
+  )
   expect(toolSummary(tc('browser_console', '{}'))).toBe('read the console')
 })
 

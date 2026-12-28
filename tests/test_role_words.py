@@ -7,6 +7,7 @@ import json
 import pytest
 
 from app.agent.spawn_mixin import CHECK_BESIDE
+from app.agent.words import FAULTS_YOURS, LOOK_AT_IT, OWN_TESTS, REVIEW_YOURS, looked_at
 from app.memory import knowledge
 from app.teams.roles import RAN
 from app.toolbox.tools import CREATE_ROLE_SCHEMA
@@ -22,6 +23,7 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_on
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, role_id, spawn
+from tests.test_tools_switched_off import switch
 
 KOLONIS = "Use run_command to run tests and builds and check your work."
 ITS_OWN = "Use your own shell to run tests and builds and check your work."
@@ -107,6 +109,63 @@ def test_a_speaker_in_a_discussion_that_can_run_nothing_is_told_of_no_command(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
     assert "Use run_command" not in model.calls_of["Coder"][0][0]["content"]
+
+
+@pytest.mark.parametrize(
+    ("role", "looks", "tests"),
+    [("Coder", True, True), ("UI designer", True, False), ("Docs writer", False, False)]
+    + [("Reviewer", False, False)],
+)
+def test_who_changes_something_is_told_to_look_at_it_where_it_can(
+    request, wait_run, project_dir, role, looks, tests
+):
+    told = _told(request, wait_run, project_dir, "KOLONİ", role)
+    assert told.count(LOOK_AT_IT) == looks and (_one_line(OWN_TESTS) in told) == tests
+    assert "each fault you saw outside your task - you do not mend those" in told
+
+
+@pytest.mark.parametrize(
+    ("off", "word"),
+    [(None, None), ("spawn_agent", REVIEW_YOURS), ("add_task", FAULTS_YOURS)],
+    ids=["all on", "opens no agent", "adds no task"],
+)
+def test_the_orchestrator_is_told_to_look_and_what_it_has_no_tool_for_is_not_said(
+    make_client, wait_run, project_dir, off, word
+):
+    client, model = make_client([text("ok")])
+    if off:
+        switch(client, off)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls[0][0]["content"]
+    assert told.count(LOOK_AT_IT) == 1 and "hold it against each thing asked for" in told
+    assert [one for one in (REVIEW_YOURS, FAULTS_YOURS) if one not in told] == [word] * bool(word)
+
+
+@pytest.mark.parametrize("role", ["Coder", "Lead"])
+def test_who_has_no_browser_is_told_to_look_but_not_with_which_tool(
+    make_client, wait_run, project_dir, role
+):
+    client, model = make_client(
+        {"Lead": [spawn("Coder", "x"), *[text("ok")] * 3], "Coder": [text("done")]}
+    )
+    switch(client, "browser_screenshot")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    told = model.calls_of[role][0][0]["content"]
+    assert looked_at(LOOK_AT_IT, ()) in told and "with width 1280" not in told
+
+
+@pytest.mark.parametrize("runs", ["session_app", "native_app", "claude_app"])
+def test_an_orchestrator_on_a_cli_is_told_it_too(request, wait_run, project_dir, runs):
+    app = request.getfixturevalue(runs)
+    client, provider, _ = app([{"say": "ok"}])
+    cid, run_id = start_on(client, project_dir, provider)
+    wait_run(client, cid, run_id, WAIT)
+    sent = app.record()["stdin"]
+    document, _end = json.JSONDecoder().raw_decode(sent[sent.index('{"instructions"') :])
+    told = document["instructions"]
+    assert all(one in told for one in (LOOK_AT_IT, REVIEW_YOURS, FAULTS_YOURS))
 
 
 def _made(client, **more) -> None:

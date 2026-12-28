@@ -63,7 +63,7 @@ A browser of the agents' own, not yours.
 | Tool | What it does |
 |---|---|
 | **Open a page** | Judged: a site you marked **Ask first** ([Project page](../use/project-page.md)) |
-| **Screenshots** | Pictures of the page. Saved in the project too where the agent names a `.png` path |
+| **Screenshots** | Pictures of the page, 1280 pixels wide and in the light theme at first. The agent can ask for 320 to 1920 pixels, and for the dark theme; the page stays so until it asks for another. It is told when the page is wider than its window. Saved in the project too where the agent names a `.png` path |
 | **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
 | **Read the page**, **Console** | Its text, and what it logged |
 
@@ -278,6 +278,12 @@ has printed nothing for a while ([Talk while agents work](../use/talk-while-agen
 running: your test command on the [project map](../use/project-page.md#tests-and-git), else as the project's files say.
 Its answer says what ran, how it ended and what did not run. "Run the tests" makes it run them. "If the tests pass,
 commit it" makes it commit only if every test command passed.
+
+**A look at the result.** Whoever changes something that can be seen or used, the Orchestrator or an agent, is told to look
+at it before calling it done: a page in a wide and a narrow window, light and dark, its buttons pressed; a program by using
+it; a picture or a deck by opening it; an API by a real request. A small change gets a small look, and the answer says what
+nobody could look at. After big work that shows on the screen the Orchestrator is told to have a
+[Tester](../agents/roles.md) use it as you would. These are words to a model: KOLONİ does not check that it looked.
 
 ## Taking work in { #take-in }
 

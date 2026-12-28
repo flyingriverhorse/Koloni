@@ -208,6 +208,67 @@ def test_a_mark_is_clicked_from_the_last_marked_screenshot_and_a_stale_one_is_re
     assert done[7][1] == "succeeded" and stale in done[9][2]  # (opened since)
 
 
+def test_a_screenshot_in_a_narrow_window_or_the_dark_says_so_and_holds_till_set_again(
+    fake, served, make_client, wait_run, project_dir, monkeypatch
+):
+    given, scheme = [], browser.Browser.scheme
+
+    async def seen(self, theme):
+        given.append(theme)
+        await scheme(self, theme)
+
+    monkeypatch.setattr(browser.Browser, "scheme", seen)
+    page = Path(project_dir) / "wide.html"
+    page.write_text('<title>Wide</title><div data-fits-from="600">x</div>', encoding="utf-8")
+    asked = [
+        {},
+        {"width": 375, "theme": "dark"},
+        {},
+        {"width": 1920},
+        {"width": 200},
+        {"width": 400.5},
+        {"width": True},
+        {"theme": "blue", "width": 500},
+        {},
+    ]
+    client, _model = make_client(
+        [
+            step(call("browser_open", {"url": "wide.html"}, "b1")),
+            *(step(call("browser_screenshot", args, f"s{n}")) for n, args in enumerate(asked)),
+            step(call("browser_open", {"url": served}, "b2")),
+            step(call("browser_screenshot", {"width": 375}, "s9")),
+            text("done"),
+        ]
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    said = [t["result"] for t in snap["tool_calls"] if t["name"] == "browser_screenshot"]
+    wider = "the page is wider than this window"
+    assert given[:2] == ["light", "dark"]  # (light at the start: not as this computer's own theme)
+    looks = [one.split("; ")[1] for one in said if one.startswith("screenshot saved")]
+    assert looks == [
+        "taken at 1280x720, light theme",
+        "taken at 375x720, dark theme",
+        "taken at 375x720, dark theme",
+        "taken at 1920x720, dark theme",
+        "taken at 1920x720, dark theme",  # (what was refused changed nothing)
+        "taken at 375x720, dark theme",
+    ]
+    assert [wider in one for one in said if one.startswith("screenshot saved")] == [
+        False,
+        True,
+        True,
+        False,
+        False,
+        False,
+    ]
+    refused = [one for one in said if not one.startswith("screenshot saved")]
+    assert refused == [
+        *["error: width must be whole pixels, 320 to 1920"] * 3,
+        'error: theme must be "light" or "dark"',
+    ]
+
+
 def test_an_outside_site_is_refused_and_a_missing_browser_is_said(
     monkeypatch, make_client, wait_run, project_dir
 ):
@@ -549,6 +610,78 @@ async def test_the_real_chrome_marks_what_is_in_view_and_a_mark_clicks_where_its
         )
         await one.click_at(*await one.point(None, None, None, None, 1))
         assert await one._eval("document.title") == "icon"
+    finally:
+        await one.close()
+
+
+@REAL
+@pytest.mark.anyio
+async def test_the_real_chrome_narrows_and_darkens_the_page_in_place_and_clicks_what_is_there(
+    served, tmp_path
+):
+    """The window changes under an open page - no load, what was opened stays open - and holds over
+    the next one; a click, a mark and the wheel go where the picture shows, also on a page wider
+    than the window (as a phone's, `mobile`, Chrome drew it smaller and they went beside it)."""
+    page = tmp_path / "proj" / "narrow.html"
+    page.parent.mkdir()
+    page.write_text(
+        "<!doctype html><meta name='viewport' content='width=device-width'><title>Narrow</title>"
+        "<style>body { margin: 0; background: #fff; height: 3000px }"
+        " @media (prefers-color-scheme: dark) { body { background: #000 } }"
+        " #wide { width: 900px } #far { position: absolute; left: 200px; top: 500px }</style>"
+        "<details id='menu'><summary>Menu</summary>open</details><div id='wide'>wide</div>"
+        "<button id='far' onclick=\"document.title += '!'\">Go</button>",
+        encoding="utf-8",
+    )
+    one = await _real(tmp_path)
+    dark = "matchMedia('(prefers-color-scheme: dark)').matches"
+    stands = f"[innerWidth, visualViewport.scale, {dark}]"
+
+    def pixels(png):  # (its width and height, from its header)
+        return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+    try:
+        await one.open(page.resolve().as_uri())
+        # (light whatever this computer's own theme is)
+        assert await one._eval(stands) == [1280, 1, False] and not await one.wider()
+        await one._eval("document.getElementById('menu').open = true")
+        await one.window(375, "dark")
+        assert await one._eval(stands) == [375, 1, True] and await one.wider()
+        assert await one._eval("document.getElementById('menu').open")
+        data, listed = await one.screenshot(marks=True)
+        assert pixels(data) == (375, 720)
+        number = next(int(m.split(":")[0]) for m in listed.split(" · ") if "'Go'" in m)
+        await one.click_at(*await one.point(None, None, None, None, number))
+        await one.click_at(*await one.point(None, None, 210, 510))
+        # (last: it scrolls the page, and a mark taken before that is refused)
+        await one.click_at(*await one.point("#far", None, None, None))
+        assert await one._eval("document.title") == "Narrow!!!"
+        await one._eval("scrollTo(0, 0)")
+        assert (await one.scroll(300)).startswith("scrolled +300; ")
+        end = time.monotonic() + scaled(5)
+        while await one._eval("scrollY") != 300 and time.monotonic() < end:
+            await asyncio.sleep(0.05)
+        assert await one._eval("scrollY") == 300
+        await one.open(page.resolve().as_uri())
+        assert await one._eval(stands) == [375, 1, True]
+        # (a page whose window stands still and a box in it scrolls: the wheel is turned over it)
+        page.write_text(
+            "<!doctype html><style>body { margin: 0; overflow: hidden }"
+            " #box { height: 100vh; overflow: auto }</style>"
+            "<div id='box'><div style='height: 3000px'></div></div>",
+            encoding="utf-8",
+        )
+        await one.open(page.resolve().as_uri())
+        await one.scroll(300)
+        end = time.monotonic() + scaled(5)
+        scrolled = "document.getElementById('box').scrollTop"
+        while await one._eval(scrolled) != 300 and time.monotonic() < end:
+            await asyncio.sleep(0.05)
+        assert await one._eval(scrolled) == 300
+        await one.open(served)  # (another site: another process of Chrome's)
+        assert await one._eval(stands) == [375, 1, True]
+        await one.window(None, "light")
+        assert await one._eval(stands) == [375, 1, False]
     finally:
         await one.close()
 

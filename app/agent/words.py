@@ -313,6 +313,31 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
     return said
 
 
+# Whoever changes something looks at it, by its kind (the owner, 28 Dec 2026: "a website in full
+# detail, the rest by what it is"). A judgement: nothing checks it. In `TESTS_YOURS` and
+# `OWN_TESTS`; alone to one that writes and has a browser but runs no command (a UI designer).
+# Its tools by name: a native Claude Code shows them only when searched for, and haiku, told just to
+# look, opened no page in 4 chats of 4 (28 Dec 2026).
+LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
+    "A page, for a small change too: open it with browser_open (its url: an address, or a file of "
+    "the project), press what you changed, read browser_console, and take browser_screenshot with "
+    "width 1280 and again with 375, light and, where the page has one, its dark theme. Find what "
+    "you changed in each picture: missing or cut off there, it is not done. "
+)
+LOOK_AT_IT = (
+    "Where what you changed can be seen or used, look at it yourself before you say it is done: "
+    "reading the code is not looking. "
+    + LOOK_AT_PAGE
+    + "A program: use it. A picture, deck or PDF: open it. An API or command: send a real "
+    "request. Say what you could not look at."
+)
+
+
+def looked_at(told: str, tools: Collection[str]) -> str:
+    """`told` for one with these tools: the browser's are named only to who has them."""
+    return told if "browser_screenshot" in tools else told.replace(LOOK_AT_PAGE, "")
+
+
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not
@@ -320,14 +345,17 @@ def true_for(said: str, model: object, tools: Collection[str]) -> str:
 TESTS_YOURS = (
     "Each agent that changes code runs the tests of its own change and reports what ran and the "
     "counts. Code you change yourself gets its test from you in the same answer, unasked: add or "
-    "update one, or say why none fits, unless the user wants none. When the work is together and "
-    "its tests are worth running, run the project's tests yourself - the user's test command where "
+    "update one (for a fault, one you saw fail without the repair), or say why none fits, unless "
+    "the user wants none. When the work is together and its tests are worth running, run the "
+    "project's tests yourself - the user's test command where "
     "one is given, else as the project's own files (README, CI, package.json) run them - and say "
     "plainly what ran, how it ended, what failed and what was not run; where the user said not to "
     'run tests, do not. When the user ties a step to the tests ("if the tests pass, commit / push '
     '/ merge"), run them first on the work as it is in the project and take that step only if '
     "every test command passed after your last change; otherwise fix the work or tell the user. "
-    "Where you cannot run commands yourself, have an agent run them or say they were not run."
+    "Where you cannot run commands yourself, have an agent run them or say they were not run.\n\n"
+    + LOOK_AT_IT
+    + " Before you say the work is done, hold it against each thing asked for."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -335,7 +363,8 @@ OWN_TESTS = (
     "While you work, run only the tests near your change: its part's test command on the test "
     "files of what you changed. Before you report, give their counts (passed / failed) and say "
     "which you did not run; the Orchestrator may run the project's whole test command once the "
-    "work is together. If you changed code, add or update a test for it, or say why none fits."
+    "work is together. If you changed code, add or update a test for it (for a fault, one you saw "
+    "fail without the repair), or say why none fits.\n\n" + LOOK_AT_IT
 )
 # How much of a job gets a sub-agent (a big one's split: `SPLITS`; its task: `spawn_schema`).
 # "You are not that agent": haiku took "Bir ajan ... okuyup liste çıkarsın" for a word to itself
@@ -366,14 +395,23 @@ REVIEW_YOURS = (
     "Security: work on passwords, sign-in, permissions, secrets, payments, files or addresses "
     "that others send, or outside input that reaches a command, a query, a path or a page is not "
     "done when its tests pass. The next step is always spawn_agent with the role Security "
-    "reviewer, small work and your own too. Have any other big change read by a Reviewer. Then "
-    "mend what keeps the work from what was asked or lets someone do harm: a few lines yourself, "
-    "and see that the mended work is in the project. One look is enough; where the mending was a "
-    "big change itself, a second look, at that change alone, is the last. A review always finds "
+    "reviewer, small work and your own too. Have any other big change read by a Reviewer, and one "
+    "that shows on the screen, once it is in the project, used by a Tester as a user would: tell "
+    "it what was asked for, not how it was made. Then mend what keeps the work from what was asked "
+    "or lets someone do harm: a few lines yourself, and see that the mended work is in the "
+    "project. One look is enough; where the mending was a big change itself, a second look, at "
+    "that change alone, is the last. A review always finds "
     "more: tell the user what you leave as it is, and go on. Either reviewer is told not to "
     "change files, and its commands are judged as any agent's: name the branch the work is on in "
     "its task, and what was asked for, not what you think of the work: its look is worth most "
     "when it is its own. " + REVIEW_TESTS_WHERE
+)
+# Told to the Orchestrator that has add_task: a fault met beside the job is not lost (a sub-agent
+# names it in its report and leaves it: `handoff.REPORT_PROMPT`).
+FAULTS_YOURS = (
+    "A fault outside the job, met by you or named in a report, is not lost: mend a small one near "
+    "the work unless the user told you to leave the rest, put each one you leave on the To-do list "
+    "with add_task in the same answer, unasked, and tell the user which you did."
 )
 # To every agent, whatever its tools (`_history_head`). A file the user sends it to is theirs.
 SETTLED_PROMPT = (

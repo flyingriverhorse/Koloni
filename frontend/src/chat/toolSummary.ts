@@ -156,7 +156,7 @@ function browserCall(tool: string, args: Args): string | null {
   if (tool === 'browser_key') return typeof args.key === 'string' ? `pressed ${args.key}` : 'pressed a key'
   if (tool === 'browser_scroll') return scrolled(args)
   if (tool === 'browser_read') return 'read the page'
-  if (tool === 'browser_screenshot') return 'took a screenshot'
+  if (tool === 'browser_screenshot') return photographed(args)
   if (tool === 'browser_console') return 'read the console'
   return null
 }
@@ -166,6 +166,14 @@ function clicked(args: Args): string {
   if (typeof args.selector === 'string') return `clicked ${args.selector}`
   return typeof args.x === 'number' && typeof args.y === 'number' ? `clicked at ${args.x}, ${args.y}` : 'clicked'
 }
+
+// (0.2.4: the window it asked for; one it left as it was is in the step's result)
+const photographed = ({ width, theme }: Args) =>
+  [
+    'took a screenshot',
+    ...(typeof width === 'number' ? [`${width} px wide`] : []),
+    ...(typeof theme === 'string' ? [`${theme} theme`] : []),
+  ].join(', ')
 
 const scrolled = (args: Args) =>
   typeof args.dy === 'number' ? `scrolled ${args.dy > 0 ? 'down' : 'up'} ${Math.abs(args.dy)}` : 'scrolled'
