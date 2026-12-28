@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+from types import SimpleNamespace
 
 import pytest
 
@@ -25,6 +26,19 @@ async def _differs(one: browser.Browser, *pictures: bytes) -> float:
         "return n * 4 / a.length })()",
         wait=True,
     )
+
+
+@pytest.mark.anyio
+async def test_a_slow_viewers_bar_is_not_taken_for_the_drawn_page(monkeypatch):
+    # (a Mac of GitHub's, 28 Dec 2026: the first picture was not yet the drawn page)
+    monkeypatch.setattr(browser, "PDF_PAUSE", 0)
+    looks = [b"empty", b"empty", b"empty", b"bar", b"bar", b"bar", b"page"]
+
+    async def screenshot():
+        return (looks.pop(0) if len(looks) > 1 else looks[0]), ""
+
+    await browser.Browser._pdf_drawn(SimpleNamespace(screenshot=screenshot))
+    assert looks == [b"page"]
 
 
 @REAL
