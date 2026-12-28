@@ -31,7 +31,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 |---|---|
 | **Orchestrator** ✎ ▶ | Talks with you and carries the work, alone or by handing parts on |
 | **Planner** | Breaks a job into steps and says which role does each |
-| **Researcher** | Finds things out in the code and on the web, with its own browser |
+| **Researcher** | Finds things out in the project and on the web, with its own browser, and works out a plan or a design with its options |
 | **Architect** | Designs how something should be built and weighs the options |
 | **Spec writer** ✎ | Makes a request precise: requirements and test scenarios |
 | **Hive keeper** | Turns a goal into To-do tasks, each with what makes it done, in order |
@@ -41,7 +41,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 | Role | What it is for |
 |---|---|
-| **Coder** ✎ ▶ | Writes and changes code |
+| **Coder** ✎ ▶ | Does any piece of work it is handed, start to end: code first, also documents, translations, decks, designs, data, CI and dependencies |
 | **Debugger** ✎ ▶ | Finds why something fails and fixes the cause |
 | **Refactorer** ✎ ▶ | Simplifies code without changing what it does |
 | **UI designer** ✎ | Designs and fixes how a page looks and reads |
@@ -55,7 +55,7 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 | Role | What it is for |
 |---|---|
-| **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails |
+| **Tester** ▶ | Runs tests, or uses the app as the person it is made for, and reports what passes and fails. Also checks accessibility and models |
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
 | **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
@@ -82,7 +82,7 @@ the answer names it.
 | **Data analyst** ✎ ▶ | Reads data, analyses it and shows a chart |
 | **Data engineer** ✎ ▶ | Builds and changes data pipelines |
 | **Data scientist** | Designs the experiment and says what the results show |
-| **ML engineer** ✎ ▶ | Writes training and evaluation code |
+| **ML engineer** ✎ ▶ | Works on machine learning: data, features, training, experiments, evaluation, packaging |
 | **Model evaluator** ▶ | Runs a model's evaluation and compares it with the one before |
 | **MLOps engineer** ✎ ▶ | Looks after the model registry, deployment and monitoring |
 

@@ -51,9 +51,10 @@ def test_they_get_the_tiles_the_users_own_lists_stay_and_back(tmp_path):
     before = _held(db)
     command.upgrade(cfg, M.revision)
     after = _held(db)
-    # A new install has the same.
+    # A new install has the same (and the Coder one more: migration 0262).
     for name in M.TOOLS:
-        assert after[name] == list(BUILTIN_ROLES[name].tools), name
+        now = [one for one in BUILTIN_ROLES[name].tools if (name, one) != ("Coder", "show")]
+        assert after[name] == now, name
     assert after["Coder (built-in)"] == after["Coder"]
     for name in ("Debugger (built-in 2)", "DevOps (built-in)", "Refactorer (built-in)", "Mine"):
         assert after[name] == before[name], name

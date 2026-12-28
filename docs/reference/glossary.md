@@ -206,7 +206,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
-  model. KOLONİ comes with built-in roles such as Planner, Coder, Tester and Reviewer, and you can add your own.
+  model. KOLONİ comes with built-in roles such as Coder, Tester, Reviewer and Researcher, and you can add your own.
   A role you switched off opens in a chat where you name it in a message or in your answer to the Orchestrator's
   question. See [Roles](../agents/roles.md).
 

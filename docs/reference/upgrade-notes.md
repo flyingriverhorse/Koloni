@@ -72,6 +72,7 @@ Take care when sharing your screen.
 | 0259 | Tells the built-in checking roles to look again at what they found, and the Tester to try the app from start to end. Keeps any wording you changed. |
 | 0260 | Gives the built-in Orchestrator, Planner, Coder, Reviewer, Security reviewer and Docs writer new wording: how each tries what it says, and what it hands back. Keeps any wording you changed. |
 | 0261 | Gives the built-in Coder, Debugger and the other roles that write and run commands the web tiles, as an empty web tile now holds on a CLI run Native too. Keeps the tools of a role you changed. |
+| 0262 | Gives the built-in Coder, Tester, Researcher and ML engineer what the narrower roles knew, and the Coder the **Show files** tile. Keeps any wording and tools you changed. |
 
 ### 0.2.3
 

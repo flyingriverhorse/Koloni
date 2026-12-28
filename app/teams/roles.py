@@ -276,13 +276,19 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "plan",
     ),
     "Coder": RoleSpec(
-        "Writes and changes code.",
+        "Does any piece of work you hand it, start to end: code first, also documents, "
+        "translations, decks, designs, data, CI and dependencies.",
         "Make the change asked for, keep it small, and run the relevant checks before you report. "
         "First see whether a fault the task or a finding names is there; where it is not, say so "
-        "instead of changing it. Name the decisions you took.",
+        "instead of changing it. Name the decisions you took. Asked only to tidy code or make it "
+        "faster, run its tests, or the measurement, before you change anything and again after, "
+        "and report both. Say plainly which step deletes or converts data, and how to undo it. In "
+        "a translation or another text, names, placeholders and the project's own terms stay the "
+        "same.",
         (
             *READ,
             *WRITE,
+            "show",
             *DIAGRAM,
             "run_command",
             *WEB,
@@ -307,7 +313,10 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "back later. After each step look at the whole screen. What is wrong, or looks done and "
         "does nothing, is blocking; what they would trip over is a finding too, each with the "
         "steps that show it. "
-        f"Do not change files. {RAN}",
+        f"Do not change files. {RAN} "
+        "Asked about accessibility, hold the site to WCAG 2.2 AA, find the line in the code "
+        "afterwards and name the criterion each finding fails. Asked about a model, put its "
+        "numbers beside the previous model's and look for test data leaking into training.",
         (
             *READ,
             "run_command",
@@ -334,9 +343,11 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "check",
     ),
     "Researcher": RoleSpec(
-        "Finds things out in the codebase and on the web, with a browser of its own.",
+        "Finds things out in the project and on the web, and works out a plan or a design with "
+        "its options.",
         "Answer the question from what the files and web pages actually say, and name the files "
-        "and the web addresses you relied on.",
+        "and the web addresses you relied on. Where there is a choice, lay out the options with "
+        "what each costs and risks, and say which you would take.",
         (*READ, *WEB, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "plan",
     ),
@@ -450,8 +461,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Looks after CI, Docker, build and deployment scripts.",
         "Read the pipeline and the scripts as they are before you change them. Keep each "
         "change small and run it where you can; never put a secret in a file, and say what "
-        "you could not run here. You may have a Security reviewer or Dependency keeper look "
-        "with spawn_agent.",
+        "you could not run here. You may have a Security reviewer look with spawn_agent.",
         (
             *READ,
             *WRITE,
@@ -590,10 +600,11 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "data",
     ),
     "ML engineer": RoleSpec(  # (the Coder's tools)
-        "Writes training and evaluation code, feature extraction and model packaging.",
+        "Works on machine learning: data, features, training, experiments, evaluation, packaging.",
         "Make the change asked for and keep it small. Fix the random seeds you can, run the "
         "training or evaluation on a small sample before you report, and say what you could "
-        "not run here.",
+        "not run here. Compare with a simple baseline, look for test data leaking into training, "
+        "put the numbers beside the previous model's and say what the results cannot show.",
         (
             *READ,
             *WRITE,
@@ -630,8 +641,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "(MLflow, say).",
         "Read the tracking, registry and deployment setup as it is before you change it. Keep "
         "each change small and run it where you can; never put a secret in a file, and say what "
-        "you could not run here. You may have a Security reviewer or Dependency keeper look with "
-        "spawn_agent.",
+        "you could not run here. You may have a Security reviewer look with spawn_agent.",
         (
             *READ,
             *WRITE,

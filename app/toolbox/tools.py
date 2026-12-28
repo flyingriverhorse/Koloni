@@ -943,7 +943,8 @@ SHOW_SCHEMA = _fn(
     "a drawing (.svg), a note (.md), a picture (.png, .jpg, .gif, .webp) or a document (.pdf; a "
     ".docx, .xlsx or .pptx is listed among your outputs, not drawn) - say one a command made. A "
     "page, a drawing or a note you write with write_file or edit_file is shown without this. The "
-    "page's script runs there, cut off from everything else.",
+    "page's script runs there, cut off from everything else: it loads the files beside it and "
+    "nothing from the network. Make a design or a slide deck one self-contained file.",
     {
         "path": _PATH,
         "note": {

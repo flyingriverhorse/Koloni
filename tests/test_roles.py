@@ -90,6 +90,7 @@ def test_built_in_roles_match_the_design():
     assert tools["Coder"] == READ + [
         "write_file",
         "edit_file",
+        "show",
         *DIAGRAM,
         "run_command",
         *web,
@@ -179,9 +180,9 @@ def test_built_in_roles_match_the_design():
     ]
 
     # K-takim-duzen: each takes an existing role's tools as they are - slice 51's browser aside,
-    # which only the six roles that try a page hold, and K-drawio's diagrams, the five's
+    # which only the six roles that try a page hold, and K-drawio's diagrams, the five's; the Coder's show
     def without_browser(name):
-        return [tool for tool in tools[name] if tool not in (*BROWSER, *COMPUTER, *DIAGRAM)]
+        return [tool for tool in tools[name] if tool not in (*BROWSER, *COMPUTER, *DIAGRAM, "show")]
 
     assert tools["Data engineer"] == tools["ML engineer"] == without_browser("Coder")
     assert tools["Data scientist"] == without_browser("Researcher")

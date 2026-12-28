@@ -335,16 +335,16 @@ test('a ready skill that cannot be read says why and adds nothing; without its r
   a.onPreviewSkill.mockRejectedValueOnce(new Error('GitHub could not be reached'))
   const onPatchRole = vi.fn()
   section([], a, { onPatchRole })
-  const add = () => screen.getByRole('button', { name: 'Add Systematic debugging' })
+  const add = () => screen.getByRole('button', { name: 'Add Verification before completion' })
   await userEvent.click(add())
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Systematic debugging was not added: GitHub could not be reached',
+    'Verification before completion was not added: GitHub could not be reached',
   )
   await userEvent.click(add())
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
   expect(a.onAddSkill).not.toHaveBeenCalled()
   expect(add()).toHaveFocus()
-  // (this KOLONİ has no Debugger)
+  // (this KOLONİ has no Tester)
   await userEvent.click(add())
   await userEvent.click(await screen.findByRole('button', { name: 'Add skill' }))
   expect(a.onAddSkill).toHaveBeenCalled()

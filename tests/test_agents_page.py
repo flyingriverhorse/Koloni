@@ -29,7 +29,8 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
     listed = spawn_tool(default)["description"]
-    assert "- Coder — Writes and changes code. (fast to balanced)" in listed
+    assert "- Coder — Does any piece of work you hand it, start to end: " in listed
+    assert "data, CI and dependencies. (fast to balanced)" in listed
     assert (
         "- Tester — Runs the tests, or uses the app as a user would, and reports what passes and "
         "what fails. (changes no files) (always fast)" in listed

@@ -42,9 +42,9 @@ def test_the_checking_roles_get_the_new_words_the_users_own_stay_and_back(tmp_pa
     assert {name: after[name] for name in M.WORDS} == {
         name: words[0][1] for name, words in M.WORDS.items()
     }
-    # A new install says the same (the two reviewers' went on: migration 0260).
+    # A new install says the same (the two reviewers' went on: migration 0260; the Tester's: 0262).
     for name in M.WORDS.keys() - {"Reviewer", "Security reviewer"}:
-        assert after[name] == BUILTIN_ROLES[name].instructions
+        assert BUILTIN_ROLES[name].instructions.startswith(after[name])
     assert after["Tester (built-in)"] == f"{short} {M.AGAIN}"
     assert (after["Reviewer (built-in)"], after["Mine"]) == (MINE, short)
     command.downgrade(cfg, M.down_revision)
