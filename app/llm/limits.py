@@ -856,16 +856,13 @@ def at_limit(reading: dict, model: str | None = None) -> bool:
 
 def plan_holds(reading: dict, model: str | None = None) -> bool:
     """Whether a reading holds work back now: its limit reached (`at_limit`) and no credits to run
-    on - Codex's `has_credits` (its balance not 0) or `unlimited` say so: the work the user types
-    runs on them too (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits:
-    theirs hold.
+    on - Codex's `has_credits` or `unlimited` say so: the work the user types runs on them too
+    (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits: theirs hold.
     shortcut: Codex's credits are as old as its last reading (a run's own word, Read now): credits
     gone since start the work once, which fails in sight; age them once a Codex run with its credits
-    gone is measured. That it may say `has_credits` with a balance of 0 is not measured either."""
+    gone is measured."""
     credits = reading.get("credits") or {}
-    none_left = re.fullmatch(r"0*(\.0*)?", credits.get("balance") or "not said")
-    has = credits.get("has_credits") is True and not none_left
-    on_credits = has or credits.get("unlimited") is True
+    on_credits = credits.get("has_credits") is True or credits.get("unlimited") is True
     return at_limit(reading, model) and not on_credits
 
 
@@ -1462,12 +1459,10 @@ def has_room(
     unless `never_ran_is_room`, the opener's yes to a sub-agent: what has neither run out nor gone
     over a limit may be used (`Limits.with_room`'s advice names only one known to have room).
     `model`: the one it would run, where that is known (`at_limit`)."""
-    credits = reading.get("credits") or {}
-    if (
-        plan_holds(reading, model)
-        or reading.get("used_up")
-        or (credits.get("has_credits") is False and credits.get("unlimited") is not True)
-    ):
+    # (An API's credit is all it runs on; a CLI's is beside its plan, which `plan_holds` judges.)
+    credit_out = (reading.get("credits") or {}).get("has_credits") is False
+    credit_out = credit_out and not provider.kind.endswith("_cli")
+    if plan_holds(reading, model) or reading.get("used_up") or credit_out:
         return None
     used = ", ".join(
         f"{w['used_percent']:g}% of its "

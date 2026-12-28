@@ -16,8 +16,8 @@ from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run
-from app.llm.limits import ACCOUNT_LIMITS, another_account
-from app.llm.providers import list_providers, mode_of, window_said
+from app.llm.limits import ACCOUNT_LIMITS
+from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import conversation_out, run_out
 from app.teams.roles import ALL_TOOLS, find_role, shown_name, title_of, tools_off
 from app.teams.team import Would, quoted, would_run
@@ -198,7 +198,7 @@ class PlanningMixin:
             _said, failure, _resets, refused = self._failed.get(ctx.agent_id, (None,) * 4)
             if failure in ACCOUNT_LIMITS and ctx.provider_id:
                 spent.add(ctx.provider_id)
-            moves = status == "failed" and (refused or ctx.provider_id in spent)
+            moves = status == "failed" and (refused or failure in ACCOUNT_LIMITS)
             if not moves or (went := self._plans_on_next(ctx, t, tried, spent)) is None:
                 return ctx, status, error
             ctx = went
@@ -207,26 +207,16 @@ class PlanningMixin:
         self: "AgentRunner", ctx: Ctx, t: "_LeadTurn", tried: set[tuple], spent: set[str]
     ) -> Ctx | None:
         """The Orchestrator of a plan turn on the model that plans now that the refused one is off
-        (`_refused`) or its provider is at its limit (`spent`): the next strongest - none of theirs,
-        nor of another account of their CLI (`another_account`) -, else the chat's own, the user's
-        pick. None where that was `tried` too."""
+        (`_refused`) or its provider is at its limit (`spent`): the next strongest, else the next of
+        the role's list, else the chat's own, the user's pick (`would_run`). None where that was
+        `tried` too."""
         with self._factory() as session:
             role, chat = (
                 find_role(session, ctx.role, ctx.cid),
                 session.get_one(Conversation, ctx.cid),
             )
-            would = would_run(session, role, chat, tools=t.lead_tools)
-            providers = {one.id: one for one in list_providers(session)}
-            left_to = [
-                entry
-                for entry in would.pick_from
-                if entry.provider_id not in spent
-                and not any(
-                    another_account(providers[one], providers[entry.provider_id], "rate_limited")
-                    for one in spent & providers.keys()
-                )
-            ]
-            wanted, moved = self._lead_model(session, t, replace(would, pick_from=left_to))
+            would = would_run(session, role, chat, tools=t.lead_tools, spent=spent)
+            wanted, moved = self._lead_model(session, t, would)
             had, paid = session.get_one(Agent, ctx.agent_id).chosen_why, None
             if role and t.strongest:  # (the chat's own model is the user's pick)
                 left = session.get(Provider, ctx.provider_id)

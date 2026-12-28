@@ -150,7 +150,8 @@ real account yet, and KOLONİ takes the plan reading of two Copilot providers fo
 is held back too.
 
 **Accounts are not used to get past a limit.** When one account reaches its plan's limit, KOLONİ never moves its work to
-another account of the same CLI. It may move to another kind of provider.
+another account of the same CLI. It may move to another kind of provider. New sub-agents may open on the account you put
+the chat on: that one is your own choice.
 
 ### Your own Claude Code setup
 

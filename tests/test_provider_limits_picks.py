@@ -30,6 +30,7 @@ def reading(
     read=timedelta(0),
     windows=None,
     credits=None,
+    reached=False,
 ):
     """What a plan last said `read` ago, kept as `Limits._keep` keeps it: its session 67%
     used, its week `used` (or `windows`, as (name, minutes, used))."""
@@ -50,7 +51,13 @@ def reading(
             LimitReading(
                 account=json.dumps(account(provider)),
                 read_at=datetime.now(UTC) - read,
-                reading={"source": None, "plan": None, "windows": windows, "credits": credits},
+                reading={
+                    "source": None,
+                    "plan": None,
+                    "windows": windows,
+                    "credits": credits,
+                    "reached": reached,
+                },
             )
         )
         session.commit()

@@ -514,6 +514,7 @@ MAX_DIALOG = 200
 SHOTS_KEPT = 7 * 24 * 3600
 _WHERE_JS = _tag("where") + "[location.href, document.title]"  # (in one: of the same page)
 _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
+_KIND_JS = _tag("kind") + "document.contentType"
 _MOVED_JS = _tag("scrolly") + (  # (moved from %s, held a frame: on Linux it may land frames late)
     "(f => new Promise(r => { let n = 0, l = f; const k = () => scrollY != f && scrollY == l ? "
     "r(String(scrollY)) : n++ < 60 && (l = scrollY, requestAnimationFrame(k)); k(); setTimeout(() "
@@ -1066,7 +1067,7 @@ class Browser:
             await asyncio.wait_for(self._loaded.wait(), LOAD_WAIT)
         where = await self.where()
         with contextlib.suppress(TimeoutError, BrowserError):
-            if await self._eval("document.contentType") == "application/pdf":
+            if await self._eval(_KIND_JS) == "application/pdf":
                 await asyncio.wait_for(self._pdf_drawn(), PDF_WAIT)
         return where
 
