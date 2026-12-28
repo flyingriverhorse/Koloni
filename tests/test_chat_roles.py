@@ -75,18 +75,11 @@ async def test_scoped_lookup_proposal_and_keep(app, lead):
         assert role.chat_id == "here" and role not in list_roles(session, "away")
         assert named_role(session, "Checker", "away") is None
         assert find_role(session, "Checker") is None
-        assert not chat_roles.ready(session, "here")
+        # (one no agent worked in may be proposed: its maker did the first round itself)
+        assert chat_roles.ready(session, "here") == [role]
         with pytest.raises(HTTPException) as exc:
             await keep_role(role.id, asked_on(app), session)
         assert exc.value.status_code == 409
-        agent = Agent(run_id="turn", role_name="Checker", tools=role.tools, depth=1)
-        session.add(agent)
-        session.flush()
-        assert not chat_roles.ready(session, "here")
-        agent.status = "completed"
-        session.flush()
-        session.commit()
-        assert chat_roles.ready(session, "here") == [role]
         assert "suggest_role" in names(runner._offered(lead, lead.tools))
         child = replace(lead, role=role.name, depth=1, tools=("read_file",))
         assert "suggest_role" not in names(runner._offered(child, child.tools))

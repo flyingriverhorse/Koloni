@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
-from app.db.models import Agent, Message, ProjectKnowledge, Provider, Role, Run
+from app.db.models import Message, ProjectKnowledge, Provider, Role
 from app.memory import knowledge, knows
 from app.teams.roles import (
     EXPERT_TILES,
@@ -55,21 +55,11 @@ def give(session: Session, ctx: Ctx, role: Role, args: dict, expert: dict | None
 
 
 def ready(session: Session, cid: str) -> list[Role]:
-    finished = (
-        select(Agent.id)
-        .join(Run, Run.id == Agent.run_id)
-        .where(
-            Run.conversation_id == cid,
-            Agent.role_name == Role.name,
-            Agent.created_at >= Role.created_at,
-            Agent.status == "completed",
-        )
-        .exists()
-    )
+    """The roles made in this chat and not proposed yet: also one no agent worked in, made from
+    what its maker learned doing the work itself. Whether it is worth keeping is its maker's to
+    judge, and the user's to press."""
     return list(
-        session.scalars(
-            select(Role).where(Role.chat_id == cid, Role.proposal_id.is_(None), finished)
-        )
+        session.scalars(select(Role).where(Role.chat_id == cid, Role.proposal_id.is_(None)))
     )
 
 
@@ -128,8 +118,5 @@ def suggest(session: Session, ctx: Ctx, args: dict) -> Message:
         raise ToolError("say why in one sentence")
     role = find_role(session, name, ctx.cid) if isinstance(name, str) else None
     if role is None or role not in ready(session, ctx.cid):
-        raise ToolError(
-            "choose a role made in this chat whose agent finished its work and that was not "
-            "proposed yet"
-        )
+        raise ToolError("choose a role made in this chat that was not proposed yet")
     return row(session, ctx, role, " ".join(why.split()))

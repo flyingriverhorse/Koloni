@@ -401,13 +401,14 @@ BRIEF_PROMPT = (
     "look of their own."
 )
 # After its role's words, to an Orchestrator that may make a role and propose it. Asked for
-# "somebody to check our meal plan every month from now on", haiku did it itself, promised to go on
-# and made no role: 3 chats of 3, 28 Dec 2026. "Keep this role" is the button in `KoloniLine.tsx`.
+# "somebody to check our meal plan every month from now on", haiku does the first round itself and
+# used to promise the next ones (28 Dec 2026). So the role comes after it, and its card asks
+# ("Keep this role", `KoloniLine.tsx`).
 ROLE_TO_KEEP = (
     'Where the user wants somebody for work that comes back ("every month", not a one-time job) '
-    "and no role fits, make one with create_role, let an agent in it do the first round, then "
-    "propose it with suggest_role and say that Keep this role keeps it: a promise of your own ends "
-    "with this chat."
+    "and no role fits: after the first round make one with create_role, what the round taught you "
+    "in its words, and propose it with suggest_role in the same answer. Its card asks them, so you "
+    "need not. Promise no later round: nothing here runs by itself."
 )
 # Where a Reviewer the Orchestrator opens runs its commands (`_copy_owner`: the project itself) -
 # said to it and its opener.
