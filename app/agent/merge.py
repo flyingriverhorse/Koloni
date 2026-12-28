@@ -652,6 +652,7 @@ def _kept_branch(session, agent_id: str, held: Path) -> dict | None:
         "snapshot": snapshot if isinstance(snapshot, str) else None,
         "shown": record.get("shown"),  # (the commit its card shows: `_keep_copy`, a restart's)
         "brought": tuple(one for one in record.get("brought") or () if isinstance(one, str)),
+        "brought_sha": record.get("brought_sha"),
     }
 
 

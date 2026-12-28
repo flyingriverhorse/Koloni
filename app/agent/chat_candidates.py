@@ -37,6 +37,7 @@ from app import git
 from app.agent.ctx import TERMINAL
 from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Run, project_of
 from app.db.settings_models import app_settings
+from app.shapes.serialize import merge_out
 from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
 from app.teams.roles import ALL_TOOLS, LEAD, WRITE, can_change_things, tools_off
@@ -583,6 +584,7 @@ def _on_card(runner: "AgentRunner", wish: Wish, agent: str, line: str) -> None:
         if merge is not None:
             merge.taken = {**(merge.taken or {}), "measured": line, "tried": tried}
             session.commit()
+            runner.bus.emit(wish.cid, merge.run_id, "merge.updated", merge_out(merge))
 
 
 def _order(runner: "AgentRunner", wish: Wish, run_id: str) -> str:
