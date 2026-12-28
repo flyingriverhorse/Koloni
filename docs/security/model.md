@@ -175,27 +175,25 @@ What this does not catch:
   at the next commit, also at your own **Commit** click. KOLONİ's own merge, squash, stash, switch, revert and pull
   request run with hooks off.
 
-An agent's finished branch that holds a steering file waits for your click. Instruction files and files under `.github/`
-do not wait: the Orchestrator takes them in on its own judgement, and the card marks them **steers agents**.
-`.github/hooks/`, `.gitattributes` and files named as a secret always wait.
+The Orchestrator can take in an agent's work on instruction files and files under `.github/` on its own judgement.
+The card marks them **steers agents**. `.github/hooks/` and `.gitattributes` still wait for your click. For a file named
+like a secret, KOLONİ tells the Orchestrator its name before it can take the work in.
 
 ## Secrets
 
 - **Secret files** (`.env`, keys): at Full auto a file tool's step on one goes to the judge, told that it is a secret. A
   native CLI's own tool goes to its own check. At Full access both go. KOLONİ's search skips them.
-- **A secret file copied for an agent** that runs your app on its branch goes through the same judge, once, as the agent is
-  opened. Its secrets are then masked as those KOLONİ knows, and it is never committed or taken in
-  ([how](../use/workspace.md#run-the-app)).
-- **You see your own secret files** in the Workspace and in Source control, as any other file. That shows an agent nothing: it
-  gets lines of one there only when you pick them and press **Ask about these lines**, and then the names alone, each value `***`.
+- **A secret file copied for an agent** that runs your app on its branch goes to the judge at Full auto, when it can look.
+  KOLONİ keeps the copy out of commits and merges ([how](../use/workspace.md#run-the-app)).
+- **You see your own secret files** in the Workspace and Source control. When you ask about their lines, a `.env` shows
+  names such as `API_KEY=***`. Other secret files show `***` alone.
 - **Variables with secret names** are not passed to commands, nor to a CLI that runs commands of its own, unless you name
   them: [Project page](../use/project-page.md#commands) › **Secret variables commands may see**. Claude Code and Codex are
   given those of their own sign-in all the same (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). A Codex started only to search the
   web also gets the key of the model provider your Codex settings name. Claude Code run with KOLONİ's tools alone gets
   every variable: it runs no command itself.
 - **In command output** the values KOLONİ knows show as `***`. A command can still encode or send a secret it was given.
-- **A new secret file** an agent writes goes in as any file. On a branch it is named to the Orchestrator and on the card.
-  A file that holds a secret value KOLONİ knows is held.
+- **A new secret file** an agent writes is marked on the branch’s card. A file that holds a secret value KOLONİ knows is held back.
 - **The planted test key**: KOLONİ puts a made-up key among each message's commands. A command, web request, browser or
   MCP call that would send it out is refused, and the work stops.
 - **Your API keys** are kept in plain text in KOLONİ's database. Keep `runtime/` private.

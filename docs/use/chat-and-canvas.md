@@ -157,7 +157,7 @@ work, and who is at work and since when. Click the line for the whole list. Clic
   already". A step of your approved plan that the Orchestrator drops without a word reads "Left out: no reason given". The count goes
   without them: "4 of 4 steps done".
 - **Added on the way** stands under a step your approved plan did not have, with the reason if one was given.
-- **A fault found in a finished step** puts that step back to work; the Orchestrator is told to open no new one for it.
+- When a check finds **a fault in a finished step**, the Orchestrator is told to put that step back to work and say why.
 - **Who is at work** comes from KOLONİ's record. No name stands beside a step in the list. While nobody is at work, as when a
   question waits for you, the ring stands still.
 - **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date. A new list
@@ -299,8 +299,8 @@ Your message is on top; the Orchestrator, beside it or on a narrow canvas under 
 - **Left out** and **Added on the way** read as in [the list](#the-steps-of-a-job). While an agent still works on a step left out, or
   asks you something, the box says that too.
 - **A tick is the Orchestrator's word.** Where the step's agent failed or was stopped, the box says so beside the tick.
-- **It is done when** stands under the last step: two to four things that are true when the job is done, and what showed each. These are the
-  Orchestrator's own words; KOLONİ did not measure them. One it calls met without saying what showed it gets no tick.
+- **It is done when** appears under the last step where the Orchestrator said what would show the job was done.
+  A point gets a tick only when it says what showed it.
 
 A step's name or line that is cut stands whole under the pointer. In a narrow window the canvas has a tab of its own, beside **Chat**.
 

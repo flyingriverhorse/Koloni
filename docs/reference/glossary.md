@@ -206,8 +206,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
-  model. KOLONİ comes with built-in roles such as Planner, Coder, Tester and Reviewer, and you can add your own. Each
-  has an on / off switch: an off role opens only when your message names it. See [Roles](../agents/roles.md).
+  model. KOLONİ comes with built-in roles such as Planner, Coder, Tester and Reviewer, and you can add your own.
+  A role you switched off opens in a chat where you name it in a message or in your answer to the Orchestrator's
+  question. See [Roles](../agents/roles.md).
 
 **Scout**
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is

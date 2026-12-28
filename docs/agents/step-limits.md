@@ -71,7 +71,8 @@ Each sub-agent has a clock.
   stops it: "stopped: nothing of its work moved for 30 minutes".
 
 A changed file, a command that now passes, a new agent or a call that brings something new counts as a move. The clock
-does not run out while a command runs, its model writes, a card waits for you, or an agent it opened works.
+does not run out while a command runs, the model writes, the agent waits for an answer or an agent it opened works.
+A secret card alone does not stop it.
 
 !!! warning "A CLI run Native has no such clock"
     KOLONİ does not see a long think of its own. Its tokens, the hours in Settings and **Stop** hold it.

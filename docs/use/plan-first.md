@@ -75,9 +75,8 @@ Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4
 runs as it does for any message:
 
 - KOLONİ keeps what you approved as [a document in your project](#the-document).
-- **Its steps are your list from the first moment.** KOLONİ puts them over the message box itself, in your plan's words:
-  without those you left out, with the lines you added. The Orchestrator marks each as it goes
-  ([The steps of a job](chat-and-canvas.md#the-steps-of-a-job)). The canvas draws them as [a map](#on-the-canvas).
+- **With 2 to 30 steps left in one numbered list**, KOLONİ puts them over the message box as soon as you approve.
+  It includes your added lines. Otherwise the Orchestrator [lists the work itself](chat-and-canvas.md#the-steps-of-a-job).
 - **No approved step gets lost while that work goes on**, in its answer and in those its agents' reports start. One the Orchestrator
   drops stays in the list, struck through: "Left out: the file says it already", or "Left out: no reason given". One your plan did
   not have says "Added on the way". If you press **Stop** and write "go on", the Orchestrator starts a new list; the old one stays in
@@ -117,8 +116,9 @@ change. If it cannot be written, because `.koloni` is a link, say, the chat says
 A small **Plan** node beside your message says how the plan stands: "being written", "proposed", "approved" or "rejected". Click it to
 read the plan in the Inspector.
 
-Once you approve, its steps are drawn as [a map](chat-and-canvas.md#the-map-of-the-steps): what waits for what, who is at work on
-which step, what was left out or added, and at the bottom how it is known that all of it is done. A step that a review sent back has a line to it:
+Once you approve, the [map](chat-and-canvas.md#the-map-of-the-steps) shows what waits for what, who works on each step
+and what was left out or added. Where the Orchestrator said what would show the job was done, that stands under the last step.
+A step that a review sent back has a line to it:
 
 ![The same plan later: one step left out, one added, and a line from the Reviewer's step back to the one that mends its two findings](../images/canvas-steps-back.png)
 

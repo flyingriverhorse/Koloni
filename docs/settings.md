@@ -217,9 +217,8 @@ its [Limits](models/limits.md) tab.
   has its own limit on agents too.
 - A background agent is one that works on after the Orchestrator's answer, such as work you
   [leave running](automation/overnight.md).
-- **Stuck after** does not run out while a card waits for you, or a command or model step is under way. It does not hold
-  an agent on a CLI: for that one, the hours are the only clock.
-- The hours do not run out while a card of the agent waits for you.
+- **Stuck after** does not run out while a command or model step is under way. For a CLI run Native, the hours are the only clock.
+- Both clocks stop while the agent waits for you. A card asking for a secret does not stop either clock while the agent works on.
 - An agent below an answer still at work is only told, after 10 minutes, and so is its opener
   ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)).
 - No agent has a limit on steps ([What stops an agent](agents/step-limits.md)).

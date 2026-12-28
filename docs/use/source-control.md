@@ -84,7 +84,7 @@ command, may have changed it since. The rest are under "Not by an agent, as far 
 
 - the arrows: the file before and the next one;
 - **Explain it**: writes a question about the change into the chat's message box;
-- **Open file**: the whole file, in the [Workspace](workspace.md#the-workspace);
+- **Open file** opens its tab in the [Workspace](workspace.md#a-file). Press **File** there to read the whole file.
 - **Throw away**: [see below](#take-back).
 
 ??? note "More on the lists and the lines"

@@ -28,11 +28,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2 and 0.2.3. What a later version took back is
-left out.
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2, 0.2.3 and 0.2.4. What a later version
+took back is left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.4](#024) | Decide any file changes still waiting for you before you update. The Workspace and Source control now show your secret files. |
 | [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. A slash command of your own named `/grill` or `/explain`: rename it. A `pre-push` hook of your own: look at it. A **Context window** you set on a role is its model's now. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
@@ -43,6 +44,31 @@ left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.4
+
+**Before you update, approve any file changes you still want.** At the next start KOLONİ checks each waiting change
+against the file on disk and closes its card, even for a finished answer. It writes nothing more.
+
+**Your secret files are visible to you now.** The Workspace and Source control show their names and contents.
+Take care when sharing your screen.
+
+**Tools you switched off stay off.** The switches now cover more tools and also limit what a CLI run Native can do
+([the switches](../tools/built-in.md#the-switches)).
+
+??? note "For scripts that use the API"
+
+    **File changes**: `POST /api/file-changes/{change_id}/approve` and `POST /api/file-changes/{change_id}/reject`
+    are gone. **Revert** remains.
+
+#### Migrations { #024-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0255 | Keeps which step each agent works on. Earlier agents have no step on record. |
+| 0256 | Keeps which round of candidates each agent belonged to. Earlier rounds are left as they were. |
+| 0257 | Tells the built-in Tester to try the app as you would. Keeps any wording you changed and leaves a Tester without its browser alone. |
+| 0258 | Adds roles for one chat. Your existing roles stay available in every chat. |
 
 ### 0.2.3
 

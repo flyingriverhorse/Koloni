@@ -67,15 +67,15 @@ be given a port.
 A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
 as it opens the agent:
 
-- **A file named like a secret, or one that shows a key**, goes only where you allowed it. The Orchestrator asks you in the
-  chat, unless you have said so already: "you may use my .env to run it". At Full auto the judge reads your words, as it does
-  when an agent wants to read such a file. In a Full access chat, and where no judge can look, it goes unasked.
+- **A file named like a secret, or one that shows a key** goes to Full auto's judge when it can look. It checks whether
+  you allowed the copy in the chat, as in "you may use my .env to run it". At Full access or where no judge can look,
+  the file goes unasked.
 - **Any other file git ignores** goes without a question.
 - **It is a copy.** What the agent changes in it stays out of your own file. The copy goes when
   the worktree does. KOLONİ never commits it or takes it in. If the branch still includes it,
   the card shows its name and blocks the merge. To open a pull request or keep the branch after
   merging, the agent must remove it from every commit.
-- **Its secrets read `***`** to agents that work with KOLONİ's tools, in the chat and in every record. The app the agent starts
+- **Secrets KOLONİ knows** show as `***` to agents using its tools, in the chat and in the record. The app the agent starts
   reads the real values. A CLI run **Native** reads the file with its own tools, so its text goes to that CLI's model provider.
 - **What cannot go** is said to the Orchestrator with the reason, and the agent opens without it. Only plain files of your project
   go: no links, at most 20 files of 1 MB each.
@@ -450,8 +450,8 @@ waits for you in this chat. Each file you open gets a tab of its own beside it.
 
 **The list** at the left:
 
-- **Find a file** looks through the names of all files of the project, not through their text. It cannot search a branch you
-  look at.
+- **Find a file** searches the project's file names, up to 200 matches or three seconds. If there may be more, type more
+  of the name. It cannot search a branch you are looking at.
 - **All files** shows the project's folders. A changed file is marked "changed", "new" or "deleted".
   Above the folders are **Previews**, the servers agents started, and **Working copies**, what each agent's own
   folder holds.

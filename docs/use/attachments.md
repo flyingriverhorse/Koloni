@@ -2,6 +2,7 @@
 
 Give agents a file with your message: press the attach button and choose **Files from this computer…**, **A screenshot
 from the clipboard** (Ctrl+V) or **A file of the project…**. You can also drop files on the message box.
+To attach a `.env` or a key file, choose **Files from this computer…**. **A file of the project…** leaves those files out.
 
 ## Limits
 

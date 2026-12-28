@@ -52,10 +52,13 @@ KOLONİ comes with 31 roles, grouped here by what they do. As they come, those m
 
 | Role | What it is for |
 |---|---|
-| **Tester** ▶ | Runs the tests, or uses the app as you would, and reports what passes and fails |
+| **Tester** ▶ | Runs tests or tries the app and reports what passes and fails |
 | **Reviewer** ▶ | Reviews changes and reports problems |
 | **Security reviewer** ▶ | Reviews code for security problems. The Orchestrator is told to open it unasked for work on passwords, sign-in, permissions, secrets, payments or input from outside; a small model may leave it out, so ask for it where it matters |
 | **Accessibility reviewer** | Reviews a site against WCAG 2.2 AA |
+
+After a big change you can see, the Orchestrator is told to have a Tester try it as you would. It asks for a second
+review only where the fix itself was a big change.
 
 **Write**
 
