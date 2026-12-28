@@ -1277,8 +1277,6 @@ class FindingOut(BaseModel):
 class AgentSkills(BaseModel):
     given: list[str]
     left_out: dict[str, str]
-    # Those given whole in its instructions (it could not call use_skill), not to read.
-    in_brief: list[str] = []
 
 
 class AgentOut(Out):
@@ -1372,7 +1370,7 @@ class AgentOut(Out):
     handed_from: list[str] | None = None
     # A sub-agent whose role writes finished with no file changed (None: not judged so).
     changed_nothing: bool | None = None
-    # The role's skills it started with, and those left out with why.
+    # The skills it started with, and those left out with why.
     skills: AgentSkills | None = None
 
 
@@ -1670,7 +1668,7 @@ class SkillNeeds(BaseModel):
     groups: list[str]
     mcp: list[str]
     unknown: list[str]
-    # Each group's tools: a role holding one of them has the group.
+    # Each group's tools: an agent holding one of them has the group.
     tools: dict[str, list[str]]
 
 
@@ -1681,13 +1679,13 @@ class SkillOut(SkillFound):
     # The stored copy, which no agent writes.
     folder: str
     scripts_run_unasked: bool
-    # Off on the Tools page, it is given to no role.
+    # Off on the Tools page, no agent sees it.
     enabled: bool
 
     @computed_field
     @property
     def needs(self) -> SkillNeeds:
-        """What its `allowed-tools` asks of a role (`app.extensions.skills.needs`)."""
+        """What its `allowed-tools` asks of an agent (`app.extensions.skills.needs`)."""
         found = skill_needs(self.text)
         return SkillNeeds.model_validate(
             {**found, "tools": {group: list(SKILL_GROUPS[group]) for group in found["groups"]}}
@@ -1733,7 +1731,7 @@ class SkillIn(BaseModel):
     scripts_run_unasked: bool = True
     # The preview's sum: when sent, what is added must still be what was shown.
     sha256: str | None = Field(default=None, max_length=64)
-    # The user's yes to replacing the skill of its name: the roles that have it keep it.
+    # The user's yes to replacing the skill of its name.
     replace: bool = False
 
 
@@ -2142,8 +2140,6 @@ class RoleOut(Out):
     max_effort: Effort | None
     # The MCP servers (their names) whose tools an agent of this role may use.
     mcp: list[str]
-    # The skills (their names) its agents are given.
-    skills: list[str]
     # Also offered to a Claude Code or Copilot Lead as one of its own sub-agents.
     inside_cli: bool
     # The knowledge it uses ("full": an expert in it), with each one's topic and project.
@@ -2216,8 +2212,6 @@ class RolePatch(BaseModel):
     max_effort: Effort | None = None
     # The names of the MCP servers the role may use; left out: kept.
     mcp: list[str] | None = Field(default=None, max_length=200)
-    # The names of the skills its agents are given; left out: kept.
-    skills: list[str] | None = Field(default=None, max_length=200)
     # Left out: kept.
     inside_cli: bool | None = None
 
@@ -3447,12 +3441,9 @@ class RecordRow(BaseModel):
 
 
 class SkillRecordRow(RecordRow):
-    """A row of the agents given one skill (`app.teams.record.rows` by_skill), and how many of them
-    read it whole, and how many were given it whole in their brief; the rest only had it."""
+    """A row of the agents that read one skill (`app.teams.record.rows` by_skill)."""
 
     skill: str
-    used: int
-    in_brief: int
 
 
 class RecordOut(BaseModel):

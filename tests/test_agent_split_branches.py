@@ -13,8 +13,6 @@ from tests.test_judge_scenarios import judged, judging  # noqa: F401
 from tests.test_knowledge_page import expert
 from tests.test_mcp_scenarios import LONG, calls, events, give, server
 from tests.test_native_agent import native_app  # noqa: F401
-from tests.test_skill_scenarios import SKILL_MD
-from tests.test_skills import folder_of
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
 
@@ -56,23 +54,6 @@ def test_a_server_switched_off_while_its_judge_looks_is_not_called(
         calls(snap)
     )
     assert events(record, "start") == [] and events(record, "call") == []
-
-
-def test_a_skill_for_a_role_that_is_not_there_is_refused_before_its_judge(
-    make_client, wait_run, project_dir, tmp_path
-):
-    folder = folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD})
-    client, _model = make_client(
-        [
-            step(call("add_skill", {"folder": str(folder), "roles": ["Coder", "Nobody"]}, "k1")),
-            text("could not"),
-        ]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    said = {t["provider_call_id"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
-    assert said["k1"] == ("failed", "error: there is no role named Nobody"), said
-    assert not snap["tool_calls"][0]["why_asked"]  # (no judge was asked)
 
 
 def test_an_expert_whose_model_to_learn_with_is_gone_learns_nothing(

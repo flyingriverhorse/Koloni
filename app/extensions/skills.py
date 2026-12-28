@@ -1,4 +1,4 @@
-"""Skills for roles: a folder in the shape Claude Code reads.
+"""Skills for every agent: a folder in the shape Claude Code reads.
 A skill is a SKILL.md with `name` and `description` up top and the instructions below, and files
 beside it. It is read from a folder of this machine or listed from GitHub
 (`app.extensions.skill_github`), then kept whole in KOLONİ's own store, which no agent writes
@@ -27,6 +27,14 @@ from app.workspace import SKIP_DIRS, WorkspaceError, opened
 MAX_FILES = 200
 MAX_BYTES = 5 * 1024 * 1024
 MAX_SKILL_MD = 256 * 1024
+# The most of a skill's description each agent is told, at every request it makes (`line`).
+MAX_LINE = 400
+# Told after the list of its skills to an agent that may open others.
+HANDED_ON = (
+    " An agent you hand work to sees this list itself: name a skill in its task only where the "
+    "user named it, and leave what a skill is for to the skill - no form of your own in the task. "
+    "Give a skill's text only to an agent that said it could not open it."
+)
 # An upload's base64 (`skill_upload`): 4 characters for 3 bytes, with room for padding
 # and a .zip's own headers.
 MAX_ENCODED = (MAX_BYTES + 64 * 1024) * 4 // 3
@@ -125,7 +133,7 @@ SHELL_BLOCK = re.compile(
 # One tool of an `allowed-tools` line, with its rule in brackets if it has one.
 TOOL_WORD = re.compile(r"[^\s,\[\]'\"()]+(?:\([^)]*\))?")
 # The tools a SKILL.md names (Claude Code's, which the Agent Skills form uses),
-# as the groups of KOLONİ's tools a role must have; an agent holding none of a group's lacks it.
+# as the groups of KOLONİ's tools an agent must have; one holding none of a group's lacks it.
 GROUPS = {
     "shell": ("run_command",),
     "read files": READ,
@@ -330,9 +338,9 @@ def declared(text: str) -> list[str]:
 
 
 def needs(text: str) -> dict[str, list[str]]:
-    """What a skill's `allowed-tools` asks of a role, by rule and never by guess.
+    """What a skill's `allowed-tools` asks of an agent, by rule and never by guess.
     The result has three lists: `groups` (KOLONİ's groups of tools, `GROUPS`), `mcp` (MCP servers
-    by name) and `unknown` (the names it does not know, which keep it from no role). All three
+    by name) and `unknown` (the names it does not know, which keep it from no agent). All three
     are empty for a skill with no such line."""
     found: dict[str, list[str]] = {"groups": [], "mcp": [], "unknown": []}
     for written in declared(text):
@@ -362,21 +370,24 @@ def lacking(found: dict[str, list[str]], tools: set[str], mcp: set[str]) -> list
 def split(
     kept: list[Skill], tools: set[str], mcp: set[str], no_tool_calls: bool
 ) -> tuple[list[Skill], dict[str, str]]:
-    """Split a role's skills into those its agent is given and those left out.
-    Returns the given skills and, for each other one, the reason by name: it is off on the Tools
-    page, its model makes no tool calls (the catalogue says so), or it needs a group of tools or
-    an MCP server that the agent has not."""
+    """Split the skills switched on into those an agent is given and those left out.
+    Returns the given skills and, for each other one, the reason by name: the agent's model makes no
+    tool calls (the catalogue says so), or the skill needs a group of tools or an MCP server that
+    the agent has not."""
     given, left = [], {}
     for skill in kept:
-        if not skill.enabled:
-            left[skill.name] = "off on the Tools page"
-        elif no_tool_calls:
+        if no_tool_calls:
             left[skill.name] = "its model makes no tool calls"
         elif missing := lacking(needs(skill.text), tools, mcp):
             left[skill.name] = "no " + ", no ".join(missing)
         else:
             given.append(skill)
     return given, left
+
+
+def line(said: str) -> str:
+    """A skill's description as each agent is told it, cut at `MAX_LINE`."""
+    return said if len(said) <= MAX_LINE else f"{said[:MAX_LINE].rstrip()}…"
 
 
 def first_line(data: bytes | None) -> str | None:
@@ -617,7 +628,7 @@ def add(
 ) -> Skill:
     """Keep a skill whole (`whole`) in the store under `runtime_root`, and return it.
     `unasked` becomes the skill's `scripts_run_unasked` and `enabled` its on or off. SkillError
-    when there is one of its name already (a role names its skills by name), or when it could not
+    when there is one of its name already (an agent asks for one by its name), or when it could not
     be written; no half-written skill is left behind."""
     taken = named(session, found.name)
     if taken is not None:

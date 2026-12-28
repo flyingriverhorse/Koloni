@@ -39,7 +39,7 @@ from tests.test_copilot_own_agents import CHECKER, p4
 from tests.test_lead_tiles import lead_on, lead_tiles
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
-from tests.test_skill_scenarios import TITLE, add, give, skill_dir  # noqa: F401  (a fixture)
+from tests.test_skill_scenarios import TITLE, add, skill_dir  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_tools_switched_off import names, switch
 from tests.test_usage_scenarios import began
@@ -569,7 +569,6 @@ def test_a_skills_script_and_a_program_are_not_run_once_commands_are_off(
     client, *_, cid = began(make_client, project_dir, [first, text("a")])
     held["client"] = client
     add(client, skill_dir)
-    give(client, LEAD, "tidy")
     snap = wait_run(client, cid, send(client, cid, "go"))
     ended = {one["name"]: (one["status"], one["result"] or "") for one in snap["tool_calls"]}
     assert ended["run_skill_script"][0] == ended["computer_open"][0] == "failed", ended

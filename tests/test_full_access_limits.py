@@ -28,7 +28,6 @@ from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_koloni_limits_seams import layout, limit_of  # noqa: F401  (a fixture)
 from tests.test_koloni_limits_seams import said as written
 from tests.test_outside_read_full_auto import read
-from tests.test_skill_scenarios import give
 from tests.test_spawn import call, step
 
 FULL = "full_access"
@@ -518,7 +517,6 @@ def test_a_skills_script_still_runs_by_its_own_tool_at_full_access(
     assert added.is_success, added.text
     one = f"/api/skills/{added.json()['id']}"
     assert client.patch(one, json={"scripts_run_unasked": False}, headers=OWN).is_success
-    give(client, "Lead", "tidy")
     cid, run_id = begin(client, project_dir, mode=FULL)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(executor.started) == 1, ran

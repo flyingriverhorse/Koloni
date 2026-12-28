@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.checked.proof import LISTED_CALL
 from app.db.models import Agent, Compare, FileChange, Merge, Message, Role, ToolCall
+from app.llm.claude_skills import PLUGIN
 from app.llm.providers import is_on, list_providers
 from app.llm.told_changes import on_record
 from app.teams.roles import title_of
@@ -76,13 +77,13 @@ def _cost_of(session: Session):
     return cost
 
 
-def _skills_read(session: Session, ids) -> set[tuple[str, str]]:
-    """(agent id, skill) for each skill an agent read whole, among the agents `ids`.
+def _skills_read(session: Session, ids) -> dict[str, set[str]]:
+    """The skills each of the agents `ids` read whole, by agent id.
     That is KOLONİ's use_skill of its SKILL.md, or Claude Code's own Skill tool on a skill KOLONİ
-    gave it. (An agent given its skills whole in its instructions never reads one: `in_brief`.)
+    gave it.
     shortcut: Claude Code's Skill call as KOLONİ records it is not measured
-    live - check its name on record if its rows never say "read"."""
-    found = set()
+    live - check its name on record if its rows never come."""
+    found: dict[str, set[str]] = {}
     for agent_id, name, arguments in session.execute(
         select(ToolCall.agent_id, ToolCall.name, ToolCall.arguments).where(
             ToolCall.agent_id.in_(ids),
@@ -97,9 +98,11 @@ def _skills_read(session: Session, ids) -> set[tuple[str, str]]:
         if not isinstance(args, dict):
             continue
         if name == "use_skill" and args.get("file") in (None, "", "SKILL.md"):
-            found.add((agent_id, str(args.get("name"))))
-        elif name != "use_skill":  # (its plugin's name first: "koloni:tidy")
-            found.add((agent_id, str(args.get("skill", "")).split(":")[-1]))
+            found.setdefault(agent_id, set()).add(str(args.get("name")))
+        elif name != "use_skill":
+            plugin, _, skill = str(args.get("skill", "")).rpartition(":")
+            if plugin == PLUGIN:
+                found.setdefault(agent_id, set()).add(skill)
     return found
 
 
@@ -128,9 +131,9 @@ def rows(
     to_choose: bool = False,
 ) -> list[dict]:
     """The rows for the agents that started and ended from `since` (to `until`), in all projects.
-    There is a row for each role, provider and model. With `by_skill`, a row is also kept for each
-    skill given to its agents, with how many of them read it (`used`). `to_choose`: each model by
-    the name an agent picks it by (`_to_choose`), not the one that answered."""
+    There is a row for each role, provider and model; with `by_skill`, for each skill its agents
+    read as well. `to_choose`: each model by the name an agent picks it by (`_to_choose`), not the
+    one that answered."""
     ended = [
         Agent.started_at.is_not(None),
         Agent.ended_at >= _utc(since),
@@ -184,11 +187,11 @@ def rows(
         )
         for side in compare.sides
     }
-    read = _skills_read(session, ids) if by_skill else set()
+    read = _skills_read(session, ids) if by_skill else {}
     grouped: dict[tuple, list[Agent]] = {}
     name = _to_choose(session) if to_choose else lambda agent: agent.model_id
     for agent in agents:
-        for skill in (agent.skills or {}).get("given", []) if by_skill else [None]:
+        for skill in read.get(agent.id, ()) if by_skill else [None]:
             grouped.setdefault(
                 (skill, agent.role_name, agent.provider_name, name(agent)), []
             ).append(agent)
@@ -244,17 +247,7 @@ def rows(
                 "rediscovery": {"mean": round(sum(reads) / len(reads), 1), "agents": len(reads)}
                 if reads
                 else None,
-                **(
-                    {
-                        "skill": skill,
-                        "used": sum((agent.id, skill) in read for agent in them),
-                        "in_brief": sum(
-                            skill in (agent.skills or {}).get("in_brief", ()) for agent in them
-                        ),
-                    }
-                    if by_skill
-                    else {}
-                ),
+                **({"skill": skill} if by_skill else {}),
             }
         )
     return sorted(
@@ -302,8 +295,8 @@ def _lately(found: list[dict]) -> list[str]:
     """A role's models side by side, as lines of data for the lead.
     For each role with `SCORED_FROM` jobs on `SCORED_MODELS` models or more, a line says how many of
     each model's jobs were taken in, with its middle steps and cost. The same is said for a role's
-    work with one of its skills. The numbers are said to be data: which model to pick stays the
-    lead's."""
+    work with a skill its agents read. The numbers are said to be data: which model to pick stays
+    the lead's."""
     from app.api.usage import money  # (the API's: imported where it is used)
 
     by_role: dict[tuple[str, str | None], list[dict]] = {}
@@ -315,15 +308,7 @@ def _lately(found: list[dict]) -> list[str]:
             continue
         parts = []
         for at, row in enumerate(them):
-            briefed = row.get("in_brief")
-            measured = (
-                [
-                    f"read it in {row['used']}",
-                    *([f"given it whole in its brief in {briefed}"] if briefed else []),
-                ]
-                if skill
-                else []
-            )
+            measured = []
             if row["steps"] is not None:
                 measured.append(f"median {round(row['steps'])} steps")
             if row["cost"]:

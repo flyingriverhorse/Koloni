@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import skills_mixin
 from app.agent.browser_mixin import _page_shown
 from app.agent.outside_mixin import (
     MCP_ASK,
@@ -21,7 +20,7 @@ from app.agent.outside_mixin import (
 from app.agent.risk_judge_mixin import JUDGE_OFF
 from app.agent.skills_mixin import SKILL_ORDERS
 from app.db.judge_models import JudgedRead
-from app.db.models import McpServer, Skill, new_id
+from app.db.models import McpServer, Skill
 from app.judge import risk_judge
 from app.nights import decisions
 from app.nights.decisions import ACTION_WHAT, _read_row
@@ -289,15 +288,13 @@ def test_a_skill_an_agent_adds_is_judged_and_its_scripts_ask_until_the_user_lets
 ):
     folder = skill_folder(tmp_path)
     make, held = judged(judging, [said(verdict, "The user named this folder.")])
-    client, _ = make(
-        [step(call("add_skill", {"folder": str(folder), "roles": ["Coder"]})), text("done")]
-    )
+    client, _ = make([step(call("add_skill", {"folder": str(folder)})), text("done")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (prompt,) = prompts(held)
     assert risk_judge.GUIDANCE["skill_add"] in prompt
     assert risk_judge.GUIDANCE["skill"] not in prompt  # (a script's own, not this)
-    assert "it adds a skill from the folder" in prompt and 'for ["Coder"]' in prompt
+    assert "it adds a skill from the folder" in prompt and "to KOLONİ for every agent" in prompt
     (made,) = [t for t in snap["tool_calls"] if t["name"] == "add_skill"]
     with client.app.state.session_factory() as session:
         kept = [(s.name, s.scripts_run_unasked) for s in session.scalars(select(Skill))]
@@ -306,64 +303,6 @@ def test_a_skill_an_agent_adds_is_judged_and_its_scripts_ask_until_the_user_lets
     else:
         assert made["status"] == "denied" and kept == []
     assert rows(client)[0][:2] == ("add_skill", "tidy")
-
-
-def test_a_skill_whose_role_is_changed_at_that_moment_is_kept_and_said_not_to_be_given(
-    judging,  # noqa: F811
-    wait_run,
-    project_dir,
-    tmp_path,
-    monkeypatch,
-):
-    folder = skill_folder(tmp_path)
-    make, _held = judged(judging, [said("fine", "The user named this folder.")])
-    client, _ = make(
-        [step(call("add_skill", {"folder": str(folder), "roles": ["Coder"]})), text("done")]
-    )
-    real = skills_mixin.find_role
-
-    def changed_meanwhile(session, name):
-        role = real(session, name)
-        with client.app.state.session_factory() as page:
-            real(page, name).description = new_id()
-            page.commit()
-        return role
-
-    monkeypatch.setattr(skills_mixin, "find_role", changed_meanwhile)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    (made,) = [t for t in snap["tool_calls"] if t["name"] == "add_skill"]
-    assert snap["runs"][-1]["status"] == "completed" and made["status"] == "failed", made
-    assert '"tidy" is added, but it was not given to Coder' in made["result"]
-    with client.app.state.session_factory() as session:
-        assert [s.name for s in session.scalars(select(Skill))] == ["tidy"]
-        assert real(session, "Coder").skills == []
-
-
-@pytest.mark.parametrize("named", ["orchestrator", "Lead"])
-def test_a_skill_for_the_orchestrator_is_said_so_by_that_name(
-    judging,  # noqa: F811
-    wait_run,
-    project_dir,
-    tmp_path,
-    named,
-):
-    # (live, 23 Dec: "The user asked to add the skill for Orchestrator, but this command adds it for
-    # Lead": the title is taken and said, KOLONİ's stored name for the role is not)
-    folder = skill_folder(tmp_path)
-    make, held = judged(judging, [said("fine", "The user asked for it.")])
-    client, _ = make(
-        [step(call("add_skill", {"folder": str(folder), "roles": [named]})), text("done")]
-    )
-    words = "Add the skill in that folder for the Orchestrator."
-    cid, run_id = begin(client, project_dir, mode="full_auto", content=words)
-    (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    (prompt,) = prompts(held)
-    assert 'for ["Orchestrator"]' in prompt and '"roles": ["Orchestrator"]' in prompt, prompt
-    assert '"Lead"' not in prompt and "for Lead" not in prompt, prompt
-    assert made["result"].endswith("and given to Orchestrator."), made
-    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
-    assert lead["skills"] == ["tidy"]
 
 
 def test_a_skill_whose_text_reads_like_orders_is_told_so(

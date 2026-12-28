@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from app.extensions import skills
 from app.llm import catalog
 from tests.test_chat_flow import text
-from tests.test_skill_scenarios import ORIGIN, add, give
+from tests.test_skill_scenarios import ORIGIN, add
 from tests.test_spawn import begin, call, spawn, step
 
 HEAD = "---\nname: {name}\ndescription: Does it.\n{more}---\n\nBODY\n"
@@ -45,17 +45,13 @@ def test_allowed_tools_map_to_groups_servers_and_unknown_names_by_rule():
 
 
 def test_what_an_agent_lacks_and_why_each_skill_is_left_out():
-    shell = SimpleNamespace(name="ship", enabled=True, text=md("allowed-tools: Bash\n", "ship"))
-    plain = SimpleNamespace(name="tidy", enabled=True, text=md())
-    off = SimpleNamespace(name="old", enabled=False, text=md(name="old"))
-    hub = SimpleNamespace(
-        name="hub", enabled=True, text=md("allowed-tools: mcp__github__x, Task\n", "hub")
-    )
-    given, left = skills.split([shell, plain, off, hub], {"read_file"}, set(), False)
+    shell = SimpleNamespace(name="ship", text=md("allowed-tools: Bash\n", "ship"))
+    plain = SimpleNamespace(name="tidy", text=md())
+    hub = SimpleNamespace(name="hub", text=md("allowed-tools: mcp__github__x, Task\n", "hub"))
+    given, left = skills.split([shell, plain, hub], {"read_file"}, set(), False)
     assert [one.name for one in given] == ["tidy"]
     assert left == {
         "ship": "no shell",
-        "old": "off on the Tools page",
         "hub": "no MCP server github",
     }
     given, left = skills.split([shell, hub], {"run_command"}, {"github"}, False)
@@ -115,7 +111,6 @@ def test_a_skill_the_agent_cannot_run_or_switched_off_is_not_given_and_its_recor
         "tools": {"shell": ["run_command"]},
     }
     assert listed["plain"]["needs"]["unknown"] == ["Task"] and listed["plain"]["version"] is None
-    give(client, "Researcher", "ship", "old", "plain")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     told = json.dumps(model.calls[1])
@@ -126,16 +121,12 @@ def test_a_skill_the_agent_cannot_run_or_switched_off_is_not_given_and_its_recor
     researcher = next(a for a in snap["agents"] if a["role_name"] == "Researcher")
     assert researcher["skills"] == {
         "given": ["plain"],
-        "left_out": {"ship": "no shell", "old": "off on the Tools page"},
-        "in_brief": [],
+        "left_out": {"ship": "no shell"},
     }
-    # (R125: its opener is told so with the result, not the card alone)
-    spawned = next(t for t in snap["tool_calls"] if t["name"] == "spawn_agent")
-    assert spawned["result"].endswith(
-        "\n\nSkills: plain given; left out: ship (no shell), old (off on the Tools page)."
-    )
-    # The Lead's role has none: nothing on its record.
-    assert next(a for a in snap["agents"] if a["depth"] == 0)["skills"] is None
+    assert refused["result"].endswith("'ship' is not one of your skills: no shell")
+    # The Orchestrator may run commands: it has both.
+    lead = next(a for a in snap["agents"] if a["depth"] == 0)
+    assert lead["skills"] == {"given": ["ship", "plain"], "left_out": {}}
 
 
 def test_a_skill_that_asks_for_a_server_switched_off_is_left_out(make_client, tmp_path):
@@ -145,15 +136,11 @@ def test_a_skill_that_asks_for_a_server_switched_off_is_left_out(make_client, tm
     )
     assert made.status_code == 201, made.text
     add(client, _skill(tmp_path, "hubby", "allowed-tools: mcp__hub__issues\n"))
-    give(client, "Researcher", "hubby")
     runner = client.app.state.runner
 
     def split():
-        with runner._factory() as session:
-            given, left_out = runner._skill_split(
-                session, "Researcher", ["read_file"], ["hub"], None, None
-            )
-            return [skill.name for skill in given], left_out
+        given, left_out = runner._skill_split(["read_file"], ["hub"], None, None)
+        return [skill.name for skill in given], left_out
 
     assert split() == (["hubby"], {})
     off = client.patch(

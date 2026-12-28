@@ -9,7 +9,7 @@ import shutil
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from app.extensions.skills import RUNS_AS_IT_LOADS, front
+from app.extensions.skills import HANDED_ON, RUNS_AS_IT_LOADS, front, line
 from app.llm.model_client import OwnStop
 
 log = logging.getLogger(__name__)
@@ -18,10 +18,25 @@ log = logging.getLogger(__name__)
 # shortcut: a plugin of the user's own named so, with a skill named as one KOLONİ gives,
 # would pass `_control`'s look as KOLONİ's; none can load under KOLONİ's setting sources.
 PLUGIN = "koloni"
+# What the instructions of a Claude Code given its skills as its own say of them.
+SKILLS_OWN = (
+    "\n\nSkills - ready instructions for kinds of work - are skills of your own here, named "
+    f"{PLUGIN}:<name>. Before work of a kind one is for, load it with your Skill tool and follow "
+    "it; leave the others alone."
+)
+# KOLONİ's tools for skills, not offered to one that has them as its own.
+SKILL_TOOLS = ("use_skill", "run_skill_script")
+
+
+def told_own(tools: list[dict], inside: bool) -> str:
+    """`SKILLS_OWN`, and what one offered spawn_agent leaves to the agents it opens - but where a
+    role runs `inside` it, which has no skills (`model_native.CLAUDE_OF`)."""
+    spawns = any(one["function"]["name"] == "spawn_agent" for one in tools)
+    return SKILLS_OWN + (HANDED_ON if spawns and not inside else "")
 
 
 def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """The role's skills, from KOLONİ's store, as one plugin for `--plugin-dir`.
+    """The agent's skills, from KOLONİ's store, as one plugin for `--plugin-dir`.
     It returns the names of those it holds, and why each other was left out. Each SKILL.md is
     written afresh with its name and description only (no `allowed-tools`, no `hooks`); a skill with
     a line that would run as it loads is left out, and so is one that cannot be copied - neither is
@@ -44,7 +59,7 @@ def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[
                 ignore=lambda at, _names, top=Path(kept): ["SKILL.md"] if Path(at) == top else [],
             )
             (target / "SKILL.md").write_text(
-                f"---\nname: {name}\ndescription: {json.dumps(meta.get('description', ''))}"
+                f"---\nname: {name}\ndescription: {json.dumps(line(meta.get('description', '')))}"
                 f"\n---\n\n{body}\n",
                 encoding="utf-8",
             )
@@ -56,9 +71,7 @@ def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[
     if held:
         (folder / ".claude-plugin").mkdir(parents=True)
         (folder / ".claude-plugin" / "plugin.json").write_text(
-            json.dumps(
-                {"name": PLUGIN, "description": "The skills KOLONİ gives this agent's role"}
-            ),
+            json.dumps({"name": PLUGIN, "description": "The skills KOLONİ gives its agents"}),
             encoding="utf-8",
         )
     return held, left
