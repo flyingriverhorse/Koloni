@@ -15,7 +15,7 @@ from app.api.usage import over_limit
 from app.config import is_local
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
-from app.llm.limits import account, another_account
+from app.llm.limits import account, another_account, on_server
 from app.llm.plan_left import plan_known, plan_used, used_up
 from app.llm.providers import (
     CLI_NAMES,
@@ -357,8 +357,8 @@ class Would:
     # ...and what each subscription last said of its plan (`plan_known`): used up or not is a
     # model's own matter (Copilot's auto), so `past` is asked of each.
     plans: dict[str, dict] = field(default_factory=dict)
-    # ...and whose plan each provider's is (`limits.account`).
-    accounts: dict[str, tuple] = field(default_factory=dict)
+    # ...and whose plan each provider's is (`limits.account`); None: the user's own server.
+    accounts: dict[str, tuple | None] = field(default_factory=dict)
     # Of the team guide, by name: the providers that looked down when last read (`looked_down`).
     down: dict[str, str] = field(default_factory=dict)
     # The tiers a pick may step down to: the role's rule (`tier_range`).
@@ -401,8 +401,8 @@ class Would:
         """Whether `one` is another account of `of`'s CLI: never turned to where `of` is past its
         limit or its plan's share. An API kind's providers are other services, so not this."""
         whose, clis = self.accounts, CLI_NAMES.values()  # (an entry's kind is its shown name)
-        apart = whose.get(one.name, one.name) != whose.get(of.name, of.name)
-        return apart and one.kind == of.kind and of.kind in clis
+        same = (None, whose.get(of.name, of.name))
+        return whose.get(one.name, one.name) not in same and one.kind == of.kind and of.kind in clis
 
     def with_room[Model: str | None](
         self, tried: Iterable[tuple[Entry, Model]], gone: Iterable[Entry] = ()
@@ -456,8 +456,7 @@ class Would:
         of = next((e for e in ([found[0]] if found else gone) if e.name in self.plan_used), None)
         if lower and of:
             # Lower on the same plan, or on another kind - never another account
-            # of the same CLI to get past this one's share (`limits.another_account`).
-            # shortcut: one of that CLI on the user's own model server is passed over too.
+            # of the same CLI to get past this one's share (`other_account`).
             below, others = self.with_room(self.tried(lower, blocked_too=True), [*gone, of])
             if below:
                 said = [f"{self.plan_used[of.name]}: {lower} instead of {tier}"]
@@ -630,7 +629,9 @@ def would_run(
         past_limit=past,
         plan_used=used,
         plans={e.name: plan_known(session, by_id[e.provider_id]) for e in whole},
-        accounts={e.name: account(by_id[e.provider_id]) for e in whole},
+        accounts={
+            e.name: None if on_server(one := by_id[e.provider_id]) else account(one) for e in whole
+        },
         down=down,
         steps=tuple(tier_range(role)) if role else (),
         says_blocked=role is None or role.name != LEAD,

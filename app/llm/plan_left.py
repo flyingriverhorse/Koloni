@@ -18,9 +18,9 @@ from app.llm.limits import (
     PREMIUM,
     _as_of,
     _loaded,
-    _on_server,
     account,
     at_limit,
+    on_server,
     plan_holds,
 )
 from app.teams.roles import shown_name
@@ -141,7 +141,7 @@ def plans_left(session: Session, providers: Iterable[Provider]) -> str:
     on one."""
     now, accounts = datetime.now(UTC), {}
     for one in providers:
-        if one.plan or (one.kind.endswith("_cli") and not _on_server(one)):
+        if one.plan or (one.kind.endswith("_cli") and not on_server(one)):
             accounts.setdefault(account(one), []).append(one)
     told = []
     for ones in accounts.values():

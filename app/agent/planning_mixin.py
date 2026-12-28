@@ -98,6 +98,11 @@ SWITCHED_OFF = (
 )
 
 
+def _own(would: Would) -> str:
+    """The Orchestrator's own model, as the reason on its row names it."""
+    return "the role's own model" if would.source == "role" else CHATS_OWN
+
+
 class PlanningMixin:
     """The agree_first tool of `AgentRunner`, what holds an answer whose plan waits, and a plan
     turn's model."""
@@ -148,20 +153,20 @@ class PlanningMixin:
     def _lead_model(
         self: "AgentRunner", session, t: "_LeadTurn", would: Would
     ) -> tuple[str | None, str | None]:
-        """What a turn's Orchestrator runs on, set on `t`: the model's name, and why it is not its
-        tier's first, said on its row from the start."""
+        """What a turn's Orchestrator runs on, set on `t`: the model's name, and why it is not the
+        first of its tier or of its role's list, said on its row from the start."""
         t.provider, wanted = would.provider, would.model_id
         # shortcut: the Lead's own move onto a provider paid per token is only shown on the
         # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
-        moved = would.moved if would.source == "tier" else None
+        moved = would.moved
         # A plan is written by the team guide's strongest model where there is one (one a
         # pick could open with the plan's tools), else the conversation's own.
         t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
         if t.strongest:
             t.provider = session.get_one(Provider, t.strongest[0].provider_id)
             wanted, moved = t.strongest[1], stepped
-        elif stepped:
-            moved = f"{stepped}: {CHATS_OWN}"
+        elif stepped and stepped not in (moved or ""):
+            moved = f"{stepped}; {moved}" if moved else f"{stepped}: {_own(would)}"
         t.model = self.providers.client(t.provider, wanted, tries=True)
         if (
             t.planning
@@ -230,7 +235,7 @@ class PlanningMixin:
             return None
         said, _failure, _resets, refused = self._failed.pop(ctx.agent_id)  # (the model's it left)
         new = shown_name(t.provider.name) + (f" · {wanted}" if wanted else "")
-        where = moved or ("the next strongest model" if t.strongest else CHATS_OWN)
+        where = moved or ("the next strongest model" if t.strongest else _own(would))
         note = (
             NOT_HAD.format(old=ctx.model_name, new=new, where=where)
             if refused

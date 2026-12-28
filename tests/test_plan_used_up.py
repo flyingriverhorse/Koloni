@@ -12,6 +12,7 @@ from app.llm.model_client import ModelUnavailable
 from app.teams.team import would_run
 from tests.kept_helpers import clis, patch_role, spawn  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_not_on_plan import (  # noqa: F401  (fixtures)
     NAMES,
     codex,
@@ -126,6 +127,21 @@ def test_a_plan_cut_short_by_the_limit_is_written_by_the_next(team, wait_run, pr
     assert any(m["role"] == "tool" for m in default.calls[0])  # (what was read is not lost)
 
 
+def test_so_is_one_a_native_cli_was_cut_short_in(claude_app, wait_run, project_dir):  # noqa: F811
+    (project_dir / "notes.md").write_text("Say hello.", encoding="utf-8")
+    read = {"tool": "Read", "input": {"file_path": "PROJECT/notes.md"}, "result": "Say hello."}
+    client, claude, default = claude_app(
+        [read, {"fail": LIMIT, "error": "rate_limit"}], [text("PLAN of the chat")]
+    )
+    opus = {"models": [{"name": "opus", "tier": "strongest"}]}
+    assert client.patch(f"/api/providers/{claude['id']}", json=opus).status_code == 200
+    run, lead = planned(client, wait_run, project_dir)
+    assert run["status"] == "completed", (run["error"], lead)
+    assert run["plan"]["text"] == "PLAN of the chat"
+    assert lead["provider_name"] != "Claude" and "moved from Claude to " in lead["chosen_why"]
+    assert "Say hello." in str(default.calls[0])  # (what it read)
+
+
 def test_the_chats_own_model_is_asked_though_its_plan_is_used_up(team, wait_run, project_dir):  # noqa: F811
     refused = ModelUnavailable(f"model server returned 429: {LIMIT}")
     client, default, _fast = team([refused])
@@ -164,6 +180,24 @@ def test_an_agent_is_opened_on_the_next_model_of_its_tier(team, wait_run, projec
     assert picked(client, "Reviewer") == ("Fast", "deep", "role")
     assert patch_role(client, "Reviewer", models=[], **first).status_code == 200
     assert picked(client, "Reviewer") == ("Local", "big-model", "role")
+
+
+def test_the_orchestrators_own_list_goes_on_too_and_says_so(team, wait_run, project_dir):  # noqa: F811
+    client, _default, _fast = team([], [text("hello"), text("PLAN")])
+    local, fast_id = both_strongest(team, client)
+    pairs = ((local, "big-model"), (fast_id, "deep"))
+    own = [{"provider_id": one, "model_id": model} for one, model in pairs]
+    assert patch_role(client, "Lead", models=own).status_code == 200
+    full(client, local)
+    why = "Local's 5-hour plan is used up: the role's 2nd choice"
+    cid, run_id = begin(client, project_dir)
+    lead = wait_run(client, cid, run_id)["agents"][0]
+    assert (lead["provider_name"], lead["chosen_why"]) == ("Fast", why)
+    # A plan with no strongest model to be had: by the same one, for the same reason.
+    rows_ = [{"name": "quick", "tier": "fast"}, {"name": "deep", "tier": "balanced"}]
+    assert client.patch(f"/api/providers/{fast_id}", json={"models": rows_}).status_code == 200
+    run, lead = planned(client, wait_run, project_dir)
+    assert (run["status"], lead["provider_name"], lead["chosen_why"]) == ("completed", "Fast", why)
 
 
 def test_a_model_that_fails_is_not_moved_onto_a_plan_that_is_used_up(team, wait_run, project_dir):  # noqa: F811
@@ -223,11 +257,11 @@ def test_past_its_share_and_used_up_a_pick_still_goes_one_tier_lower(team):  # n
 # --- never another account of the same CLI, to get past the limit of one -------------------------
 
 
-def second_codex(client, tier, sign_in="koloni"):
+def second_codex(client, tier, sign_in="koloni", **more):
     """Another account of Codex, that agents may use, with one model of `tier`; `sign_in` "own": the
     same account."""
     body = {"name": "Codex 2", "kind": "codex_cli", "mode": "native", "for_agents": True}
-    body |= {"options": {"sign_in": sign_in}, "models": [{"name": "gpt-7", "tier": tier}]}
+    body |= {"options": {"sign_in": sign_in}, "models": [{"name": "gpt-7", "tier": tier}], **more}
     made = client.post("/api/providers", json=body)
     assert made.status_code == 201, made.text
     return made.json()["id"]
@@ -281,11 +315,38 @@ def test_nor_where_the_agent_would_run_without_a_tier(team):  # noqa: F811
     )
 
 
+def test_such_an_agent_is_not_opened_and_the_orchestrator_is_told_why(team, wait_run, project_dir):  # noqa: F811
+    client, default, _fast = team([step(spawn("Coder", "strongest", "w")), text("done")])
+    first = team.providers["Codex"]["id"]
+    body = {"models": [{"name": "astra", "tier": "strongest"}]}
+    assert client.patch(f"/api/providers/{first}", json=body).status_code == 200
+    second = second_codex(client, "balanced")
+    client.app.state.providers.named["Codex 2"] = default  # (the chat's own, scripted)
+    full(client, first)
+    cid, run_id = begin(client, project_dir, provider_id=second)
+    snap = wait_run(client, cid, run_id)
+    assert (snap["runs"][0]["status"], len(snap["agents"])) == ("completed", 1)
+    (told,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert "Codex's 5-hour plan is used up, and Codex 2 is another account of the same CLI" in told
+    line = snap["messages"][-1]  # (and the user, once the answer is over)
+    assert (
+        line["role"] == "koloni" and "Codex 2 is another account of the same CLI" in line["content"]
+    )
+
+
 def test_a_plan_past_its_share_steps_down_to_no_other_account(team):  # noqa: F811
     client, first, _second = two_accounts(team, tier="balanced")
     assert client.patch(f"/api/providers/{first}", json={"step_down_at": 80}).status_code == 200
     reading(client, first, 84)
     assert strongest_coder(client) == ("Codex", "tier", "None")
+
+
+def test_the_same_cli_on_the_users_own_model_server_is_no_other_account(team):  # noqa: F811
+    server = {"sign_in": "own", "base_url": "http://127.0.0.1:9/v1"}
+    client, first, _second = two_accounts(team, **server)
+    full(client, first)
+    why = "Codex's 5-hour plan is used up: the next strongest model"
+    assert strongest_coder(client) == ("Codex 2", "tier", why)
 
 
 def test_another_provider_of_the_same_account_is_no_other_account(team):  # noqa: F811
