@@ -46,6 +46,10 @@ def row(own, status="pending", **more):
     return {"id": own, "step": f"Part {own}", "status": status, **more}
 
 
+def agents_of(client, cid):
+    return client.get(f"/api/conversations/{cid}").json()["agents"]
+
+
 def lists(snap, run_id=None):
     """The lists of steps on record, oldest first."""
     rows = [
@@ -191,7 +195,8 @@ def test_a_list_numbered_anew_after_a_dropped_step_ticks_no_other_step():
         (4, "Part 4", "pending"),
     ]
     assert [one.get("after") for one in steps] == [None, None, [1], [3]]
-    assert told == plan_list.NO_WHY.format(ids="2")
+    numbers = plan_list.NUMBERS.format(ids="“Part 3” is 3, “Part 4” is 4")
+    assert told == numbers + plan_list.NO_WHY.format(ids="2")
 
 
 def test_a_step_of_its_own_put_first_takes_no_approved_steps_number():
@@ -206,7 +211,8 @@ def test_a_step_of_its_own_put_first_takes_no_approved_steps_number():
         (1, "Part 1", "inProgress"),
         (2, "Part 2", "pending"),
     ]
-    assert [one.get("after") for one in steps] == [None, [3], [1]] and told == ""
+    assert [one.get("after") for one in steps] == [None, [3], [1]]
+    assert told == plan_list.NUMBERS.format(ids="“Look around” is 3, “Part 1” is 1, “Part 2” is 2")
 
 
 def test_two_steps_with_the_same_words_are_told_apart_by_their_number_else_their_order():
@@ -294,6 +300,103 @@ def test_all_done_and_other_words_is_a_new_list():
     assert steps == [{"id": 4, "step": "New", "status": "pending"}]
 
 
+def test_other_work_under_a_done_steps_number_is_a_new_step():
+    """It took the number, and with it the agent of the step that was done."""
+    words = ["Look", "Write", "Run the tests"]
+    before = [row(n, "completed", step=one) for n, one in enumerate(words, 1)]
+    new = [row(1, "inProgress", step="Mend the login"), row(2, step=words[2], after=[1])]
+    steps, told = plan_list.brought_up(new, before, {})
+    assert steps == [
+        *before[:2],
+        row(4, "inProgress", step="Mend the login"),
+        row(3, step=words[2], after=[4]),
+    ]
+    assert told == plan_list.NUMBERS.format(ids="“Mend the login” is 4, “Run the tests” is 3")
+    # Still done, in other words, it is the step it was; so is an approved one, whatever is said.
+    said = [row(1, "completed", step="Looked"), *before[1:]]
+    assert plan_list.brought_up(said, before, {}) == (said, "")
+    again = [row(1, "inProgress", step="Look twice"), *before[1:]]
+    steps, _told = plan_list.brought_up(again, before, {1: "Look"})
+    assert steps[0] == row(1, "inProgress", step="Look")
+
+
+def test_a_step_taken_back_from_at_work_is_told_and_what_is_done_is_counted(
+    make_client, wait_run, project_dir
+):
+    """Seen live (haiku): it did each step and sent it back as pending, was answered "step 1 of 5"
+    every time, and the finished work stood with nothing ticked."""
+    calls = [
+        [row(1, "inProgress"), row(2, "inProgress"), row(3, "completed"), row(4)],
+        [row(1), row(2), row(3, "completed"), row(4, "inProgress")],
+        [row(1), row(2, "completed"), row(3, "completed"), row(4, "completed")],
+    ]
+    script = [step(call("update_plan", {"steps": one}, f"p{at}")) for at, one in enumerate(calls)]
+    client, model = make_client([*script, text("Done.")])
+    cid, run_id = begin(client, project_dir)
+    kept = lists(wait_run(client, cid, run_id))
+    assert [one["steps"] for one in kept] == calls  # (told, and nothing changed)
+    assert [tool_result(model.calls[-1], f"p{at}") for at in range(3)] == [
+        PLAN_SHOWN.format(k=1, m=4),
+        PLAN_SHOWN.format(k=1, m=4) + plan_list.TAKEN_BACK.format(ids="1, 2"),
+        PLAN_SHOWN.format(k=3, m=4),
+    ]
+    assert "1 of 4 completed" in tool_result(model.calls[-1], "p1")
+    bare = [{"step": "Read it", "status": "inProgress"}, {"step": "Mend it", "status": "pending"}]
+    back = plan_list.taken_back([bare[0] | {"status": "pending"}, bare[1]], bare)
+    assert back == plan_list.TAKEN_BACK.format(ids="“Read it”")
+    # Of two with the same words, the one that was.
+    twice = [row(1, "inProgress", step="Test"), row(2, step="Test")]
+    back = plan_list.taken_back([row(1, "completed", step="Test"), twice[1]], twice)
+    assert back == ""
+    # Another step under the number of one at work was never begun.
+    assert plan_list.taken_back([row(1, step="Ship it")], [row(1, "inProgress")]) == ""
+
+
+def test_a_wholly_new_list_leaves_the_old_ones_agents(make_client, wait_run, project_dir):
+    new = [row(1, "inProgress", step="Mend the login"), row(2, step="Try it")]
+    scout = {"role": "Scout", "task": "b"}
+    held = Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", {"steps": [row(1, "inProgress"), row(2)]}, "p1")),
+                step(call("spawn_agent", {"role": "Coder", "task": "a", "step": 1}, "a")),
+                step(call("spawn_agent", {**scout, "background": True, "step": 2}, "b")),
+                # (The same list with one step in other words is the same list.)
+                step(call("update_plan", {"steps": [row(1, "completed"), row(2, step="B")]}, "p2")),
+                held.step(step(call("update_plan", {"steps": new}, "p3"))),
+                step(call("spawn_agent", {"role": "Tester", "task": "c", "step": 1}, "c")),
+                text("ok"),
+                text("ok"),
+            ],
+            "Coder": [text("A done")],
+            "Scout": [(at_work := Gate()).step(text("B done"))],
+            "Tester": [text("C done")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    held.wait_partial()
+    at = {one["name"]: one["step"] for one in agents_of(client, cid)}
+    assert at == {"Lead": None, "Coder": 1, "Scout": 2}
+    held.release()
+    until_true(lambda: any(one["name"] == "Tester" for one in agents_of(client, cid)), 20)
+    until_true(
+        lambda: (
+            {one["name"]: one["step"] for one in agents_of(client, cid)}
+            == {"Lead": None, "Coder": None, "Scout": None, "Tester": 1}
+        ),
+        20,
+    )
+    # (The one still at work is named to the Orchestrator; before, nobody was let go.)
+    sent = model.calls_of["Lead"][-1]
+    assert tool_result(sent, "p2") == PLAN_SHOWN.format(k=1, m=2)
+    assert tool_result(sent, "p3") == PLAN_SHOWN.format(k=0, m=2) + plan_list.LET_GO.format(
+        names="Scout"
+    )
+    at_work.release()
+    settled(client, cid, 30)
+
+
 def test_a_clis_own_plan_unticks_nothing_it_only_has_pending():
     steps = [row(1, "completed"), row(2, "left_out", why="done by 1"), row(3, "inProgress")]
     own = [{"step": f"Part {n}", "status": "pending"} for n in (1, 2, 3)]
@@ -329,6 +432,33 @@ def test_an_answer_that_goes_on_reads_all_that_was_said():
     steps = [row(1, "completed"), row(2, "left_out", after=[1], who="Coder", why="done by 1")]
     assert plan_list.told(steps) == (
         "1. Part 1 (completed)\n2. Part 2 (left_out; after 1; who: Coder; why: done by 1)"
+    )
+
+
+def test_when_it_is_done_is_masked_cut_and_met_only_by_what_shows_it():
+    points, told = plan_list.shown_points(
+        [
+            {"point": f"It {SECRET}" + " runs" * 60, "met": True, "shown_by": "14 of 14 pass"},
+            {"point": "It fits a phone", "met": True, "shown_by": " "},
+            {"point": "It is fast", "met": "true", "shown_by": "not tried"},
+            {"point": "It logs in", "met": True, "shown_by": f"by hand with {SECRET}"},
+            {"point": " ", "met": True, "shown_by": "x"},
+            None,
+        ]
+    )
+    assert len(points[0]["point"]) == 200 and SECRET not in points[0]["point"]
+    assert (points[0]["met"], points[0]["shown_by"]) == (True, "14 of 14 pass")
+    logs_in = points.pop()
+    assert logs_in["met"] and SECRET not in logs_in["shown_by"] and "***" in logs_in["shown_by"]
+    assert points[1:] == [
+        {"point": "It fits a phone", "met": False},
+        {"point": "It is fast", "met": False, "shown_by": "not tried"},
+    ]
+    assert told == plan_list.NOT_MET.format(points="“It fits a phone”")
+    assert plan_list.shown_points("no") == plan_list.shown_points(None) == ([], "")
+    assert plan_list.told([row(1)], points[1:]) == (
+        "1. Part 1 (pending)\nIt is done when (done_when):\n- It fits a phone (not met)\n"
+        "- It is fast (not met; shown_by: not tried)"
     )
 
 
@@ -380,7 +510,7 @@ def test_the_approved_steps_are_listed_before_the_orchestrator_says_a_word(
         *[True] * (len(sent) - 1),
     ]
     assert LISTED_CALL not in str(sent) and not any("tool_calls" in one for one in sent[1])
-    assert tool_result(sent[-1], "p") == PLAN_SHOWN.format(k=1, m=1) + plan_list.NO_WHY.format(
+    assert tool_result(sent[-1], "p") == PLAN_SHOWN.format(k=0, m=1) + plan_list.NO_WHY.format(
         ids="3, 4, 5, 6, 7"
     )
     assert PLAN_STEPS not in str(sent)
@@ -528,6 +658,43 @@ def test_codexs_own_plan_takes_no_approved_plans_place(chat, kind, wait_run):  #
     ]
 
 
+@pytest.mark.parametrize("kind", ["codex"])
+@pytest.mark.parametrize("native", [True])
+def test_codexs_own_plan_leaves_when_it_is_done(chat, kind):  # noqa: F811
+    steps = [{"step": "Look", "status": "inProgress"}, {"step": "Do it", "status": "pending"}]
+    points = [{"point": "It runs", "met": False}]
+    ticked = [{"step": "Look", "status": "completed"}, {"step": "Do it", "status": "completed"}]
+    said = calling(kind, "update_plan", steps=steps, done_when=points)
+    chat.stand.plan([said, {"plan": ticked}, {"say": "Done."}])
+    assert lists(chat("look and do it")) == [
+        {"steps": steps, "done_when": points},
+        {"steps": ticked, "done_when": points},
+    ]
+
+
+@pytest.mark.parametrize("kind", ["codex"])
+@pytest.mark.parametrize("native", [True])
+def test_codexs_own_plan_keeps_the_numbers_of_the_list_it_goes_on_with(chat, kind):  # noqa: F811
+    own = [
+        {"step": "Look", "status": "completed"},
+        {"step": "Do it", "status": "inProgress"},
+        {"step": "Tell", "status": "pending"},
+    ]
+    listed = [
+        {"id": 2, "step": "Look", "status": "inProgress"},
+        {"id": 4, "step": "Do it", "status": "pending", "after": [2]},
+    ]
+    said = calling(kind, "update_plan", steps=listed)
+    chat.stand.plan([said, {"plan": own}, {"say": "Done."}])
+    assert lists(chat("look, do it and tell"))[-1] == {
+        "steps": [
+            {"id": 2, "step": "Look", "status": "completed"},
+            {"after": [2], "id": 4, "step": "Do it", "status": "inProgress"},
+            {"id": 5, "step": "Tell", "status": "pending"},
+        ]
+    }
+
+
 def test_a_second_approved_plan_has_a_list_of_its_own(make_client, wait_run, project_dir):
     client, _model = make_client(
         [text("1. A\n2. B"), text("Done."), text("1. C\n2. D\n3. E"), text("Done.")]
@@ -579,6 +746,7 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
     gate = Gate()
     said = {
         "steps": [row(1, "inProgress", who="Coder"), row(2, after=[1], who="Tester")],
+        "done_when": [{"point": "A is in", "met": False}],
     }
     later = {"steps": [{"id": 1, "step": "Part 1", "status": "completed"}, row(2, "inProgress")]}
     client, model = make_client(
@@ -599,7 +767,7 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
     until_true(lambda: work in client.app.state.runner._answer_over)
     gate.release()
     woken = woken_one(client, cid, 30)
-    told = STEPS_SO_FAR.format(steps=plan_list.told(said["steps"]))
+    told = STEPS_SO_FAR.format(steps=plan_list.told(said["steps"], said["done_when"]))
     assert "2. Part 2 (pending; after 1; who: Tester)" in told
     of_woken = model.calls_of["Lead"][3:]
     bare = [m for m in of_woken[0] if m["role"] == "assistant" and not m.get("content")]
@@ -613,8 +781,38 @@ def test_the_order_comes_back_in_the_answer_a_report_wakes(make_client, wait_run
                 row(1, "completed", who="Coder"),
                 row(2, "inProgress", after=[1], who="Tester"),
             ],
+            "done_when": said["done_when"],  # (left unsaid, it stands)
         }
     ]
+
+
+def test_a_woken_answer_can_still_say_what_showed_it(make_client, wait_run, project_dir):
+    """All steps done and a point still open: the answer a report wakes is told of the list."""
+    gate = Gate()
+    done = {
+        "steps": [row(1, "completed"), row(2, "completed")],
+        "done_when": [{"point": "A is in", "met": True}],
+    }
+    client, model = make_client(
+        {
+            "Lead": [
+                step(call("update_plan", done, "p1"), bg("Coder", "do A", "s1")),
+                text("Coder is at work on it"),
+                text("A is in."),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    until_true(lambda: run_id in client.app.state.runner._answer_over)
+    gate.release()
+    woken_one(client, cid, 30)
+    settled(client, cid, 30)
+    assert plan_list.NOT_MET.format(points="“A is in”") in tool_result(
+        model.calls_of["Lead"][1], "p1"
+    )
+    assert "- A is in (not met)" in model.calls_of["Lead"][2][0]["content"]
 
 
 def test_an_agents_record_says_its_step_and_a_message_may_move_it(

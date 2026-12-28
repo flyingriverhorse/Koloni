@@ -200,13 +200,25 @@
    "type": "function",
    "function": {
     "name": "browser_screenshot",
-    "description": "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate for browser_click. It is shown to you if your model takes images - the result says so - and saved in .koloni/browser/shots/ for the user, beside the chat, and at path too where given. For a model that takes no images, browser_read gives the page's text and outline.",
+    "description": "Take a picture of the page as it is now, 1280x720 in the light theme at first; a pixel on it is a page coordinate for browser_click. width and theme show the page in a narrow window or in the dark, and stay so for every step until you set them again or the browser starts anew. The result says the size and theme, and whether the page is wider than its window. The picture is shown to you if your model takes images - the result says so - and saved in .koloni/browser/shots/ for the user, beside the chat, and at path too where given. For a model that takes no images, browser_read gives the page's text and outline.",
     "parameters": {
      "type": "object",
      "properties": {
       "path": {
        "type": "string",
        "description": "Also save it here, a .png in the project."
+      },
+      "width": {
+       "type": "integer",
+       "description": "The window's width in whole pixels, 320 to 1920 (a phone's is about 375). Left out: as it is."
+      },
+      "theme": {
+       "type": "string",
+       "enum": [
+        "light",
+        "dark"
+       ],
+       "description": "What prefers-color-scheme answers the page. Left out: as it is."
       },
       "marks": {
        "type": "boolean",
@@ -363,7 +375,7 @@
    "type": "function",
    "function": {
     "name": "spawn_agent",
-    "description": "Hand a separate part of the work to a sub-agent in one of the roles below and get its report back. The sub-agent starts with a clean context: it sees only the task you write, not this conversation. You wait while it works.\nAvailable roles:\n- Orchestrator — Talks with the user and carries the work, alone or by handing parts to sub-agents.\n- Planner — Breaks a job into steps and says who should do each one. (changes no files)\n- Coder — Writes and changes code.\n- Tester — Runs the tests and reports what passes and what fails. (changes no files)\n- Reviewer — Reviews changes and reports problems. (changes no files)\n- Researcher — Finds things out in the codebase and on the web, with a browser of its own. (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files)",
+    "description": "Hand a separate part of the work to a sub-agent in one of the roles below and get its report back. The sub-agent starts with a clean context: it sees only the task you write, not this conversation. You wait while it works.\nAvailable roles:\n- Orchestrator — Talks with the user and carries the work, alone or by handing parts to sub-agents.\n- Planner — Breaks a job into steps and says who should do each one. (changes no files)\n- Coder — Writes and changes code.\n- Tester — Runs the tests, or uses the app as a user would, and reports what passes and what fails. (changes no files)\n- Reviewer — Reviews changes and reports problems. (changes no files)\n- Researcher — Finds things out in the codebase and on the web, with a browser of its own. (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files) (changes no files)",
     "parameters": {
      "type": "object",
      "properties": {

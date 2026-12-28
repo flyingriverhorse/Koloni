@@ -12,6 +12,8 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     'The work: from your message to the Orchestrator, and from an agent to the answer its report woke',
   ],
   [DASH.spawn, 'var(--border-strong)', 1.5, 'Handed to a sub-agent'],
+  [undefined, 'var(--border-strong)', 1.8, 'Between two steps: what the lower one waits for is done'],
+  [DASH.step, 'var(--border-strong)', 1.8, 'Between two steps: what the lower one waits for is not done yet'],
   [
     DASH.plan,
     'var(--border-strong)',
@@ -32,7 +34,12 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
   ],
   [DASH.handed, 'var(--accent)', 1.5, 'From a file you attached to the agent it was handed to (its dashes never move)'],
   [DASH.waits, 'var(--border-strong)', 1, 'Waits for a file another agent holds'],
-  [DASH.findings, 'var(--warn)', 1.5, 'Findings handed on: from the agent that found them to the one given them'],
+  [
+    DASH.findings,
+    'var(--warn)',
+    1.5,
+    'Findings handed on: from the agent - or the step - that found them to the one given them',
+  ],
   [
     DASH.talkLine,
     'var(--tool-team)',

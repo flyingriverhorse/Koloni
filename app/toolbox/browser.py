@@ -12,7 +12,8 @@ Measured 3 Nov 2026 on this machine, Chrome 156.0.8078.73 and Edge 156.0.4314.58
 one websocket to it takes Browser.getVersion, Target.createTarget / attachToTarget (flatten: the
 page's calls carry its sessionId), Page.enable / navigate / loadEventFired / captureScreenshot,
 Runtime.enable / evaluate / consoleAPICalled / exceptionThrown, Log.enable / entryAdded,
-Accessibility.getFullAXTree, Emulation.setDeviceMetricsOverride, Input.dispatchMouseEvent /
+Accessibility.getFullAXTree, Emulation.setDeviceMetricsOverride / setEmulatedMedia (28 Dec 2026:
+both in place, with no load, and held over the next page), Input.dispatchMouseEvent /
 insertText / dispatchKeyEvent, Browser.close (the process exits 0 within a second). `--version`
 is no measure: with the user's Chrome open it prints "Opening in existing browser session."
 """
@@ -87,6 +88,11 @@ INSIDE = (
     "*::*",
 )
 WIDTH, HEIGHT = 1280, 720
+NARROWEST, WIDEST = 320, 1920
+THEMES = ("light", "dark")
+# A page drawn anew by its own script, or one that fades to its other colours, is through by then.
+# shortcut: a longer fade is caught half way; the agent takes another picture.
+REDRAWN = 0.4
 MAX_READ = 20_000
 MAX_CONSOLE = 100
 LOAD_WAIT = 10.0
@@ -509,10 +515,11 @@ _TEXT_JS = _tag("text") + "document.body ? document.body.innerText : ''"
 _MOVED_JS = _tag("scrolly") + (  # (moved from %s, held a frame: on Linux it may land frames late)
     "(f => new Promise(r => { let n = 0, l = f; const k = () => scrollY != f && scrollY == l ? "
     "r(String(scrollY)) : n++ < 60 && (l = scrollY, requestAnimationFrame(k)); k(); setTimeout(() "
-    "=> r(scrollY + (n > 1 ? '' : ' (no frame came in 0.5 s: it may still move)')), 500) }))(%s)"
+    "=> r(scrollY + (n > 5 ? '' : ' (hardly a frame came in 0.5 s: it may still move)')), "
+    "500) }))(%s)"
 )
-# Whether the page scrolls sideways - wider than its layout's width (a pixel of rounding
-# aside; at a phone's width the window zooms out to what is wider, so not the window's own).
+# Whether the page is wider than its window (a pixel of rounding aside) - true too of one that
+# hides what runs over (`overflow-x: hidden`): there it is cut off, not scrolled to.
 _WIDE_JS = _tag("wide") + (
     "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
 )
@@ -662,6 +669,7 @@ class Browser:
         self.posting = 0.0
         # The last marked screenshot's - where the page was (`_HERE`), and each mark's centre.
         self.marked: tuple[str, list[tuple[float, float]]] = ("", [])
+        self.px, self.theme = WIDTH, THEMES[0]  # (the window as it stands: `window`)
         self._refused: list[str] = []
         self.gone = False
         self.crashed = False  # (the page's tab, till a page is loaded again: `CRASHED`)
@@ -777,10 +785,9 @@ class Browser:
             await self._call(method, params)
         for method in ("Runtime.enable", "Log.enable"):
             await self._call(method)
-        await self._call(
-            "Emulation.setDeviceMetricsOverride",
-            {"width": WIDTH, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": False},
-        )
+        await self.width(self.px)
+        # (Said, not left out: a headless Chrome takes the computer's own, measured on Windows.)
+        await self.scheme(self.theme)
         # A new window the page opens is attached before its first script runs (measured:
         # --block-new-web-contents does not stop one): it is closed (`_attached`).
         await self._send(
@@ -1212,7 +1219,7 @@ class Browser:
         self.marked, y = ("", []), json.dumps(await self._world(_tag("scrolly") + "scrollY"))
         await self._call(
             "Input.dispatchMouseEvent",
-            {"type": "mouseWheel", "x": WIDTH / 2, "y": HEIGHT / 2, "deltaX": 0, "deltaY": dy},
+            {"type": "mouseWheel", "x": self.px / 2, "y": HEIGHT / 2, "deltaX": 0, "deltaY": dy},
         )
         return f"scrolled {dy:+.0f}; the page is at y={await self._world(_MOVED_JS % y, wait=True)}"
 
@@ -1234,17 +1241,43 @@ class Browser:
             text = text[:room] + "\n[cut: the page's text goes on]"
         return f"{head}{text}\n\nOutline:\n{outline}" if outline else f"{head}{text}"
 
+    async def window(self, width: object, theme: object) -> None:
+        """The window as a screenshot asks for it, None as it is: it stays so till it is asked for
+        otherwise. BrowserError for a width or a theme that is none, with nothing changed."""
+        if width is not None and (type(width) is not int or not NARROWEST <= width <= WIDEST):
+            raise BrowserError(f"width must be whole pixels, {NARROWEST} to {WIDEST}")
+        if theme is not None and theme not in THEMES:
+            raise BrowserError('theme must be "light" or "dark"')
+        was = (self.px, self.theme)
+        if isinstance(width, int) and width != self.px:
+            await self.width(width)
+        if isinstance(theme, str) and theme != self.theme:
+            await self.scheme(theme)
+        if was != (self.px, self.theme):
+            await asyncio.sleep(REDRAWN)
+
     async def width(self, px: int) -> None:
-        """Set the window `px` wide - a phone's below 768 px, whose page reads its viewport tag as a
-        phone's does."""
+        """Set the window `px` wide: a narrow window of a computer's, not a phone. As a phone's
+        (`mobile`) a page wider than it, or with no viewport tag, is drawn smaller, and a click went
+        beside what it was for (measured, Chrome 156) - on a site past what its judge was shown.
+        shortcut: so a missing viewport tag, which a phone shows small, is not seen."""
         await self._call(
             "Emulation.setDeviceMetricsOverride",
-            {"width": px, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": px < 768},
+            {"width": px, "height": HEIGHT, "deviceScaleFactor": 1, "mobile": False},
         )
+        self.px = px
+
+    async def scheme(self, theme: str) -> None:
+        """Set what `prefers-color-scheme` answers the page."""
+        await self._call(
+            "Emulation.setEmulatedMedia",
+            {"features": [{"name": "prefers-color-scheme", "value": theme}]},
+        )
+        self.theme = theme
 
     async def wider(self) -> bool:
-        """Whether the page is wider than its window - it scrolls sideways - looked at in
-        KOLONİ's own world (`_world`): the page's scripts cannot change what it calls."""
+        """Whether the page is wider than its window (`_WIDE_JS`), looked at in KOLONİ's own world
+        (`_world`): the page's scripts cannot change what it calls."""
         return bool(await self._world(_WIDE_JS))
 
     def console(self) -> str:

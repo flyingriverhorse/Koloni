@@ -224,6 +224,7 @@ the branch is and what the buttons do with it, is behind its ⓘ.
 |---|---|
 | "main and Coder both changed …, and git cannot put the two together" | Ask the Orchestrator to send the agent on. KOLONİ brings your branch into the agent's, the agent puts the files together, and its next card merges. |
 | "Your folder has changes that are not committed" | Press **Put in uncommitted**, where the card offers it. Or commit, stash or unstage yours, then **Merge**. |
+| "the project has its own file there, which git leaves out" | The agent made a file of that name too, and a merge would write over yours. Move yours away. Or, if git should have it, take it off `.gitignore` and commit it. Then ask the Orchestrator to send the agent on. |
 | The project is on another branch now | Switch back to the branch the card names, then **Merge**. |
 | The agent changed files where you had changes not committed when it began | The same: **Put in uncommitted**, or commit yours, then **Merge**. |
 | The agent is at work again, or the branch still holds git's conflict marks | Wait for its next card. |

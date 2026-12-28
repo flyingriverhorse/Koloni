@@ -40,6 +40,9 @@ IMAGE_MOST = 10 * 2**20
 
 UNDER_STEP = " (the user sees it under the step: "  # (+ its copy's path and ")": `_picture`)
 
+# Of a screenshot's page that is wider than its window (`Browser.wider`).
+WIDE = "the page is wider than this window: it scrolls sideways, or what runs over is cut off; "
+
 # The arguments of a CLI's own image look that name the file (`_own_look`).
 LOOK_PATHS = ("path", "file_path", "AbsolutePath")
 
@@ -188,6 +191,7 @@ class BrowserMixin:
         elif name == "browser_read":
             said = await one.read()
         elif name == "browser_screenshot":
+            await one.window(args.get("width"), args.get("theme"))
             said = await self._shot(ctx, one, call_id, args.get("marks") is True, (ws, args))
         elif name == "browser_click":
             at, named = await one.point(
@@ -537,9 +541,13 @@ class BrowserMixin:
         beside the chat under the call's own id (`app.api.views` serves it there), and shown to the
         model at its next step where it takes images (`_history`) - a CLI's, session or native, in
         this result (as `_view_image`'s). With `marks`, numbered, and the list of the numbers first
-        in the result. A model not known to see images is told where the screenshot is saved and to
-        read the page with browser_read; so is a CLI's whose image is over the size it is sent."""
+        in the result, which says the window's size and theme, and of a page wider than it (`WIDE`).
+        A model not known to see images is told where the screenshot is saved and to read the page
+        with browser_read; so is a CLI's whose image is over the size it is sent."""
         data, listed = await one.screenshot(marks)
+        wide = False
+        with contextlib.suppress(browser.BrowserError):  # (a page going elsewhere: not known)
+            wide = await one.wider()
         name = f"{ctx.agent_id[:8]}-{call_id[:8]}.png"
         rel = f"{koloni.FOLDER}/browser/shots/{name}"
         target = one.profile.parent / "shots" / name
@@ -562,6 +570,8 @@ class BrowserMixin:
         said = (
             f"marks (for browser_click's mark): {listed}\n" if marks else ""
         ) + f"screenshot saved: {rel} (the user sees it beside the chat); "
+        said += f"taken at {one.px}x{browser.HEIGHT}, {one.theme} theme; "
+        said += WIDE if wide else ""
         if asked is not None:
             said += await self._shot_saved(ctx, asked[0], data, asked[1].get("path"))
         if "image" not in takes:

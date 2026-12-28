@@ -5,6 +5,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { guide, guideHolds } from './guide-shop.mjs'
 import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
+import { planMap, planMapHolds } from './plan-map.mjs'
 
 // A command that names a secret file: it waited on its card until 0.2.1; now that is a fact told to Full auto's judge,
 // and the line runs where the judge finds it fine or is off. check.py reads no argument: it prints "2 passed" as before.
@@ -451,7 +452,7 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   // The guide's pictures: a small shop's sentences (guide-shop.mjs).
-  const pictured = guide(messages)
+  const pictured = guide(messages) ?? planMap(messages)
   if (pictured)
     return typeof pictured === 'string'
       ? say(pictured)
@@ -1200,6 +1201,9 @@ function nextStep(all, tools = [], model = '') {
     return say(port ? `It listens on port ${port}, says settings.txt.` : `I could not read it: ${result}`)
   }
   if (/give the stripe key, 91/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    // (Nothing else to do: it asks again, and that call waits.)
+    if (result.startsWith('The user is asked for STRIPE_API_KEY'))
+      return toolCall('c912', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
     if (result.startsWith('STRIPE_API_KEY was given'))
       return toolCall('c911', 'run_command', { command: 'python key91.py' })
     return say(result.includes('key=***') ? 'The key was there, hidden.' : `No key: ${result}`)
@@ -1445,7 +1449,13 @@ http
                 : speaking
                   ? 900
                   : 0
-      setTimeout(() => res.destroyed || sse(res, told(waited(nextStep(messages, tools, model), tools))), wait)
+      const answer = () => {
+        if (res.destroyed) return
+        // (plan-map.spec.ts lets the walk on, stage by stage)
+        if (planMapHolds(messages)) return setTimeout(answer, 100)
+        sse(res, told(waited(nextStep(messages, tools, model), tools)))
+      }
+      setTimeout(answer, wait)
     })
   })
   .listen(PORT, '127.0.0.1', () => console.log(`fake model on ${PORT}`))

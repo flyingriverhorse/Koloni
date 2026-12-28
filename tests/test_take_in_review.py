@@ -8,23 +8,31 @@ import asyncio
 import re
 from functools import partial
 
+import pytest
+
 from app.agent.take_in_texts import (
     ALREADY_IN,
+    CONFLICTED,
+    HELD_NAMED,
+    HELD_THEIRS,
     NOTHING_WAITS,
     TAKE_IN_SCHEMA,
     WAITS,
 )
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (fixtures)
+from tests.test_chat_candidates import back, chat
 from tests.test_chat_flow import not_the_users, text
 from tests.test_claude_native import claude_app  # noqa: F401
 from tests.test_copilot_agent import copilot_native  # noqa: F401
 from tests.test_native_agent import native_app  # noqa: F401
 from tests.test_parallel import until
+from tests.test_plain_chat_scenarios import say
 from tests.test_session_agent import session_app  # noqa: F401
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import (
     edit,
+    git,
     lines,
     needs_git,
     repository,
@@ -177,6 +185,93 @@ def test_three_namesakes_are_named_by_their_handles_and_a_discarded_one_is_none(
     assert plain(result_of(model, "t3")) == taken()
     assert (project_dir / "c.txt").read_bytes() == b"C\n"
     assert (project_dir / "b.txt").read_bytes() == b"b\n" and lines(project_dir)[1] == "two"
+
+
+def test_two_agents_add_one_new_file_and_both_go_in(make_client, wait_run, project_dir):
+    """K139, K140 (live, 27 Dec 2026): once the first piece was in, the second's NOTES.md read as the
+    user's own file there though git tracks it by then: held back at every look, also once its agent
+    had put the two together. And the agent that went on in an answer a report woke stood beside its
+    earlier self: "Coder 2" named "more than one piece", with one listed."""
+    gates = [Gate(), Gate()]
+
+    def bg(name, id):
+        given = {"role": "Coder", "task": f"notes of {name}", "background": True}
+        return call("spawn_agent", given, id)
+
+    def notes(words, id):
+        return step(call("write_file", {"path": "NOTES.md", "content": words}, id))
+
+    up = {"to": "Coder 2", "message": "bring your branch up to date"}
+    lead = [step(bg("one", "s1"), bg("two", "s2")), text("at work"), text("one is back")]
+    lead += [take(id="t1"), take(agent="Coder 2", id="t2"), step(call("message_agent", up, "m"))]
+    lead += [take(agent="Coder 2", id="t3"), text("both are in")]
+    second = [
+        *[notes("two\n", "w2"), gates[1].step(text("ok"))],
+        *[step(call("read_file", {"path": "NOTES.md"}, "r")), notes("one\ntwo\n", "w3")],
+        text("both stand in it"),
+    ]
+    first = [notes("one\n", "w1"), gates[0].step(text("ok"))]
+    client, model = make_client({"Lead": lead, "Coder": first, "Coder 2": second})
+    cid = chat(client, project_dir)
+    wait_run(client, cid, say(client, cid, "both write a line into NOTES.md"), timeout=LONG)
+    for at, gate in enumerate(gates, 1):
+        gate.wait_partial()
+        back(client, cid, gate, at)
+    assert plain(result_of(model, "t1")) == taken(), result_of(model, "t1")
+    clash = CONFLICTED.format(files="NOTES.md", name="Coder 2", into="main")
+    assert result_of(model, "t2") == WAITS.format(why=clash), result_of(model, "t2")
+    assert result_of(model, "t3").startswith("MERGED "), result_of(model, "t3")
+    assert (project_dir / "NOTES.md").read_text() == "one\ntwo\n"
+
+
+@pytest.mark.parametrize("name", ["NOTES.md", "notes.md"])
+@pytest.mark.parametrize("git_has", ["tracked", "ignored", "tracked, ignored"])
+def test_only_a_file_git_does_not_track_there_is_held_back(
+    make_client, wait_run, project_dir, name, git_has
+):
+    """K139: the project got its NOTES.md while an agent made one. One git tracks is a clash as any;
+    the user's own, which git ignores, is never the branch's to write over - nor is one whose name
+    differs in case alone, where the disk takes the two for one. Held once is not held for good."""
+    tracks, ignores = "tracked" in git_has, project_dir.parent / "ignores"
+    held, theirs = Gate(), project_dir / "NOTES.md"
+
+    def write(words, id):
+        return step(call("write_file", {"path": name, "content": words}, id))
+
+    coder = [step(edit("two", "TWO-agent")), write("agent's\n", "w1"), held.step(text("ok"))]
+    coder += [step(call("read_file", {"path": name}, "r")), write("both\n", "w2"), text("both")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=[SPAWN, take(id="t"), text("said")]
+    )
+    held.wait_partial()
+    theirs.write_text("the user's\n")
+    one = (project_dir / name).exists()  # (a disk that tells no case apart)
+    git(project_dir, "config", "core.excludesFile", str(ignores))
+    ignores.write_text("NOTES.md\n" if "ignored" in git_has else "")
+    if tracks:
+        git(project_dir, "add", "-f", "NOTES.md")
+        git(project_dir, "commit", "-q", "-m", "the user's notes")
+    held.release()
+    wait_run(client, cid, run_id, timeout=LONG)
+    model = model_of(client)
+    said = result_of(model, "t")
+    assert theirs.read_text() == "the user's\n", said
+    if not one:
+        return
+    clash = CONFLICTED.format(files=name, name="Coder", into="main")
+    if git_has == "tracked" and name == "NOTES.md":
+        assert said == WAITS.format(why=clash)
+        return
+    why = HELD_THEIRS.format(n=1, files=HELD_NAMED.format(files=name))
+    assert said == WAITS.format(why=why), said
+    if git_has == "ignored" and name == "NOTES.md":  # the user has git track it; its agent goes on
+        ignores.write_text("")
+        git(project_dir, "add", "NOTES.md")
+        git(project_dir, "commit", "-q", "-m", "the user's notes")
+        up = {"to": "Coder", "message": "bring your branch up to date"}
+        model.by_agent["Lead"] += [step(call("message_agent", up, "m")), take(id="t2"), text("ok")]
+        again(client, cid, "git has my notes now, put the two together", wait_run)
+        assert result_of(model, "t2") == WAITS.format(why=clash), result_of(model, "t2")
 
 
 # --- A: an agent told to go on is no card to take ------------------------------------------

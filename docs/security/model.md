@@ -206,8 +206,8 @@ An agent that runs commands with KOLONİ's own tool can ask you for a key by its
 **Give a secret to its commands?** A CLI working with its own tools cannot.
 
 - **Where the value goes.** You type it in a hidden field. It is kept in memory only, for the work on that message, and
-  goes only into the environment of that work's commands. KOLONİ does not send it to the model or write it to the chat, and
-  shows it as `***` where a command prints it. **A command that has it can still send it, or print it in another form**,
+  goes only into the environment of the commands that work starts after you gave it. KOLONİ does not send it to the model or
+  write it to the chat, and shows it as `***` where a command prints it. **A command that has it can still send it, or print it in another form**,
   which the model then reads. When the work ends, KOLONİ's own copy is gone.
 - **It does not come into your project.** **Take in** refuses a file that holds it, or that has it in its name. The card
   names the file and shows none of it. Make that file yourself, or ask the agent to read the key from its variable.

@@ -14,6 +14,7 @@ from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.arguments import PICK_PROPERTIES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
+from app.toolbox.browser_tools import BROWSER_SCHEMAS
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.toolbox.computer_tools import fn as _fn
 from app.workspace import (
@@ -135,115 +136,7 @@ TOOL_SCHEMAS = [
         ["command"],
     ),
 ]
-# The agent tries a page itself, in a headless browser of its own. This machine's
-# pages: a preview it started with keep_running, or a file in the project - and
-# a site out on the internet the user allows.
-BROWSER_HERE = (
-    "This machine's pages (a preview you started with keep_running, or a file in the project), and "
-    "sites out on the internet: one the user marked Ask first is looked at by KOLONİ's judge "
-    "first. On a site, sending a form, typing into a password field and clicking Sign in, Pay, "
-    "Buy and the like are looked at by KOLONİ's judge first."
-)
-BROWSER_SCHEMAS = [
-    _fn(
-        "browser_open",
-        f"Open a page in your own headless browser and wait for it to load. {BROWSER_HERE} "
-        "A preview's page can reach the other ports of this machine; a site's page reaches "
-        "only https out. Opening a site after a preview, or the other way, starts the browser "
-        "anew. The browser is yours for the rest of your work; one page at a time.",
-        {
-            "url": {
-                "type": "string",
-                "description": "An address on this machine, such as "
-                "http://localhost:PORT/..., a file of the project by its path "
-                "(docs/index.html), or a site's address (https://example.com/).",
-            }
-        },
-        ["url"],
-    ),
-    _fn(
-        "browser_screenshot",
-        "Take a picture of the page as it is now: 1280x720; a pixel on it is a page coordinate "
-        "for browser_click. It is shown to you if your model takes images - the result says so - "
-        "and saved in .koloni/browser/shots/ for the user, beside the chat, and at path too where "
-        "given. For a model that takes no images, browser_read gives the page's text and outline.",
-        {
-            "path": {"type": "string", "description": "Also save it here, a .png in the project."},
-            "marks": {
-                "type": "boolean",
-                "description": "Number what one can click or read on "
-                "the picture (1, 2, 3...) and list them, for browser_click's mark.",
-            },
-        },
-        [],
-    ),
-    _fn(
-        "browser_click",
-        "Click on the page: an element by CSS selector, by the words on it (a button's or "
-        "link's text, a field's placeholder or label), at a point, or at a mark. Give one of "
-        "the four. Then it waits for a page the click opens. Prefer selector or text. For an "
-        "element with no words - an icon, a canvas, a map - take browser_screenshot, read the "
-        "point off it (its pixels are page coordinates) and give x, y, or a mark number; then "
-        "browser_read to see what the click did.",
-        {
-            "selector": {
-                "type": "string",
-                "description": "A CSS selector, e.g. #start or button.primary.",
-            },
-            "text": {"type": "string", "description": "The words on the element, e.g. Start."},
-            "x": {"type": "number", "description": "Point from the left, in page pixels."},
-            "y": {"type": "number", "description": "Point from the top, in page pixels."},
-            "mark": {
-                "type": "integer",
-                "description": "A number from the last browser_screenshot taken with marks.",
-            },
-        },
-        [],
-    ),
-    _fn(
-        "browser_type",
-        "Type text into a field: the one the selector names (what it held is replaced), or "
-        "the one that has the focus. Press keys with browser_key.",
-        {
-            "selector": {
-                "type": "string",
-                "description": "A CSS selector of the field; left "
-                "out, the field that has the focus.",
-            },
-            "text": {"type": "string"},
-        },
-        ["text"],
-    ),
-    _fn(
-        "browser_key",
-        "Press one key on the page: Enter, Tab, Escape, Backspace, Delete, ArrowUp, ArrowDown, "
-        "ArrowLeft, ArrowRight, Home, End, PageUp, PageDown, or a single character.",
-        {"key": {"type": "string"}},
-        ["key"],
-    ),
-    _fn(
-        "browser_scroll",
-        "Scroll the page by so many pixels: positive down, negative up.",
-        {"dy": {"type": "number"}},
-        ["dy"],
-    ),
-    _fn(
-        "browser_read",
-        "Read the page: its address and title, its visible text, and an outline of what can "
-        "be acted on (headings, links, buttons, fields and their values), at most 20 000 "
-        "characters.",
-        {},
-        [],
-    ),
-    _fn(
-        "browser_console",
-        "The page's console messages and errors since the last call (or since it was opened).",
-        {},
-        [],
-    ),
-]
-BROWSER_TOOLS = tuple(schema["function"]["name"] for schema in BROWSER_SCHEMAS)
-TOOL_SCHEMAS += BROWSER_SCHEMAS
+TOOL_SCHEMAS += BROWSER_SCHEMAS  # (`app.agent.browser_mixin`)
 TOOL_SCHEMAS += COMPUTER_SCHEMAS  # (`app.agent.computer_mixin`)
 # A draw.io diagram of the project as a picture beside it (`app.toolbox.diagram`).
 TOOL_SCHEMAS.append(
@@ -376,10 +269,10 @@ MAX_WHY_CHARS = 500
 ASK_SECRET_SCHEMA = _fn(
     "ask_secret",
     "Ask the user for a secret your commands need (an API key, a password) by its variable's "
-    "name, and say why. They type it on a card you never see: given, the commands run in "
-    "this turn have it in their environment under that name, and it is hidden where they "
-    "print it as it is. KOLONİ does not tell you its value; it is gone when the turn ends. "
-    "Never ask for one in the chat.",
+    "name, and say why. It puts up a card you never see and returns: go on with what does not need "
+    "it. You are told when they give it; the commands you start then have it in their environment "
+    "under that name, hidden where they print it as it is, until the turn ends. With nothing else "
+    "left, call it again with that name: it waits. Never ask for one in the chat.",
     {
         "name": {"type": "string", "description": "The variable's name, e.g. STRIPE_API_KEY."},
         "why": {"type": "string", "description": "In a sentence, what your commands need it for."},

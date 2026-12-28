@@ -76,7 +76,7 @@ def test_the_orchestrators_plan_is_shown_masked_cut_and_gone_with_the_turn(
         time.sleep(0.05)
     late = client.get(f"/api/conversations/{cid}/events", params={"once": True}).text
     assert tool_result(model.calls_of["Lead"][1], "p1") == PLAN_SHOWN.format(
-        k=3, m=30
+        k=2, m=30
     ) + NOT_FIT.format(which="")
     (shown,) = sent
     plan = shown["plan"]
@@ -111,7 +111,7 @@ def test_a_clis_orchestrator_is_told_of_it_and_its_plan_is_kept(chat, kind, nati
     chat.stand.plan([{way: "update_plan", "args": {"steps": steps}}, {"say": "Done."}])
     snap = chat("now mend it")
     (kept,) = [one for one in snap["tool_calls"] if one["name"] == "update_plan"]
-    assert (kept["status"], kept["result"]) == ("succeeded", PLAN_SHOWN.format(k=2, m=2)), kept
+    assert (kept["status"], kept["result"]) == ("succeeded", PLAN_SHOWN.format(k=1, m=2)), kept
     assert json.loads(kept["arguments"]) == {"steps": steps}
 
 

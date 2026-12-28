@@ -51,10 +51,10 @@ export const readDecisions = (projectId: string | null, since: string | null, un
 export const weekStart = (now = new Date()) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).toISOString()
 
-/** When something was, as this machine's clock says it: "04:40" today, "Mon 04:40" in the last days, "24 Dec 04:40" before. */
+/** When something was, as this machine writes a time: "04:40" ("04:40 AM") today, "Mon 04:40" in the last days, "24 Dec 04:40" before. */
 export function stamp(iso: string, now = new Date()): string {
   const at = new Date(iso)
-  const time = { hour: '2-digit', minute: '2-digit', hour12: false } as const
+  const time = { hour: '2-digit', minute: '2-digit' } as const
   return at.toDateString() === now.toDateString()
     ? at.toLocaleTimeString([], time)
     : now.getTime() - at.getTime() < 6 * 24 * 60 * 60 * 1000
