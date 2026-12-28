@@ -1,10 +1,8 @@
-import { Warning } from '@phosphor-icons/react'
 import type { CSSProperties } from 'react'
-import type { Role, Skill } from '../api/types'
-import { cannotRun } from '../agents/SkillWindow'
+import type { Skill, SkillRecordRow } from '../api/types'
 import { GLASS, GlassJar } from '../shell/GlassJar'
 import { Bee } from './Flower'
-import { honeyOf, namesOf, readable } from './skillList'
+import { honeyOf, readable, readersOf } from './skillList'
 
 /** Where the bees sit, in turn; more than these are said in words. */
 const SEATS = [
@@ -31,24 +29,24 @@ export function SmallJar({ name }: { name: string }) {
 
 interface Props {
   skills: Skill[]
-  roles: Role[]
-  off: string[]
-  serversOff?: string[]
+  /** The record's rows; null while not read, a text where it could not be. */
+  rows: SkillRecordRow[] | string | null
   /** The name of the one whose panel is open. */
   open: string | null
   /** The skill's id, added a moment ago: its honey is poured. */
   fresh: string | null
-  /** The role's id, given the open one a moment ago: its bee comes. */
-  guest: string | null
-  /** The one added a moment ago that its role could not be taught. */
-  untaught: { id: string; role: string } | null
-  /** Poured, or landed: not again each time the tab is shown. */
+  /** Poured: not again each time the tab is shown. */
   onSettled: () => void
   onOpen: (name: string) => void
 }
 
-/** The shelf: each skill a jar, a button that opens its panel; a bee on it for each role that can use it. */
-export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, untaught, onSettled, onOpen }: Props) {
+/** The shelf: each skill a jar, a button that opens its panel; a bee on it for each role that read it lately. */
+export function Shelf({ skills, rows, open, fresh, onSettled, onOpen }: Props) {
+  // Two names, or one and how many more; nothing while the record is not known.
+  const edge = (readers: string[]) =>
+    readers.length > 2
+      ? `${readers[0]} and ${readers.length - 1} more`
+      : readers.join(', ') || (Array.isArray(rows) ? 'Not read yet' : '')
   if (skills.length === 0)
     return (
       <div className="shelf">
@@ -61,9 +59,8 @@ export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, unta
   return (
     <ul className={`shelf${skills.length > FEW ? ' shelf-many' : ''}`} aria-label="Skills">
       {skills.map(skill => {
-        const given = roles.filter(role => role.skills.includes(skill.name))
-        const kept = skill.enabled ? given.filter(role => cannotRun(skill, role, off, serversOff)) : []
-        const bees = skill.enabled ? given.filter(role => !kept.includes(role)) : []
+        const own = Array.isArray(rows) && skill.enabled ? rows.filter(row => row.skill === skill.name) : []
+        const readers = readersOf(own).map(([role]) => role)
         const shown = open === skill.name
         return (
           <li key={skill.id}>
@@ -91,11 +88,9 @@ export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, unta
                   )
                 }
               >
-                {bees.slice(0, SEATS.length).map((role, at) => (
-                  <g key={role.id} transform={`translate(${SEATS[at].join(' ')})`}>
-                    <g className={shown && guest === role.id ? 'jar-guest' : undefined}>
-                      <Bee />
-                    </g>
+                {readers.slice(0, SEATS.length).map((role, at) => (
+                  <g key={role} transform={`translate(${SEATS[at].join(' ')})`}>
+                    <Bee />
                   </g>
                 ))}
               </GlassJar>
@@ -103,21 +98,7 @@ export function Shelf({ skills, roles, off, serversOff, open, fresh, guest, unta
                 <span>{readable(skill.name)}</span>
               </span>{' '}
               <span className="jar-edge">
-                <span>
-                  {untaught?.id === skill.id ? (
-                    <>
-                      <Warning size={12} weight="fill" aria-hidden /> Not taught to the {untaught.role}
-                    </>
-                  ) : kept.length > 0 ? (
-                    <>
-                      <Warning size={12} weight="fill" aria-hidden /> {namesOf(kept)} can’t use it yet
-                    </>
-                  ) : !skill.enabled ? (
-                    'Turned off'
-                  ) : (
-                    namesOf(bees) || 'No one knows it yet'
-                  )}
-                </span>
+                <span>{skill.enabled ? edge(readers) : 'Turned off'}</span>
               </span>
             </button>
           </li>

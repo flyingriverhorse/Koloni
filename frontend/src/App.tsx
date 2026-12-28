@@ -708,8 +708,6 @@ export function App() {
       picked={picked('agents')?.id}
       roles={roles}
       providers={providers}
-      skills={skills}
-      onOpenSkills={name => go('tools', name ? `skill:${name}` : 'skills')}
       onCreate={useApp.getState().createRole}
       onDelete={useApp.getState().deleteRole}
       onReset={useApp.getState().resetRole}
@@ -804,7 +802,6 @@ export function App() {
         onSkillOn: useApp.getState().setSkillOn,
         onDeleteSkill: useApp.getState().deleteSkill,
         onSkillRecord: useApp.getState().skillRecord,
-        onPatchRole: useApp.getState().patchDrawnRole,
       }}
     />
   )

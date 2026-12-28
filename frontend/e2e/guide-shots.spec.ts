@@ -14,6 +14,7 @@ import {
   closeProjectPage,
   gitOf,
   level,
+  messageBox,
   openFreshConversation,
   openProvider,
   projectPage,
@@ -848,14 +849,19 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await upload('systematic-debugging', 'Finds the root cause before a fix.', 'Read, repeat, find what changed.'),
   ]
   const skillIds = await Promise.all(skills.map(async added => ((await added.json()) as { id: string }).id))
-  // The Coder is given postgres and release-notes: their cards name it.
-  type Given = { id: string; name: string; mcp: string[]; skills: string[] }
+  // The Coder is given postgres: its card names it.
+  type Given = { id: string; name: string; mcp: string[] }
   const coder = ((await (await request.get('/api/roles')).json()) as Given[]).find(role => role.name === 'Coder')!
-  const give = (mcp: string[], skills: string[]) =>
-    request.patch(`/api/roles/${coder.id}`, { headers: OWN, data: { mcp, skills } })
-  expect((await give([...coder.mcp, 'postgres'], [...coder.skills, 'release-notes'])).ok()).toBe(true)
+  const give = (mcp: string[]) => request.patch(`/api/roles/${coder.id}`, { headers: OWN, data: { mcp } })
+  expect((await give([...coder.mcp, 'postgres'])).ok()).toBe(true)
   try {
     await openChat(page)
+    // The Coder and the Orchestrator read release-notes: their bees sit on its jar.
+    await messageBox(page).fill('Ask a sub-agent in the Coder role to do this: read the release-notes skill')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    const chat = page.getByRole('region', { name: 'Chat' })
+    await expect(chat.getByRole('button', { name: /Coder.*release-notes/ })).toContainText('done', { timeout: 20_000 })
+    await say(page, 'Read the release-notes skill', 'The skill is read.')
     // (A server's trust taken back is known from a reading on the page: the plan grows a tool, then it is read there.)
     writeFileSync(
       path.join(plans, 'browser-tools.json'),
@@ -896,13 +902,14 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await picture(page, 'tools-koloni')
 
     await page.getByRole('tab', { name: /^Skills/ }).click()
+    await expect(page.getByRole('button', { name: /^Release notes/ })).toContainText('Coder, Orchestrator')
     await page.getByRole('button', { name: /^Release notes/ }).click()
     await expect(page.getByRole('region', { name: /^Writes a CHANGELOG entry/ })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 900 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
-    await give(coder.mcp, coder.skills)
+    await give(coder.mcp)
     for (const id of skillIds) await request.delete(`/api/skills/${id}`, { headers: OWN })
     rmSync(plans, { recursive: true, force: true })
   }
