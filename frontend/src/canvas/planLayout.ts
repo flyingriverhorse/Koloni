@@ -249,7 +249,8 @@ function wayOn(rows: Box[][], inGap: string[][], name: string, from: Box, to: Bo
     return foot + (gapOf(inGap[gap]) * (at || 1)) / (inGap[gap].length + 1)
   }
   const past = rows.slice(a + 1, b).flat()
-  const lane = laneBy(past, out, into)
+  // (Lines that meet turn where they meet: under the first half of a broken row they would seem to lead to its second.)
+  const lane = name.startsWith('to ') ? laneBy(past, into, out) : laneBy(past, out, into)
   const corners: Corner[] = [
     [from.main + from.long + from.foot, out],
     [rail(a), out],

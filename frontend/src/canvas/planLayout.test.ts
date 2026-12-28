@@ -215,3 +215,15 @@ test('a box dragged takes its lines along; the others stay', () => {
   expect(moved.at(-1)).toEqual({ x: to.x + STEP_W / 2, y: to.y })
   expect(trunks['step:w:1>step:w:2']).toEqual(auto.trunks['step:w:1>step:w:2'])
 })
+
+test('a row that is broken: what waits for its first half does not turn under it, where it would seem to lead to the second', () => {
+  const rows = [row(1, 'inProgress'), ...[2, 3, 4].map(n => row(n, 'pending', after(1)))]
+  const { nodes, edges } = mapOf(
+    planWork([shows([...rows, row(5, 'pending', after(2, 3, 4)), row(6, 'pending', after(2))])]),
+  )
+  const { positions: p, trunks } = layoutGraph(nodes, edges, 'down', 2)
+  expect(p['step:w:4'].y).toBeGreaterThan(p['step:w:2'].y) // (the second half)
+  const line = trunks[edges.find(e => e.source === 'step:w:2' && e.target === 'step:w:5')!.id]
+  const turns = line.filter((to, i) => i && to.y === line[i - 1].y && to.x !== line[i - 1].x)
+  expect(turns.map(to => to.y > p['step:w:4'].y)).toEqual([true])
+})
