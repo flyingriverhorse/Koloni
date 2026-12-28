@@ -13,12 +13,13 @@ from sqlalchemy import literal_column, select
 
 from app.agent import asks_open, candidates_plans, plan_document
 from app.agent.ctx import Ctx
-from app.agent.tiers_mixin import NOT_HAD, _with_last
+from app.agent.tiers_mixin import MOVED_ON, NOT_HAD, _with_last
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Agent, Conversation, FileChange, Message, Provider, Run
+from app.llm.limits import ACCOUNT_LIMITS
 from app.llm.providers import mode_of, window_said
 from app.shapes.serialize import conversation_out, run_out
-from app.teams.roles import ALL_TOOLS, find_role, shown_name, tools_off
+from app.teams.roles import ALL_TOOLS, find_role, shown_name, title_of, tools_off
 from app.teams.team import Would, quoted, would_run
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, PLAN_SHAPE, TRY_WAYS_SCHEMA
@@ -42,6 +43,7 @@ PLAN_TURN = (
     f"with no `{DETAILS}` line: the plan that waits stays on its card."
 )
 PLAN_MOST = 20_000  # characters
+CHATS_OWN = "this chat's own model"  # (where a plan is written with no strongest model to be had)
 ON_ITS_CARD = (
     "Your plan is on its card: the user approves it, changes it or turns it down there. End your "
     "answer now, in one short sentence. Change nothing and start nothing: approved, the work "
@@ -96,6 +98,11 @@ SWITCHED_OFF = (
 )
 
 
+def _own(would: Would) -> str:
+    """The Orchestrator's own model, as the reason on its row names it."""
+    return "the role's own model" if would.source == "role" else CHATS_OWN
+
+
 class PlanningMixin:
     """The agree_first tool of `AgentRunner`, what holds an answer whose plan waits, and a plan
     turn's model."""
@@ -146,18 +153,20 @@ class PlanningMixin:
     def _lead_model(
         self: "AgentRunner", session, t: "_LeadTurn", would: Would
     ) -> tuple[str | None, str | None]:
-        """What a turn's Orchestrator runs on, set on `t`: the model's name, and why it is not its
-        tier's first, said on its row from the start."""
+        """What a turn's Orchestrator runs on, set on `t`: the model's name, and why it is not the
+        first of its tier or of its role's list, said on its row from the start."""
         t.provider, wanted = would.provider, would.model_id
         # shortcut: the Lead's own move onto a provider paid per token is only shown on the
         # turn by this line, not in PAID_SWITCH's words; say it so if it is missed.
-        moved = would.moved if would.source == "tier" else None
+        moved = would.moved
         # A plan is written by the team guide's strongest model where there is one (one a
         # pick could open with the plan's tools), else the conversation's own.
         t.strongest, stepped = would.pick("strongest") if t.planning else (None, None)
         if t.strongest:
             t.provider = session.get_one(Provider, t.strongest[0].provider_id)
             wanted, moved = t.strongest[1], stepped
+        elif stepped and stepped not in (moved or ""):
+            moved = f"{stepped}; {moved}" if moved else f"{stepped}: {_own(would)}"
         t.model = self.providers.client(t.provider, wanted, tries=True)
         if (
             t.planning
@@ -175,8 +184,10 @@ class PlanningMixin:
         self: "AgentRunner", ctx: Ctx, t: "_LeadTurn"
     ) -> tuple[Ctx, str, str | None]:
         """A plan turn's work, on the next model (`_plans_on_next`) while its account does not have
-        the one asked. Its context as it ran last, how it ended, and why."""
+        the one asked, or is at its limit - midway too: it only read, and the next goes on from
+        there. Its context as it ran last, how it ended, and why."""
         tried: set[tuple] = set()
+        spent: set[str] = set()  # (the providers at their limit)
         while True:
             if getattr(t.model, "native", False) and not (
                 getattr(t.model, "asks", False) or getattr(t.model, "reads", False)
@@ -184,22 +195,27 @@ class PlanningMixin:
                 return ctx, "failed", NO_PLAN_ON.format(provider=t.provider.name)
             status, error = await self._attempt(ctx)
             tried.add((ctx.provider_id, ctx.model_name))
-            refused = status == "failed" and self._failed.get(ctx.agent_id, (None,) * 4)[3]
-            if not refused or (went := self._plans_on_next(ctx, t, tried)) is None:
+            _said, failure, _resets, refused = self._failed.get(ctx.agent_id, (None,) * 4)
+            if failure in ACCOUNT_LIMITS and ctx.provider_id:
+                spent.add(ctx.provider_id)
+            moves = status == "failed" and (refused or failure in ACCOUNT_LIMITS)
+            if not moves or (went := self._plans_on_next(ctx, t, tried, spent)) is None:
                 return ctx, status, error
             ctx = went
 
     def _plans_on_next(
-        self: "AgentRunner", ctx: Ctx, t: "_LeadTurn", tried: set[tuple]
+        self: "AgentRunner", ctx: Ctx, t: "_LeadTurn", tried: set[tuple], spent: set[str]
     ) -> Ctx | None:
         """The Orchestrator of a plan turn on the model that plans now that the refused one is off
-        (`_refused`): the next strongest, else the chat's own. None where that was `tried` too."""
+        (`_refused`) or its provider is at its limit (`spent`): the next strongest, else the next of
+        the role's list, else the chat's own, the user's pick (`would_run`). None where that was
+        `tried` too."""
         with self._factory() as session:
             role, chat = (
                 find_role(session, ctx.role, ctx.cid),
                 session.get_one(Conversation, ctx.cid),
             )
-            would = would_run(session, role, chat, tools=t.lead_tools)
+            would = would_run(session, role, chat, tools=t.lead_tools, spent=spent)
             wanted, moved = self._lead_model(session, t, would)
             had, paid = session.get_one(Agent, ctx.agent_id).chosen_why, None
             if role and t.strongest:  # (the chat's own model is the user's pick)
@@ -207,10 +223,20 @@ class PlanningMixin:
                 paid = self._paid_switch(role, left, t.provider)
         if (t.provider.id, wanted) in tried:
             return None
-        self._failed.pop(ctx.agent_id, None)  # (the model's it left)
+        said, _failure, _resets, refused = self._failed.pop(ctx.agent_id)  # (the model's it left)
         new = shown_name(t.provider.name) + (f" · {wanted}" if wanted else "")
-        where = moved or ("the next strongest model" if t.strongest else "this chat's own model")
-        note = NOT_HAD.format(old=ctx.model_name, new=new, where=where)
+        where = moved or ("the next strongest model" if t.strongest else _own(would))
+        note = (
+            NOT_HAD.format(old=ctx.model_name, new=new, where=where)
+            if refused
+            else MOVED_ON.format(
+                name=title_of(ctx.role),
+                old=shown_name(ctx.provider or "its provider"),
+                new=new,
+                where=where,
+                why=said.rstrip("."),
+            )
+        )
         self._set_agent(
             ctx.cid,
             ctx.agent_id,

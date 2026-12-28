@@ -181,7 +181,8 @@ FINDINGS_ANSWERED = (
 SPAWN_STARTED = (
     "started: {name}, working; its result will come to you as a message from {name} - with a "
     "later tool's result, or after you end your turn, when you are started again to read it. "
-    "Go on with other work meanwhile; do not open it again or wait for it."
+    "Go on with other work meanwhile, or end your turn now: a command that waits (a sleep) only "
+    "holds the result back. Do not open it again."
 )
 # What its CLI opener is told of a spawn_agent that ended before its sub-agent ran: KOLONİ's own
 # word - its fixed wording only (`_comes_later`), never a text an agent wrote any of.

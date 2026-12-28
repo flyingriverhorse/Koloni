@@ -63,9 +63,15 @@ How to write an entry (every release looks the same):
 - **To-do**: a fault an agent meets beside its job is not lost. The agent names it in its report; the Orchestrator is told to mend a small one near the work, put any it leaves on To-do, and tell you which it did ([docs](docs/automation/todo.md#follow-up-tasks)).
 - **Chat**: each time the Orchestrator updates its list of steps, KOLONİ tells it how many are done, and which it took from at work back to waiting.
 - **Chat**: an agent that asks you for a secret goes on with the work that does not need it, and is told when you give it or say no. Only with nothing else left does it wait for you. Before, it stood still until you answered the card ([docs](docs/use/ready.md#a-secret)).
+- **Canvas**: the last project's tab closes too, from its panel or with Delete. Only the empty Canvas is left, with **Open a project** and **Chats**, also after a reload. Your chats, their work and your files stay. Deleting your last chat leaves the same; before, KOLONİ started a new one ([docs](docs/use/chat-and-canvas.md#tabs-above-the-canvas)).
 
 ### Fixed
 
+- **Chat**: with **Plan first** on, a plan no longer fails with "limit reached" because the plan of your strongest model is used up. The next strongest model writes it, or the chat's own model where none is left, and the Orchestrator's **Details** say why ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
+- **Agents**: KOLONİ no longer picks a model whose plan it knows to be used up, with no credits left. The next model of the tier or of the role's **Try first** list gets the job, else the chat's, and the agent's line says why. A model you chose yourself stays ([docs](docs/models/limits.md#a-plan-that-is-used-up)).
+- **Agents**: where the Orchestrator's role has a **Try first** list and its first model is passed over, its **Details** now say why ([docs](docs/models/providers.md)).
+- **Agents**: a Codex plan with room left is no longer taken for one with none because the account has no credits. It is named again as a provider to go on with when an agent's model fails, and the advisor and the judge of candidates run on it ([docs](docs/models/providers.md)).
+- **Models**: past **Step down a tier**, an agent no longer goes to a lower model on another account of the same CLI, unless it is the one you put the chat on ([docs](docs/models/setup-cli.md#several-accounts)).
 - **Permissions**: at Full auto the judge no longer refuses an agent that clears its own trial folder under the computer's temp folder and puts a copy of your app there to try it.
 - **Permissions**: an agent refused for starting a server out of sight is told how a server is left on, so it can still open the page and try it.
 - **Chat**: when a CLI no longer has the chat's model, the message says to pick another one and how to read the CLI's list again ([docs](docs/models/providers.md)).
@@ -109,6 +115,10 @@ How to write an entry (every release looks the same):
 - **Tools**: on Windows a Python program an agent opens on your computer starts, whatever Python it needs. KOLONİ handed it the `PYTHONHOME` of its own Python, so one that runs on another version ended at once, and the agent was told that no window had come. The agent is shown the program's own window, not the console that comes before it, and closes what it opened itself without asking.
 - **Chat**: the message box grows with a long message. It counted only the lines you ended yourself, so a long paragraph stood in one or two lines. The last answer stays in sight above it.
 - **Pages**: the window that Read aloud, Talk and Dictate open while their models are not here has a background again; its words lay over the page.
+- **Agents**: an Orchestrator on Claude Code, Codex, Copilot or agy no longer waits for its agents with a sleep command. It was told that it waits while they work, and slept on for minutes after they had ended. An agent is told as well that the files other agents write do not come into its own copy: one slept as it waited for them there.
+- **Agents**: an agent whose command is refused because it stops programs by name (`taskkill /IM python.exe`), KOLONİ's own too, is told how to stop the one it started. It left what it had made untried before.
+- **Memory**: a note an agent keeps with a file but no lines is kept at once, without the file. It was refused and written again before.
+- **Tools**: an agent's browser shows a PDF of the project, so an agent looks at the PDF it made before it says it is done. The page stood empty before ([docs](docs/tools/built-in.md#browser)).
 
 ### Security
 

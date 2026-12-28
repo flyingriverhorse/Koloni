@@ -987,33 +987,42 @@ test('KOLONİ opens on the newest chat not archived, of any folder or of none, a
 })
 
 test.each([
-  ['reload', 'b', 'b'],
-  ['reload', 'archived', 'a'],
-  ['reload', 'deleted', 'a'],
-  ['navigate', 'b', 'a'],
-  ['back_forward', 'b', 'a'],
-])('on %s with %s in browser history the page opens %s', async (type, chat, expected) => {
-  const prior = history.state
-  const read = vi.mocked(fetch).getMockImplementation()!
-  const list = [
-    { ...conversation, id: 'a' },
-    { ...conversation, id: 'b' },
-    { ...conversation, id: 'archived', archived_at: '2026-10-17T08:00:00Z' },
-  ]
-  vi.mocked(fetch).mockImplementation(async (url, init) =>
-    url === '/api/conversations' ? new Response(JSON.stringify(list)) : read(url, init),
-  )
-  vi.stubGlobal('performance', { getEntriesByType: (name: string) => (name === 'navigation' ? [{ type }] : []) })
-  history.replaceState({ chat }, '')
-  try {
-    await useApp.getState().loadProjects()
-    expect(useApp.getState().conv?.conversation.id).toBe(expected)
-    expect(history.state.chat).toBe(expected)
-  } finally {
-    history.replaceState(prior, '')
-    vi.unstubAllGlobals()
-  }
-})
+  ['reload', 'b', false, 'b'],
+  ['reload', 'archived', false, 'a'],
+  ['reload', 'deleted', false, 'a'],
+  ['navigate', 'b', false, 'a'],
+  ['back_forward', 'b', false, 'a'],
+  // The last tab was closed in this browser: a chat this page's address still names is opened, no other.
+  ['reload', 'b', true, 'b'],
+  ['reload', null, true, undefined],
+  ['navigate', null, true, undefined],
+])(
+  'on %s with %s in browser history (last tab closed: %s) the page opens %s',
+  async (type, chat, noneOpen, expected) => {
+    useApp.setState({ noneOpen })
+    const prior = history.state
+    const read = vi.mocked(fetch).getMockImplementation()!
+    const list = [
+      { ...conversation, id: 'a' },
+      { ...conversation, id: 'b' },
+      { ...conversation, id: 'archived', archived_at: '2026-10-17T08:00:00Z' },
+    ]
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      url === '/api/conversations' ? new Response(JSON.stringify(list)) : read(url, init),
+    )
+    vi.stubGlobal('performance', { getEntriesByType: (name: string) => (name === 'navigation' ? [{ type }] : []) })
+    history.replaceState({ chat }, '')
+    try {
+      await useApp.getState().loadProjects()
+      expect(useApp.getState().conv?.conversation.id).toBe(expected)
+      expect(history.state.chat).toBe(expected ?? null)
+      expect([useApp.getState().ready, useApp.getState().noneOpen]).toEqual([true, !expected])
+    } finally {
+      history.replaceState(prior, '')
+      vi.unstubAllGlobals()
+    }
+  },
+)
 
 test('the page is ready only once the newest chat is open: a message typed before would be kept for a new chat and lost', async () => {
   let open = () => {}

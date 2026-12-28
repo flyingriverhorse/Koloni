@@ -163,6 +163,7 @@ export function App() {
   const providers = useApp(s => s.providers)
   const conv = useApp(s => s.conv)
   const tabs = useApp(s => s.tabs)
+  const noneOpen = useApp(s => s.noneOpen)
   const health = useApp(s => s.health)
   const barReadings = useApp(readingsOf)
   const barCannot = useApp(cannotOf)
@@ -508,15 +509,21 @@ export function App() {
   const settingsOpen = settingsWanted
   const noFolder = (page: string) => (
     <div className="memory-page">
-      <p className="muted">This chat has no folder - give it one to use the {page}.</p>
+      <p className="muted">
+        {noneOpen
+          ? `No project is open - open one to use the ${page}.`
+          : `This chat has no folder - give it one to use the ${page}.`}
+      </p>
       <button type="button" className="btn btn-small" onClick={openFolderPanel}>
-        Choose a folder
+        {noneOpen ? 'Open a project' : 'Choose a folder'}
       </button>
     </div>
   )
   const firstSteps = () => {
     show('canvas')
     setStepsAgain(true)
+    // (Their last step is written in the message box: with nothing open, as on the first visit.)
+    useApp.setState({ noneOpen: false })
   }
 
   // What an agent waits on you for: shown with it in the inspector and in its window alike.
@@ -622,7 +629,7 @@ export function App() {
         conversations={conversations}
         projects={projects}
         board={everywhere}
-        openTab={tabOf(conv ? conv.conversation.project_id : (project?.id ?? null))}
+        openTab={noneOpen ? null : tabOf(projectId)}
         chatId={conv?.conversation.id ?? null}
         title={conv?.conversation.title ?? 'New conversation'}
         onOpen={tab => void useApp.getState().openTab(tab)}
@@ -646,7 +653,8 @@ export function App() {
     )
   /** The canvas's own row: its last messages at its left (drawn in the stage, beside the chat), Source Control at its right. */
   const canvasRow = () =>
-    onCanvas && (
+    onCanvas &&
+    !noneOpen && (
       <div className="canvas-row">
         <span ref={endsRow} className="canvas-row-right">
           {project && <ScmButton projectId={project.id} />}
@@ -1013,6 +1021,20 @@ export function App() {
       onSaysProvider={setStepsSayProvider}
     />
   )
+  /** On the canvas while no chat is open: the two ways back to one. */
+  const nothingOpen = () => (
+    <>
+      Open a project, or go back to a chat.
+      <span className="canvas-empty-ways">
+        <button type="button" className="btn btn-small btn-primary" onClick={openFolderPanel}>
+          Open a project
+        </button>
+        <button type="button" className="btn btn-small" onClick={() => show('conversations')}>
+          Chats
+        </button>
+      </span>
+    </>
+  )
   const canvasPage = () => (
     <>
       {/* The canvas fills the stage; the chat lies over its left edge, open, or its bottom left corner, closed. */}
@@ -1022,15 +1044,19 @@ export function App() {
         onPointerDownCapture={event => frontOf(event.target)}
         onFocusCapture={event => frontOf(event.target)}
       >
-        <ChatPanel
-          onRole={id => go('agents', id)}
-          onSetup={id => go('models', `setup:${id}`)}
-          onModels={id => go('models', id)}
-        />
-        <WorkArea>
-          <span ref={setTurnsIn} />
-        </WorkArea>
-        {stepsCard()}
+        {!noneOpen && (
+          <>
+            <ChatPanel
+              onRole={id => go('agents', id)}
+              onSetup={id => go('models', `setup:${id}`)}
+              onModels={id => go('models', id)}
+            />
+            <WorkArea>
+              <span ref={setTurnsIn} />
+            </WorkArea>
+            {stepsCard()}
+          </>
+        )}
         <CanvasView
           key={conv?.conversation.id ?? 'none'}
           state={conv}
@@ -1041,6 +1067,7 @@ export function App() {
           onRenameTopic={useApp.getState().renameTopic}
           over={agentWindowId ?? discussionWindowId}
           turnsIn={turnsIn}
+          noneOpen={noneOpen && nothingOpen()}
           onOpenNode={(kind, refId) => {
             if (kind === 'agent') useApp.getState().openAgentWindow(refId)
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)

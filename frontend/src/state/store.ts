@@ -80,7 +80,7 @@ import type { SettingsPlace } from '../shell/Settings'
 import { startsNewTurn } from '../canvas/turns'
 import { inUseNow, readHealth } from '../shell/inUse'
 import type { Cannot } from '../shell/ModelBanner'
-import { chatOf, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
+import { chatOf, closedAll, closing, kept, opened, remember, rememberChat, remembered, tabOf } from '../shell/openTabs'
 import { FOLDER } from '../views/views'
 import { onPhone } from '../shell/phone'
 import {
@@ -103,7 +103,7 @@ import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstCh
 import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { forgetProviderSaves, providerActions, type ProviderActions } from './providerActions'
 import { settingsTold } from './settings'
-import { boardReadBegan, clearBoardBatch, initialChat, refreshBoardOnEvent } from './chatRefresh'
+import { boardReadBegan, clearBoardBatch, initialChat, refreshBoardOnEvent, UNPICKED } from './chatRefresh'
 import { forgetLine, inLine, waitingRows } from './readyReads'
 import { earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -365,16 +365,17 @@ export interface AppStore extends CategoryActions, MemoryActions, ProviderAction
   loadEarlier(): Promise<void> // (a long chat's older turns, a page more: `ConvState.older`; throws ApiError)
   /** The tabs over the canvas, one per project - its id, or 'none' - in their order (slice 86e); remembered in this browser. */
   tabs: string[]
+  noneOpen: boolean // (the last tab closed, or the last chat deleted: not a first visit, whose chat the message box makes)
   /** Go to a project's tab: the chat opened last in it, else its newest, else a new one in it. */
   openTab(tab: string): Promise<void>
-  /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
+  /** Close a project's tab - no chat goes; closing the open one opens its neighbour, the last one leaves none open. */
   closeTab(tab: string): Promise<void>
   /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `picked`: what it starts
    *  with in place of Settings' (`firstChat`; KOLONİ's own words: Full auto, the lowest level). Answers its id. */
   newConversation(projectId?: string | null, picked?: NewChat): Promise<string>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>
-  /** Delete archived conversations for good (slice 76): the open one gives way to another. Throws ApiError. */
+  /** Delete archived conversations for good (slice 76): the open one gives way to another, if any. Throws ApiError. */
   deleteConversations(ids: string[]): Promise<ConversationsDeleted>
   /** Delete a project from KOLONİ (its folder stays): its tab goes, and an open chat of it gives way to another. Throws ApiError. */
   deleteProject(projectId: string): Promise<void>
@@ -526,14 +527,19 @@ const asking = (s: AppStore, key: string | null, lines?: PickedLines) => ({
 /** Chat and canvas tabs leave the branch being viewed. */
 const leaves = (at: string) => at === CANVAS || at === MAP || ofChat(at)
 
-/** Put the store and its connection back to the initial state (tests only). */
-export function resetStoreForTests(): void {
+/** The open chat's events, and a retry of them, let go of. */
+function letGo() {
+  clearTimeout(retryTimer)
   closeEvents?.()
   closeEvents = null
-  clearTimeout(retryTimer)
+  clearBoardBatch()
+}
+
+/** Put the store and its connection back to the initial state (tests only). */
+export function resetStoreForTests(): void {
+  letGo()
   generation += 1
   latestStartup = ++conversationsAsked
-  clearBoardBatch()
   boardFloor = everywhereFloor = ++boardAsked
   readyRows.clear()
   forgetLine()
@@ -616,6 +622,16 @@ export const useApp = create<AppStore>()((set, get) => {
       .catch(() => {})
   }
 
+  /** No chat open; one on its way is not opened either. */
+  function openNone() {
+    generation += 1
+    letGo()
+    follow(null)
+    set({ ...UNPICKED, conv: null, chatOpening: null, connection: 'open', tabs: [], noneOpen: true })
+    remember([])
+    history.pushState({ chat: null }, '') // (a step of its own: Back opens the chat again, a reload does not)
+  }
+
   /** Take a fresh snapshot and resubscribe, backing off while the server is away. */
   function scheduleReconnect(id: string, attempt: number) {
     clearTimeout(retryTimer)
@@ -695,9 +711,7 @@ export const useApp = create<AppStore>()((set, get) => {
     health: null,
     inUse: null,
     connection: 'open',
-    selectedNodeId: null,
-    agentWindowId: null,
-    agentWindowRaw: false,
+    ...UNPICKED,
     drafts: {},
     pastes: {},
 
@@ -712,8 +726,6 @@ export const useApp = create<AppStore>()((set, get) => {
     moveDraft(from, to) {
       set(s => movedDraft(s, from, to))
     },
-
-    discussionWindowId: null,
 
     openAgentWindow(agentId, raw = false) {
       set({ agentWindowId: agentId, agentWindowRaw: raw, discussionWindowId: null })
@@ -994,10 +1006,10 @@ export const useApp = create<AppStore>()((set, get) => {
       if (asked !== latestStartup) return
       // (A read of the list asked after this one keeps its answer.)
       set(asked === conversationsAsked ? { projects, conversations, loadError: null } : { projects, loadError: null })
-      const first = initialChat(get().conversations)
+      const first = initialChat(get().conversations, get().noneOpen)
       // Ready (the page drawn) once that chat is open: a message box shown before would keep what is typed as a new chat's draft, gone when the chat opens.
       try {
-        if (first) await get().openConversation(first.id)
+        await (first ? get().openConversation(first.id) : get().loadBoard()) // (what goes on elsewhere, at once too)
       } catch (err) {
         if (asked === latestStartup) throw err
       } finally {
@@ -1406,10 +1418,7 @@ export const useApp = create<AppStore>()((set, get) => {
       if (startup !== latestStartup) return
       // (Another chat opened meanwhile: this one - a new chat - is in the list all the same.)
       if (mine !== generation) return listOnce(id)
-      clearTimeout(retryTimer)
-      closeEvents?.()
-      closeEvents = null
-      clearBoardBatch()
+      letGo()
       follow(snapshot.conversation.project_id)
       void get().loadBoard()
       const sameConversation = get().conv?.conversation.id === id
@@ -1420,12 +1429,7 @@ export const useApp = create<AppStore>()((set, get) => {
           ? { conv: fromSnapshot(snapshot) }
           : {
               conv: fromSnapshot(snapshot),
-              selectedNodeId: null,
-              turnId: null,
-              agentWindowId: null,
-              agentWindowRaw: false,
-              discussionWindowId: null,
-              filesRef: null,
+              ...UNPICKED,
               // (on a phone a file lies over the chat: not over another one opened - but the page loaded anew is as it was)
               ...(get().ready && onPhone() && middled(get(), one => onTab(one, CANVAS))),
             },
@@ -1433,7 +1437,7 @@ export const useApp = create<AppStore>()((set, get) => {
       // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
       const tab = tabOf(snapshot.conversation.project_id)
       const tabs = opened(kept(get().tabs, get().conversations, get().projects), tab)
-      set({ tabs })
+      set({ tabs, noneOpen: false })
       remember(tabs)
       rememberChat(tab, id)
       // (One made since the list was read - by the backlog, another window - has its tab once the list has it.)
@@ -1477,6 +1481,7 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     tabs: remembered(),
+    noneOpen: closedAll(),
 
     async openTab(tab) {
       const id = chatOf(tab, get().conversations)
@@ -1485,15 +1490,12 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async closeTab(tab) {
-      const conv = get().conv
-      const { tabs, next } = closing(
-        kept(get().tabs, get().conversations, get().projects),
-        tab,
-        conv ? tabOf(conv.conversation.project_id) : null,
-      )
+      // (The open one is among them, as it is drawn: before the first chat, or its project not read yet, too.)
+      const open = tabOf(get().projectId)
+      const { tabs, next } = closing(opened(kept(get().tabs, get().conversations, get().projects), open), tab, open)
+      if (tabs.length === 0) return openNone()
       set({ tabs })
       remember(tabs)
-      // shortcut: the last tab closed leaves its chat on the canvas (the store has no "no chat open"); add one if that is missed.
       if (next) await get().openTab(next)
     },
 
@@ -1516,10 +1518,10 @@ export const useApp = create<AppStore>()((set, get) => {
         const left = await refreshConversations()
         const conv = get().conv
         if (conv && told.deleted.includes(conv.conversation.id)) {
-          // Its tab's next chat, else the newest left in view, else a new chat: the store has no "no chat open".
+          // Its tab's next chat, else the newest left in view, else none.
           const next = chatOf(tabOf(conv.conversation.project_id), left) ?? left.find(c => !c.archived_at)?.id
           if (next) await get().openConversation(next)
-          else await get().newConversation()
+          else openNone()
         }
       }
       return told
@@ -1538,7 +1540,7 @@ export const useApp = create<AppStore>()((set, get) => {
       if (get().projectId === projectId) {
         const next = (tabs[0] && chatOf(tabs[0], left)) ?? left.find(c => !c.archived_at)?.id
         if (next) await get().openConversation(next)
-        else await get().newConversation(null) // (not the default: that is the gone project's)
+        else openNone()
       }
       await refreshConversations()
     },
@@ -1719,7 +1721,6 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => picking(s, nodeId))
     },
 
-    turnId: null,
     freshIn: null,
 
     showTurn(runId) {
@@ -1736,7 +1737,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     middles: keptTabs(),
     filesAt: { key: null, n: 0 },
-    filesRef: null,
     gitBranch: null,
     gitSwitches: 0,
     gitAsked: 0,

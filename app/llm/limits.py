@@ -915,7 +915,7 @@ def account(provider: Provider) -> tuple:
     one with a sign-in folder of its own (`cli_home`)."""
     if (
         not provider.kind.endswith("_cli")
-        or _on_server(provider)
+        or on_server(provider)
         or (provider.options or {}).get("sign_in") == "koloni"
     ):
         return (provider.id,)
@@ -941,11 +941,11 @@ def another_account(failed: Provider, other: Provider, failure: str | None) -> b
         failure in ACCOUNT_LIMITS
         and other.kind == failed.kind
         and other.kind.endswith("_cli")
-        and not _on_server(other)
+        and not on_server(other)
     )
 
 
-def _on_server(provider: Provider) -> bool:
+def on_server(provider: Provider) -> bool:
     """A CLI on a model server of the user's own (Copilot, Claude Code, Codex): it is on no plan."""
     return provider.kind.endswith("_cli") and bool(provider.base_url)
 
@@ -1142,7 +1142,7 @@ class Limits:
 
     def last(self, provider: Provider) -> dict:
         """What is known of a provider's plan without asking anyone, as it stands now."""
-        if _on_server(provider):
+        if on_server(provider):
             # (Before what is kept: a Copilot on GitHub's plan can share its account.)
             return {"unknown": NO_PLAN}
         kept = self._known(account(provider))
@@ -1160,7 +1160,7 @@ class Limits:
         (`deepseek_balance`). `short_run`, Read now's alone: a Claude Code that does not answer that
         is read in one short turn (`claude_turn`). One at a time for an account: whoever asks
         meanwhile waits for that one."""
-        if (provider.kind not in NAMES or _on_server(provider)) and not is_deepseek(provider):
+        if (provider.kind not in NAMES or on_server(provider)) and not is_deepseek(provider):
             return self.last(provider)
         # (Shielded: one asker going away does not take the reading from the others.)
         why = await asyncio.shield(self._asking(provider))
@@ -1180,7 +1180,7 @@ class Limits:
         account's list was never kept is due too. Not waited for here: what was read before is shown
         meanwhile; the reading in flight, if any, is returned to whoever would wait
         (`api.providers.read_offers`). Not one switched off: nobody uses it."""
-        if provider.kind not in QUIET or _on_server(provider) or provider.enabled is False:
+        if provider.kind not in QUIET or on_server(provider) or provider.enabled is False:
             return None
         of = account(provider)
         tried = self._tried.get(of)
@@ -1356,7 +1356,7 @@ class Limits:
                 for provider in session.scalars(
                     select(Provider).where(Provider.kind == "copilot_cli")
                 ):
-                    if _on_server(provider) or account(provider) != of:
+                    if on_server(provider) or account(provider) != of:
                         continue
                     rows = switched(provider.models or [], offers, no_premium, provider.offers)
                     provider.offers = offers
@@ -1371,7 +1371,7 @@ class Limits:
         window the provider's last reading has as full. A plan key's quota used up is kept
         as its reading, with when it was seen: no API says what is left of such a plan."""
         failure, resets = classify(exc)
-        if failure == "signed_out" and provider is not None and _on_server(provider):
+        if failure == "signed_out" and provider is not None and on_server(provider):
             return "other", None  # (that server's 401: nothing of the CLI's sign-in is used there)
         if failure == "rate_limited" and resets is None and provider is not None:
             full = [
@@ -1459,12 +1459,10 @@ def has_room(
     unless `never_ran_is_room`, the opener's yes to a sub-agent: what has neither run out nor gone
     over a limit may be used (`Limits.with_room`'s advice names only one known to have room).
     `model`: the one it would run, where that is known (`at_limit`)."""
-    credits = reading.get("credits") or {}
-    if (
-        plan_holds(reading, model)
-        or reading.get("used_up")
-        or (credits.get("has_credits") is False and credits.get("unlimited") is not True)
-    ):
+    # (An API's credit is all it runs on; a CLI's is beside its plan, which `plan_holds` judges.)
+    credit_out = (reading.get("credits") or {}).get("has_credits") is False
+    credit_out = credit_out and not provider.kind.endswith("_cli")
+    if plan_holds(reading, model) or reading.get("used_up") or credit_out:
         return None
     used = ", ".join(
         f"{w['used_percent']:g}% of its "

@@ -28,8 +28,8 @@ interface Props {
   projects: Project[]
   /** How every folder's chats stand, as last read: each tab's cell. */
   board: Board | null
-  /** The open chat's tab. */
-  openTab: string
+  /** The open chat's tab; null: nothing is open, the "+" stands alone. */
+  openTab: string | null
   /** The open chat, and its name; null: none yet. */
   chatId: string | null
   title: string
@@ -197,6 +197,7 @@ function AddTab({
   const { open, setOpen, close, button, panel } = usePanel()
   // Where the folder browser opened (false: it is closed).
   const [browsing, setBrowsing] = useState<string | null | false>(false)
+  const name = tabs.length > 0 ? 'Open another project' : 'Open a project'
   // Closed, the browser gives the focus back to "+".
   const browsed = useRef(false)
   useEffect(() => {
@@ -211,8 +212,8 @@ function AddTab({
         className="icon-btn open-chats-add"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label="Open another project"
-        title="Open another project"
+        aria-label={name}
+        title={name}
         onClick={() => (open ? close() : setOpen(true))}
       >
         <Plus size={13} aria-hidden />
@@ -223,9 +224,9 @@ function AddTab({
           tabIndex={-1}
           className="allow-list-panel bar-panel folder-panel"
           role="dialog"
-          aria-label="Open another project"
+          aria-label={name}
         >
-          <h3 className="folder-panel-title">Open another project</h3>
+          <h3 className="folder-panel-title">{name}</h3>
           <p className="muted">It gets its own tab, with its own chats and files.</p>
           <FolderChoices
             projects={projects}
@@ -319,6 +320,9 @@ function aboutTab(
   return { name, waits: said === WAITS, works: said !== null && said !== WAITS, full, own, label }
 }
 
+/** What the open tab's Full access mark takes: its own chat's, or how many others'. */
+const fullMark = ({ full, own }: ReturnType<typeof aboutTab>) => (full ? (own ? 90 : 150) : 0)
+
 /**
  * The tabs over the canvas, one per project (slice 86e): the open one holds its project's name and its chat's, each opening a
  * panel of its own; the others are their names and how their chats stand; those with no room are in a "+N" list, and "+" opens
@@ -326,17 +330,16 @@ function aboutTab(
  */
 export function OpenChats(props: Props) {
   const { conversations, projects, board, openTab, chatId, title, onOpen, onOpenChat, onClose, own } = props
-  // (The last tab closed leaves its chat on the canvas, and so its tab.)
-  const tabs = props.tabs.includes(openTab) ? props.tabs : [...props.tabs, openTab]
-  const list = useRef<HTMLDivElement>(null)
+  // (A chat open whose tab is not remembered - or not yet - has it all the same.)
+  const tabs = openTab === null || props.tabs.includes(openTab) ? props.tabs : [...props.tabs, openTab]
   const { row, width } = useRowWidth()
   const project = usePanel()
   const { open, setOpen, close, button, panel } = usePanel()
   const about = (tab: string) => aboutTab(tab, props)
   const least = (tab: string) => (about(tab).full ? fullWidth(about(tab).waits) : undefined)
   const also = alsoCount(own.conversation)
-  const openFull = about(openTab).full ? (about(openTab).own ? 90 : 150) : 0
-  const roomOf = (tab: string) => (tab === openTab ? OPEN_W + openFull + (also > 0 ? 35 : 0) : (least(tab) ?? TAB_W))
+  const roomOf = (tab: string) =>
+    tab === openTab ? OPEN_W + fullMark(about(tab)) + (also > 0 ? 35 : 0) : (least(tab) ?? TAB_W)
   const { shown, more } = split(tabs, openTab, width - ADD_W, roomOf)
   const at = `${openTab} ${chatId}`
   useClosesWith(at, project.setOpen)
@@ -344,11 +347,12 @@ export function OpenChats(props: Props) {
   const waiting = more.filter(tab => about(tab).waits).length
 
   function closeTab(tab: string) {
-    if (tabs.length < 2) return
     onClose(tab)
-    // (the focus stays among the tabs: on the neighbour that opens in its place, else on the open one)
+    // (the focus stays among the tabs: on the neighbour that opens in its place, else on the open one; none left, on "+")
     const next = closing(tabs, tab, openTab).next ?? openTab
-    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus())
+    requestAnimationFrame(() =>
+      row.current?.querySelector<HTMLElement>(`[data-tab="${next}"], .open-chats-add`)?.focus(),
+    )
   }
   // Arrows, Home and End move the focus only; Enter opens (each opening reads a chat and draws its canvas anew).
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -396,42 +400,44 @@ export function OpenChats(props: Props) {
 
   return (
     <div ref={row} className="open-chats">
-      <div ref={list} role="tablist" aria-label="Open projects" onKeyDown={onKeyDown}>
-        {shown.map(tab => (
-          // (A tab and its chat's name, side by side: a button inside a button is not one.)
-          <div
-            key={tab}
-            role="presentation"
-            className={`open-chat${tab === openTab ? ' open-chat-open' : ''}`}
-            style={tab === openTab ? undefined : { minWidth: least(tab) }}
-          >
-            {tabButton(tab)}
-            {tab !== openTab && (
-              // (The mouse's: the keyboard has Delete on the tab.)
-              <button
-                type="button"
-                tabIndex={-1}
-                className="open-chat-close"
-                aria-label={`Close ${about(tab).name}`}
-                title="Close the tab, its chats stay"
-                onClick={() => closeTab(tab)}
-              >
-                <X size={11} aria-hidden />
-              </button>
-            )}
-            {tab === openTab && (
-              <ChatName
-                title={title}
-                chatId={chatId}
-                chats={conversations.filter(c => tabOf(c.project_id) === tab && !c.archived_at)}
-                board={board}
-                onOpen={onOpenChat}
-                onNew={() => own.onNew(own.project?.id ?? null)}
-              />
-            )}
-          </div>
-        ))}
-      </div>
+      {tabs.length > 0 && (
+        <div role="tablist" aria-label="Open projects" onKeyDown={onKeyDown}>
+          {shown.map(tab => (
+            // (A tab and its chat's name, side by side: a button inside a button is not one.)
+            <div
+              key={tab}
+              role="presentation"
+              className={`open-chat${tab === openTab ? ' open-chat-open' : ''}`}
+              style={tab === openTab ? undefined : { minWidth: least(tab) }}
+            >
+              {tabButton(tab)}
+              {tab !== openTab && (
+                // (The mouse's: the keyboard has Delete on the tab.)
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="open-chat-close"
+                  aria-label={`Close ${about(tab).name}`}
+                  title="Close the tab, its chats stay"
+                  onClick={() => closeTab(tab)}
+                >
+                  <X size={11} aria-hidden />
+                </button>
+              )}
+              {tab === openTab && (
+                <ChatName
+                  title={title}
+                  chatId={chatId}
+                  chats={conversations.filter(c => tabOf(c.project_id) === tab && !c.archived_at)}
+                  board={board}
+                  onOpen={onOpenChat}
+                  onNew={() => own.onNew(own.project?.id ?? null)}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {more.length > 0 && (
         <button
           ref={button}
@@ -491,17 +497,19 @@ export function OpenChats(props: Props) {
           </ul>
         </div>
       )}
-      <ProjectPanel
-        key={at}
-        {...own}
-        at={project}
-        projects={projects}
-        conversations={conversations}
-        onOpenFolder={props.onOpenFolder}
-        onBrowse={props.onBrowse}
-        full={about(openTab).full > 0}
-        onClose={tabs.length > 1 ? () => closeTab(openTab) : undefined}
-      />
+      {openTab !== null && (
+        <ProjectPanel
+          key={at}
+          {...own}
+          at={project}
+          projects={projects}
+          conversations={conversations}
+          onOpenFolder={props.onOpenFolder}
+          onBrowse={props.onBrowse}
+          full={about(openTab).full > 0}
+          onClose={() => closeTab(openTab)}
+        />
+      )}
     </div>
   )
 }

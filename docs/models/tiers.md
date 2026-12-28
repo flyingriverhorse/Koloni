@@ -25,6 +25,7 @@ marked "off for agents".
 A greyed model shows how its provider looked when the page last read it ("not answering"). A provider that is not
 installed, not signed in or without a key is passed over, and so is a model server that has not answered for two minutes.
 The next model is tried. Press the provider's **Check** once you put it right. If every model of a tier looks so, the first is still tried.
+A model on [a plan that is used up](limits.md#a-plan-that-is-used-up) is passed over too.
 
 ## Agents may use
 

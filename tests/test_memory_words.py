@@ -111,7 +111,6 @@ def test_the_model_says_only_the_words_the_subject_and_the_lines():
     assert kept.plan_remember({"text": FACT, "kind": "rumour"}).kind is None  # (not known)
     for bad in (
         {"text": FACT, "start_line": 1},  # lines of nothing
-        {"text": FACT, "file": "a.md"},  # a file, and no lines
         {"text": FACT, "file": "a.md", "start_line": 0},
         {"text": FACT, "file": "a.md", "start_line": True},
         {"text": FACT, "file": "a.md", "start_line": "3"},
@@ -134,3 +133,11 @@ def test_the_same_words_are_told_whatever_their_case_and_last_mark():
         assert kept.text_key(other) == same, other
     assert kept.text_key("the port is 8001") != same
     assert kept.text_key("...") == "..."  # nothing but marks stays what it is
+
+
+def test_a_file_given_without_its_lines_is_left_out_and_the_sentence_is_kept():
+    # (haiku gave `file` alone in five of twelve chats, was refused and said it all again)
+    asked = kept.plan_remember(
+        {"text": "The tests run with py", "about": "test command", "file": "test_a.py"}
+    )
+    assert (asked.text, asked.file, asked.start) == ("The tests run with py", None, None)

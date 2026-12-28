@@ -58,6 +58,12 @@ def _upgrade_or_copy(db_path: Path) -> None:
     shutil.copyfile(_migrated[0], db_path)
 
 
+def pytest_unconfigure() -> None:
+    """(Each process of a run left its folder in the temp folder: 45 thousand on one machine.)"""
+    for once in _migrated:
+        shutil.rmtree(once.parent, ignore_errors=True)
+
+
 def set_settings(client, pid: str | None = None, **values) -> None:
     """Settings as the page saves them (slice 2): the app's to `PATCH /api/settings`, the rest to
     project `pid`'s PATCH - from the app's own page, each answered 200."""

@@ -71,6 +71,8 @@ An answer can show a page before and after a change. Press either picture to see
 Only screenshots KOLONİ took in this chat can appear in the answer. Other image addresses stay as text or links.
 KOLONİ keeps screenshots named in answers. If the file is gone, you see the caption and “picture no longer kept”.
 
+The browser shows a PDF of the project too: an agent that made one opens it and looks at the page.
+
 ### Computer
 
 **Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on

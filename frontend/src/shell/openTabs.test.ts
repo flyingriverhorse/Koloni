@@ -3,6 +3,7 @@ import type { Board, ListedConversation, Project } from '../api/types'
 import { boardTurn, convState } from '../test-fixtures'
 import {
   chatOf,
+  closedAll,
   closing,
   kept,
   MORE_W,
@@ -57,6 +58,12 @@ test("closing the open tab opens its right neighbour, else its left, else nothin
 test('the tabs are remembered in the browser, and without its storage there are none', () => {
   remember(['p', 'none'])
   expect(remembered()).toEqual(['p', 'none'])
+  // (the last tab closed is remembered as none open; a browser that never remembered any is not that)
+  expect(closedAll()).toBe(false)
+  remember([])
+  expect(closedAll()).toBe(true)
+  localStorage.removeItem('koloni-open-chats')
+  expect(closedAll()).toBe(false)
   localStorage.setItem('koloni-open-chats', '{not json')
   expect(remembered()).toEqual([])
   localStorage.setItem('koloni-open-chats', '{"a": 1}')
@@ -68,6 +75,7 @@ test('the tabs are remembered in the browser, and without its storage there are 
     throw new Error('storage is closed')
   })
   expect(remembered()).toEqual([])
+  expect(closedAll()).toBe(false)
   expect(() => remember(['p'])).not.toThrow()
   expect(() => rememberChat('p', 'a')).not.toThrow()
   expect(chatOf('p', [listed('a', 'p')])).toBe('a')

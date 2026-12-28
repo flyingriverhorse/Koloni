@@ -298,6 +298,49 @@ test('with no folder and no chat KOLONİ opens on the canvas, not on a setup pag
   ).toBeInTheDocument()
 })
 
+test('the last tab closed, nothing is open: the Canvas alone says the ways back - a project by "+", a chat by Chats - with no chat, no row and no first steps', async () => {
+  render(<App />)
+  await screen.findByRole('tab', { name: 'demo' })
+  act(() => void screen.getByRole('tab', { name: 'demo' }).focus())
+  await userEvent.keyboard('{Delete}')
+  const said = 'Open a project, or go back to a chat.'
+  expect(await screen.findByText(said)).toBeInTheDocument()
+  expect(screen.queryByText('No message yet. Write one to start.')).toBeNull()
+  for (const name of ['Chat', 'First steps']) expect(screen.queryByRole('region', { name })).toBeNull()
+  expect(screen.queryByRole('tab')).toBeNull()
+  expect(document.querySelector('.canvas-row, .work-row')).toBeNull()
+  expect(screen.getByRole('button', { name: /^Nothing at work/ })).toBeInTheDocument()
+
+  // Its keys find nothing to act on; a page of a project says none is open.
+  await userEvent.keyboard('c/{Escape}')
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await userEvent.click(rail('Memory'))
+  const none = screen.getByText('No project is open - open one to use the Memory.')
+  await userEvent.click(within(none.parentElement!).getByRole('button', { name: 'Open a project' }))
+  expect(await screen.findByRole('dialog', { name: 'Open a project' })).toHaveTextContent('demo')
+  await userEvent.keyboard('{Escape}')
+
+  await userEvent.click(within(screen.getByText(said)).getByRole('button', { name: 'Chats' }))
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${conversation.title}`) }))
+  expect(await screen.findByRole('tab', { name: 'demo', selected: true })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Chat' })).toBeInTheDocument()
+  expect(screen.queryByText(said)).toBeNull()
+  localStorage.clear()
+})
+
+test('with nothing open, Help’s first steps come with the message box their last step is written in', async () => {
+  render(<App />)
+  await screen.findByRole('tab', { name: 'demo' })
+  act(() => void screen.getByRole('tab', { name: 'demo' }).focus())
+  await userEvent.keyboard('{Delete}')
+  await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Show the first steps' }))
+  expect(screen.getByRole('region', { name: 'First steps' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Message')).toBeInTheDocument()
+  expect(screen.queryByText('Open a project, or go back to a chat.')).toBeNull()
+  localStorage.clear()
+})
+
 test('in a project whose conversations are all archived, none is opened, and the default model is the one a notice is about', async () => {
   const archived = {
     id: 'a',

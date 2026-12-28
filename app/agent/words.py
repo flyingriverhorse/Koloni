@@ -317,7 +317,8 @@ LOOK_AT_PAGE = (  # (told where it has the browser: `looked_at`)
     "A page, for a small change too: open it with browser_open (its url: an address, or a file of "
     "the project), press what you changed, read browser_console, and take browser_screenshot with "
     "width 1280 and again with 375, light and, where the page has one, its dark theme. Find what "
-    "you changed in each picture: missing or cut off there, it is not done. "
+    "you changed in each picture: missing or cut off there, it is not done. A PDF: browser_open "
+    "shows it too; look at its browser_screenshot. "
     "In the final answer put ![Before](.koloni/browser/shots/<name>.png) and "
     "![After](.koloni/browser/shots/<name>.png) on consecutive lines using the saved paths "
     "(new page: After only). As a sub-agent, report the paths to the Orchestrator. "
@@ -334,9 +335,10 @@ LOOK_AT_IT = (
     "neither reading the code nor passing tests is looking. "
     + LOOK_AT_PAGE
     + LOOK_AT_WINDOW
-    + "Another program: use it. A picture, deck or PDF: open it. An API or command: send a real "
-    "request. Say what you could not look at. For code with nothing to see and several files "
-    "changed, give one sentence per file in the answer, with its path in backticks."
+    + "Another program: use it. A picture, deck or PDF: open it. "
+    "An API or command: send a real request. Say what you could not look at. For code with "
+    "nothing to see and several files changed, give one sentence per file in the answer, with its "
+    "path in backticks."
 )
 
 

@@ -622,9 +622,10 @@ def test_the_table_says_where_a_roles_agents_could_run_instead_and_with_what_mod
 
 def test_past_its_plan_share_a_cli_steps_down_on_its_own_plan_or_another_kind_never_another_account():
     # K-claude-hesap (security review): the step-down did not ask whose plan the lower model was on.
-    from app.teams.team import Entry, Would
+    from app.teams.team import KIND_NAMES, Entry, Would
 
     def entry(name, kind, tiers):
+        kind = KIND_NAMES[kind]  # (as `guide` makes one)
         return Entry(
             name, name, kind, "cli", None, tuple((m, None) for m, _ in tiers), None, tiers=tiers
         )

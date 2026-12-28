@@ -372,8 +372,8 @@ def plan_remember(args: dict) -> Asked:
     start, end = _line_number(args, "start_line"), _line_number(args, "end_line")
     if file is None and (start is not None or end is not None):
         raise Refused("start_line and end_line need file: the file the lines are in")
-    if file is not None and start is None:
-        raise Refused("file needs start_line (and end_line): the lines that show what you noted")
+    if start is None:
+        file = None  # (a file with no lines shows nothing: the sentence is kept without it)
     kind = args.get("kind") if args.get("kind") in KINDS else None  # (another word: not known)
     detail = check_detail(args.get("detail"))
     last = end if end is not None else start

@@ -59,6 +59,8 @@ def told(name: str, page: str) -> str | list[str] | None:
         return [state["url"], title_of(page)]
     if name == "text":
         return text_of(page)
+    if name == "kind":
+        return "text/html"
     if name == "scrolly":
         return str(state["scroll"])
     if name == "here":
