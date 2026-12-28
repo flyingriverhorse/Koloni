@@ -33,6 +33,7 @@ from app.agent.words import (
     TALK_PROMPT,
     TALKS_PROMPT,
     TESTS_YOURS,
+    looked_at,
 )
 from app.config import load_settings
 from app.db.models import Agent, Conversation, Memory, Project, Run
@@ -176,7 +177,10 @@ def plain(value, root: str):
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            *("\n\n" + TESTS_YOURS, "\n\n" + REVIEW_YOURS, "\n\n" + OWN_TESTS),  # (0.2.0, 0.2.1)
+            # (0.2.0, 0.2.1; as told with a browser and, in the tests, no computer)
+            "\n\n" + looked_at(TESTS_YOURS, ("browser_screenshot",)),
+            "\n\n" + looked_at(OWN_TESTS, ("browser_screenshot",)),
+            "\n\n" + REVIEW_YOURS,
             "\n\n" + FAULTS_YOURS,
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
