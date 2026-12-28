@@ -1,10 +1,12 @@
-"""The built-in roles that write and run commands may use the web (0.2.4)
+"""The built-in roles that write and run commands may use the web and open sub-agents (0.2.4)
 
-From now a role with no web tile has no web on a CLI run Native either. A Coder there looked things
-up all the same, with its tiles empty: so that none loses it, each gets the three web tiles - only
-where its tools are still as KOLONİ gave them; a list the user changed stays. Each is found by its
-own name, also as "Coder (built-in)" (0174). Going back takes off what was given, where nothing else
-was changed since.
+From now a role with no web tile has no web on a CLI run Native either, and one with no Open
+sub-agents tile none of the CLI's own agents. A Coder there had both all the same, with its tiles
+empty: so that none loses it, each gets the three web tiles and that one - only where its tools are
+still as KOLONİ gave them; a list the user changed stays. Each is found by its own name, also as
+"Coder (built-in)" (0174). Going back takes off what was given, where nothing else was changed
+since - also off a role on which the user had ticked exactly those before, which cannot be told
+apart from one given them here.
 
 Revision ID: 0261
 Revises: 0259
@@ -24,6 +26,7 @@ depends_on = None
 
 # As they were when this was written: a migration does not follow later code.
 WEB = ["web_search", "http_request", "read_page"]
+GIVEN = [*WEB, "spawn_agent"]
 _FILES = ["list_dir", "read_file", "search", "view_image", "write_file", "edit_file"]
 _AFTER = [
     *("browser_open", "browser_screenshot", "browser_click", "browser_type", "browser_key"),
@@ -69,10 +72,11 @@ def upgrade() -> None:
     def given(tools: list, _came: list) -> list:
         others = [one for one in tools if one not in WEB]
         at = others.index("run_command") + 1
-        return [*others[:at], *WEB, *others[at:]]
+        came = GIVEN if "spawn_agent" not in tools else WEB
+        return [*others[:at], *came, *others[at:]]
 
     _roles([], given)
 
 
 def downgrade() -> None:
-    _roles(WEB, lambda tools, came: [one for one in tools if one in came])
+    _roles(GIVEN, lambda tools, came: [one for one in tools if one in came])
