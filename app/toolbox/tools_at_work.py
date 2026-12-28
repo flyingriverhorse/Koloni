@@ -655,6 +655,31 @@ WATCHING = (
     "or end your answer: when they end, the result comes to you as a note or starts a new answer."
 )
 
+# A source learned from the chat (`LearnMixin`).
+LEARN_SOURCE_SCHEMA = _fn(
+    "learn_source",
+    "Have KOLONİ learn a source: it is read once into a short guide that every agent of this "
+    "project can look things up in. For something the user asked to have learned; where it would "
+    "help and they did not ask, ask them first - it uses their quota. It answers at once and works "
+    "in the background: go on with other work or end your answer. When it ends, the result comes "
+    "to you as a note, or starts a new answer of yours. A source the project has already is "
+    "learned again: only what changed is read and written anew.",
+    {
+        "source": {
+            "type": "string",
+            "description": "What they named: a web address in full (https://…; a GitHub "
+            "repository's too), a file or folder of the project by its path, a folder on this "
+            "computer by its full path, a topic to research on the web as `research: <topic>`, or "
+            "`code:` for the project's own code.",
+        },
+        "topic": {
+            "type": "string",
+            "description": "Optional: a short name for it, in the user's language.",
+        },
+    },
+    ["source"],
+)
+
 # The Orchestrator's own tools beside its agents (`LeadToolsMixin._lead_tool`).
 LEAD_TOOLS = frozenset(
     {
@@ -669,6 +694,7 @@ LEAD_TOOLS = frozenset(
         "suggest_role",
         "note_model",
         "watch_ci",
+        "learn_source",
     }
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).

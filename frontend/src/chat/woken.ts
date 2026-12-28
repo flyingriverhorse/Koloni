@@ -5,21 +5,28 @@ import { nameIn } from './questionNote'
 
 const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
+/** What ended, where a message is KOLONİ's note of an end; null for any other. */
+const endOf = (m: Message) =>
+  m.ci_watch
+    ? `GitHub’s checks of ${m.ci_watch}`
+    : m.command_over
+      ? `“${m.command_over}”`
+      : m.learning_over
+        ? `Learning ${m.learning_over}`
+        : null
+
 /** The agents whose reports or questions (`asked`) woke an answer, in the order it read them: what it read first, and the
  *  others of that kind; none where KOLONİ's note of an
- *  end did (`over`: of GitHub's checks it watched, or of a command that went on after its answer). An agent it opened itself woke nothing. */
+ *  end did (`over`: of GitHub's checks it watched, a command that went on after its answer, or a source it had learned).
+ *  An agent it opened itself woke nothing. */
 export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: boolean; over: string | null } {
   const own = new Set(conv.agents.filter(a => a.run_id === run.id).map(a => a.id))
   const from = (m: Message) => m.from_agent_id ?? m.question?.asker_id
   const read = conv.messages.filter(
-    m =>
-      m.run_id === run.id &&
-      m.role === 'agent' &&
-      (from(m) || m.question || m.ci_watch || m.command_over) &&
-      !own.has(from(m) ?? ''),
+    m => m.run_id === run.id && m.role === 'agent' && (from(m) || m.question || endOf(m)) && !own.has(from(m) ?? ''),
   )
-  if (read[0]?.ci_watch) return { ids: [], asked: false, over: `GitHub’s checks of ${read[0].ci_watch}` }
-  if (read[0]?.command_over) return { ids: [], asked: false, over: `“${read[0].command_over}”` }
+  const over = read[0] && endOf(read[0])
+  if (over) return { ids: [], asked: false, over }
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]
   return { ids: [...new Set(ids)], asked, over: null }
@@ -79,7 +86,7 @@ export function reportsWaiting(conv: ConvState): number {
   return conv.messages.filter(
     m =>
       m.role === 'agent' &&
-      (m.from_agent_id || m.ci_watch || m.command_over) &&
+      (m.from_agent_id || endOf(m)) &&
       !m.delivered_at &&
       plain.has(m.run_id) &&
       leads.has(m.agent_id ?? ''),

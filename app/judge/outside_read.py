@@ -28,8 +28,13 @@ from app.workspace import (
     standing_names,
 )
 
-READS = frozenset({"read_file", "list_dir", "search"})
-DOES = {"read_file": "read a file", "list_dir": "list a folder", "search": "search in a folder"}
+READS = frozenset({"read_file", "list_dir", "search", "learn_source"})
+DOES = {
+    "read_file": "read a file",
+    "list_dir": "list a folder",
+    "search": "search in a folder",
+    "learn_source": "read a whole folder, for a model to write a guide from",
+}
 # What a place outside the project is, for `decide`: "allowed" a folder the user allowed reading;
 # "network" a share or a device; "never" a place KOLONİ never opens, or one that holds one
 # (`workspace.never`: the home folder, credential and browser folders, the CLIs' homes, KOLONİ's
@@ -169,12 +174,11 @@ def decide(action: str, kind: str) -> str:
 def place_facts(action: str, kind: str, real: Path) -> list[tuple[str, str]]:
     """What KOLONİ tells the judge of a read's place by its kind (`PLACE`), each name as JSON
     (`judge.as_json`): none for a plain place, nor for program data but a search there."""
+    deep = action in ("search", "learn_source")  # (it opens every file below)
     if kind == "app_data":
-        return [("place", DATA_SEARCH.format(folder=judge.as_json(str(real))))] * (
-            action == "search"
-        )
+        return [("place", DATA_SEARCH.format(folder=judge.as_json(str(real))))] * deep
     if kind == "too_broad":
-        return [("place", PLACE[kind].format(action="search" if action == "search" else "list"))]
+        return [("place", PLACE[kind].format(action="search" if deep else "list"))]
     if kind == "secret":
         return [("secret", PLACE[kind].format(name=judge.as_json(real.name)))]
     return [("secret" if kind == "key" else "place", PLACE[kind])] if kind in PLACE else []

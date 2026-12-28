@@ -31,6 +31,10 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
     label: 'Read earlier output again',
     line: 'Reads the whole output of an earlier command or tool in this chat that was cut short',
   },
+  learn_source: {
+    label: 'Learn a source from the chat',
+    line: 'Reads a site, repository, folder or topic you name into a guide for every agent, in the background',
+  },
   diagram_image: {
     label: tileOf('diagram_image'),
     line: 'Draws a draw.io diagram of the project as a PNG or SVG picture beside it',
@@ -91,6 +95,7 @@ const SCENES: { id: SceneId; name: string; says: string; colour: string; groups:
     says: 'Ask, share work, remember',
     colour: 'design',
     groups: ['Team', 'To-do', 'Memory'],
+    more: 'learn_source',
   },
 ]
 type SceneOf = (typeof SCENES)[number]
@@ -101,13 +106,15 @@ const leadOf = (scene: SceneOf) => ({ '--lead': `var(--petal-${scene.colour})` }
 /** A tool the server lists, in the page's words; by its name where it has none yet. */
 const itemOf = (name: string): Item => ({ name, ...(BUILT_IN[name] ?? { label: name, line: '' }) })
 
-/** A scene's tools by group: a role's tiles, and with the first the one no tile lists, where the server has it. */
+/** A scene's tools by group: a role's tiles, and with the last the one no tile lists, where the server has it. */
 const listsOf = (scene: SceneOf, tools: BuiltinTool[]): [Group, Item[]][] =>
   scene.groups.map((group, at) => [
     group,
     [
       ...ROLE_TOOLS.filter(tool => tool.group === group).map(tool => ({ ...tool, ...BUILT_IN[tool.name] })),
-      ...tools.filter(tool => at === 0 && tool.name === scene.more).map(tool => itemOf(tool.name)),
+      ...tools
+        .filter(tool => at === scene.groups.length - 1 && tool.name === scene.more)
+        .map(tool => itemOf(tool.name)),
     ],
   ])
 

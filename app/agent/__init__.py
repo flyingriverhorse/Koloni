@@ -360,7 +360,7 @@ log = logging.getLogger(__name__)
 NEW_CONVERSATION = "New conversation"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(
-    ("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS, *COMPUTER)
+    ("run_command", "run_skill_script", "learn_source", *WEB_SCHEMAS, *BROWSER_TOOLS, *COMPUTER)
 )
 CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
 # An agent's question while a message of the user's waits behind its turn.

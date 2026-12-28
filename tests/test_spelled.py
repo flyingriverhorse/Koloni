@@ -47,6 +47,9 @@ def test_only_what_the_user_reads_and_a_call_that_does_not_parse_is_left_alone()
     asked = json.dumps({"question": SEEN, "options": [SEEN, "No"], "file": r"a\u0131.py"})
     given = json.loads(spelled(ToolCallRequest("1", "ask_user", asked)).arguments)
     assert given == {"question": MEANT, "options": [MEANT, "No"], "file": r"a\u0131.py"}
+    named = json.dumps({"source": "ornek.com", "topic": SEEN})  # (its topic is on KOLONİ's line)
+    given = json.loads(spelled(ToolCallRequest("1", "learn_source", named)).arguments)
+    assert given == {"source": "ornek.com", "topic": MEANT}
     for name, arguments in (("write_file", asked), ("ask_user", asked[:-1])):
         request = ToolCallRequest("1", name, arguments)
         assert spelled(request) is request

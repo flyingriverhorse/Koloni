@@ -364,6 +364,8 @@ interface PanelProps {
   /** Open a provider's window there, by its id. */
   onModels?: (providerId: string) => void
   onRole?: (id: string) => void
+  /** Open Memory's Sources at a source, by its id. */
+  onSource?: (id: string) => void
 }
 
 /** Show Notes, Talk or the conversation. */

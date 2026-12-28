@@ -22,6 +22,7 @@ from app.agent.chain import chain_of, plan_work, work_message
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
+from app.agent.learn_mixin import LearnMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import (
@@ -67,6 +68,7 @@ from app.toolbox.tools_at_work import (
     GIT_SCHEMA,
     HEARD_FROM,
     KEPT_HERE_TOLD,
+    LEARN_SOURCE_SCHEMA,
     LINE_MOST,
     MODEL_NOTED,
     MODEL_NOTED_ALREADY,
@@ -116,7 +118,7 @@ BLANK_STEP = (
 )
 
 
-class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
+class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, LearnMixin, PlanningMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -128,6 +130,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
         self._ci_watch_init()
+        self._learn_init()
         self._take_in_init()
         self._planning_init()
 
@@ -193,6 +196,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
         if self._watch_ci_offered(ctx):
             schemas.append(WATCH_CI_SCHEMA)
+        if self._learn_offered(ctx):
+            schemas.append(LEARN_SOURCE_SCHEMA)
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
@@ -200,14 +205,17 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
             return await self._update_plan(ctx, call_id, args)
+        alone = {
+            "try_ways": self._try_ways,
+            "ask_advisor": self._ask_advisor,
+            "watch_ci": self._watch_ci,
+        }
+        if name in alone:
+            return await alone[name](ctx, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
-        if name == "try_ways":
-            return await self._try_ways(ctx, args)
         if name == "close_role":
             return self._close_role(ctx, call_id, args)
-        if name == "ask_advisor":
-            return await self._ask_advisor(ctx, args)
         if name == "note_decision":
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_role":
@@ -221,8 +229,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return self._suggest_preference(ctx, args)
         if name == "note_model":
             return self._note_model(ctx, args)
-        if name == "watch_ci":
-            return await self._watch_ci(ctx, args)
+        if name == "learn_source":
+            return await self._learn_source(ctx, call_id, args)
         if name == "take_in":
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")

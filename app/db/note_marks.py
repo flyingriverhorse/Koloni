@@ -33,6 +33,18 @@ class NoteMarks:
         return (self.blocks or {}).get("command_over") if self.role == "agent" else None
 
     @property
+    def learning(self) -> dict | None:
+        """On KOLONİ's line of a source learned from the chat (`LearnMixin`): which knowledge, how
+        it stands, and whether Undo still takes it out. None for every other."""
+        mark = (self.blocks or {}).get("learning") if self.role == "koloni" else None
+        return mark and {**mark, "undo": bool(mark.get("stamp"))}
+
+    @property
+    def learning_over(self) -> str | None:
+        """On KOLONİ's note of how such a learning ended: its topic. None for every other."""
+        return (self.blocks or {}).get("learning_over") if self.role == "agent" else None
+
+    @property
     def memory(self) -> list[str] | None:
         """On KOLONİ's line on what was learned or looked up ("Learned: …", "From memory: …"): the
         ids of those records, for its See and Undo. None for every other."""

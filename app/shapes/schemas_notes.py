@@ -36,6 +36,16 @@ class QuestionNoteOut(BaseModel):
     answer_row: str | None = None
 
 
+class LearningOut(BaseModel):
+    """KOLONİ's line of a source learned from the chat (learn_source): which knowledge and its
+    topic, how it stands, and whether `undo` still takes out what it made."""
+
+    knowledge_id: str
+    topic: str
+    status: Literal["learning", "learned", "failed", "stopped", "undone"]
+    undo: bool
+
+
 class CiWatchOut(BaseModel):
     """GitHub's checks KOLONİ watches for a chat (watch_ci): `what` ("#12", or a branch's name),
     how many of how many had ended at the last read (None: not read yet), and where it stands -
