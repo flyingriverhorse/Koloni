@@ -405,7 +405,7 @@ def test_each_way_a_cli_works_has_the_file_in_its_copy(request, wait_run, shop, 
     elif kind != "session_app":  # (a session is told as it works)
         assert Path(app.record()["cwd"]) == root
         told = app.record()["stdin"]
-        assert "copied in for you" in told and "is yours for a server you start" in told
+        assert "copied in for you" in told and "is yours: start the app" in told
     nowhere_kept(settings_env, client, cid)
 
 
@@ -724,4 +724,4 @@ def test_an_agent_on_a_branch_is_told_its_port(make_client, wait_run, shop):
     client, _cid, run_id = ran(make_client, wait_run, shop, coder)
     waiting_card(client, run_id)
     said = json.dumps(model_of(client).calls_of["Coder"])
-    assert "is yours for a server you start" in said
+    assert "is yours: start the app" in said

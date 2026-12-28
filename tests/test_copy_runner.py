@@ -570,7 +570,7 @@ def told_in_full(said, opening, branch, project_dir, port=False):
     """`said` is the worktree's told text whole: `opening`, `WORKTREE_TOLD` of `branch` - with a
     `port` of its own for the agent whose worktree it is -, the project's own path, `IGNORED_TOLD` -
     nothing more, nothing less."""
-    said, ports = re.subn(r" Port \d+ is yours for a server you start\.", "", said)
+    said, ports = re.subn(r" Port \d+ is yours: [^.]*\.( Look at its page [^.]*\.)?", "", said)
     assert ports == port
     head = opening + WORKTREE_TOLD.format(branch=branch)
     assert said.startswith(head) and said.endswith(IGNORED_TOLD), said

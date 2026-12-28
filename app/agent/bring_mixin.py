@@ -62,9 +62,10 @@ Grant = tuple[str, bool]  # sha256 and whether it needed the judge
 
 # Told to the Orchestrator: {listed}, what the project's own list names.
 BRING_PROMPT = (
-    "An agent's branch holds no file git ignores. Where its job needs one to run the app (a .env, "
-    "a local config), ask the user in your own words if they have not said it may be used, then "
-    "name it in spawn_agent's bring.{listed}"
+    "An agent's branch holds no file git ignores, and an open agent gets none later. Before you "
+    "open one that is to run the app, see what the app needs (a .env, a local config), ask the "
+    "user in your own words if they have not said it may be used, then name it in spawn_agent's "
+    "bring.{listed}"
 )
 INCLUDE_LISTED = " The project's " + INCLUDE + " names these for it: {names}."
 # The judge's fact beside `SECRET_NAMED`: what is done with the file.
@@ -89,7 +90,12 @@ BROUGHT_TOLD = (
     " KOLONİ copied in for you what git ignores and your job needs: {names}. Start the app with "
     "it; never commit it. A secret in it reads as *** to you, and as it is to a program you start."
 )
-PORT_YOURS = " Port {port} is yours for a server you start."
+PORT_YOURS = " Port {port} is yours: start the app's server on it, not on its usual one.{look}"
+# (28 Dec 2026: Codex refused its agents' commands this computer's own ports, and they gave up)
+LOOK_THERE = (
+    " Look at its page with browser_open while the server runs in the background, not with a "
+    "command's request: your commands may be refused the network where browser_open is not."
+)
 HELD_BROUGHT = "copied in for its agent to run the app with: never taken into the project"
 MASKED_BACK = (
     "{path} would be written with *** where KOLONİ hid a secret from you: change only the lines "
@@ -470,7 +476,8 @@ class BringMixin:
         names = [one for one in self._may_bring.get(ctx.agent_id, {}) if copy.is_brought(one)]
         if mine and copy.port is None:
             copy.port = _free_port([one.port for one in self._copies.values() if one and one.port])
-        return (PORT_YOURS.format(port=copy.port) if mine and copy.port else "") + (
+        look = LOOK_THERE if "browser_open" in ctx.tools else ""
+        return (PORT_YOURS.format(port=copy.port, look=look) if mine and copy.port else "") + (
             BROUGHT_TOLD.format(names=_json(names)) if names else ""
         )
 

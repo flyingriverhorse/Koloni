@@ -61,7 +61,7 @@ Two things can still reach your project directly:
 ### Running your app on a branch { #run-the-app }
 
 An agent can start your app in its own worktree and try what it changed. Several agents can do so at once: each is told a free
-port of its own ("Port 53124 is yours for a server you start"). KOLONİ sets no variable for it, so your app must have a way to
+port of its own ("Port 53124 is yours"). KOLONİ sets no variable for it, so your app must have a way to
 be given a port.
 
 A worktree holds nothing git ignores, so a `.env` or a local config is not there. The Orchestrator can have such files copied in
