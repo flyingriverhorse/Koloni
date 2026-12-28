@@ -322,7 +322,7 @@ class OutsideMixin:
             expert = (
                 knows.known_here(
                     session,
-                    find_role(session, ctx.role),
+                    find_role(session, ctx.role, ctx.cid),
                     (project.id if project is not None else None),
                 )
                 is not None

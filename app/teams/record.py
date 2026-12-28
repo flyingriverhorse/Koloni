@@ -132,6 +132,7 @@ def rows(
     skill given to its agents, with how many of them read it (`used`). `to_choose`: each model by
     the name an agent picks it by (`_to_choose`), not the one that answered."""
     ended = [
+        Agent.role_name.not_in(select(Role.name).where(Role.chat_id.is_not(None))),
         Agent.started_at.is_not(None),
         Agent.ended_at >= _utc(since),
         Agent.status.in_(("completed", "failed", "cancelled", "interrupted")),
@@ -360,7 +361,9 @@ def _can_run(session: Session):
 
     providers = {one.name: one for one in list_providers(session)}
     offered = {entry.provider_id: entry.selectable() for entry in guide(providers.values())}
-    roles = {role.name: role for role in session.scalars(select(Role))}
+    roles = {
+        role.name: role for role in session.scalars(select(Role).where(Role.chat_id.is_(None)))
+    }
 
     def can(row: dict) -> bool:
         provider, role = providers.get(row["provider_name"]), roles.get(row["role_name"])

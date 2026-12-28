@@ -24,6 +24,7 @@ from app.db.models import (
     Category,
     Conversation,
     McpServer,
+    Message,
     Project,
     ProjectKnowledge,
     Provider,
@@ -95,7 +96,7 @@ find_by_name = roles.name_taken
 def _role(session: Session, role_id: str) -> Role:
     """The role row, or 404."""
     role = session.get(Role, role_id)
-    if role is None:
+    if role is None or role.chat_id is not None:
         raise HTTPException(404, "role not found")
     return role
 
@@ -202,12 +203,16 @@ NEVER_RAN = ("proposed", "rejected")
 DAYS = 30
 
 
+def _public_job():
+    return Agent.role_name.not_in(select(Role.name).where(Role.chat_id.is_not(None)))
+
+
 @router.get("/activity", response_model=RolesActivityOut)
 def activity(session: Session = Depends(get_session)):
     """What the Agents page draws from the record, by role name: the provider, model and tier
     of each role's latest agent that was opened (`last`; not one proposed or turned down) and how
     many of its agents are at work now (`running`)."""
-    ran = Agent.status.not_in(NEVER_RAN)
+    ran = Agent.status.not_in(NEVER_RAN) & _public_job()
     latest = (
         select(
             Agent.role_name,
@@ -234,7 +239,7 @@ def activity(session: Session = Depends(get_session)):
         role: count
         for role, count in session.execute(
             select(Agent.role_name, func.count())
-            .where(Agent.status == "running")
+            .where(Agent.status == "running", _public_job())
             .group_by(Agent.role_name)
         )
     }
@@ -267,7 +272,7 @@ def history(days: int = Query(DAYS, ge=1, le=DAYS), session: Session = Depends(g
     """The Agents page's History, read from the record as it is: no new table, nothing guessed."""
     since = now() - timedelta(days=days)
     # One clock for both halves: the turn's start (a job is of the turn it was opened in).
-    ran = [Agent.status.not_in(NEVER_RAN), Run.created_at >= since]
+    ran = [_public_job(), Agent.status.not_in(NEVER_RAN), Run.created_at >= since]
     by_role: dict[str, HistoryCount] = {}
     for role_name, status, count in session.execute(
         select(Agent.role_name, Agent.status, func.count())
@@ -509,6 +514,30 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
     return told, clients
 
 
+@router.post("/{role_id}/keep", response_model=RoleOut, dependencies=[Depends(require_own_origin)])
+def keep_role(role_id: str, session: Session = Depends(get_session)):
+    role = session.get(Role, role_id)
+    if role is None:
+        raise HTTPException(404, "role not found")
+    if role.chat_id is not None:
+        if not role.proposal_id:
+            raise HTTPException(409, "this role has not been proposed")
+        note = session.get_one(Message, role.proposal_id)
+        tools, servers, skills = roles.enabled_grants(session, role)
+        shown = note.chat_role or {}
+        role.tools = [one for one in tools if one in shown["tools"]]
+        role.mcp = [one for one in servers if one in shown["servers"]]
+        role.skills = [one for one in skills if one in shown["skills"]]
+        if role.provider_id:
+            provider = session.get(Provider, role.provider_id)
+            if provider is None or team.closed_to_agents(provider, role.model_id):
+                role.provider_id = role.model_id = None
+        role.chat_id = role.maker_id = None
+        note.blocks = {"chat_role": {**shown, "kept": True}}
+        session.commit()
+    return role
+
+
 @router.post(
     "", response_model=RoleOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
@@ -542,7 +571,7 @@ def new_role(session: Session, request: Request, body: RoleIn) -> Role:
     if existing:
         raise HTTPException(409, f"there is already a role named {existing.name}")
     role = Role(
-        name=name,
+        name=roles.free_name(session, name),
         description=body.description.strip(),
         instructions=body.instructions.strip(),
         tools=clean_tools(body.tools),
@@ -616,7 +645,7 @@ def patch_role(
         other = find_by_name(session, name)
         if other and other.id != role.id:
             raise HTTPException(409, f"there is already a role named {other.name}")
-        role.name = name
+        role.name = roles.free_name(session, name, role.id)
     if body.description is not None:
         role.description = body.description.strip()
     if body.instructions is not None:

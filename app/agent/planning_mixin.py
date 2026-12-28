@@ -180,7 +180,10 @@ class PlanningMixin:
         """The Orchestrator of a plan turn on the model that plans now that the refused one is off
         (`_refused`): the next strongest, else the chat's own. None where that was `tried` too."""
         with self._factory() as session:
-            role, chat = find_role(session, ctx.role), session.get_one(Conversation, ctx.cid)
+            role, chat = (
+                find_role(session, ctx.role, ctx.cid),
+                session.get_one(Conversation, ctx.cid),
+            )
             would = would_run(session, role, chat, tools=t.lead_tools)
             wanted, moved = self._lead_model(session, t, would)
             had, paid = session.get_one(Agent, ctx.agent_id).chosen_why, None
@@ -304,7 +307,7 @@ class PlanningMixin:
         plan turn's Orchestrator, `SWITCHED_OFF` where the Tools page took it: no plan's approval
         gives that one back. None: the role."""
         with self._factory() as session:
-            role = find_role(session, ctx.role)
+            role = find_role(session, ctx.role, ctx.cid)
             ticked = set(tools) & set(role.tools if role else ALL_TOOLS)
             off = tools_off(session)
             plans = select(Run.plan_turn).where(Run.id == ctx.run_id)

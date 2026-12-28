@@ -9,7 +9,7 @@ from app.db.models import OwnRequest
 from tests.test_chat_flow import text
 from tests.test_experts_scenarios import GUIDE, READS, learn
 from tests.test_knowledge_page import expert as made_expert
-from tests.test_spawn import begin, call, names, spawn, step
+from tests.test_spawn import begin, call, chat_role, names, spawn, step
 
 
 def docs(project_dir):
@@ -190,8 +190,7 @@ def test_create_role_makes_an_expert_with_its_tiles_one_that_writes_too(
     # k-uzman-kutucuk: an expert may write, as its tiles say; it is made with ask_user, learn and
     # lookup ticked where its maker holds them (the Orchestrator does, on a new install).
     assert by_id["r0"]["status"] == "succeeded", by_id["r0"]["result"]
-    listed = {r["name"]: r for r in client.get("/api/roles").json()}
-    assert listed["Doc writer expert"]["tools"] == [
+    assert chat_role(client, cid, "Doc writer expert")["tools"] == [
         "read_file",
         "edit_file",
         "ask_user",
@@ -199,7 +198,7 @@ def test_create_role_makes_an_expert_with_its_tiles_one_that_writes_too(
         "lookup",
     ]
     assert "It is an expert" in by_id["r1"]["result"]
-    made = listed["Stripe expert"]
+    made = chat_role(client, cid, "Stripe expert")
     # K-bilgi: its knowledge is the chat's project's, the role using it in full.
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert made["kind"] == "plan" and [
@@ -291,7 +290,7 @@ def test_an_expert_an_agent_makes_gets_its_tiles_whatever_its_maker_holds(
     snap = wait_run(client, cid, run_id)
     (result,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "create_role"]
     assert "It is an expert" in result, result
-    role = next(r for r in client.get("/api/roles").json() if r["name"] == "Api expert")
+    role = chat_role(client, cid, "Api expert")
     assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]
 
 
@@ -323,5 +322,5 @@ def test_the_stock_planner_makes_an_expert_naming_learn_and_lookup(
     by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert by_id["r0"]["status"] == "failed" and "has no learn, lookup" in by_id["r0"]["result"]
     assert by_id["r1"]["status"] == "succeeded", by_id["r1"]["result"]
-    role = next(r for r in client.get("/api/roles").json() if r["name"] == "Api expert")
+    role = chat_role(client, cid, "Api expert")
     assert role["tools"] == ["read_file", "ask_user", "learn", "lookup"]

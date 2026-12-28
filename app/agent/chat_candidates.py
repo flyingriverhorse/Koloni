@@ -285,7 +285,7 @@ def refused(
     allowed = app_settings(session).candidates_most
     if most is not None and most > allowed:
         return ABOVE_SETTINGS.format(n=most, most=allowed)
-    lead = session.scalar(select(Role).where(Role.name == LEAD))
+    lead = session.scalar(select(Role).filter_by(name=LEAD, chat_id=None))
     has = lead.tools if lead else ALL_TOOLS
     if "spawn_agent" not in has or "spawn_agent" in tools_off(session):
         return NO_SPAWN

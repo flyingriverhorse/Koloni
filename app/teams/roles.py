@@ -5,11 +5,11 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app.computer import base as computer
-from app.db.models import Category, Flag, Role
+from app.db.models import Category, Flag, McpServer, Role, Skill
 
 # view_image reads a file too, so whoever reads files is given it.
 READ = ("list_dir", "read_file", "search", "view_image")
@@ -164,10 +164,12 @@ OFF_TOLD = (
 OFF_ASKING = " What you would have asked, decide yourself and say what you decided."
 
 
-def off_told(session: Session, role_name: str, off: frozenset[str]) -> str:
+def off_told(
+    session: Session, role_name: str, off: frozenset[str], chat_id: str | None = None
+) -> str:
     """`OFF_TOLD` for an agent of that role, of its tiles in `off`; "" for none. (`off`: those of
     `tools_off` it would have, `TalkMixin._off_told`.)"""
-    role = find_role(session, role_name)
+    role = find_role(session, role_name, chat_id)
     here = off & {*switches()} & {*(role.tools if role else ())}  # (not one this computer has not)
     if not here:
         return ""
@@ -729,7 +731,54 @@ def name_key(name: str) -> str:
     return folded.replace("̇", "").replace("ı", "i")
 
 
-def name_taken(session: Session, name: str) -> Role | None:
+def grants(session: Session, role: Role) -> tuple[list[str], list[str], list[str]]:
+    """Intersect the whole chain by ID so replacing a maker never restores its grants."""
+    tools, servers, skills = role.tools, role.mcp, role.skills
+    while role.chat_id is not None:
+        maker = session.get(Role, role.maker_id) if role.maker_id else None
+        if maker is None or maker.chat_id not in (None, role.chat_id):
+            return [], [], []
+        # (an expert's own tiles need none of its maker's: `chat_roles.give`)
+        tools = effective_tools(tools, [*maker.tools, *(EXPERT_TILES if role.knows else ())])
+        servers = [name for name in servers if name in maker.mcp]
+        skills = [name for name in skills if name in maker.skills]
+        role = maker
+    return tools, servers, skills
+
+
+def role_tools(session: Session, role: Role, caps: Iterable[str]) -> list[str]:
+    return effective_tools(grants(session, role)[0], caps)
+
+
+def enabled_grants(session: Session, role: Role) -> tuple[list[str], list[str], list[str]]:
+    tools, servers, skills = grants(session, role)
+    off = tools_off(session)
+    if servers:
+        enabled = set(session.scalars(select(McpServer.name).where(McpServer.enabled)))
+        servers = [one for one in servers if one in enabled]
+    if skills:
+        enabled = set(session.scalars(select(Skill.name).where(Skill.enabled)))
+        skills = [one for one in skills if one in enabled]
+    return [one for one in tools if one not in off], servers, skills
+
+
+def visible(chat_id: str | None):
+    return or_(Role.chat_id.is_(None), Role.chat_id == chat_id)
+
+
+def free_name(session: Session, name: str, exclude: str | None = None) -> str:
+    """Number a collision outside the caller's view without renaming any running agent."""
+    names = session.scalars(select(Role.name).where(Role.id != exclude))
+    taken = {name_key(held) for held in names}
+    candidate, number = name, 1
+    while name_key(candidate) in taken:
+        number += 1
+        suffix = f" {number}"
+        candidate = name[: MAX_NAME - len(suffix)].rstrip() + suffix
+    return candidate
+
+
+def name_taken(session: Session, name: str, chat_id: str | None = None) -> Role | None:
     """The role whose name reads as `name` - its casefold or its `name_key` the same - so no
     two roles are told apart by case or a look-alike letter alone; None: the name is free.
     shortcut: two makers of one name in the same instant both find it free (the unique index is
@@ -739,7 +788,9 @@ def name_taken(session: Session, name: str) -> Role | None:
         (
             role
             for role in session.scalars(
-                select(Role).order_by(Role.created_at, literal_column("roles.rowid"))
+                select(Role)
+                .where(visible(chat_id))
+                .order_by(Role.created_at, literal_column("roles.rowid"))
             )
             if role.name.casefold() == wanted or name_key(role.name) == key
         ),
@@ -747,7 +798,7 @@ def name_taken(session: Session, name: str) -> Role | None:
     )
 
 
-def find_role(session: Session, name: str) -> Role | None:
+def find_role(session: Session, name: str, chat_id: str | None = None) -> Role | None:
     """The role with this name, whatever its case (casefold - never coarser: what is opened by
     it is compared casefolded from there on) - or, for a name from before names were checked,
     the role that is shown by this name. Two of one casefold (a database from before
@@ -755,14 +806,14 @@ def find_role(session: Session, name: str) -> Role | None:
     wanted = " ".join(name.split()).casefold()
     found = [
         id_
-        for id_, held in session.execute(select(Role.id, Role.name))
+        for id_, held in session.execute(select(Role.id, Role.name).where(visible(chat_id)))
         if " ".join(held.split()).casefold() == wanted  # (spacing as names are kept since)
     ]
     if found:
         return session.get(Role, found[0]) if len(found) == 1 else None
     shown = [
         role
-        for role in session.scalars(select(Role))
+        for role in session.scalars(select(Role).where(visible(chat_id)))
         if role.name != shown_name(role.name) and shown_name(role.name).casefold() == wanted
     ]
     # Two old names that read alike: there is no telling which is meant, and neither
@@ -770,17 +821,19 @@ def find_role(session: Session, name: str) -> Role | None:
     return shown[0] if len(shown) == 1 else None
 
 
-def named_role(session: Session, name: str) -> Role | None:
+def named_role(session: Session, name: str, chat_id: str | None = None) -> Role | None:
     """`find_role` for a name an agent wrote: the Lead by its title too (`title_of`)."""
     title = " ".join(name.split()).casefold() == ORCHESTRATOR.casefold()
-    return find_role(session, name) or (find_role(session, LEAD) if title else None)
+    return find_role(session, name, chat_id) or (find_role(session, LEAD) if title else None)
 
 
-def list_roles(session: Session) -> list[Role]:
+def list_roles(session: Session, chat_id: str | None = None) -> list[Role]:
     """Built-in roles first, in their fixed order, then the rest by creation."""
     order = {name: index for index, name in enumerate(BUILTIN_ROLES)}
     roles = session.scalars(
-        select(Role).order_by(Role.created_at, literal_column("roles.rowid"))
+        select(Role)
+        .where(visible(chat_id))
+        .order_by(Role.created_at, literal_column("roles.rowid"))
     ).all()
     return sorted(roles, key=lambda r: (not r.builtin, order.get(builtin_name(r), 0)))
 

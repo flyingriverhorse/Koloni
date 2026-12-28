@@ -268,8 +268,10 @@ not measured.
 **The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `try_ways`, `close_role`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
-([the git tool](source-control.md#the-orchestrators-git-tool)). A new role (`create_role`) is made at once and kept on the
-Agents page.
+([the git tool](source-control.md#the-orchestrators-git-tool)). An agent can make a [role for this chat](../agents/roles.md#a-role-for-one-chat)
+with `create_role`. Its tools, servers and skills stay within its maker's permissions and your Tools switches.
+After work finishes, the Orchestrator can propose it with `suggest_role`. Only you can press **Keep this role**
+to add it to **Agents** for every chat.
 
 ### What limits sub-agents { #what-limits-sub-agents }
 

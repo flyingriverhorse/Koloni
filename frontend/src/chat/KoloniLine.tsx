@@ -1,4 +1,5 @@
 import { FolderOpen, GitBranch } from '@phosphor-icons/react'
+import { useState } from 'react'
 import { api } from '../api/client'
 import type { Message } from '../api/types'
 import { MemoryLine } from '../memory/MemoryLine'
@@ -20,10 +21,13 @@ interface Props {
   onShowGit?: () => void
   /** Open the Models page at a model of a provider: `model:<provider id>:<model id>`. */
   onModels?: (at: string) => void
+  onRole?: (id: string) => void
 }
 
 /** A line of KOLONİ's own in the chat, which no agent wrote: on git, on where a turn's work is, or another. */
-export function KoloniLine({ message, onShowGit, onModels }: Props) {
+export function KoloniLine({ message, onShowGit, onModels, onRole }: Props) {
+  if (message.role === 'koloni' && message.chat_role)
+    return <RoleLine key={message.id} title={message.content} role={message.chat_role} onRole={onRole} />
   if (message.role === 'git') {
     // What a turn did to the project's git (slice 70): a branch switched, a worktree opened.
     return (
@@ -58,6 +62,59 @@ export function KoloniLine({ message, onShowGit, onModels }: Props) {
     <p className="msg msg-from muted" role="note">
       {message.content}
     </p>
+  )
+}
+
+function RoleLine({
+  title,
+  role,
+  onRole,
+}: Pick<Props, 'onRole'> & { title: string; role: NonNullable<Message['chat_role']> }) {
+  const { busy, error, ask } = useAsk()
+  const [kept, setKept] = useState(false)
+  const listed = useApp(s => s.roles.some(one => one.id === role.id))
+  const keep = () =>
+    void ask(async () => {
+      await api.post('/roles/' + encodeURIComponent(role.id) + '/keep')
+      setKept(true)
+      await useApp.getState().loadRoles()
+    })
+  const details = (
+    <>
+      <div>Tools: {role.tools.join(', ') || 'None'}</div>
+      <div>Servers: {role.servers.join(', ') || 'None'}</div>
+      <div>Skills: {role.skills.join(', ') || 'None'}</div>
+      <div>Model: {role.model}</div>
+    </>
+  )
+  if (!role.why)
+    return (
+      <details className="msg msg-from muted">
+        <summary>{title}</summary>
+        {details}
+      </details>
+    )
+  return (
+    <div className="msg msg-from" role="note">
+      <div>
+        <strong>{title}</strong> {role.why}
+        <div className="muted">{details}</div>
+        {role.kept || listed || kept ? (
+          <button type="button" className="usage-open" onClick={() => onRole?.(role.id)}>
+            Kept on the Agents page
+          </button>
+        ) : (
+          <button type="button" className="btn btn-small" disabled={busy} onClick={keep}>
+            Keep this role
+          </button>
+        )}
+        {error && (
+          <span role="alert" className="alert">
+            {error}
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 

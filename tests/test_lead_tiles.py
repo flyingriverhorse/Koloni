@@ -21,7 +21,7 @@ from tests.test_claude_native import (
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_spawn import begin, call, names, role_id, spawn, step
+from tests.test_spawn import begin, call, chat_role, names, role_id, spawn, step
 from tests.turn_helpers import only_temp
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -163,13 +163,11 @@ def test_a_role_a_model_makes_gets_no_tool_its_makers_role_lacks(
     first, second = snap["tool_calls"]  # (one step after the other)
     assert first["status"] == "failed" and "has no write_file" in first["result"], first
     assert second["status"] == "succeeded", second
-    porter = next(r for r in client.get("/api/roles").json() if r["name"] == "Porter")
+    porter = chat_role(client, cid, "Porter")
     assert porter["tools"] == ["read_file"]
 
 
-def test_a_planner_is_refused_a_role_with_tools_it_lacks_and_told_what_helps(
-    make_client, wait_run, project_dir
-):
+def test_a_planner_is_told_which_tools_it_cannot_give(make_client, wait_run, project_dir):
     made = {"name": "Porter", "description": "moves files", "instructions": "move them"}
     tools = ["read_file", "write_file", "run_command"]
     client, _model = make_client(
@@ -184,8 +182,7 @@ def test_a_planner_is_refused_a_role_with_tools_it_lacks_and_told_what_helps(
     assert refused["status"] == "failed", refused
     said = refused["result"]
     assert "your own role, Planner, has no write_file, run_command" in said, said
-    assert "open an existing role that already has them" in said
-    assert "tick them for the Planner role on the Agents page" in said
+    assert "Porter" not in [r["name"] for r in client.get("/api/roles").json()]
 
 
 def test_a_lead_that_may_open_no_sub_agent_writes(make_client, wait_run, project_dir):

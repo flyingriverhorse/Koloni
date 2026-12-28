@@ -15,6 +15,38 @@ afterEach(() => {
 
 const line = (content: string) => ({ id: 'm1', role: 'koloni', content }) as Message
 
+test('a chat role unfolds, and only its proposal can be kept and opened on Agents', async () => {
+  const asked = vi.fn(async () => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', asked)
+  const loadRoles = vi.fn().mockResolvedValue(undefined)
+  useApp.setState({ loadRoles })
+  const onRole = vi.fn()
+  const role = {
+    id: 'abc',
+    kept: false,
+    tools: ['read_file'],
+    servers: ['docs'],
+    skills: ['proof'],
+    model: 'Fast / deep',
+    why: '',
+  }
+  const made = { ...line('Made a role for this chat: Checker'), chat_role: role }
+  const { rerender } = render(<KoloniLine message={made} />)
+  expect(screen.queryByRole('button')).toBeNull()
+  await userEvent.click(screen.getByText(made.content))
+  expect(screen.getByText('Tools: read_file')).toBeVisible()
+  const proposal = { ...line('Checker'), id: 'm2', chat_role: { ...role, why: 'It caught a typo.' } }
+  rerender(<KoloniLine message={proposal} onRole={onRole} />)
+  for (const word of ['Checker', 'It caught a typo.', 'Servers: docs', 'Skills: proof', 'Model: Fast / deep'])
+    expect(screen.getByText(word)).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Keep this role' }))
+  expect(asked).toHaveBeenCalledWith('/api/roles/abc/keep', expect.objectContaining({ method: 'POST' }))
+  expect(loadRoles).toHaveBeenCalledOnce()
+  await userEvent.click(await screen.findByRole('button', { name: 'Kept on the Agents page' }))
+  expect(onRole).toHaveBeenCalledWith('abc')
+  expect(screen.queryByText('Keep this role')).toBeNull()
+})
+
 test('suggest_preference at Add them, tell me: the chat says what was added, and Undo takes it out', async () => {
   const asked = vi.fn(async () => new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', asked)

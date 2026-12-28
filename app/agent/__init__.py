@@ -1371,7 +1371,7 @@ class AgentRunner(
         self, session: Session, run: Run, project: Project | None, part_gone: str | None
     ) -> tuple[Role | None, list[str], str, bool]:
         """The lead's role, its tools and instructions in this turn, and whether it plans."""
-        lead = session.scalar(select(Role).where(Role.name == LEAD))
+        lead = session.scalar(select(Role).filter_by(name=LEAD, chat_id=None))
         off = tools_off(session)
         lead_tools = [tool for tool in (lead.tools if lead else ALL_TOOLS) if tool not in off]
         if project is None:  # a plain chat: what needs no folder, and so for all under it
@@ -2823,7 +2823,7 @@ class AgentRunner(
 
     def _now(self, ctx: Ctx) -> frozenset[str]:
         """This agent's tools less those switched off since it began."""
-        return frozenset(ctx.tools) - self._off()
+        return frozenset(self._bounded(ctx).tools) - self._off()
 
     def _caps(self, ctx: Ctx, off: frozenset[str] | None = None) -> tuple[str, ...]:
         """What a sub-agent this agent opens may be given at most: its own role's tiles within the
@@ -2976,8 +2976,6 @@ class AgentRunner(
 
     async def _run_call(self, ctx: Ctx, call_id: str, request: ToolCallRequest) -> tuple[str, str]:
         """Run one recorded call; returns its final status and the text for the model."""
-        # The project folder, or the working copy this agent changes files in. A plain chat
-        # has neither, and what it may call needs neither (refused below otherwise).
         ws = self._ws(ctx) if ctx.root is not None else cast(Workspace, None)
         if (read := spelled(request)) is not request:
             request = read
@@ -2986,6 +2984,7 @@ class AgentRunner(
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
         odd = ""
         try:
+            ctx = self._bounded(ctx)
             args = self._refuse_call(ctx, call_id, request)
             odd = unknown_arguments(request.name, args, ctx.arguments)
             ws, args = await self._call_where(ctx, call_id, ws, request, args)
@@ -3210,7 +3209,7 @@ class AgentRunner(
         if request.name == "spawn_agent":
             status, output = await self._spawn(ctx, call_id, args)
         elif request.name == "create_role":
-            status, output = await self._create_role(ctx, call_id, args)
+            status, output = self._create_role(ctx, args)
         elif request.name == LEARN:
             status, output = await self._learn(ctx, args)
         elif request.name in (LOOKUP, "recall"):  # (one look-up, either name)
@@ -3307,6 +3306,7 @@ class AgentRunner(
             "read_attachment",
             "recall_output",
             "close_role",
+            "suggest_role",
             "note_decision",
         ):
             # Whatever it was offered: a plain chat has nothing that needs a folder.
@@ -3546,7 +3546,7 @@ class AgentRunner(
         """Whether a sub-agent is told to end its report with findings (`FINDINGS_PROMPT`; on
         Claude Code, to hand it back in REPORT_SCHEMA): of a check role, at its task - not in a
         turn on a message, whose report is not read."""
-        kind_of = find_role(session, ctx.role)
+        kind_of = find_role(session, ctx.role, ctx.cid)
         return ctx.depth > 0 and not ctx.in_turn and kind_of is not None and kind_of.kind == "check"
 
     def _found(self, child: Ctx, report: str | None) -> list | None:
@@ -3556,7 +3556,7 @@ class AgentRunner(
         if not report and given is None:
             return None
         with self._factory() as session:
-            kind_of = find_role(session, child.role)
+            kind_of = find_role(session, child.role, child.cid)
             if kind_of is None or kind_of.kind != "check":
                 return None
             roles = self._open_roles(session, child)

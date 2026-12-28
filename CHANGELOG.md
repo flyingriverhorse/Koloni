@@ -23,6 +23,7 @@ How to write an entry (every release looks the same):
 
 ### Added
 
+- **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](docs/agents/roles.md#a-role-for-one-chat)).
 - **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](docs/tools/built-in.md)).
 - **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](docs/use/workspace.md#a-file)).
 - **Workspace**: with no file open it shows **What changed**: all changes on one page, one file under another. What waits for you comes first, with **Approve** and **Reject**. Where nothing changed it shows the project's README ([docs](docs/use/workspace.md#the-workspace)).

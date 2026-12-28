@@ -128,6 +128,16 @@ def names(tools):
     return [t["function"]["name"] for t in tools]
 
 
+def chat_role(client, cid, name):
+    from app.shapes.schemas import RoleOut
+    from app.teams.roles import find_role
+
+    with client.app.state.session_factory() as session:
+        role = find_role(session, name, cid)
+        assert role is not None and role.chat_id == cid
+        return RoleOut.model_validate(role).model_dump(mode="json")
+
+
 def role_id(client, name):
     return next(r["id"] for r in client.get("/api/roles").json() if r["name"] == name)
 
@@ -727,7 +737,8 @@ def test_an_agent_creates_a_role_and_uses_it_in_the_same_turn(make_client, wait_
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
 
-    role = next(r for r in client.get("/api/roles").json() if r["name"] == "Documenter")
+    assert "Documenter" not in [r["name"] for r in client.get("/api/roles").json()]
+    role = chat_role(client, cid, "Documenter")
     assert role["created_by_agent"] is True and role["builtin"] is False
     assert (role["description"], role["instructions"]) == ("Writes the docs.", "Keep it short.")
     assert role["tools"] == ["read_file", "write_file"]

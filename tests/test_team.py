@@ -323,7 +323,7 @@ def test_a_cli_that_asks_first_can_be_picked_at_any_level(team, wait_run, projec
 # --- no way around -----------------------------------------------------------------
 
 
-def test_a_role_an_agent_creates_carries_no_model(team, wait_run, project_dir):
+def test_a_role_an_agent_creates_resolves_a_model_by_name_only(team, wait_run, project_dir):
     client, default, fast = team(
         [
             new_role(
@@ -335,21 +335,20 @@ def test_a_role_an_agent_creates_carries_no_model(team, wait_run, project_dir):
                 model_id="deep",
             ),
             step(pick("Helper")),
-            text("helped"),
             text("done"),
-        ]
+        ],
+        [text("helped")],
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    helper = next(r for r in client.get("/api/roles").json() if r["name"] == "Helper")
-    assert (helper["provider_id"], helper["model_id"]) == (None, None)
     opened = snap["agents"][1]
     assert (opened["role_name"], opened["provider_name"], opened["chosen"]) == (
         "Helper",
-        "Local",
+        "Fast",
         False,
     )
-    assert len(fast.calls) == 0
+    assert ("Fast", "deep") in team.asked
+    assert len(fast.calls) == 1
 
 
 def test_two_sub_agents_opened_together_run_on_the_models_picked_for_each(

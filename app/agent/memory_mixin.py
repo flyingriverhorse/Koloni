@@ -431,7 +431,7 @@ class MemoryMixin:
                 (
                     knows.known_here(
                         session,
-                        find_role(session, target.role),
+                        find_role(session, target.role, target.cid),
                         (session.get_one(Conversation, target.cid).project_id),
                     )
                     or {}

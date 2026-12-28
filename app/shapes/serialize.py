@@ -19,7 +19,6 @@ from app.db.models import (
     Merge,
     Message,
     Question,
-    Role,
     Run,
     ToolCall,
     Topic,
@@ -37,7 +36,6 @@ from app.shapes.schemas import (
     MergeOut,
     MessageOut,
     QuestionOut,
-    RoleOut,
     RunOut,
     ToolCallOut,
     TopicOut,
@@ -217,11 +215,6 @@ def merge_out(merge: Merge) -> dict:
 def channel_message_out(message: ChannelMessage) -> dict:
     """A channel message row as the API gives it: a JSON-ready dict."""
     return ChannelMessageOut.model_validate(message).model_dump(mode="json")
-
-
-def role_out(role: Role) -> dict:
-    """A role row as the API gives it: a JSON-ready dict."""
-    return RoleOut.model_validate(role).model_dump(mode="json")
 
 
 def question_out(question: Question, goes_on_at: datetime | None = None) -> dict:

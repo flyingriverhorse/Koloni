@@ -140,7 +140,9 @@ def test_a_role_an_agent_makes_lands_in_a_category_whatever_kind_it_says(
     client, _ = make_client([new_role("Forager", ["read_file"], kind="Ship it"), text("done")])
     cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_run(client, cid, run_id)
-    scout = next(r for r in client.get("/api/roles").json() if r["name"] == "Forager")
+    from tests.test_spawn import chat_role
+
+    scout = chat_role(client, cid, "Forager")
     assert scout["created_by_agent"] and scout["kind"] == "build"
 
 

@@ -72,11 +72,16 @@ def row_in(session: Session, knowledge_id: str, project_id: str) -> ProjectKnowl
     return row
 
 
-def users(session: Session, row: ProjectKnowledge) -> list[tuple[Role, str]]:
+def users(
+    session: Session, row: ProjectKnowledge, *, all_chats: bool = False
+) -> list[tuple[Role, str]]:
     """The roles that use it, and how, by their names."""
+    query = select(Role).order_by(Role.name)
+    if not all_chats:
+        query = query.where(Role.chat_id.is_(None))
     return [
         (role, one["mode"])
-        for role in session.scalars(select(Role).order_by(Role.name))
+        for role in session.scalars(query)
         for one in role.knows or []
         if one["knowledge_id"] == row.id
     ]
@@ -281,7 +286,7 @@ def delete_knowledge(knowledge_id: str, project_id: str, session: Session = Depe
     if knowledge.learning(project.root_path, known):
         raise HTTPException(409, "it is learning: delete it once it is done")
     forgotten(project.root_path, known)
-    for role, _mode in users(session, row):
+    for role, _mode in users(session, row, all_chats=True):
         role.knows = [one for one in role.knows if one["knowledge_id"] != row.id]
     session.delete(row)
     session.commit()
@@ -313,7 +318,7 @@ def use(session: Session, role: Role, row: ProjectKnowledge, mode: str | None) -
 def _role(session: Session, role_id: str) -> Role:
     """The role row, or 404."""
     role = session.get(Role, role_id)
-    if role is None:
+    if role is None or role.chat_id is not None:
         raise HTTPException(404, "role not found")
     return role
 

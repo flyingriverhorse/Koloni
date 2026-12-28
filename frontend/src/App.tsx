@@ -1022,7 +1022,11 @@ export function App() {
         onPointerDownCapture={event => frontOf(event.target)}
         onFocusCapture={event => frontOf(event.target)}
       >
-        <ChatPanel onSetup={id => go('models', `setup:${id}`)} onModels={id => go('models', id)} />
+        <ChatPanel
+          onRole={id => go('agents', id)}
+          onSetup={id => go('models', `setup:${id}`)}
+          onModels={id => go('models', id)}
+        />
         <WorkArea>
           <span ref={setTurnsIn} />
         </WorkArea>

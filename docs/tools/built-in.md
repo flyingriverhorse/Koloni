@@ -84,7 +84,7 @@ A browser of the agents' own, not yours.
 |---|---|
 | **Notify you** | Sends a message to where you set notifications to go |
 | **Open sub-agents** | Gives a task to another agent |
-| **New roles** | Makes a role, at once |
+| **Roles for this chat** | Makes a [role for this chat](../agents/roles.md#a-role-for-one-chat) with `create_role` |
 | **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
 | **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
 | **Message agents**, **Discussions** | Agents can send a message using the name and short ID on a report, such as `Coder 2 #e9c744`, or join [discussions](../agents/discussions.md) |
@@ -267,6 +267,7 @@ where it may open none ([Open sub-agents](#the-switches)).
 | **close_role** * | Closes a [role you switched off](../agents/roles.md#the-roles) again in this chat, when you say not to use it any more. Only there where you named one |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
+| **suggest_role** | After an agent finishes work in a role made for this chat, offers you **Keep this role** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 | **note_model** | Writes what you say of a model into its note ([Tiers](../models/tiers.md#how-the-orchestrator-chooses)) |
 

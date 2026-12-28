@@ -69,6 +69,7 @@ from app.teams.roles import (
     can_change_things,
     closed,
     list_roles,
+    role_tools,
     shown_name,
     title_of,
 )
@@ -172,6 +173,7 @@ class NativeMixin:
         queued, and as running once it has it.
         Each start of the CLI goes by the Tools page as it is now: an agent sent on after its report
         still has the tools it began with."""
+        ctx = self._bounded(ctx)
         still = self._now(ctx)
         ctx = replace(ctx, tools=tuple(tool for tool in ctx.tools if tool in still))
         if refused := self._native_refused(ctx):
@@ -280,9 +282,9 @@ class NativeMixin:
             closed_here = self._closed_here(ctx)
             lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
             caps = self._caps(ctx)
-            for role in list_roles(session):
+            for role in list_roles(session, ctx.cid):
                 name = inside_name(role.name)
-                capped = [t for t in role.tools if t in caps]
+                capped = role_tools(session, role, caps)
                 if copilot:
                     tools, held = copilot_tools(capped, withheld)
                 else:

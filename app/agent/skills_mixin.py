@@ -39,7 +39,7 @@ from app.shell.command_facts import (
     context_fact,
 )
 from app.shell.web_reach import web_off_reason
-from app.teams.roles import find_role, named_role, title_of, tools_off, typed_said
+from app.teams.roles import find_role, grants, named_role, title_of, tools_off, typed_said
 from app.teams.team import reads_only
 from app.toolbox.tools import ToolError, skill_schemas
 from app.workspace import MAX_READ_BYTES
@@ -148,7 +148,7 @@ class SkillsMixin:
         (`skills.split`). Every way to a skill comes through here."""
         with self._factory() as session:
             return self._skill_split(
-                session, ctx.role, ctx.tools, ctx.mcp, ctx.provider_id, ctx.model_name
+                session, ctx.role, ctx.tools, ctx.mcp, ctx.provider_id, ctx.model_name, ctx.cid
             )[0]
 
     def _skill_split(
@@ -159,14 +159,16 @@ class SkillsMixin:
         mcp,
         provider_id: str | None,
         model: str | None,
+        cid: str | None = None,
     ) -> tuple[list[Skill], dict[str, str]]:
         """A role's skills as `skills.split` has them for an agent with these tools (less
         those off on the Tools page) and MCP servers, on this provider's model."""
-        role = find_role(session, role_name)
+        role = find_role(session, role_name, cid)
+        names = grants(session, role)[2] if role else []
         kept = list(
             session.scalars(
                 select(Skill)
-                .where(Skill.name.in_(role.skills if role else []))
+                .where(Skill.name.in_(names))
                 .order_by(Skill.created_at, literal_column("skills.rowid"))
             ).all()
         )
