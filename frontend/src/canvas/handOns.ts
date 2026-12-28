@@ -41,7 +41,9 @@ export function handOns({ agents, channelMessages, fileChanges, runs }: Read): H
  * message after another one's report. None once they were looked at again: by the one that found them, or by one of its role
  * opened for its step since (the server's `_looked_after`).
  * shortcut: what a message is about is not on record: one that only asks something, or gives other work, counts as sent back
- * with what was found, and the answer to it as a look; say on the record which it was if that is missed.
+ * with what was found, and the answer to it as a look. So where a check is a step of its own and two makers are sent back, the
+ * first gets all of it; and a finder whose own step has a maker draws nothing to one of another step. Say on the record what
+ * a message is about if that is missed.
  */
 function read(state: Read): HandOn[] {
   const { agents, channelMessages: rows } = state
