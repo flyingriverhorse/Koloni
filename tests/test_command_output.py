@@ -3,6 +3,7 @@ later (command_output) and stops it (stop_command). The Orchestrator stops any o
 sub-agent only one it started itself. Its output is hidden as any command's is, scanned as a page is, and read
 again only where recall_output would give it again."""
 
+import asyncio
 import json
 import os
 import re
@@ -141,32 +142,44 @@ def test_a_sub_agent_stops_only_its_own_and_the_orchestrator_stops_a_sub_agent_s
     make_client, wait_run, project_dir, gate
 ):
     executor = ScriptedExecutor([Script(LOG[:2], hold=gate), Script(LOG[:2], hold=gate)])
+    serving, at_work = asyncio.Event(), asyncio.Event()
+
+    def last_begun(name):
+        return re.findall(r"keeps running as command (\w+)", json.dumps(model.calls_of[name][-1]))[
+            -1
+        ]
 
     async def stop_the_first(_on_delta):
         said = json.dumps(model.calls_of["Lead"][1])
         (command_id,) = set(re.findall(r"keeps running as command (\w+)", said))
         return call("stop_command", {"id": command_id}, "s1")
 
-    asked = call("spawn_agent", {"role": "Tester", "task": "look"}, "a1")
+    async def still_at_work(_on_delta):  # (its server is stopped as its work ends)
+        serving.set()
+        await at_work.wait()
+        return text("left it")
+
+    async def stop_the_agent_s(_on_delta):
+        await serving.wait()
+        return call("stop_command", {"id": last_begun("Tester")}, "s2")
+
+    async def let_it_end(_on_delta):
+        at_work.set()
+        return text("stopped")
+
+    asked = call("spawn_agent", {"role": "Tester", "task": "look", "background": True}, "a1")
     client, model = make_client(
         {
-            "Lead": [serve(), asked, *[text("ok")] * 4],
-            "Tester": [stop_the_first, serve("npm run api", "k2"), text("left it")],
+            "Lead": [serve(), asked, stop_the_agent_s, let_it_end, *[text("ok")] * 3],
+            "Tester": [stop_the_first, serve("npm run api", "k2"), still_at_work],
         },
         executor=executor,
     )
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    wait_run(client, cid, run_id)
-    until(lambda: len(model.calls_of.get("Tester", ())) == 3)
-    until(lambda: all(run["status"] == "completed" for run in snap(client, cid)["runs"]))
-    ((status, said),) = results(snap(client, cid), "stop_command")
-    assert status == "failed" and "was not started by you" in said, said
-    ours, its = sorted(snap(client, cid)["commands"], key=lambda c: c["command"], reverse=True)
-    assert (ours["command"], ours["status"]) == ("npm run dev", "running")
-    assert (its["command"], its["status"]) == ("npm run api", "running")
-    model.by_agent["Lead"] = [call("stop_command", {"id": its["id"]}, "s2"), text("stopped")]
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "stop it"}).json()
-    done = wait_run(client, cid, second["run"]["id"])
+    done = wait_run(client, cid, run_id)
+    said = {status: words for status, words in results(done, "stop_command")}
+    assert "was not started by you" in said["failed"], said
+    assert said["succeeded"].endswith("is stopped (killed)."), said
     assert {c["command"]: c["status"] for c in done["commands"]} == {
         "npm run dev": "running",
         "npm run api": "killed",
