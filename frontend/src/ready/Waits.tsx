@@ -100,7 +100,7 @@ export function ChatCard({ item, openChat, told }: { item: ReadyItem; openChat: 
       />
     )
   const on = handlersOf(item, openChat, told)
-  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
+  return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} openChat={openChat} />
 }
 
 /** The agent a card is of; a plan's: the Orchestrator of the turn that wrote it. */

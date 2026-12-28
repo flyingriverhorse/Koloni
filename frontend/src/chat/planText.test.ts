@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { planParts, planSteps } from './planText'
+import { planParts, planSteps, readingPlan } from './planText'
+
+test('the wide plan omits only unchecked steps, keeping examples, additions and details', () => {
+  const example = '```\n1. Read it\n```'
+  const text = `${example}\n1. Read it\n2. Write it\n\n## Details\n1. Read it`
+  expect(readingPlan(text, ['1. Read it'], ['Check it'])).toBe(
+    `${example}\n2. Write it\n\nThe user added, in their own words:\n- Check it\n\n## Details\n\n1. Read it`,
+  )
+})
 
 test('a block fenced with four backticks holds shorter fences: nothing in it is a step or the details line', () => {
   const block = '````md\n```\n1. not a step\n```\n## Details\n````'

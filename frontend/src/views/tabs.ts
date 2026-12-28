@@ -7,7 +7,7 @@ import { FOLDER, PREVIEW_OF, keyOf, servedOf } from './views'
  * Canvas alone. On a wide page the two stand beside each other, and this is `CANVAS`.
  */
 export const MAP = '~canvas'
-/** The two tabs that are always there; any other is a file's path, `copy:` and an agent's id, or `preview:` and a server's. */
+/** The two tabs that are always there. */
 export const CANVAS = ''
 export const SPACE = '~workspace'
 
@@ -20,8 +20,11 @@ export interface Middle {
 export const NO_TABS: Middle = { tabs: [], at: CANVAS, beside: false }
 
 const KEY = 'koloni-tabs'
-/** A tab of one chat - an agent's copy, a running server -: not kept over a reload, nor shown in another chat. */
-export const ofChat = (tab: string) => /^(copy|preview):/.test(tab)
+/** A tab of one chat is not kept over a reload or shown in another chat. */
+export const ofChat = (tab: string) => /^(copy|preview|draft):/.test(tab)
+export const isDraft = (tab: string) => tab.startsWith('draft:')
+export const draftOf = (tab: string, conv: ConvState | null) =>
+  isDraft(tab) ? conv?.runs.find(run => run.id === tab.slice(6) && run.plan) : undefined
 
 // Different tries can change the same path. A file in a copy stays on that agent's tab.
 export function copyOf(tab: string) {
@@ -49,16 +52,14 @@ export const keepTabs = (all: Record<string, Middle>) =>
     ),
   )
 
-/** The tabs to draw in this chat: an agent's copy and a server only in the chat they are of. */
 export const tabsIn = (tabs: string[], conv: ConvState | null) =>
-  tabs.filter(
-    tab =>
-      !ofChat(tab) ||
-      (conv !== null &&
-        (tab.startsWith('copy:')
-          ? conv.agents.some(a => copyOf(tab).agentId === a.id)
-          : servedOf(conv).some(s => tab === `preview:${s.id}`))),
-  )
+  tabs.filter(tab => {
+    if (!ofChat(tab)) return true
+    if (!conv) return false
+    if (isDraft(tab)) return draftOf(tab, conv)
+    if (tab.startsWith('copy:')) return conv.agents.some(a => copyOf(tab).agentId === a.id)
+    return servedOf(conv).some(s => tab === `preview:${s.id}`)
+  })
 
 /** The tab shown in this chat: the Canvas where the one chosen is another chat's. */
 export function tabShown({ at }: Middle, conv: ConvState | null, phone = false) {

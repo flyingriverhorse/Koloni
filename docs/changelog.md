@@ -8,6 +8,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 
+- **Open wide** on a plan's or design's card: a long draft is read in a wide tab beside the chat, and it follows what you change on the card. No file is written before you approve ([docs](use/plan-first.md)).
+- **Ask another model** under an answer: a request goes into the message box to have a model from another company check that answer for what is wrong or missing. Nothing is sent until you press Send ([docs](use/chat-and-canvas.md#the-chat)).
 - **Chat** lets you keep a role made for one chat on the Agents page when the Orchestrator recommends it ([docs](agents/roles.md#a-role-for-one-chat)).
 - **Workspace**: agents can show you project text files such as `.js` and `.json` beside the chat ([docs](tools/built-in.md)).
 - **Workspace**: pick removed lines by their old numbers to ask about them. The quote marks them as removed ([docs](use/workspace.md#a-file)).

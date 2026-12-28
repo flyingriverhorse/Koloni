@@ -1,9 +1,10 @@
-import { Check, PencilSimple, X } from '@phosphor-icons/react'
+import { ArrowsOutSimple, Check, PencilSimple, X } from '@phosphor-icons/react'
 import { type ReactNode, type Ref, useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
 import { useApp } from '../state/store'
+import { focusShown } from '../views/rowEnd'
 import { cardKey, carry, useCardDraft } from './cardDrafts'
 import { Asked, PlanText } from './PlanWords'
 import { PlanAdd, PlanSteps, usePlanSteps } from './PlanSteps'
@@ -18,6 +19,7 @@ interface Props {
   alone?: boolean
   /** The chat it is of; none: the open one. */
   chat?: string
+  openChat?: (chat: string) => Promise<void>
   /** Approve (`text`: the plan as edited) or reject (`text`: why). `overBudget`: the user's word to start the work over the month's budget. */
   onDecide: (decision: 'approve' | 'reject', text?: string, overBudget?: boolean) => Promise<void>
 }
@@ -81,7 +83,7 @@ const decided = (plan: Plan, children: ReactNode) => (
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
  * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: Props) {
+export function PlanCard({ run, stale = false, alone = false, chat, openChat, onDecide }: Props) {
   const plan = run.plan
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
@@ -110,7 +112,7 @@ export function PlanCard({ run, stale = false, alone = false, chat, onDecide }: 
           <PlanText waits>{above}</PlanText>
         </div>
       )}
-      <Proposed plan={plan} stale={stale} alone={alone} chat={chat} run={run.id} onDecide={onDecide} />
+      <Proposed plan={plan} run={run.id} {...{ stale, alone, chat, openChat, onDecide }} />
     </>
   )
 }
@@ -145,9 +147,9 @@ function useDecide(card: string, onDecide: Props['onDecide']) {
   return { busy, error, over, setOver, decide }
 }
 
-type ProposedProps = Pick<Props, 'stale' | 'alone' | 'chat' | 'onDecide'> & { plan: Plan; run: string }
+type ProposedProps = Omit<Props, 'run'> & { plan: Plan; run: string }
 
-function Proposed({ plan, stale = false, alone, chat, run, onDecide }: ProposedProps) {
+function Proposed({ plan, stale = false, alone, chat, openChat, run, onDecide }: ProposedProps) {
   const open = useApp(s => s.conv?.conversation.id ?? '')
   const card = cardKey(chat ?? open, run)
   const what = nameOf(plan)
@@ -200,6 +202,13 @@ function Proposed({ plan, stale = false, alone, chat, run, onDecide }: ProposedP
       )}
       <Words
         {...{ what, stale, editing, asked, busy, approval }}
+        onWide={async () => {
+          if (chat && openChat) await openChat(chat)
+          const app = useApp.getState()
+          if (app.conv?.conversation.id !== (chat ?? open)) return
+          app.showTab(`draft:${run}`)
+          focusShown()
+        }}
         at={approveButton}
         onApprove={() => void decide('approve', approval.text)}
         onEdit={() => setEditing(true)}
@@ -238,6 +247,7 @@ function Words({
   at: Ref<HTMLButtonElement>
   onApprove: () => void
   onEdit: () => void
+  onWide: () => void
   onReject: () => void
 }) {
   return (
@@ -263,6 +273,10 @@ function Words({
       <button type="button" className="btn btn-small" disabled={p.busy} onClick={p.onReject}>
         <X size={13} />
         {p.asked ? `Reject ${p.what}` : 'Reject'}
+      </button>
+      <button type="button" className="btn btn-small" onClick={p.onWide}>
+        <ArrowsOutSimple size={13} />
+        Open wide
       </button>
     </div>
   )

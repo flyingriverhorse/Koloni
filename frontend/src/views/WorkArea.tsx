@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { inProject } from '../changes/copies'
+import { PlanDraft } from '../chat/PlanDraft'
 import { toFront } from '../shell/move'
 import { useOnPhone } from '../shell/phone'
 import type { ConvState } from '../state/applyEvent'
@@ -7,7 +8,8 @@ import { useApp } from '../state/store'
 import { useWidth } from './TwoPane'
 import { WorkTabs } from './WorkTabs'
 import { Workspace } from './Workspace'
-import { CANVAS, MAP, NO_TABS, SPACE, tabShown, tabsIn } from './tabs'
+import { focusShown } from './rowEnd'
+import { CANVAS, MAP, NO_TABS, SPACE, draftOf, isDraft, tabShown, tabsIn } from './tabs'
 import { type Item, asShown, keyOf, shownIn, useViews } from './views'
 
 /** Narrower than this, the Workspace shows its files or what changed, one at a time; and a file has them beside it only from this on. */
@@ -63,8 +65,9 @@ function useShown(conv: ConvState | null, inProject: boolean) {
   const middle = useApp(s => s.middles[s.projectId ?? ''] ?? NO_TABS)
   const phone = useOnPhone()
   const chosen = tabShown(middle, conv, phone)
-  const tab = inProject || chosen === MAP ? chosen : CANVAS
-  return { phone, tab, at: tab === MAP ? CANVAS : tab, tabs: inProject ? middle.tabs : [], beside: middle.beside }
+  const tab = inProject || chosen === MAP || isDraft(chosen) ? chosen : CANVAS
+  const tabs = inProject ? middle.tabs : tabsIn(middle.tabs.filter(isDraft), conv)
+  return { phone, tab, at: tab === MAP ? CANVAS : tab, tabs, beside: middle.beside }
 }
 
 /**
@@ -76,7 +79,7 @@ export function WorkArea({ children }: { children?: ReactNode }) {
   const conv = useApp(s => s.conv)
   const project = useApp(s => s.projects.find(p => p.id === s.projectId))
   const { phone, tab, at, tabs, beside } = useShown(conv, project !== undefined)
-  const { views, fresh, see } = useViews(conv, at !== CANVAS)
+  const { views, fresh, see } = useViews(conv, at !== CANVAS && !isDraft(at))
   useArrivals(views, fresh, conv, tab, phone)
   const box = useWidth()
   const row = useWidth()
@@ -91,7 +94,7 @@ export function WorkArea({ children }: { children?: ReactNode }) {
         className={rowClass(row.width ?? Infinity, tabsIn(tabs, conv).length, phone)}
         data-map={tab === MAP || undefined}
       >
-        {(project || phone) && (
+        {(project || phone || tabs.length > 0) && (
           <WorkTabs
             at={tab}
             tabs={tabs}
@@ -107,7 +110,7 @@ export function WorkArea({ children }: { children?: ReactNode }) {
           {children}
         </span>
       </div>
-      {project && (
+      {(project || isDraft(at)) && (
         <Panel
           conv={conv}
           project={project}
@@ -131,10 +134,6 @@ function filesOf(at: string, width: number, listed: boolean, beside: boolean): F
   return width < SLIM ? 'alone' : 'beside'
 }
 
-/** The focus on the tab shown, once it is drawn. */
-const focusShown = () =>
-  requestAnimationFrame(() => document.querySelector<HTMLElement>('.work-row [aria-selected="true"]')?.focus())
-
 function Panel({
   conv,
   project,
@@ -143,7 +142,7 @@ function Panel({
   ...rest
 }: {
   conv: ConvState | null
-  project: { id: string; root_path: string }
+  project?: { id: string; root_path: string }
   at: string
   views: Item[]
   fresh: string[]
@@ -154,6 +153,7 @@ function Panel({
   const branch = useApp(s => s.filesRef)
   const asked = useApp(s => s.filesAt)
   const switches = useApp(s => s.gitSwitches)
+  const draft = draftOf(at, conv)
   useEffect(() => {
     // (shown, over an agent's window that stood over the canvas)
     const panel = at !== CANVAS && document.getElementById('files-window')
@@ -179,22 +179,25 @@ function Panel({
         focusShown()
       }}
     >
-      <Workspace
-        // (anew in another conversation, and on another branch, looked at or switched to: its folders were read on
-        // the one before)
-        key={`${project.id} ${conv?.conversation.id} ${branch} ${switches}`}
-        project={project}
-        branch={branch}
-        changes={inProject(conv?.fileChanges ?? [])}
-        views={rest.views}
-        fresh={rest.fresh}
-        agents={conv?.agents ?? []}
-        at={at}
-        asked={asked}
-        files={rest.files}
-        onSeen={rest.onSeen}
-        onDecide={useApp.getState().decide}
-      />
+      {draft?.plan && <PlanDraft key={at} run={draft} plan={draft.plan} stale={draft.id !== conv?.runs.at(-1)?.id} />}
+      {project && (
+        <Workspace
+          // (anew in another conversation, and on another branch, looked at or switched to: its folders were read on
+          // the one before)
+          key={`${project.id} ${conv?.conversation.id} ${branch} ${switches}`}
+          project={project}
+          branch={branch}
+          changes={inProject(conv?.fileChanges ?? [])}
+          views={rest.views}
+          fresh={rest.fresh}
+          agents={conv?.agents ?? []}
+          at={draft ? CANVAS : at}
+          asked={asked}
+          files={rest.files}
+          onSeen={rest.onSeen}
+          onDecide={useApp.getState().decide}
+        />
+      )}
     </section>
   )
 }

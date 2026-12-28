@@ -9,11 +9,11 @@ import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import type { FilesAt } from './WorkArea'
 import { endsRow, inView } from './rowEnd'
-import { CANVAS, MAP, SPACE, copyOf, tabsIn } from './tabs'
+import { CANVAS, MAP, SPACE, copyOf, draftOf, isDraft, tabsIn } from './tabs'
 import { fileName, keyOf, servedOf } from './views'
 
-/** A tab's name: a file's, an agent's copy or a server's address. */
 function nameOf(tab: string, conv: ConvState | null): string {
+  if (isDraft(tab)) return draftOf(tab, conv)?.plan?.design ? 'Design' : 'Plan'
   if (tab.startsWith('preview:')) return (conv && servedOf(conv).find(s => tab === `preview:${s.id}`)?.path) ?? tab
   if (!tab.startsWith('copy:')) return fileName(tab)
   const { agentId, path } = copyOf(tab)
@@ -62,7 +62,8 @@ const alwaysThere = (phone: boolean, space: boolean) => [CANVAS, ...(phone ? [MA
 const bare = (at: string) => at === CANVAS || at === MAP
 
 /** The list of files, where the tab shown lets it be hidden or shown; else null. */
-const toHide = (at: string, files: FilesAt, roomy: boolean) => (at === SPACE || (!bare(at) && roomy) ? files : null)
+const toHide = (at: string, files: FilesAt, roomy: boolean) =>
+  at === SPACE || (!bare(at) && !isDraft(at) && roomy) ? files : null
 
 /** What its button does: a narrow Workspace has its list or what changed, one at a time. */
 const FILES: Record<FilesAt, string> = { none: 'Show files', beside: 'Hide files', alone: 'Show changes' }
